@@ -70,21 +70,21 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: 56
+            height: Theme.dp(56)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 20
-                anchors.rightMargin: 20
-                spacing: 12
+                anchors.leftMargin: Theme.dp(20)
+                anchors.rightMargin: Theme.dp(20)
+                spacing: Theme.dp(12)
 
                 Rectangle {
-                    width: 36
-                    height: 36
-                    radius: 18
+                    width: Theme.dp(36)
+                    height: Theme.dp(36)
+                    radius: width / 2
                     color: ThemeManager.accentTonalColor
 
                     ZIcon {
@@ -176,9 +176,9 @@ Rectangle {
 
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
-                            width: 72
-                            height: 72
-                            radius: 36
+                            width: Theme.dp(72)
+                            height: Theme.dp(72)
+                            radius: width / 2
                             color: ThemeManager.accentTonalColor
 
                             ZIcon {
@@ -226,21 +226,22 @@ Rectangle {
                             property string body: ""
 
                             Layout.fillWidth: true
-                            height: 76
-                            radius: 10
+                            height: Math.max(Theme.dp(76), capLayout.implicitHeight + Theme.dp(24))
+                            radius: Theme.dp(10)
                             color: capMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
 
                             RowLayout {
+                                id: capLayout
                                 anchors.fill: parent
-                                anchors.margins: 12
-                                spacing: 12
+                                anchors.margins: Theme.dp(12)
+                                spacing: Theme.dp(12)
 
                                 Rectangle {
-                                    width: 40
-                                    height: 40
-                                    radius: 20
+                                    width: Theme.dp(40)
+                                    height: Theme.dp(40)
+                                    radius: width / 2
                                     color: ThemeManager.hoverColor
 
                                     ZIcon {
@@ -347,9 +348,9 @@ Rectangle {
                         Rectangle {
                             visible: !msgDelegate.model.isUser
                             Layout.alignment: Qt.AlignTop
-                            implicitWidth: 32
-                            implicitHeight: 32
-                            radius: 16
+                            implicitWidth: Theme.dp(32)
+                            implicitHeight: Theme.dp(32)
+                            radius: width / 2
                             color: ThemeManager.accentTonalColor
 
                             ZIcon {
@@ -399,9 +400,9 @@ Rectangle {
                         spacing: 8
 
                         Rectangle {
-                            implicitHeight: 26
-                            implicitWidth: copyRow.implicitWidth + 18
-                            radius: 13
+                            implicitHeight: Theme.dp(26)
+                            implicitWidth: copyRow.implicitWidth + Theme.dp(18)
+                            radius: height / 2
                             color: copyMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
@@ -428,9 +429,9 @@ Rectangle {
                         }
 
                         Rectangle {
-                            implicitHeight: 26
-                            implicitWidth: sendChatRow.implicitWidth + 18
-                            radius: 13
+                            implicitHeight: Theme.dp(26)
+                            implicitWidth: sendChatRow.implicitWidth + Theme.dp(18)
+                            radius: height / 2
                             color: sendChatMouse.containsMouse ? ThemeManager.accentTonalColor : ThemeManager.surfaceColor
                             border.color: Theme.zaloBlue
                             border.width: 1
@@ -474,20 +475,20 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: 62
+            height: Theme.dp(62)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
             RowLayout {
-                width: Math.min(parent.width - 32, 680)
+                width: Math.min(parent.width - Theme.dp(32), Theme.dp(680))
                 anchors.centerIn: parent
-                spacing: 10
+                spacing: Theme.dp(10)
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 40
-                    radius: 20
+                    height: Theme.dp(40)
+                    radius: height / 2
                     color: ThemeManager.inputFillColor
                     border.color: ThemeManager.borderColor
 

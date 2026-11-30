@@ -123,13 +123,13 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 480)
-        height: Math.min(root.height - 40, 660)
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(660))
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: 12
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -162,9 +162,9 @@ Item {
                 }
 
                 Rectangle {
-                    width: 28
-                    height: 28
-                    radius: 14
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    radius: width / 2
                     color: closeHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                     ZIcon {
@@ -261,9 +261,9 @@ Item {
 
                             Rectangle {
                                 visible: root.optionCount > 2
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                radius: 14
+                                Layout.preferredWidth: Theme.dp(28)
+                                Layout.preferredHeight: Theme.dp(28)
+                                radius: Theme.dp(14)
                                 color: delHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                                 ZIcon {
@@ -291,8 +291,8 @@ Item {
                     Rectangle {
                         visible: root.optionCount < 30
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                        radius: 6
+                        Layout.preferredHeight: Theme.dp(34)
+                        radius: Theme.dp(6)
                         color: addOptMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                         border.color: Theme.zaloBlue
                         border.width: 1
@@ -383,9 +383,9 @@ Item {
                                 id: chip
                                 required property int index
                                 readonly property bool active: root.deadlineIndex === chip.index
-                                width: chipLbl.implicitWidth + 20
-                                height: 28
-                                radius: 14
+                                width: chipLbl.implicitWidth + Theme.dp(20)
+                                height: Theme.dp(28)
+                                radius: height / 2
                                 color: chip.active ? Theme.zaloBlueLight
                                                    : (chipMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
                                 border.color: chip.active ? Theme.zaloBlue : ThemeManager.inputFillColor

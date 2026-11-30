@@ -8,9 +8,9 @@ import Zalos
 
 Rectangle {
     id: root
-    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
-    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
-    readonly property int rowHeight: root.shortWindow ? 60 : 72
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
+    readonly property int rowHeight: root.shortWindow ? Theme.dp(60) : Theme.dp(72)
     readonly property bool windowShowing: UiWindow.showing
     objectName: "sidebar"
     width: Theme.sidebarWidth
@@ -80,19 +80,19 @@ Rectangle {
         property bool checked: false
         signal triggered()
         Layout.fillWidth: true
-        Layout.preferredHeight: 32
-        implicitWidth: 200
-        radius: 6
+        Layout.preferredHeight: Theme.dp(32)
+        implicitWidth: Theme.dp(200)
+        radius: Theme.dp(6)
         color: lrowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 10
+            anchors.leftMargin: Theme.dp(10)
+            anchors.rightMargin: Theme.dp(10)
+            spacing: Theme.dp(10)
             Rectangle {
-                Layout.preferredWidth: 12
-                Layout.preferredHeight: 12
-                radius: 6
+                Layout.preferredWidth: Theme.dp(12)
+                Layout.preferredHeight: Theme.dp(12)
+                radius: Theme.dp(6)
                 color: lrow.dotColor
                 border.width: lrow.dotColor.a === 0 ? 1 : 0
                 border.color: ThemeManager.borderColor
@@ -243,19 +243,19 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 64
+            Layout.preferredHeight: Theme.dp(64)
             color: "transparent"
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 12
-                spacing: 4
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(4)
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: 8
+                    Layout.preferredHeight: Theme.dp(32)
+                    radius: Theme.dp(8)
                     color: searchInput.activeFocus ? ThemeManager.surfaceColor : ThemeManager.inputFillColor
                     border.color: searchInput.activeFocus ? Theme.zaloBlue : "transparent"
                     border.width: 1
@@ -286,6 +286,7 @@ Rectangle {
 
                         TextInput {
                             id: searchInput
+                            objectName: "sidebarSearchInput"
                             Layout.fillWidth: true
                             color: ThemeManager.textColor
                             font.family: Theme.fontFamily
@@ -335,12 +336,31 @@ Rectangle {
                                 visible: !searchInput.text && !searchInput.preeditText && !searchInput.activeFocus
                             }
                         }
+
+                        ZIconButton {
+                            objectName: "sidebarSearchClear"
+                            Layout.preferredWidth: Theme.dp(20)
+                            Layout.preferredHeight: Theme.dp(20)
+                            width: Theme.dp(20)
+                            height: Theme.dp(20)
+                            radius: width / 2
+                            visible: searchInput.text.length > 0 || searchInput.preeditText.length > 0
+                            iconName: "close"
+                            iconSize: 12
+                            iconColor: ThemeManager.secondaryTextColor
+                            tooltip: I18n.t("Xóa tìm kiếm", "Clear search")
+                            onClicked: {
+                                Qt.inputMethod.reset();
+                                searchInput.text = "";
+                                searchInput.focus = false;
+                            }
+                        }
                     }
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: Theme.dp(32)
+                    Layout.preferredHeight: Theme.dp(32)
                     radius: width / 2
                     color: addFriendMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
                     Behavior on color { ColorAnimation { duration: 140 } }
@@ -366,8 +386,8 @@ Rectangle {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: Theme.dp(32)
+                    Layout.preferredHeight: Theme.dp(32)
                     radius: width / 2
                     color: addGroupMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
                     Behavior on color { ColorAnimation { duration: 140 } }
@@ -393,14 +413,14 @@ Rectangle {
 
                     Popup {
                         id: groupMenu
-                        y: parent.height + 4
+                        y: parent.height + Theme.dp(4)
                         x: parent.width - width
-                        width: 240
-                        padding: 6
+                        width: Theme.dp(240)
+                        padding: Theme.dp(6)
                         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                         background: Rectangle {
                             color: ThemeManager.surfaceColor
-                            radius: 8
+                            radius: Theme.dp(8)
                             border.color: ThemeManager.borderColor
                         }
                         contentItem: ColumnLayout {
@@ -529,9 +549,9 @@ Rectangle {
                     for (let i = 0; i < list.length; ++i) if (list[i].id === id) return String(list[i][key] || "");
                     return "";
                 }
-                height: 26
-                width: labelFilterRow.implicitWidth + 14
-                radius: 13
+                height: Theme.dp(26)
+                width: labelFilterRow.implicitWidth + Theme.dp(14)
+                radius: height / 2
                 color: labelFilterMouse.containsMouse || labelFilterMenu.opened ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                 Row {
@@ -762,6 +782,12 @@ Rectangle {
             }
         }
 
+        UpdateBanner {
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            visible: !root.searching && (ZaloClient.updateBannerVisible || ZaloClient.whatsNewVersion.length > 0)
+        }
+
         Text {
             visible: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
@@ -781,7 +807,7 @@ Rectangle {
             visible: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitList.contentHeight, 64 * 4) : Number.POSITIVE_INFINITY
+            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitList.contentHeight, Theme.dp(64) * 4) : Number.POSITIVE_INFINITY
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: ZaloClient.hiddenSearch
@@ -793,7 +819,7 @@ Rectangle {
                 required property bool isGroup
                 required property string text
                 width: ListView.view.width
-                height: 64
+                height: Theme.dp(64)
                 color: hiddenHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 HoverHandler { id: hiddenHover }
                 TapHandler {
@@ -950,7 +976,7 @@ Rectangle {
 
                     ZAvatar {
                         Layout.alignment: Qt.AlignVCenter
-                        size: root.rowHeight === 60 ? 40 : 48
+                        size: root.shortWindow ? 40 : 48
                         avatarUrl: (itemDelegate.avatarUrl && itemDelegate.avatarUrl.length > 0) ? itemDelegate.avatarUrl : ""
                         name: itemDelegate.name
                         isOnline: itemDelegate.isOnline
@@ -968,7 +994,7 @@ Rectangle {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 20
+                            Layout.preferredHeight: Theme.dp(20)
 
                             Text {
                                 text: itemDelegate.name && itemDelegate.name.length > 0
@@ -995,8 +1021,8 @@ Rectangle {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 18
-                            spacing: 6
+                            Layout.preferredHeight: Theme.dp(18)
+                            spacing: Theme.dp(6)
 
                             Text {
                                 text: {
@@ -1033,16 +1059,29 @@ Rectangle {
                             }
 
                             Rectangle {
+                                objectName: "convTagPill"
                                 visible: itemDelegate.tag && itemDelegate.tag.length > 0
-                                height: 16
-                                width: tagText.implicitWidth + 8
-                                radius: 3
+                                readonly property real pillWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
+                                Layout.preferredWidth: pillWidth
+                                Layout.minimumWidth: pillWidth
+                                Layout.maximumWidth: pillWidth
+                                Layout.preferredHeight: Theme.dp(16)
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Theme.dp(3)
                                 color: (itemDelegate.tagColor && itemDelegate.tagColor.length > 0) ? itemDelegate.tagColor : Theme.zaloBlue
 
                                 Text {
                                     id: tagText
-                                    anchors.centerIn: parent
+                                    objectName: "convTagText"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.leftMargin: Theme.dp(4)
+                                    anchors.rightMargin: Theme.dp(4)
+                                    horizontalAlignment: Text.AlignHCenter
                                     text: itemDelegate.tag ? itemDelegate.tag : ""
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontMicro
                                     font.weight: Font.DemiBold
@@ -1066,9 +1105,11 @@ Rectangle {
 
                             Rectangle {
                                 objectName: "mentionBadge"
-                                width: 20
-                                height: 20
-                                radius: 10
+                                Layout.preferredWidth: Theme.dp(20)
+                                Layout.minimumWidth: Theme.dp(20)
+                                Layout.preferredHeight: Theme.dp(20)
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Theme.dp(10)
                                 color: Theme.zaloBlue
                                 visible: itemDelegate.hasUnreadMention && itemDelegate.unreadCount > 0
                                 Text {
@@ -1082,9 +1123,13 @@ Rectangle {
                             }
 
                             Rectangle {
-                                width: Math.max(unreadBadgeText.implicitWidth + 10, 20)
-                                height: 20
-                                radius: 10
+                                objectName: "convUnreadBadge"
+                                readonly property real badgeWidth: Math.max(unreadBadgeText.implicitWidth + Theme.dp(10), Theme.dp(20))
+                                Layout.preferredWidth: badgeWidth
+                                Layout.minimumWidth: badgeWidth
+                                Layout.preferredHeight: Theme.dp(20)
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Theme.dp(10)
                                 color: Theme.badgeRed
                                 visible: itemDelegate.unreadCount > 0
                                 scale: itemDelegate.unreadCount > 0 ? 1.0 : 0.0
@@ -1127,7 +1172,7 @@ Rectangle {
                 required property bool isGroup
                 required property string text
                 width: ListView.view.width
-                height: 56
+                height: Theme.dp(56)
                 color: personHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 HoverHandler { id: personHover }
                 TapHandler {
@@ -1166,7 +1211,7 @@ Rectangle {
                 required property string text
                 required property real ts
                 width: ListView.view.width
-                height: 60
+                height: Theme.dp(60)
                 color: hitHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 HoverHandler { id: hitHover }
                 TapHandler { onTapped: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId) }

@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QUrl>
 #include <algorithm>
+#include <cmath>
 
 namespace Zalos::Core::Models {
 
@@ -37,6 +38,8 @@ constexpr qint64 kGroupBreakMs = 30 * 60 * 1000;
 QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx);
 int pacmanPxForJumbo(int emojiPx);
 int itemJumboEmojiSize(const MessageItem& item);
+int scaledPx(int base, qreal scale);
+int scaledEmojiPx(int base, qreal scale);
 
 qint64 localDay(const MessageItem& m) {
     if (m.dayCache < 0)
@@ -107,25 +110,29 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case ShowStatusRole:
             return item.isMine && index.row() == m_lastMineRow;
         case RichTextRole: {
-            const int jumboPx = itemJumboEmojiSize(item);
+            const int baseJumboPx = itemJumboEmojiSize(item);
             const QString key = item.id + QLatin1Char(':') + QString::number(m_richTextRev) + QLatin1Char(':')
-                              + QString::number(item.text.size()) + QLatin1Char(':') + QString::number(jumboPx);
+                              + QString::number(item.text.size()) + QLatin1Char(':') + QString::number(baseJumboPx);
             if (const QString* cached = m_richTextLru.object(key)) {
                 return *cached;
             }
             QString html;
-            if (jumboPx > 0) {
-                html = emoticonHtml(item.text, jumboPx, pacmanPxForJumbo(jumboPx));
+            if (baseJumboPx > 0) {
+                html = emoticonHtml(item.text, scaledEmojiPx(baseJumboPx, m_uiScale),
+                                    scaledPx(pacmanPxForJumbo(baseJumboPx), m_uiScale));
             } else {
                 const QVariantList styles = item.extra.value("styles").toList();
                 html = !styles.isEmpty()
-                    ? styledHtml(item.text, item.mentions, styles)
-                    : (item.mentions.isEmpty() ? linkify(item.text) : linkify(item.text, item.mentions));
+                    ? styledHtml(item.text, item.mentions, styles, m_uiScale)
+                    : (item.mentions.isEmpty() ? linkify(item.text, m_uiScale) : linkify(item.text, item.mentions, m_uiScale));
             }
             m_richTextLru.insert(key, new QString(html));
             return html;
         }
-        case JumboEmojiSizeRole: return itemJumboEmojiSize(item);
+        case JumboEmojiSizeRole: {
+            const int baseJumboPx = itemJumboEmojiSize(item);
+            return baseJumboPx > 0 ? scaledEmojiPx(baseJumboPx, m_uiScale) : 0;
+        }
         case CanReactRole: return (actionsFor(item) & ActionReact) != 0;
         case CanReplyRole: return (actionsFor(item) & ActionReply) != 0;
         case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
@@ -1088,6 +1095,15 @@ constexpr int kNormalPacmanPx = 17;
 constexpr int kLargeEmojiPx = 23;
 constexpr int kLargePacmanPx = 20;
 
+int scaledPx(int base, qreal scale) {
+    return qMax(8, int(std::lround(base * scale)));
+}
+
+int scaledEmojiPx(int base, qreal scale) {
+    const int px = scaledPx(base, scale);
+    return px == 30 ? 31 : px;
+}
+
 int pacmanPxForJumbo(int emojiPx) {
     if (emojiPx == 44) return 40;
     if (emojiPx == 36) return 33;
@@ -1266,7 +1282,7 @@ int computeJumboEmojiSize(const MessageItem& item) {
 }
 }
 
-int MessageModel::jumboEmojiSizeFor(const QString& text) {
+int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
     if (text.isEmpty()) return 0;
     static const QString kPacmanPlaceholder = QStringLiteral("ICON_PACMAN_PLACEHOLDER");
     const QString converted = convertEmoticons(text);
@@ -1290,10 +1306,21 @@ int MessageModel::jumboEmojiSizeFor(const QString& text) {
         }
         if (count > 3) return 0;
     }
-    if (count == 1) return 44;
-    if (count == 2) return 36;
-    if (count == 3) return 32;
+    if (count == 1) return scaledEmojiPx(44, uiScale);
+    if (count == 2) return scaledEmojiPx(36, uiScale);
+    if (count == 3) return scaledEmojiPx(32, uiScale);
     return 0;
+}
+
+void MessageModel::setUiScale(qreal scale) {
+    const qreal clamped = qBound(0.8, scale, 1.5);
+    if (qAbs(clamped - m_uiScale) < 0.001) return;
+    m_uiScale = clamped;
+    m_richTextLru.clear();
+    ++m_richTextRev;
+    if (!m_items.isEmpty()) {
+        emit dataChanged(index(0), index(m_items.size() - 1), {RichTextRole, JumboEmojiSizeRole});
+    }
 }
 
 QString MessageModel::linkifyPlain(const QString& text) {
@@ -1308,15 +1335,17 @@ QString MessageModel::linkifyPlain(const QString& text) {
     return out.replace(QLatin1Char('\n'), QStringLiteral("<br>"));
 }
 
-QString MessageModel::linkify(const QString& text) {
+QString MessageModel::linkify(const QString& text, qreal uiScale) {
     QString out;
     int last = 0;
+    const int emojiPx = scaledEmojiPx(kNormalEmojiPx, uiScale);
+    const int pacmanPx = scaledPx(kNormalPacmanPx, uiScale);
     for (const LinkSpan& span : findLinks(text)) {
-        out += emoticonHtml(text.mid(last, span.start - last), kNormalEmojiPx, kNormalPacmanPx);
+        out += emoticonHtml(text.mid(last, span.start - last), emojiPx, pacmanPx);
         out += anchorHtml(span.href, text.mid(span.start, span.length));
         last = span.start + span.length;
     }
-    out += emoticonHtml(text.mid(last), kNormalEmojiPx, kNormalPacmanPx);
+    out += emoticonHtml(text.mid(last), emojiPx, pacmanPx);
     return out;
 }
 
@@ -1382,23 +1411,24 @@ QList<int> MessageModel::searchMessages(const QString& query) const {
     return results;
 }
 
-QString MessageModel::linkify(const QString& text, const QVector<MessageMention>& mentions) {
+QString MessageModel::linkify(const QString& text, const QVector<MessageMention>& mentions, qreal uiScale) {
     QVector<MessageMention> sorted = mentions;
     std::sort(sorted.begin(), sorted.end(), [](const MessageMention& a, const MessageMention& b) { return a.pos < b.pos; });
     QString out;
     int last = 0;
     for (const MessageMention& m : sorted) {
         if (m.pos < last || m.len <= 0 || m.pos + m.len > text.size()) continue;
-        out += linkify(text.mid(last, m.pos - last));
+        out += linkify(text.mid(last, m.pos - last), uiScale);
         out += QStringLiteral("<a href=\"zalos-mention:%1\"><b>%2</b></a>")
                    .arg(m.uid.toHtmlEscaped(), text.mid(m.pos, m.len).toHtmlEscaped());
         last = m.pos + m.len;
     }
-    out += linkify(text.mid(last));
+    out += linkify(text.mid(last), uiScale);
     return out;
 }
 
-QString MessageModel::styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles) {
+QString MessageModel::styledHtml(const QString& text, const QVector<MessageMention>& mentions,
+                                 const QVariantList& styles, qreal uiScale) {
     struct Range { int start; int end; QString st; };
     QVector<Range> ranges;
     QSet<int> cuts{0, int(text.size())};
@@ -1461,10 +1491,12 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             }
         }
         const QString size = active(from, QStringLiteral("f_"));
-        const int emojiPx = size == QLatin1String("f_13") ? kSmallEmojiPx
-                          : (size == QLatin1String("f_18") ? kLargeEmojiPx : kNormalEmojiPx);
-        const int pacmanPx = size == QLatin1String("f_13") ? kSmallPacmanPx
-                           : (size == QLatin1String("f_18") ? kLargePacmanPx : kNormalPacmanPx);
+        const int emojiPx = scaledEmojiPx(
+            size == QLatin1String("f_13") ? kSmallEmojiPx : (size == QLatin1String("f_18") ? kLargeEmojiPx : kNormalEmojiPx),
+            uiScale);
+        const int pacmanPx = scaledPx(
+            size == QLatin1String("f_13") ? kSmallPacmanPx : (size == QLatin1String("f_18") ? kLargePacmanPx : kNormalPacmanPx),
+            uiScale);
         const QString piece = text.mid(from, to - from);
         QString html;
         const MessageMention* mention = nullptr;
@@ -1492,8 +1524,8 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             });
             if (validHex) css += QStringLiteral("color:#%1;").arg(hex);
         }
-        if (size == QLatin1String("f_13")) css += QStringLiteral("font-size:12px;");
-        else if (size == QLatin1String("f_18")) css += QStringLiteral("font-size:18px;");
+        if (size == QLatin1String("f_13")) css += QStringLiteral("font-size:%1px;").arg(scaledPx(12, uiScale));
+        else if (size == QLatin1String("f_18")) css += QStringLiteral("font-size:%1px;").arg(scaledPx(18, uiScale));
         if (!css.isEmpty()) { open += QStringLiteral("<span style=\"%1\">").arg(css); close.prepend(QStringLiteral("</span>")); }
         for (const char* tag : {"b", "i", "u", "s"}) {
             if (!has(from, QLatin1String(tag))) continue;

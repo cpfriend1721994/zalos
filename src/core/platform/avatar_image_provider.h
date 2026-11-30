@@ -3,6 +3,7 @@
 #include <QQuickAsyncImageProvider>
 #include <QSize>
 #include <QString>
+#include <functional>
 
 class QNetworkAccessManager;
 
@@ -27,6 +28,8 @@ public:
     static bool lookupMemCache(const QString& key, QImage* out);
     static void insertMemCache(const QString& key, const QImage& image);
     static void clearMemCache();
+    static void setLocalMediaResolver(std::function<QString(const QString&)> resolver);
+    static QString resolveLocalMedia(const QString& url);
 
 private:
     bool m_circular{true};

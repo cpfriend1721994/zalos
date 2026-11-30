@@ -8,19 +8,27 @@ import "MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
-    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
-    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     clip: true
     color: ThemeManager.surfaceColor
-    border.color: ThemeManager.borderColor
-    border.width: 1
+
+    Rectangle {
+        visible: !root.compactWindow
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 1
+        color: ThemeManager.borderColor
+        z: 5
+    }
 
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
     readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
     readonly property int quickActionCount: 2 + (ZaloClient.currentConversationIsGroup ? 1 : 0)
         + (ZaloClient.currentConversationCanShareContact ? 1 : 0) + (ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
-    readonly property int quickActionWidth: Math.max(48, Math.min(76, Math.floor((width - 24 - 4 * (quickActionCount - 1)) / quickActionCount)))
+    readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
 
     property var members: []
     property string myRole: ""
@@ -243,20 +251,22 @@ Rectangle {
         property string caption: ""
         property bool active: false
         property bool actionEnabled: true
+        readonly property int circleSize: Math.min(Theme.dp(36), Math.max(Theme.dp(28), root.quickActionWidth - Theme.dp(6)))
         signal triggered()
 
-        spacing: 6
-        Layout.preferredWidth: 76
+        spacing: Theme.dp(6)
+        Layout.preferredWidth: Theme.dp(76)
         Layout.alignment: Qt.AlignTop
         Accessible.role: Accessible.Button
         Accessible.name: qa.caption
         Accessible.onPressAction: if (qa.actionEnabled) qa.triggered()
 
         Rectangle {
+            objectName: "quickActionCircle"
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 36
-            Layout.preferredHeight: 36
-            radius: 18
+            Layout.preferredWidth: qa.circleSize
+            Layout.preferredHeight: qa.circleSize
+            radius: width / 2
             opacity: qa.actionEnabled ? 1.0 : 0.5
             color: qa.active ? ThemeManager.accentTonalColor
                              : (qaMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
@@ -295,18 +305,18 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 1
+        anchors.leftMargin: root.compactWindow ? 0 : 1
         spacing: 0
 
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 56
+            Layout.preferredHeight: Theme.dp(56)
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: root.compactWindow ? 8 : 16
-                anchors.rightMargin: 12
-                spacing: 8
+                anchors.leftMargin: root.compactWindow ? Theme.dp(8) : Theme.dp(16)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(8)
 
                 ZIconButton {
                     objectName: "infoBackButton"
@@ -330,9 +340,9 @@ Rectangle {
                 Rectangle {
                     visible: !root.compactWindow
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 14
+                    Layout.preferredWidth: Theme.dp(28)
+                    Layout.preferredHeight: Theme.dp(28)
+                    radius: width / 2
                     color: closeInfoMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
                     ZIcon {
@@ -367,27 +377,28 @@ Rectangle {
             ScrollBar.vertical.objectName: "infoScrollBar"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            leftPadding: 8
-            rightPadding: 8
+            leftPadding: Theme.dp(8)
+            rightPadding: Theme.dp(8)
             clip: true
             contentWidth: availableWidth
 
             ColumnLayout {
                 width: bodyScroll.availableWidth
-                spacing: 16
+                spacing: Theme.dp(16)
 
                 Item { Layout.preferredHeight: 4 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    spacing: 8
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
+                    spacing: Theme.dp(8)
 
                     Item {
+                        objectName: "infoAvatarBox"
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 64
-                        Layout.preferredHeight: 64
+                        Layout.preferredWidth: Theme.dp(64)
+                        Layout.preferredHeight: Theme.dp(64)
 
                         ZAvatar {
                             anchors.fill: parent
@@ -427,11 +438,11 @@ Rectangle {
                             visible: ZaloClient.currentConversationIsGroup && (root.myRole === "owner" || root.myRole === "admin")
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.rightMargin: -4
-                            anchors.bottomMargin: -4
-                            width: 26
-                            height: 26
-                            radius: 13
+                            anchors.rightMargin: -Theme.dp(4)
+                            anchors.bottomMargin: -Theme.dp(4)
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            radius: width / 2
                             color: groupPhotoMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                             border.color: ThemeManager.surfaceColor
                             border.width: 2
@@ -481,8 +492,8 @@ Rectangle {
 
                         Item {
                             visible: renameButton.visible
-                            Layout.preferredWidth: 24
-                            Layout.preferredHeight: 24
+                            Layout.preferredWidth: Theme.dp(24)
+                            Layout.preferredHeight: Theme.dp(24)
                         }
 
                         Text {
@@ -503,9 +514,9 @@ Rectangle {
                         Rectangle {
                             id: renameButton
                             visible: !nameEditRow.isEditingName && root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-                            Layout.preferredWidth: 24
-                            Layout.preferredHeight: 24
-                            radius: 12
+                            Layout.preferredWidth: Theme.dp(24)
+                            Layout.preferredHeight: Theme.dp(24)
+                            radius: width / 2
                             color: renameHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "edit"; size: 14; color: ThemeManager.secondaryTextColor }
                             MouseArea {
@@ -542,9 +553,9 @@ Rectangle {
 
                         Rectangle {
                             visible: nameEditRow.isEditingName
-                            width: 24
-                            height: 24
-                            radius: 12
+                            width: Theme.dp(24)
+                            height: Theme.dp(24)
+                            radius: width / 2
                             color: Theme.zaloBlue
                             ZIcon { anchors.centerIn: parent; name: "check"; size: 14; color: "#FFFFFF" }
                             MouseArea {
@@ -559,7 +570,7 @@ Rectangle {
                 RowLayout {
                     objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 4
+                    spacing: Theme.dp(6)
 
                     QuickAction {
                         Layout.preferredWidth: root.quickActionWidth
@@ -610,9 +621,9 @@ Rectangle {
                 ColumnLayout {
                     visible: ZaloClient.currentConversationIsGroup
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    spacing: 8
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
+                    spacing: Theme.dp(8)
 
                     Rectangle {
                         Layout.fillWidth: true
@@ -630,14 +641,14 @@ Rectangle {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        radius: 6
+                        Layout.preferredHeight: Theme.dp(36)
+                        radius: Theme.dp(6)
                         color: manageHover.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverColor
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 8
+                            anchors.leftMargin: Theme.dp(12)
+                            anchors.rightMargin: Theme.dp(12)
+                            spacing: Theme.dp(8)
                             ZIcon { name: "settings"; size: 16; color: ThemeManager.iconColor }
                             Text {
                                 Layout.fillWidth: true
@@ -660,15 +671,15 @@ Rectangle {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        radius: 6
+                        Layout.preferredHeight: Theme.dp(36)
+                        radius: Theme.dp(6)
                         color: leaveHover.containsMouse ? ThemeManager.errorBackgroundColor : ThemeManager.hoverColor
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 8
+                            anchors.leftMargin: Theme.dp(12)
+                            anchors.rightMargin: Theme.dp(12)
+                            spacing: Theme.dp(8)
 
                             ZIcon {
                                 name: "leave"
@@ -697,14 +708,14 @@ Rectangle {
                     Rectangle {
                         visible: root.myRole === "owner"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        radius: 6
+                        Layout.preferredHeight: Theme.dp(36)
+                        radius: Theme.dp(6)
                         color: disperseHover.containsMouse ? ThemeManager.errorBackgroundColor : ThemeManager.hoverColor
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 8
+                            anchors.leftMargin: Theme.dp(12)
+                            anchors.rightMargin: Theme.dp(12)
+                            spacing: Theme.dp(8)
                             ZIcon { name: "trash"; size: 16; color: Theme.badgeRed }
                             Text {
                                 Layout.fillWidth: true
@@ -853,13 +864,13 @@ Rectangle {
                 ColumnLayout {
                     visible: root.hasConversation
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    spacing: 6
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
+                    spacing: Theme.dp(6)
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Theme.dp(8)
                         ZIcon { name: "reminder"; size: 16; color: Theme.zaloBlue }
                         Text {
                             Layout.fillWidth: true
@@ -870,9 +881,9 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Rectangle {
-                            Layout.preferredWidth: 26
-                            Layout.preferredHeight: 26
-                            radius: 13
+                            Layout.preferredWidth: Theme.dp(26)
+                            Layout.preferredHeight: Theme.dp(26)
+                            radius: width / 2
                             color: addReminderMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "plus"; size: 15; color: Theme.zaloBlue }
                             MouseArea {
@@ -907,15 +918,16 @@ Rectangle {
                             readonly property double remStartTime: remRow.modelData.startTime || 0
                             readonly property string remId: remRow.modelData.id || ""
                             Layout.fillWidth: true
-                            implicitHeight: 42
-                            radius: 6
+                            implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
+                            radius: Theme.dp(6)
                             color: remRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             MouseArea { id: remRowMouse; anchors.fill: parent; hoverEnabled: true }
                             RowLayout {
+                                id: remRowLayout
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 4
-                                spacing: 8
+                                anchors.leftMargin: Theme.dp(8)
+                                anchors.rightMargin: Theme.dp(4)
+                                spacing: Theme.dp(8)
                                 Text {
                                     text: remRow.remEmoji.length > 0 ? remRow.remEmoji : "⏰"
                                     font.pixelSize: Theme.fontTitle
@@ -946,9 +958,9 @@ Rectangle {
                                     }
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 26
-                                    Layout.preferredHeight: 26
-                                    radius: 13
+                                    Layout.preferredWidth: Theme.dp(26)
+                                    Layout.preferredHeight: Theme.dp(26)
+                                    radius: width / 2
                                     color: remDelMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
                                     MouseArea {
@@ -973,13 +985,13 @@ Rectangle {
                 ColumnLayout {
                     visible: ZaloClient.currentConversationIsGroup && root.hasConversation
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    spacing: 4
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
+                    spacing: Theme.dp(4)
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Theme.dp(8)
                         ZIcon { name: "contacts"; size: 16; color: Theme.zaloBlue }
                         Text {
                             Layout.fillWidth: true
@@ -1017,7 +1029,7 @@ Rectangle {
                     ListView {
                         id: membersList
                         Layout.fillWidth: true
-                        Layout.preferredHeight: root.showAllMembers ? Math.min(contentHeight, 360) : contentHeight
+                        Layout.preferredHeight: root.showAllMembers ? Math.min(contentHeight, Theme.dp(360)) : contentHeight
                         clip: true
                         interactive: root.showAllMembers && contentHeight > height
                         boundsBehavior: Flickable.StopAtBounds
@@ -1027,6 +1039,7 @@ Rectangle {
                         ScrollBar.vertical: ScrollBar { policy: root.showAllMembers && membersList.contentHeight > membersList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                         delegate: Rectangle {
                             id: memberRow
+                            objectName: "infoMemberRow"
                             required property var modelData
                             readonly property string memberId: memberRow.modelData.id || ""
                             readonly property string memberName: memberRow.modelData.name || ""
@@ -1036,19 +1049,19 @@ Rectangle {
                             readonly property bool canManage: !memberRow.memberIsMe
                                 && (root.myRole === "owner" || (root.myRole === "admin" && memberRow.memberRole === "member"))
                             width: membersList.width
-                            height: 44
-                            radius: 6
+                            height: Math.max(Theme.dp(44), memberRowLayout.implicitHeight + Theme.dp(8))
+                            radius: Theme.dp(6)
                             color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             HoverHandler { id: memberHover }
 
                             RowLayout {
+                                id: memberRowLayout
                                 anchors.fill: parent
-                                anchors.leftMargin: 4
-                                anchors.rightMargin: 4
-                                spacing: 8
+                                anchors.leftMargin: Theme.dp(4)
+                                anchors.rightMargin: Theme.dp(4)
+                                spacing: Theme.dp(8)
                                 ZAvatar {
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
+                                    objectName: "infoMemberAvatar"
                                     size: 32
                                     avatarUrl: memberRow.memberAvatar
                                     name: memberRow.memberName
@@ -1078,9 +1091,9 @@ Rectangle {
                                 Rectangle {
                                     id: moreBtn
                                     visible: memberRow.canManage && (memberHover.hovered || (memberMenu.opened && memberMenu.targetMemberId === memberRow.memberId))
-                                    Layout.preferredWidth: 26
-                                    Layout.preferredHeight: 26
-                                    radius: 13
+                                    Layout.preferredWidth: Theme.dp(26)
+                                    Layout.preferredHeight: Theme.dp(26)
+                                    radius: width / 2
                                     color: moreMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "more_horiz"; size: 16; color: ThemeManager.secondaryTextColor }
                                     MouseArea {

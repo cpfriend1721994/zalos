@@ -8,6 +8,7 @@
 #include <QNetworkCookieJar>
 #include <QObject>
 #include <QSet>
+#include <QSize>
 #include <QStringList>
 #include <QTimer>
 
@@ -100,6 +101,14 @@ public:
     void sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                  int width, int height, const QString& caption, Callback cb,
                  const QString& sendClientId = QString(), qint64 ttl = 0);
+    struct GifUpload {
+        qint64 totalSize{0};
+        QByteArray bytes;
+        QByteArray thumb;
+        QString checksum;
+        QSize frameSize;
+    };
+    static GifUpload prepareGifUpload(const QString& filePath);
     void sendVoice(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId, Callback cb, qint64 ttl = 0);
     void sendSticker(const QString& threadId, bool isGroup, qint64 stickerId, qint64 cateId, int type, Callback cb,
                      const QString& cliMsgId = QString(), qint64 ttl = 0);
@@ -311,6 +320,9 @@ public:
     QJsonArray splitReactionMessages(const QJsonArray& msgs, bool isGroup, bool live);
 
 private:
+    void sendPreparedGif(const QString& threadId, bool isGroup, const QString& fileName, int width, int height,
+                         const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl,
+                         const GifUpload& prepared);
     QString serviceUrl(const QString& service) const;
     void sendApi(const QString& service, const QString& path, bool post, const QJsonObject& params, Callback cb,
                  const QHash<QString, QString>& extraQuery, int hostIndex);

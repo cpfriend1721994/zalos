@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "engine_core.h"
 
+#include "group_invites.h"
+
 #include "js.h"
 #include "json_cpp.h"
 #include "log.h"
@@ -39,6 +41,7 @@ double num(const QJsonValue& v) { return js::number(v); }
 double jsOr0(double d) { return (std::isnan(d) || d == 0) ? 0 : d; }
 QString fmtNum(double d) { return js::numberString(d); }
 bool isNum(const QJsonValue& v, double n) { return v.isDouble() && v.toDouble() == n; }
+
 
 }
 
@@ -763,7 +766,9 @@ void EngineCore::onRecvSignal(const QString& command, const QJsonObject& data) {
     if (command == QLatin1String("12434") || command == QLatin1String("12437")) {
         if (c && c->group) {
             const QJsonValue src = js::truthy(data.value("params")) ? data.value("params") : data.value("data");
-            log(QStringLiteral("recvSignal %1 %2").arg(command, QString::fromUtf8(jsonStringify(js::parseMaybeJson(src))).left(300)));
+            const QJsonObject body = js::parseMaybeJson(src);
+            log(QStringLiteral("recvSignal %1 %2").arg(command, QString::fromUtf8(jsonStringify(body)).left(300)));
+            if (command == QLatin1String("12434") && c->role == QLatin1String("caller")) groupRinging(uidsOf(body.value("toId")));
         }
         return;
     }
@@ -1032,6 +1037,8 @@ void EngineCore::groupRequestAnswered(const QJsonObject& data) {
         const double iv = num(p.value("interval"));
         c->pingMs = iv < 1000 ? iv * 1000 : iv;
     }
+    c->inviteIdByUid = inviteIdsByUid(p.value("toId"), p.value("noise"), c->invited);
+    if (!c->inviteIdByUid.isEmpty()) log(QStringLiteral("group call: %1 invitees matched to members").arg(c->inviteIdByUid.size()));
     c->sessId = strOr(setting.value("session"), strOr(p.value("session")));
     c->servers = setting.value("servers").isArray() ? setting.value("servers").toArray() : QJsonArray();
     c->config = js::parseMaybeJson(setting.value("zrtcConfig"));
@@ -1314,21 +1321,7 @@ void EngineCore::groupMember(double uid, const MemberInfo& info) {
     const MemberKey key = MemberKey::ofUid(uid);
     std::optional<Member> m;
     if (Member* e = c->member(key)) m = *e;
-    if (!m) {
-        const MemberKey skey = MemberKey::ofStr(fmtNum(uid));
-        if (Member* s = c->member(skey)) {
-            m = *s;
-            c->removeMember(skey);
-        } else if (c->invitePartners && c->invitePartners->size() == 1) {
-            for (auto it = c->members.begin(); it != c->members.end(); ++it) {
-                if (it->second.state == QLatin1String("calling") || it->second.state == QLatin1String("ringing")) {
-                    m = it->second;
-                    c->members.erase(it);
-                    break;
-                }
-            }
-        }
-    }
+    if (!m) m = takePlaceholder(*c, uid);
     Member next = m.value_or(Member{});
     if (!m) {
         next.name = QString();
@@ -1338,9 +1331,11 @@ void EngineCore::groupMember(double uid, const MemberInfo& info) {
     if (info.state) next.state = *info.state;
     if (info.muted) next.muted = *info.muted;
     if (info.camOff) next.camOff = *info.camOff;
-    if (next.name.isEmpty() && c->invitePartners && c->invitePartners->size() == 1) {
-        next.name = c->invitePartners->front().name;
-        next.avatar = c->invitePartners->front().avatar;
+    if (next.name.isEmpty()) {
+        if (const Call::InvitePartner* p = invitePartnerFor(*c, uid)) {
+            next.name = p->name;
+            next.avatar = p->avatar;
+        }
     }
     c->setMember(key, next);
     if (info.state && *info.state == QLatin1String("incall")) {
@@ -1352,6 +1347,12 @@ void EngineCore::groupMember(double uid, const MemberInfo& info) {
         }
     }
     groupStatus();
+}
+
+void EngineCore::groupRinging(const QVector<double>& uids) {
+    const CallPtr c = m_call;
+    if (!c || !c->group || !c->invitePartners) return;
+    if (applyRinging(*c, uids)) groupStatus();
 }
 
 void EngineCore::groupMembersToUi() {

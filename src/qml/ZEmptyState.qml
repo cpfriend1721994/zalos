@@ -14,15 +14,15 @@ ColumnLayout {
 
     signal actionTriggered()
 
-    spacing: 8
+    spacing: Theme.spacingSmall
 
     Rectangle {
         objectName: "emptyStateIcon"
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 64
-        Layout.preferredHeight: 64
-        Layout.bottomMargin: 4
-        radius: 32
+        Layout.preferredWidth: Theme.dp(64)
+        Layout.preferredHeight: Theme.dp(64)
+        Layout.bottomMargin: Theme.spacingTiny
+        radius: Theme.dp(32)
         visible: root.iconName.length > 0 && !root.busy
         color: Theme.zaloBlueLight
 

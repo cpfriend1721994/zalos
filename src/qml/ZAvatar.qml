@@ -4,10 +4,11 @@ import Zalos
 
 Item {
     id: root
-    width: size
-    height: size
-    implicitWidth: size
-    implicitHeight: size
+    readonly property int scaledSize: Theme.dp(root.size)
+    width: root.scaledSize
+    height: root.scaledSize
+    implicitWidth: root.scaledSize
+    implicitHeight: root.scaledSize
 
     property string avatarUrl: ""
     property string name: ""
@@ -56,7 +57,7 @@ Item {
             text: root.initials(root.name)
             font.family: Theme.fontFamily
             font.weight: Font.DemiBold
-            font.pixelSize: Math.max(9, Math.floor(root.size * (text.length > 1 ? 0.36 : 0.42)))
+            font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
             color: "#FFFFFF"
         }
 
@@ -64,7 +65,8 @@ Item {
             anchors.centerIn: parent
             visible: !root.imagePending && (root.isGroup || root.isMyDocs || root.initials(root.name).length === 0)
             name: root.isMyDocs ? "my_docs" : (root.isGroup ? "contacts" : "user")
-            size: Math.max(12, Math.floor(root.size * 0.5))
+            scaleWithUi: false
+            size: Math.max(12, Math.floor(root.scaledSize * 0.5))
             color: "#FFFFFF"
         }
     }
@@ -77,8 +79,8 @@ Item {
         smooth: true
         mipmap: true
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: root.size
-        sourceSize.height: root.size
+        sourceSize.width: root.scaledSize
+        sourceSize.height: root.scaledSize
         source: root.avatarUrl.length > 0 ? "image://avatar/" + encodeURIComponent(root.avatarUrl) : ""
         visible: root.hasImage
         opacity: root.hasImage ? 1.0 : 0.0
@@ -89,9 +91,9 @@ Item {
         id: statusDot
         objectName: "statusDot"
         visible: root.showStatusDot && root.isOnline && !root.isGroup && !root.showVerifiedBadge
-        width: Math.max(11, Math.round(root.size * 0.35))
+        width: Math.max(Theme.dp(11), Math.round(root.scaledSize * 0.35))
         height: width
-        readonly property int innerRatio: Math.round((Math.max(6, width - (root.size >= 40 ? 4 : 3)) / width) * 1000)
+        readonly property int innerRatio: Math.round((Math.max(Theme.dp(6), width - (root.scaledSize >= Theme.dp(40) ? Theme.dp(4) : Theme.dp(3))) / width) * 1000)
         anchors.bottom: parent.bottom
         anchors.right: parent.right
         anchors.bottomMargin: -Math.round(width * 0.15)
@@ -110,7 +112,7 @@ Item {
     Item {
         id: verifiedBadgeBox
         visible: root.showVerifiedBadge
-        width: Math.max(14, Math.round(root.size * 0.36))
+        width: Math.max(Theme.dp(14), Math.round(root.scaledSize * 0.36))
         height: width
         anchors.bottom: parent.bottom
         anchors.right: parent.right
@@ -120,6 +122,7 @@ Item {
         ZIcon {
             anchors.centerIn: parent
             name: "dot"
+            scaleWithUi: false
             size: verifiedBadgeBox.width
             color: ThemeManager.surfaceColor
         }
@@ -127,6 +130,7 @@ Item {
         ZIcon {
             anchors.centerIn: parent
             name: "verified_badge"
+            scaleWithUi: false
             size: Math.max(12, verifiedBadgeBox.width - 2)
             color: "#F59300"
         }
@@ -134,6 +138,7 @@ Item {
         ZIcon {
             anchors.centerIn: parent
             name: "verified_check"
+            scaleWithUi: false
             size: Math.max(10, Math.round((verifiedBadgeBox.width - 2) * 0.78))
             color: "#FFFFFF"
         }
@@ -144,16 +149,16 @@ Item {
         anchors.fill: parent
         visible: root.composite
         readonly property int cells: root.shownMembers + (root.countCell ? 1 : 0)
-        readonly property real cell: cells <= 2 ? root.size * 0.62 : root.size * 0.54
+        readonly property int cell: cells <= 2 ? Math.round(root.scaledSize * 0.62) : Math.round(root.scaledSize * 0.54)
         function cellX(i: int): real {
-            if (cells <= 2) return i === 0 ? 0 : root.size - cell;
-            if (cells === 3) return i === 0 ? (root.size - cell) / 2 : (i === 1 ? 0 : root.size - cell);
-            return i % 2 === 0 ? 0 : root.size - cell;
+            if (cells <= 2) return i === 0 ? 0 : root.scaledSize - cell;
+            if (cells === 3) return i === 0 ? (root.scaledSize - cell) / 2 : (i === 1 ? 0 : root.scaledSize - cell);
+            return i % 2 === 0 ? 0 : root.scaledSize - cell;
         }
         function cellY(i: int): real {
-            if (cells <= 2) return i === 0 ? 0 : root.size - cell;
-            if (cells === 3) return i === 0 ? 0 : root.size - cell;
-            return i < 2 ? 0 : root.size - cell;
+            if (cells <= 2) return i === 0 ? 0 : root.scaledSize - cell;
+            if (cells === 3) return i === 0 ? 0 : root.scaledSize - cell;
+            return i < 2 ? 0 : root.scaledSize - cell;
         }
 
         Repeater {
@@ -178,6 +183,7 @@ Item {
                     anchors.centerIn: parent
                     visible: memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
                     name: "user"
+                    scaleWithUi: false
                     size: Math.max(8, Math.floor(compositeBox.cell * 0.6))
                     color: "#FFFFFF"
                 }

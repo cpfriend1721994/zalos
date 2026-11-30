@@ -85,8 +85,8 @@ Item {
     objectName: "messageRow"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
-    readonly property real rowGap: 14
-    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? 10 : 2) + msgRow.rowGap
+    readonly property real rowGap: Theme.dp(14)
+    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
     readonly property bool inViewport: {
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
@@ -164,7 +164,7 @@ Item {
                                     || isBankCard
     readonly property bool bubbleless: (isPhoto && text.length === 0 && quoteText.length === 0) || isSticker
     readonly property bool isJumboEmoji: jumboEmojiSize > 0 && !hasCard && !isRecalled && quoteMsgId.length === 0 && quoteText.length === 0
-    readonly property real maxBubble: Math.min(560, Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - 112, 420)))
+    readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
     function menuInfo(): var {
         return { id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
@@ -191,11 +191,11 @@ Item {
         onClicked: msgRow.selectionToggled(msgRow.msgId)
         Rectangle {
             anchors.right: parent.right
-            anchors.rightMargin: 4
+            anchors.rightMargin: Theme.dp(4)
             anchors.verticalCenter: parent.verticalCenter
-            width: 18
-            height: 18
-            radius: 9
+            width: Theme.dp(18)
+            height: Theme.dp(18)
+            radius: Theme.dp(9)
             color: msgRow.selected ? Theme.zaloBlue : ThemeManager.surfaceColor
             border.color: msgRow.selected ? Theme.zaloBlue : ThemeManager.borderColor
             border.width: 1
@@ -368,18 +368,18 @@ Item {
                         id: ecardStickers
                         visible: ecardCard.stickers.length > 0
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 64
+                        Layout.preferredHeight: Theme.dp(64)
                         orientation: ListView.Horizontal
-                        spacing: 6
+                        spacing: Theme.dp(6)
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: ecardCard.stickers
                         delegate: Rectangle {
                             id: ecardSticker
                             required property var modelData
-                            width: 64
-                            height: 64
-                            radius: 8
+                            width: Theme.dp(64)
+                            height: Theme.dp(64)
+                            radius: Theme.dp(8)
                             color: ecardStickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             Image {
                                 anchors.fill: parent
@@ -429,10 +429,10 @@ Item {
 
             Item {
                 visible: !msgRow.mine
-                Layout.leftMargin: 16
+                Layout.leftMargin: Theme.dp(16)
                 Layout.alignment: Qt.AlignTop
-                implicitWidth: 32
-                implicitHeight: 32
+                implicitWidth: Theme.dp(32)
+                implicitHeight: Theme.dp(32)
                 ZBoundLoader {
                     anchors.fill: parent
                     active: msgRow.firstInGroup
@@ -572,9 +572,9 @@ Item {
                         Rectangle {
                             visible: msgRow.messageType === "video" && mediaImg.status !== Image.Error
                             anchors.centerIn: parent
-                            width: 44
-                            height: 44
-                            radius: 22
+                            width: Theme.dp(44)
+                            height: Theme.dp(44)
+                            radius: width / 2
                             color: "#8C000000"
                             ZIcon { anchors.centerIn: parent; name: "play"; size: 26; color: "#FFFFFF" }
                         }
@@ -606,8 +606,8 @@ Item {
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
                     sourceComponent: Item {
                         id: stickerBox
-                        implicitWidth: 130
-                        implicitHeight: 130
+                        implicitWidth: Theme.dp(130)
+                        implicitHeight: Theme.dp(130)
                         ZSticker {
                             id: stickerImage
                             anchors.fill: parent
@@ -760,21 +760,21 @@ Item {
                 Rectangle {
                     id: bubbleRect
                     visible: !msgRow.bubbleless
-                    readonly property real innerMax: msgRow.maxBubble - 24
+                    readonly property real innerMax: msgRow.maxBubble - Theme.dp(24)
                     implicitWidth: msgRow.isPhoto ? mediaLoader.implicitWidth
-                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.isJumboEmoji ? 8 : 24), msgRow.maxBubble)
-                    implicitHeight: bubbleInner.implicitHeight + (msgRow.isPhoto ? 17 : (msgRow.isJumboEmoji ? 4 : 16))
+                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24)), msgRow.maxBubble)
+                    implicitHeight: bubbleInner.implicitHeight + (msgRow.isPhoto ? Theme.dp(17) : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(16)))
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
-                    radius: 8
+                    radius: Theme.dp(8)
                     color: msgRow.isJumboEmoji ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
                     border.color: msgRow.isSearchHit ? Theme.zaloBlue : ((msgRow.mine || msgRow.isJumboEmoji) ? "transparent" : ThemeManager.borderColor)
                     border.width: msgRow.isSearchHit ? 2 : (msgRow.isJumboEmoji ? 0 : 1)
                     Rectangle {
                         visible: msgRow.isPhoto
                         width: parent.width
-                        height: 8
+                        height: Theme.dp(8)
                         color: parent.color
                     }
 
@@ -788,10 +788,10 @@ Item {
 
                     ColumnLayout {
                         id: bubbleInner
-                        x: msgRow.isJumboEmoji ? 4 : 12
-                        y: msgRow.isPhoto ? 7 : (msgRow.isJumboEmoji ? 2 : 8)
-                        width: bubbleRect.width - (msgRow.isJumboEmoji ? 8 : 24)
-                        spacing: 4
+                        x: msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(12)
+                        y: msgRow.isPhoto ? Theme.dp(7) : (msgRow.isJumboEmoji ? Theme.dp(2) : Theme.dp(8))
+                        width: bubbleRect.width - (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24))
+                        spacing: Theme.dp(4)
 
                         ZBoundLoader {
                             active: msgRow.quoteMsgId.length > 0 || msgRow.quoteText.length > 0
@@ -940,9 +940,9 @@ Item {
                                 Rectangle {
                                     objectName: "fileRevealButton"
                                     visible: !!fileCard.fileState.path
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
-                                    radius: 4
+                                    Layout.preferredWidth: Theme.dp(32)
+                                    Layout.preferredHeight: Theme.dp(32)
+                                    radius: Theme.dp(4)
                                     z: 2
                                     color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
@@ -959,17 +959,17 @@ Item {
                                 }
                                 Rectangle {
                                     visible: fileCardBox.isVideoFile
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
-                                    radius: 4
+                                    Layout.preferredWidth: Theme.dp(32)
+                                    Layout.preferredHeight: Theme.dp(32)
+                                    radius: Theme.dp(4)
                                     color: fileOpenMouse.containsMouse && !fileDownloadMouse.containsMouse
                                         ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
-                                    radius: 4
+                                    Layout.preferredWidth: Theme.dp(32)
+                                    Layout.preferredHeight: Theme.dp(32)
+                                    radius: Theme.dp(4)
                                     z: 2
                                     color: (fileCardBox.isVideoFile ? fileDownloadMouse.containsMouse : fileOpenMouse.containsMouse)
                                         ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
@@ -1150,11 +1150,11 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: Theme.dp(10)
                                     Rectangle {
-                                        Layout.preferredWidth: 40
-                                        Layout.preferredHeight: 40
-                                        radius: 20
+                                        Layout.preferredWidth: Theme.dp(40)
+                                        Layout.preferredHeight: Theme.dp(40)
+                                        radius: width / 2
                                         color: Theme.zaloBlueLight
                                         ZIcon { anchors.centerIn: parent; name: "bank"; size: 20; color: Theme.zaloBlueTonalText }
                                     }
@@ -1235,8 +1235,8 @@ Item {
                                 Rectangle {
                                     visible: bankCardBox.hasDetails
                                     Layout.fillWidth: true
-                                    height: 30
-                                    radius: 6
+                                    height: Theme.dp(30)
+                                    radius: Theme.dp(6)
                                     color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
                                     RowLayout {
                                         anchors.centerIn: parent
@@ -1357,9 +1357,9 @@ Item {
                                         spacing: 0
                                         Rectangle {
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            width: 36
-                                            height: 36
-                                            radius: 18
+                                            width: Theme.dp(36)
+                                            height: Theme.dp(36)
+                                            radius: width / 2
                                             color: Theme.zaloBlue
                                             border.color: "#FFFFFF"
                                             border.width: 2
@@ -1411,12 +1411,12 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: Theme.dp(10)
                                     Rectangle {
                                         visible: !locCard.hasMap
-                                        Layout.preferredWidth: 40
-                                        Layout.preferredHeight: 40
-                                        radius: 20
+                                        Layout.preferredWidth: Theme.dp(40)
+                                        Layout.preferredHeight: Theme.dp(40)
+                                        radius: width / 2
                                         color: Theme.zaloBlueLight
                                         ZIcon { anchors.centerIn: parent; name: "location"; size: 20; color: Theme.zaloBlueTonalText }
                                     }
@@ -1472,9 +1472,9 @@ Item {
                                 spacing: 10
                                 readonly property bool playing: ZaloClient.playingVoiceId === msgRow.msgId
                                 Rectangle {
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
-                                    radius: 16
+                                    Layout.preferredWidth: Theme.dp(32)
+                                    Layout.preferredHeight: Theme.dp(32)
+                                    radius: width / 2
                                     color: Theme.zaloBlue
                                     ZIcon { anchors.centerIn: parent; name: voiceRow.playing ? "pause" : "play"; size: 18; color: "#FFFFFF" }
                                     MouseArea {
@@ -1489,8 +1489,8 @@ Item {
                                 }
                                 Item {
                                     objectName: "voiceSeekBar"
-                                    Layout.preferredWidth: 140
-                                    Layout.preferredHeight: 24
+                                    Layout.preferredWidth: Theme.dp(140)
+                                    Layout.preferredHeight: Theme.dp(24)
                                     readonly property real progress: voiceRow.playing && ZaloClient.voiceDuration > 0
                                         ? Math.min(1, ZaloClient.voicePosition / ZaloClient.voiceDuration) : 0
                                     Rectangle {
@@ -1562,9 +1562,9 @@ Item {
                             sourceComponent: RowLayout {
                                 spacing: 10
                                 Rectangle {
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
-                                    radius: 16
+                                    Layout.preferredWidth: Theme.dp(32)
+                                    Layout.preferredHeight: Theme.dp(32)
+                                    radius: width / 2
                                     color: msgRow.isCall && msgRow.extra.missed ? Theme.badgeRed : ThemeManager.hoverColor
                                     ZIcon {
                                         anchors.centerIn: parent
@@ -1771,9 +1771,9 @@ Item {
                             readonly property var uids: msgRow.mine && ZaloClient.currentConversationIsGroup && rawUids.length > 0
                                                         ? rawUids.slice().reverse() : []
                             visible: msgRow.mine && ZaloClient.currentConversationIsGroup && groupSeenRow.uids.length > 0
-                            spacing: -6
+                            spacing: -Theme.dp(6)
                             Layout.alignment: Qt.AlignVCenter
-                            height: 16
+                            height: Theme.dp(16)
 
                             Repeater {
                                 model: groupSeenRow.uids.slice(0, 4)
@@ -1783,9 +1783,9 @@ Item {
                                     required property int index
                                     readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.modelData)
                                     z: 10 - index
-                                    width: 16
-                                    height: 16
-                                    radius: 8
+                                    width: Theme.dp(16)
+                                    height: Theme.dp(16)
+                                    radius: width / 2
                                     color: ThemeManager.chatBubbleMine
                                     border.color: ThemeManager.surfaceColor
                                     border.width: 1
@@ -1866,16 +1866,16 @@ Item {
                                             : contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
         sourceComponent: Rectangle {
             objectName: "messageActions"
-            width: actionRow.implicitWidth + 8
-            height: 28
-            radius: 6
+            width: actionRow.implicitWidth + Theme.dp(8)
+            height: Theme.dp(28)
+            radius: Theme.dp(6)
             color: Theme.reactionBackground
             border.color: ThemeManager.borderColor
             border.width: 1
             Row {
                 id: actionRow
                 anchors.centerIn: parent
-                spacing: 2
+                spacing: Theme.dp(2)
                 Repeater {
                     model: {
                         const actions = [];
@@ -1887,9 +1887,9 @@ Item {
                     Rectangle {
                         id: actionBtn
                         required property var modelData
-                        width: 26
-                        height: 24
-                        radius: 4
+                        width: Theme.dp(26)
+                        height: Theme.dp(24)
+                        radius: Theme.dp(4)
                         color: actMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                         ZIcon { anchors.centerIn: parent; name: actionBtn.modelData.icon; size: 16; color: ThemeManager.secondaryTextColor }
                         MouseArea {

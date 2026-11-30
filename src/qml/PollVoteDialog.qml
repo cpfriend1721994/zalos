@@ -173,9 +173,9 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 480)
-        height: Math.min(root.height - 40, 640)
-        radius: 12
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(640))
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -193,9 +193,9 @@ Item {
 
                 Rectangle {
                     visible: root.votersPage
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 14
+                    Layout.preferredWidth: Theme.dp(28)
+                    Layout.preferredHeight: Theme.dp(28)
+                    radius: Theme.dp(14)
                     color: backMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon {
                         anchors.centerIn: parent
@@ -232,9 +232,9 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 14
+                    Layout.preferredWidth: Theme.dp(28)
+                    Layout.preferredHeight: Theme.dp(28)
+                    radius: Theme.dp(14)
                     color: closeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon {
                         anchors.centerIn: parent
@@ -378,8 +378,8 @@ Item {
                                 readonly property real weight: Number(optRow.modelData.weight)
                                 readonly property bool chosen: root.isSelected(optRow.optionId)
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 42
-                                radius: 8
+                                Layout.preferredHeight: Theme.dp(42)
+                                radius: Theme.dp(8)
                                 color: ThemeManager.inputFillColor
                                 border.color: optRow.chosen ? Theme.zaloBlue : ThemeManager.inputFillColor
                                 border.width: 1
@@ -389,7 +389,7 @@ Item {
                                     visible: !root.hideResults
                                     width: parent.width * optRow.weight
                                     height: parent.height
-                                    radius: 8
+                                    radius: Theme.dp(8)
                                     color: Theme.zaloBlueLight
                                 }
 
@@ -464,17 +464,17 @@ Item {
                                 required property int index
                                 readonly property bool voted: root.addedVotes[addedRow.index] === true
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 42
-                                radius: 8
+                                Layout.preferredHeight: Theme.dp(42)
+                                radius: Theme.dp(8)
                                 color: ThemeManager.inputFillColor
                                 border.color: addedRow.voted ? Theme.zaloBlue : ThemeManager.borderColor
                                 border.width: 1
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 6
-                                    spacing: 8
+                                    anchors.leftMargin: Theme.dp(10)
+                                    anchors.rightMargin: Theme.dp(6)
+                                    spacing: Theme.dp(8)
                                     ZCheckBox {
                                         visible: root.multi
                                         checked: addedRow.voted
@@ -494,9 +494,9 @@ Item {
                                         color: ThemeManager.textColor
                                     }
                                     Rectangle {
-                                        Layout.preferredWidth: 26
-                                        Layout.preferredHeight: 26
-                                        radius: 13
+                                        Layout.preferredWidth: Theme.dp(26)
+                                        Layout.preferredHeight: Theme.dp(26)
+                                        radius: Theme.dp(13)
                                         color: removeAddedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                         ZIcon {
                                             anchors.centerIn: parent

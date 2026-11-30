@@ -100,13 +100,13 @@ Item {
     Rectangle {
         id: modalCard
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 480)
-        height: Math.min(root.height - 32, 560)
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
+        height: Math.min(root.height - Theme.dp(32), Theme.dp(560))
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: 12
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -134,9 +134,9 @@ Item {
 
                 Rectangle {
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    width: 28
-                    height: 28
-                    radius: 14
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    radius: width / 2
                     color: closeHover.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
                     ZIcon {
@@ -167,9 +167,9 @@ Item {
                 spacing: 12
 
                 Rectangle {
-                    Layout.preferredWidth: 40
-                    Layout.preferredHeight: 40
-                    radius: 20
+                    Layout.preferredWidth: Theme.dp(40)
+                    Layout.preferredHeight: Theme.dp(40)
+                    radius: Theme.dp(20)
                     color: (ThemeManager.hoverColor)
                     border.color: ThemeManager.borderColor
                     border.width: 1
@@ -184,8 +184,8 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    radius: 8
+                    Layout.preferredHeight: Theme.dp(40)
+                    radius: Theme.dp(8)
                     color: (ThemeManager.hoverColor)
                     border.color: groupNameInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                     border.width: groupNameInput.activeFocus ? 2 : 1
@@ -218,8 +218,8 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                radius: 8
+                Layout.preferredHeight: Theme.dp(36)
+                radius: Theme.dp(8)
                 color: (ThemeManager.hoverColor)
                 border.color: memberSearchInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                 border.width: 1
@@ -300,20 +300,21 @@ Item {
                         readonly property string memberAvatar: modelData.avatar || ""
                         readonly property bool selected: root.isMemberSelected(memberRow.memberId)
                         width: memberListView.width
-                        height: 52
-                        radius: 8
+                        height: Math.max(Theme.dp(52), memberRowLayout.implicitHeight + Theme.dp(10))
+                        radius: Theme.dp(8)
                         color: itemMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
                         RowLayout {
+                            id: memberRowLayout
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            spacing: 12
+                            anchors.leftMargin: Theme.dp(8)
+                            anchors.rightMargin: Theme.dp(8)
+                            spacing: Theme.dp(12)
 
                             Rectangle {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                radius: 10
+                                Layout.preferredWidth: Theme.dp(20)
+                                Layout.preferredHeight: Theme.dp(20)
+                                radius: Theme.dp(10)
                                 border.color: memberRow.selected ? Theme.zaloBlue : ThemeManager.borderColor
                                 border.width: 2
                                 color: memberRow.selected ? Theme.zaloBlue : "transparent"

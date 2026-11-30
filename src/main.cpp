@@ -1,3 +1,4 @@
+#include <optional>
 #include <QGuiApplication>
 #include <QSettings>
 #include <QImageReader>
@@ -31,8 +32,10 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/render_profile.h"
+#include "core/platform/window_frame.h"
 #include "core/platform/wheel_boost.h"
 #include "core/platform/swipe_back.h"
+#include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
@@ -110,26 +113,34 @@ void configureInputMethod() {
     }
 
     const QString current = qEnvironmentVariable("QT_IM_MODULE").toLower();
+    if (!current.isEmpty() && current != "ibus" && current != "fcitx" && current != "fcitx5" && current != "wayland") return;
+    const bool hasFcitxPlugin = hasInputContextPlugin("fcitx");
+    const bool hasIbusPlugin = hasInputContextPlugin("ibus");
     bool procFcitx = false;
     bool procIbus = false;
     scanRunningInputMethods(procFcitx, procIbus);
-    const bool fcitxRunning = procFcitx
-                              || sessionBusHasName("org.fcitx.Fcitx5") || sessionBusHasName("org.freedesktop.portal.Fcitx");
-    const bool ibusRunning = procIbus || sessionBusHasName("org.freedesktop.IBus")
-                             || sessionBusHasName("org.freedesktop.portal.IBus");
-    const bool hasFcitxPlugin = hasInputContextPlugin("fcitx");
-    const bool hasIbusPlugin = hasInputContextPlugin("ibus");
+    std::optional<bool> fcitxKnown;
+    std::optional<bool> ibusKnown;
+    const auto fcitxRunning = [&]() {
+        if (!fcitxKnown)
+            fcitxKnown = procFcitx || sessionBusHasName("org.fcitx.Fcitx5") || sessionBusHasName("org.freedesktop.portal.Fcitx");
+        return *fcitxKnown;
+    };
+    const auto ibusRunning = [&]() {
+        if (!ibusKnown)
+            ibusKnown = procIbus || sessionBusHasName("org.freedesktop.IBus") || sessionBusHasName("org.freedesktop.portal.IBus");
+        return *ibusKnown;
+    };
 
-    if ((current == "ibus" && ibusRunning && hasIbusPlugin) ||
-        ((current == "fcitx" || current == "fcitx5") && fcitxRunning && hasFcitxPlugin) ||
-        (!current.isEmpty() && current != "ibus" && current != "fcitx" && current != "fcitx5" && current != "wayland")) {
+    if ((current == "ibus" && hasIbusPlugin && ibusRunning())
+        || ((current == "fcitx" || current == "fcitx5") && hasFcitxPlugin && fcitxRunning())) {
         return;
     }
 
     QString chosen;
-    if (fcitxRunning && hasFcitxPlugin) {
+    if (hasFcitxPlugin && fcitxRunning()) {
         chosen = "fcitx";
-    } else if ((ibusRunning || fcitxRunning) && hasIbusPlugin) {
+    } else if (hasIbusPlugin && (ibusRunning() || fcitxRunning())) {
         chosen = "ibus";
     }
 
@@ -139,8 +150,8 @@ void configureInputMethod() {
     }
 
     qputenv("QT_IM_MODULE", chosen.toUtf8());
-    qputenv("XMODIFIERS", QByteArray("@im=") + (fcitxRunning ? "fcitx" : "ibus"));
-    if (chosen == "ibus" && fcitxRunning && (!ibusRunning || sessionBusHasName("org.freedesktop.portal.IBus"))) {
+    qputenv("XMODIFIERS", QByteArray("@im=") + (fcitxRunning() ? "fcitx" : "ibus"));
+    if (chosen == "ibus" && fcitxRunning() && (!ibusRunning() || sessionBusHasName("org.freedesktop.portal.IBus"))) {
         qputenv("IBUS_USE_PORTAL", "1");
     }
     if (QFile::exists("/.flatpak-info") || QFile::exists("/run/.containerenv") || QFile::exists("/.dockerenv")) {
@@ -351,16 +362,9 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName("Zalos");
     QCoreApplication::setApplicationName("Zalos");
     migrateLegacySettings();
-    const bool ownScale = qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR");
-    if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR") || ownScale) {
-        const int uiScale = QSettings().value("appearance/interfaceScale", 100).toInt();
-        if (uiScale == 80 || uiScale == 90 || uiScale == 125 || uiScale == 150) {
-            qputenv("QT_SCALE_FACTOR", QByteArray::number(uiScale / 100.0, 'f', 2));
-            qputenv("ZALOS_OWN_SCALE_FACTOR", "1");
-        } else if (ownScale) {
-            qunsetenv("QT_SCALE_FACTOR");
-            qunsetenv("ZALOS_OWN_SCALE_FACTOR");
-        }
+    if (qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR")) {
+        qunsetenv("QT_SCALE_FACTOR");
+        qunsetenv("ZALOS_OWN_SCALE_FACTOR");
     }
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) != "--check-deps") continue;
@@ -399,14 +403,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "[zalos] renderer: " << RenderProfile::backendName(renderProfile.backend).toStdString()
               << " (" << renderProfile.reason.toStdString() << ")" << std::endl;
 
-    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
-        const auto env = QProcessEnvironment::systemEnvironment();
-        if (!env.value("WAYLAND_DISPLAY").isEmpty() || env.value("XDG_SESSION_TYPE").compare("wayland", Qt::CaseInsensitive) == 0) {
-            qputenv("QT_QPA_PLATFORM", "wayland;xcb");
-        } else if (!env.value("DISPLAY").isEmpty()) {
-            qputenv("QT_QPA_PLATFORM", "xcb");
-        }
-    }
+    Zalos::Core::Platform::WindowFrame::applyPlatform();
 
     configureInputMethod();
     setupMinimalPluginPath();
@@ -425,6 +422,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Platform::WheelBoost wheelBoost;
     Zalos::Core::Platform::MiddleAutoScroll middleAutoScroll;
     Zalos::Core::Platform::SwipeBack swipeBack;
+    Zalos::Core::Platform::WheelZoom wheelZoom;
 
     QCommandLineParser parser;
     parser.setApplicationDescription("Zalos - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
@@ -466,9 +464,14 @@ int main(int argc, char* argv[]) {
 
     Zalos::Core::Platform::ThemeManager::registerEmojiFallbackFont();
     auto themeManager = new Zalos::Core::Platform::ThemeManager(&app);
-    Q_UNUSED(themeManager);
     const auto zaloClientOwner = std::make_unique<Zalos::Core::Network::ZaloClient>();
     auto* zaloClient = zaloClientOwner.get();
+    themeManager->setInterfaceScalePercent(zaloClient->interfaceScale());
+    zaloClient->messageModel()->setUiScale(themeManager->uiScale());
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient,
+                     [zaloClient, themeManager]() {
+        zaloClient->messageModel()->setUiScale(themeManager->uiScale());
+    });
     auto trayController = new Zalos::Core::Platform::SystemTrayController(&app);
     trayController->seedAvailabilitySync();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::availabilityChanged, zaloClient,
@@ -612,6 +615,8 @@ int main(int argc, char* argv[]) {
     zaloClient->startUpdateSchedule();
     QObject::connect(&swipeBack, &Zalos::Core::Platform::SwipeBack::swipeBack, zaloClient,
                      &Zalos::Core::Network::ZaloClient::swipeBackRequested);
+    QObject::connect(&wheelZoom, &Zalos::Core::Platform::WheelZoom::zoomStep, zaloClient,
+                     &Zalos::Core::Network::ZaloClient::interfaceZoomRequested);
 
     for (QObject* obj : engine.rootObjects()) {
         auto* window = qobject_cast<QQuickWindow*>(obj);
@@ -619,6 +624,7 @@ int main(int argc, char* argv[]) {
         window->installEventFilter(&wheelBoost);
         window->installEventFilter(&middleAutoScroll);
         window->installEventFilter(&swipeBack);
+        window->installEventFilter(&wheelZoom);
         auto attemptMarked = std::make_shared<bool>(false);
         auto firstFrameSwapped = std::make_shared<bool>(false);
         if (window->isVisible() && renderProfile.guarded()) {
@@ -669,13 +675,9 @@ int main(int argc, char* argv[]) {
             Zalos::Core::Platform::RenderGuard::recordFailure(renderProfile.backend);
             performRestart();
         });
-        QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::memoryTrimRequested, window, [window, &engine]() {
+        QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::memoryTrimRequested, &engine, [&engine]() {
             engine.collectGarbage();
             engine.trimComponentCache();
-            window->releaseResources();
-#ifdef __GLIBC__
-            malloc_trim(0);
-#endif
         });
     }
 

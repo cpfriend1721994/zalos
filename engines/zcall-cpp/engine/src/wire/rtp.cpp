@@ -91,14 +91,12 @@ QByteArray buildGroupVideoRtpHeader(const RtpHeaderArgs& a, const SfuExt& sfu) {
 }
 
 QByteArray buildGroupAudioRtpHeader(const RtpHeaderArgs& a) {
-    QByteArray h(12 + 4 + 16, '\0');
+    QByteArray h(12 + 4 + 12, '\0');
     baseHeader(h, a);
-    wr16be(h, 14, 4);
+    wr16be(h, 14, 3);
     h[16] = char((kAudioLevelExtId << 4) | 0);
     h[17] = char(std::min(127, std::max(0, a.level)));
-    h[18] = char((kTwccExtId << 4) | 1);
-    wr16be(h, 19, a.twSeq);
-    writeCaptureNtp(h, 21, a.captureMs);
+    writeCaptureNtp(h, 18, a.captureMs);
     return h;
 }
 

@@ -381,9 +381,9 @@ Rectangle {
             Rectangle {
                 visible: root.isVideo && !root.videoPlaying && !root.videoFailed
                 anchors.centerIn: parent
-                width: 64
-                height: 64
-                radius: 32
+                width: Theme.dp(64)
+                height: Theme.dp(64)
+                radius: width / 2
                 color: "#99000000"
                 ZIcon { anchors.centerIn: parent; name: "play"; size: 32; color: "#FFFFFF" }
             }
@@ -428,9 +428,9 @@ Rectangle {
                 id: navBtn
                 required property var modelData
                 visible: root.count > 1
-                width: 44
-                height: 44
-                radius: 22
+                width: Theme.dp(44)
+                height: Theme.dp(44)
+                radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: navBtn.modelData.left ? parent.left : undefined
                 anchors.right: navBtn.modelData.left ? undefined : parent.right
@@ -451,24 +451,24 @@ Rectangle {
         id: videoControls
         visible: root.isVideo
         anchors.bottom: strip.visible ? strip.top : parent.bottom
-        anchors.bottomMargin: strip.visible ? 8 : 16
+        anchors.bottomMargin: strip.visible ? Theme.dp(8) : Theme.dp(16)
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - 48, 640)
-        height: 44
-        radius: 22
+        width: Math.min(parent.width - Theme.dp(48), Theme.dp(640))
+        height: Theme.dp(44)
+        radius: height / 2
         color: "#A6000000"
         MouseArea { anchors.fill: parent }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 14
-            spacing: 10
+            anchors.leftMargin: Theme.dp(12)
+            anchors.rightMargin: Theme.dp(14)
+            spacing: Theme.dp(10)
 
             Rectangle {
-                Layout.preferredWidth: 32
-                Layout.preferredHeight: 32
-                radius: 16
+                Layout.preferredWidth: Theme.dp(32)
+                Layout.preferredHeight: Theme.dp(32)
+                radius: width / 2
                 color: playBtnMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor
                 ZIcon {
                     anchors.centerIn: parent
@@ -528,9 +528,9 @@ Rectangle {
             }
 
             Rectangle {
-                Layout.preferredWidth: 32
-                Layout.preferredHeight: 32
-                radius: 16
+                Layout.preferredWidth: Theme.dp(32)
+                Layout.preferredHeight: Theme.dp(32)
+                radius: Theme.dp(16)
                 color: muteBtnMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor
                 ZIcon {
                     anchors.centerIn: parent
@@ -554,7 +554,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 56
+        height: Theme.dp(56)
         color: "#59000000"
         MouseArea { anchors.fill: parent }
 
@@ -603,13 +603,13 @@ Rectangle {
                 property string label: ""
                 property bool active: false
                 signal clicked()
-                implicitHeight: 36
-                implicitWidth: label.length > 0 ? labelText.implicitWidth + 20 : 36
+                implicitHeight: Theme.dp(36)
+                implicitWidth: label.length > 0 ? labelText.implicitWidth + Theme.dp(20) : Theme.dp(36)
                 width: implicitWidth
                 height: implicitHeight
                 Layout.preferredHeight: implicitHeight
                 Layout.preferredWidth: implicitWidth
-                radius: 18
+                radius: height / 2
                 color: active ? Theme.zaloBlue : (tbMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
                 ZIcon { visible: tb.icon.length > 0; anchors.centerIn: parent; name: tb.icon; size: 20; color: "#FFFFFF" }
                 Text {
@@ -701,12 +701,12 @@ Rectangle {
         reuseItems: true
         visible: root.count > 1
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: Theme.dp(12)
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - 48, root.count * 64)
-        height: 56
+        width: Math.min(parent.width - Theme.dp(48), root.count * Theme.dp(64))
+        height: Theme.dp(56)
         orientation: ListView.Horizontal
-        spacing: 8
+        spacing: Theme.dp(8)
         clip: true
         model: ImageViewerState.items
         currentIndex: ImageViewerState.index
@@ -716,9 +716,9 @@ Rectangle {
             id: thumbTile
             required property var modelData
             required property int index
-            width: 56
-            height: 56
-            radius: 6
+            width: Theme.dp(56)
+            height: Theme.dp(56)
+            radius: Theme.dp(6)
             color: "transparent"
             border.width: thumbTile.index === ImageViewerState.index ? 2 : 0
             border.color: "#FFFFFF"
@@ -735,9 +735,9 @@ Rectangle {
             Rectangle {
                 visible: !!(thumbTile.modelData.isVideo)
                 anchors.centerIn: parent
-                width: 22
-                height: 22
-                radius: 11
+                width: Theme.dp(22)
+                height: Theme.dp(22)
+                radius: width / 2
                 color: "#99000000"
                 ZIcon { anchors.centerIn: parent; name: "play"; size: 12; color: "#FFFFFF" }
             }
@@ -813,9 +813,9 @@ Rectangle {
                     property string icon: ""
                     property string tip: ""
                     y: Math.round((annotateRow.height - height) / 2)
-                    width: 32
-                    height: 32
-                    radius: 16
+                    width: Theme.dp(32)
+                    height: Theme.dp(32)
+                    radius: width / 2
                     color: root.currentDrawTool === atb.tool ? Theme.zaloBlue : (atbMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor)
                     ZIcon { anchors.centerIn: parent; name: atb.icon; size: 18; color: "#FFFFFF" }
                     MouseArea {
@@ -835,7 +835,7 @@ Rectangle {
                 AnnotateToolBtn { tool: "arrow"; icon: "forward"; tip: I18n.t("Vẽ mũi tên", "Arrow") }
                 AnnotateToolBtn { tool: "text"; icon: "format_text"; tip: I18n.t("Chèn chữ", "Text note") }
 
-                Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: 24; color: "#33FFFFFF" }
+                Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
 
                 Repeater {
                     model: ["#FF3B30", "#FFCC00", "#34C759", "#007AFF", "#FFFFFF"]
@@ -843,9 +843,9 @@ Rectangle {
                         id: swatchBtn
                         required property string modelData
                         y: Math.round((annotateRow.height - height) / 2)
-                        width: 22
-                        height: 22
-                        radius: 11
+                        width: Theme.dp(22)
+                        height: Theme.dp(22)
+                        radius: width / 2
                         color: swatchBtn.modelData
                         border.color: root.drawColor === swatchBtn.modelData ? "#FFFFFF" : "#4C000000"
                         border.width: root.drawColor === swatchBtn.modelData ? 2 : 1
@@ -858,13 +858,13 @@ Rectangle {
                     }
                 }
 
-                Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: 24; color: "#33FFFFFF" }
+                Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
 
                 Rectangle {
                     y: Math.round((annotateRow.height - height) / 2)
-                    width: 32
-                    height: 32
-                    radius: 16
+                    width: Theme.dp(32)
+                    height: Theme.dp(32)
+                    radius: width / 2
                     color: undoMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "undo"; size: 18; color: root.strokes.length > 0 ? "#FFFFFF" : "#777777" }
                     MouseArea {
@@ -885,9 +885,9 @@ Rectangle {
 
                 Rectangle {
                     y: Math.round((annotateRow.height - height) / 2)
-                    width: 32
-                    height: 32
-                    radius: 16
+                    width: Theme.dp(32)
+                    height: Theme.dp(32)
+                    radius: width / 2
                     color: clearMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "trash"; size: 18; color: root.strokes.length > 0 ? "#FFFFFF" : "#777777" }
                     MouseArea {

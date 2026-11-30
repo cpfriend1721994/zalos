@@ -555,8 +555,6 @@ Rectangle {
 
                                             ZAvatar {
                                                 Layout.alignment: Qt.AlignHCenter
-                                                Layout.preferredWidth: 64
-                                                Layout.preferredHeight: 64
                                                 size: 64
                                                 avatarUrl: ZaloClient.scannedUserAvatar
                                                 name: ZaloClient.scannedUserName
@@ -657,8 +655,8 @@ Rectangle {
 
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 42
-                                        radius: 8
+                                        Layout.preferredHeight: Theme.dp(42)
+                                        radius: Theme.dp(8)
                                         color: ThemeManager.hoverColor
                                         border.color: phoneInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                                         border.width: 1
@@ -707,8 +705,8 @@ Rectangle {
 
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 42
-                                        radius: 8
+                                        Layout.preferredHeight: Theme.dp(42)
+                                        radius: Theme.dp(8)
                                         color: ThemeManager.hoverColor
                                         border.color: passInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                                         border.width: 1
@@ -741,8 +739,8 @@ Rectangle {
                                             }
 
                                             Item {
-                                                Layout.preferredWidth: 24
-                                                Layout.preferredHeight: 24
+                                                Layout.preferredWidth: Theme.dp(24)
+                                                Layout.preferredHeight: Theme.dp(24)
 
                                                 ZIcon {
                                                     anchors.centerIn: parent

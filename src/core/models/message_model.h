@@ -168,10 +168,13 @@ public:
     };
     static QVector<LinkSpan> findLinks(const QString& text);
     static QString linkifyPlain(const QString& text);
-    static QString linkify(const QString& text);
-    static QString linkify(const QString& text, const QVector<MessageMention>& mentions);
-    static QString styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles);
-    static int jumboEmojiSizeFor(const QString& text);
+    static QString linkify(const QString& text, qreal uiScale = 1.0);
+    static QString linkify(const QString& text, const QVector<MessageMention>& mentions, qreal uiScale = 1.0);
+    static QString styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles,
+                              qreal uiScale = 1.0);
+    static int jumboEmojiSizeFor(const QString& text, qreal uiScale = 1.0);
+    qreal uiScale() const { return m_uiScale; }
+    void setUiScale(qreal scale);
     static QString internMessageType(QStringView type);
     static QString internStatus(QStringView status);
     void setPollData(qint64 pollId, const QVariantMap& data, const QString& convId = QString());
@@ -207,6 +210,7 @@ private:
     QString m_unreadMarkerId;
     int m_pendingUnread{0};
     int m_lastMineRow{-1};
+    qreal m_uiScale{1.0};
     quint64 m_richTextRev{0};
     mutable QCache<QString, QString> m_richTextLru{64};
 };

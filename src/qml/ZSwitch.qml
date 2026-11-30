@@ -6,8 +6,8 @@ Item {
     property bool checked: false
     signal toggled(bool checked)
 
-    implicitWidth: 40
-    implicitHeight: 24
+    implicitWidth: Theme.dp(40)
+    implicitHeight: Theme.dp(24)
     opacity: enabled ? 1.0 : 0.9
     activeFocusOnTab: enabled
     Keys.onSpacePressed: function(event) {
@@ -24,9 +24,9 @@ Item {
     Rectangle {
         id: track
         anchors.verticalCenter: parent.verticalCenter
-        width: 40
-        height: 20
-        radius: 10
+        width: Theme.dp(40)
+        height: Theme.dp(20)
+        radius: height / 2
         border.width: root.activeFocus ? 2 : 0
         border.color: Theme.zaloBlue
         color: root.enabled ? (root.checked ? Theme.accent : Theme.inactiveSubtle)
@@ -34,11 +34,11 @@ Item {
         Behavior on color { ColorAnimation { duration: 120 } }
 
         Rectangle {
-            width: 16
-            height: 16
-            radius: 8
-            y: 2
-            x: root.checked ? track.width - width - 2 : 2
+            width: Theme.dp(16)
+            height: Theme.dp(16)
+            radius: height / 2
+            y: Math.round((track.height - height) / 2)
+            x: root.checked ? track.width - width - Theme.dp(2) : Theme.dp(2)
             color: "#FFFFFF"
             border.width: 1
             border.color: Qt.rgba(0, 0, 0, 0.08)

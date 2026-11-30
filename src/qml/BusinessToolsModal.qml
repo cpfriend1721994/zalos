@@ -59,11 +59,11 @@ Item {
 
     Rectangle {
         id: card
-        width: Math.min(parent.width - 32, 660)
-        height: Math.min(parent.height - 40, 620)
+        width: Math.min(parent.width - Theme.dp(32), Theme.dp(660))
+        height: Math.min(parent.height - Theme.dp(40), Theme.dp(620))
         anchors.centerIn: parent
         color: ThemeManager.surfaceColor
-        radius: 12
+        radius: Theme.dp(12)
         border.color: ThemeManager.borderColor
         border.width: 1
         clip: true
@@ -76,21 +76,21 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 54
+                height: Theme.dp(54)
                 color: ThemeManager.surfaceColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 12
-                    spacing: 10
+                    anchors.leftMargin: Theme.dp(16)
+                    anchors.rightMargin: Theme.dp(12)
+                    spacing: Theme.dp(10)
 
                     Rectangle {
-                        width: 32
-                        height: 32
-                        radius: 16
+                        width: Theme.dp(32)
+                        height: Theme.dp(32)
+                        radius: width / 2
                         color: ThemeManager.accentTonalColor
                         ZIcon {
                             anchors.centerIn: parent
@@ -126,9 +126,9 @@ Item {
                     }
 
                     Rectangle {
-                        width: 28
-                        height: 28
-                        radius: 14
+                        width: Theme.dp(28)
+                        height: Theme.dp(28)
+                        radius: width / 2
                         color: closeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                         ZIcon {
                             anchors.centerIn: parent
@@ -206,9 +206,9 @@ Item {
                                 readonly property bool selected: ZaloClient.businessTab === tabBtn.tabKey
 
                                 anchors.verticalCenter: parent.verticalCenter
-                                height: 30
-                                width: tabInner.implicitWidth + 20
-                                radius: 15
+                                height: Theme.dp(30)
+                                width: tabInner.implicitWidth + Theme.dp(20)
+                                radius: height / 2
                                 onSelectedChanged: if (tabBtn.selected) tabFlick.revealItem(tabBtn)
                                 color: tabBtn.selected
                                        ? ThemeManager.accentTonalColor
@@ -471,9 +471,9 @@ Item {
                                         readonly property bool active: cid === ZaloClient.selectedCatalogId
                                         readonly property bool isDefault: root.boolField(catChip.modelData, "isDefault")
                                         anchors.verticalCenter: parent.verticalCenter
-                                        height: 28
-                                        width: catChipRow.implicitWidth + 16
-                                        radius: 14
+                                        height: Theme.dp(28)
+                                        width: catChipRow.implicitWidth + Theme.dp(16)
+                                        radius: height / 2
                                         color: active ? ThemeManager.accentTonalColor : ThemeManager.cardBackgroundColor
                                         border.color: active ? Theme.zaloBlue : ThemeManager.borderColor
                                         RowLayout {
@@ -490,9 +490,9 @@ Item {
                                             }
                                             Rectangle {
                                                 visible: !catChip.isDefault
-                                                width: 14
-                                                height: 14
-                                                radius: 7
+                                                width: Theme.dp(14)
+                                                height: Theme.dp(14)
+                                                radius: width / 2
                                                 color: catDelMouse.containsMouse ? Theme.badgeRed : ThemeManager.hoverClearColor
                                                 ZIcon {
                                                     anchors.centerIn: parent
@@ -647,26 +647,26 @@ Item {
                                     }
                                     readonly property string pId: root.strField(prodRow.modelData, "productId")
                                     width: prodList.width
-                                    height: 74
-                                    radius: 8
+                                    height: Theme.dp(74)
+                                    radius: Theme.dp(8)
                                     color: ThemeManager.surfaceColor
                                     border.color: ThemeManager.borderColor
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.margins: 10
-                                        spacing: 10
+                                        anchors.margins: Theme.dp(10)
+                                        spacing: Theme.dp(10)
 
                                         Rectangle {
-                                            width: 52
-                                            height: 52
-                                            radius: 6
+                                            width: Theme.dp(52)
+                                            height: Theme.dp(52)
+                                            radius: Theme.dp(6)
                                             color: ThemeManager.cardBackgroundColor
                                             clip: true
                                             ZRoundedImage {
                                                 visible: prodRow.pImg.length > 0
                                                 anchors.fill: parent
-                                                radius: 6
+                                                radius: Theme.dp(6)
                                                 source: prodRow.pImg
                                             }
                                             ZIcon {
@@ -749,9 +749,9 @@ Item {
 
                                 Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
-                                    width: 44
-                                    height: 44
-                                    radius: 22
+                                    width: Theme.dp(44)
+                                    height: Theme.dp(44)
+                                    radius: width / 2
                                     color: ThemeManager.cardBackgroundColor
                                     ZIcon {
                                         anchors.centerIn: parent
@@ -1039,9 +1039,9 @@ Item {
 
                                 Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
-                                    width: 44
-                                    height: 44
-                                    radius: 22
+                                    width: Theme.dp(44)
+                                    height: Theme.dp(44)
+                                    radius: width / 2
                                     color: ThemeManager.cardBackgroundColor
                                     ZIcon {
                                         anchors.centerIn: parent
@@ -1096,8 +1096,8 @@ Item {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            height: 100
-                            radius: 12
+                            height: Math.max(Theme.dp(100), pkgCardLayout.implicitHeight + Theme.dp(36))
+                            radius: Theme.dp(12)
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
                                 GradientStop { position: 0.0; color: pkgTab.pkgActive ? "#1A56DB" : "#374151" }
@@ -1105,13 +1105,14 @@ Item {
                             }
 
                             RowLayout {
+                                id: pkgCardLayout
                                 anchors.fill: parent
-                                anchors.margins: 18
-                                spacing: 14
+                                anchors.margins: Theme.dp(18)
+                                spacing: Theme.dp(14)
                                 Rectangle {
-                                    width: 44
-                                    height: 44
-                                    radius: 22
+                                    width: Theme.dp(44)
+                                    height: Theme.dp(44)
+                                    radius: width / 2
                                     color: "#33FFFFFF"
                                     ZIcon {
                                         anchors.centerIn: parent
@@ -1161,9 +1162,9 @@ Item {
                                 property string label: ""
                                 spacing: 10
                                 Rectangle {
-                                    width: 20
-                                    height: 20
-                                    radius: 10
+                                    width: Theme.dp(20)
+                                    height: Theme.dp(20)
+                                    radius: width / 2
                                     color: "#3333B266"
                                     ZIcon {
                                         anchors.centerIn: parent

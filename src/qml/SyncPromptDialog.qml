@@ -10,10 +10,10 @@ Rectangle {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 420)
-        implicitHeight: col.implicitHeight + 48
+        width: Math.min(parent.width - Theme.dp(32), Theme.dp(420))
+        implicitHeight: col.implicitHeight + Theme.dp(48)
         height: implicitHeight
-        radius: 12
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -21,14 +21,14 @@ Rectangle {
         ColumnLayout {
             id: col
             anchors.fill: parent
-            anchors.margins: 24
-            spacing: 14
+            anchors.margins: Theme.dp(24)
+            spacing: Theme.dp(14)
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                width: 56
-                height: 56
-                radius: 28
+                width: Theme.dp(56)
+                height: Theme.dp(56)
+                radius: Theme.dp(28)
                 color: Theme.zaloBlueLight
                 ZIcon { anchors.centerIn: parent; name: "refresh"; size: 28; color: Theme.zaloBlueTonalText }
             }

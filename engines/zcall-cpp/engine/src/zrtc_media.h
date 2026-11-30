@@ -147,7 +147,7 @@ private:
     bool fromTrusted(const Server& from) const;
     bool isP2pCandidate(const Server& from) const;
     template <std::size_t N>
-    MediaRx acceptRtp(const QByteArray& rtp, const Server& from, SsrcTable<RxStream<N>>& table, Inbound& out);
+    MediaRx acceptRtp(const QByteArray& rtp, const Server& from, SsrcTable<RxStream<N>>& table, Inbound& out, bool indexZero);
 
     struct Reply {
         Server server;
@@ -245,6 +245,9 @@ private:
     std::optional<Server> m_activeServer;
     uint32_t m_serverToken{0};
     std::optional<SrtpKeys> m_srtp;
+    std::optional<IndexZeroStreams> m_indexZero;
+    bool m_noSeqAudio{false};
+    bool m_noSeqVideo{false};
     std::unique_ptr<RtcpFeedback> m_rtcp;
     std::unique_ptr<NackTracker> m_nack;
     std::unique_ptr<SendRate> m_sendRate;

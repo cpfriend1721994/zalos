@@ -119,6 +119,26 @@ RUN pip3 install --break-system-packages --no-cache-dir aqtinstall \
     && pip3 uninstall -y --break-system-packages aqtinstall \
     && rm -rf /tmp/qt-src /tmp/qsql-build /tmp/sqlite-amalgamation.zip
 
+RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends extra-cmake-modules gettext libx11-dev libx11-xcb-dev \
+    && curl -fsSL https://github.com/fcitx/fcitx5-qt/archive/refs/tags/5.1.17.tar.gz -o /tmp/fcitx5-qt.tar.gz \
+    && echo "6c919e9e5a4c5525aaf11727bfb37cb92b3107a8a880f3e331443816806c54f9  /tmp/fcitx5-qt.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/fcitx5-qt.tar.gz -C /tmp \
+    && LD_LIBRARY_PATH=/opt/qt6/lib /opt/qt6/bin/qt-cmake -G Ninja \
+        -S /tmp/fcitx5-qt-5.1.17 -B /tmp/fcitx5-build \
+        -DCMAKE_BUILD_TYPE=Release -DENABLE_QT4=OFF -DENABLE_QT5=OFF -DENABLE_QT6=ON \
+        -DBUILD_ONLY_PLUGIN=ON -DBUILD_STATIC_PLUGIN=OFF -DENABLE_X11=ON -DWITH_FCITX_PLUGIN_NAME=ON \
+    && LD_LIBRARY_PATH=/opt/qt6/lib cmake --build /tmp/fcitx5-build --parallel "$(nproc)" \
+    && FCITX_PLUGIN="$(find /tmp/fcitx5-build -name libfcitx5platforminputcontextplugin.so -type f | head -n 1)" \
+    && test -n "${FCITX_PLUGIN}" \
+    && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${FCITX_PLUGIN}" | grep -q 'not found' \
+    && strings "${FCITX_PLUGIN}" | grep -q 'fcitx' \
+    && strip --strip-unneeded "${FCITX_PLUGIN}" \
+    && install -m 0755 "${FCITX_PLUGIN}" /opt/qt6/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so \
+    && rm -rf /tmp/fcitx5-qt.tar.gz /tmp/fcitx5-qt-5.1.17 /tmp/fcitx5-build
+
 ENV QT_ROOT=/opt/qt6
 ENV Qt6_DIR=/opt/qt6/lib/cmake/Qt6
 ENV CMAKE_PREFIX_PATH=/opt/qt6

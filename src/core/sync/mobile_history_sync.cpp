@@ -60,6 +60,7 @@ constexpr int kDownloadRetryBaseMs = 1000;
 constexpr int kDownloadRetryMaxMs = 8000;
 constexpr int kRetryAfterMaxMs = 30000;
 constexpr qint64 kMaxV2BatchBytes = 64LL * 1024 * 1024;
+constexpr qint64 kV2StreamChunkBytes = 1024 * 1024;
 constexpr qint64 kMaxSyncLogBytes = 2LL * 1024 * 1024;
 
 QString typeName(int t) {
@@ -2013,9 +2014,29 @@ void MobileHistorySync::processNextV2Download() {
         fail(L("Không tải được dữ liệu từ điện thoại.", "Couldn't download the data from the phone."));
         return;
     }
-    reply->setReadBufferSize(kMaxV2BatchBytes + 1);
+    std::shared_ptr<QFile> spool;
+    if (task.batchType == 1 && m_v2HasSession) {
+        spool = std::make_shared<QFile>(QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq)));
+        if (spool->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            spool->setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        } else {
+            spool.reset();
+        }
+    }
+    reply->setReadBufferSize(spool ? kV2StreamChunkBytes : kMaxV2BatchBytes + 1);
     m_download = reply;
     auto tooLarge = std::make_shared<bool>(false);
+    auto spoolFailed = std::make_shared<bool>(false);
+    if (spool) {
+        connect(reply, &QNetworkReply::readyRead, this, [reply, spool, spoolFailed]() {
+            const QByteArray chunk = reply->readAll();
+            if (*spoolFailed || chunk.isEmpty()) return;
+            if (spool->write(chunk) != chunk.size()) {
+                *spoolFailed = true;
+                reply->abort();
+            }
+        });
+    }
     connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, gen, tooLarge](qint64 got, qint64 total) {
         if (gen != m_generation || !m_v2Active) return;
         m_timeout.start(kDownloadStallMs);
@@ -2024,10 +2045,23 @@ void MobileHistorySync::processNextV2Download() {
             reply->abort();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, gen, task, tooLarge]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gen, task, tooLarge, spool, spoolFailed]() {
         reply->deleteLater();
         if (m_download == reply) m_download.clear();
-        if (gen != m_generation || !m_v2Active) return;
+        bool spooled = false;
+        if (spool) {
+            const QByteArray tail = reply->readAll();
+            if (!*spoolFailed && !tail.isEmpty() && spool->write(tail) != tail.size()) *spoolFailed = true;
+            if (!spool->flush()) *spoolFailed = true;
+            spooled = !*spoolFailed && !*tooLarge && reply->error() == QNetworkReply::NoError && spool->size() > 0
+                      && spool->size() <= kMaxV2BatchBytes;
+            spool->close();
+            if (!spooled) QFile::remove(spool->fileName());
+        }
+        if (gen != m_generation || !m_v2Active) {
+            if (spooled) QFile::remove(spool->fileName());
+            return;
+        }
 
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (*tooLarge) {
@@ -2046,6 +2080,19 @@ void MobileHistorySync::processNextV2Download() {
                 ? Network::ErrorCatalog::render(httpStatus, QStringLiteral("HTTP %1").arg(httpStatus), en)
                 : Network::ErrorCatalog::render(0, reply->errorString(), en);
             fail(L("Không nhận được tin nhắn từ điện thoại: ", "Couldn't receive messages from the phone: ") + detail);
+            return;
+        }
+        if (spool) {
+            m_v2InFlightDownload = false;
+            if (!spooled) {
+                releaseV2Sessions(2);
+                m_v2Active = false;
+                fail(L("Không lưu tạm được tin nhắn điện thoại gửi. Hãy kiểm tra dung lượng trống rồi thử lại.",
+                       "Couldn't save the messages sent by the phone. Check free disk space and try again."));
+                return;
+            }
+            m_v2Spooled.append(spool->fileName());
+            pumpV2();
             return;
         }
         const QByteArray bytes = reply->readAll();
@@ -2110,21 +2157,26 @@ void MobileHistorySync::pumpV2() {
 }
 
 void MobileHistorySync::startV2Parse() {
-    const QByteArray bytes = takeV2Batch(m_v2Spooled.takeFirst());
-    if (bytes.isEmpty()) {
-        releaseV2Sessions(2);
-        m_v2Active = false;
-        fail(L("Không đọc lại được tin nhắn đã lưu tạm. Vui lòng thử lại.",
-               "Couldn't read back the saved messages. Please try again."));
-        return;
-    }
+    const QString path = m_v2Spooled.takeFirst();
     m_v2Parsing = true;
     const quint64 gen = m_generation;
     const V2::SessionRecord session = m_v2Session;
     const QString myNoisedUid = m_v2OwnGlobalId;
     const bool tryConv = m_v2Phase == V2Phase::Conversation;
     const QPointer<MobileHistorySync> self(this);
-    QThreadPool::globalInstance()->start([self, gen, bytes, session, myNoisedUid, tryConv]() {
+    QThreadPool::globalInstance()->start([self, gen, path, session, myNoisedUid, tryConv]() {
+        const QByteArray bytes = takeV2Batch(path);
+        if (bytes.isEmpty()) {
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen]() {
+                if (!self || gen != self->m_generation || !self->m_v2Active) return;
+                self->m_v2Parsing = false;
+                self->releaseV2Sessions(2);
+                self->m_v2Active = false;
+                self->fail(self->L("Không đọc lại được tin nhắn đã lưu tạm. Vui lòng thử lại.",
+                                   "Couldn't read back the saved messages. Please try again."));
+            }, Qt::QueuedConnection);
+            return;
+        }
         V2MessageParseResult res = parseV2MessageBatch(bytes, session, myNoisedUid, tryConv);
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, res = std::move(res)]() mutable {
             if (!self || gen != self->m_generation || !self->m_v2Active) return;

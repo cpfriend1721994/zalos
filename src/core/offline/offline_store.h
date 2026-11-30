@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QString>
 #include <QHash>
+#include <QStringList>
 #include <QSet>
 #include <QJsonObject>
 #include <QPair>
@@ -53,6 +54,21 @@ public:
     bool initializeDatabase(const QString& customPath = QString());
     void migrateStorage();
     bool isDatabaseOpen() const { return m_db.isOpen(); }
+    QString databasePath() const { return m_dbPath; }
+    bool snapshotTo(const QString& destPath);
+    struct ExportSummary {
+        qint64 dbBytes{0};
+        int messageCount{0};
+        int conversationCount{0};
+    };
+    ExportSummary exportSummary() const;
+    struct MergeResult {
+        bool ok{false};
+        int messagesAdded{0};
+        int conversationsAdded{0};
+        QString error;
+    };
+    MergeResult mergeFromSnapshot(const QString& snapshotPath);
     QString connectionNameForTesting() const { return m_db.connectionName(); }
 
     static constexpr int kReparseChunkRows = 500;
@@ -86,6 +102,7 @@ public:
     bool recordGroupSeen(const QString& msgId, const QString& userId);
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
                                               int limit = 2000, qint64 beforeTs = 0);
+    QHash<QString, Models::MessageItem> loadLatestMessages(const QStringList& convIds);
     QJsonObject rawMessage(const QString& msgId) const;
 
     struct SearchHit {
@@ -173,6 +190,7 @@ signals:
 private:
     bool m_isOfflineActive{false};
     QString m_syncState{"CONNECTED"};
+    QString m_dbPath;
     QSqlDatabase m_db;
     std::unique_ptr<QSqlQuery> m_saveMessageQuery;
     std::unique_ptr<QSqlQuery> m_messageExistsQuery;

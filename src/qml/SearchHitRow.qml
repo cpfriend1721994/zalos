@@ -12,9 +12,9 @@ RowLayout {
     property string dateText: ""
     property bool isGroup: false
 
-    anchors.leftMargin: 16
-    anchors.rightMargin: 12
-    spacing: 10
+    anchors.leftMargin: Theme.dp(16)
+    anchors.rightMargin: Theme.dp(12)
+    spacing: Theme.dp(10)
 
     ZAvatar {
         size: root.avatarSize

@@ -67,14 +67,14 @@ Rectangle {
     function followEndIfSticky(): void {
         if (messageList && messageList.stickToBottom) root.followEnd();
     }
-    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(280, width)
-    readonly property bool infoOverlay: ZaloClient.showConversationInfo && (root.compactWindow || width < 620)
+    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(280), width)
+    readonly property bool infoOverlay: ZaloClient.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
     readonly property bool headerOverflow: root.compactWindow
-    readonly property bool headerSearchOverflow: width < 420
-    readonly property bool composerOverflow: width < 480
+    readonly property bool headerSearchOverflow: width < Theme.dp(420)
+    readonly property bool composerOverflow: width < Theme.dp(480)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
-    readonly property real composerMinTextHeight: composerLineHeight * (root.shortWindow ? 1 : 3) + 16
-    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + 16
+    readonly property real composerMinTextHeight: composerLineHeight * (root.shortWindow ? 1 : 3) + Theme.dp(16)
+    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property list<string> searchHits: []
     property var searchHitDetails: []
@@ -667,16 +667,23 @@ Rectangle {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 56
+                height: Theme.dp(56)
                 color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: ThemeManager.borderColor
+                    z: 2
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 16
-                    spacing: 10
+                    anchors.leftMargin: Theme.dp(12)
+                    anchors.rightMargin: Theme.dp(16)
+                    spacing: Theme.dp(10)
 
                     ZIconButton {
                         id: btnBack
@@ -870,16 +877,23 @@ Rectangle {
                 objectName: "inChatSearchBar"
                 visible: root.showInChatSearch
                 Layout.fillWidth: true
-                height: 42
+                height: Theme.dp(42)
                 color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: ThemeManager.borderColor
+                    z: 2
+                }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    spacing: 10
+                    anchors.leftMargin: Theme.dp(16)
+                    anchors.rightMargin: Theme.dp(16)
+                    spacing: Theme.dp(10)
 
                     ZIcon { name: "search"; size: 16; color: Theme.zaloBlue }
 
@@ -938,9 +952,9 @@ Rectangle {
                             id: searchStepBtn
                             required property var modelData
                             visible: root.searchHits.length > 1
-                            width: 24
-                            height: 24
-                            radius: 12
+                            width: Theme.dp(24)
+                            height: Theme.dp(24)
+                            radius: width / 2
                             color: stepMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: searchStepBtn.modelData.icon; size: 14; color: ThemeManager.secondaryTextColor }
                             MouseArea {
@@ -959,9 +973,9 @@ Rectangle {
                     ZIconButton {
                         objectName: "searchResultsButton"
                         visible: root.searchHits.length > 0
-                        width: 24
-                        height: 24
-                        radius: 12
+                        width: Theme.dp(24)
+                        height: Theme.dp(24)
+                        radius: width / 2
                         iconName: "eye"
                         iconSize: 16
                         highlighted: searchResultsPopup.visible
@@ -975,9 +989,9 @@ Rectangle {
                     }
 
                     Rectangle {
-                        width: 24
-                        height: 24
-                        radius: 12
+                        width: Theme.dp(24)
+                        height: Theme.dp(24)
+                        radius: width / 2
                         color: closeSearchMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                         ZIcon {
@@ -1046,7 +1060,7 @@ Rectangle {
                                 readonly property var hit: root.searchHitDetails[root.searchHitDetails.length - 1 - resultRow.index] || ({})
                                 readonly property bool current: root.searchHits.length - 1 - root.searchCursor === resultRow.index
                                 width: ListView.view.width
-                                height: 60
+                                height: Theme.dp(60)
                                 color: resultRow.current ? ThemeManager.selectedColor
                                        : (resultHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                 HoverHandler { id: resultHover; cursorShape: Qt.PointingHandCursor }
@@ -1067,13 +1081,13 @@ Rectangle {
         Rectangle {
             visible: ZaloClient.antiPeeking
             Layout.fillWidth: true
-            implicitHeight: 32
+            implicitHeight: Theme.dp(32)
             color: Theme.zaloBlueLight
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 12
-                spacing: 8
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(8)
                 ZIcon { name: "eye_off"; size: 16; color: Theme.zaloBlueTonalText }
                 Text {
                     Layout.fillWidth: true
@@ -1151,14 +1165,15 @@ Rectangle {
 
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
-                        width: 140
-                        height: 36
-                        radius: 18
+                        width: Math.max(Theme.dp(140), helloBtnRow.implicitWidth + Theme.dp(28))
+                        height: Theme.dp(36)
+                        radius: height / 2
                         color: helloBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
                         RowLayout {
+                            id: helloBtnRow
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: Theme.dp(6)
                             Text { text: "👋"; font.pixelSize: Theme.fontBodyLarge }
                             Text {
                                 text: I18n.t("Gửi lời chào", "Say hello")
@@ -1398,9 +1413,9 @@ Rectangle {
                         spacing: 0
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 44
-                            Layout.leftMargin: 16
-                            Layout.rightMargin: 10
+                            Layout.preferredHeight: Theme.dp(44)
+                            Layout.leftMargin: Theme.dp(16)
+                            Layout.rightMargin: Theme.dp(10)
                             Text {
                                 Layout.fillWidth: true
                                 text: I18n.t("Danh sách ghim (%1)", "Pinboard (%1)").arg(ZaloClient.pins.pins.length)
@@ -1410,9 +1425,9 @@ Rectangle {
                                 color: ThemeManager.textColor
                             }
                             Rectangle {
-                                Layout.preferredHeight: 28
-                                Layout.preferredWidth: pinCollapseLabel.implicitWidth + 36
-                                radius: 4
+                                Layout.preferredHeight: Theme.dp(28)
+                                Layout.preferredWidth: pinCollapseLabel.implicitWidth + Theme.dp(36)
+                                radius: Theme.dp(4)
                                 color: pinCollapseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                 Text {
                                     id: pinCollapseLabel
@@ -1456,7 +1471,7 @@ Rectangle {
                                 required property var modelData
                                 required property int index
                                 width: pinPanelList.width
-                                height: 56
+                                height: Theme.dp(56)
                                 topic: pinPanelRow.modelData
                                 onActivated: root.openPinDetail(pinPanelRow.modelData.id || "")
                                 onMoreClicked: function(anchorItem) {
@@ -1593,11 +1608,11 @@ Rectangle {
 
                 header: Item {
                     width: messageList.width
-                    height: ZaloClient.isLoadingHistory ? 36 : 0
+                    height: ZaloClient.isLoadingHistory ? Theme.dp(36) : 0
                     BusyIndicator {
                         anchors.centerIn: parent
-                        width: 24
-                        height: 24
+                        width: Theme.dp(24)
+                        height: Theme.dp(24)
                         visible: ZaloClient.isLoadingHistory
                         running: visible && root.visible && root.windowShowing
                     }
@@ -1663,7 +1678,7 @@ Rectangle {
                                 color: Theme.zaloBlue
 
                                 SequentialAnimation on y {
-                                    running: typingIndicatorPill.isPartnerTyping && root.windowShowing
+                                    running: typingIndicatorPill.isPartnerTyping && typingIndicatorPill.visible && root.windowShowing
                                     loops: Animation.Infinite
                                     PauseAnimation { duration: dot.dotIndex * 140 }
                                     NumberAnimation { from: 0; to: -3; duration: 240; easing.type: Easing.OutQuad }
@@ -1738,16 +1753,16 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             visible: ZaloClient.replyTarget.id !== undefined
-            implicitHeight: 48
+            implicitHeight: Theme.dp(48)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 10
-                spacing: 10
-                Rectangle { Layout.preferredWidth: 3; Layout.fillHeight: true; Layout.topMargin: 8; Layout.bottomMargin: 8; color: Theme.zaloBlue }
+                anchors.leftMargin: Theme.dp(14)
+                anchors.rightMargin: Theme.dp(10)
+                spacing: Theme.dp(10)
+                Rectangle { Layout.preferredWidth: Theme.dp(3); Layout.fillHeight: true; Layout.topMargin: Theme.dp(8); Layout.bottomMargin: Theme.dp(8); color: Theme.zaloBlue }
                 ZIcon { name: "reply"; size: 16; color: Theme.zaloBlue }
                 Item {
                     Layout.fillWidth: true
@@ -1785,9 +1800,9 @@ Rectangle {
                     }
                 }
                 Rectangle {
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    radius: 12
+                    Layout.preferredWidth: Theme.dp(24)
+                    Layout.preferredHeight: Theme.dp(24)
+                    radius: width / 2
                     color: cancelReplyMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: ThemeManager.secondaryTextColor }
                     MouseArea {
@@ -1805,7 +1820,7 @@ Rectangle {
             id: draftAttachmentsBar
             Layout.fillWidth: true
             visible: draftAttachmentsModel.count > 0 && ZaloClient.composerLockReason.length === 0
-            implicitHeight: 76
+            implicitHeight: Theme.dp(76)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
@@ -1839,10 +1854,10 @@ Rectangle {
                         required property bool isImage
                         required property bool isVideo
                         required property int index
-                        width: draftChip.isImage ? 56 : Math.min(180, draftNameText.implicitWidth + 48)
-                        height: 56
+                        width: draftChip.isImage ? Theme.dp(56) : Math.min(Theme.dp(180), draftNameText.implicitWidth + Theme.dp(48))
+                        height: Theme.dp(56)
                         anchors.verticalCenter: parent.verticalCenter
-                        radius: 6
+                        radius: Theme.dp(6)
                         color: ThemeManager.hoverColor
                         border.color: ThemeManager.borderColor
                         border.width: 1
@@ -1861,9 +1876,9 @@ Rectangle {
                         RowLayout {
                             visible: !draftChip.isImage
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 24
-                            spacing: 6
+                            anchors.leftMargin: Theme.dp(8)
+                            anchors.rightMargin: Theme.dp(24)
+                            spacing: Theme.dp(6)
                             ZIcon {
                                 name: draftChip.isVideo ? "camera" : "file"
                                 size: 18
@@ -1883,10 +1898,10 @@ Rectangle {
                         Rectangle {
                             anchors.top: parent.top
                             anchors.right: parent.right
-                            anchors.margins: 2
-                            width: 18
-                            height: 18
-                            radius: 9
+                            anchors.margins: Theme.dp(2)
+                            width: Theme.dp(18)
+                            height: Theme.dp(18)
+                            radius: width / 2
                             color: removeDraftMouse.containsMouse ? Theme.badgeRed : "#99000000"
                             ZIcon { anchors.centerIn: parent; name: "close"; size: 10; color: "#FFFFFF" }
                             MouseArea {
@@ -1984,14 +1999,14 @@ Rectangle {
             objectName: "selectionBar"
             visible: root.selectionMode
             Layout.fillWidth: true
-            Layout.preferredHeight: 56
+            Layout.preferredHeight: Theme.dp(56)
             color: ThemeManager.surfaceColor
             Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: ThemeManager.dividerColor }
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                spacing: 8
+                anchors.leftMargin: Theme.dp(12)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(8)
                 ZIconButton {
                     iconName: "close"
                     iconSize: 16
@@ -2043,9 +2058,9 @@ Rectangle {
             visible: ZaloClient.composerLockReason.length === 0 && !root.selectionMode
             Layout.fillWidth: true
             readonly property real textAreaHeight: root.isEditorExpanded
-                ? Math.min(230, Math.max(110, Math.floor(root.height * 0.38)))
-                : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + 16))
-            readonly property real calculatedHeight: 32 + 1 + (root.isFormattingActive ? 34 : 0) + (ZaloClient.composerUrgency > 0 ? 26 : 0) + textAreaHeight + 32
+                ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
+                : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + Theme.dp(16)))
+            readonly property real calculatedHeight: Theme.dp(32) + 1 + (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -2114,20 +2129,20 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
+                    Layout.preferredHeight: Theme.dp(32)
                     color: "transparent"
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 6
+                        anchors.leftMargin: Theme.dp(12)
+                        anchors.rightMargin: Theme.dp(12)
+                        spacing: Theme.dp(6)
 
                         ZIconButton {
                             id: tbSticker
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "sticker"
@@ -2144,9 +2159,9 @@ Rectangle {
 
                         ZIconButton {
                             id: tbImage
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "image"
@@ -2157,9 +2172,9 @@ Rectangle {
 
                         ZIconButton {
                             id: tbClip
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "clip"
@@ -2171,9 +2186,9 @@ Rectangle {
                         ZIconButton {
                             id: tbSnip
                             visible: !root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "snip"
@@ -2185,9 +2200,9 @@ Rectangle {
 
                         ZIconButton {
                             id: tbMention
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             visible: ZaloClient.currentConversationIsGroup && !root.composerOverflow
@@ -2202,9 +2217,9 @@ Rectangle {
 
                         ZIconButton {
                             id: tbCard
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             visible: ZaloClient.currentConversationId.length > 0 && !root.composerOverflow
@@ -2216,9 +2231,9 @@ Rectangle {
 
                         ZIconButton {
                             id: tbPoll
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             visible: ZaloClient.currentConversationIsGroup && !root.composerOverflow
@@ -2231,9 +2246,9 @@ Rectangle {
                         ZIconButton {
                             id: tbReminder
                             visible: !root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "reminder"
@@ -2245,9 +2260,9 @@ Rectangle {
                         ZIconButton {
                             id: tbQuickMsg
                             visible: !root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "quick_message"
@@ -2258,9 +2273,9 @@ Rectangle {
 
                         ZIconButton {
                             id: tbVoice
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "mic"
@@ -2280,9 +2295,9 @@ Rectangle {
                         ZIconButton {
                             id: tbFormat
                             visible: !root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "format_text"
@@ -2295,9 +2310,9 @@ Rectangle {
                             id: tbUrgency
                             objectName: "urgencyButton"
                             visible: !root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "bell"
@@ -2312,9 +2327,9 @@ Rectangle {
                             id: tbMore
                             objectName: "composerMoreButton"
                             visible: root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "more_horiz"
@@ -2332,9 +2347,9 @@ Rectangle {
                         ZIconButton {
                             id: tbExpand
                             visible: !root.composerOverflow
-                            width: 28
-                            height: 28
-                            radius: 4
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: root.isEditorExpanded ? "collapse" : "expand"
@@ -2386,7 +2401,7 @@ Rectangle {
                     id: rtfToolbar
                     objectName: "formatToolbar"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.isFormattingActive ? 34 : 0
+                    Layout.preferredHeight: root.isFormattingActive ? Theme.dp(34) : 0
                     visible: root.isFormattingActive || Layout.preferredHeight > 0
                     clip: true
                     color: ThemeManager.cardBackgroundColor
@@ -2399,9 +2414,9 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 4
+                        anchors.leftMargin: Theme.dp(10)
+                        anchors.rightMargin: Theme.dp(10)
+                        spacing: Theme.dp(4)
 
                         Repeater {
                             model: [
@@ -2429,9 +2444,9 @@ Rectangle {
                                                            : fmtButton.modelData.st === "size" ? (fmtButton.fmtState.size || "").length > 0
                                                            : fmtButton.modelData.st === "color" ? (fmtButton.fmtState.color || "").length > 0
                                                            : fmtButton.fmtState[fmtButton.modelData.st] === true
-                                Layout.preferredWidth: 26
-                                Layout.preferredHeight: 26
-                                radius: 4
+                                Layout.preferredWidth: Theme.dp(26)
+                                Layout.preferredHeight: Theme.dp(26)
+                                radius: Theme.dp(4)
                                 color: fmtButton.on ? ThemeManager.selectedColor
                                        : fmtMouse.pressed ? ThemeManager.selectedColor
                                        : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
@@ -2478,10 +2493,10 @@ Rectangle {
                     Flickable {
                         id: flickArea
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        anchors.topMargin: 6
-                        anchors.bottomMargin: 4
+                        anchors.leftMargin: Theme.dp(12)
+                        anchors.rightMargin: Theme.dp(12)
+                        anchors.topMargin: Theme.dp(6)
+                        anchors.bottomMargin: Theme.dp(4)
                         contentWidth: width
                         contentHeight: msgInput.implicitHeight
                         clip: true
@@ -2590,20 +2605,20 @@ Rectangle {
 
                     Popup {
                         id: suggestPopup
-                        margins: 8
+                        margins: Theme.dp(8)
                         visible: root.suggestItems.length > 0 && msgInput.activeFocus
-                        x: 12
-                        y: Math.max(-composerBox.y + 8, -height - 8)
-                        width: Math.min(360, parent.width - 24)
-                        height: Math.min(suggestList.contentHeight, Math.max(120, root.height - 96), 8 * 44) + 8
-                        padding: 4
+                        x: Theme.dp(12)
+                        y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
+                        width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
+                        height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), root.height - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
+                        padding: Theme.dp(4)
                         focus: false
                         closePolicy: Popup.NoAutoClose
                         background: Rectangle {
                             color: ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
-                            radius: 8
+                            radius: Theme.dp(8)
                         }
                         ListView {
                             id: suggestList
@@ -2617,18 +2632,16 @@ Rectangle {
                                 required property var modelData
                                 required property int index
                                 width: suggestList.width
-                                height: 44
-                                radius: 6
+                                height: Theme.dp(44)
+                                radius: Theme.dp(6)
                                 color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 8
+                                    anchors.leftMargin: Theme.dp(8)
+                                    anchors.rightMargin: Theme.dp(8)
+                                    spacing: Theme.dp(8)
                                     ZAvatar {
                                         visible: root.suggestMode === "mention"
-                                        Layout.preferredWidth: 28
-                                        Layout.preferredHeight: 28
                                         size: 28
                                         avatarUrl: sugRow.modelData.avatar || ""
                                         name: sugRow.modelData.name || ""
@@ -2679,14 +2692,14 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
+                    Layout.preferredHeight: Theme.dp(32)
                     color: "transparent"
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
+                        anchors.leftMargin: Theme.dp(12)
+                        anchors.rightMargin: Theme.dp(12)
+                        spacing: Theme.dp(8)
 
                         Text {
                             Layout.fillWidth: true
@@ -2695,16 +2708,16 @@ Rectangle {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
-                            visible: root.width >= 420 && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
+                            visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
                         }
 
                         Item { Layout.fillWidth: true }
 
                         Rectangle {
                             visible: msgInput.text.trim() === "" && msgInput.preeditText.trim() === "" && draftAttachmentsModel.count === 0
-                            width: 30
-                            height: 30
-                            radius: 15
+                            width: Theme.dp(30)
+                            height: Theme.dp(30)
+                            radius: Theme.dp(15)
                             color: "transparent"
                             scale: likeBtnMouse.pressed ? 0.88 : (likeBtnMouse.containsMouse ? 1.1 : 1.0)
                             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
@@ -2740,9 +2753,9 @@ Rectangle {
 
                         Rectangle {
                             visible: msgInput.text.trim() !== "" || msgInput.preeditText.trim() !== "" || draftAttachmentsModel.count > 0
-                            width: 30
-                            height: 30
-                            radius: 15
+                            width: Theme.dp(30)
+                            height: Theme.dp(30)
+                            radius: Theme.dp(15)
                             color: "transparent"
                             scale: sendBtnMouse.pressed ? 0.88 : (sendBtnMouse.containsMouse ? 1.1 : 1.0)
                             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
@@ -2900,9 +2913,9 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Rectangle {
-                            Layout.preferredWidth: 28
-                            Layout.preferredHeight: 28
-                            radius: 14
+                            Layout.preferredWidth: Theme.dp(28)
+                            Layout.preferredHeight: Theme.dp(28)
+                            radius: width / 2
                             color: pinDetailClose.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "close"; size: 16; color: ThemeManager.iconColor }
                             MouseArea {
@@ -3311,9 +3324,9 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Rectangle {
-                            width: 26
-                            height: 26
-                            radius: 13
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            radius: width / 2
                             color: reactionCloseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: ThemeManager.iconColor }
                             MouseArea { id: reactionCloseMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: reactionPopup.close() }
@@ -3321,16 +3334,16 @@ Rectangle {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Theme.dp(6)
                         visible: root.reactionInfo.known
                         Repeater {
                             model: [{ emoji: "", count: root.reactionInfo.total }].concat(root.reactionInfo.groups)
                             Rectangle {
                                 required property var modelData
                                 readonly property bool active: root.reactionTab === modelData.emoji
-                                height: 28
-                                width: tabText.implicitWidth + 20
-                                radius: 14
+                                height: Theme.dp(28)
+                                width: tabText.implicitWidth + Theme.dp(20)
+                                radius: height / 2
                                 color: active ? ThemeManager.selectedColor : (tabMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
                                 Text {
                                     id: tabText
@@ -3375,15 +3388,16 @@ Rectangle {
                             id: personRow
                             required property var modelData
                             width: reactionList.width
-                            height: 46
-                            radius: 8
+                            height: Math.max(Theme.dp(46), personRowLayout.implicitHeight + Theme.dp(8))
+                            radius: Theme.dp(8)
                             color: personHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             HoverHandler { id: personHover }
                             RowLayout {
+                                id: personRowLayout
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 10
+                                anchors.leftMargin: Theme.dp(6)
+                                anchors.rightMargin: Theme.dp(6)
+                                spacing: Theme.dp(10)
                                 ZAvatar { size: 34; avatarUrl: personRow.modelData.avatar; name: personRow.modelData.name }
                                 Text {
                                     Layout.fillWidth: true
@@ -3442,9 +3456,9 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Rectangle {
-                            width: 26
-                            height: 26
-                            radius: 13
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            radius: width / 2
                             color: seenCloseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: ThemeManager.iconColor }
                             MouseArea { id: seenCloseMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seenPopup.close() }
@@ -3456,7 +3470,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        spacing: 2
+                        spacing: Theme.dp(2)
                         model: root.seenDetailsUids
                         delegate: Rectangle {
                             id: seenPersonRow
@@ -3465,15 +3479,16 @@ Rectangle {
                             readonly property string name: ZaloClient.displayNameOf(uid) || uid
                             readonly property string avatar: ZaloClient.avatarOf(uid)
                             width: seenList.width
-                            height: 46
-                            radius: 8
+                            height: Math.max(Theme.dp(46), seenRowLayout.implicitHeight + Theme.dp(8))
+                            radius: Theme.dp(8)
                             color: seenPersonHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             HoverHandler { id: seenPersonHover }
                             RowLayout {
+                                id: seenRowLayout
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 10
+                                anchors.leftMargin: Theme.dp(6)
+                                anchors.rightMargin: Theme.dp(6)
+                                spacing: Theme.dp(10)
                                 ZAvatar {
                                     size: 34
                                     avatarUrl: seenPersonRow.avatar
@@ -3505,11 +3520,11 @@ Rectangle {
     component PinMoreButton: Rectangle {
         id: pinMoreBtn
         signal clicked()
-        implicitWidth: 28
-        implicitHeight: 28
-        Layout.preferredWidth: 28
-        Layout.preferredHeight: 28
-        radius: 14
+        implicitWidth: Theme.dp(28)
+        implicitHeight: Theme.dp(28)
+        Layout.preferredWidth: Theme.dp(28)
+        Layout.preferredHeight: Theme.dp(28)
+        radius: width / 2
         color: pinMoreBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
         ZIcon { anchors.centerIn: parent; name: "more_horiz"; size: 18; color: ThemeManager.iconColor }
         MouseArea {
@@ -3613,9 +3628,9 @@ Rectangle {
                     Rectangle {
                         objectName: "pinTopicThumb"
                         visible: topicRow.thumbUrls.length > 0
-                        Layout.preferredWidth: 18
-                        Layout.preferredHeight: 18
-                        radius: 4
+                        Layout.preferredWidth: Theme.dp(18)
+                        Layout.preferredHeight: Theme.dp(18)
+                        radius: Theme.dp(4)
                         clip: true
                         color: Theme.mediaPlaceholder
                         ZIcon {
@@ -3699,9 +3714,9 @@ Rectangle {
 
     FormatPopup {
         id: textColorPopup
-        width: 196
+        width: Theme.dp(196)
         contentItem: RowLayout {
-            spacing: 8
+            spacing: Theme.dp(8)
             Repeater {
                 model: [ { st: "c_", color: ThemeManager.textColor, tip: I18n.t("Mặc định", "Default") },
                          { st: "c_db342e", color: "#db342e", tip: I18n.t("Đỏ", "Red") },
@@ -3712,9 +3727,9 @@ Rectangle {
                     id: swatch
                     required property var modelData
                     readonly property bool current: (ZaloClient.composer.active.color || "c_") === swatch.modelData.st
-                    width: 28
-                    height: 28
-                    radius: 14
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    radius: width / 2
                     color: swatch.modelData.color
                     border.color: swatch.current ? Theme.zaloBlue : ThemeManager.borderColor
                     border.width: swatch.current ? 2 : 1
@@ -3790,9 +3805,9 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Rectangle {
-                            width: 26
-                            height: 26
-                            radius: 13
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            radius: width / 2
                             color: qmAddMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.zaloBlue }
                             MouseArea {
@@ -3877,8 +3892,8 @@ Rectangle {
                             id: qmRow
                             required property var modelData
                             Layout.fillWidth: true
-                            height: 40
-                            radius: 4
+                            height: Math.max(Theme.dp(40), qmRowLayout.implicitHeight + Theme.dp(8))
+                            radius: Theme.dp(4)
                             color: qmMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                             MouseArea {
@@ -3895,10 +3910,11 @@ Rectangle {
                             }
 
                             RowLayout {
+                                id: qmRowLayout
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 4
-                                spacing: 4
+                                anchors.leftMargin: Theme.dp(8)
+                                anchors.rightMargin: Theme.dp(4)
+                                spacing: Theme.dp(4)
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 0
@@ -3923,9 +3939,9 @@ Rectangle {
                                     }
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 26
-                                    Layout.preferredHeight: 26
-                                    radius: 13
+                                    Layout.preferredWidth: Theme.dp(26)
+                                    Layout.preferredHeight: Theme.dp(26)
+                                    radius: width / 2
                                     color: qmEditMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "edit"; size: 14; color: ThemeManager.secondaryTextColor }
                                     MouseArea {
@@ -3937,9 +3953,9 @@ Rectangle {
                                     }
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 26
-                                    Layout.preferredHeight: 26
-                                    radius: 13
+                                    Layout.preferredWidth: Theme.dp(26)
+                                    Layout.preferredHeight: Theme.dp(26)
+                                    radius: width / 2
                                     color: qmDelMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
                                     ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
                                     MouseArea {
@@ -4049,8 +4065,8 @@ Rectangle {
                                 id: schedPresetRow
                                 required property var modelData
                                 Layout.fillWidth: true
-                                height: 28
-                                radius: 4
+                                height: Theme.dp(28)
+                                radius: Theme.dp(4)
                                 enabled: scheduleContentInput.text.trim().length > 0
                                 opacity: enabled ? 1 : 0.5
                                 color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
@@ -4123,9 +4139,9 @@ Rectangle {
                         Rectangle {
                             id: reactPrev
                             readonly property bool usable: !reactList.atXBeginning
-                            Layout.preferredWidth: 20
-                            Layout.preferredHeight: 32
-                            radius: 10
+                            Layout.preferredWidth: Theme.dp(20)
+                            Layout.preferredHeight: Theme.dp(32)
+                            radius: Theme.dp(10)
                             color: reactPrevMouse.containsMouse && usable ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             opacity: usable ? 1.0 : 0.3
                             ZIcon { anchors.centerIn: parent; name: "chevron_left"; size: 16; color: ThemeManager.secondaryTextColor }
@@ -4141,16 +4157,16 @@ Rectangle {
 
                         ListView {
                             id: reactList
-                            Layout.preferredWidth: 6 * 34
-                            Layout.preferredHeight: 32
+                            Layout.preferredWidth: 6 * Theme.dp(34)
+                            Layout.preferredHeight: Theme.dp(32)
                             orientation: ListView.Horizontal
                             clip: true
-                            spacing: 2
+                            spacing: Theme.dp(2)
                             boundsBehavior: Flickable.StopAtBounds
                             model: ZaloClient.reactionList()
                             function scrollBy(items: int): void {
                                 const target = Math.max(0, Math.min(reactList.contentWidth - reactList.width,
-                                                                    reactList.contentX + items * 34));
+                                                                    reactList.contentX + items * Theme.dp(34)));
                                 reactScroll.to = target;
                                 reactScroll.restart();
                             }
@@ -4158,9 +4174,9 @@ Rectangle {
                             delegate: Rectangle {
                                 id: reactItem
                                 required property var modelData
-                                width: 32
-                                height: 32
-                                radius: 16
+                                width: Theme.dp(32)
+                                height: Theme.dp(32)
+                                radius: width / 2
                                 color: reactMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                 Text { anchors.centerIn: parent; text: reactItem.modelData.emoji; font.family: Theme.fontFamily; font.pixelSize: Theme.fontTitle }
                                 MouseArea {
@@ -4176,9 +4192,9 @@ Rectangle {
                         Rectangle {
                             id: reactNext
                             readonly property bool usable: !reactList.atXEnd
-                            Layout.preferredWidth: 20
-                            Layout.preferredHeight: 32
-                            radius: 10
+                            Layout.preferredWidth: Theme.dp(20)
+                            Layout.preferredHeight: Theme.dp(32)
+                            radius: Theme.dp(10)
                             color: reactNextMouse.containsMouse && usable ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             opacity: usable ? 1.0 : 0.3
                             ZIcon { anchors.centerIn: parent; name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }

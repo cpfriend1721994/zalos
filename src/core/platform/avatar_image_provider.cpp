@@ -46,6 +46,8 @@ QCache<QString, QImage> s_avatarMemCache(kMaxAvatarCacheKiB);
 QCache<QString, QImage> s_mediaMemCache(kMaxMediaCacheKiB);
 QMutex s_tooLargeMutex;
 QSet<QString> s_tooLargeUrls;
+QMutex s_localMediaMutex;
+std::function<QString(const QString&)> s_localMediaResolver;
 
 QNetworkAccessManager* sharedNam() {
     static QPointer<QNetworkAccessManager> s_nam;
@@ -96,9 +98,13 @@ public:
         }
 
         const QString cachePath = AvatarImageProvider::cacheDirectory() + "/" + hashHex;
+        const QString localMedia = (!circular && url.scheme().startsWith(QLatin1String("http"), Qt::CaseInsensitive))
+                                       ? AvatarImageProvider::resolveLocalMedia(url.toString())
+                                       : QString();
 
-        if (url.isLocalFile() || url.scheme() == "qrc") {
-            const QString path = url.isLocalFile() ? url.toLocalFile() : ":" + url.path();
+        if (url.isLocalFile() || url.scheme() == "qrc" || !localMedia.isEmpty()) {
+            const QString path = url.isLocalFile() ? url.toLocalFile()
+                                                   : (url.scheme() == "qrc" ? ":" + url.path() : localMedia);
             const QSize targetSize = m_targetSize;
             const bool circularFlag = m_circular;
             const QString memKey = m_memKey;
@@ -546,6 +552,20 @@ QImage AvatarImageProvider::makeCircular(const QImage& source, int diameter) {
     painter.setClipPath(clip);
     painter.drawImage(0, 0, square);
     return out;
+}
+
+void AvatarImageProvider::setLocalMediaResolver(std::function<QString(const QString&)> resolver) {
+    QMutexLocker locker(&s_localMediaMutex);
+    s_localMediaResolver = std::move(resolver);
+}
+
+QString AvatarImageProvider::resolveLocalMedia(const QString& url) {
+    std::function<QString(const QString&)> fn;
+    {
+        QMutexLocker locker(&s_localMediaMutex);
+        fn = s_localMediaResolver;
+    }
+    return fn ? fn(url) : QString();
 }
 
 }

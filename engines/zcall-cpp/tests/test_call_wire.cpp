@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "call_ui.h"
+#include "group_invites.h"
 #include "json_cpp.h"
 #include "send_rate.h"
 #include "vectors.h"
@@ -161,6 +162,125 @@ private Q_SLOTS:
         }
         QCOMPARE(unprotectRtp(hx(v["tampered"]), *keys, 0).has_value(), v["tamperedOk"].toBool());
         QVERIFY(!masterFromSessId(QByteArray(29, 'a')));
+
+        IndexZeroStreams streams(*keys);
+        const QJsonArray noSeq = v["noSeqPackets"].toArray();
+        QVERIFY(!noSeq.isEmpty());
+        for (const auto& e : noSeq) {
+            const QJsonObject o = e.toObject();
+            const QByteArray hdr = hx(o["hdr"]);
+            const QByteArray payload = hx(o["payload"]);
+            const uint32_t ssrc = u32(o["ssrc"]);
+            const QByteArray out = protectRtpIndexZero(hdr, payload, *keys, ssrc);
+            QCOMPARE(hexs(out), o["out"].toString());
+            QCOMPARE(hexs(streams.protect(hdr, payload, ssrc)), o["out"].toString());
+            const auto back = unprotectRtpIndexZero(out, *keys);
+            QVERIFY(back);
+            QCOMPARE(hexs(back->payload), o["unprotected"].toString());
+            const auto cached = streams.unprotect(out);
+            QVERIFY(cached);
+            QCOMPARE(hexs(cached->payload), o["unprotected"].toString());
+            QCOMPARE(cached->seq, uint16_t(o["seq"].toInt()));
+            QCOMPARE(cached->ssrc, ssrc);
+        }
+        const QByteArray big(4000, '\x5a');
+        const QByteArray hdr0 = hx(noSeq.first().toObject()["hdr"]);
+        const uint32_t ssrc0 = u32(noSeq.first().toObject()["ssrc"]);
+        QCOMPARE(streams.protect(hdr0, big, ssrc0), protectRtpIndexZero(hdr0, big, *keys, ssrc0));
+        for (uint32_t s = 1; s <= uint32_t(IndexZeroStreams::kMaxStreams + 10); ++s) streams.protect(hdr0, QByteArray(20, 'a'), s);
+        QVERIFY(streams.cachedStreams() <= IndexZeroStreams::kMaxStreams);
+        QVERIFY(!unprotectRtpIndexZero(QByteArray(8, '\0'), *keys));
+    }
+
+    void groupInvites() {
+        const QString a = QStringLiteral("1111111111111111111");
+        const QString b = QStringLiteral("2222222222222222222");
+        constexpr double kOurs = 301282879;
+        constexpr double kA = 178378456;
+        constexpr double kB = 179658303;
+        auto outgoing = [&](int partners) {
+            Call c;
+            c.group = true;
+            c.localUid = kOurs;
+            std::vector<Call::InvitePartner> invite;
+            const QStringList ids{a, b};
+            const QStringList names{QStringLiteral("Fixture A"), QStringLiteral("Fixture B")};
+            for (int i = 0; i < partners; ++i) {
+                Member m;
+                m.name = names[i];
+                m.avatar = names[i] + QStringLiteral(".jpg");
+                m.state = QStringLiteral("calling");
+                c.setMember(MemberKey::ofStr(ids[i]), m);
+                invite.push_back({m.name, m.avatar, ids[i]});
+                c.invited << ids[i];
+            }
+            c.invitePartners = invite;
+            return c;
+        };
+        auto nameOf = [](Call& c, double uid) {
+            const Member* m = c.member(MemberKey::ofUid(uid));
+            return m ? m->name : QStringLiteral("<none>");
+        };
+
+        QCOMPARE(uidsOf(QJsonValue(QStringLiteral("[179658303, 178378456, 0, 178378456]"))), (QVector<double>{kB, kA}));
+        QVERIFY(uidsOf(QJsonValue()).isEmpty());
+
+        {
+            Call c = outgoing(2);
+            QVERIFY(applyRinging(c, {kB, kA, kOurs}));
+            QCOMPARE(int(c.members.size()), 2);
+            QVERIFY(c.member(MemberKey::ofUid(kA)) && c.member(MemberKey::ofUid(kB)));
+            QCOMPARE(nameOf(c, kA), QString());
+            QCOMPARE(c.member(MemberKey::ofUid(kA))->state, QStringLiteral("calling"));
+            QVERIFY(!applyRinging(c, {kB, kA}));
+        }
+        {
+            Call c = outgoing(2);
+            c.inviteIdByUid = inviteIdsByUid(QJsonArray{kB, kA}, QJsonArray{b, a}, c.invited);
+            QCOMPARE(c.inviteIdByUid.size(), 2);
+            applyRinging(c, {kB, kA});
+            QCOMPARE(nameOf(c, kA), QStringLiteral("Fixture A"));
+            QCOMPARE(nameOf(c, kB), QStringLiteral("Fixture B"));
+            QCOMPARE(c.member(MemberKey::ofUid(kA))->avatar, QStringLiteral("Fixture A.jpg"));
+        }
+        {
+            Call c = outgoing(2);
+            c.inviteIdByUid = inviteIdsByUid(QJsonArray{kB, kA}, QJsonArray{b, a}, c.invited);
+            QVERIFY(takePlaceholder(c, kA).has_value());
+            QVERIFY(!takePlaceholder(c, kA));
+            QCOMPARE(invitePartnerFor(c, kB)->name, QStringLiteral("Fixture B"));
+        }
+        for (const QJsonValue& noise : {QJsonValue(QStringLiteral("[\"%1\",\"%2\"]").arg(b, a)),
+                                        QJsonValue(QJsonObject{{QString::number(qint64(kB)), b}, {QString::number(qint64(kA)), a}}),
+                                        QJsonValue(QJsonObject{{b, kB}, {a, kA}})}) {
+            Call c = outgoing(2);
+            c.inviteIdByUid = inviteIdsByUid(QJsonValue(QStringLiteral("[179658303,178378456]")), noise, c.invited);
+            applyRinging(c, {kB, kA});
+            QCOMPARE(nameOf(c, kA), QStringLiteral("Fixture A"));
+            QCOMPARE(nameOf(c, kB), QStringLiteral("Fixture B"));
+        }
+        QVERIFY(inviteIdsByUid(QJsonArray{kB, kA}, QJsonArray{b}, {a, b}).isEmpty());
+        QVERIFY(inviteIdsByUid(QJsonArray{kB, kA}, QJsonArray{b, QStringLiteral("9")}, {a, b}).isEmpty());
+        QVERIFY(inviteIdsByUid(QJsonArray{kB, kA}, QJsonArray{b, b}, {a, b}).isEmpty());
+        QVERIFY(inviteIdsByUid(QJsonArray{kB, kA}, QJsonValue(), {a, b}).isEmpty());
+        {
+            Call c = outgoing(1);
+            applyRinging(c, {kB});
+            QCOMPARE(nameOf(c, kB), QStringLiteral("Fixture A"));
+            QCOMPARE(int(c.members.size()), 1);
+        }
+        {
+            Call c = outgoing(2);
+            QVERIFY(takePlaceholder(c, kA).has_value());
+            QVERIFY(takePlaceholder(c, kB).has_value());
+            QVERIFY(!takePlaceholder(c, 42));
+        }
+        {
+            Call c;
+            c.group = true;
+            QVERIFY(!applyRinging(c, {kA}));
+            QVERIFY(!takePlaceholder(c, kA));
+        }
     }
 
     void rtp() {

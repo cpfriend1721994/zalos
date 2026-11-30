@@ -1,4 +1,5 @@
 import QtQuick
+import Zalos
 
 Item {
     id: root
@@ -6,11 +7,13 @@ Item {
     property color color: "#FFFFFF"
     property real size: 20
     property bool filled: true
+    property bool scaleWithUi: true
+    readonly property int scaledSize: root.scaleWithUi ? Theme.dp(Math.round(root.size)) : Math.max(1, Math.round(root.size))
 
-    implicitWidth: size
-    implicitHeight: size
-    width: size
-    height: size
+    implicitWidth: root.scaledSize
+    implicitHeight: root.scaledSize
+    width: root.scaledSize
+    height: root.scaledSize
 
     readonly property string pathData: {
         switch (root.name) {
@@ -60,6 +63,12 @@ Item {
                 return "M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z";
             case "send":
                 return "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z";
+            case "window_minimize":
+                return "M19 13H5v-2h14v2z";
+            case "window_maximize":
+                return "M18 4H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H6V6h12v12z";
+            case "window_restore":
+                return "M3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm18-4H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14z";
             case "close":
                 return "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";
             case "chevron_down":
@@ -244,6 +253,7 @@ Item {
 
     Image {
         anchors.fill: parent
+        fillMode: Image.PreserveAspectFit
         visible: root.name === "dot" || root.pathData.length > 0
         source: !root.visible ? ""
                 : root.name === "dot"
@@ -252,8 +262,8 @@ Item {
                    ? "image://icon/" + (root.filled ? "f" : "s") + "/" + encodeURIComponent(root.color.toString())
                      + "/" + encodeURIComponent(root.pathData)
                    : "")
-        sourceSize.width: Math.max(1, Math.ceil(root.size))
-        sourceSize.height: Math.max(1, Math.ceil(root.size))
+        sourceSize.width: Math.max(1, root.scaledSize)
+        sourceSize.height: Math.max(1, root.scaledSize)
         smooth: true
         mipmap: true
         cache: true

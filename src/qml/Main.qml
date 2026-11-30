@@ -10,14 +10,14 @@ ApplicationWindow {
     visible: !ZaloClient.launchHidden
     width: 1040
     height: 680
-    minimumWidth: 360
-    minimumHeight: 420
+    minimumWidth: Theme.dp(360)
+    minimumHeight: Theme.dp(420)
     title: "Zalos"
     color: ThemeManager.backgroundColor
     font.family: Theme.fontFamily
 
-    readonly property bool isCompactMode: width < 720
-    readonly property bool isShortMode: height < 600
+    readonly property bool isCompactMode: width < Theme.dp(720)
+    readonly property bool isShortMode: height < Theme.dp(600)
     readonly property bool isChatFocused: isCompactMode && ZaloClient.currentNavigationTab === "messages"
                                           && ZaloClient.currentConversationId !== ""
     property bool shortcutsHelpOpen: false
@@ -48,13 +48,37 @@ ApplicationWindow {
         else if (ZaloClient.labels.manageOpen) ZaloClient.labels.manageOpen = false;
         else if (ZaloClient.showBusinessToolsModal) ZaloClient.closeBusinessTools();
     }
+    readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked
+    function showScaleNotice(pct: int): void {
+        noticeText.text = I18n.t("Tỉ lệ giao diện: %1%", "Interface scale: %1%").arg(pct);
+        noticeBox.visible = true;
+        noticeTimer.interval = 1400;
+        noticeTimer.restart();
+    }
+    function applyZoomStep(delta: int): void {
+        if (mainWindow.wheelZoomSuppressed) return;
+        const pct = delta === 0 ? ZaloClient.resetInterfaceScale() : ZaloClient.stepInterfaceScale(delta);
+        mainWindow.showScaleNotice(pct);
+    }
     readonly property bool inActiveCall: !!(ZaloClient.calls && ZaloClient.calls.phase.length > 0 && ZaloClient.calls.phase !== "ended")
     property bool forceQuit: false
     property int preHideVisibility: Window.AutomaticVisibility
     property int preScreenshotVisibility: Window.AutomaticVisibility
     property int lastShownVisibility: Window.Windowed
 
-    flags: Qt.Window
+    flags: ZaloClient.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+
+    header: WindowTitleBar {
+        window: mainWindow
+        visible: ZaloClient.customWindowFrameActive && mainWindow.visibility !== Window.FullScreen
+        height: visible ? implicitHeight : 0
+    }
+
+    WindowResizeFrame {
+        parent: Overlay.overlay
+        window: mainWindow
+        visible: ZaloClient.customWindowFrameActive
+    }
 
     Component.onCompleted: {
         UiWindow.window = mainWindow
@@ -330,11 +354,15 @@ ApplicationWindow {
             id: navigationRail
             objectName: "navigationRail"
             onShortcutsRequested: mainWindow.shortcutsHelpOpen = true
+            onLogoutRequested: {
+                clearMediaOnLogoutCheck.checked = false;
+                logoutConfirmDialog.open();
+            }
             visible: !mainWindow.isChatFocused
-            Layout.preferredWidth: mainWindow.isCompactMode ? 52 : Theme.railWidth
+            Layout.preferredWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
             z: 10
-            Layout.minimumWidth: mainWindow.isCompactMode ? 52 : Theme.railWidth
-            Layout.maximumWidth: mainWindow.isCompactMode ? 52 : Theme.railWidth
+            Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
+            Layout.maximumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
             Layout.fillHeight: true
         }
 
@@ -349,10 +377,10 @@ ApplicationWindow {
                 visible: !mainWindow.isCompactMode || ZaloClient.currentConversationId === ""
                 Layout.preferredWidth: mainWindow.isCompactMode
                                        ? -1
-                                       : Math.max(260, Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
+                                       : Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
                 Layout.fillWidth: mainWindow.isCompactMode
-                Layout.minimumWidth: mainWindow.isCompactMode ? 200 : 260
-                Layout.maximumWidth: mainWindow.isCompactMode ? -1 : 390
+                Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(200) : Theme.dp(260)
+                Layout.maximumWidth: mainWindow.isCompactMode ? -1 : Theme.dp(390)
                 Layout.fillHeight: true
             }
 
@@ -361,7 +389,7 @@ ApplicationWindow {
                 visible: active
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumWidth: 260
+                Layout.minimumWidth: Theme.dp(260)
                 source: active ? Qt.resolvedUrl("WelcomeArea.qml") : ""
             }
 
@@ -370,7 +398,7 @@ ApplicationWindow {
                 visible: active
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumWidth: 260
+                Layout.minimumWidth: Theme.dp(260)
                 source: active ? Qt.resolvedUrl("ChatArea.qml") : ""
             }
         }
@@ -474,13 +502,32 @@ ApplicationWindow {
             Qt.quit();
         }
     }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.zoomIn")
+        enabled: !mainWindow.wheelZoomSuppressed
+        onActivated: mainWindow.applyZoomStep(1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.zoomOut")
+        enabled: !mainWindow.wheelZoomSuppressed
+        onActivated: mainWindow.applyZoomStep(-1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.zoomReset")
+        enabled: !mainWindow.wheelZoomSuppressed
+        onActivated: mainWindow.applyZoomStep(0)
+    }
 
     Connections {
         target: ZaloClient
         function onNotice(message) {
             noticeText.text = message;
             noticeBox.visible = true;
+            noticeTimer.interval = 4000;
             noticeTimer.restart();
+        }
+        function onInterfaceZoomRequested(delta: int): void {
+            mainWindow.applyZoomStep(delta);
         }
     }
 
@@ -491,18 +538,18 @@ ApplicationWindow {
         z: 2501
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24 + mainWindow.callBarInset + (noticeBox.visible ? noticeBox.height + 8 : 0)
-        width: Math.min(parent.width - 32, undoRow.implicitWidth + 24)
-        height: 44
-        radius: 8
+        anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
+        width: Math.min(parent.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
+        height: Theme.dp(44)
+        radius: Theme.dp(8)
         color: ThemeManager.isDarkMode ? "#38404A" : "#E6081B3A"
 
         RowLayout {
             id: undoRow
             anchors.fill: parent
-            anchors.leftMargin: 16
-            anchors.rightMargin: 8
-            spacing: 12
+            anchors.leftMargin: Theme.dp(16)
+            anchors.rightMargin: Theme.dp(8)
+            spacing: Theme.dp(12)
             Text {
                 Layout.fillWidth: true
                 text: I18n.t("Đã xóa hội thoại", "Conversation deleted")
@@ -522,20 +569,22 @@ ApplicationWindow {
 
     Rectangle {
         id: noticeBox
+        objectName: "noticeBox"
         visible: false
         z: 2500
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24 + mainWindow.callBarInset
-        width: Math.min(parent.width - 32, noticeText.implicitWidth + 32)
-        height: noticeText.implicitHeight + 20
-        radius: 8
+        anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
+        width: Math.min(parent.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
+        height: noticeText.implicitHeight + Theme.dp(20)
+        radius: Theme.dp(8)
         color: ThemeManager.isDarkMode ? "#38404A" : "#E6081B3A"
 
         Text {
             id: noticeText
+            objectName: "noticeText"
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 32)
+            width: Math.min(implicitWidth, parent.width - Theme.dp(32))
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             font.family: Theme.fontFamily
@@ -642,5 +691,32 @@ ApplicationWindow {
         z: 3000
         active: ZaloClient.appLock.locked
         source: active ? Qt.resolvedUrl("LockScreen.qml") : ""
+    }
+
+    ZConfirmDialog {
+        id: logoutConfirmDialog
+        objectName: "logoutConfirmDialog"
+        maxWidth: Theme.dp(380)
+        danger: true
+        title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
+        okText: I18n.t("Đăng xuất", "Log out")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
+                         "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+        ZCheckBox {
+            id: clearMediaOnLogoutCheck
+            objectName: "clearMediaOnLogoutCheck"
+            Layout.fillWidth: true
+            checked: false
+            text: I18n.t("Xóa ảnh, video và tệp đã tự lưu trên máy", "Delete auto-saved photos, videos and files on this computer")
+            onToggled: (v) => clearMediaOnLogoutCheck.checked = v
+        }
+        onAccepted: ZaloClient.logout(clearMediaOnLogoutCheck.checked)
     }
 }

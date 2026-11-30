@@ -30,33 +30,43 @@ QtObject {
     readonly property color downloadedGreen: "#2B974F"
 
     readonly property string fontFamily: ThemeManager.systemFontFamily.length > 0 ? ThemeManager.systemFontFamily : Qt.application.font.family
+    readonly property real uiScale: ThemeManager.uiScale
 
-    readonly property int fontMicro: 9
-    readonly property int fontTiny: 10
-    readonly property int fontCaption: 11
-    readonly property int fontSmall: 12
-    readonly property int fontBody: 13
-    readonly property int fontBodyLarge: 14
-    readonly property int fontSubtitle: 15
-    readonly property int fontTitle: 16
-    readonly property int fontTitleLarge: 18
-    readonly property int fontHeadline: 20
-    readonly property int fontEmojiPicker: 22
-    readonly property int fontHero: 24
-    readonly property int fontDisplay: 28
-    readonly property int fontEmojiStrike: 36
+    function dp(px: int): int {
+        return px <= 0 ? 0 : Math.max(1, Math.round(px * root.uiScale));
+    }
 
-    readonly property int railWidth: 64
-    readonly property int sidebarWidth: 368
-    readonly property int titleBarHeight: 36
+    function emojiPx(px: int): int {
+        const v = Math.max(12, Math.round(px * root.uiScale));
+        return v === 30 ? 31 : v;
+    }
 
-    readonly property int spacingTiny: 4
-    readonly property int spacingSmall: 8
-    readonly property int spacingMedium: 14
-    readonly property int spacingLarge: 20
+    readonly property int fontMicro: Math.max(8, Math.round(9 * root.uiScale))
+    readonly property int fontTiny: Math.max(8, Math.round(10 * root.uiScale))
+    readonly property int fontCaption: Math.max(8, Math.round(11 * root.uiScale))
+    readonly property int fontSmall: Math.max(9, Math.round(12 * root.uiScale))
+    readonly property int fontBody: Math.max(10, Math.round(13 * root.uiScale))
+    readonly property int fontBodyLarge: Math.max(11, Math.round(14 * root.uiScale))
+    readonly property int fontSubtitle: Math.max(11, Math.round(15 * root.uiScale))
+    readonly property int fontTitle: Math.max(12, Math.round(16 * root.uiScale))
+    readonly property int fontTitleLarge: Math.max(13, Math.round(18 * root.uiScale))
+    readonly property int fontHeadline: Math.max(14, Math.round(20 * root.uiScale))
+    readonly property int fontEmojiPicker: emojiPx(22)
+    readonly property int fontHero: Math.max(16, Math.round(24 * root.uiScale))
+    readonly property int fontDisplay: Math.max(18, Math.round(28 * root.uiScale))
+    readonly property int fontEmojiStrike: emojiPx(36)
 
-    readonly property int radiusSmall: 6
-    readonly property int radiusMedium: 10
-    readonly property int radiusLarge: 16
+    readonly property int railWidth: dp(64)
+    readonly property int sidebarWidth: dp(368)
+    readonly property int titleBarHeight: dp(36)
+
+    readonly property int spacingTiny: dp(4)
+    readonly property int spacingSmall: dp(8)
+    readonly property int spacingMedium: dp(14)
+    readonly property int spacingLarge: dp(20)
+
+    readonly property int radiusSmall: dp(6)
+    readonly property int radiusMedium: dp(10)
+    readonly property int radiusLarge: dp(16)
     readonly property int radiusRound: 999
 }

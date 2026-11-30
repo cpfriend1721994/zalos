@@ -28,6 +28,8 @@ struct InPacket {
 class Playout {
 public:
     static constexpr double kIdleSec = 5;
+    static constexpr size_t kMaxSources = 16;
+    static constexpr int kLatencySampleTicks = 10;
     static constexpr double kReportSec = 30;
     static constexpr int kFarRms = 300;
     static constexpr double kFarHoldSec = 0.35;

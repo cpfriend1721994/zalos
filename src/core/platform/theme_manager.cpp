@@ -23,6 +23,7 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QDebug>
+#include <algorithm>
 #include <cmath>
 
 namespace Zalos::Core::Platform {
@@ -35,6 +36,8 @@ ThemeManager::ThemeManager(QObject* parent)
     });
     QSettings settings;
     m_themeMode = settings.value("appearance/themeMode", 2).toInt();
+    m_configuredScale = normalizeScalePercent(settings.value("appearance/interfaceScale", 100).toInt());
+    recomputeUiScale();
     m_systemIsDark = settings.value("appearance/cachedSystemDark", false).toBool();
     m_systemPalette = QGuiApplication::palette();
     if (paletteIsDark(m_systemPalette)) {
@@ -342,10 +345,173 @@ QColor ThemeManager::accentColor() const {
     return m_isDarkMode ? QColor("#3384FF") : QColor("#0068FF");
 }
 
+namespace {
+
+double srgbToLinear(double c) {
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+
+double linearToSrgb(double c) {
+    c = std::clamp(c, 0.0, 1.0);
+    return c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
+}
+
+double relativeLuminance(const QColor& c) {
+    return 0.2126 * srgbToLinear(c.redF()) + 0.7152 * srgbToLinear(c.greenF()) + 0.0722 * srgbToLinear(c.blueF());
+}
+
+QColor compositeOver(const QColor& fg, const QColor& bg) {
+    if (fg.alpha() >= 255) return fg;
+    const double a = fg.alphaF();
+    return QColor::fromRgbF(
+        fg.redF() * a + bg.redF() * (1.0 - a),
+        fg.greenF() * a + bg.greenF() * (1.0 - a),
+        fg.blueF() * a + bg.blueF() * (1.0 - a),
+        1.0);
+}
+
+struct OklabColor {
+    double L{0.0};
+    double a{0.0};
+    double b{0.0};
+};
+
+OklabColor rgbToOklab(const QColor& c) {
+    const double r = srgbToLinear(c.redF());
+    const double g = srgbToLinear(c.greenF());
+    const double b = srgbToLinear(c.blueF());
+    const double l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+    const double m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+    const double s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+    const double l_ = std::cbrt(std::max(0.0, l));
+    const double m_ = std::cbrt(std::max(0.0, m));
+    const double s_ = std::cbrt(std::max(0.0, s));
+    return {
+        0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+        1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+        0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    };
+}
+
+bool oklabToLinearRgb(double L, double a, double b, double* outR, double* outG, double* outB) {
+    const double l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+    const double m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+    const double s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    const double l = l_ * l_ * l_;
+    const double m = m_ * m_ * m_;
+    const double s = s_ * s_ * s_;
+    *outR = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+    *outG = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+    *outB = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+    return *outR >= -1e-6 && *outR <= 1.0 + 1e-6
+           && *outG >= -1e-6 && *outG <= 1.0 + 1.0e-6
+           && *outB >= -1e-6 && *outB <= 1.0 + 1e-6;
+}
+
+}
+
+int ThemeManager::normalizeScalePercent(int pct) {
+    switch (pct) {
+    case 80:
+    case 90:
+    case 100:
+    case 110:
+    case 125:
+    case 150:
+        return pct;
+    default:
+        return 100;
+    }
+}
+
+void ThemeManager::setInterfaceScalePercent(int pct) {
+    const int normalized = normalizeScalePercent(pct);
+    if (m_configuredScale == normalized) return;
+    m_configuredScale = normalized;
+    recomputeUiScale();
+}
+
+void ThemeManager::recomputeUiScale() {
+    const int nextEff = m_configuredScale;
+    const qreal nextUi = nextEff / 100.0;
+    const bool changed = (m_effectiveScale != nextEff) || (std::abs(m_uiScale - nextUi) > 0.0001);
+    m_effectiveScale = nextEff;
+    m_uiScale = nextUi;
+    if (changed) emit uiScaleChanged();
+}
+
+double ThemeManager::contrastRatio(const QColor& fg, const QColor& bg) {
+    if (!fg.isValid() || !bg.isValid()) return 1.0;
+    const QColor effBg = bg.alpha() < 255 ? QColor(bg.red(), bg.green(), bg.blue(), 255) : bg;
+    const QColor effFg = fg.alpha() < 255 ? compositeOver(fg, effBg) : fg;
+    const double l1 = relativeLuminance(effFg);
+    const double l2 = relativeLuminance(effBg);
+    return (std::max(l1, l2) + 0.05) / (std::min(l1, l2) + 0.05);
+}
+
+double ThemeManager::oklabLightness(const QColor& color) {
+    if (!color.isValid()) return 0.0;
+    return rgbToOklab(color).L;
+}
+
+QColor ThemeManager::liftLightness(const QColor& color, double deltaL) {
+    if (!color.isValid()) return color;
+    const OklabColor lab = rgbToOklab(color);
+    const double targetL = std::clamp(lab.L + deltaL, 0.0, 1.0);
+    double r = 0.0, g = 0.0, b = 0.0;
+    if (!oklabToLinearRgb(targetL, lab.a, lab.b, &r, &g, &b)) {
+        double lo = 0.0;
+        double hi = 1.0;
+        for (int i = 0; i < 16; ++i) {
+            const double mid = 0.5 * (lo + hi);
+            double tr = 0.0, tg = 0.0, tb = 0.0;
+            if (oklabToLinearRgb(targetL, lab.a * mid, lab.b * mid, &tr, &tg, &tb)) lo = mid;
+            else hi = mid;
+        }
+        oklabToLinearRgb(targetL, lab.a * lo, lab.b * lo, &r, &g, &b);
+    }
+    return QColor::fromRgbF(linearToSrgb(r), linearToSrgb(g), linearToSrgb(b), color.alphaF());
+}
+
+QColor ThemeManager::ensureContrast(const QColor& fg, const QColor& bg, double minRatio, bool preferLighter) {
+    if (!bg.isValid()) return fg;
+    const QColor base = fg.isValid() ? compositeOver(fg, bg) : (preferLighter ? QColor("#FFFFFF") : QColor("#000000"));
+    if (contrastRatio(base, bg) >= minRatio) return base;
+
+    auto searchDirection = [&](bool lighter) -> QColor {
+        const double curL = oklabLightness(base);
+        const double maxSpan = lighter ? (1.0 - curL) : curL;
+        if (maxSpan <= 1e-4) return {};
+        const QColor limit = liftLightness(base, lighter ? maxSpan : -maxSpan);
+        if (contrastRatio(limit, bg) < minRatio) return {};
+        double lo = 0.0;
+        double hi = maxSpan;
+        QColor best = limit;
+        for (int i = 0; i < 16; ++i) {
+            const double mid = 0.5 * (lo + hi);
+            const QColor cand = liftLightness(base, lighter ? mid : -mid);
+            if (contrastRatio(cand, bg) >= minRatio) {
+                best = cand;
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        return best;
+    };
+
+    const QColor primary = searchDirection(preferLighter);
+    if (primary.isValid()) return primary;
+    const QColor fallback = searchDirection(!preferLighter);
+    if (fallback.isValid()) return fallback;
+    return contrastRatio(QColor("#FFFFFF"), bg) >= contrastRatio(QColor("#000000"), bg)
+        ? QColor("#FFFFFF") : QColor("#000000");
+}
+
 QColor ThemeManager::accentHoverColor() const {
     if (m_themeMode == 0) return QColor("#0045AD");
     if (m_themeMode == 1) return QColor("#3384FF");
-    return m_isDarkMode ? accentColor().lighter(115) : accentColor().darker(115);
+    return liftLightness(accentColor(), m_isDarkMode ? 0.07 : -0.07);
 }
 
 QColor ThemeManager::accentTonalColor() const {
@@ -366,8 +532,8 @@ QColor ThemeManager::railBackgroundColor() const {
     if (m_themeMode == 0) return QColor("#005AE0");
     if (m_themeMode == 1) return QColor("#121416");
     if (m_isDarkMode) {
-        QColor win = systemPaletteColor(QPalette::Window);
-        return win.isValid() ? win.darker(120) : QColor("#121416");
+        const QColor surf = surfaceColor();
+        return oklabLightness(surf) >= 0.21 ? liftLightness(surf, -0.055) : liftLightness(surf, -0.035);
     }
     return accentColor().darker(115);
 }
@@ -376,41 +542,68 @@ QColor ThemeManager::chatBackgroundColor() const {
     if (m_themeMode == 0) return QColor("#EBECF0");
     if (m_themeMode == 1) return QColor("#16191D");
     if (m_isDarkMode) {
-        QColor base = systemPaletteColor(QPalette::Base);
-        return base.isValid() ? base : QColor("#16191D");
+        const QColor base = systemPaletteColor(QPalette::Base);
+        if (base.isValid()) return base;
+        const QColor win = systemPaletteColor(QPalette::Window);
+        return win.isValid() ? win : QColor("#16191D");
     }
-    QColor win = systemPaletteColor(QPalette::Window);
-    if (!win.isValid()) return QColor("#EBECF0");
-    return win.lightness() > 240 ? win.darker(106) : win;
+    const QColor surf = surfaceColor();
+    QColor win = systemPaletteColor(QPalette::AlternateBase);
+    if (!win.isValid()) win = systemPaletteColor(QPalette::Window);
+    if (win.isValid() && oklabLightness(surf) - oklabLightness(win) >= 0.035) return win;
+    return liftLightness(surf, -0.045);
 }
 
 QColor ThemeManager::backgroundColor() const {
-    return resolveColor("#FFFFFF", "#22262B", systemPaletteColor(QPalette::Window));
+    return surfaceColor();
 }
 
 QColor ThemeManager::surfaceColor() const {
-    return resolveColor("#FFFFFF", "#22262B", systemPaletteColor(QPalette::Window));
+    if (m_themeMode == 0) return QColor("#FFFFFF");
+    if (m_themeMode == 1) return QColor("#22262B");
+    QColor win = systemPaletteColor(QPalette::Window);
+    if (!win.isValid()) return m_isDarkMode ? QColor("#22262B") : QColor("#FFFFFF");
+    if (m_isDarkMode) {
+        const QColor chat = chatBackgroundColor();
+        if (oklabLightness(win) - oklabLightness(chat) < 0.055) {
+            return liftLightness(chat, 0.06);
+        }
+    }
+    return win;
 }
 
 QColor ThemeManager::cardBackgroundColor() const {
-    return resolveColor("#EBECF0", "#1D2025", systemPaletteColor(QPalette::AlternateBase));
+    if (m_themeMode == 0) return QColor("#EBECF0");
+    if (m_themeMode == 1) return QColor("#1D2025");
+    const QColor surf = surfaceColor();
+    const QColor alt = systemPaletteColor(QPalette::AlternateBase);
+    if (alt.isValid() && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.03) return alt;
+    return liftLightness(surf, -0.035);
 }
 
 QColor ThemeManager::textColor() const {
-    return resolveColor("#081B3A", "#DFE2E7", systemPaletteColor(QPalette::WindowText));
+    if (m_themeMode == 0) return QColor("#081B3A");
+    if (m_themeMode == 1) return QColor("#DFE2E7");
+    const QColor fg = systemPaletteColor(QPalette::WindowText);
+    const QColor surf = surfaceColor();
+    return ensureContrast(fg.isValid() ? fg : (m_isDarkMode ? QColor("#DFE2E7") : QColor("#081B3A")),
+                          surf, 4.5, m_isDarkMode);
 }
 
 QColor ThemeManager::secondaryTextColor() const {
     if (m_themeMode == 0) return QColor("#5A6981");
     if (m_themeMode == 1) return QColor("#9FACBC");
-    QColor t = systemPaletteColor(QPalette::WindowText);
-    return t.isValid() ? QColor(t.red(), t.green(), t.blue(), 175) : (m_isDarkMode ? QColor("#9FACBC") : QColor("#5A6981"));
+    const QColor surf = surfaceColor();
+    const QColor t = systemPaletteColor(QPalette::WindowText);
+    const QColor c = t.isValid() ? QColor(t.red(), t.green(), t.blue(), 190)
+                                 : (m_isDarkMode ? QColor("#9FACBC") : QColor("#5A6981"));
+    return ensureContrast(c, surf, 4.5, m_isDarkMode);
 }
 
 QColor ThemeManager::borderColor() const {
-    if (m_themeMode == 0) return QColor("#26000000");
+    if (m_themeMode == 0) return QColor("#1A000000");
     if (m_themeMode == 1) return QColor("#1AFFFFFF");
-    return m_isDarkMode ? QColor(255, 255, 255, 26) : QColor(0, 0, 0, 36);
+    return m_isDarkMode ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 28);
 }
 
 QColor ThemeManager::chatBubbleMine() const {
@@ -425,11 +618,15 @@ QColor ThemeManager::chatBubbleTheir() const {
     if (m_themeMode == 0) return QColor("#FFFFFF");
     if (m_themeMode == 1) return QColor("#282D33");
     if (m_isDarkMode) {
-        QColor win = systemPaletteColor(QPalette::Window);
-        return win.isValid() ? win.lighter(115) : QColor("#282D33");
+        const QColor chat = chatBackgroundColor();
+        const QColor win = systemPaletteColor(QPalette::Window);
+        if (win.isValid() && oklabLightness(win) - oklabLightness(chat) >= 0.095) return win;
+        return liftLightness(chat, 0.095);
     }
-    QColor base = systemPaletteColor(QPalette::Base);
-    return base.isValid() ? base : QColor("#FFFFFF");
+    const QColor base = systemPaletteColor(QPalette::Base);
+    const QColor chat = chatBackgroundColor();
+    if (base.isValid() && oklabLightness(base) - oklabLightness(chat) >= 0.04) return base;
+    return QColor("#FFFFFF");
 }
 
 QColor ThemeManager::hoverColor() const {
@@ -454,38 +651,42 @@ QColor ThemeManager::pinnedColor() const {
 QColor ThemeManager::inputFillColor() const {
     if (m_themeMode == 0) return QColor("#EBECF0");
     if (m_themeMode == 1) return QColor("#16191D");
+    const QColor surf = surfaceColor();
     if (m_isDarkMode) {
-        QColor base = systemPaletteColor(QPalette::Base);
-        return base.isValid() ? base : QColor("#16191D");
+        const QColor base = systemPaletteColor(QPalette::Base);
+        if (base.isValid() && std::abs(oklabLightness(base) - oklabLightness(surf)) >= 0.045) return base;
+        return oklabLightness(surf) >= 0.22 ? liftLightness(surf, -0.05) : liftLightness(surf, 0.055);
     }
-    const QColor surface = surfaceColor();
-    QColor alt = systemPaletteColor(QPalette::AlternateBase);
-    if (alt.isValid() && qAbs(alt.lightness() - surface.lightness()) >= 10) return alt;
-    if (surface.isValid()) return surface.lightness() > 240 ? surface.darker(106) : surface.darker(104);
-    return QColor("#EBECF0");
+    const QColor alt = systemPaletteColor(QPalette::AlternateBase);
+    if (alt.isValid() && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.04) return alt;
+    return liftLightness(surf, -0.055);
 }
 
 QColor ThemeManager::inputFillHoverColor() const {
-    return resolveColor("#E5E7EB", "#1D2025", systemPaletteColor(QPalette::AlternateBase));
+    if (m_themeMode == 0) return QColor("#E5E7EB");
+    if (m_themeMode == 1) return QColor("#1D2025");
+    return cardBackgroundColor();
 }
 
 QColor ThemeManager::dividerColor() const {
-    if (m_themeMode == 0) return QColor("#26000000");
+    if (m_themeMode == 0) return QColor("#18000000");
     if (m_themeMode == 1) return QColor("#1AFFFFFF");
-    return m_isDarkMode ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 26);
-}
-
-bool isReadableMuted(const QColor& fg, bool darkMode) {
-    if (!fg.isValid() || fg.alpha() < 100) return false;
-    return darkMode ? fg.lightness() >= 95 : fg.lightness() <= 190;
+    return m_isDarkMode ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 22);
 }
 
 QColor ThemeManager::placeholderColor() const {
-    if (m_themeMode == 0) return QColor("#77859C");
-    if (m_themeMode == 1) return QColor("#738296");
-    QColor p = systemPaletteColor(QPalette::PlaceholderText);
-    if (isReadableMuted(p, m_isDarkMode)) return p;
-    return m_isDarkMode ? QColor("#8A96A8") : QColor("#77859C");
+    if (m_themeMode == 0) return QColor("#5C697D");
+    if (m_themeMode == 1) return QColor("#8B98A8");
+    const QColor surf = surfaceColor();
+    const QColor inBg = inputFillColor();
+    const QColor raw = systemPaletteColor(QPalette::PlaceholderText);
+    const QColor seed = (raw.isValid() && raw.alpha() >= 100) ? raw : (m_isDarkMode ? QColor("#8B98A8") : QColor("#5C697D"));
+    QColor out = ensureContrast(seed, surf, 4.5, m_isDarkMode);
+    if (contrastRatio(out, inBg) < 4.5) out = ensureContrast(out, inBg, 4.5, m_isDarkMode);
+    if (contrastRatio(out, surf) < 4.5 || contrastRatio(out, inBg) < 4.5) {
+        return m_isDarkMode ? QColor("#C6CFD9") : QColor("#495566");
+    }
+    return out;
 }
 
 QColor ThemeManager::iconColor() const {
@@ -502,7 +703,7 @@ QColor ThemeManager::linkColor() const {
 }
 
 QColor ThemeManager::badgeColor() const {
-    return QColor(m_isDarkMode ? "#E94949" : "#C31818");
+    return QColor(m_isDarkMode ? "#D63636" : "#C31818");
 }
 
 QColor ThemeManager::successColor() const {
@@ -570,11 +771,12 @@ QColor ThemeManager::reactionSurfaceColor() const {
 }
 
 QColor ThemeManager::inactiveSubtleColor() const {
-    if (m_themeMode == 0) return QColor("#B5B5B5");
-    if (m_themeMode == 1) return QColor("#595959");
-    QColor p = systemPaletteColor(QPalette::PlaceholderText);
-    if (isReadableMuted(p, m_isDarkMode)) return p;
-    return m_isDarkMode ? QColor("#6E7785") : QColor("#B5B5B5");
+    if (m_themeMode == 0) return QColor("#8A929B");
+    if (m_themeMode == 1) return QColor("#6F7883");
+    const QColor surf = surfaceColor();
+    const QColor raw = systemPaletteColor(QPalette::PlaceholderText);
+    const QColor seed = (raw.isValid() && raw.alpha() >= 100) ? raw : (m_isDarkMode ? QColor("#6F7883") : QColor("#8A929B"));
+    return ensureContrast(seed, surf, 3.0, m_isDarkMode);
 }
 
 QColor ThemeManager::inactiveDisabledColor() const {
@@ -1090,7 +1292,8 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
         detectSystemAccentColor();
     } else if (key == QLatin1String("font-name")) {
         if (raw.isValid() && !isKdeSession()) {
-            applyDetectedFont(pickUiFont({userFontChoice(), unwrapDbusVariant(raw).toString()}));
+            const QString spec = unwrapDbusVariant(raw).toString();
+            applyDetectedFont(pickUiFont({userFontChoice(), spec}));
             return;
         }
         detectSystemFont();

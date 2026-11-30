@@ -24,6 +24,9 @@ Item {
         case "chat.find": return I18n.t("Tìm trong hội thoại", "Find in conversation");
         case "composer.voice": return I18n.t("Ghi âm tin nhắn thoại", "Record a voice message");
         case "privacy.antiPeeking": return I18n.t("Bật/tắt chống nhìn trộm", "Toggle anti-peeking");
+        case "app.zoomIn": return I18n.t("Phóng to giao diện", "Zoom in interface");
+        case "app.zoomOut": return I18n.t("Thu nhỏ giao diện", "Zoom out interface");
+        case "app.zoomReset": return I18n.t("Đặt lại tỉ lệ giao diện (100%)", "Reset interface scale (100%)");
         case "app.lock": return I18n.t("Khóa Zalos", "Lock Zalos");
         case "app.screenshot": return I18n.t("Chụp màn hình", "Take a screenshot");
         case "app.hide": return I18n.t("Ẩn cửa sổ", "Hide window");
@@ -40,9 +43,9 @@ Item {
     component KeyChip: Rectangle {
         id: chip
         property string label: ""
-        implicitWidth: Math.max(24, chipText.implicitWidth + 12)
-        implicitHeight: 24
-        radius: 5
+        implicitWidth: Math.max(Theme.dp(24), chipText.implicitWidth + Theme.dp(12))
+        implicitHeight: Theme.dp(24)
+        radius: Theme.dp(5)
         color: ThemeManager.inputFillColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -64,7 +67,9 @@ Item {
         spacing: 3
 
         Repeater {
-            model: combo.keysText.split("+")
+            model: combo.keysText.endsWith("++")
+                   ? combo.keysText.slice(0, combo.keysText.length - 2).split("+").concat(["+"])
+                   : combo.keysText.split("+")
             delegate: KeyChip {
                 required property string modelData
                 label: modelData
@@ -103,9 +108,9 @@ Item {
     Rectangle {
         objectName: "shortcutsDialogCard"
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 520)
-        height: Math.min(root.height - 40, 660)
-        radius: 12
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(520))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(660))
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -113,7 +118,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 20
+            anchors.margins: Theme.dp(20)
             spacing: 12
 
             RowLayout {
@@ -171,6 +176,12 @@ Item {
                             label: root.labelFor(shortcutEntry.modelData)
                             combos: ZaloClient.shortcuts.keys(shortcutEntry.modelData)
                         }
+                    }
+
+                    ShortcutRow {
+                        width: shortcutColumn.width
+                        label: I18n.t("Phóng to / thu nhỏ giao diện", "Zoom interface in / out")
+                        combos: [I18n.t("Ctrl+Cuộn chuột", "Ctrl+Scroll")]
                     }
 
                     ShortcutRow {

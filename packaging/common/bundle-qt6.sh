@@ -28,7 +28,7 @@ copy_plugin() {
 for p in libqxcb.so libqoffscreen.so libqwayland-generic.so libqwayland-egl.so libqwayland.so; do
     copy_plugin platforms "$p"
 done
-for d in xcbglintegrations wayland-shell-integration wayland-graphics-integration-client platforminputcontexts; do
+for d in xcbglintegrations wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client platforminputcontexts; do
     if [ -d "${QT_PLUG_SRC}/${d}" ]; then
         mkdir -p "${DEST_QT}/plugins/${d}"
         find "${QT_PLUG_SRC}/${d}" -maxdepth 1 -name '*.so' -exec cp -L {} "${DEST_QT}/plugins/${d}/" \;

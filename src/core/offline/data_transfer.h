@@ -1,0 +1,79 @@
+#pragma once
+
+#include <QtQml/qqmlregistration.h>
+
+#include <QObject>
+#include <QString>
+#include <QVariantMap>
+
+#include <atomic>
+#include <functional>
+#include <memory>
+
+namespace Zalos::Core::Offline {
+
+class MediaArchive;
+class ZaloOfflineStore;
+
+class DataTransfer : public QObject {
+    Q_OBJECT
+    QML_ANONYMOUS
+
+    Q_PROPERTY(bool busy READ busy NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool exporting READ exporting NOTIFY stateChanged FINAL)
+    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QVariantMap estimate READ estimate NOTIFY estimateChanged FINAL)
+    Q_PROPERTY(int estimateRevision READ estimateRevision NOTIFY estimateChanged FINAL)
+
+public:
+    explicit DataTransfer(ZaloOfflineStore* offlineStore, MediaArchive* mediaArchive, QObject* parent = nullptr);
+    ~DataTransfer() override;
+
+    bool busy() const { return m_busy; }
+    bool exporting() const { return m_exporting; }
+    qreal progress() const { return m_progress; }
+    QString statusText() const { return m_statusText; }
+    QVariantMap estimate() const { return m_estimate; }
+    int estimateRevision() const { return m_estimateRevision; }
+
+    void setAppVersion(const QString& version) { m_appVersion = version; }
+    void setImportRefreshHook(std::function<void()> hook) { m_importRefreshHook = std::move(hook); }
+
+    Q_INVOKABLE void refreshEstimateAsync();
+    Q_INVOKABLE qint64 estimatedBytes(bool includeMessages, bool includePhotos, bool includeVideos,
+                                      bool includeFiles, bool includeVoice) const;
+    Q_INVOKABLE void startExport(const QString& destPath, bool includeMessages, bool includePhotos,
+                                   bool includeVideos, bool includeFiles, bool includeVoice);
+    Q_INVOKABLE void startImport(const QString& srcPath);
+    Q_INVOKABLE void cancel();
+
+    static QString normalizeLocalPath(const QString& pathOrUrl);
+
+signals:
+    void stateChanged();
+    void progressChanged();
+    void estimateChanged();
+    void exportFinished(bool ok, const QString& destPath, const QString& message);
+    void importFinished(bool ok, int messagesAdded, int mediaAdded, const QString& message);
+
+private:
+    QString currentAccountHash() const;
+    void setProgressValue(qreal value);
+    void finishState(const QString& status);
+
+    ZaloOfflineStore* m_offlineStore{nullptr};
+    MediaArchive* m_mediaArchive{nullptr};
+    QString m_appVersion{QStringLiteral("1.3.4")};
+    std::function<void()> m_importRefreshHook;
+
+    bool m_busy{false};
+    bool m_exporting{false};
+    qreal m_progress{0.0};
+    QString m_statusText;
+    QVariantMap m_estimate;
+    int m_estimateRevision{0};
+    std::shared_ptr<std::atomic<bool>> m_cancelled{std::make_shared<std::atomic<bool>>(false)};
+};
+
+}

@@ -41,9 +41,9 @@ Item {
             model: ZaloClient.labels.palette
             Rectangle {
                 required property string modelData
-                width: 22
-                height: 22
-                radius: 11
+                width: Theme.dp(22)
+                height: Theme.dp(22)
+                radius: width / 2
                 color: modelData
                 border.color: swatches.selected === modelData ? ThemeManager.textColor : "transparent"
                 border.width: 2
@@ -69,9 +69,9 @@ Item {
         property string tip: ""
         property bool danger: false
         signal triggered()
-        width: 26
-        height: 26
-        radius: 13
+        width: Theme.dp(26)
+        height: Theme.dp(26)
+        radius: width / 2
         opacity: enabled ? 1 : 0.35
         color: actionMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
         ZIcon { anchors.centerIn: parent; name: action.icon; size: 15; color: action.danger ? Theme.badgeRed : ThemeManager.iconColor }
@@ -89,9 +89,9 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 460)
-        height: Math.min(root.height - 40, 600)
-        radius: 12
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(460))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(600))
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -99,7 +99,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 20
+            anchors.margins: Theme.dp(20)
             spacing: 12
 
             RowLayout {

@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QDateTime>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include "models/conversation_model.h"
 #include "models/message_model.h"
@@ -296,6 +297,47 @@ private slots:
 
         jm.markRecalled(QStringLiteral("c-jumbo"), QStringLiteral("j1"), QStringLiteral("Recalled"));
         QCOMPARE(jm.data(jm.index(0), MessageModel::JumboEmojiSizeRole).toInt(), 0);
+
+        const QString scaledLink = MessageModel::linkify(QStringLiteral("hi 😄 :v"), 1.25);
+        QVERIFY(scaledLink.contains(QStringLiteral("<span style=\"font-size:24px;\">😄</span>")));
+        QVERIFY(scaledLink.contains(QStringLiteral("image://icon/pacman/21")));
+        QVERIFY(scaledLink.contains(QStringLiteral("width=\"21\" height=\"21\"")));
+
+        const QString scaledSmall = MessageModel::styledHtml(
+            QStringLiteral("hi 😄 :v"), {},
+            QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_13"}}}, 1.25);
+        QVERIFY(scaledSmall.contains(QStringLiteral("<span style=\"font-size:20px;\">😄</span>")));
+        QVERIFY(scaledSmall.contains(QStringLiteral("image://icon/pacman/18")));
+
+        const QString cbdtGuardHtml = MessageModel::styledHtml(
+            QStringLiteral("hi 😄 :v"), {},
+            QVariantList{QVariantMap{{"start", 0}, {"len", 8}, {"st", "f_18"}}}, 1.304);
+        QVERIFY(!cbdtGuardHtml.contains(QStringLiteral("font-size:30px;")));
+        QVERIFY(cbdtGuardHtml.contains(QStringLiteral("font-size:31px;")));
+        QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral("😄 ❤️ :v"), 0.94), 31);
+
+        MessageModel scaledModel;
+        scaledModel.loadConversation(QStringLiteral("c-scale"));
+        MessageItem sj1; sj1.id = QStringLiteral("sj1"); sj1.ts = 1; sj1.text = QStringLiteral(":v");
+        MessageItem sj2; sj2.id = QStringLiteral("sj2"); sj2.ts = 2; sj2.text = QStringLiteral("😄");
+        scaledModel.mergeMessages(QStringLiteral("c-scale"), {sj1, sj2});
+        QCOMPARE(scaledModel.data(scaledModel.index(0), MessageModel::JumboEmojiSizeRole).toInt(), 44);
+        QCOMPARE(scaledModel.data(scaledModel.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 44);
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/40")));
+
+        QSignalSpy scaleSpy(&scaledModel, &QAbstractItemModel::dataChanged);
+        scaledModel.setUiScale(1.25);
+        QCOMPARE(scaleSpy.count(), 1);
+        const QList<int> roles = scaleSpy.first().at(2).value<QList<int>>();
+        QVERIFY(roles.contains(MessageModel::RichTextRole));
+        QVERIFY(roles.contains(MessageModel::JumboEmojiSizeRole));
+        QCOMPARE(scaledModel.data(scaledModel.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 55);
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/50")));
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("width=\"50\" height=\"50\"")));
+
+        scaledModel.setUiScale(1.0);
+        QCOMPARE(scaledModel.data(scaledModel.index(1), MessageModel::JumboEmojiSizeRole).toInt(), 44);
+        QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/40")));
     }
 
     void testGroupSeenRecording() {

@@ -80,10 +80,8 @@ Item {
         readonly property string pId: personRow.modelData.id || ""
         default property alias actions: actionRow.data
         Layout.fillWidth: true
-        spacing: 10
+        spacing: Theme.dp(10)
         ZAvatar {
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 32
             size: 32
             avatarUrl: personRow.pAvatar
             name: personRow.pName
@@ -108,9 +106,9 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 520)
-        height: Math.min(root.height - 40, 680)
-        radius: 12
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(520))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(680))
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -118,8 +116,8 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 20
-            spacing: 12
+            anchors.margins: Theme.dp(20)
+            spacing: Theme.dp(12)
 
             RowLayout {
                 Layout.fillWidth: true
@@ -135,9 +133,9 @@ Item {
                     color: ThemeManager.textColor
                 }
                 Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 14
+                    Layout.preferredWidth: Theme.dp(28)
+                    Layout.preferredHeight: Theme.dp(28)
+                    radius: Theme.dp(14)
                     color: refreshMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "refresh"; size: 16; color: ThemeManager.iconColor }
                     MouseArea {
@@ -151,9 +149,9 @@ Item {
                     ToolTip.text: I18n.t("Tải lại", "Reload")
                 }
                 Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 14
+                    Layout.preferredWidth: Theme.dp(28)
+                    Layout.preferredHeight: Theme.dp(28)
+                    radius: Theme.dp(14)
                     color: closeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "close"; size: 16; color: ThemeManager.iconColor }
                     MouseArea {

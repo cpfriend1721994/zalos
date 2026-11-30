@@ -228,6 +228,21 @@ private slots:
         QVERIFY(std::all_of(out, out + kFrame, [](int16_t v) { return v == 0; }));
     }
 
+    void playoutCapsSourceCount() {
+        NullSink sink;
+        Playout p(&sink, [] { return std::unique_ptr<Decoder>(new FakeDecoder); }, 10, 40, 0);
+        const double now = monoSeconds();
+        int16_t out[kFrame];
+        const int total = int(Playout::kMaxSources) + 8;
+        for (int src = 1; src <= total; ++src) {
+            const auto pkt = packet(0);
+            QVERIFY(p.push(0, pkt.data(), pkt.size(), src, now + src * 0.001));
+            p.mixOnce(now + src * 0.001, out);
+            QVERIFY(p.sourceCount() <= Playout::kMaxSources);
+        }
+        QCOMPARE(p.sourceCount(), Playout::kMaxSources);
+    }
+
     void maxDelayOverridesDepth() {
         NullSink sink;
         Playout p(&sink, nullptr, 10, 100, 210);

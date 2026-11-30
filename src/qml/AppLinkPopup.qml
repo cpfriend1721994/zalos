@@ -9,11 +9,11 @@ Popup {
     objectName: "appLinkPopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    margins: 8
-    width: Math.min(360, parent ? parent.width - 32 : 360)
-    height: Math.min(appLinkCol.implicitHeight + 40, parent ? parent.height - 24 : 485)
+    margins: Theme.dp(8)
+    width: Math.min(Theme.dp(360), parent ? parent.width - Theme.dp(32) : Theme.dp(360))
+    height: Math.min(appLinkCol.implicitHeight + Theme.dp(40), parent ? parent.height - Theme.dp(24) : Theme.dp(485))
     modal: true
-    padding: 20
+    padding: Theme.dp(20)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     property string url: ""

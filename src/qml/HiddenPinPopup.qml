@@ -10,9 +10,9 @@ Popup {
     objectName: "hiddenPinPopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(380, parent ? parent.width - 32 : 380)
+    width: Math.min(Theme.dp(380), parent ? parent.width - Theme.dp(32) : Theme.dp(380))
     modal: true
-    padding: 22
+    padding: Theme.dp(22)
     closePolicy: root.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
 
     property string flow: ""
@@ -277,8 +277,8 @@ Popup {
             visible: root.busy
             running: root.busy
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 28
-            Layout.preferredHeight: 28
+            Layout.preferredWidth: Theme.dp(28)
+            Layout.preferredHeight: Theme.dp(28)
         }
 
         RowLayout {

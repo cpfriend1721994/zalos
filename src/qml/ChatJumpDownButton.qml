@@ -8,9 +8,9 @@ Rectangle {
     property bool shown: false
     signal clicked()
 
-    width: 38
-    height: 38
-    radius: 19
+    width: Theme.dp(38)
+    height: Theme.dp(38)
+    radius: Theme.dp(19)
     color: ThemeManager.surfaceColor
     border.color: ThemeManager.borderColor
     border.width: 1
@@ -26,10 +26,10 @@ Rectangle {
         visible: root.newCount > 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.top
-        anchors.bottomMargin: -8
-        height: 18
-        width: Math.max(18, countText.implicitWidth + 10)
-        radius: 9
+        anchors.bottomMargin: -Theme.dp(8)
+        height: Theme.dp(18)
+        width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))
+        radius: Theme.dp(9)
         color: Theme.badgeRed
         Text {
             id: countText

@@ -5,20 +5,20 @@ import Zalos
 
 ComboBox {
     id: control
-    implicitHeight: 34
-    implicitWidth: 160
+    implicitHeight: Theme.dp(34)
+    implicitWidth: Theme.dp(160)
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
 
     background: Rectangle {
-        radius: 6
+        radius: Theme.radiusSmall
         color: ThemeManager.inputFillColor
         border.color: control.activeFocus || control.popup.visible ? Theme.zaloBlue : ThemeManager.borderColor
         border.width: 1
     }
     contentItem: Text {
-        leftPadding: 10
-        rightPadding: 26
+        leftPadding: Theme.dp(10)
+        rightPadding: Theme.dp(26)
         text: control.displayText
         font: control.font
         color: ThemeManager.textColor
@@ -27,25 +27,25 @@ ComboBox {
     }
     indicator: ZIcon {
         anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.rightMargin: Theme.dp(8)
         anchors.verticalCenter: parent.verticalCenter
         name: "chevron_down"
         size: 14
         color: ThemeManager.secondaryTextColor
     }
     popup: Popup {
-        y: control.height + 4
+        y: control.height + Theme.dp(4)
         width: control.width
-        padding: 4
+        padding: Theme.dp(4)
         contentItem: ListView {
             clip: true
-            implicitHeight: Math.min(240, contentHeight)
+            implicitHeight: Math.min(Theme.dp(240), contentHeight)
             model: control.popup.visible ? control.delegateModel : null
             currentIndex: control.highlightedIndex
             ScrollIndicator.vertical: ScrollIndicator { }
         }
         background: Rectangle {
-            radius: 6
+            radius: Theme.radiusSmall
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
@@ -55,8 +55,8 @@ ComboBox {
         id: row
         required property var modelData
         required property int index
-        width: control.width - 8
-        height: 32
+        width: control.width - Theme.dp(8)
+        height: Theme.dp(32)
         highlighted: control.highlightedIndex === row.index
         contentItem: Text {
             text: control.textRole.length > 0 ? row.modelData[control.textRole] : row.modelData

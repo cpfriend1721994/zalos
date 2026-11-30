@@ -71,9 +71,9 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(parent.width - 32, 380))
-        height: Math.max(0, Math.min(parent.height - 40,
-                avatarBorder.y + avatarBorder.height + 8 + bodyColumn.implicitHeight + 16))
+        width: Math.max(0, Math.min(parent.width - Theme.dp(32), Theme.dp(380)))
+        height: Math.max(0, Math.min(parent.height - Theme.dp(40),
+                avatarBorder.y + avatarBorder.height + Theme.dp(8) + bodyColumn.implicitHeight + Theme.dp(16)))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
         scale: root.visible ? 1.0 : 0.92
         opacity: root.visible ? 1.0 : 0.0
@@ -136,10 +136,10 @@ Item {
             Rectangle {
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.margins: 10
-                width: 30
-                height: 30
-                radius: 15
+                anchors.margins: Theme.dp(10)
+                width: Theme.dp(30)
+                height: Theme.dp(30)
+                radius: width / 2
                 color: closeMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
@@ -165,11 +165,11 @@ Item {
             visible: ZaloClient.profileIsSelf
             anchors.right: coverArea.right
             anchors.bottom: coverArea.bottom
-            anchors.margins: 10
+            anchors.margins: Theme.dp(10)
             z: 3
-            width: 28
-            height: 28
-            radius: 14
+            width: Theme.dp(28)
+            height: Theme.dp(28)
+            radius: width / 2
             color: Qt.rgba(0, 0, 0, coverInfoMouse.containsMouse ? 0.55 : 0.4)
             ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: "#FFFFFF" }
             MouseArea {
@@ -187,12 +187,12 @@ Item {
         Rectangle {
             id: avatarBorder
             anchors.left: parent.left
-            anchors.leftMargin: 20
+            anchors.leftMargin: Theme.dp(20)
             anchors.top: coverArea.bottom
-            anchors.topMargin: -38
-            width: 76
-            height: 76
-            radius: 38
+            anchors.topMargin: -Theme.dp(38)
+            width: Theme.dp(76)
+            height: Theme.dp(76)
+            radius: width / 2
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.surfaceColor
             border.width: 3
@@ -232,9 +232,9 @@ Item {
                 visible: ZaloClient.profileIsSelf
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                width: 28
-                height: 28
-                radius: 14
+                width: Theme.dp(28)
+                height: Theme.dp(28)
+                radius: width / 2
                 color: avatarEditMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                 border.color: ThemeManager.surfaceColor
                 border.width: 2
@@ -420,9 +420,9 @@ Item {
                             Rectangle {
                                 visible: ZaloClient.profileIsSelf && !statusCard.editingStatus
                                 Layout.alignment: Qt.AlignTop
-                                Layout.preferredWidth: 24
-                                Layout.preferredHeight: 24
-                                radius: 12
+                                Layout.preferredWidth: Theme.dp(24)
+                                Layout.preferredHeight: Theme.dp(24)
+                                radius: width / 2
                                 color: statusEditMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                                 ZIcon { anchors.centerIn: parent; name: "edit"; size: 13; color: ThemeManager.secondaryTextColor }
                                 MouseArea {
@@ -438,9 +438,9 @@ Item {
 
                             Rectangle {
                                 visible: statusCard.editingStatus
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                radius: 14
+                                Layout.preferredWidth: Theme.dp(28)
+                                Layout.preferredHeight: Theme.dp(28)
+                                radius: width / 2
                                 color: statusSaveMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
                                 ZIcon { anchors.centerIn: parent; name: "check"; size: 14; color: "#FFFFFF" }
                                 MouseArea {
@@ -454,9 +454,9 @@ Item {
 
                             Rectangle {
                                 visible: statusCard.editingStatus
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                radius: 14
+                                Layout.preferredWidth: Theme.dp(28)
+                                Layout.preferredHeight: Theme.dp(28)
+                                radius: width / 2
                                 color: statusCancelMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                                 ZIcon { anchors.centerIn: parent; name: "close"; size: 12; color: ThemeManager.secondaryTextColor }
                                 MouseArea {
@@ -501,7 +501,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
-                            Layout.preferredWidth: 80
+                            Layout.preferredWidth: Theme.dp(80)
                         }
 
                         TextEdit {
@@ -530,7 +530,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
-                            Layout.preferredWidth: 80
+                            Layout.preferredWidth: Theme.dp(80)
                         }
 
                         TextEdit {
@@ -559,7 +559,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
-                            Layout.preferredWidth: 80
+                            Layout.preferredWidth: Theme.dp(80)
                         }
 
                         TextEdit {
@@ -577,17 +577,17 @@ Item {
                         }
                     }
 
-                    Item { Layout.preferredHeight: 8 }
+                    Item { Layout.preferredHeight: Theme.dp(8) }
 
                     ColumnLayout {
                         visible: ZaloClient.profileIsSelf
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Theme.dp(8)
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 38
-                            radius: 6
+                            Layout.preferredHeight: Theme.dp(38)
+                            radius: Theme.dp(6)
                             color: Theme.zaloBlueLight
                             border.color: Theme.zaloBlue
                             border.width: 1
@@ -630,9 +630,9 @@ Item {
                         ListView {
                             visible: ZaloClient.myAvatarHistory.length > 0
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 64
+                            Layout.preferredHeight: Theme.dp(64)
                             orientation: ListView.Horizontal
-                            spacing: 8
+                            spacing: Theme.dp(8)
                             clip: true
                             model: ZaloClient.myAvatarHistory
                             delegate: Item {
@@ -641,11 +641,11 @@ Item {
                                 readonly property string photoThumb: avatarCell.modelData.thumb || ""
                                 readonly property string photoUrl: avatarCell.modelData.url || ""
                                 readonly property string photoIdStr: avatarCell.modelData.photoId || ""
-                                width: 60
-                                height: 60
+                                width: Theme.dp(60)
+                                height: Theme.dp(60)
                                 ZRoundedImage {
                                     anchors.fill: parent
-                                    radius: 8
+                                    radius: Theme.dp(8)
                                     source: avatarCell.photoThumb.length > 0 ? avatarCell.photoThumb : avatarCell.photoUrl
                                 }
                                 MouseArea {
@@ -659,9 +659,9 @@ Item {
                                 Rectangle {
                                     anchors.top: parent.top
                                     anchors.right: parent.right
-                                    width: 18
-                                    height: 18
-                                    radius: 9
+                                    width: Theme.dp(18)
+                                    height: Theme.dp(18)
+                                    radius: width / 2
                                     color: "#99000000"
                                     ZIcon { anchors.centerIn: parent; name: "close"; size: 10; color: "#FFFFFF" }
                                     MouseArea {
@@ -742,21 +742,23 @@ Item {
                                 delegate: Rectangle {
                                     id: mutGrpRow
                                     required property var modelData
-                                    width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? 8 : 0)
-                                    height: 36
-                                    radius: 6
+                                    width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp(8) : 0)
+                                    height: Theme.dp(36)
+                                    radius: Theme.dp(6)
                                     color: mutGrpMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 10
-                                        spacing: 8
+                                        anchors.leftMargin: Theme.dp(10)
+                                        anchors.rightMargin: Theme.dp(10)
+                                        spacing: Theme.dp(8)
                                         ZAvatar {
                                             size: 24
                                             avatarUrl: mutGrpRow.modelData.avatar || ""
                                             name: mutGrpRow.modelData.name || ""
                                             isGroup: true
+                                            memberCount: mutGrpRow.modelData.memberCount || 0
+                                            memberAvatars: ZaloClient.groupComposite(mutGrpRow.modelData.id || "", mutGrpRow.modelData.memberCount || 0)
                                         }
                                         Text {
                                             Layout.fillWidth: true
@@ -788,13 +790,13 @@ Item {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 38
-                                radius: 6
+                                Layout.preferredHeight: Theme.dp(38)
+                                radius: Theme.dp(6)
                                 color: Theme.zaloBlue
 
                                 RowLayout {
                                     anchors.centerIn: parent
-                                    spacing: 6
+                                    spacing: Theme.dp(6)
                                     ZIcon { name: "chat"; size: 15; color: "#FFFFFF" }
                                     Text {
                                         text: I18n.t("Nhắn tin", "Chat")
@@ -817,9 +819,9 @@ Item {
 
                             Rectangle {
                                 visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                                Layout.preferredWidth: 42
-                                Layout.preferredHeight: 38
-                                radius: 6
+                                Layout.preferredWidth: Theme.dp(42)
+                                Layout.preferredHeight: Theme.dp(38)
+                                radius: Theme.dp(6)
                                 color: voiceCallMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
@@ -842,9 +844,9 @@ Item {
 
                             Rectangle {
                                 visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                                Layout.preferredWidth: 42
-                                Layout.preferredHeight: 38
-                                radius: 6
+                                Layout.preferredWidth: Theme.dp(42)
+                                Layout.preferredHeight: Theme.dp(38)
+                                radius: Theme.dp(6)
                                 color: videoCallMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
@@ -885,6 +887,7 @@ Item {
                             visible: ZaloClient.isLoggedIn && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
                                      && ZaloClient.profileUserId !== ZaloClient.myCloudId
                             Layout.fillWidth: true
+                            objectName: "profileAddToGroups"
                             variant: "secondary"
                             iconName: "group_add"
                             text: I18n.t("Thêm vào nhóm", "Add to groups")
@@ -1205,8 +1208,35 @@ Item {
             }
             ZTextField {
                 id: groupSearch
+                objectName: "groupPickerSearch"
                 Layout.fillWidth: true
                 placeholderText: I18n.t("Tìm nhóm", "Search groups")
+                rightPadding: groupSearchClear.visible ? groupSearchClear.width + 8 : 10
+                Keys.onEscapePressed: event => {
+                    if (groupSearch.text.length > 0) {
+                        groupSearch.text = "";
+                        event.accepted = true;
+                    } else {
+                        event.accepted = false;
+                    }
+                }
+                ZIconButton {
+                    id: groupSearchClear
+                    objectName: "groupPickerSearchClear"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.dp(4)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    visible: groupSearch.text.length > 0
+                    iconName: "close"
+                    iconSize: 12
+                    tooltip: I18n.t("Xóa tìm kiếm", "Clear search")
+                    onClicked: {
+                        groupSearch.text = "";
+                        groupSearch.forceActiveFocus();
+                    }
+                }
             }
             ListView {
                 id: groupList
@@ -1234,8 +1264,8 @@ Item {
                     readonly property bool groupIsMember: !!groupRow.modelData.isMember
                     readonly property bool chosen: groupPicker.picked[groupRow.groupId] === true
                     width: groupList.width
-                    height: 44
-                    radius: 6
+                    height: Theme.dp(44)
+                    radius: Theme.dp(6)
                     color: groupRowMouse.containsMouse && !groupRow.groupIsMember ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     opacity: groupRow.groupIsMember ? 0.6 : 1.0
                     function flip(): void {
@@ -1265,11 +1295,12 @@ Item {
                             onToggled: groupRow.flip()
                         }
                         ZAvatar {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
                             size: 32
                             avatarUrl: groupRow.groupAvatar
                             name: groupRow.groupName
+                            isGroup: true
+                            memberCount: groupRow.modelData.memberCount || 0
+                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupRow.modelData.memberCount || 0)
                             showStatusDot: false
                         }
                         Text {

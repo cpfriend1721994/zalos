@@ -196,8 +196,8 @@ Item {
             property string tip: ""
             property bool on: false
             width: pbRoot.pillWidth
-            height: 40
-            radius: 20
+            height: Theme.dp(40)
+            radius: height / 2
             color: pbMouse.containsMouse ? "#42FFFFFF" : "#29FFFFFF"
             border.color: "#2EFFFFFF"
             border.width: 1
@@ -227,9 +227,9 @@ Item {
         property bool on: false
         property bool destructive: false
         signal clicked()
-        width: 32
-        height: 32
-        radius: 16
+        width: Theme.dp(32)
+        height: Theme.dp(32)
+        radius: width / 2
         opacity: enabled ? 1.0 : 0.4
         color: mb.destructive
                ? (mbMouse.containsMouse ? "#F25558" : "#E5383B")
@@ -257,9 +257,9 @@ Item {
         property string labelText: ""
         property bool selected: false
         signal picked()
-        implicitHeight: 32
-        height: 32
-        radius: 6
+        implicitHeight: Theme.dp(32)
+        height: Theme.dp(32)
+        radius: Theme.dp(6)
         color: devMouse.containsMouse ? "#28FFFFFF" : (devRow.selected ? "#290068FF" : "#00000000")
 
         RowLayout {
@@ -298,9 +298,9 @@ Item {
         property string tip: ""
         property color tint: "#E5383B"
         signal clicked()
-        width: 56
-        height: 56
-        radius: 28
+        width: Theme.dp(56)
+        height: Theme.dp(56)
+        radius: width / 2
         color: rbMouse.containsMouse ? Qt.lighter(rb.tint, 1.15) : rb.tint
         ZIcon {
             anchors.centerIn: parent
@@ -600,10 +600,10 @@ Item {
                     delegate: Column {
                         id: partCol
                         required property var modelData
-                        spacing: 4
+                        spacing: Theme.dp(4)
                         Item {
-                            width: 48
-                            height: 48
+                            width: Theme.dp(48)
+                            height: Theme.dp(48)
                             anchors.horizontalCenter: parent.horizontalCenter
                             ZAvatar {
                                 anchors.fill: parent
@@ -612,9 +612,9 @@ Item {
                                 name: partCol.modelData.name || ""
                             }
                             Rectangle {
-                                width: 14
-                                height: 14
-                                radius: 7
+                                width: Theme.dp(14)
+                                height: Theme.dp(14)
+                                radius: Theme.dp(7)
                                 anchors.bottom: parent.bottom
                                 anchors.right: parent.right
                                 color: partCol.modelData.state === "connected" ? "#34C759" : (partCol.modelData.state === "calling" ? "#FF9500" : "#8E8E93")
@@ -702,24 +702,24 @@ Item {
             z: 5
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 14
-            spacing: 8
+            anchors.margins: Theme.dp(14)
+            spacing: Theme.dp(8)
             visible: !root.minimized && root.phase !== "incoming" && root.phase !== "ended"
 
             Rectangle {
                 id: callLayoutBtn
                 objectName: "callLayoutBtn"
                 visible: root.peerVideoShown && root.hasLocalVideo
-                height: 34
-                width: layoutRow.implicitWidth + 20
-                radius: 17
+                height: Theme.dp(34)
+                width: layoutRow.implicitWidth + Theme.dp(20)
+                radius: height / 2
                 color: layoutMouse.containsMouse ? "#45FFFFFF" : "#29FFFFFF"
                 border.color: "#35FFFFFF"
                 border.width: 1
                 RowLayout {
                     id: layoutRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: Theme.dp(6)
                     ZIcon { name: "sidebar_panel"; size: 16; color: "#FFFFFF" }
                     Text {
                         text: root.splitView ? I18n.t("Khung chuẩn", "Standard") : I18n.t("Chia đôi", "Split")
@@ -741,16 +741,16 @@ Item {
             Rectangle {
                 id: callHideTrayBtn
                 objectName: "callHideTrayBtn"
-                height: 34
-                width: hideTrayRow.implicitWidth + 20
-                radius: 17
+                height: Theme.dp(34)
+                width: hideTrayRow.implicitWidth + Theme.dp(20)
+                radius: height / 2
                 color: hideTrayMouse.containsMouse ? "#45FFFFFF" : "#29FFFFFF"
                 border.color: "#35FFFFFF"
                 border.width: 1
                 RowLayout {
                     id: hideTrayRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: Theme.dp(6)
                     ZIcon { name: "arrow_down"; size: 16; color: "#FFFFFF" }
                     Text {
                         text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
@@ -773,16 +773,16 @@ Item {
             Rectangle {
                 id: callMinimizeBtn
                 objectName: "callMinimizeBtn"
-                height: 34
-                width: minRow.implicitWidth + 20
-                radius: 17
+                height: Theme.dp(34)
+                width: minRow.implicitWidth + Theme.dp(20)
+                radius: height / 2
                 color: minMouse.containsMouse ? "#45FFFFFF" : "#29FFFFFF"
                 border.color: "#35FFFFFF"
                 border.width: 1
                 RowLayout {
                     id: minRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: Theme.dp(6)
                     ZIcon { name: "pip"; size: 16; color: "#FFFFFF" }
                     Text {
                         text: I18n.t("Thu nhỏ", "Minimize")
@@ -1017,20 +1017,20 @@ Item {
                         id: micModeToggle
                         objectName: "callMicModeToggle"
                         property bool autoGain: ZaloClient.calls ? ZaloClient.calls.micAutoGain : true
-                        implicitWidth: micModeRow.implicitWidth + 14
-                        implicitHeight: 20
-                        radius: 10
+                        implicitWidth: micModeRow.implicitWidth + Theme.dp(14)
+                        implicitHeight: Theme.dp(20)
+                        radius: height / 2
                         color: autoGain ? "#2A0068FF" : "#18FFFFFF"
                         border.color: autoGain ? "#664C9BFF" : "#30FFFFFF"
                         border.width: 1
                         RowLayout {
                             id: micModeRow
                             anchors.centerIn: parent
-                            spacing: 4
+                            spacing: Theme.dp(4)
                             Rectangle {
-                                width: 6
-                                height: 6
-                                radius: 3
+                                width: Theme.dp(6)
+                                height: Theme.dp(6)
+                                radius: width / 2
                                 color: micModeToggle.autoGain ? "#4CD964" : "#9DB2CE"
                             }
                             Text {
@@ -1219,12 +1219,12 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 44
+        height: Theme.dp(44)
         color: "#D912161E"
 
         Row {
             anchors.centerIn: parent
-            spacing: 10
+            spacing: Theme.dp(10)
             baselineOffset: 0
 
             MiniButton {
@@ -1324,9 +1324,9 @@ Item {
                 }
 
                 Rectangle {
-                    width: 30
-                    height: 30
-                    radius: 15
+                    width: Theme.dp(30)
+                    height: Theme.dp(30)
+                    radius: width / 2
                     color: pickerCloseMouse.containsMouse ? "#28FFFFFF" : "#14FFFFFF"
                     ZIcon {
                         anchors.centerIn: parent
@@ -1415,10 +1415,10 @@ Item {
                                         visible: srcCard.isSelected
                                         anchors.top: parent.top
                                         anchors.right: parent.right
-                                        anchors.margins: 6
-                                        width: 22
-                                        height: 22
-                                        radius: 11
+                                        anchors.margins: Theme.dp(6)
+                                        width: Theme.dp(22)
+                                        height: Theme.dp(22)
+                                        radius: width / 2
                                         color: "#0068FF"
                                         ZIcon {
                                             anchors.centerIn: parent

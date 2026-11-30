@@ -259,8 +259,8 @@ ColumnLayout {
                 delegate: Rectangle {
                     required property int index
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    radius: 8
+                    Layout.preferredHeight: Theme.dp(36)
+                    radius: Theme.dp(8)
                     color: ThemeManager.inputFillColor
                 }
             }
@@ -272,8 +272,8 @@ ColumnLayout {
                     required property var modelData
                     readonly property bool picked: root.isPicked(Number(optRow.modelData.option_id))
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    radius: 8
+                    Layout.preferredHeight: Theme.dp(36)
+                    radius: Theme.dp(8)
                     color: ThemeManager.inputFillColor
                     border.color: optRow.picked ? Theme.zaloBlue : ThemeManager.inputFillColor
                     border.width: 1
@@ -283,15 +283,15 @@ ColumnLayout {
                         visible: !root.hideResults
                         width: parent.width * Number(optRow.modelData.weight || 0)
                         height: parent.height
-                        radius: 8
+                        radius: Theme.dp(8)
                         color: Theme.zaloBlueLight
                     }
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 6
+                        anchors.leftMargin: Theme.dp(10)
+                        anchors.rightMargin: Theme.dp(10)
+                        spacing: Theme.dp(6)
 
                         Text {
                             Layout.fillWidth: true

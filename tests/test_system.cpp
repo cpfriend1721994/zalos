@@ -55,6 +55,11 @@
 #include "core/platform/swipe_back.h"
 #include <QPointingDevice>
 #include "core/platform/wheel_boost.h"
+#include "core/platform/wheel_zoom.h"
+#include "core/platform/shortcut_map.h"
+#include "core/platform/app_lock.h"
+#include "core/offline/media_archive.h"
+#include "core/offline/data_transfer.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/network/zalo_client_internal.h"
 #include <QStyleHints>
@@ -175,6 +180,13 @@ private slots:
             QVERIFY(store.saveMessage("u-fts-a", msg("7002", "Giờ thì có đường", 2000)));
             QCOMPARE(ids(store.searchMessages("duong")), QStringList{"7002"});
             QCOMPARE(store.countMessagesBetween("u-fts-a", 0, 5000), 1);
+            QVERIFY(store.saveMessage("u-fts-b", msg("7004", "Fixture later", 4000)));
+            const auto latest = store.loadLatestMessages({"u-fts-a", "u-fts-b", "u-fts-none"});
+            QCOMPARE(latest.size(), 2);
+            QCOMPARE(latest.value("u-fts-a").id, QString("7002"));
+            QCOMPARE(latest.value("u-fts-b").id, QString("7004"));
+            QCOMPARE(latest.value("u-fts-b").id, store.loadMessages("u-fts-b", nullptr, 1, 0).first().id);
+            QVERIFY(store.loadLatestMessages({}).isEmpty());
             QString conv;
             QCOMPARE(store.messageTs("7002", &conv), 2000);
             QCOMPARE(conv, QString("u-fts-a"));
@@ -5803,16 +5815,17 @@ private slots:
         {
             ThemeManager theme;
             theme.setThemeMode(ThemeManager::SystemTheme);
-            QCOMPARE(theme.backgroundColor(), QColor("#101010"));
+            QVERIFY(ThemeManager::oklabLightness(theme.backgroundColor())
+                    - ThemeManager::oklabLightness(theme.chatBackgroundColor()) >= 0.055);
             QCOMPARE(theme.chatBackgroundColor(), QColor("#0A0A0A"));
             QCOMPARE(theme.cardBackgroundColor(), QColor("#202020"));
             QCOMPARE(theme.textColor(), QColor("#EAEAEA"));
-            QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#101010"));
+            QCOMPARE(QGuiApplication::palette().color(QPalette::Window), theme.backgroundColor());
             QVERIFY(QGuiApplication::palette().color(QPalette::Link) != QColor("#FF00FF"));
             QCOMPARE(theme.linkColor(), QColor("#FF00FF"));
             QCOMPARE(theme.uiLinkColor(), QColor("#FF00FF"));
             QCOMPARE(theme.reactionSurfaceColor(), QColor("#0A0A0A"));
-            QCOMPARE(theme.inactiveSubtleColor(), QColor("#7F7F7F"));
+            QVERIFY(ThemeManager::contrastRatio(theme.inactiveSubtleColor(), theme.surfaceColor()) >= 3.0);
 
             theme.setThemeMode(ThemeManager::ZaloLight);
             QCOMPARE(theme.uiAccentColor(), QColor("#0068FF"));
@@ -5820,7 +5833,7 @@ private slots:
             QCOMPARE(theme.uiLinkColor(), QColor("#0068FF"));
             QCOMPARE(theme.cardBackgroundColor(), QColor("#EBECF0"));
             QCOMPARE(theme.reactionSurfaceColor(), QColor("#FFFFFF"));
-            QCOMPARE(theme.inactiveSubtleColor(), QColor("#B5B5B5"));
+            QCOMPARE(theme.inactiveSubtleColor(), QColor("#8A929B"));
             QCOMPARE(theme.inactiveDisabledColor(), QColor("#DBDBDB"));
             QCOMPARE(theme.activeDisabledColor(), QColor("#ADD1FF"));
             QCOMPARE(theme.dropOverlayColor(), QColor("#F0F7FF"));
@@ -5830,7 +5843,7 @@ private slots:
             QCOMPARE(theme.uiLinkColor(), QColor("#66A6FF"));
             QCOMPARE(theme.cardBackgroundColor(), QColor("#1D2025"));
             QCOMPARE(theme.reactionSurfaceColor(), QColor("#1D2025"));
-            QCOMPARE(theme.inactiveSubtleColor(), QColor("#595959"));
+            QCOMPARE(theme.inactiveSubtleColor(), QColor("#6F7883"));
             QCOMPARE(theme.inactiveDisabledColor(), QColor("#333333"));
             QCOMPARE(theme.activeDisabledColor(), QColor("#00378A"));
             QCOMPARE(theme.dropOverlayColor(), QColor("#001029"));
@@ -6743,7 +6756,7 @@ private slots:
         QVERIFY(QFile::exists(dir.path() + "/new"));
         StorageManager storage;
         const QVariantList usage = storage.usage();
-        QCOMPARE(usage.size(), 5);
+        QCOMPARE(usage.size(), 6);
         for (const QVariant& v : usage) {
             const QVariantMap m = v.toMap();
             QCOMPARE(m.value("clearable").toBool(), m.value("key").toString() != "downloads");
@@ -6878,6 +6891,26 @@ private slots:
             QVERIFY(client.closeToTray());
         }
         if (oldConfig.isEmpty()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig);
+
+        QTemporaryDir snapData;
+        qputenv("SNAP", "/snap/zalos/1");
+        qputenv("SNAP_NAME", "zalos");
+        qputenv("SNAP_USER_DATA", snapData.path().toUtf8());
+        {
+            ZaloClient client;
+            QCOMPARE(ZaloClient::autostartFilePath(), snapData.path() + "/.config/autostart/zalos.desktop");
+            client.setStartWithSystem(true);
+            QFile entry(ZaloClient::autostartFilePath());
+            QVERIFY(entry.open(QIODevice::ReadOnly));
+            const QByteArray text = entry.readAll();
+            QVERIFY(text.contains("Exec=\"zalos\" --autostart"));
+            QVERIFY(!text.contains("/snap/zalos/1"));
+            client.setStartWithSystem(false);
+            QVERIFY(!QFile::exists(ZaloClient::autostartFilePath()));
+        }
+        qunsetenv("SNAP");
+        qunsetenv("SNAP_NAME");
+        qunsetenv("SNAP_USER_DATA");
     }
 
     void testIconProviderAntialiases() {
@@ -7236,6 +7269,30 @@ private slots:
         QVERIFY(!ZaloClient::updateCheckDue(100000, 100000 - 3600, 24, true));
         QVERIFY(ZaloClient::updateCheckDue(100000 + 86400, 100000, 24, false));
         QVERIFY(!ZaloClient::updateCheckDue(100000 + 86400, 100000, 168, false));
+        QVERIFY(!ZaloClient::updateBannerDue(false, false, false, QStringLiteral("v9.9.9"), QString(), 0, 1000));
+        QVERIFY(ZaloClient::updateBannerDue(true, false, false, QStringLiteral("v9.9.9"), QString(), 0, 1000));
+        QVERIFY(!ZaloClient::updateBannerDue(true, false, false, QStringLiteral("v9.9.9"), QStringLiteral("v9.9.9"), 1000, 1000 + 3600));
+        QVERIFY(ZaloClient::updateBannerDue(true, false, false, QStringLiteral("v9.9.9"), QStringLiteral("v9.9.9"), 1000, 1000 + 3 * 86400));
+        QVERIFY(ZaloClient::updateBannerDue(true, false, false, QStringLiteral("v9.9.10"), QStringLiteral("v9.9.9"), 1000, 1000 + 3600));
+        QVERIFY(ZaloClient::updateBannerDue(false, true, false, QString(), QString(), 0, 1000));
+        QVERIFY(!ZaloClient::updateBannerDue(true, true, true, QStringLiteral("v9.9.9"), QString(), 0, 1000));
+        QCOMPARE(ZaloClient::whatsNewFor(QString(), QStringLiteral("1.3.4")), QString());
+        QCOMPARE(ZaloClient::whatsNewFor(QStringLiteral("1.3.3"), QStringLiteral("1.3.4")), QStringLiteral("1.3.4"));
+        QCOMPARE(ZaloClient::whatsNewFor(QStringLiteral("1.3.4"), QStringLiteral("1.3.4")), QString());
+        QCOMPARE(ZaloClient::whatsNewFor(QStringLiteral("1.4.0"), QStringLiteral("1.3.4")), QString());
+        QCOMPARE(ZaloClient::releaseNotesText(QStringLiteral("## Fixed\r\n\r\n\r\n- **Fixture** item with [link](https://example.invalid)\n* `code` <b>tag</b>\n---\n")),
+                 QStringLiteral("Fixed\n\n• Fixture item with link\n• code tag"));
+        QVERIFY(ZaloClient::releaseNotesText(QString(5000, QLatin1Char('a'))).size() <= 4001);
+        QCOMPARE(WindowFrame::platformFor({}, true, true), QByteArray("wayland;xcb"));
+        QCOMPARE(WindowFrame::platformFor({}, false, true), QByteArray("xcb"));
+        QVERIFY(WindowFrame::platformFor({}, false, false).isEmpty());
+        QCOMPARE(WindowFrame::platformFor(QByteArray("wayland"), true, true), QByteArray("wayland"));
+        const bool previousFrame = client.customWindowFrame();
+        client.setCustomWindowFrame(!previousFrame);
+        QVERIFY(client.windowFrameRestartRequired());
+        QCOMPARE(WindowFrame::customFrameEnabled(), !previousFrame);
+        client.setCustomWindowFrame(previousFrame);
+        QVERIFY(!client.windowFrameRestartRequired());
         const int previousHours = client.updateCheckHours();
         client.setUpdateCheckHours(5);
         QCOMPARE(client.updateCheckHours(), previousHours);
@@ -9633,23 +9690,132 @@ private slots:
 
         QCOMPARE(client.interfaceScale(), 100);
         QCOMPARE(client.interfaceScaleRestartRequired(), false);
+        client.setInterfaceScale(0);
+        QCOMPARE(client.interfaceScale(), 100);
+        QCOMPARE(client.interfaceScaleRestartRequired(), false);
         client.setInterfaceScale(150);
         QCOMPARE(client.interfaceScale(), 150);
-        QCOMPARE(client.interfaceScaleRestartRequired(), true);
+        QCOMPARE(client.interfaceScaleRestartRequired(), false);
         QCOMPARE(settings.value(QStringLiteral("appearance/interfaceScale")).toInt(), 150);
+
+        client.setInterfaceScale(110);
+        QCOMPARE(client.interfaceScale(), 110);
+        QCOMPARE(client.interfaceScaleRestartRequired(), false);
 
         client.setInterfaceScale(115);
         QCOMPARE(client.interfaceScale(), 100);
         QCOMPARE(client.interfaceScaleRestartRequired(), false);
 
+        QCOMPARE(ZaloClient::normalizeInterfaceScale(0), 100);
         QCOMPARE(ZaloClient::normalizeInterfaceScale(80), 80);
         QCOMPARE(ZaloClient::normalizeInterfaceScale(90), 90);
+        QCOMPARE(ZaloClient::normalizeInterfaceScale(100), 100);
+        QCOMPARE(ZaloClient::normalizeInterfaceScale(110), 110);
         QCOMPARE(ZaloClient::normalizeInterfaceScale(125), 125);
         QCOMPARE(ZaloClient::normalizeInterfaceScale(150), 150);
+        QCOMPARE(ZaloClient::normalizeInterfaceScale(115), 100);
         QCOMPARE(ZaloClient::normalizeInterfaceScale(200), 100);
 
         settings.remove(QStringLiteral("settings/defaultReaction"));
         settings.remove(QStringLiteral("appearance/interfaceScale"));
+    }
+
+    void testThemeContrastAndLayerSeparation() {
+        QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), QColor(QStringLiteral("#000000"))) > 20.9);
+        QVERIFY(ThemeManager::oklabLightness(QColor(QStringLiteral("#000000"))) < 0.01);
+        QVERIFY(ThemeManager::oklabLightness(QColor(QStringLiteral("#FFFFFF"))) > 0.99);
+
+        const QColor baseNearBlack(QStringLiteral("#0F0F12"));
+        const QColor lifted = ThemeManager::liftLightness(baseNearBlack, 0.08);
+        QVERIFY(ThemeManager::oklabLightness(lifted) > ThemeManager::oklabLightness(baseNearBlack) + 0.05);
+
+        const QColor darkBg(QStringLiteral("#22262B"));
+        const QColor adjustedDark = ThemeManager::ensureContrast(QColor(QStringLiteral("#555555")), darkBg, 4.5, true);
+        QVERIFY(ThemeManager::contrastRatio(adjustedDark, darkBg) >= 4.5);
+
+        const QColor lightBg(QStringLiteral("#FFFFFF"));
+        const QColor adjustedLight = ThemeManager::ensureContrast(QColor(QStringLiteral("#999999")), lightBg, 4.5, false);
+        QVERIFY(ThemeManager::contrastRatio(adjustedLight, lightBg) >= 4.5);
+
+        ThemeManager tm;
+        for (const int mode : {0, 1}) {
+            tm.setThemeMode(mode);
+            QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), tm.badgeColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 7.0);
+        }
+
+        tm.setThemeMode(1);
+        QCOMPARE(tm.railBackgroundColor(), QColor(QStringLiteral("#121416")));
+        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#16191D")));
+        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#22262B")));
+        QCOMPARE(tm.chatBubbleTheir(), QColor(QStringLiteral("#282D33")));
+        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#1D2025")));
+
+        tm.setThemeMode(2);
+        {
+            QPalette nearBlack;
+            nearBlack.setColor(QPalette::Window, QColor(QStringLiteral("#0F0F12")));
+            nearBlack.setColor(QPalette::Base, QColor(QStringLiteral("#0F0F12")));
+            nearBlack.setColor(QPalette::WindowText, QColor(QStringLiteral("#E8E8EC")));
+            nearBlack.setColor(QPalette::Text, QColor(QStringLiteral("#E8E8EC")));
+            nearBlack.setColor(QPalette::Highlight, QColor(QStringLiteral("#0068FF")));
+            nearBlack.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
+            tm.setSystemPaletteForTesting(nearBlack);
+
+            QVERIFY(tm.isDarkMode());
+            QVERIFY(ThemeManager::oklabLightness(tm.surfaceColor()) - ThemeManager::oklabLightness(tm.chatBackgroundColor()) >= 0.04);
+            QVERIFY(ThemeManager::oklabLightness(tm.chatBubbleTheir()) - ThemeManager::oklabLightness(tm.chatBackgroundColor()) >= 0.06);
+            QVERIFY(tm.inputFillColor() != tm.surfaceColor());
+            QVERIFY(std::abs(ThemeManager::oklabLightness(tm.surfaceColor()) - ThemeManager::oklabLightness(tm.inputFillColor())) >= 0.045);
+            QVERIFY(tm.railBackgroundColor() != tm.surfaceColor());
+            QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 4.5);
+        }
+
+        {
+            QPalette midDark;
+            midDark.setColor(QPalette::Window, QColor(QStringLiteral("#232629")));
+            midDark.setColor(QPalette::Base, QColor(QStringLiteral("#1B1E20")));
+            midDark.setColor(QPalette::WindowText, QColor(QStringLiteral("#EFF0F1")));
+            midDark.setColor(QPalette::Text, QColor(QStringLiteral("#EFF0F1")));
+            midDark.setColor(QPalette::Highlight, QColor(QStringLiteral("#3DAEE9")));
+            midDark.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
+            tm.setSystemPaletteForTesting(midDark);
+
+            QVERIFY(tm.isDarkMode());
+            QVERIFY(tm.surfaceColor() != tm.chatBackgroundColor());
+            QVERIFY(tm.chatBubbleTheir() != tm.chatBackgroundColor());
+            QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+        }
+
+        {
+            QPalette pureWhite;
+            pureWhite.setColor(QPalette::Window, QColor(QStringLiteral("#FFFFFF")));
+            pureWhite.setColor(QPalette::Base, QColor(QStringLiteral("#FFFFFF")));
+            pureWhite.setColor(QPalette::WindowText, QColor(QStringLiteral("#111111")));
+            pureWhite.setColor(QPalette::Text, QColor(QStringLiteral("#111111")));
+            pureWhite.setColor(QPalette::Highlight, QColor(QStringLiteral("#0068FF")));
+            pureWhite.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
+            tm.setSystemPaletteForTesting(pureWhite);
+
+            QVERIFY(!tm.isDarkMode());
+            QVERIFY(tm.chatBackgroundColor() != tm.surfaceColor());
+            QVERIFY(tm.chatBubbleTheir() != tm.chatBackgroundColor());
+            QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+        }
     }
 
     void testTrayAvailabilityIsCached() {
@@ -10615,6 +10781,7 @@ private slots:
     void testScaleCrispRenderingAndDialogClamp() {
         ZaloClient client;
         ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
         QQmlEngine engine;
         engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
         engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
@@ -10630,7 +10797,7 @@ private slots:
             "    id: win\n"
             "    width: 300\n"
             "    height: 420\n"
-            "    visible: false\n"
+            "    visible: true\n"
             "    ZIcon {\n"
             "        id: icon\n"
             "        objectName: 'testIcon'\n"
@@ -10694,6 +10861,28 @@ private slots:
         QCOMPARE(riImg->property("mipmap").toBool(), true);
         QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(20, 20));
         QCOMPARE(avImg->property("sourceSize").toSize(), QSize(40, 40));
+        QCOMPARE(iconItem->width(), 20.0);
+        QCOMPARE(avItem->width(), 40.0);
+
+        themeMgr.setInterfaceScalePercent(125);
+        QTRY_COMPARE(iconItem->width(), 25.0);
+        QCOMPARE(avItem->width(), 50.0);
+        QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(25, 25));
+        QCOMPARE(avImg->property("sourceSize").toSize(), QSize(50, 50));
+
+        themeMgr.setInterfaceScalePercent(110);
+        QTRY_COMPARE(iconItem->width(), 22.0);
+        QCOMPARE(avItem->width(), 44.0);
+        QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(22, 22));
+        QCOMPARE(avImg->property("sourceSize").toSize(), QSize(44, 44));
+
+        themeMgr.setInterfaceScalePercent(125);
+        QObject* dlgScaled = root->findChild<QObject*>(QStringLiteral("testDlg"));
+        QVERIFY(dlgScaled != nullptr);
+        QTRY_VERIFY(dlgScaled->property("width").toReal() <= 276.0);
+        QVERIFY(dlgScaled->property("width").toReal() >= 240.0);
+        themeMgr.setInterfaceScalePercent(100);
+        QTRY_COMPARE(iconItem->width(), 20.0);
 
         QQuickItem* statusDot = avItem->findChild<QQuickItem*>(QStringLiteral("statusDot"));
         QVERIFY(statusDot != nullptr);
@@ -10861,6 +11050,967 @@ private slots:
         });
         QCOMPARE(session.serviceUrls(QStringLiteral("settings")),
                  QStringList{QStringLiteral("https://wpa.chat.zalo.me")});
+    }
+
+    void testSearchFieldsClearButton() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QTest::qWait(300);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findVisible = [&](QQuickItem* node, const QString& name) -> QQuickItem* {
+            if (!node) return nullptr;
+            if (node->objectName() == name && node->isVisible()) return node;
+            for (QQuickItem* child : node->childItems()) {
+                if (QQuickItem* hit = findVisible(child, name)) return hit;
+            }
+            return nullptr;
+        };
+
+        client.viewProfile(QStringLiteral("u-fixture-friend"));
+        QTest::qWait(300);
+        QQuickItem* addButton = findVisible(window->contentItem(), QStringLiteral("profileAddToGroups"));
+        QVERIFY(addButton != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(addButton, "clicked"));
+        QTest::qWait(300);
+
+        QQuickItem* search = findVisible(window->contentItem(), QStringLiteral("groupPickerSearch"));
+        QVERIFY(search != nullptr);
+        QVERIFY(!findVisible(window->contentItem(), QStringLiteral("groupPickerSearchClear")));
+        search->setProperty("text", QStringLiteral("Fixture Group"));
+        QTest::qWait(50);
+        QQuickItem* clear = findVisible(window->contentItem(), QStringLiteral("groupPickerSearchClear"));
+        QVERIFY(clear != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(clear, "clicked"));
+        QTest::qWait(50);
+        QCOMPARE(search->property("text").toString(), QString());
+
+        client.closeUserProfile();
+        QTest::qWait(300);
+
+        QQuickItem* sidebarSearch = findVisible(window->contentItem(), QStringLiteral("sidebarSearchInput"));
+        QVERIFY(sidebarSearch != nullptr);
+        QVERIFY(!findVisible(window->contentItem(), QStringLiteral("sidebarSearchClear")));
+        sidebarSearch->forceActiveFocus();
+        sidebarSearch->setProperty("text", QStringLiteral("Fixture"));
+        QTest::qWait(50);
+        QQuickItem* sidebarClear = findVisible(window->contentItem(), QStringLiteral("sidebarSearchClear"));
+        QVERIFY(sidebarClear != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(sidebarClear, "clicked"));
+        QTest::qWait(50);
+        QCOMPARE(sidebarSearch->property("text").toString(), QString());
+        QVERIFY(!sidebarSearch->hasActiveFocus());
+        QVERIFY(!findVisible(window->contentItem(), QStringLiteral("sidebarSearchClear")));
+    }
+
+    void testCustomWindowFrameIsOptIn() {
+        auto findVisible = [](QQuickItem* root, const QString& name) {
+            std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {
+                if (!node) return nullptr;
+                if (node->objectName() == name && node->isVisible()) return node;
+                for (QQuickItem* child : node->childItems()) {
+                    if (QQuickItem* hit = walk(child)) return hit;
+                }
+                return nullptr;
+            };
+            return walk(root);
+        };
+        const bool saved = WindowFrame::customFrameEnabled();
+        for (const bool custom : {false, true}) {
+            WindowFrame::setCustomFrameEnabled(custom);
+            ZaloClient client;
+            ThemeManager themeMgr;
+            SystemTrayController trayCtrl;
+            QCOMPARE(client.customWindowFrameActive(), custom);
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            QQmlApplicationEngine engine;
+            engine.addImageProvider("avatar", new AvatarImageProvider);
+            engine.addImageProvider("media", new AvatarImageProvider(false));
+            engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+            engine.addImportPath("qrc:/");
+            engine.addImportPath("qrc:/qt/qml");
+            loadMainWindow(engine);
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+            QVERIFY(window != nullptr);
+            window->resize(900, 640);
+            QTest::qWait(200);
+            QCOMPARE(bool(window->flags() & Qt::FramelessWindowHint), custom);
+            QQuickItem* titleBar = findVisible(window->contentItem(), QStringLiteral("windowTitleBar"));
+            QCOMPARE(titleBar != nullptr, custom);
+            QCOMPARE(findVisible(window->contentItem(), QStringLiteral("windowResizeFrame")) != nullptr, custom);
+            if (custom) {
+                QCOMPARE(titleBar->height(), 36.0);
+                auto* appContent = window->property("contentItem").value<QQuickItem*>();
+                QVERIFY(appContent != nullptr);
+                QVERIFY(appContent->mapToScene(QPointF(0, 0)).y() >= 36.0);
+                for (const QString& name : {QStringLiteral("titleBarMinimize"), QStringLiteral("titleBarMaximize"), QStringLiteral("titleBarClose")}) {
+                    QQuickItem* button = findVisible(titleBar, name);
+                    QVERIFY2(button, qPrintable(name));
+                    QCOMPARE(button->width(), 24.0);
+                    QCOMPARE(button->height(), 24.0);
+                }
+                QQuickItem* icon = findVisible(titleBar, QStringLiteral("windowTitleIcon"));
+                QVERIFY(icon != nullptr);
+                QCOMPARE(icon->x(), 10.0);
+                QQuickItem* title = findVisible(titleBar, QStringLiteral("windowTitleText"));
+                QVERIFY(title != nullptr);
+                QVERIFY(qAbs(title->x() + title->width() / 2 - titleBar->width() / 2) <= 1.0);
+                QVERIFY(title != nullptr);
+                QCOMPARE(title->property("font").value<QFont>().pixelSize(), 13);
+                const int savedMode = themeMgr.themeMode();
+                for (const int mode : {0, 1}) {
+                    themeMgr.setThemeMode(mode);
+                    QTest::qWait(150);
+                    window->grabWindow().save(mode == 0 ? QStringLiteral("/workspace/build/ui_custom_frame_light.png")
+                                                        : QStringLiteral("/workspace/build/ui_custom_frame_dark.png"));
+                }
+                themeMgr.setThemeMode(savedMode);
+            }
+        }
+        WindowFrame::setCustomFrameEnabled(saved);
+    }
+
+    void testSidebarTagPillAndBadgesKeepTheirSize() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QTest::qWait(300);
+
+        ConversationItem shortTag;
+        shortTag.id = QStringLiteral("u-tag-short");
+        shortTag.name = QStringLiteral("Fixture Tagged");
+        shortTag.lastMessage = QString(QStringLiteral("Fixture preview ")).repeated(12);
+        shortTag.timestampStr = QStringLiteral("1 gio");
+        shortTag.tag = QStringLiteral("Fixture Label");
+        shortTag.tagColor = QStringLiteral("#2E7D32");
+        shortTag.isMuted = true;
+        shortTag.isPinned = true;
+        shortTag.unreadCount = 120;
+        shortTag.hasUnreadMention = true;
+
+        ConversationItem longTag;
+        longTag.id = QStringLiteral("u-tag-long");
+        longTag.name = QStringLiteral("Fixture Long Label");
+        longTag.lastMessage = QStringLiteral("Fixture preview");
+        longTag.timestampStr = QStringLiteral("2 gio");
+        longTag.tag = QString(QStringLiteral("<b>Fixture</b> Label ")).repeated(6);
+
+        client.conversationModel()->setConversations({shortTag, longTag});
+        QTest::qWait(200);
+
+        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
+            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
+                if (!node) return;
+                if (node->objectName() == name && node->isVisible()) out.append(node);
+                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
+            };
+        QList<QQuickItem*> pills;
+        findVisual(window->contentItem(), QStringLiteral("convTagPill"), pills);
+        QCOMPARE(pills.size(), 2);
+
+        for (QQuickItem* pill : std::as_const(pills)) {
+            QList<QQuickItem*> texts;
+            findVisual(pill, QStringLiteral("convTagText"), texts);
+            QCOMPARE(texts.size(), 1);
+            auto* text = texts.first();
+            const qreal natural = text->property("implicitWidth").toReal();
+            QCOMPARE(text->property("textFormat").toInt(), int(Qt::PlainText));
+            QVERIFY(pill->width() <= 96.0);
+            QVERIFY(text->width() <= pill->width());
+            if (natural + 8.0 <= 96.0) {
+                QVERIFY2(pill->width() >= natural + 8.0 - 0.5,
+                         qPrintable(QStringLiteral("pill %1 < text %2").arg(pill->width()).arg(natural)));
+                QVERIFY(!text->property("truncated").toBool());
+            } else {
+                QCOMPARE(pill->width(), 96.0);
+                QVERIFY(text->property("truncated").toBool());
+            }
+        }
+
+        QList<QQuickItem*> mentions, unread;
+        findVisual(window->contentItem(), QStringLiteral("mentionBadge"), mentions);
+        findVisual(window->contentItem(), QStringLiteral("convUnreadBadge"), unread);
+        QCOMPARE(mentions.size(), 1);
+        QCOMPARE(unread.size(), 1);
+        QCOMPARE(mentions.first()->width(), 20.0);
+        QCOMPARE(mentions.first()->height(), 20.0);
+        QVERIFY(unread.first()->width() >= 20.0);
+        QCOMPARE(unread.first()->height(), 20.0);
+    }
+
+    void testSettingsNavIconsAndLabelsAcrossScales() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        const int origThemeMode = themeMgr.themeMode();
+        themeMgr.setThemeMode(0);
+        QVERIFY(themeMgr.borderColor().alpha() <= 0x1A);
+        QVERIFY(themeMgr.dividerColor().alpha() <= 0x18);
+        themeMgr.setThemeMode(origThemeMode);
+
+        client.setProperty("showSettingsModal", true);
+
+        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
+            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
+                if (!node) return;
+                if (node->objectName() == name && node->isVisible()) out.append(node);
+                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
+            };
+
+        QList<QQuickItem*> icons;
+        QList<QQuickItem*> labels;
+        QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+            icons.clear();
+            labels.clear();
+            findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
+            findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
+            return icons.size();
+        }()), 10, 2000);
+        QCOMPARE(labels.size(), 10);
+
+        for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            const qreal expectedPx = std::round(18.0 * pct / 100.0);
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(icons.first()->width() - expectedPx) <= 1.0, 2000);
+            QTest::qWait(20);
+
+            icons.clear();
+            labels.clear();
+            findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
+            findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
+            QCOMPARE(icons.size(), 10);
+            QCOMPARE(labels.size(), 10);
+
+            for (QQuickItem* icon : std::as_const(icons)) {
+                QVERIFY2(qAbs(icon->width() - icon->height()) <= 0.5,
+                         qPrintable(QStringLiteral("scale=%1 icon %2x%3 stretched")
+                                    .arg(pct).arg(icon->width()).arg(icon->height())));
+                QVERIFY2(qAbs(icon->width() - expectedPx) <= 1.0,
+                         qPrintable(QStringLiteral("scale=%1 icon width %2 != %3")
+                                    .arg(pct).arg(icon->width()).arg(expectedPx)));
+            }
+            for (QQuickItem* label : std::as_const(labels)) {
+                QVERIFY2(!label->property("truncated").toBool(),
+                         qPrintable(QStringLiteral("scale=%1 nav label '%2' truncated (w=%3, imp=%4)")
+                                    .arg(pct)
+                                    .arg(label->property("text").toString())
+                                    .arg(label->width())
+                                    .arg(label->property("implicitWidth").toReal())));
+            }
+        }
+
+        QList<QQuickItem*> borders;
+        QList<QQuickItem*> rails;
+        findVisual(window->contentItem(), QStringLiteral("settingsDialogBorder"), borders);
+        findVisual(window->contentItem(), QStringLiteral("settingsNavRail"), rails);
+        QCOMPARE(borders.size(), 1);
+        QCOMPARE(rails.size(), 1);
+        QVERIFY(rails.first()->mapToItem(borders.first(), QPointF(0, 0)).x() >= 1.0);
+
+        window->resize(800, 600);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 800, 1000);
+        themeMgr.setInterfaceScalePercent(150);
+        const qreal px150 = std::round(18.0 * 150 / 100.0);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(icons.first()->width() - px150) <= 1.0, 2000);
+        QTest::qWait(20);
+        icons.clear();
+        labels.clear();
+        findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
+        findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
+        QCOMPARE(icons.size(), 10);
+        QCOMPARE(labels.size(), 10);
+        for (QQuickItem* label : std::as_const(labels)) {
+            QVERIFY2(!label->property("truncated").toBool(),
+                     qPrintable(QStringLiteral("800px/150%% nav label '%1' truncated")
+                                .arg(label->property("text").toString())));
+        }
+
+        themeMgr.setInterfaceScalePercent(100);
+        client.setProperty("showSettingsModal", false);
+    }
+
+    void testConversationInfoPanelNoOverlapAtHighScales() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-scale", QJsonObject{
+            {"name", "Fixture Scale Group"},
+            {"totalMember", 3},
+            {"creatorId", "u-owner"},
+            {"adminIds", QJsonArray{"u-me"}},
+            {"memVerList", QJsonArray{"u-owner_1", "u-me_2", "u-peer_0"}}
+        }}});
+        client.selectConversation(QStringLiteral("g-scale"), QStringLiteral("Fixture Scale Group"), QString());
+        QVERIFY(client.currentConversationIsGroup());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        const int origThemeMode = themeMgr.themeMode();
+        themeMgr.setThemeMode(0);
+        QVERIFY(themeMgr.borderColor().alpha() <= 0x1A);
+        QVERIFY(themeMgr.dividerColor().alpha() <= 0x18);
+        themeMgr.setThemeMode(origThemeMode);
+
+        if (!client.showConversationInfo()) client.toggleConversationInfo();
+        QCOMPARE(client.showConversationInfo(), true);
+
+        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
+            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
+                if (!node) return;
+                if (node->objectName() == name && node->isVisible()) out.append(node);
+                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
+            };
+
+        auto sceneRect = [](QQuickItem* item) {
+            return QRectF(item->mapToScene(QPointF(0, 0)), QSizeF(item->width(), item->height()));
+        };
+
+        QList<QQuickItem*> avatarBoxes;
+        QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+            avatarBoxes.clear();
+            findVisual(window->contentItem(), QStringLiteral("infoAvatarBox"), avatarBoxes);
+            return avatarBoxes.size();
+        }()), 1, 2000);
+
+        for (const int pct : {125, 150}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            const qreal expectedAvatarBox = std::round(64.0 * pct / 100.0);
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(avatarBoxes.first()->width() - expectedAvatarBox) <= 1.5, 2000);
+            QTest::qWait(30);
+
+            QCOMPARE(qAbs(avatarBoxes.first()->width() - expectedAvatarBox) <= 1.5, true);
+            QCOMPARE(qAbs(avatarBoxes.first()->height() - expectedAvatarBox) <= 1.5, true);
+
+            QList<QQuickItem*> circles;
+            findVisual(window->contentItem(), QStringLiteral("quickActionCircle"), circles);
+            QCOMPARE(circles.size(), 4);
+            QList<QRectF> circleRects;
+            circleRects.reserve(circles.size());
+            for (QQuickItem* circle : std::as_const(circles)) circleRects.append(sceneRect(circle));
+            std::sort(circleRects.begin(), circleRects.end(), [](const QRectF& a, const QRectF& b) {
+                return a.left() < b.left();
+            });
+            for (int i = 0; i + 1 < circleRects.size(); ++i) {
+                QVERIFY2(circleRects.at(i).right() < circleRects.at(i + 1).left(),
+                         qPrintable(QStringLiteral("scale=%1 quickActionCircle[%2] right=%3 >= [%4] left=%5")
+                                    .arg(pct).arg(i).arg(circleRects.at(i).right())
+                                    .arg(i + 1).arg(circleRects.at(i + 1).left())));
+            }
+
+            QList<QQuickItem*> memberRows;
+            QList<QQuickItem*> memberAvatars;
+            QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+                memberRows.clear();
+                findVisual(window->contentItem(), QStringLiteral("infoMemberRow"), memberRows);
+                return memberRows.size();
+            }()), 3, 2000);
+            findVisual(window->contentItem(), QStringLiteral("infoMemberAvatar"), memberAvatars);
+            QCOMPARE(memberAvatars.size(), 3);
+
+            QList<QRectF> rowRects;
+            QList<QRectF> avatarRects;
+            for (QQuickItem* row : std::as_const(memberRows)) rowRects.append(sceneRect(row));
+            for (QQuickItem* av : std::as_const(memberAvatars)) avatarRects.append(sceneRect(av));
+            std::sort(rowRects.begin(), rowRects.end(), [](const QRectF& a, const QRectF& b) {
+                return a.top() < b.top();
+            });
+            std::sort(avatarRects.begin(), avatarRects.end(), [](const QRectF& a, const QRectF& b) {
+                return a.top() < b.top();
+            });
+
+            for (int i = 0; i < rowRects.size(); ++i) {
+                QVERIFY2(rowRects.at(i).height() >= avatarRects.at(i).height() - 0.5,
+                         qPrintable(QStringLiteral("scale=%1 infoMemberRow[%2] height=%3 < avatar=%4")
+                                    .arg(pct).arg(i).arg(rowRects.at(i).height()).arg(avatarRects.at(i).height())));
+            }
+            for (int i = 0; i + 1 < avatarRects.size(); ++i) {
+                QVERIFY2(avatarRects.at(i).bottom() <= avatarRects.at(i + 1).top() + 0.5,
+                         qPrintable(QStringLiteral("scale=%1 infoMemberAvatar[%2] bottom=%3 > [%4] top=%5")
+                                    .arg(pct).arg(i).arg(avatarRects.at(i).bottom())
+                                    .arg(i + 1).arg(avatarRects.at(i + 1).top())));
+            }
+        }
+
+        themeMgr.setInterfaceScalePercent(100);
+        if (client.showConversationInfo()) client.toggleConversationInfo();
+    }
+
+    void testInterfaceScaleShortcutsAndWheelZoom() {
+        using Zalos::Core::Platform::ShortcutMap;
+        using Zalos::Core::Platform::WheelZoom;
+
+        const auto defaults = ShortcutMap::defaults();
+        QCOMPARE(defaults.value(QStringLiteral("app.zoomIn")), (QStringList{QStringLiteral("Ctrl++"), QStringLiteral("Ctrl+=")}));
+        QCOMPARE(defaults.value(QStringLiteral("app.zoomOut")), QStringList{QStringLiteral("Ctrl+-")});
+        QCOMPARE(defaults.value(QStringLiteral("app.zoomReset")), QStringList{QStringLiteral("Ctrl+0")});
+
+        {
+            struct Target : QObject {
+                int passthroughCount = 0;
+                bool event(QEvent* e) override {
+                    if (e->type() == QEvent::Wheel) {
+                        ++passthroughCount;
+                        e->accept();
+                        return true;
+                    }
+                    return QObject::event(e);
+                }
+            } target;
+            WheelZoom filter;
+            QSignalSpy stepSpy(&filter, &WheelZoom::zoomStep);
+            target.installEventFilter(&filter);
+
+            auto sendWheel = [&](Qt::KeyboardModifiers mods, QPoint pixel, QPoint angle, Qt::ScrollPhase phase) {
+                QWheelEvent e(QPointF(20, 20), QPointF(20, 20), pixel, angle, Qt::NoButton, mods, phase, false);
+                e.setAccepted(false);
+                QCoreApplication::sendEvent(&target, &e);
+                return e.isAccepted();
+            };
+
+            QVERIFY(sendWheel(Qt::NoModifier, {}, {0, 120}, Qt::NoScrollPhase));
+            QCOMPARE(target.passthroughCount, 1);
+            QCOMPARE(stepSpy.count(), 0);
+
+            QVERIFY(sendWheel(Qt::ControlModifier, {}, {0, 120}, Qt::NoScrollPhase));
+            QCOMPARE(target.passthroughCount, 1);
+            QCOMPARE(stepSpy.count(), 1);
+            QCOMPARE(stepSpy.last().at(0).toInt(), 1);
+
+            QVERIFY(sendWheel(Qt::ControlModifier, {}, {0, -120}, Qt::NoScrollPhase));
+            QCOMPARE(stepSpy.count(), 2);
+            QCOMPARE(stepSpy.last().at(0).toInt(), -1);
+
+            sendWheel(Qt::ControlModifier, {}, {}, Qt::ScrollBegin);
+            QVERIFY(sendWheel(Qt::ControlModifier, {0, -25}, {0, -25}, Qt::ScrollUpdate));
+            QCOMPARE(stepSpy.count(), 2);
+            QVERIFY(sendWheel(Qt::ControlModifier, {0, -100}, {0, -100}, Qt::ScrollUpdate));
+            QCOMPARE(stepSpy.count(), 3);
+            QCOMPARE(stepSpy.last().at(0).toInt(), -1);
+            QVERIFY(sendWheel(Qt::ControlModifier, {0, -140}, {0, -140}, Qt::ScrollUpdate));
+            QCOMPARE(stepSpy.count(), 3);
+            QVERIFY(sendWheel(Qt::ControlModifier, {0, -140}, {0, -140}, Qt::ScrollMomentum));
+            QCOMPARE(stepSpy.count(), 3);
+
+            QTest::qWait(WheelZoom::kCooldownMs + 25);
+            QVERIFY(sendWheel(Qt::ControlModifier, {0, 45}, {}, Qt::ScrollUpdate));
+            QCOMPARE(stepSpy.count(), 4);
+            QCOMPARE(stepSpy.last().at(0).toInt(), 1);
+
+            target.setProperty("wheelZoomSuppressed", true);
+            QVERIFY(sendWheel(Qt::ControlModifier, {}, {0, 120}, Qt::NoScrollPhase));
+            QCOMPARE(target.passthroughCount, 2);
+            QCOMPARE(stepSpy.count(), 4);
+        }
+
+        QSettings().remove(QStringLiteral("appearance/interfaceScale"));
+        auto cleanup = qScopeGuard([]() {
+            QSettings().remove(QStringLiteral("appearance/interfaceScale"));
+        });
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setInterfaceScale(100);
+        client.setLoggedInForTesting(true);
+
+        QCOMPARE(client.stepInterfaceScale(1), 110);
+        QCOMPARE(client.stepInterfaceScale(1), 125);
+        QCOMPARE(client.stepInterfaceScale(1), 150);
+        QCOMPARE(client.stepInterfaceScale(1), 150);
+        QCOMPARE(client.stepInterfaceScale(-1), 125);
+        QCOMPARE(client.stepInterfaceScale(-1), 110);
+        QCOMPARE(client.stepInterfaceScale(-1), 100);
+        QCOMPARE(client.stepInterfaceScale(-1), 90);
+        QCOMPARE(client.stepInterfaceScale(-1), 80);
+        QCOMPARE(client.stepInterfaceScale(-1), 80);
+        QCOMPARE(client.resetInterfaceScale(), 100);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        window->requestActivate();
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+
+        WheelZoom wheelZoom;
+        QObject::connect(&wheelZoom, &WheelZoom::zoomStep, &client, &ZaloClient::interfaceZoomRequested);
+        window->installEventFilter(&wheelZoom);
+
+        auto* noticeBox = window->findChild<QQuickItem*>(QStringLiteral("noticeBox"));
+        auto* noticeText = window->findChild<QQuickItem*>(QStringLiteral("noticeText"));
+        QVERIFY(noticeBox != nullptr && noticeText != nullptr);
+
+        QWheelEvent zoomInWheel(QPointF(200, 200), QPointF(200, 200), {}, {0, 120},
+                                Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(window, &zoomInWheel);
+        QCOMPARE(client.interfaceScale(), 110);
+        QCOMPARE(themeMgr.effectiveInterfaceScale(), 110);
+        QTRY_VERIFY_WITH_TIMEOUT(noticeBox->isVisible(), 1000);
+        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("110%")));
+
+        QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
+        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 125, 1000);
+        QCOMPARE(themeMgr.effectiveInterfaceScale(), 125);
+        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("125%")));
+
+        QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
+        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 110, 1000);
+        QCOMPARE(themeMgr.effectiveInterfaceScale(), 110);
+
+        QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 100, 1000);
+        QCOMPARE(themeMgr.effectiveInterfaceScale(), 100);
+        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("100%")));
+
+        QVERIFY(client.appLock()->setPasscode(QString(), QStringLiteral("4321")));
+        client.appLock()->lock();
+        QTRY_VERIFY_WITH_TIMEOUT(window->property("wheelZoomSuppressed").toBool(), 1000);
+        QWheelEvent suppressedWheel(QPointF(200, 200), QPointF(200, 200), {}, {0, 120},
+                                    Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(window, &suppressedWheel);
+        QCOMPARE(client.interfaceScale(), 100);
+        QVERIFY(client.appLock()->unlock(QStringLiteral("4321")));
+        QVERIFY(client.appLock()->removePasscode(QStringLiteral("4321")));
+
+        client.setInterfaceScale(100);
+    }
+
+    void testStorageManagerIncludesVideoCache() {
+        using Zalos::Core::Platform::StorageManager;
+        QTemporaryDir cacheRoot;
+        const QByteArray oldCache = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cacheRoot.path().toUtf8());
+        auto cleanupEnv = qScopeGuard([&]() {
+            if (oldCache.isEmpty()) qunsetenv("XDG_CACHE_HOME");
+            else qputenv("XDG_CACHE_HOME", oldCache);
+        });
+
+        const QVariant prevMaxAge = QSettings().value(QStringLiteral("storage/maxAgeDays"));
+        auto restoreMaxAge = qScopeGuard([&]() {
+            if (prevMaxAge.isValid()) QSettings().setValue(QStringLiteral("storage/maxAgeDays"), prevMaxAge);
+            else QSettings().remove(QStringLiteral("storage/maxAgeDays"));
+        });
+
+        const QString videoDir = StorageManager::directory(QStringLiteral("videos"));
+        QVERIFY(videoDir.endsWith(QStringLiteral("/videos")));
+        QDir().mkpath(videoDir);
+        QFile oldVid(videoDir + QStringLiteral("/old.mp4"));
+        QVERIFY(oldVid.open(QIODevice::WriteOnly));
+        oldVid.write(QByteArray(4096, 'v'));
+        oldVid.flush();
+        QVERIFY(oldVid.setFileTime(QDateTime::currentDateTime().addDays(-45), QFileDevice::FileModificationTime));
+        oldVid.close();
+
+        QFile freshVid(videoDir + QStringLiteral("/fresh.mp4"));
+        QVERIFY(freshVid.open(QIODevice::WriteOnly));
+        freshVid.write(QByteArray(2048, 'n'));
+        freshVid.flush();
+        freshVid.close();
+
+        StorageManager storage;
+        storage.setMaxAgeDays(31);
+        const QVariantList stats = storage.usage();
+        QCOMPARE(stats.size(), 6);
+        bool foundVideos = false;
+        for (const QVariant& item : stats) {
+            const QVariantMap m = item.toMap();
+            if (m.value(QStringLiteral("key")).toString() == QLatin1String("videos")) {
+                foundVideos = true;
+                QCOMPARE(m.value(QStringLiteral("files")).toInt(), 2);
+                QCOMPARE(m.value(QStringLiteral("bytes")).toLongLong(), qint64(6144));
+                QCOMPARE(m.value(QStringLiteral("clearable")).toBool(), true);
+            }
+        }
+        QVERIFY(foundVideos);
+
+        const qint64 freed = storage.prune();
+        QVERIFY(freed >= 4096);
+        QVERIFY(!QFile::exists(videoDir + QStringLiteral("/old.mp4")));
+        QVERIFY(QFile::exists(videoDir + QStringLiteral("/fresh.mp4")));
+
+        QSignalSpy cleared(&storage, &StorageManager::usageChanged);
+        storage.clear(QStringLiteral("videos"));
+        QTRY_COMPARE_WITH_TIMEOUT(cleared.count(), 1, 5000);
+        QVERIFY(QDir(videoDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
+
+        const QString avatarDir = StorageManager::directory(QStringLiteral("avatars"));
+        const QVariant prevDlDir = QSettings().value(QStringLiteral("settings/downloadDir"));
+        auto restoreDl = qScopeGuard([&]() {
+            if (prevDlDir.isValid()) QSettings().setValue(QStringLiteral("settings/downloadDir"), prevDlDir);
+            else QSettings().remove(QStringLiteral("settings/downloadDir"));
+        });
+        QDir().mkpath(avatarDir);
+        QDir().mkpath(cacheRoot.path() + QStringLiteral("/dl"));
+        QSettings().setValue(QStringLiteral("settings/downloadDir"), cacheRoot.path() + QStringLiteral("/dl"));
+        QFile avFile(avatarDir + QStringLiteral("/a.img"));
+        QVERIFY(avFile.open(QIODevice::WriteOnly));
+        avFile.write("AV");
+        avFile.close();
+        QFile vFile(videoDir + QStringLiteral("/v.mp4"));
+        QVERIFY(vFile.open(QIODevice::WriteOnly));
+        vFile.write("VID");
+        vFile.close();
+        QFile dlFile(StorageManager::directory(QStringLiteral("downloads")) + QStringLiteral("/keep.txt"));
+        QVERIFY(dlFile.open(QIODevice::WriteOnly));
+        dlFile.write("KEEP");
+        dlFile.close();
+
+        storage.clearAllCaches();
+        QTRY_COMPARE_WITH_TIMEOUT(cleared.count(), 2, 5000);
+        QVERIFY(QDir(avatarDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
+        QVERIFY(QDir(videoDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
+        QVERIFY(QFile::exists(dlFile.fileName()));
+    }
+
+    void testMediaArchiveLifecycleAndPolicy() {
+        using Zalos::Core::Models::MessageItem;
+        using Zalos::Core::Offline::MediaArchive;
+        using Zalos::Core::Platform::AvatarImageProvider;
+
+        QVERIFY(MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/a/b.jpg"))));
+        QVERIFY(MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://video.dlmd.me/v.mp4"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("http://f9-zpcloud.zdn.vn/a/b.jpg"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://evil.example.com/a.jpg"))));
+        QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://f9-zpcloud.zdn.vn/renewmedia/123"))));
+
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        QStringList requestOrder;
+        bool sawCookieHeader = false;
+        QTcpServer cdnServer;
+        QVERIFY(cdnServer.listen(QHostAddress::LocalHost, 0));
+        QObject::connect(&cdnServer, &QTcpServer::newConnection, &cdnServer, [&]() {
+            while (QTcpSocket* sock = cdnServer.nextPendingConnection()) {
+                auto buf = std::make_shared<QByteArray>();
+                auto responded = std::make_shared<bool>(false);
+                QObject::connect(sock, &QTcpSocket::readyRead, sock,
+                                 [sock, buf, responded, &requestOrder, &sawCookieHeader]() {
+                    if (*responded) {
+                        sock->readAll();
+                        return;
+                    }
+                    buf->append(sock->readAll());
+                    const int eoh = buf->indexOf("\r\n\r\n");
+                    if (eoh < 0) return;
+                    *responded = true;
+                    const QList<QByteArray> lines = buf->left(eoh).split('\n');
+                    const QList<QByteArray> reqLine = lines.isEmpty() ? QList<QByteArray>{} : lines.first().trimmed().split(' ');
+                    const QString target = reqLine.size() >= 2 ? QString::fromUtf8(reqLine.at(1)) : QString();
+                    requestOrder << target;
+                    for (const QByteArray& h : lines) {
+                        if (h.trimmed().toLower().startsWith("cookie:")) sawCookieHeader = true;
+                    }
+                    QByteArray status = "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\nConnection: close\r\n\r\ngone";
+                    if (target == QLatin1String("/big.bin")) {
+                        const QByteArray body(2 * 1024 * 1024, 'B');
+                        status = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "
+                                 + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+                    } else if (target == QLatin1String("/photo-old.jpg") || target == QLatin1String("/photo-new.jpg")) {
+                        const QByteArray png = QByteArray::fromBase64(
+                            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+                        status = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: "
+                                 + QByteArray::number(png.size()) + "\r\nConnection: close\r\n\r\n" + png;
+                    }
+                    sock->write(status);
+                    sock->flush();
+                    sock->disconnectFromHost();
+                });
+                QObject::connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        });
+        const QString cdnBase = QStringLiteral("http://127.0.0.1:%1").arg(cdnServer.serverPort());
+
+        ZaloClient client;
+        auto* archive = client.mediaArchive();
+        QVERIFY(archive != nullptr);
+        auto restoreArchiveSettings = qScopeGuard([&]() {
+            archive->setAutoSavePhotos(true);
+            archive->setAutoSaveVoice(true);
+            archive->setAutoSaveVideos(true);
+            archive->setAutoSaveFiles(true);
+            archive->setMaxAutoSaveMb(25);
+        });
+        archive->setBaseDirectoryForTesting(baseDir.path());
+        archive->setCacheDirectoryForTesting(cacheDir.path());
+        archive->setAllowLoopbackForTesting(true);
+        archive->setAutoSavePhotos(true);
+        archive->setAutoSaveVoice(true);
+        archive->setAutoSaveVideos(true);
+        archive->setAutoSaveFiles(true);
+        archive->setMaxAutoSaveMb(1);
+        QVERIFY(archive->bindAccount(QStringLiteral("u-arch-1")));
+
+        const QString cachedUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/cached-thumb.jpg");
+        const QString md5Hex = QString::fromLatin1(
+            QCryptographicHash::hash(QUrl(cachedUrl).toEncoded(), QCryptographicHash::Md5).toHex());
+        QDir().mkpath(cacheDir.path() + QStringLiteral("/avatars"));
+        QFile cachedSrc(cacheDir.path() + QStringLiteral("/avatars/") + md5Hex);
+        QVERIFY(cachedSrc.open(QIODevice::WriteOnly));
+        cachedSrc.write("RESCUED_IMAGE_BYTES");
+        cachedSrc.close();
+
+        MessageItem cachedMsg;
+        cachedMsg.id = QStringLiteral("m-cache-1");
+        cachedMsg.messageType = QStringLiteral("image");
+        cachedMsg.mediaUrl = cachedUrl;
+        cachedMsg.href = cachedUrl;
+        cachedMsg.ts = 500;
+        archive->enqueueMessage(QStringLiteral("conv-1"), cachedMsg);
+        const QString rescuedPath = archive->localPathForUrl(cachedUrl);
+        QVERIFY(!rescuedPath.isEmpty());
+        QVERIFY(QFile::exists(rescuedPath));
+        QCOMPARE(AvatarImageProvider::resolveLocalMedia(cachedUrl), rescuedPath);
+        QCOMPARE(requestOrder.size(), 0);
+
+        const QString oldUrl = cdnBase + QStringLiteral("/photo-old.jpg");
+        const QString newUrl = cdnBase + QStringLiteral("/photo-new.jpg");
+        const QString bigUrl = cdnBase + QStringLiteral("/big.bin");
+
+        MessageItem newerMsg;
+        newerMsg.id = QStringLiteral("c-new");
+        newerMsg.cliMsgId = QStringLiteral("c-new");
+        newerMsg.messageType = QStringLiteral("image");
+        newerMsg.mediaUrl = newUrl;
+        newerMsg.href = newUrl;
+        newerMsg.ts = 2000;
+        archive->enqueueMessage(QStringLiteral("conv-1"), newerMsg);
+
+        MessageItem olderMsg;
+        olderMsg.id = QStringLiteral("m-old");
+        olderMsg.messageType = QStringLiteral("image");
+        olderMsg.mediaUrl = oldUrl;
+        olderMsg.href = oldUrl;
+        olderMsg.ts = 1000;
+        archive->enqueueMessage(QStringLiteral("conv-1"), olderMsg);
+
+        MessageItem bigFileMsg;
+        bigFileMsg.id = QStringLiteral("m-big");
+        bigFileMsg.messageType = QStringLiteral("file");
+        bigFileMsg.href = bigUrl;
+        bigFileMsg.fileSize = 0;
+        bigFileMsg.ts = 3000;
+        archive->enqueueMessage(QStringLiteral("conv-1"), bigFileMsg);
+
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(oldUrl).isEmpty() && !archive->localPathForUrl(newUrl).isEmpty(), 5000);
+        QCOMPARE(sawCookieHeader, false);
+        QVERIFY(requestOrder.contains(QStringLiteral("/photo-old.jpg")));
+        QTRY_COMPARE_WITH_TIMEOUT(archive->pendingCount(), 0, 5000);
+        QVERIFY(archive->localPathForUrl(bigUrl).isEmpty());
+
+        archive->setMaxAutoSaveMb(0);
+        QCOMPARE(archive->maxAutoSaveMb(), 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(bigUrl).isEmpty(), 5000);
+        archive->setMaxAutoSaveMb(500);
+        QCOMPARE(archive->maxAutoSaveMb(), 500);
+        archive->setMaxAutoSaveMb(1);
+
+        client.offlineStore()->clearCache();
+        QVERIFY(QFile::exists(archive->localPathForUrl(newUrl)));
+
+        archive->rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("c-new"), QStringLiteral("srv-new-1"));
+        archive->removeForMessage(QStringLiteral("srv-new-1"));
+        QVERIFY(archive->localPathForUrl(newUrl).isEmpty());
+
+        QVERIFY(QFile::exists(rescuedPath));
+        archive->removeForConversation(QStringLiteral("conv-1"));
+        QVERIFY(archive->localPathForUrl(cachedUrl).isEmpty());
+        QVERIFY(!QFile::exists(rescuedPath));
+
+        MessageItem keepMsg;
+        keepMsg.id = QStringLiteral("m-keep");
+        keepMsg.messageType = QStringLiteral("image");
+        keepMsg.mediaUrl = oldUrl;
+        keepMsg.href = oldUrl;
+        keepMsg.ts = 1500;
+        archive->enqueueMessage(QStringLiteral("conv-keep"), keepMsg);
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(oldUrl).isEmpty(), 5000);
+        const QString keptFile = archive->localPathForUrl(oldUrl);
+
+        client.logout(false);
+        QVERIFY(QFile::exists(keptFile));
+
+        QVERIFY(archive->bindAccount(QStringLiteral("u-arch-1")));
+        QCOMPARE(archive->localPathForUrl(oldUrl), keptFile);
+        client.forgetPasscodeAndLogout();
+        QVERIFY(!QFile::exists(keptFile));
+        archive->setMaxAutoSaveMb(25);
+    }
+
+    void testDataTransferExportImportRoundTrip() {
+        using Zalos::Core::Models::ConversationItem;
+        using Zalos::Core::Models::MessageItem;
+        using Zalos::Core::Offline::DataTransfer;
+
+        QTemporaryDir dbDir;
+        QTemporaryDir mediaBase;
+        QTemporaryDir cacheDir;
+        QTemporaryDir outDir;
+
+        ZaloClient client;
+        QVERIFY(client.offlineStore()->initializeDatabase(dbDir.filePath(QStringLiteral("offline.db"))));
+        client.offlineStore()->bindOwner(QStringLiteral("u-xfer-1"));
+        client.mediaArchive()->setBaseDirectoryForTesting(mediaBase.path());
+        client.mediaArchive()->setCacheDirectoryForTesting(cacheDir.path());
+        client.mediaArchive()->bindAccount(QStringLiteral("u-xfer-1"));
+
+        ConversationItem conv;
+        conv.id = QStringLiteral("u-peer-x");
+        conv.name = QStringLiteral("Peer Export");
+        conv.lastMessage = QStringLiteral("hello export");
+        conv.lastTs = 5000;
+        QVERIFY(client.offlineStore()->saveConversation(conv));
+
+        const QString photoUrl = QStringLiteral("https://f9-zpcloud.zdn.vn/export-test.jpg");
+        const QString md5Hex = QString::fromLatin1(
+            QCryptographicHash::hash(QUrl(photoUrl).toEncoded(), QCryptographicHash::Md5).toHex());
+        QDir().mkpath(cacheDir.path() + QStringLiteral("/avatars"));
+        QFile cacheImg(cacheDir.path() + QStringLiteral("/avatars/") + md5Hex);
+        QVERIFY(cacheImg.open(QIODevice::WriteOnly));
+        cacheImg.write("EXPORT_PHOTO_PAYLOAD");
+        cacheImg.close();
+
+        MessageItem msg;
+        msg.id = QStringLiteral("m-exp-1");
+        msg.senderId = QStringLiteral("u-peer-x");
+        msg.senderName = QStringLiteral("Peer Export");
+        msg.text = QStringLiteral("photo caption");
+        msg.messageType = QStringLiteral("image");
+        msg.mediaUrl = photoUrl;
+        msg.href = photoUrl;
+        msg.ts = 5000;
+        QVERIFY(client.offlineStore()->saveMessage(conv.id, msg, {}, false));
+        client.mediaArchive()->enqueueMessage(conv.id, msg);
+        const QString origArchived = client.mediaArchive()->localPathForUrl(photoUrl);
+        QVERIFY(!origArchived.isEmpty());
+
+        auto* xfer = client.dataTransfer();
+        QVERIFY(xfer != nullptr);
+        xfer->refreshEstimateAsync();
+        const QVariantMap est = xfer->estimate();
+        QCOMPARE(est.value(QStringLiteral("messagesCount")).toInt(), 1);
+        QCOMPARE(est.value(QStringLiteral("photosCount")).toInt(), 1);
+
+        const QString backupPath = outDir.filePath(QStringLiteral("test-backup.zbak"));
+        QSignalSpy expSpy(xfer, &DataTransfer::exportFinished);
+        xfer->startExport(QUrl::fromLocalFile(backupPath).toString(), true, true, true, true, true);
+        QTRY_COMPARE_WITH_TIMEOUT(expSpy.count(), 1, 10000);
+        QCOMPARE(expSpy.first().at(0).toBool(), true);
+        QVERIFY(QFile::exists(backupPath));
+
+        client.offlineStore()->clearCache();
+        client.offlineStore()->bindOwner(QStringLiteral("u-xfer-1"));
+        client.mediaArchive()->clearArchive();
+        QCOMPARE(client.offlineStore()->loadConversations().size(), 0);
+        QVERIFY(client.mediaArchive()->localPathForUrl(photoUrl).isEmpty());
+
+        QSignalSpy impSpy(xfer, &DataTransfer::importFinished);
+        xfer->startImport(backupPath);
+        QTRY_COMPARE_WITH_TIMEOUT(impSpy.count(), 1, 10000);
+        QCOMPARE(impSpy.first().at(0).toBool(), true);
+        QCOMPARE(impSpy.first().at(1).toInt(), 1);
+        QCOMPARE(impSpy.first().at(2).toInt(), 1);
+        QCOMPARE(client.offlineStore()->loadConversations().size(), 1);
+        const QString restoredPath = client.mediaArchive()->localPathForUrl(photoUrl);
+        QVERIFY(!restoredPath.isEmpty());
+        QFile restoredFile(restoredPath);
+        QVERIFY(restoredFile.open(QIODevice::ReadOnly));
+        QCOMPARE(restoredFile.readAll(), QByteArray("EXPORT_PHOTO_PAYLOAD"));
+
+        impSpy.clear();
+        xfer->startImport(backupPath);
+        QTRY_COMPARE_WITH_TIMEOUT(impSpy.count(), 1, 10000);
+        QCOMPARE(impSpy.first().at(0).toBool(), true);
+        QCOMPARE(impSpy.first().at(1).toInt(), 0);
+        QCOMPARE(impSpy.first().at(2).toInt(), 0);
+
+        client.offlineStore()->bindOwner(QStringLiteral("u-other-acc"));
+        client.mediaArchive()->bindAccount(QStringLiteral("u-other-acc"));
+        impSpy.clear();
+        xfer->startImport(backupPath);
+        QTRY_COMPARE_WITH_TIMEOUT(impSpy.count(), 1, 10000);
+        QCOMPARE(impSpy.first().at(0).toBool(), false);
+
+        client.offlineStore()->bindOwner(QStringLiteral("u-xfer-1"));
+        client.mediaArchive()->bindAccount(QStringLiteral("u-xfer-1"));
+        QByteArray corrupted;
+        {
+            QFile bf(backupPath);
+            QVERIFY(bf.open(QIODevice::ReadOnly));
+            corrupted = bf.readAll();
+        }
+        const int flipAt = qMin(60, int(corrupted.size()) - 20);
+        corrupted[flipAt] = char(corrupted.at(flipAt) ^ 0xFF);
+        const QString corruptPath = outDir.filePath(QStringLiteral("corrupt.zbak"));
+        {
+            QFile cf(corruptPath);
+            QVERIFY(cf.open(QIODevice::WriteOnly));
+            cf.write(corrupted);
+        }
+        impSpy.clear();
+        xfer->startImport(corruptPath);
+        QTRY_COMPARE_WITH_TIMEOUT(impSpy.count(), 1, 10000);
+        QCOMPARE(impSpy.first().at(0).toBool(), false);
     }
 };
 

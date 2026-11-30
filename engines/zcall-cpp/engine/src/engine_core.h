@@ -5,6 +5,7 @@
 #include "media.h"
 #include "wire/video.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -109,6 +110,7 @@ struct Call {
         QString id;
     };
     std::optional<std::vector<InvitePartner>> invitePartners;
+    QHash<double, QString> inviteIdByUid;
     std::vector<std::pair<MemberKey, Member>> members;
     double pingMs{10000};
     bool answered{false};
@@ -227,6 +229,7 @@ private:
     void groupBroadcast();
     void groupPing();
     void groupMember(double uid, const MemberInfo& info);
+    void groupRinging(const QVector<double>& uids);
     void groupMembersToUi();
     void groupMemberIn(double uid);
     void groupRoster(const QVector<uint32_t>& uids);

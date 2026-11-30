@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.3.3
+Version:        1.3.4
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -90,6 +90,16 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Mon Nov 30 2026 Zalos Team <dev@zalos.local> - 1.3.4-1
+- Show new versions in a banner above the chat list with release notes, progress and restart.
+- Bundle Qt wayland-decoration-client plugins so GNOME Wayland keeps window buttons and resize borders (#26); add an optional Zalos window frame.
+- Bundle the fcitx5 Qt input plugin in .deb and AppImage packages (#27).
+- Show member photo collages for groups in profiles; add a clear button to search boxes.
+- Fix the Snap package failing to start and make "Start with system" work in Snap.
+- Keep chat list labels and badges at full size and shorten long labels (#24); fix group call audio, video and invitee tiles.
+- Add live internal interface scaling (110% included, default 100%) without restart with crisp icons and avatars, OKLab surface separation for dark system themes, and WCAG contrast improvements (#25).
+- Manage `cache/videos` in StorageManager, auto-save incoming/synced media locally per account, and add checksum-verified `.zbak` Data Export/Import (#23).
+
 * Sat Nov 28 2026 Zalos Team <dev@zalos.local> - 1.3.3-1
 - Add a phone-style layout for narrow and short windows (screen tiles down to 360x420): the chat fills the window, header and composer tools move into a More menu, conversation info and Settings open full window, and video call split view stacks vertically.
 - Render icons, avatars, badges and rounded image masks sharply across all scales; draw concentric antialiased online/offline status dots centered at fractional scales (90%, 125%); redraw :v as a 3D glossy vector matching the original and rendered 1:1 at every pixel size; balance inline (16/19/23 vs 14/17/20 px) and jumbo 1-3 (44/36/32 vs 40/33/29 px) emojis and :v with consistent color emoji fallback; and keep confirmation dialogs inside narrow windows.

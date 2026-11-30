@@ -6,8 +6,8 @@ import Zalos
 
 Item {
     id: root
-    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
-    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     anchors.fill: parent
     visible: ZaloClient.showSettingsModal
     z: 998
@@ -16,7 +16,7 @@ Item {
     readonly property list<string> tabKeys: ["general", "language", "appearance", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
     property string currentTab: normalizeTab(ZaloClient.settingsInitialTab)
 
-    readonly property bool compact: dialogCard.width < 560
+    readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
 
     function normalizeTab(key: string): string {
         return tabKeys.indexOf(key) >= 0 ? key : "general";
@@ -67,8 +67,8 @@ Item {
         default property alias trailing: trailingSlot.data
 
         Layout.fillWidth: true
-        implicitHeight: Math.max(48, settingLayout.implicitHeight + 20)
-        radius: outlined ? 10 : Theme.radiusMedium
+        implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
+        radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
         border.color: outlined ? ThemeManager.borderColor : "transparent"
         border.width: outlined ? 1 : 0
@@ -78,13 +78,13 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 16
-            anchors.rightMargin: 12
-            spacing: 12
+            anchors.leftMargin: Theme.dp(16)
+            anchors.rightMargin: Theme.dp(12)
+            spacing: Theme.dp(12)
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: Theme.dp(2)
                 Text {
                     Layout.fillWidth: true
                     text: settingRow.title
@@ -121,7 +121,7 @@ Item {
         signal toggled(bool value)
 
         Layout.fillWidth: true
-        implicitHeight: Math.max(48, toggleLayout.implicitHeight + 20)
+        implicitHeight: Math.max(Theme.dp(48), toggleLayout.implicitHeight + Theme.dp(20))
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
@@ -130,13 +130,13 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 16
-            anchors.rightMargin: 12
-            spacing: 12
+            anchors.leftMargin: Theme.dp(16)
+            anchors.rightMargin: Theme.dp(12)
+            spacing: Theme.dp(12)
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: Theme.dp(2)
 
                 Text {
                     Layout.fillWidth: true
@@ -175,14 +175,14 @@ Item {
         signal chosen()
 
         Layout.fillWidth: true
-        implicitHeight: 34
+        implicitHeight: Theme.dp(34)
         radius: Theme.radiusRound
         color: selected ? Theme.zaloBlueLight
                         : (segmentMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
 
         Text {
             anchors.centerIn: parent
-            width: Math.max(0, parent.width - 8)
+            width: Math.max(0, parent.width - Theme.dp(8))
             horizontalAlignment: Text.AlignHCenter
             text: segmentedOption.label
             font.family: Theme.fontFamily
@@ -206,22 +206,44 @@ Item {
         property bool selected: false
         property string label: ""
         property color previewColor: "transparent"
+        property color splitLeftColor: "transparent"
         default property alias preview: previewHost.data
         signal chosen()
 
         Layout.fillWidth: true
-        Layout.preferredWidth: 140
-        Layout.maximumWidth: 180
-        spacing: 8
+        Layout.preferredWidth: Theme.dp(140)
+        Layout.maximumWidth: Theme.dp(180)
+        spacing: Theme.dp(8)
 
         Rectangle {
+            objectName: "themePreviewFrame"
             Layout.fillWidth: true
-            Layout.preferredHeight: 90
+            Layout.preferredHeight: Theme.dp(90)
             radius: Theme.radiusMedium
             color: previewOption.previewColor
-            border.color: previewOption.selected ? Theme.zaloBlue : ThemeManager.borderColor
-            border.width: previewOption.selected ? 2 : 1
+            border.width: 0
             clip: true
+
+            Rectangle {
+                visible: previewOption.splitLeftColor.a > 0
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 1
+                anchors.topMargin: 1
+                anchors.bottomMargin: 1
+                width: Math.max(0, Math.floor(parent.width / 2) - 1)
+                radius: Math.max(0, parent.radius - 1)
+                color: previewOption.splitLeftColor
+
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: Math.min(parent.radius, parent.width)
+                    color: parent.color
+                }
+            }
 
             Item {
                 id: previewHost
@@ -229,8 +251,18 @@ Item {
                 anchors.margins: 2
             }
 
+            Rectangle {
+                anchors.fill: parent
+                z: 10
+                radius: parent.radius
+                color: "transparent"
+                border.color: previewOption.selected ? Theme.zaloBlue : ThemeManager.borderColor
+                border.width: previewOption.selected ? 2 : 1
+            }
+
             MouseArea {
                 anchors.fill: parent
+                z: 20
                 cursorShape: Qt.PointingHandCursor
                 onClicked: previewOption.chosen()
             }
@@ -372,8 +404,8 @@ Item {
                 ComboBox {
                     id: soundCombo
                     Layout.fillWidth: true
-                    Layout.maximumWidth: 280
-                    Layout.preferredHeight: 34
+                    Layout.maximumWidth: Theme.dp(280)
+                    Layout.preferredHeight: Theme.dp(34)
                     model: soundPicker.options
                     textRole: "label"
                     currentIndex: soundPicker.indexOfKey(soundPicker.selectedKey)
@@ -381,14 +413,14 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBody
                     background: Rectangle {
-                        radius: 6
+                        radius: Theme.radiusSmall
                         color: ThemeManager.inputFillColor
                         border.color: soundCombo.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                         border.width: 1
                     }
                     contentItem: Text {
-                        leftPadding: 10
-                        rightPadding: 24
+                        leftPadding: Theme.dp(10)
+                        rightPadding: Theme.dp(24)
                         text: soundCombo.displayText
                         font: soundCombo.font
                         color: ThemeManager.textColor
@@ -397,25 +429,25 @@ Item {
                     }
                     indicator: ZIcon {
                         anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        anchors.rightMargin: Theme.dp(8)
                         anchors.verticalCenter: parent.verticalCenter
                         name: "arrow_down"
                         size: 14
                         color: ThemeManager.secondaryTextColor
                     }
                     popup: Popup {
-                        y: soundCombo.height + 4
+                        y: soundCombo.height + Theme.dp(4)
                         width: soundCombo.width
-                        padding: 4
+                        padding: Theme.dp(4)
                         contentItem: ListView {
                             clip: true
-                            implicitHeight: Math.min(200, contentHeight)
+                            implicitHeight: Math.min(Theme.dp(200), contentHeight)
                             model: soundCombo.popup.visible ? soundCombo.delegateModel : null
                             currentIndex: soundCombo.highlightedIndex
                             ScrollIndicator.vertical: ScrollIndicator { }
                         }
                         background: Rectangle {
-                            radius: 6
+                            radius: Theme.radiusSmall
                             color: ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
@@ -424,8 +456,8 @@ Item {
                     delegate: ItemDelegate {
                         id: soundDel
                         required property var modelData
-                        width: soundCombo.width - 8
-                        height: 32
+                        width: soundCombo.width - Theme.dp(8)
+                        height: Theme.dp(32)
                         contentItem: Text {
                             text: soundDel.modelData.label
                             color: ThemeManager.textColor
@@ -434,7 +466,7 @@ Item {
                             verticalAlignment: Text.AlignVCenter
                         }
                         background: Rectangle {
-                            radius: 4
+                            radius: Theme.dp(4)
                             color: soundDel.highlighted ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                         }
                     }
@@ -445,10 +477,10 @@ Item {
                 Button {
                     id: previewBtn
                     Layout.alignment: Qt.AlignRight
-                    Layout.preferredHeight: 34
-                    Layout.preferredWidth: 90
+                    Layout.preferredHeight: Theme.dp(34)
+                    Layout.preferredWidth: Theme.dp(90)
                     background: Rectangle {
-                        radius: 6
+                        radius: Theme.radiusSmall
                         color: soundPicker.previewing ? Theme.badgeRed
                                : previewBtn.pressed ? Theme.zaloBlueHover
                                : previewBtn.hovered ? Theme.zaloBlueHover : Theme.zaloBlue
@@ -485,9 +517,9 @@ Item {
         id: dialogCard
         anchors.centerIn: parent
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
-        width: fullWindow ? parent.width : Math.max(0, Math.min(parent.width - 32, 820))
-        height: fullWindow ? parent.height : Math.max(0, Math.min(parent.height - 32,
-                                     Math.max(520, 53 + contentContainer.implicitHeight + 8)))
+        width: fullWindow ? parent.width : Math.max(0, Math.min(parent.width - Theme.dp(32), Theme.dp(820)))
+        height: fullWindow ? parent.height : Math.max(0, Math.min(parent.height - Theme.dp(32),
+                                     Math.max(Theme.dp(520), Theme.dp(53) + contentContainer.implicitHeight + Theme.dp(8))))
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
@@ -495,8 +527,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: fullWindow ? 0 : Theme.radiusLarge
         color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: fullWindow ? 0 : 1
+        border.width: 0
         clip: true
 
         MouseArea {
@@ -507,17 +538,18 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
+            anchors.margins: dialogCard.fullWindow ? 0 : 1
             spacing: 0
 
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: Theme.dp(52)
 
                 Text {
                     anchors.left: parent.left
-                    anchors.leftMargin: 20
+                    anchors.leftMargin: Theme.dp(20)
                     anchors.right: closeButton.left
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: Theme.dp(12)
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.t("Cài đặt", "Settings")
                     font.family: Theme.fontFamily
@@ -530,11 +562,11 @@ Item {
                 Rectangle {
                     id: closeButton
                     anchors.right: parent.right
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: Theme.dp(12)
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 32
-                    height: 32
-                    radius: 16
+                    width: Theme.dp(32)
+                    height: Theme.dp(32)
+                    radius: width / 2
                     color: closeMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
                     ZIcon {
@@ -570,9 +602,43 @@ Item {
                 spacing: 0
 
                 Rectangle {
+                    id: navRail
+                    objectName: "settingsNavRail"
+                    readonly property int naturalWidth: Math.max(
+                        Theme.dp(196),
+                        Math.ceil(tabColumn.implicitWidth) + Theme.dp(17) + (tabFlick.contentHeight > tabFlick.height ? Theme.dp(8) : 0)
+                    )
                     Layout.fillHeight: true
-                    Layout.preferredWidth: root.compact ? 56 : 196
-                    color: (ThemeManager.cardBackgroundColor)
+                    Layout.preferredWidth: root.compact ? Theme.dp(56) : navRail.naturalWidth
+                    Layout.minimumWidth: root.compact ? Theme.dp(56) : navRail.naturalWidth
+                    color: "transparent"
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: dialogCard.fullWindow ? 0 : Math.max(0, dialogCard.radius - 1)
+                        color: ThemeManager.cardBackgroundColor
+                        z: -2
+                    }
+
+                    Rectangle {
+                        visible: !dialogCard.fullWindow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: Math.max(0, dialogCard.radius - 1)
+                        color: ThemeManager.cardBackgroundColor
+                        z: -1
+                    }
+
+                    Rectangle {
+                        visible: !dialogCard.fullWindow
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Math.max(0, dialogCard.radius - 1)
+                        color: ThemeManager.cardBackgroundColor
+                        z: -1
+                    }
 
                     Rectangle {
                         anchors.right: parent.right
@@ -583,12 +649,13 @@ Item {
                     }
 
                     Flickable {
+                        id: tabFlick
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         anchors.fill: parent
-                        anchors.topMargin: 12
-                        anchors.bottomMargin: 12
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 9
+                        anchors.topMargin: Theme.dp(12)
+                        anchors.bottomMargin: Theme.dp(12)
+                        anchors.leftMargin: Theme.dp(8)
+                        anchors.rightMargin: Theme.dp(9)
                         contentHeight: tabColumn.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
@@ -596,7 +663,7 @@ Item {
                         ColumnLayout {
                             id: tabColumn
                             width: parent.width
-                            spacing: 2
+                            spacing: Theme.dp(2)
 
                             Repeater {
                                 model: [
@@ -608,41 +675,53 @@ Item {
                                     { key: "privacy", label: I18n.t("Quyền riêng tư", "Privacy"), icon: "lock" },
                                     { key: "security", label: I18n.t("Bảo mật", "Security"), icon: "shield" },
                                     { key: "storage", label: I18n.t("Dữ liệu & bộ nhớ", "Data & storage"), icon: "download" },
-                                    { key: "sync", label: I18n.t("Đồng bộ tin nhắn", "Sync messages"), icon: "refresh" },
+                                    { key: "sync", label: I18n.t("Đồng bộ & sao lưu", "Sync & backup"), icon: "refresh" },
                                     { key: "about", label: I18n.t("Về ứng dụng", "About"), icon: "info" }
                                 ]
 
                                 Rectangle {
                                     id: tabItem
+                                    objectName: "settingsNavTab"
                                     required property var modelData
                                     readonly property string tabKey: tabItem.modelData.key || ""
                                     readonly property string tabIconName: tabItem.modelData.icon || ""
                                     readonly property string tabLabel: tabItem.modelData.label || ""
                                     readonly property bool active: root.currentTab === tabItem.tabKey
 
+                                    TextMetrics {
+                                        id: tabMetrics
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontBody
+                                        font.weight: Font.DemiBold
+                                        text: tabItem.tabLabel
+                                    }
+
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 40
-                                    radius: 8
+                                    implicitWidth: Theme.dp(12) + tabIcon.scaledSize + Theme.dp(10)
+                                                   + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
+                                                   + Theme.dp(14)
+                                    Layout.preferredHeight: Theme.dp(40)
+                                    radius: Theme.dp(8)
                                     color: active ? (ThemeManager.selectedColor)
                                                   : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
 
                                     ZIcon {
                                         id: tabIcon
+                                        objectName: "settingsNavIcon"
+                                        x: root.compact ? Math.round((parent.width - width) / 2) : Theme.dp(12)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        anchors.left: root.compact ? undefined : parent.left
-                                        anchors.leftMargin: 12
-                                        anchors.horizontalCenter: root.compact ? parent.horizontalCenter : undefined
                                         name: tabItem.tabIconName
                                         size: 18
                                         color: tabItem.active ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                                     }
 
                                     Text {
+                                        objectName: "settingsNavLabel"
                                         visible: !root.compact
                                         anchors.left: tabIcon.right
-                                        anchors.leftMargin: 10
+                                        anchors.leftMargin: Theme.dp(10)
                                         anchors.right: parent.right
-                                        anchors.rightMargin: 8
+                                        anchors.rightMargin: Theme.dp(10)
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: tabItem.tabLabel
                                         font.family: Theme.fontFamily
@@ -684,7 +763,7 @@ Item {
                         width: settingsScroll.availableWidth
                         implicitHeight: activeTabHeight() + 2 * contentPadding
 
-                        readonly property int contentPadding: root.compact ? 14 : 20
+                        readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(20)
 
                         function activeTabHeight(): real {
                             switch (root.currentTab) {
@@ -877,150 +956,242 @@ Item {
 
                                 SectionTitle { text: I18n.t("Giao diện", "Appearance") }
 
-                                RowLayout {
+                                ColumnLayout {
+                                    id: themeCol
+                                    objectName: "themeSection"
                                     Layout.fillWidth: true
                                     spacing: 12
 
-                                    PreviewOption {
-                                        label: I18n.t("Zalo Sáng", "Zalo Light")
-                                        selected: ThemeManager.themeMode === 0
-                                        previewColor: "#FFFFFF"
-                                        onChosen: ThemeManager.setThemeMode(0)
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
 
-                                        Rectangle {
-                                            x: 4; y: 4
-                                            width: 22
-                                            height: parent.height - 8
-                                            radius: 4
-                                            color: "#005AE0"
+                                        PreviewOption {
+                                            label: I18n.t("Zalo Sáng", "Zalo Light")
+                                            selected: ThemeManager.themeMode === 0
+                                            previewColor: "#FFFFFF"
+                                            onChosen: ThemeManager.setThemeMode(0)
 
                                             Rectangle {
-                                                width: 10; height: 10; radius: 5
-                                                color: "#FFFFFF"
-                                                anchors.top: parent.top
-                                                anchors.topMargin: 4
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            x: 30; y: 4
-                                            width: parent.width - 34
-                                            height: parent.height - 8
-                                            radius: 4
-                                            color: "#EBECF0"
-
-                                            Rectangle {
-                                                width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                                                color: "#E5F1FF"
-                                                anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 8
-                                                anchors.right: parent.right
-                                                anchors.rightMargin: 8
-                                            }
-                                        }
-                                    }
-
-                                    PreviewOption {
-                                        label: I18n.t("Zalo Tối", "Zalo Dark")
-                                        selected: ThemeManager.themeMode === 1
-                                        previewColor: "#22262B"
-                                        onChosen: ThemeManager.setThemeMode(1)
-
-                                        Rectangle {
-                                            x: 4; y: 4
-                                            width: 22
-                                            height: parent.height - 8
-                                            radius: 4
-                                            color: "#121416"
-
-                                            Rectangle {
-                                                width: 10; height: 10; radius: 5
-                                                color: "#64748B"
-                                                anchors.top: parent.top
-                                                anchors.topMargin: 4
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            x: 30; y: 4
-                                            width: parent.width - 34
-                                            height: parent.height - 8
-                                            radius: 4
-                                            color: "#16191D"
-
-                                            Rectangle {
-                                                width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                                                color: "#1F344D"
-                                                anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 8
-                                                anchors.right: parent.right
-                                                anchors.rightMargin: 8
-                                            }
-                                        }
-                                    }
-
-                                    PreviewOption {
-                                        label: I18n.t("Theo hệ thống", "System Theme")
-                                        selected: ThemeManager.themeMode === 2
-                                        onChosen: ThemeManager.setThemeMode(2)
-
-                                        Rectangle {
-                                            width: parent.width / 2
-                                            height: parent.height
-                                            color: "#FFFFFF"
-
-                                            Rectangle {
-                                                width: 12
-                                                height: parent.height
+                                                x: 4; y: 4
+                                                width: 22
+                                                height: parent.height - 8
+                                                radius: 4
                                                 color: "#005AE0"
+
+                                                Rectangle {
+                                                    width: 10; height: 10; radius: 5
+                                                    color: "#FFFFFF"
+                                                    anchors.top: parent.top
+                                                    anchors.topMargin: 4
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                }
                                             }
 
                                             Rectangle {
-                                                width: Math.min(26, parent.width - 20); height: 14; radius: 3
-                                                color: "#E5F1FF"
-                                                anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 10
-                                                anchors.right: parent.right
-                                                anchors.rightMargin: 6
+                                                x: 30; y: 4
+                                                width: parent.width - 34
+                                                height: parent.height - 8
+                                                radius: 4
+                                                color: "#EBECF0"
+
+                                                Rectangle {
+                                                    width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                                                    color: "#E5F1FF"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.bottomMargin: 8
+                                                    anchors.right: parent.right
+                                                    anchors.rightMargin: 8
+                                                }
                                             }
                                         }
 
-                                        Rectangle {
-                                            x: parent.width / 2
-                                            width: parent.width / 2
-                                            height: parent.height
-                                            color: "#22262B"
+                                        PreviewOption {
+                                            label: I18n.t("Zalo Tối", "Zalo Dark")
+                                            selected: ThemeManager.themeMode === 1
+                                            previewColor: "#22262B"
+                                            onChosen: ThemeManager.setThemeMode(1)
 
                                             Rectangle {
-                                                width: Math.min(26, parent.width - 12); height: 14; radius: 3
-                                                color: "#1F344D"
-                                                anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 10
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: 6
+                                                x: 4; y: 4
+                                                width: 22
+                                                height: parent.height - 8
+                                                radius: 4
+                                                color: "#121416"
+
+                                                Rectangle {
+                                                    width: 10; height: 10; radius: 5
+                                                    color: "#64748B"
+                                                    anchors.top: parent.top
+                                                    anchors.topMargin: 4
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                x: 30; y: 4
+                                                width: parent.width - 34
+                                                height: parent.height - 8
+                                                radius: 4
+                                                color: "#16191D"
+
+                                                Rectangle {
+                                                    width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                                                    color: "#1F344D"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.bottomMargin: 8
+                                                    anchors.right: parent.right
+                                                    anchors.rightMargin: 8
+                                                }
                                             }
                                         }
+
+                                        PreviewOption {
+                                            label: I18n.t("Theo hệ thống", "System Theme")
+                                            selected: ThemeManager.themeMode === 2
+                                            previewColor: "#22262B"
+                                            splitLeftColor: "#FFFFFF"
+                                            onChosen: ThemeManager.setThemeMode(2)
+
+                                            Rectangle {
+                                                x: 4; y: 4
+                                                width: 22
+                                                height: parent.height - 8
+                                                radius: 4
+                                                color: "#005AE0"
+
+                                                Rectangle {
+                                                    width: 10; height: 10; radius: 5
+                                                    color: "#FFFFFF"
+                                                    anchors.top: parent.top
+                                                    anchors.topMargin: 4
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                x: 30; y: 4
+                                                width: Math.max(0, Math.floor(parent.width / 2) - 30)
+                                                height: parent.height - 8
+                                                radius: 4
+                                                color: "#EBECF0"
+
+                                                Rectangle {
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.bottom: parent.bottom
+                                                    width: Math.min(4, parent.width)
+                                                    color: parent.color
+                                                }
+
+                                                Rectangle {
+                                                    width: Math.min(22, Math.max(0, parent.width - 8))
+                                                    height: 14
+                                                    radius: 4
+                                                    color: "#E5F1FF"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.bottomMargin: 8
+                                                    anchors.right: parent.right
+                                                    anchors.rightMargin: 4
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                x: Math.floor(parent.width / 2); y: 4
+                                                width: Math.max(0, parent.width - Math.floor(parent.width / 2) - 4)
+                                                height: parent.height - 8
+                                                radius: 4
+                                                color: "#16191D"
+
+                                                Rectangle {
+                                                    anchors.left: parent.left
+                                                    anchors.top: parent.top
+                                                    anchors.bottom: parent.bottom
+                                                    width: Math.min(4, parent.width)
+                                                    color: parent.color
+                                                }
+
+                                                Rectangle {
+                                                    width: Math.min(26, Math.max(0, parent.width - 12))
+                                                    height: 18
+                                                    radius: 4
+                                                    color: "#1F344D"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.bottomMargin: 8
+                                                    anchors.right: parent.right
+                                                    anchors.rightMargin: 8
+                                                }
+                                            }
+                                        }
+
+                                        Item { Layout.fillWidth: true }
                                     }
 
-                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: ThemeManager.themeMode === 2
+                                            ? I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
+                                                     "Applying system theme (inheriting window colors, accent color, and dark/light preference from Linux Desktop).")
+                                            : (ThemeManager.themeMode === 1
+                                               ? I18n.t("Đang áp dụng giao diện Zalo Tối chuẩn mực (độc lập với theme hệ thống).",
+                                                        "Applying standard Zalo Dark theme (independent of system theme).")
+                                               : I18n.t("Đang áp dụng giao diện Zalo Sáng chuẩn mực (độc lập với theme hệ thống).",
+                                                        "Applying standard Zalo Light theme (independent of system theme)."))
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSmall
+                                        color: ThemeManager.secondaryTextColor
+                                        wrapMode: Text.WordWrap
+                                    }
                                 }
 
-                                Text {
+                                ColumnLayout {
+                                    objectName: "windowFrameSection"
                                     Layout.fillWidth: true
-                                    text: ThemeManager.themeMode === 2
-                                        ? I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
-                                                 "Applying system theme (inheriting window colors, accent color, and dark/light preference from Linux Desktop).")
-                                        : (ThemeManager.themeMode === 1
-                                           ? I18n.t("Đang áp dụng giao diện Zalo Tối chuẩn mực (độc lập với theme hệ thống).",
-                                                    "Applying standard Zalo Dark theme (independent of system theme).")
-                                           : I18n.t("Đang áp dụng giao diện Zalo Sáng chuẩn mực (độc lập với theme hệ thống).",
-                                                    "Applying standard Zalo Light theme (independent of system theme)."))
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.secondaryTextColor
-                                    wrapMode: Text.WordWrap
+                                    spacing: 10
+
+                                    ToggleRow {
+                                        objectName: "customWindowFrameRow"
+                                        title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
+                                        subtitle: I18n.t("Zalos tự vẽ thanh tiêu đề và các nút thu nhỏ, phóng to, đóng. Bật nếu cửa sổ không có thanh tiêu đề.",
+                                                         "Zalos draws its own title bar with minimize, maximize and close buttons. Turn on if the window has no title bar.")
+                                        checked: ZaloClient.customWindowFrame
+                                        onToggled: (value) => ZaloClient.customWindowFrame = value
+                                    }
+
+                                    Rectangle {
+                                        visible: ZaloClient.windowFrameRestartRequired
+                                        Layout.fillWidth: true
+                                        implicitHeight: frameRestartRow.implicitHeight + 16
+                                        radius: Theme.radiusMedium
+                                        color: Theme.zaloBlueLight
+                                        border.color: Theme.zaloBlue
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: frameRestartRow
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.margins: 12
+                                            spacing: 10
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                wrapMode: Text.WordWrap
+                                                text: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ.",
+                                                             "Restart Zalos to change the window frame.")
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.fontSmall
+                                                color: ThemeManager.textColor
+                                            }
+
+                                            ZButton {
+                                                variant: "primary"
+                                                text: I18n.t("Khởi động lại ngay", "Restart now")
+                                                onClicked: ZaloClient.restartApp()
+                                            }
+                                        }
+                                    }
                                 }
 
                                 Rectangle {
@@ -1038,9 +1209,11 @@ Item {
                                     color: ThemeManager.textColor
                                 }
 
-                                RowLayout {
+                                GridLayout {
                                     Layout.fillWidth: true
-                                    spacing: 6
+                                    columns: root.compact ? 3 : 6
+                                    columnSpacing: Theme.dp(6)
+                                    rowSpacing: Theme.dp(6)
 
                                     SegmentedOption {
                                         label: "80%"
@@ -1061,6 +1234,12 @@ Item {
                                     }
 
                                     SegmentedOption {
+                                        label: "110%"
+                                        selected: ZaloClient.interfaceScale === 110
+                                        onChosen: ZaloClient.interfaceScale = 110
+                                    }
+
+                                    SegmentedOption {
                                         label: "125%"
                                         selected: ZaloClient.interfaceScale === 125
                                         onChosen: ZaloClient.interfaceScale = 125
@@ -1073,40 +1252,11 @@ Item {
                                     }
                                 }
 
-                                Rectangle {
-                                    visible: ZaloClient.interfaceScaleRestartRequired
-                                    Layout.fillWidth: true
-                                    implicitHeight: scaleRestartRow.implicitHeight + 16
-                                    radius: Theme.radiusMedium
-                                    color: Theme.zaloBlueLight
-                                    border.color: Theme.zaloBlue
-                                    border.width: 1
-
-                                    RowLayout {
-                                        id: scaleRestartRow
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.margins: 12
-                                        spacing: 10
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            wrapMode: Text.WordWrap
-                                            text: I18n.t("Cần khởi động lại Zalos để áp dụng tỉ lệ giao diện mới.",
-                                                         "Restart Zalos to apply the new interface scale.")
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSmall
-                                            color: ThemeManager.textColor
-                                        }
-
-                                        ZButton {
-                                            variant: "primary"
-                                            text: I18n.t("Khởi động lại ngay", "Restart now")
-                                            onClicked: ZaloClient.restartApp()
-                                        }
-                                    }
+                                SectionHint {
+                                    text: I18n.t("Áp dụng ngay không cần khởi động lại (hiện tại %1%).",
+                                                 "Applied immediately without restarting (currently %1%).").arg(ThemeManager.effectiveInterfaceScale)
                                 }
+
 
                                 Rectangle {
                                     Layout.fillWidth: true
@@ -1350,9 +1500,9 @@ Item {
                                             readonly property string reactionKey: String(reactionOption.modelData.key || "")
                                             readonly property string reactionEmoji: String(reactionOption.modelData.emoji || "")
                                             readonly property bool selected: ZaloClient.defaultReaction === reactionKey
-                                            width: 36
-                                            height: 36
-                                            radius: 18
+                                            width: Theme.dp(36)
+                                            height: Theme.dp(36)
+                                            radius: width / 2
                                             color: selected ? Theme.zaloBlueLight
                                                             : (reactionOptMouse.containsMouse ? ThemeManager.inputFillHoverColor
                                                                                               : ThemeManager.cardBackgroundColor)
@@ -1360,12 +1510,15 @@ Item {
                                             border.color: selected ? Theme.zaloBlue : ThemeManager.borderColor
 
                                             Text {
-                                                anchors.fill: parent
-                                                horizontalAlignment: Text.AlignHCenter
-                                                verticalAlignment: Text.AlignVCenter
+                                                objectName: "defaultReactionEmojiText"
+                                                anchors.centerIn: parent
+                                                anchors.verticalCenterOffset: -Math.max(1, Math.round(Theme.fontTitleLarge * 0.1))
+                                                anchors.horizontalCenterOffset: 0.5
                                                 text: reactionOption.reactionEmoji
+                                                textFormat: Text.PlainText
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontTitleLarge
+                                                renderType: Text.NativeRendering
                                             }
 
                                             MouseArea {
@@ -1802,304 +1955,22 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             id: storageTabLoader
                             active: root.currentTab === "storage"
                             x: contentContainer.contentPadding
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: ColumnLayout {
-                                id: storageTab
-                                width: parent.width
-                                spacing: 12
-                                property var usage: []
-                                property bool usageLoading: true
-                                function refresh(): void {
-                                    storageTab.usageLoading = true;
-                                    ZaloClient.storage.refreshUsageAsync();
-                                }
-                                function sizeText(bytes: real): string {
-                                    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB";
-                                    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
-                                    if (bytes >= 1024) return Math.round(bytes / 1024) + " KB";
-                                    return Math.round(bytes) + " B";
-                                }
-                                function labelFor(key: string): string {
-                                    switch (key) {
-                                    case "avatars": return I18n.t("Ảnh đại diện (bộ nhớ đệm)", "Avatars (cache)");
-                                    case "voice": return I18n.t("Bản ghi âm tạm", "Temporary voice recordings");
-                                    case "sounds": return I18n.t("Âm thanh thông báo", "Notification sounds");
-                                    case "qmlcache": return I18n.t("Bộ nhớ đệm giao diện", "Interface cache");
-                                    case "downloads": return I18n.t("File đã tải về", "Downloaded files");
-                                    }
-                                    return key;
-                                }
-                                onVisibleChanged: if (visible) refresh()
-                                Component.onCompleted: if (visible) refresh()
-                                Connections {
-                                    target: ZaloClient.storage
-                                    function onUsageReady(stats: var) {
-                                        storageTab.usage = stats;
-                                        storageTab.usageLoading = false;
-                                    }
-                                    function onUsageChanged() { if (storageTab.visible) storageTab.refresh(); }
-                                }
-
-                                SectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
-                                SectionHint {
-                                    text: I18n.t("Dung lượng Zalos dùng trên máy. Xóa bộ nhớ đệm không xóa tin nhắn; lịch sử ngoại tuyến của tài khoản không nằm ở đây. File đã tải là của bạn, Zalos không tự xóa.",
-                                                 "Space Zalos uses on this computer. Clearing caches never deletes messages; the account's offline history is not listed here. Downloaded files are yours and are never deleted by Zalos.")
-                                }
-                                SectionHint {
-                                    visible: storageTab.usageLoading
-                                    text: I18n.t("Đang tính…", "Calculating…")
-                                }
-                                Repeater {
-                                    model: storageTab.usageLoading ? 3 : 0
-                                    delegate: Rectangle {
-                                        required property int index
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 52
-                                        radius: 10
-                                        color: ThemeManager.hoverColor
-                                        opacity: 0.5
-                                    }
-                                }
-                                Repeater {
-                                    model: storageTab.usageLoading ? 0 : storageTab.usage
-                                    delegate: Rectangle {
-                                        id: usageRow
-                                        required property var modelData
-                                        readonly property string itemKey: usageRow.modelData.key || ""
-                                        readonly property real itemBytes: usageRow.modelData.bytes || 0
-                                        readonly property int itemFiles: usageRow.modelData.files || 0
-                                        readonly property bool itemClearable: !!usageRow.modelData.clearable
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 52
-                                        radius: 10
-                                        color: ThemeManager.cardBackgroundColor
-                                        border.color: ThemeManager.borderColor
-                                        border.width: 1
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 14
-                                            anchors.rightMargin: 10
-                                            spacing: 10
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                Layout.alignment: Qt.AlignVCenter
-                                                spacing: 0
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    elide: Text.ElideRight
-                                                    text: storageTab.labelFor(usageRow.itemKey)
-                                                    color: ThemeManager.textColor
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontBody
-                                                }
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    elide: Text.ElideRight
-                                                    text: storageTab.sizeText(usageRow.itemBytes) + " · " + usageRow.itemFiles
-                                                          + I18n.t(" tệp", " files")
-                                                    color: ThemeManager.secondaryTextColor
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontCaption
-                                                }
-                                            }
-                                            ZButton {
-                                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                                                variant: "secondary"
-                                                text: usageRow.itemClearable ? I18n.t("Xóa", "Clear") : I18n.t("Mở thư mục", "Open folder")
-                                                enabled: !usageRow.itemClearable || usageRow.itemBytes > 0
-                                                onClicked: {
-                                                    if (usageRow.itemClearable) ZaloClient.storage.clear(usageRow.itemKey);
-                                                    else if (!ZaloClient.storage.openDownloadsFolder())
-                                                        ZaloClient.showNotice(I18n.t("Không mở được thư mục tải về.", "Couldn't open the downloads folder."));
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                SettingRow {
-                                    outlined: true
-                                    title: I18n.t("Giới hạn bộ nhớ đệm ảnh đại diện", "Avatar cache limit")
-                                    ZComboBox {
-                                        id: avatarLimitBox
-                                        readonly property list<int> sizes: [100, 300, 500, 1000, 2000]
-                                        model: ["100 MB", "300 MB", "500 MB", "1 GB", "2 GB"]
-                                        currentIndex: Math.max(0, sizes.indexOf(ZaloClient.storage.avatarLimitMb))
-                                        onActivated: (index) => ZaloClient.storage.avatarLimitMb = avatarLimitBox.sizes[index]
-                                    }
-                                }
-                                SettingRow {
-                                    outlined: true
-                                    title: I18n.t("Xóa ảnh đại diện không dùng sau", "Remove avatars unused for")
-                                    ZComboBox {
-                                        id: ageBox
-                                        readonly property list<int> days: [7, 31, 90, 365]
-                                        model: [I18n.t("7 ngày", "7 days"), I18n.t("1 tháng", "1 month"), I18n.t("3 tháng", "3 months"), I18n.t("1 năm", "1 year")]
-                                        currentIndex: Math.max(0, days.indexOf(ZaloClient.storage.maxAgeDays))
-                                        onActivated: (index) => ZaloClient.storage.maxAgeDays = ageBox.days[index]
-                                    }
-                                }
-                            }
+                            source: active ? Qt.resolvedUrl("SettingsStorageTab.qml") : ""
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             id: syncTabLoader
                             active: root.currentTab === "sync"
                             x: contentContainer.contentPadding
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: ColumnLayout {
-                                id: syncTab
-                                width: parent.width
-                                spacing: 14
-
-                                SectionTitle { text: I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from your phone") }
-                                SectionHint {
-                                    text: I18n.t("Chuyển lịch sử trò chuyện từ Zalo trên điện thoại sang máy tính này. Điện thoại sẽ hỏi bạn xác nhận; tin nhắn được lưu trên máy này và hiển thị cả khi không có mạng. Tính năng đang ở mức thử nghiệm (beta), hỗ trợ đồng bộ v1 (Android) và tự động fallback sang v2 (iPhone).",
-                                                 "Transfer your chat history from Zalo on your phone to this computer. Your phone asks you to confirm; messages are kept on this computer and shown even offline. This feature is in beta and supports sync v1 (Android) with automatic fallback to v2 (iPhone).")
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: syncContentCol.implicitHeight + 32
-                                    radius: 10
-                                    color: ThemeManager.cardBackgroundColor
-                                    border.color: ThemeManager.borderColor
-                                    border.width: 1
-
-                                    ColumnLayout {
-                                        id: syncContentCol
-                                        anchors.fill: parent
-                                        anchors.margins: 16
-                                        spacing: 12
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 14
-
-                                            Rectangle {
-                                                width: 44
-                                                height: 44
-                                                radius: 22
-                                                color: ZaloClient.mobileSyncState === 4 ? "#262BB673"
-                                                       : (ZaloClient.mobileSyncState === 5 ? "#26E5383B" : "#1F0068FF")
-
-                                                ZIcon {
-                                                    anchors.centerIn: parent
-                                                    name: ZaloClient.mobileSyncState === 4 ? "check" : (ZaloClient.mobileSyncState === 5 ? "close" : "refresh")
-                                                    size: 22
-                                                    color: ZaloClient.mobileSyncState === 4 ? "#2BB673"
-                                                           : (ZaloClient.mobileSyncState === 5 ? "#E5383B" : Theme.zaloBlue)
-                                                }
-                                            }
-
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 4
-
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: ZaloClient.mobileSyncState === 0
-                                                          ? I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from phone")
-                                                          : (ZaloClient.mobileSyncState === 4
-                                                             ? I18n.t("Đã đồng bộ thành công ✅", "Synced successfully ✅")
-                                                             : (ZaloClient.mobileSyncState === 5
-                                                                ? I18n.t("Đồng bộ chưa thành công", "Sync didn't complete")
-                                                                : I18n.t("Đang đồng bộ...", "Syncing in progress...")))
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontBodyLarge
-                                                    font.weight: Font.DemiBold
-                                                    color: ThemeManager.textColor
-                                                }
-
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: ZaloClient.mobileSyncStatus.length > 0
-                                                          ? ZaloClient.mobileSyncStatus
-                                                          : I18n.t("Chuyển lịch sử tin nhắn từ điện thoại sang máy tính này mà không làm mất dữ liệu hiện tại.",
-                                                                   "Transfer message history from phone without losing current data.")
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontSmall
-                                                    color: ThemeManager.secondaryTextColor
-                                                    wrapMode: Text.WordWrap
-                                                }
-                                            }
-                                        }
-
-                                        ProgressBar {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 6
-                                            visible: ZaloClient.mobileSyncState >= 1 && ZaloClient.mobileSyncState <= 3
-                                            value: ZaloClient.mobileSyncProgress / 100.0
-                                        }
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 10
-
-                                            Item { Layout.fillWidth: true }
-
-                                            Rectangle {
-                                                visible: ZaloClient.mobileSyncState === 1 || ZaloClient.mobileSyncState === 2
-                                                width: 80
-                                                height: 32
-                                                radius: 6
-                                                color: cancelHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                                border.color: ThemeManager.borderColor
-                                                border.width: 1
-
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: I18n.t("Hủy", "Cancel")
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontBody
-                                                    color: ThemeManager.textColor
-                                                }
-                                                MouseArea {
-                                                    id: cancelHover
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.cancelMobileSync()
-                                                }
-                                            }
-
-                                            Rectangle {
-                                                visible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5
-                                                width: syncBtnText.implicitWidth + 24
-                                                height: 34
-                                                radius: 6
-                                                color: syncBtnHover.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-
-                                                Text {
-                                                    id: syncBtnText
-                                                    anchors.centerIn: parent
-                                                    text: ZaloClient.mobileSyncState === 4
-                                                          ? I18n.t("Đồng bộ lại", "Sync again")
-                                                          : (ZaloClient.mobileSyncState === 5
-                                                             ? I18n.t("Thử lại", "Retry")
-                                                             : I18n.t("Bắt đầu đồng bộ", "Start sync"))
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontBody
-                                                    font.weight: Font.DemiBold
-                                                    color: "#FFFFFF"
-                                                }
-                                                MouseArea {
-                                                    id: syncBtnHover
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.requestMobileSync()
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            source: active ? Qt.resolvedUrl("SettingsSyncTab.qml") : ""
                         }
 
                         ZBoundLoader {
@@ -2353,6 +2224,18 @@ Item {
                                     }
 
                                     Text {
+                                        objectName: "updateStoreNote"
+                                        visible: ZaloClient.updateManagedByStore
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        text: I18n.t("Zalos cài từ Snap Store hoặc Flathub được cửa hàng tự cập nhật.",
+                                                     "Zalos installed from Snap Store or Flathub is updated by the store.")
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSmall
+                                        color: ThemeManager.secondaryTextColor
+                                    }
+
+                                    Text {
                                         visible: ZaloClient.updateAvailable && ZaloClient.packageKind === "nix"
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
@@ -2400,32 +2283,25 @@ Item {
                                     visible: ZaloClient.isLoggedIn
                                     Layout.fillWidth: true
                                     spacing: 8
-                                    Component.onCompleted: if (ZaloClient.isLoggedIn) ZaloClient.refreshLinkedDevices()
+                                    Component.onCompleted: if (visible) ZaloClient.refreshLinkedDevices()
                                     onVisibleChanged: if (visible) ZaloClient.refreshLinkedDevices()
 
-                                    RowLayout {
+                                    Text {
                                         Layout.fillWidth: true
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: I18n.t("Thiết bị liên kết", "Linked devices")
-                                            font.family: Theme.fontFamily
-                                            font.weight: Font.DemiBold
-                                            font.pixelSize: Theme.fontBody
-                                            color: ThemeManager.textColor
-                                        }
-                                        ZButton {
-                                            variant: "secondary"
-                                            iconName: "refresh"
-                                            text: I18n.t("Làm mới", "Refresh")
-                                            onClicked: ZaloClient.refreshLinkedDevices()
-                                        }
+                                        text: I18n.t("Thiết bị liên kết", "Linked devices")
+                                        font.family: Theme.fontFamily
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: Theme.fontBody
+                                        color: ThemeManager.textColor
                                     }
 
                                     Text {
                                         visible: ZaloClient.linkedDevices.length === 0
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
-                                        text: I18n.t("Chưa có dữ liệu thiết bị liên kết.", "No linked device data returned.")
+                                        text: ZaloClient.linkedDevicesLoading
+                                              ? I18n.t("Đang tải danh sách thiết bị…", "Loading devices…")
+                                              : I18n.t("Chưa có dữ liệu thiết bị liên kết.", "No linked device data returned.")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
@@ -2437,7 +2313,7 @@ Item {
                                             id: devRow
                                             required property var modelData
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 38
+                                            Layout.preferredHeight: Theme.dp(38)
                                             radius: Theme.radiusMedium
                                             color: ThemeManager.cardBackgroundColor
                                             RowLayout {
@@ -2467,6 +2343,17 @@ Item {
                     }
                 }
             }
+        }
+
+        Rectangle {
+            objectName: "settingsDialogBorder"
+            visible: !dialogCard.fullWindow
+            anchors.fill: parent
+            z: 100
+            radius: dialogCard.radius
+            color: "transparent"
+            border.color: ThemeManager.borderColor
+            border.width: 1
         }
     }
 }

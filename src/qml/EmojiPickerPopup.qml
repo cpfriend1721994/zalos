@@ -8,9 +8,9 @@ import "MediaSource.js" as MediaSource
 Rectangle {
     id: root
     readonly property bool windowShowing: UiWindow.showing
-    width: parent ? Math.min(380, parent.width - 32) : 380
-    height: Math.min(parent ? parent.height - 32 : 420, 420)
-    radius: 12
+    width: parent ? Math.min(Theme.dp(380), parent.width - Theme.dp(32)) : Theme.dp(380)
+    height: Math.min(parent ? parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
+    radius: Theme.dp(12)
     color: ThemeManager.surfaceColor
     border.color: ThemeManager.borderColor
     border.width: 1
@@ -163,8 +163,8 @@ Rectangle {
                                 readonly property string glyph: emojiCell.cellData.glyph || ""
                                 readonly property string code: emojiCell.cellData.code || ""
                                 width: emojiListContainer.cellSize
-                                height: 40
-                                radius: 8
+                                height: Theme.dp(40)
+                                radius: Theme.dp(8)
                                 color: emojiMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                                 Text {
@@ -244,6 +244,8 @@ Rectangle {
                     height: GridView.view.cellHeight
                     radius: 8
                     color: gifMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                    readonly property bool inView: gifCell.y + gifCell.height > gifGrid.contentY
+                                                   && gifCell.y < gifGrid.contentY + gifGrid.height
                     AnimatedImage {
                         anchors.fill: parent
                         anchors.margins: 4
@@ -251,7 +253,7 @@ Rectangle {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: false
-                        playing: root.visible && root.tab === 2 && root.windowShowing
+                        playing: gifCell.inView && root.visible && root.tab === 2 && root.windowShowing
                     }
                     MouseArea {
                         id: gifMouse
@@ -388,9 +390,9 @@ Rectangle {
             id: packBar
             visible: root.tab === 1 && ZaloClient.stickers.categories.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: 40
+            Layout.preferredHeight: Theme.dp(40)
             orientation: ListView.Horizontal
-            spacing: 4
+            spacing: Theme.dp(4)
             clip: true
             model: ZaloClient.stickers.categories
             delegate: Rectangle {
@@ -400,9 +402,9 @@ Rectangle {
                 readonly property string packIconUrl: pack.modelData.iconUrl || ""
                 readonly property string packName: pack.modelData.name || ""
                 readonly property bool active: ZaloClient.stickers.searchQuery.length === 0 && ZaloClient.stickers.currentCategory === pack.packId
-                width: 40
-                height: 40
-                radius: 8
+                width: Theme.dp(40)
+                height: Theme.dp(40)
+                radius: Theme.dp(8)
                 color: pack.active ? ThemeManager.selectedColor : (packMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                 ZIcon {
                     visible: pack.packId === -1

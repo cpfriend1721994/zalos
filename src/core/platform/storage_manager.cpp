@@ -21,7 +21,7 @@ namespace {
 
 constexpr qint64 kMb = 1024 * 1024;
 constexpr qint64 kDayMs = 24LL * 60 * 60 * 1000;
-const QStringList kKeys = {"avatars", "voice", "sounds", "qmlcache", "downloads"};
+const QStringList kKeys = {"avatars", "videos", "voice", "sounds", "qmlcache", "downloads"};
 
 struct DirStats {
     qint64 bytes{0};
@@ -84,6 +84,7 @@ void StorageManager::setMaxAgeDays(int days) {
 QString StorageManager::directory(const QString& key) {
     const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (key == "avatars") return cache + "/avatars";
+    if (key == "videos") return cache + "/videos";
     if (key == "voice") return cache + "/voice";
     if (key == "sounds") return cache + "/sounds";
     if (key == "qmlcache") return cache + "/qmlcache";
@@ -106,10 +107,40 @@ void StorageManager::refreshUsageAsync() {
         QObject* app = QCoreApplication::instance();
         if (app && self) {
             QMetaObject::invokeMethod(app, [self, stats]() {
-                if (self) emit self->usageReady(stats);
+                if (!self) return;
+                qint64 dlBytes = 0;
+                int dlFiles = 0;
+                qint64 cBytes = 0;
+                int cFiles = 0;
+                QVariantList cItems;
+                for (const QVariant& entry : stats) {
+                    const QVariantMap item = entry.toMap();
+                    if (item.value(QStringLiteral("key")).toString() == QLatin1String("downloads")) {
+                        dlBytes = item.value(QStringLiteral("bytes")).toLongLong();
+                        dlFiles = item.value(QStringLiteral("files")).toInt();
+                    } else if (item.value(QStringLiteral("clearable")).toBool()) {
+                        cBytes += item.value(QStringLiteral("bytes")).toLongLong();
+                        cFiles += item.value(QStringLiteral("files")).toInt();
+                        cItems.append(item);
+                    }
+                }
+                self->m_downloadsBytes = dlBytes;
+                self->m_downloadsFiles = dlFiles;
+                self->m_cacheTotalBytes = cBytes;
+                self->m_cacheTotalFiles = cFiles;
+                self->m_cacheItems = std::move(cItems);
+                emit self->usageSummaryChanged();
+                emit self->usageReady(stats);
             }, Qt::QueuedConnection);
         }
     });
+}
+
+QString StorageManager::formatBytes(qint64 bytes) const {
+    if (bytes >= 1073741824LL) return QString::number(double(bytes) / 1073741824.0, 'f', 1) + QStringLiteral(" GB");
+    if (bytes >= 1048576LL) return QString::number(double(bytes) / 1048576.0, 'f', 1) + QStringLiteral(" MB");
+    if (bytes >= 1024LL) return QString::number(qRound(double(bytes) / 1024.0)) + QStringLiteral(" KB");
+    return QString::number(qMax(qint64(0), bytes)) + QStringLiteral(" B");
 }
 
 void StorageManager::clear(const QString& key) {
@@ -128,6 +159,29 @@ void StorageManager::clear(const QString& key) {
             QMetaObject::invokeMethod(app, [self, clearAvatars]() {
                 if (!self) return;
                 if (clearAvatars && self->m_avatarMemoryCleaner) self->m_avatarMemoryCleaner();
+                emit self->usageChanged();
+            }, Qt::QueuedConnection);
+        }
+    });
+}
+
+void StorageManager::clearAllCaches() {
+    QPointer<StorageManager> self(this);
+    QThreadPool::globalInstance()->start([self]() {
+        for (const QString& key : kKeys) {
+            if (key == QLatin1String("downloads")) continue;
+            const QString dir = directory(key);
+            QDir d(dir);
+            for (const QFileInfo& fi : d.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
+                if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
+                else QFile::remove(fi.absoluteFilePath());
+            }
+        }
+        QObject* app = QCoreApplication::instance();
+        if (app && self) {
+            QMetaObject::invokeMethod(app, [self]() {
+                if (!self) return;
+                if (self->m_avatarMemoryCleaner) self->m_avatarMemoryCleaner();
                 emit self->usageChanged();
             }, Qt::QueuedConnection);
         }
@@ -174,6 +228,7 @@ qint64 StorageManager::pruneDirectory(const QString& dir, qint64 limitBytes, qin
 qint64 StorageManager::prune() {
     cleanTemporaryFiles();
     qint64 freed = pruneDirectory(directory("avatars"), qint64(m_avatarLimitMb) * kMb, qint64(m_maxAgeDays) * kDayMs);
+    freed += pruneDirectory(directory("videos"), qint64(m_avatarLimitMb) * kMb, qint64(m_maxAgeDays) * kDayMs);
     freed += pruneDirectory(directory("voice"), -1, kDayMs);
     if (freed > 0) emit usageChanged();
     return freed;
@@ -186,6 +241,7 @@ void StorageManager::pruneAsync() {
     QThreadPool::globalInstance()->start([self, limitMb, maxAgeDays]() {
         cleanTemporaryFiles();
         qint64 freed = pruneDirectory(directory("avatars"), qint64(limitMb) * kMb, qint64(maxAgeDays) * kDayMs);
+        freed += pruneDirectory(directory("videos"), qint64(limitMb) * kMb, qint64(maxAgeDays) * kDayMs);
         freed += pruneDirectory(directory("voice"), -1, kDayMs);
         QObject* app = QCoreApplication::instance();
         if (freed > 0 && app && self) {

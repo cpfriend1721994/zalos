@@ -124,13 +124,13 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 440)
-        height: Math.min(root.height - 32, cardLayout.implicitHeight + 40)
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(440))
+        height: Math.min(root.height - Theme.dp(32), cardLayout.implicitHeight + Theme.dp(40))
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: 12
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -159,9 +159,9 @@ Item {
 
                 Rectangle {
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    width: 28
-                    height: 28
-                    radius: 14
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    radius: width / 2
                     color: closeHover.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
                     ZIcon {

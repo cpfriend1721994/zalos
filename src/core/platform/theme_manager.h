@@ -70,6 +70,8 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor inactiveDisabledColor READ inactiveDisabledColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor activeDisabledColor READ activeDisabledColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor dropOverlayColor READ dropOverlayColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(qreal uiScale READ uiScale NOTIFY uiScaleChanged FINAL)
+    Q_PROPERTY(int effectiveInterfaceScale READ effectiveInterfaceScale NOTIFY uiScaleChanged FINAL)
 
 public:
     static inline ThemeManager* s_instance = nullptr;
@@ -99,6 +101,16 @@ public:
     static QString chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
                                 const QString& fallback);
     static void applyEmojiFallbackToFamily(const QString& family);
+    static int normalizeScalePercent(int pct);
+
+    qreal uiScale() const { return m_uiScale; }
+    int effectiveInterfaceScale() const { return m_effectiveScale; }
+    Q_INVOKABLE void setInterfaceScalePercent(int pct);
+
+    static double contrastRatio(const QColor& fg, const QColor& bg);
+    static double oklabLightness(const QColor& color);
+    static QColor liftLightness(const QColor& color, double deltaL);
+    static QColor ensureContrast(const QColor& fg, const QColor& bg, double minRatio, bool preferLighter);
 
     QColor systemAccentColor() const { return m_systemAccentColor; }
 
@@ -177,6 +189,7 @@ signals:
     void themeColorsChanged();
     void systemFontFamilyChanged(const QString& family);
     void systemAccentColorChanged(const QColor& color);
+    void uiScaleChanged();
 
 public slots:
     void detectGnomeOrPortalTheme();
@@ -194,6 +207,7 @@ private:
     void applyPortalDarkMode(bool dark);
     bool fallbackLocalDarkMode();
     void syncApplicationPalette();
+    void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     QColor resolveColor(const QString& lightZalo, const QString& darkZalo, const QColor& systemColor = QColor()) const;
 
@@ -203,6 +217,9 @@ private:
     QColor m_systemAccentColor;
     QPalette m_systemPalette;
     QString m_systemFontFamily;
+    int m_configuredScale{100};
+    int m_effectiveScale{100};
+    qreal m_uiScale{1.0};
     QFileSystemWatcher* m_kdeWatcher{nullptr};
     QTimer m_kdeDebounce;
 };

@@ -8,11 +8,12 @@ Rectangle {
     id: root
 
     signal shortcutsRequested()
+    signal logoutRequested()
     color: ThemeManager.railBackgroundColor
 
     readonly property string currentTab: ZaloClient.currentNavigationTab
     readonly property bool compact: width < Theme.railWidth
-    readonly property int buttonSize: compact ? 40 : 48
+    readonly property int buttonSize: compact ? Theme.dp(40) : Theme.dp(48)
     readonly property int iconSize: compact ? 22 : 24
     readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labels.labels.length > 0
 
@@ -25,8 +26,8 @@ Rectangle {
         signal clicked()
 
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: root.compact ? 40 : 44
-        Layout.preferredHeight: root.compact ? 40 : 44
+        Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
+        Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
         radius: width / 2
         color: active
                ? (ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.26)
@@ -53,9 +54,9 @@ Rectangle {
             anchors.right: parent.right
             anchors.topMargin: 2
             anchors.rightMargin: 2
-            height: 20
-            width: Math.max(20, badgeText.implicitWidth + 10)
-            radius: 10
+            height: Theme.dp(20)
+            width: Math.max(Theme.dp(20), badgeText.implicitWidth + Theme.dp(10))
+            radius: Theme.dp(10)
             color: Theme.badgeRed
             border.color: root.color
             border.width: 1.5
@@ -108,8 +109,8 @@ Rectangle {
         }
 
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: root.compact ? 40 : 44
-        Layout.preferredHeight: root.compact ? 40 : 44
+        Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
+        Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
 
         Rectangle {
             id: folderDisc
@@ -162,16 +163,16 @@ Rectangle {
         signal triggered()
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 38
-        radius: 6
+        Layout.preferredHeight: Theme.dp(38)
+        radius: Theme.dp(6)
         color: rowMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
         Behavior on color { ColorAnimation { duration: 140 } }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 8
-            spacing: 10
+            anchors.leftMargin: Theme.dp(12)
+            anchors.rightMargin: Theme.dp(8)
+            spacing: Theme.dp(10)
 
             ZIcon {
                 visible: row.icon.length > 0
@@ -214,15 +215,15 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: 20
-        anchors.bottomMargin: 12
-        spacing: 4
+        anchors.topMargin: Theme.dp(20)
+        anchors.bottomMargin: Theme.dp(12)
+        spacing: Theme.dp(4)
 
         Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: root.buttonSize
             Layout.preferredHeight: root.buttonSize
-            Layout.bottomMargin: 16
+            Layout.bottomMargin: Theme.dp(16)
 
             ZAvatar {
                 anchors.centerIn: parent
@@ -365,26 +366,26 @@ Rectangle {
     Popup {
         id: accountMenu
         objectName: "accountMenu"
-        x: root.width + 6
-        y: 12
-        width: 260
-        padding: 8
+        x: root.width + Theme.dp(6)
+        y: Theme.dp(12)
+        width: Theme.dp(260)
+        padding: Theme.dp(8)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: ThemeManager.surfaceColor
-            radius: 10
+            radius: Theme.dp(10)
             border.color: ThemeManager.borderColor
         }
 
         contentItem: ColumnLayout {
-            spacing: 2
+            spacing: Theme.dp(2)
 
                 Rectangle {
                     id: accountHeader
                     objectName: "accountMenuHeader"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 60
-                    radius: 8
+                    Layout.preferredHeight: Theme.dp(60)
+                    radius: Theme.dp(8)
                     color: accountHeaderMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     Accessible.role: Accessible.Button
                     Accessible.name: I18n.t("Hồ sơ của bạn", "Profile")
@@ -392,9 +393,9 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 10
+                        anchors.leftMargin: Theme.dp(8)
+                        anchors.rightMargin: Theme.dp(8)
+                        spacing: Theme.dp(10)
 
                         ZAvatar {
                             size: 40
@@ -466,10 +467,11 @@ Rectangle {
                 MenuDivider {}
 
                 MenuRow {
+                    objectName: "accountMenuLogout"
                     icon: "logout"
                     label: I18n.t("Đăng xuất", "Log out")
                     danger: true
-                    onTriggered: { accountMenu.close(); ZaloClient.logout(); }
+                    onTriggered: { accountMenu.close(); root.logoutRequested(); }
                 }
         }
     }
@@ -477,14 +479,14 @@ Rectangle {
     Popup {
         id: snipMenu
         objectName: "snipMenu"
-        x: root.width + 6
-        y: Math.min(root.height - height - 12, Math.max(12, snipButton.y))
-        width: 250
-        padding: 8
+        x: root.width + Theme.dp(6)
+        y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
+        width: Theme.dp(250)
+        padding: Theme.dp(8)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: ThemeManager.surfaceColor
-            radius: 10
+            radius: Theme.dp(10)
             border.color: ThemeManager.borderColor
         }
 
@@ -529,14 +531,14 @@ Rectangle {
     Popup {
         id: bizMenu
         objectName: "bizMenu"
-        x: root.width + 6
-        y: Math.min(root.height - height - 12, Math.max(12, bizButton.y - height / 2))
-        width: 250
-        padding: 8
+        x: root.width + Theme.dp(6)
+        y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
+        width: Theme.dp(250)
+        padding: Theme.dp(8)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: ThemeManager.surfaceColor
-            radius: 10
+            radius: Theme.dp(10)
             border.color: ThemeManager.borderColor
         }
 

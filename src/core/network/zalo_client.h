@@ -28,6 +28,8 @@ class QNetworkAccessManager;
 
 #include "call/call_bridge.h"
 #include "offline/offline_store.h"
+#include "offline/media_archive.h"
+#include "offline/data_transfer.h"
 #include "network/zalo_api_client.h"
 #include "network/group_admin.h"
 #include "network/label_manager.h"
@@ -131,6 +133,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Platform::ShortcutMap* shortcuts READ shortcuts CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::AppLock* appLock READ appLock CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::StorageManager* storage READ storage CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Offline::MediaArchive* mediaArchive READ mediaArchive CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Offline::DataTransfer* dataTransfer READ dataTransfer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::GroupAdmin* groupAdmin READ groupAdmin CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
@@ -275,6 +279,9 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString defaultReactionEmoji READ defaultReactionEmoji NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool interfaceScaleRestartRequired READ interfaceScaleRestartRequired NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool customWindowFrame READ customWindowFrame WRITE setCustomWindowFrame NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool customWindowFrameActive READ customWindowFrameActive CONSTANT FINAL)
+    Q_PROPERTY(bool windowFrameRestartRequired READ windowFrameRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
@@ -306,6 +313,12 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool updatingApp READ updatingApp NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(qreal updateProgress READ updateProgress NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool updateInstalledRestartRequired READ updateInstalledRestartRequired NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(QString updateNotes READ updateNotes NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(bool updateBannerVisible READ updateBannerVisible NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(bool updateFailed READ updateFailed NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(bool updateManagedByStore READ updateManagedByStore CONSTANT FINAL)
+    Q_PROPERTY(QString whatsNewVersion READ whatsNewVersion NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(QString whatsNewUrl READ whatsNewUrl NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool startHiddenInTray READ startHiddenInTray WRITE setStartHiddenInTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool startWithSystem READ startWithSystem WRITE setStartWithSystem NOTIFY settingsChanged FINAL)
@@ -337,6 +350,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
+    Q_PROPERTY(bool linkedDevicesLoading READ linkedDevicesLoading NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(QVariantList bankList READ bankList NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList bankAccounts READ bankAccounts NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList blockedUsers READ blockedUsers NOTIFY blockedUsersChanged FINAL)
@@ -413,6 +427,8 @@ public:
     Platform::ShortcutMap* shortcuts() const { return m_shortcuts; }
     Platform::AppLock* appLock() const { return m_appLock; }
     Platform::StorageManager* storage() const { return m_storage; }
+    Offline::MediaArchive* mediaArchive() const { return m_mediaArchive; }
+    Offline::DataTransfer* dataTransfer() const { return m_dataTransfer; }
     GroupAdmin* groupAdmin() const { return m_groupAdmin; }
     LabelManager* labels() const { return m_labelManager; }
     StickerStore* stickers() const { return m_stickerStore; }
@@ -611,8 +627,14 @@ public:
     Q_INVOKABLE QVariantList defaultReactionOptions() const;
     int interfaceScale() const { return m_interfaceScale; }
     void setInterfaceScale(int pct);
-    bool interfaceScaleRestartRequired() const { return m_interfaceScale != m_startupInterfaceScale; }
+    bool interfaceScaleRestartRequired() const { return false; }
     static int normalizeInterfaceScale(int pct);
+    Q_INVOKABLE int stepInterfaceScale(int delta);
+    Q_INVOKABLE int resetInterfaceScale();
+    bool customWindowFrame() const { return m_customWindowFrame; }
+    void setCustomWindowFrame(bool on);
+    bool customWindowFrameActive() const { return m_startupCustomWindowFrame; }
+    bool windowFrameRestartRequired() const { return m_customWindowFrame != m_startupCustomWindowFrame; }
 
     QString appVersion() const;
     QString qtRuntimeVersion() const;
@@ -631,6 +653,18 @@ public:
     bool updatingApp() const { return m_updatingApp; }
     qreal updateProgress() const { return m_updateProgress; }
     bool updateInstalledRestartRequired() const { return m_updateInstalledRestartRequired; }
+    QString updateNotes() const { return m_updateNotes; }
+    bool updateBannerVisible() const;
+    bool updateFailed() const;
+    static bool updateManagedByStore();
+    QString whatsNewVersion() const { return m_whatsNewVersion; }
+    QString whatsNewUrl() const;
+    Q_INVOKABLE void dismissUpdateBanner();
+    Q_INVOKABLE void dismissWhatsNew();
+    static QString releaseNotesText(const QString& markdown);
+    static bool updateBannerDue(bool available, bool busy, bool storeManaged, const QString& latest,
+                                const QString& dismissedVersion, qint64 dismissedAtSec, qint64 nowSec);
+    static QString whatsNewFor(const QString& lastRunVersion, const QString& currentVersion);
     Q_INVOKABLE void checkForUpdates();
     static bool updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, bool atStartup);
     int updateCheckHours() const;
@@ -682,7 +716,7 @@ public:
     Q_INVOKABLE void cancelQrScan();
     Q_INVOKABLE void refreshQrCode();
     Q_INVOKABLE void clearLoginError();
-    Q_INVOKABLE void logout();
+    Q_INVOKABLE void logout(bool clearMedia = false);
     Q_INVOKABLE void forgetPasscodeAndLogout();
 
     int applyCorrectedSenders(const QHash<QString, QString>& senders);
@@ -900,6 +934,10 @@ public:
     Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
     Q_INVOKABLE QVariantList searchConversationHits(const QString& query);
     Q_INVOKABLE bool revealMessage(const QString& msgId);
+    enum class RevealResult { Shown, Missing, TooFar };
+    static constexpr int kMaxRevealGap = 5000;
+    RevealResult revealMessageResult(const QString& msgId);
+    QString revealTooFarText() const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
     Q_INVOKABLE void openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup);
     Q_INVOKABLE void markMediaBroken(const QString& url);
@@ -1016,6 +1054,7 @@ public:
     QVariantList friendRecommendations() const { return m_friendRecommendations; }
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     QVariantList linkedDevices() const { return m_linkedDevices; }
+    bool linkedDevicesLoading() const { return m_linkedDevicesLoading; }
     QVariantList bankList() const { return m_bankList; }
     QVariantList bankAccounts() const { return m_bankAccounts; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
@@ -1040,6 +1079,7 @@ public:
 signals:
     void currentMentionsChanged();
     void swipeBackRequested();
+    void interfaceZoomRequested(int delta);
     void pendingDeleteChanged();
     void fileStatesChanged();
     void composerUrgencyChanged();
@@ -1152,6 +1192,7 @@ private:
         bool requireName{true};
         bool skipExisting{false};
         bool myDocumentsAlias{false};
+        bool skipUnchanged{false};
     };
 
     void notifyIncomingCallDbus(const QString& callerName);
@@ -1229,7 +1270,8 @@ private:
     void fetchBytes(const QString& url, std::function<void(const QByteArray& data, const QString& error)> done);
     void applyStrangerRank(const QString& id, const QJsonObject& data);
     void persistProfile(const QString& id, bool isGroup);
-    QSet<QString> ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options);
+    QSet<QString> ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options,
+                                 QSet<QString>* changed = nullptr);
     void applyReadPoints(const QJsonArray& clearUnreads);
     qulonglong readPointOf(const QString& convId);
     bool advanceReadPoint(const QString& convId, const QString& msgId);
@@ -1361,6 +1403,7 @@ private:
     QHash<QString, qint64> m_strangerLocks;
     QTimer* m_strangerUnlockTimer{nullptr};
     bool m_friendsKnown{false};
+    bool m_friendsIngested{false};
     QString m_hiddenPinHash;
     QString m_hiddenUnlockedId;
     bool m_hiddenUnread{false};
@@ -1476,6 +1519,8 @@ private:
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
     Platform::StorageManager* m_storage{nullptr};
+    Offline::MediaArchive* m_mediaArchive{nullptr};
+    Offline::DataTransfer* m_dataTransfer{nullptr};
     GroupAdmin* m_groupAdmin{nullptr};
     LabelManager* m_labelManager{nullptr};
     StickerStore* m_stickerStore{nullptr};
@@ -1589,7 +1634,8 @@ private:
     bool m_hardwareAccelerationFailed{false};
     QString m_defaultReaction{QStringLiteral("like")};
     int m_interfaceScale{100};
-    int m_startupInterfaceScale{100};
+    bool m_customWindowFrame{false};
+    bool m_startupCustomWindowFrame{false};
     bool m_checkingUpdate{false};
     bool m_updateAvailable{false};
     bool m_updatingApp{false};
@@ -1601,6 +1647,8 @@ private:
     QString m_updateAssetUrl;
     QString m_updateShaSumsUrl;
     QString m_updateSavedPath;
+    QString m_updateNotes;
+    QString m_whatsNewVersion;
     enum class UpdateCheckState {
         Idle,
         Checking,
@@ -1622,6 +1670,8 @@ private:
     QVariantList m_friendRecommendations;
     QVariantList m_profileRelatedGroups;
     QVariantList m_linkedDevices;
+    qint64 m_linkedDevicesFetchedMs{0};
+    bool m_linkedDevicesLoading{false};
     QVariantList m_bankList;
     QVariantList m_bankAccounts;
     QVariantList m_blockedUsers;

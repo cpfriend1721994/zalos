@@ -8,8 +8,8 @@ Item {
     property string text: ""
     signal toggled(bool checked)
 
-    implicitWidth: 24 + (text.length > 0 ? 8 + label.implicitWidth : 0)
-    implicitHeight: 24
+    implicitWidth: Theme.dp(24) + (text.length > 0 ? Theme.dp(8) + label.implicitWidth : 0)
+    implicitHeight: Theme.dp(24)
     activeFocusOnTab: enabled
     Keys.onSpacePressed: function(event) {
         if (!root.enabled) return;
@@ -25,10 +25,10 @@ Item {
     Rectangle {
         id: box
         anchors.verticalCenter: parent.verticalCenter
-        x: 4
-        width: 16
-        height: 16
-        radius: root.round ? 8 : (root.checked ? 3 : 2.5)
+        x: Theme.dp(4)
+        width: Theme.dp(16)
+        height: Theme.dp(16)
+        radius: root.round ? width / 2 : (root.checked ? Theme.dp(3) : 2.5)
         color: root.checked ? (root.enabled ? Theme.accent : Theme.activeDisabled) : ThemeManager.surfaceColor
         border.width: root.activeFocus ? 2 : (root.checked ? 0 : 1.5)
         border.color: root.activeFocus ? Theme.zaloBlue
@@ -45,7 +45,7 @@ Item {
         id: label
         visible: root.text.length > 0
         anchors.left: box.right
-        anchors.leftMargin: 8
+        anchors.leftMargin: Theme.dp(8)
         anchors.verticalCenter: parent.verticalCenter
         text: root.text
         font.family: Theme.fontFamily

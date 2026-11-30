@@ -9,9 +9,9 @@ Rectangle {
     property bool shown: false
     signal clicked()
 
-    width: content.implicitWidth + 20
-    height: 38
-    radius: 19
+    width: content.implicitWidth + Theme.dp(20)
+    height: Theme.dp(38)
+    radius: Theme.dp(19)
     color: ThemeManager.surfaceColor
     border.color: ThemeManager.borderColor
     border.width: 1
@@ -24,18 +24,18 @@ Rectangle {
     Row {
         id: content
         anchors.centerIn: parent
-        spacing: 8
+        spacing: Theme.dp(8)
         ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "arrow_up"; size: 16; color: Theme.zaloBlue }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: 1
-            height: 18
+            height: Theme.dp(18)
             color: ThemeManager.dividerColor
         }
         Item {
             anchors.verticalCenter: parent.verticalCenter
-            width: 16
-            height: 16
+            width: Theme.dp(16)
+            height: Theme.dp(16)
             Text {
                 anchors.centerIn: parent
                 text: root.emoji.length > 0 ? root.emoji : "❤️"
@@ -52,12 +52,12 @@ Rectangle {
     Rectangle {
         visible: root.count > 1
         anchors.right: parent.right
-        anchors.rightMargin: -4
+        anchors.rightMargin: -Theme.dp(4)
         anchors.bottom: parent.top
-        anchors.bottomMargin: -10
-        height: 18
-        width: Math.max(18, countText.implicitWidth + 10)
-        radius: 9
+        anchors.bottomMargin: -Theme.dp(10)
+        height: Theme.dp(18)
+        width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))
+        radius: Theme.dp(9)
         color: Theme.badgeRed
         Text {
             id: countText

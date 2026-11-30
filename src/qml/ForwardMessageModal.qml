@@ -60,13 +60,13 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 480)
-        height: Math.min(root.height - 40, 560)
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(560))
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: 12
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -95,9 +95,9 @@ Item {
                 }
 
                 Rectangle {
-                    width: 28
-                    height: 28
-                    radius: 14
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    radius: width / 2
                     color: closeHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                     ZIcon {
@@ -169,17 +169,17 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 36
-                radius: 6
+                height: Theme.dp(36)
+                radius: Theme.dp(6)
                 color: ThemeManager.inputFillColor
                 border.color: filterInput.activeFocus ? ThemeManager.accentColor : ThemeManager.borderColor
                 border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    spacing: 8
+                    anchors.leftMargin: Theme.dp(10)
+                    anchors.rightMargin: Theme.dp(10)
+                    spacing: Theme.dp(8)
 
                     ZIcon {
                         name: "search"
@@ -218,9 +218,9 @@ Item {
 
                     Rectangle {
                         visible: filterInput.text.length > 0
-                        width: 18
-                        height: 18
-                        radius: 9
+                        width: Theme.dp(18)
+                        height: Theme.dp(18)
+                        radius: width / 2
                         color: clearHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                         ZIcon {

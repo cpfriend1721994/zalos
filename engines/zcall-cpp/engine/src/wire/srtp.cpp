@@ -215,4 +215,70 @@ QByteArray protectRtp(const QByteArray& headerAndExt, const QByteArray& payload,
     return out;
 }
 
+std::optional<Unprotected> unprotectRtpIndexZero(const QByteArray& rtp, const SrtpKeys& keys) {
+    const auto p = parseRtp(rtp);
+    if (!p) return std::nullopt;
+    const int bodyLen = int(rtp.size()) - p->headerLen;
+    Unprotected out;
+    out.seq = p->seq;
+    out.ssrc = p->ssrc;
+    out.payload.resize(bodyLen);
+    if (bodyLen > 0)
+        ctrXor(keys.enc, packetIv(keys.salt, p->ssrc, 0, 0), rtp.constData() + p->headerLen, out.payload.data(), bodyLen);
+    return out;
+}
+
+QByteArray protectRtpIndexZero(const QByteArray& headerAndExt, const QByteArray& payload, const SrtpKeys& keys,
+                               uint32_t ssrc) {
+    const int h = int(headerAndExt.size());
+    const int n = int(payload.size());
+    QByteArray out = headerAndExt;
+    out.resize(h + n);
+    if (n > 0) ctrXor(keys.enc, packetIv(keys.salt, ssrc, 0, 0), payload.constData(), out.data() + h, n);
+    return out;
+}
+
+IndexZeroStreams::IndexZeroStreams(SrtpKeys keys) : m_keys(std::move(keys)) {}
+
+const QByteArray& IndexZeroStreams::keystream(uint32_t ssrc, int n) {
+    auto it = m_keystreams.find(ssrc);
+    if (it != m_keystreams.end() && it->size() >= n) return *it;
+    if (it == m_keystreams.end() && m_keystreams.size() >= kMaxStreams) m_keystreams.clear();
+    const int len = (std::max(n, kMinKeystream) + 15) & ~15;
+    QByteArray ks(len, '\0');
+    ctrXor(m_keys.enc, packetIv(m_keys.salt, ssrc, 0, 0), ks.constData(), ks.data(), len);
+    return *m_keystreams.insert(ssrc, ks);
+}
+
+std::optional<Unprotected> IndexZeroStreams::unprotect(const QByteArray& rtp) {
+    const auto p = parseRtp(rtp);
+    if (!p) return std::nullopt;
+    const int n = int(rtp.size()) - p->headerLen;
+    Unprotected out;
+    out.seq = p->seq;
+    out.ssrc = p->ssrc;
+    out.payload.resize(n);
+    if (n > 0) {
+        const char* ks = keystream(p->ssrc, n).constData();
+        const char* in = rtp.constData() + p->headerLen;
+        char* dst = out.payload.data();
+        for (int i = 0; i < n; ++i) dst[i] = char(in[i] ^ ks[i]);
+    }
+    return out;
+}
+
+QByteArray IndexZeroStreams::protect(const QByteArray& headerAndExt, const QByteArray& payload, uint32_t ssrc) {
+    const int h = int(headerAndExt.size());
+    const int n = int(payload.size());
+    QByteArray out = headerAndExt;
+    out.resize(h + n);
+    if (n > 0) {
+        const char* ks = keystream(ssrc, n).constData();
+        const char* in = payload.constData();
+        char* dst = out.data() + h;
+        for (int i = 0; i < n; ++i) dst[i] = char(in[i] ^ ks[i]);
+    }
+    return out;
+}
+
 }

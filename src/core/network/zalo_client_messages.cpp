@@ -788,6 +788,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (const qint64 expireOn = item.extra.value(QStringLiteral("expireOn")).toLongLong();
             expireOn > 0 && expireOn <= QDateTime::currentMSecsSinceEpoch()) {
             if (m_offlineStore) m_offlineStore->deleteMessage(item.id);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(item.id, item.cliMsgId);
             ++m_ingestDrops[QStringLiteral("expired_ttl")];
             continue;
         }
@@ -884,7 +885,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 
     for (auto it = coldThreads.cbegin(); it != coldThreads.cend(); ++it) {
         if (m_phoneImporting && isThreadResident(it.key())) m_phoneImportedResident.insert(it.key());
-        for (const auto& [item, raw] : it.value()) m_offlineStore->saveMessage(it.key(), item, raw, isGroup);
+        for (const auto& [item, raw] : it.value()) {
+            m_offlineStore->saveMessage(it.key(), item, raw, isGroup);
+            if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), item);
+        }
         m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
     }
     for (auto it = byThread.begin(); it != byThread.end(); ++it) {
@@ -893,6 +897,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         m_messageModel->mergeMessages(it.key(), it.value());
         for (const auto& item : it.value()) {
             if (m_offlineStore) m_offlineStore->saveMessage(it.key(), item, batchRaws.value(item.id), isGroup);
+            if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), item);
             if (hasReactions(item.id)) refreshReactionSummary(it.key(), item.id);
         }
         if (m_offlineStore) {
@@ -909,6 +914,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (isThreadResident(thread) && !m_messageModel->message(thread, it.key()).id.isEmpty()) persistMessage(thread, it.key());
         else if (m_offlineStore) m_offlineStore->markRecalled(it.key(), it.value().second);
         if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
+        if (m_mediaArchive) m_mediaArchive->removeForMessage(it.key());
     }
     if (m_offlineStore) m_offlineStore->endBatch();
     refreshUnreadReactions();
@@ -1597,6 +1603,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         m_groupRosters.remove(id);
         m_groupMembersCache.remove(id);
         if (m_offlineStore) m_offlineStore->deleteConversation(id);
+        if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
         m_readOnlyThreads.remove(id);
         saveReadOnlyThreads();
         rebuildContacts();
@@ -1633,6 +1640,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         m_cloudPageState.remove(id);
             m_markedUnread.remove(id);
             if (m_offlineStore) m_offlineStore->deleteConversation(id);
+            if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
             if (!undoFlow) emit notice(L("Đã xóa hội thoại.", "Conversation deleted."));
         });
 }
@@ -1671,6 +1679,8 @@ void ZaloClient::commitPendingDelete() {
 bool ZaloClient::loadOfflineCache() {
     if (!m_offlineStore || m_cachedUid.isEmpty() || m_offlineStore->ownerUid() != m_cachedUid) return false;
     if (m_myUid.isEmpty()) m_myUid = m_cachedUid;
+    if (m_mediaArchive) m_mediaArchive->bindAccount(m_cachedUid);
+    if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     loadDrafts();
     for (const auto& p : m_offlineStore->loadProfiles()) {
         if (p.isGroup) {
@@ -1686,6 +1696,10 @@ bool ZaloClient::loadOfflineCache() {
         }
     }
     const auto convs = m_offlineStore->loadConversations();
+    QStringList needPrefix;
+    for (const auto& c : convs)
+        if (c.isGroup && c.senderPrefix.isEmpty() && !c.lastMessage.isEmpty()) needPrefix.append(c.id);
+    const auto latestByConv = m_offlineStore->loadLatestMessages(needPrefix);
     m_conversationModel->beginBatch();
     struct BatchGuard {
         Models::ConversationModel* model;
@@ -1703,9 +1717,9 @@ bool ZaloClient::loadOfflineCache() {
         if (item.isMuted) m_mutedIds.insert(item.id);
         if (item.isGroup) m_groupIds.insert(item.id);
         if (item.isGroup && item.senderPrefix.isEmpty() && !item.lastMessage.isEmpty()) {
-            const auto latest = m_offlineStore->loadMessages(item.id, nullptr, 1, 0);
-            if (!latest.isEmpty()) {
-                const auto& last = latest.first();
+            const auto latest = latestByConv.constFind(item.id);
+            if (latest != latestByConv.cend()) {
+                const auto& last = *latest;
                 item.senderPrefix = previewPrefixFor(last, true);
                 if (!last.isMine && last.messageType != QLatin1String("system") && !last.senderId.isEmpty()) {
                     m_lastGroupSender.insert(item.id, {last.senderId, item.lastTs});
@@ -1791,6 +1805,7 @@ void ZaloClient::purgeExpiredMessages() {
     QSet<QString> touched;
     for (const auto& [convId, msgId] : m_offlineStore->purgeExpired(now)) {
         m_messageModel->removeMessage(convId, msgId);
+        if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
         touched.insert(convId);
     }
     if (touched.contains(m_currentConvId)) refreshUnreadReactions();
@@ -2098,7 +2113,9 @@ void ZaloClient::releaseFreedMemory() {
         m_trimTimer = new QTimer(this);
         m_trimTimer->setSingleShot(true);
         m_trimTimer->setInterval(2000);
-        connect(m_trimTimer, &QTimer::timeout, this, &returnFreedHeap);
+        connect(m_trimTimer, &QTimer::timeout, this, [this]() {
+            if (!m_windowVisible) returnFreedHeap();
+        });
     }
     m_trimTimer->start();
 }
@@ -2107,7 +2124,9 @@ void ZaloClient::startIdleMemoryTrim() {
     if (m_idleTrimTimer) return;
     m_idleTrimTimer = new QTimer(this);
     m_idleTrimTimer->setInterval(5 * 60 * 1000);
-    connect(m_idleTrimTimer, &QTimer::timeout, this, &returnFreedHeap);
+    connect(m_idleTrimTimer, &QTimer::timeout, this, [this]() {
+        if (!m_windowVisible) returnFreedHeap();
+    });
     m_idleTrimTimer->start();
 }
 
@@ -2116,6 +2135,7 @@ void ZaloClient::persistMessage(const QString& convId, const QString& msgId) {
     const Models::MessageItem item = m_messageModel->message(convId, msgId);
     if (item.id.isEmpty()) return;
     m_offlineStore->saveMessage(convId, item, m_rawMessages.value(msgId), isGroupThread(convId));
+    if (m_mediaArchive) m_mediaArchive->enqueueMessage(convId, item);
 }
 
 void ZaloClient::persistProfile(const QString& id, bool isGroup) {
@@ -2140,6 +2160,14 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
         }
         done(f.readAll(), QString());
         return;
+    }
+    const QString archivedLocal = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
+    if (!archivedLocal.isEmpty()) {
+        QFile f(archivedLocal);
+        if (f.open(QIODevice::ReadOnly) && f.size() <= kMaxFetchBytes) {
+            done(f.readAll(), QString());
+            return;
+        }
     }
     if (!UrlPolicy::isWebUrl(u)) {
         done({}, QStringLiteral("unsupported_url"));
@@ -2264,6 +2292,11 @@ void ZaloClient::prepareVideoPlayback(const QString& url) {
         }
         return;
     }
+    const QString archivedVideo = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
+    if (!archivedVideo.isEmpty() && QFileInfo::exists(archivedVideo)) {
+        emit videoPlaybackReady(url, QUrl::fromLocalFile(archivedVideo).toString(), QString());
+        return;
+    }
     const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/videos");
     QDir().mkpath(cacheDir);
     QString suffix = QFileInfo(parsed.path()).suffix().toLower();
@@ -2309,6 +2342,24 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             emit notice(L("Tệp đã có tại ", "File is already saved at ") + known);
         }
         return;
+    }
+    const QString archivedFile = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
+    if (!archivedFile.isEmpty() && QFileInfo::exists(archivedFile)) {
+        if (openAfter) {
+            openLocalFile(archivedFile);
+            return;
+        }
+        const QString dir = downloadDirectory();
+        QDir().mkpath(dir);
+        QString safe = QFileInfo(fileName).fileName();
+        if (safe.isEmpty()) safe = suggestedMediaFileName(url);
+        const QString destPath = uniqueFilePath(dir, safe);
+        if (QFile::copy(archivedFile, destPath)) {
+            rememberDownload(key, destPath);
+            bumpFileStates();
+            emit notice(L("Đã tải về ", "Downloaded to ") + destPath);
+            return;
+        }
     }
     if (m_downloadsInFlight.contains(key)) {
         emit notice(L("Tệp đang được tải, vui lòng chờ...", "The file is still downloading..."));

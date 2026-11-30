@@ -2,7 +2,7 @@ import QtQuick
 import Zalos
 
 Item {
-    implicitHeight: visible ? 28 : 0
+    implicitHeight: visible ? Theme.dp(28) : 0
 
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
@@ -13,9 +13,9 @@ Item {
     }
     Rectangle {
         anchors.centerIn: parent
-        width: label.implicitWidth + 24
-        height: 22
-        radius: 11
+        width: label.implicitWidth + Theme.dp(24)
+        height: Theme.dp(22)
+        radius: Theme.dp(11)
         color: Theme.zaloBlueLight
         Text {
             id: label

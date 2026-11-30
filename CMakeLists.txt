@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.3.3 LANGUAGES CXX)
+project(zalos VERSION 1.3.4 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -97,6 +97,8 @@ set(ZALOS_SOURCES
     src/core/platform/wheel_boost.cpp
     src/core/platform/swipe_back.h
     src/core/platform/swipe_back.cpp
+    src/core/platform/wheel_zoom.h
+    src/core/platform/wheel_zoom.cpp
     src/core/platform/middle_autoscroll.h
     src/core/platform/middle_autoscroll.cpp
     src/core/platform/app_lock.h
@@ -105,6 +107,8 @@ set(ZALOS_SOURCES
     src/core/platform/background_portal.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
+    src/core/platform/window_frame.h
+    src/core/platform/window_frame.cpp
     src/core/network/group_admin.h
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
@@ -128,6 +132,10 @@ set(ZALOS_SOURCES
     src/core/sync/v2/sync_v2_frames.cpp
     src/core/offline/offline_store.h
     src/core/offline/offline_store.cpp
+    src/core/offline/media_archive.h
+    src/core/offline/media_archive.cpp
+    src/core/offline/data_transfer.h
+    src/core/offline/data_transfer.cpp
     src/core/network/zalo_api_client.h
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_crypto.h
@@ -194,6 +202,8 @@ qt_add_qml_module(zalos
         src/qml/UiWindow.qml
         src/qml/LoginView.qml
         src/qml/SettingsModal.qml
+        src/qml/SettingsStorageTab.qml
+        src/qml/SettingsSyncTab.qml
         src/qml/UserProfileModal.qml
         src/qml/ZConfirmDialog.qml
         src/qml/AddFriendModal.qml
@@ -227,6 +237,9 @@ qt_add_qml_module(zalos
         src/qml/GroupManageModal.qml
         src/qml/GroupJoinModal.qml
         src/qml/LabelManageModal.qml
+        src/qml/UpdateBanner.qml
+        src/qml/WindowTitleBar.qml
+        src/qml/WindowResizeFrame.qml
         src/qml/I18n.qml
         src/qml/ZMenuRow.qml
         src/qml/ImageViewer.qml
@@ -413,10 +426,12 @@ if(BUILD_TESTING)
         src/core/platform/shortcut_map.cpp
         src/core/platform/wheel_boost.cpp
         src/core/platform/swipe_back.cpp
+        src/core/platform/wheel_zoom.cpp
         src/core/platform/middle_autoscroll.cpp
         src/core/platform/app_lock.cpp
         src/core/platform/background_portal.cpp
         src/core/platform/storage_manager.cpp
+        src/core/platform/window_frame.cpp
         src/core/network/error_catalog.h
         src/core/network/error_catalog.cpp
         src/core/network/url_policy.h
@@ -432,6 +447,8 @@ if(BUILD_TESTING)
         src/core/sync/v2/sync_v2_crypto.cpp
         src/core/sync/v2/sync_v2_frames.cpp
         src/core/offline/offline_store.cpp
+        src/core/offline/media_archive.cpp
+        src/core/offline/data_transfer.cpp
         src/core/network/zalo_crypto.cpp
         src/core/network/zalo_session.cpp
         src/core/network/zalo_api_client.cpp

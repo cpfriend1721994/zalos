@@ -35,9 +35,9 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 420)
-        height: Math.min(root.height - 40, content.implicitHeight + 40)
-        radius: 12
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(420))
+        height: Math.min(root.height - Theme.dp(40), content.implicitHeight + Theme.dp(40))
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
@@ -71,9 +71,9 @@ Item {
                     color: ThemeManager.textColor
                 }
                 Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 14
+                    Layout.preferredWidth: Theme.dp(28)
+                    Layout.preferredHeight: Theme.dp(28)
+                    radius: Theme.dp(14)
                     color: closeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "close"; size: 16; color: ThemeManager.iconColor }
                     MouseArea {
@@ -126,8 +126,6 @@ Item {
                 spacing: 8
                 ZAvatar {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 72
-                    Layout.preferredHeight: 72
                     size: 72
                     avatarUrl: root.previewAvatar
                     name: root.previewName
@@ -179,8 +177,6 @@ Item {
                             required property var modelData
                             readonly property string mAvatar: previewMemberAvatar.modelData.avatar || ""
                             readonly property string mName: previewMemberAvatar.modelData.name || ""
-                            width: 28
-                            height: 28
                             size: 28
                             avatarUrl: previewMemberAvatar.mAvatar
                             name: previewMemberAvatar.mName

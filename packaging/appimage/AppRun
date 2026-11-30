@@ -36,14 +36,6 @@ export QML_IMPORT_PATH="${APPDIR}/usr/lib/qt6-fallback/qml"
 
 export XDG_DATA_DIRS="${APPDIR}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
-if [ -z "${QT_QPA_PLATFORM:-}" ]; then
-    if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
-        export QT_QPA_PLATFORM="wayland;xcb"
-    elif [ -n "${DISPLAY:-}" ]; then
-        export QT_QPA_PLATFORM="xcb"
-    fi
-fi
-
 if [ -z "${GLIBC_TUNABLES:-}" ]; then
     export GLIBC_TUNABLES="glibc.malloc.arena_max=2:glibc.malloc.tcache_max=64:glibc.malloc.trim_threshold=131072:glibc.malloc.mmap_threshold=131072"
 fi

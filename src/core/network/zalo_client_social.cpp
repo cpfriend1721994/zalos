@@ -833,6 +833,7 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
             m_rawMessages.remove(msgId);
             m_messageThread.remove(msgId);
             if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
             emit notice(L("Đã xóa tin nhắn cho mọi người.", "Message deleted for everyone."));
         });
 }
@@ -968,6 +969,7 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         m_reactions.remove(msgId);
         m_reactedIds.remove(msgId);
         if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
+        if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
         refreshUnreadReactions();
     };
     if (raw.isEmpty() || !m_isLoggedIn) {
@@ -1034,20 +1036,32 @@ QVariantList ZaloClient::searchConversationHits(const QString& query) {
     return out;
 }
 
-bool ZaloClient::revealMessage(const QString& msgId) {
-    if (msgId.isEmpty()) return false;
-    if (m_messageModel->rowOfMessage(msgId) >= 0) return true;
+ZaloClient::RevealResult ZaloClient::revealMessageResult(const QString& msgId) {
+    if (msgId.isEmpty()) return RevealResult::Missing;
+    if (m_messageModel->rowOfMessage(msgId) >= 0) return RevealResult::Shown;
     const QString convId = m_currentConvId;
-    if (convId.isEmpty() || !cacheUsable()) return false;
+    if (convId.isEmpty() || !cacheUsable()) return RevealResult::Missing;
     QString owner;
     const qint64 ts = m_offlineStore->messageTs(msgId, &owner);
     const qint64 oldest = m_messageModel->oldestTimestamp(convId);
-    if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return false;
+    if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return RevealResult::Missing;
     const int between = m_offlineStore->countMessagesBetween(convId, ts, oldest);
+    if (between > kMaxRevealGap) return RevealResult::TooFar;
     QHash<QString, QJsonObject> raws;
     const auto rows = m_offlineStore->loadMessages(convId, &raws, between + 20, oldest);
     mergeCacheRows(convId, rows, raws);
-    return m_messageModel->rowOfMessage(msgId) >= 0;
+    return m_messageModel->rowOfMessage(msgId) >= 0 ? RevealResult::Shown : RevealResult::Missing;
+}
+
+bool ZaloClient::revealMessage(const QString& msgId) {
+    const RevealResult result = revealMessageResult(msgId);
+    if (result == RevealResult::TooFar) emit notice(revealTooFarText());
+    return result == RevealResult::Shown;
+}
+
+QString ZaloClient::revealTooFarText() const {
+    return L("Tin nhắn này nằm quá xa trong lịch sử. Hãy cuộn lên để xem dần.",
+             "This message is too far back in the history. Scroll up to reach it.");
 }
 
 void ZaloClient::openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup) {
@@ -1066,7 +1080,9 @@ void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msg
         const Models::ConversationItem conv = m_conversationModel->conversation(convId);
         selectConversation(convId, conv.name, conv.avatarUrl);
     }
-    if (revealMessage(msgId)) emit revealRequested(msgId);
+    const RevealResult result = revealMessageResult(msgId);
+    if (result == RevealResult::Shown) emit revealRequested(msgId);
+    else if (result == RevealResult::TooFar) emit notice(revealTooFarText());
     else emit notice(L("Không mở được tin nhắn này trong lịch sử đã lưu", "Couldn't open this message in the stored history"));
 }
 
@@ -1735,12 +1751,22 @@ void ZaloClient::refreshCloseFriends() {
 }
 
 void ZaloClient::refreshLinkedDevices() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchLinkedDevices([this](bool ok, const QJsonValue& data, const QString& err, int code) {
+    constexpr qint64 kLinkedDevicesTtlMs = 2 * 60 * 1000;
+    if (!m_isLoggedIn || !m_apiClient->session() || m_linkedDevicesLoading) return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_linkedDevicesFetchedMs > 0 && now - m_linkedDevicesFetchedMs < kLinkedDevicesTtlMs) return;
+    m_linkedDevicesLoading = true;
+    emit linkedDevicesChanged();
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchLinkedDevices([this, gen](bool ok, const QJsonValue& data, const QString& err, int code) {
+        if (gen != m_logoutGen) return;
+        m_linkedDevicesLoading = false;
         if (!ok) {
+            emit linkedDevicesChanged();
             emit notice(L("Không lấy được danh sách thiết bị: ", "Could not load linked devices: ") + friendlyError(err, code));
             return;
         }
+        m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
         const QJsonValue devsVal = data.toObject().value("devices");
         QVariantList out;
         auto appendDevice = [&out](const QJsonObject& d, bool isCompanion) {

@@ -73,6 +73,16 @@ void Playout::drainRing() {
                 m_ring.pop();
                 continue;
             }
+            if (m_sources.size() >= kMaxSources) {
+                auto stalest = std::min_element(m_sources.begin(), m_sources.end(), [](const auto& a, const auto& b) {
+                    const bool aBusy = a.second->hasPackets() || a.second->hasCarry();
+                    const bool bBusy = b.second->hasPackets() || b.second->hasCarry();
+                    if (aBusy != bBusy) return !aBusy;
+                    return a.second->last() < b.second->last();
+                });
+                logLine(fmt("playout: source limit, dropping %lld", static_cast<long long>(stalest->first)));
+                m_sources.erase(stalest);
+            }
             auto s = std::make_unique<Stream>(std::move(dec), m_maxTarget, m_stats, m_minTarget);
             logLine(fmt("playout: new source %lld (buffer %d..%d ms)", static_cast<long long>(p->src), s->target() * 20,
                         s->maxTarget() * 20));
@@ -163,7 +173,7 @@ void Playout::clockLoop() {
         if (!m_sink->silent.load() && rms(pcm.data(), kFrame) >= kFarRms)
             m_farUntil.store(monoSeconds() + kFarHoldSec, std::memory_order_relaxed);
         const double mixTime = monoSeconds() - t;
-        const auto latency = m_sink->latencyMs();
+        const auto latency = m_ticks % kLatencySampleTicks == 0 ? m_sink->latencyMs() : std::nullopt;
         {
             std::lock_guard<std::mutex> lock(m_diagLock);
             m_mixMax = std::max(m_mixMax, mixTime);

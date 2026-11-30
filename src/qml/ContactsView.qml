@@ -27,16 +27,16 @@ Rectangle {
         readonly property bool selected: root.activeCategory === key
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 48
-        radius: 8
+        Layout.preferredHeight: Theme.dp(48)
+        radius: Theme.dp(8)
         color: selected ? (ThemeManager.selectedColor) : (catMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor)
         Behavior on color { ColorAnimation { duration: 140 } }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            spacing: 12
+            anchors.leftMargin: Theme.dp(12)
+            anchors.rightMargin: Theme.dp(12)
+            spacing: Theme.dp(12)
 
             ZIcon {
                 name: cat.icon
@@ -96,22 +96,22 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 60
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    spacing: 8
+                    Layout.preferredHeight: Theme.dp(60)
+                    Layout.leftMargin: Theme.dp(12)
+                    Layout.rightMargin: Theme.dp(12)
+                    spacing: Theme.dp(8)
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 32
-                        radius: 8
+                        Layout.preferredHeight: Theme.dp(32)
+                        radius: Theme.dp(8)
                         color: (ThemeManager.hoverColor)
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 6
+                            anchors.leftMargin: Theme.dp(10)
+                            anchors.rightMargin: Theme.dp(10)
+                            spacing: Theme.dp(6)
 
                             ZIcon { name: "search"; size: 14; color: ThemeManager.secondaryTextColor }
 
@@ -146,9 +146,9 @@ Rectangle {
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 32
-                        radius: 16
+                        Layout.preferredWidth: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp(32)
+                        radius: width / 2
                         color: addMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor
                         ZIcon { anchors.centerIn: parent; name: "user_add"; size: 18; color: ThemeManager.textColor }
                         MouseArea {
@@ -276,10 +276,10 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    spacing: 12
+                    Layout.preferredHeight: Theme.dp(44)
+                    Layout.leftMargin: Theme.dp(20)
+                    Layout.rightMargin: Theme.dp(20)
+                    spacing: Theme.dp(12)
 
                     Text {
                         text: (root.activeCategory === "groups" ? I18n.t("Nhóm", "Groups")
@@ -400,8 +400,8 @@ Rectangle {
                             id: sentRow
                             required property var modelData
                             width: sentList.width
-                            height: 60
-                            radius: 8
+                            height: Theme.dp(60)
+                            radius: Theme.dp(8)
                             color: sentRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             MouseArea {
                                 id: sentRowMouse
@@ -415,12 +415,10 @@ Rectangle {
                             }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 10
+                                anchors.leftMargin: Theme.dp(10)
+                                anchors.rightMargin: Theme.dp(10)
+                                spacing: Theme.dp(10)
                                 ZAvatar {
-                                    Layout.preferredWidth: 40
-                                    Layout.preferredHeight: 40
                                     size: 40
                                     avatarUrl: sentRow.modelData.avatar
                                     name: sentRow.modelData.name
@@ -509,8 +507,8 @@ Rectangle {
                         section.delegate: Text {
                             required property string section
                             width: contactsList.width
-                            height: 32
-                            leftPadding: 8
+                            height: Theme.dp(32)
+                            leftPadding: Theme.dp(8)
                             verticalAlignment: Text.AlignVCenter
                             text: section.toUpperCase()
                             font.family: Theme.fontFamily
@@ -544,17 +542,17 @@ Rectangle {
                                 onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                             }
                             readonly property bool isInvite: contactRow.category === "invites"
-                            height: isInvite ? 76 : 64
+                            height: isInvite ? Theme.dp(76) : Theme.dp(64)
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                spacing: 12
+                                anchors.leftMargin: Theme.dp(8)
+                                anchors.rightMargin: Theme.dp(8)
+                                spacing: Theme.dp(12)
 
                                 Item {
-                                    Layout.preferredWidth: 44
-                                    Layout.preferredHeight: 44
+                                    Layout.preferredWidth: Theme.dp(44)
+                                    Layout.preferredHeight: Theme.dp(44)
 
                                     ZAvatar {
                                         anchors.fill: parent
@@ -657,13 +655,13 @@ Rectangle {
                                     active: contactRowHover.hovered && !contactRow.isInvite
                                     visible: active
                                     sourceComponent: Row {
-                                        spacing: 4
+                                        spacing: Theme.dp(4)
 
                                         Rectangle {
                                             visible: contactRow.id !== ZaloClient.myCloudId
-                                            width: 32
-                                            height: 32
-                                            radius: 16
+                                            width: Theme.dp(32)
+                                            height: Theme.dp(32)
+                                            radius: width / 2
                                             color: actVoiceMouse.pressed ? ThemeManager.selectedColor :
                                                    (actVoiceMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                             scale: actVoiceMouse.pressed ? 0.92 : 1.0
@@ -696,9 +694,9 @@ Rectangle {
 
                                         Rectangle {
                                             visible: contactRow.id !== ZaloClient.myCloudId
-                                            width: 32
-                                            height: 32
-                                            radius: 16
+                                            width: Theme.dp(32)
+                                            height: Theme.dp(32)
+                                            radius: width / 2
                                             color: actVideoMouse.pressed ? ThemeManager.selectedColor :
                                                    (actVideoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                             scale: actVideoMouse.pressed ? 0.92 : 1.0
@@ -730,9 +728,9 @@ Rectangle {
                                         }
 
                                         Rectangle {
-                                            width: 32
-                                            height: 32
-                                            radius: 16
+                                            width: Theme.dp(32)
+                                            height: Theme.dp(32)
+                                            radius: width / 2
                                             color: actChatMouse.pressed ? ThemeManager.selectedColor :
                                                    (actChatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                             scale: actChatMouse.pressed ? 0.92 : 1.0
@@ -778,12 +776,12 @@ Rectangle {
                             readonly property string inviterName: grpInvRow.modelData.inviterName || ""
                             readonly property int memberCount: grpInvRow.modelData.memberCount || 0
                             width: groupInviteList.width
-                            height: 68
+                            height: Theme.dp(68)
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 16
-                                anchors.rightMargin: 16
-                                spacing: 12
+                                anchors.leftMargin: Theme.dp(16)
+                                anchors.rightMargin: Theme.dp(16)
+                                spacing: Theme.dp(12)
                                 ZAvatar {
                                     size: 40
                                     avatarUrl: grpInvRow.grpAvatar
@@ -844,12 +842,12 @@ Rectangle {
                             readonly property string recMsg: recRow.modelData.message || ""
                             readonly property bool reqSent: !!recRow.modelData.isSent
                             width: recommList.width
-                            height: 68
+                            height: Theme.dp(68)
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 16
-                                anchors.rightMargin: 16
-                                spacing: 12
+                                anchors.leftMargin: Theme.dp(16)
+                                anchors.rightMargin: Theme.dp(16)
+                                spacing: Theme.dp(12)
                                 ZAvatar {
                                     size: 40
                                     avatarUrl: recRow.userAvatar

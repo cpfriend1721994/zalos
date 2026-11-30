@@ -19,9 +19,11 @@ Rectangle {
     signal clicked()
     signal pressStarted()
 
-    width: 32
-    height: 32
-    radius: 16
+    width: Theme.dp(32)
+    height: Theme.dp(32)
+    implicitWidth: Theme.dp(32)
+    implicitHeight: Theme.dp(32)
+    radius: width / 2
     color: {
         if (root.pressTint && mouse.pressed) return ThemeManager.selectedColor;
         return root.highlighted || mouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor;

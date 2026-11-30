@@ -8,15 +8,15 @@ Button {
     property string iconName: ""
     readonly property bool filled: variant === "primary" || variant === "danger"
 
-    implicitHeight: 34
-    implicitWidth: Math.max(72, label.implicitWidth + (iconName.length > 0 ? 22 : 0) + 28)
+    implicitHeight: Theme.dp(34)
+    implicitWidth: Math.max(Theme.dp(72), label.implicitWidth + (iconName.length > 0 ? Theme.dp(22) : 0) + Theme.dp(28))
     hoverEnabled: true
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     opacity: enabled ? 1.0 : 0.5
 
     background: Rectangle {
-        radius: 6
+        radius: Theme.radiusSmall
         color: {
             switch (control.variant) {
             case "danger": return control.hovered || control.pressed ? Qt.darker(Theme.badgeRed, 1.1) : Theme.badgeRed;
@@ -37,7 +37,7 @@ Button {
         Row {
             id: row
             anchors.centerIn: parent
-            spacing: 6
+            spacing: Theme.dp(6)
             ZIcon {
                 visible: control.iconName.length > 0
                 anchors.verticalCenter: parent.verticalCenter

@@ -64,21 +64,21 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: 56
+            height: Theme.dp(56)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 20
-                anchors.rightMargin: 20
-                spacing: 12
+                anchors.leftMargin: Theme.dp(20)
+                anchors.rightMargin: Theme.dp(20)
+                spacing: Theme.dp(12)
 
                 Rectangle {
-                    width: 36
-                    height: 36
-                    radius: 18
+                    width: Theme.dp(36)
+                    height: Theme.dp(36)
+                    radius: width / 2
                     color: ThemeManager.accentTonalColor
 
                     ZIcon {
@@ -117,15 +117,15 @@ Rectangle {
                 Item { Layout.preferredWidth: 1 }
 
                 Rectangle {
-                    height: 34
-                    width: openCloudChatBtn.implicitWidth + 24
-                    radius: 17
+                    height: Theme.dp(34)
+                    width: openCloudChatBtn.implicitWidth + Theme.dp(24)
+                    radius: height / 2
                     color: Theme.zaloBlue
 
                     RowLayout {
                         id: openCloudChatBtn
                         anchors.centerIn: parent
-                        spacing: 6
+                        spacing: Theme.dp(6)
 
                         ZIcon {
                             name: "file_transfer"
@@ -153,15 +153,15 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: 44
+            height: Theme.dp(44)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 20
-                spacing: 10
+                anchors.leftMargin: Theme.dp(20)
+                spacing: Theme.dp(10)
 
                 Repeater {
                     model: root.tabs
@@ -171,9 +171,9 @@ Rectangle {
                         required property string modelData
                         required property int index
 
-                        height: 28
-                        width: tabChipText.implicitWidth + 18
-                        radius: 14
+                        height: Theme.dp(28)
+                        width: tabChipText.implicitWidth + Theme.dp(18)
+                        radius: height / 2
                         color: root.activeTab === index
                                ? ThemeManager.accentTonalColor
                                : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
@@ -220,9 +220,9 @@ Rectangle {
                 spacing: 14
 
                 Rectangle {
-                    width: 38
-                    height: 38
-                    radius: 19
+                    width: Theme.dp(38)
+                    height: Theme.dp(38)
+                    radius: width / 2
                     color: ThemeManager.accentTonalColor
 
                     ZIcon {
@@ -305,8 +305,8 @@ Rectangle {
                     required property int index
 
                     width: cloudList.width
-                    height: 62
-                    radius: 10
+                    height: Theme.dp(62)
+                    radius: Theme.dp(10)
                     color: itemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                     border.color: ThemeManager.borderColor
                     border.width: 1
@@ -314,13 +314,13 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 12
+                        anchors.margins: Theme.dp(10)
+                        spacing: Theme.dp(12)
 
                         Rectangle {
-                            width: 42
-                            height: 42
-                            radius: 8
+                            width: Theme.dp(42)
+                            height: Theme.dp(42)
+                            radius: Theme.dp(8)
                             color: ThemeManager.hoverColor
                             clip: true
 
@@ -348,9 +348,9 @@ Rectangle {
 
                             Rectangle {
                                 anchors.centerIn: parent
-                                width: 22
-                                height: 22
-                                radius: 11
+                                width: Theme.dp(22)
+                                height: Theme.dp(22)
+                                radius: width / 2
                                 color: "#99000000"
                                 visible: itemCard.modelData.itemType === "media" && !!itemCard.modelData.isVideo
 
@@ -397,9 +397,9 @@ Rectangle {
                         }
 
                         Rectangle {
-                            width: 32
-                            height: 32
-                            radius: 16
+                            width: Theme.dp(32)
+                            height: Theme.dp(32)
+                            radius: width / 2
                             color: actionMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                             ZIcon {
@@ -453,9 +453,9 @@ Rectangle {
 
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
-                        width: 56
-                        height: 56
-                        radius: 28
+                        width: Theme.dp(56)
+                        height: Theme.dp(56)
+                        radius: width / 2
                         color: ThemeManager.hoverColor
 
                         ZIcon {

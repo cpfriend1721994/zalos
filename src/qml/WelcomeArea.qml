@@ -223,9 +223,9 @@ Rectangle {
                         Rectangle {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 44
-                            height: 44
-                            radius: 22
+                            width: Theme.dp(44)
+                            height: Theme.dp(44)
+                            radius: width / 2
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 2
@@ -415,9 +415,9 @@ Rectangle {
                                     delegate: Rectangle {
                                         id: keyCap
                                         required property string modelData
-                                        width: Math.max(44, keyCapText.implicitWidth + 22)
-                                        height: 44
-                                        radius: 8
+                                        width: Math.max(Theme.dp(44), keyCapText.implicitWidth + Theme.dp(22))
+                                        height: Theme.dp(44)
+                                        radius: Theme.dp(8)
                                         color: ThemeManager.surfaceColor
                                         border.color: Theme.zaloBlue
                                         border.width: 1.5
@@ -473,8 +473,8 @@ Rectangle {
                     switch (root.currentSlide) {
                         case 0: return I18n.t("Gọi thoại, gọi video 1-1 và chia sẻ màn hình ngay trên máy tính; cuộc gọi nhóm đang trong giai đoạn thử nghiệm",
                                               "Voice calls, 1-on-1 video calls and screen sharing right from your desktop; group calls are in beta");
-                        case 1: return I18n.t("Tin nhắn mới, trạng thái đã đọc, ghim và thẻ phân loại luôn khớp với điện thoại. Tin nhắn cũ có thể chuyển sang máy tính trong Cài đặt › Đồng bộ tin nhắn",
-                                              "New messages, read status, pins and labels stay in step with your phone. Older history can be moved over in Settings › Sync messages");
+                        case 1: return I18n.t("Tin nhắn mới, trạng thái đã đọc, ghim và thẻ phân loại luôn khớp với điện thoại. Tin nhắn cũ có thể chuyển sang máy tính trong Cài đặt › Đồng bộ & sao lưu",
+                                              "New messages, read status, pins and labels stay in step with your phone. Older history can be moved over in Settings › Sync & backup");
                         case 2: return I18n.t("Chia sẻ tập tin, tài liệu dung lượng lên đến 1 GB — kéo thả vào khung chat để đính kèm nhanh",
                                               "Share files and documents up to 1 GB — drag them into the chat to attach quickly");
                         case 3: return I18n.t("Lưu các tin nhắn thường dùng, rồi gõ / trong ô nhập để gửi lại chỉ trong một chạm",
@@ -555,14 +555,14 @@ Rectangle {
     Item {
         visible: root.showChevrons
         anchors.left: parent.left
-        anchors.leftMargin: 20
+        anchors.leftMargin: Theme.dp(20)
         anchors.verticalCenter: parent.verticalCenter
-        width: 44
-        height: 44
+        width: Theme.dp(44)
+        height: Theme.dp(44)
 
         Rectangle {
             anchors.fill: parent
-            radius: 22
+            radius: width / 2
             color: prevMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
             ZIcon {
@@ -587,14 +587,14 @@ Rectangle {
     Item {
         visible: root.showChevrons
         anchors.right: parent.right
-        anchors.rightMargin: 20
+        anchors.rightMargin: Theme.dp(20)
         anchors.verticalCenter: parent.verticalCenter
-        width: 44
-        height: 44
+        width: Theme.dp(44)
+        height: Theme.dp(44)
 
         Rectangle {
             anchors.fill: parent
-            radius: 22
+            radius: width / 2
             color: nextMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
 
             ZIcon {

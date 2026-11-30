@@ -24,6 +24,9 @@ Item {
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && img.source.toString().length > 0) || root.animReady
     readonly property real screenDpr: Screen.devicePixelRatio || 1
+    function decodeEdge(px: real): int {
+        return Math.min(2048, Math.max(128, Math.ceil(px * root.screenDpr / 128) * 128));
+    }
     readonly property size layerTextureSize: Qt.size(Math.min(4096, Math.max(1, Math.ceil(root.width * (root.screenDpr > 1 ? root.screenDpr : 1)))),
                                                      Math.min(4096, Math.max(1, Math.ceil(root.height * (root.screenDpr > 1 ? root.screenDpr : 1)))))
     property bool maskArmed: false
@@ -76,8 +79,8 @@ Item {
             smooth: true
             mipmap: true
             fillMode: Image.PreserveAspectCrop
-            sourceSize.width: 1024
-            sourceSize.height: 2048
+            sourceSize.width: root.decodeEdge(root.width)
+            sourceSize.height: root.decodeEdge(root.height)
             visible: !root.animReady
             onStatusChanged: {
                 if (status === Image.Ready && root.masked) {

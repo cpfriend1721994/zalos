@@ -1,7 +1,9 @@
 #include "zalo_client_internal.h"
 #include "platform/background_portal.h"
+#include "platform/theme_manager.h"
 
 #include <QCollator>
+#include <algorithm>
 
 namespace Zalos::Core::Network {
 
@@ -1475,6 +1477,7 @@ int ZaloClient::normalizeInterfaceScale(int pct) {
     case 80:
     case 90:
     case 100:
+    case 110:
     case 125:
     case 150:
         return pct;
@@ -1489,6 +1492,40 @@ void ZaloClient::setInterfaceScale(int pct) {
     m_interfaceScale = normalized;
     QSettings settings;
     settings.setValue("appearance/interfaceScale", m_interfaceScale);
+    if (Platform::ThemeManager::s_instance) {
+        Platform::ThemeManager::s_instance->setInterfaceScalePercent(m_interfaceScale);
+        if (m_messageModel) m_messageModel->setUiScale(Platform::ThemeManager::s_instance->uiScale());
+    } else if (m_messageModel && m_interfaceScale > 0) {
+        m_messageModel->setUiScale(m_interfaceScale / 100.0);
+    }
+    emit settingsChanged();
+}
+
+int ZaloClient::stepInterfaceScale(int delta) {
+    static constexpr int kSteps[] = {80, 90, 100, 110, 125, 150};
+    static constexpr int kCount = sizeof(kSteps) / sizeof(kSteps[0]);
+    int index = 2;
+    for (int i = 0; i < kCount; ++i) {
+        if (kSteps[i] == m_interfaceScale) {
+            index = i;
+            break;
+        }
+    }
+    const int dir = delta > 0 ? 1 : (delta < 0 ? -1 : 0);
+    const int nextIndex = std::clamp(index + dir, 0, kCount - 1);
+    setInterfaceScale(kSteps[nextIndex]);
+    return m_interfaceScale;
+}
+
+int ZaloClient::resetInterfaceScale() {
+    setInterfaceScale(100);
+    return m_interfaceScale;
+}
+
+void ZaloClient::setCustomWindowFrame(bool on) {
+    if (m_customWindowFrame == on) return;
+    m_customWindowFrame = on;
+    Platform::WindowFrame::setCustomFrameEnabled(on);
     emit settingsChanged();
 }
 
@@ -1648,6 +1685,7 @@ void ZaloClient::checkForUpdates() {
     m_updateAssetUrl.clear();
     m_updateShaSumsUrl.clear();
     m_updateSavedPath.clear();
+    m_updateNotes.clear();
     m_updateState = UpdateCheckState::Checking;
     emit updateCheckChanged();
 
@@ -1683,6 +1721,7 @@ void ZaloClient::checkForUpdates() {
         }
 
         guard->m_latestVersion = tag;
+        guard->m_updateNotes = releaseNotesText(obj.value(QStringLiteral("body")).toString());
         guard->m_updateUrl = htmlUrl.isEmpty()
                       ? QStringLiteral("https://github.com/cpfriend1721994/zalos/releases")
                       : htmlUrl;
@@ -1759,11 +1798,89 @@ void ZaloClient::handleUpdateFound() {
         installAvailableUpdate();
         return;
     }
+}
+
+bool ZaloClient::updateManagedByStore() {
+    return qEnvironmentVariableIsSet("SNAP") || qEnvironmentVariableIsSet("FLATPAK_ID");
+}
+
+bool ZaloClient::updateFailed() const {
+    return m_updateState == UpdateCheckState::DownloadFailed || m_updateState == UpdateCheckState::VerifyFailed
+           || m_updateState == UpdateCheckState::InstallFailed || m_updateState == UpdateCheckState::SavedToDownloads;
+}
+
+bool ZaloClient::updateBannerDue(bool available, bool busy, bool storeManaged, const QString& latest,
+                                 const QString& dismissedVersion, qint64 dismissedAtSec, qint64 nowSec) {
+    if (storeManaged) return false;
+    if (busy) return true;
+    if (!available || latest.isEmpty()) return false;
+    return dismissedVersion != latest || nowSec - dismissedAtSec >= 3 * 24 * 3600;
+}
+
+bool ZaloClient::updateBannerVisible() const {
+    const QSettings settings;
+    return updateBannerDue(m_updateAvailable, m_updatingApp || m_updateInstalledRestartRequired, updateManagedByStore(),
+                           m_latestVersion, settings.value(QStringLiteral("settings/updateDismissedVersion")).toString(),
+                           settings.value(QStringLiteral("settings/updateDismissedAt"), 0).toLongLong(),
+                           QDateTime::currentSecsSinceEpoch());
+}
+
+void ZaloClient::dismissUpdateBanner() {
+    if (m_latestVersion.isEmpty()) return;
     QSettings settings;
-    if (settings.value(QStringLiteral("settings/updateNotifiedVersion")).toString() == m_latestVersion) return;
-    settings.setValue(QStringLiteral("settings/updateNotifiedVersion"), m_latestVersion);
-    emit notice(L("Đã có Zalos %1. Mở Cài đặt › Về ứng dụng để cập nhật.", "Zalos %1 is available. Open Settings › About to update.")
-                    .arg(m_latestVersion));
+    settings.setValue(QStringLiteral("settings/updateDismissedVersion"), m_latestVersion);
+    settings.setValue(QStringLiteral("settings/updateDismissedAt"), QDateTime::currentSecsSinceEpoch());
+    emit updateCheckChanged();
+}
+
+QString ZaloClient::whatsNewFor(const QString& lastRunVersion, const QString& currentVersion) {
+    if (lastRunVersion.trimmed().isEmpty() || currentVersion.trimmed().isEmpty()) return QString();
+    return compareVersions(currentVersion, lastRunVersion) > 0 ? currentVersion : QString();
+}
+
+QString ZaloClient::whatsNewUrl() const {
+    if (m_whatsNewVersion.isEmpty()) return QString();
+    QString tag = m_whatsNewVersion;
+    if (!tag.startsWith(QLatin1Char('v'))) tag.prepend(QLatin1Char('v'));
+    return QStringLiteral("https://github.com/cpfriend1721994/zalos/releases/tag/") + tag;
+}
+
+void ZaloClient::dismissWhatsNew() {
+    if (m_whatsNewVersion.isEmpty()) return;
+    m_whatsNewVersion.clear();
+    emit updateCheckChanged();
+}
+
+QString ZaloClient::releaseNotesText(const QString& markdown) {
+    static const QRegularExpression link(QStringLiteral("\\[([^\\]]*)\\]\\([^)]*\\)"));
+    static const QRegularExpression emphasis(QStringLiteral("(\\*\\*|__|`)"));
+    static const QRegularExpression heading(QStringLiteral("^#{1,6}\\s*"));
+    static const QRegularExpression bullet(QStringLiteral("^\\s*[-*+]\\s+"));
+    static const QRegularExpression tag(QStringLiteral("<[^>]*>"));
+    QStringList lines;
+    bool lastBlank = true;
+    for (QString line : markdown.split(QLatin1Char('\n'))) {
+        line.remove(QLatin1Char('\r'));
+        line.replace(link, QStringLiteral("\\1"));
+        line.remove(tag);
+        line.remove(emphasis);
+        line.remove(heading);
+        if (line.contains(bullet)) line.replace(bullet, QStringLiteral("• "));
+        line = line.trimmed();
+        if (line == QLatin1String("---") || line == QLatin1String("***")) line.clear();
+        if (line.isEmpty()) {
+            if (!lastBlank) lines.append(QString());
+            lastBlank = true;
+            continue;
+        }
+        lines.append(line);
+        lastBlank = false;
+    }
+    while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
+    QString text = lines.join(QLatin1Char('\n'));
+    constexpr int kMaxChars = 4000;
+    if (text.size() > kMaxChars) text = text.left(kMaxChars).trimmed() + QStringLiteral("…");
+    return text;
 }
 
 void ZaloClient::installAvailableUpdate() {
@@ -2042,6 +2159,8 @@ bool ZaloClient::trayAvailable() const {
 }
 
 QString ZaloClient::autostartFilePath() {
+    const QString snapData = qEnvironmentVariable("SNAP_USER_DATA");
+    if (qEnvironmentVariableIsSet("SNAP") && !snapData.isEmpty()) return snapData + "/.config/autostart/zalos.desktop";
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/zalos.desktop";
 }
 
@@ -2073,7 +2192,9 @@ void ZaloClient::setStartWithSystem(bool val) {
     if (!val) {
         QFile::remove(path);
     } else {
-        const QString exe = qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
+        const QString exe = qEnvironmentVariableIsSet("SNAP")
+                                ? qEnvironmentVariable("SNAP_NAME", QStringLiteral("zalos"))
+                                : qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {

@@ -10,9 +10,9 @@ Rectangle {
     signal triggered()
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 34
-    implicitWidth: 200
-    radius: 6
+    Layout.preferredHeight: Theme.dp(34)
+    implicitWidth: Theme.dp(200)
+    radius: Theme.radiusSmall
     color: rowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
     Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -22,9 +22,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        spacing: 10
+        anchors.leftMargin: Theme.dp(10)
+        anchors.rightMargin: Theme.dp(10)
+        spacing: Theme.dp(10)
 
         ZIcon {
             visible: row.icon.length > 0

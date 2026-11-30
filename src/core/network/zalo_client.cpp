@@ -17,7 +17,10 @@ ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
-        if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
+        if (static_cast<QObject*>(s_instance) == gone) {
+            s_instance = nullptr;
+            Platform::AvatarImageProvider::setLocalMediaResolver({});
+        }
     });
     QPointer<ZaloClient> pickerOwner(this);
     Platform::FilePicker::setUnavailableHandler([pickerOwner]() {
@@ -243,6 +246,49 @@ ZaloClient::ZaloClient(QObject* parent)
     m_pendingDeleteTimer->setInterval(5000);
     connect(m_pendingDeleteTimer, &QTimer::timeout, this, &ZaloClient::commitPendingDelete);
     m_storage = new Platform::StorageManager(this);
+    m_mediaArchive = new Offline::MediaArchive(this);
+    m_dataTransfer = new Offline::DataTransfer(m_offlineStore, m_mediaArchive, this);
+    m_dataTransfer->setAppVersion(appVersion());
+    m_dataTransfer->setImportRefreshHook([this]() {
+        if (!m_offlineStore || !m_offlineStore->isDatabaseOpen()) return;
+        for (const auto& p : m_offlineStore->loadProfiles()) {
+            if (p.isGroup) {
+                if (!m_groups.contains(p.id)) m_groups[p.id] = {p.name, p.avatar, p.memberCount};
+                m_groupIds.insert(p.id);
+            } else {
+                if (!m_users.contains(p.id)) m_users[p.id] = {p.name, p.avatar, 0};
+                if (p.isFriend) {
+                    m_friendIds.insert(p.id);
+                    m_friendsKnown = true;
+                }
+                if (p.isOfficial && !p.isFriend) m_officialIds.insert(p.id);
+            }
+        }
+        m_conversationModel->beginBatch();
+        for (const auto& c : m_offlineStore->loadConversations()) {
+            if (c.isGroup) m_groupIds.insert(c.id);
+            m_conversationModel->upsertConversation(c);
+        }
+        m_conversationModel->endBatch();
+        rebuildContacts();
+        if (!m_currentConvId.isEmpty()) {
+            m_cacheMerged.remove(m_currentConvId);
+            mergeCachedThread(m_currentConvId);
+        }
+    });
+    {
+        QPointer<Offline::MediaArchive> archive(m_mediaArchive);
+        Platform::AvatarImageProvider::setLocalMediaResolver([archive](const QString& url) {
+            return archive ? archive->localPathForUrl(url) : QString();
+        });
+    }
+    connect(m_mediaArchive, &Offline::MediaArchive::mediaArchived, m_storage, &Platform::StorageManager::usageChanged);
+    connect(m_dataTransfer, &Offline::DataTransfer::exportFinished, this, [this](bool, const QString&, const QString& msg) {
+        if (!msg.isEmpty()) emit notice(msg);
+    });
+    connect(m_dataTransfer, &Offline::DataTransfer::importFinished, this, [this](bool, int, int, const QString& msg) {
+        if (!msg.isEmpty()) emit notice(msg);
+    });
     {
         GroupAdmin::Hooks hooks;
         hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
@@ -639,7 +685,10 @@ void ZaloClient::loadSession() {
     m_startupHardwareAcceleration = m_hardwareAcceleration;
     m_hardwareAccelerationFailed = !m_hardwareAcceleration && !Platform::RenderGuard::lastFailure().isEmpty();
     m_interfaceScale = normalizeInterfaceScale(settings.value("appearance/interfaceScale", 100).toInt());
-    m_startupInterfaceScale = m_interfaceScale;
+    m_customWindowFrame = Platform::WindowFrame::customFrameEnabled();
+    m_startupCustomWindowFrame = m_customWindowFrame;
+    m_whatsNewVersion = whatsNewFor(settings.value("settings/lastRunVersion").toString(), appVersion());
+    settings.setValue("settings/lastRunVersion", appVersion());
     const QString savedReaction = settings.value("settings/defaultReaction", "like").toString();
     m_defaultReaction = QStringLiteral("like");
     for (const auto& r : kReactions) {
@@ -787,6 +836,8 @@ void ZaloClient::onSessionLoggedIn() {
         m_labelManager->reset();
         resetReadPoints();
     }
+    if (m_mediaArchive) m_mediaArchive->bindAccount(m_myUid);
+    if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     m_cachedUid = m_myUid;
     m_isLoggedIn = true;
     m_isLoggingIn = false;
@@ -873,7 +924,7 @@ void ZaloClient::onPrepareForSleep(bool sleeping) {
 
 void ZaloClient::forgetPasscodeAndLogout() {
     m_appLock->forgetPasscode();
-    logout();
+    logout(true);
 }
 
 void ZaloClient::scheduleReconnectProbe() {
@@ -911,7 +962,10 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
     refreshQrCode();
 }
 
-void ZaloClient::logout() {
+void ZaloClient::logout(bool clearMedia) {
+    if (m_dataTransfer) m_dataTransfer->cancel();
+    if (clearMedia && m_mediaArchive) m_mediaArchive->clearArchive();
+    if (m_mediaArchive) m_mediaArchive->unbindAccount();
     ++m_accountLoadGen;
     ++m_logoutGen;
     m_pendingDeleteTimer->stop();
@@ -973,6 +1027,7 @@ void ZaloClient::logout() {
     m_loadingHistory = false;
     setSyncing(false);
     m_friendsKnown = false;
+    m_friendsIngested = false;
     m_userLookupInFlight = false;
     m_qrLoginStep = 0;
     m_userName.clear();
@@ -1035,6 +1090,8 @@ void ZaloClient::logout() {
     m_friendRecommendations.clear();
     m_profileRelatedGroups.clear();
     m_linkedDevices.clear();
+    m_linkedDevicesFetchedMs = 0;
+    m_linkedDevicesLoading = false;
     m_sentFriendRequests.clear();
     m_myAvatarHistory.clear();
     m_mutedIds.clear();
@@ -1203,6 +1260,7 @@ void ZaloClient::loadAccountData() {
                 friendProfiles.insert(uid, u);
             }
             const QSet<QString> removed = m_friendIds - fresh;
+            const QSet<QString> added = fresh - m_friendIds;
             m_friendIds = fresh;
             if (m_offlineStore) m_offlineStore->beginBatch();
             m_conversationModel->beginBatch();
@@ -1210,13 +1268,25 @@ void ZaloClient::loadAccountData() {
             options.conversations = ProfileIngestOptions::Conversations::Always;
             options.stripDeviceSuffix = false;
             options.requireName = false;
-            const QSet<QString> resolved = ingestProfiles(friendProfiles, options);
+            options.skipUnchanged = m_friendsIngested;
+            QSet<QString> changedIds;
+            const QSet<QString> resolved = ingestProfiles(friendProfiles, options, &changedIds);
             for (const QString& id : removed) persistProfile(id, false);
-            refreshGroupSenderPrefixes(resolved);
+            if (options.skipUnchanged) {
+                for (const QString& id : added) {
+                    if (!changedIds.contains(id)) persistProfile(id, false);
+                }
+            }
+            refreshGroupSenderPrefixes(options.skipUnchanged ? changedIds : resolved);
             m_conversationModel->endBatch();
             if (m_offlineStore) m_offlineStore->endBatch();
-            m_groupMembersCache.clear();
-            rebuildContacts();
+            const bool contactsDirty = !options.skipUnchanged || !changedIds.isEmpty() || !removed.isEmpty()
+                || !added.isEmpty();
+            m_friendsIngested = true;
+            if (contactsDirty) {
+                m_groupMembersCache.clear();
+                rebuildContacts();
+            }
             const QString cloudId = myCloudId();
             if (!cloudId.isEmpty() && m_users.value(cloudId).avatar.isEmpty() && !m_unresolvedMembers.contains(cloudId)) {
                 m_pendingUserLookups.insert(cloudId);
@@ -1364,7 +1434,8 @@ void ZaloClient::updateGroupComposite(const QString& groupId) {
     if (missing && !m_compositeLookupTimer->isActive()) m_compositeLookupTimer->start();
 }
 
-QSet<QString> ZaloClient::ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options) {
+QSet<QString> ZaloClient::ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options,
+                                         QSet<QString>* changed) {
     QSet<QString> ingested;
     for (auto it = profiles.begin(); it != profiles.end(); ++it) {
         QString uid = it.key();
@@ -1375,10 +1446,16 @@ QSet<QString> ZaloClient::ingestProfiles(const QJsonObject& profiles, const Prof
         const QString name = myDocuments ? L("My Documents", "My Documents") : pickName(p);
         if (options.requireName && name.isEmpty()) continue;
         const QString avatar = p.value("avatar").toString();
+        const auto previous = m_users.constFind(uid);
+        const bool sameProfile = previous != m_users.cend() && previous->name == name && previous->avatar == avatar;
+        const bool wasOfficial = m_officialIds.contains(uid);
         ingested.insert(uid);
         m_users[uid] = {name, avatar, 0};
         if (myDocuments && avatar.isEmpty()) m_unresolvedMembers.insert(uid);
         noteAccountFlags(uid, p);
+        const bool unchanged = sameProfile && wasOfficial == m_officialIds.contains(uid);
+        if (!unchanged && changed) changed->insert(uid);
+        if (options.skipUnchanged && unchanged) continue;
         const bool applyConversation = options.conversations == ProfileIngestOptions::Conversations::Always
             || (options.conversations == ProfileIngestOptions::Conversations::IfPresent && m_conversationModel->contains(uid));
         if (applyConversation) applyProfileToConversation(uid);
@@ -1720,7 +1797,7 @@ QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
         if (p.name.isEmpty()) continue;
         const auto roster = m_groupRosters.constFind(id);
         const bool isMember = roster != m_groupRosters.cend() && roster->members.contains(userId);
-        rows.append(Row{collator.sortKey(p.name), QVariantMap{{"id", id}, {"name", p.name}, {"avatar", p.avatar}, {"isMember", isMember}}});
+        rows.append(Row{collator.sortKey(p.name), QVariantMap{{"id", id}, {"name", p.name}, {"avatar", p.avatar}, {"memberCount", p.memberCount}, {"isMember", isMember}}});
     }
     std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.key < b.key; });
     QVariantList out;
@@ -2063,7 +2140,8 @@ void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     m_playingVoiceId = msgId;
     m_voiceStartedId = msgId;
     emit voicePlaybackChanged();
-    m_voicePlayer->setSource(QUrl(url));
+    const QString archivedVoice = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
+    m_voicePlayer->setSource(archivedVoice.isEmpty() ? QUrl(url) : QUrl::fromLocalFile(archivedVoice));
     m_voicePlayer->setPlaybackRate(m_voicePlaybackRate);
     m_voicePlayer->play();
 }

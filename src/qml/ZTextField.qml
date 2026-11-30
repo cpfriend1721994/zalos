@@ -4,9 +4,9 @@ import Zalos
 
 TextField {
     id: control
-    implicitHeight: 36
-    leftPadding: 10
-    rightPadding: 10
+    implicitHeight: Theme.dp(36)
+    leftPadding: Theme.dp(10)
+    rightPadding: Theme.dp(10)
     color: ThemeManager.textColor
     placeholderTextColor: ThemeManager.placeholderColor
     selectionColor: Theme.zaloBlue
@@ -14,7 +14,7 @@ TextField {
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     background: Rectangle {
-        radius: 6
+        radius: Theme.radiusSmall
         color: ThemeManager.inputFillColor
         border.color: control.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
         border.width: 1

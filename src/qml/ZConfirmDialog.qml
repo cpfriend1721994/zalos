@@ -29,19 +29,21 @@ Popup {
     anchors.centerIn: parent
     modal: true
     focus: true
-    width: parent ? Math.max(240, Math.min(parent.width - 24, root.maxWidth)) : root.maxWidth
-    padding: 20
+    width: (parent && parent.width > Theme.dp(24))
+           ? Math.min(parent.width - Theme.dp(24), Math.max(Theme.dp(240), Theme.dp(root.maxWidth)))
+           : Theme.dp(root.maxWidth)
+    padding: Theme.spacingLarge
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     background: Rectangle {
-        radius: 12
+        radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
     }
 
     contentItem: ColumnLayout {
-        spacing: 14
+        spacing: Theme.spacingMedium
 
         Text {
             Layout.fillWidth: true
@@ -57,13 +59,13 @@ Popup {
         ColumnLayout {
             id: body
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.dp(10)
         }
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
-            spacing: 10
+            Layout.topMargin: Theme.spacingTiny
+            spacing: Theme.dp(10)
             Item { Layout.fillWidth: true }
             ZButton {
                 variant: "secondary"

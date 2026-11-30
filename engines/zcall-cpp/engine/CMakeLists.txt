@@ -36,6 +36,8 @@ add_library(zcall_core STATIC
     src/zrtc_media.cpp
     src/engine_core.h
     src/engine_core.cpp
+    src/group_invites.h
+    src/group_invites.cpp
     src/ipc_link.h
     src/ipc_link.cpp
 )

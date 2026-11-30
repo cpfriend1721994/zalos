@@ -6,23 +6,23 @@ Item {
     property bool checked: false
     signal clicked()
 
-    implicitWidth: 24
-    implicitHeight: 24
+    implicitWidth: Theme.dp(24)
+    implicitHeight: Theme.dp(24)
 
     Rectangle {
         anchors.centerIn: parent
-        width: 18
-        height: 18
-        radius: 9
+        width: Theme.dp(18)
+        height: Theme.dp(18)
+        radius: width / 2
         color: "transparent"
         border.width: 1.5
         border.color: root.checked || (mouse.containsMouse && root.enabled) ? Theme.activeness : Theme.inactiveSubtle
         Rectangle {
             anchors.centerIn: parent
             visible: root.checked
-            width: 10
-            height: 10
-            radius: 5
+            width: Theme.dp(10)
+            height: Theme.dp(10)
+            radius: width / 2
             color: Theme.activeness
         }
     }
