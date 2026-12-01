@@ -9,6 +9,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include "pc_backup.h"
 
 namespace Zalos::Core::Offline {
 
@@ -39,12 +40,17 @@ public:
 
     void setAppVersion(const QString& version) { m_appVersion = version; }
     void setImportRefreshHook(std::function<void()> hook) { m_importRefreshHook = std::move(hook); }
+    using PcKeyResult = std::function<void(PcBackup::KeyPtr)>;
+    using PcKeyProvider = std::function<void(const QString&, PcKeyResult)>;
+    void setPcKeyProvider(PcKeyProvider provider) { m_pcKeyProvider = std::move(provider); }
 
     Q_INVOKABLE void refreshEstimateAsync();
     Q_INVOKABLE qint64 estimatedBytes(bool includeMessages, bool includePhotos, bool includeVideos,
                                       bool includeFiles, bool includeVoice) const;
     Q_INVOKABLE void startExport(const QString& destPath, bool includeMessages, bool includePhotos,
                                    bool includeVideos, bool includeFiles, bool includeVoice);
+    Q_INVOKABLE void startPcBackupExport(const QString& destPath, bool includeMessages, bool includePhotos,
+                                        bool includeVideos, bool includeFiles, bool includeVoice);
     Q_INVOKABLE void startImport(const QString& srcPath);
     Q_INVOKABLE void cancel();
 
@@ -58,6 +64,10 @@ signals:
     void importFinished(bool ok, int messagesAdded, int mediaAdded, const QString& message);
 
 private:
+    void resolvePcKey(const QString& owner, bool exporting, std::function<void(PcBackup::KeyPtr, QString)> done);
+    void importArchive(const QString& path, const QString& accountHash, PcBackup::KeyPtr key);
+    void startPcExport(const QString& path, bool messages, bool photos, bool videos, bool files, bool voice,
+                       PcBackup::KeyPtr key);
     QString currentAccountHash() const;
     void setProgressValue(qreal value);
     void finishState(const QString& status);
@@ -66,6 +76,7 @@ private:
     MediaArchive* m_mediaArchive{nullptr};
     QString m_appVersion{QStringLiteral("1.3.5")};
     std::function<void()> m_importRefreshHook;
+    PcKeyProvider m_pcKeyProvider;
 
     bool m_busy{false};
     bool m_exporting{false};

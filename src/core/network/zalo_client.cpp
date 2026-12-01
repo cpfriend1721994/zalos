@@ -249,6 +249,11 @@ ZaloClient::ZaloClient(QObject* parent)
     m_mediaArchive = new Offline::MediaArchive(this);
     m_dataTransfer = new Offline::DataTransfer(m_offlineStore, m_mediaArchive, this);
     m_dataTransfer->setAppVersion(appVersion());
+    m_dataTransfer->setPcKeyProvider([this](const QString& owner, Offline::DataTransfer::PcKeyResult done) {
+        auto* activeSession = m_isLoggedIn && !m_isOfflineMode ? m_apiClient->session() : nullptr;
+        if (activeSession) activeSession->fetchPcBackupKey(owner, std::move(done));
+        else done({});
+    });
     m_dataTransfer->setImportRefreshHook([this]() {
         if (!m_offlineStore || !m_offlineStore->isDatabaseOpen()) return;
         for (const auto& p : m_offlineStore->loadProfiles()) {

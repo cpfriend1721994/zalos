@@ -947,6 +947,7 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
     const QString impConn = QStringLiteral("media_imp_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
     {
         QSqlDatabase impDb = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), impConn);
+        impDb.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
         impDb.setDatabaseName(importedIndexPath);
         if (impDb.open()) {
             QSqlQuery q(impDb);

@@ -17,6 +17,7 @@
 #include <QSqlError>
 #include <QUrl>
 #include <QUuid>
+#include <QScopeGuard>
 #include <QDebug>
 #include <QtEndian>
 
@@ -1415,9 +1416,11 @@ bool ZaloOfflineStore::beginBatch() {
     return true;
 }
 
-void ZaloOfflineStore::endBatch() {
-    if (!m_db.isOpen() || m_batchDepth <= 0) return;
-    if (--m_batchDepth == 0) m_db.commit();
+bool ZaloOfflineStore::endBatch() {
+    if (!m_db.isOpen() || m_batchDepth <= 0) return false;
+    if (--m_batchDepth > 0 || m_db.commit()) return true;
+    m_db.rollback();
+    return false;
 }
 
 void ZaloOfflineStore::setOfflineActive(bool active) {
@@ -1458,6 +1461,78 @@ ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummary() const {
     QSqlQuery cc(m_db);
     if (cc.exec(QStringLiteral("SELECT COUNT(*) FROM conversations;")) && cc.next()) out.conversationCount = cc.value(0).toInt();
     return out;
+}
+
+ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& snapshotPath) {
+    MergeResult result;
+    const auto name = QStringLiteral("pc_import_") + QUuid::createUuid().toString(QUuid::Id128);
+    const auto removeConnection = qScopeGuard([&] { QSqlDatabase::removeDatabase(name); });
+    auto source = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+    source.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+    source.setDatabaseName(snapshotPath);
+    if (!source.open()) {
+        result.error = source.lastError().text();
+        return result;
+    }
+    QSqlQuery check(source);
+    if (!check.exec(QStringLiteral("PRAGMA trusted_schema=OFF;"))
+        || !check.exec(QStringLiteral("PRAGMA quick_check;")) || !check.next() || check.value(0).toString() != "ok") {
+        result.error = QStringLiteral("Staged PC import failed its integrity check.");
+        return result;
+    }
+    check.finish();
+    while (m_batchDepth > 0) {
+        if (!endBatch()) {
+            result.error = QStringLiteral("Cannot finish the pending local write.");
+            return result;
+        }
+    }
+    resetCachedQueries();
+    if (!m_db.transaction()) {
+        result.error = m_db.lastError().text();
+        return result;
+    }
+    const auto rollback = qScopeGuard([&] { if (!result.ok) m_db.rollback(); });
+    auto merge = [&](const QString& table, const QString& columns, int& added) {
+        QSqlQuery rows(source);
+        rows.setForwardOnly(true);
+        QSqlQuery insert(m_db);
+        const auto names = columns.split(',');
+        const auto placeholders = QStringList(names.size(), QStringLiteral("?")).join(',');
+        if (!rows.exec("SELECT " + columns + " FROM " + table)
+            || !insert.prepare("INSERT OR IGNORE INTO " + table + " (" + columns + ") VALUES (" + placeholders + ')')) {
+            result.error = rows.lastError().isValid() ? rows.lastError().text() : insert.lastError().text();
+            return false;
+        }
+        while (rows.next()) {
+            for (qsizetype column = 0; column < names.size(); ++column) insert.bindValue(int(column), rows.value(int(column)));
+            if (!insert.exec()) {
+                result.error = insert.lastError().text();
+                return false;
+            }
+            if (insert.numRowsAffected() != 1) continue;
+            ++added;
+            if (table == "messages" && m_ftsAvailable && !rows.value(14).toBool()) {
+                Models::MessageItem item;
+                item.id = rows.value(0).toString();
+                item.senderName = rows.value(2).toString();
+                item.text = rows.value(3).toString();
+                item.senderId = rows.value(11).toString();
+                indexMessage(item.id, item, insert.lastInsertId().toLongLong());
+            }
+        }
+        if (!rows.lastError().isValid()) return true;
+        result.error = rows.lastError().text();
+        return false;
+    };
+    if (!merge("conversations", "id,name,last_message,timestamp_str,unread_count,is_online,is_pinned,avatar_url,category,"
+               "sender_prefix,last_ts,is_group,is_muted,member_count", result.conversationsAdded)
+        || !merge("messages", "id,conv_id,sender_name,text,time_str,is_mine,is_e2ee,reaction,message_type,media_url,"
+                  "ts,sender_id,sender_avatar,status,is_recalled,cli_msg_id,quote_msg_id,quote_sender,quote_text,"
+                  "is_group,raw,href,file_size,expire_on,seen_uids", result.messagesAdded)) return result;
+    result.ok = m_db.commit();
+    if (!result.ok) result.error = m_db.lastError().text();
+    return result;
 }
 
 ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString& snapshotPath) {

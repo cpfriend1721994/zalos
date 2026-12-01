@@ -69,6 +69,7 @@ public:
         QString error;
     };
     MergeResult mergeFromSnapshot(const QString& snapshotPath);
+    MergeResult mergePcSnapshot(const QString& snapshotPath);
     QString connectionNameForTesting() const { return m_db.connectionName(); }
 
     static constexpr int kReparseChunkRows = 500;
@@ -176,7 +177,7 @@ public:
     bool setMessageReaction(const QString& msgId, const QString& summary);
     QVector<CachedProfile> loadProfiles();
     bool beginBatch();
-    void endBatch();
+    bool endBatch();
     bool deleteConversation(const QString& convId);
 
     Q_INVOKABLE void setOfflineActive(bool active);

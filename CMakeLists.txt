@@ -136,6 +136,8 @@ set(ZALOS_SOURCES
     src/core/offline/media_archive.cpp
     src/core/offline/data_transfer.h
     src/core/offline/data_transfer.cpp
+    src/core/offline/pc_backup.cpp
+    src/core/offline/pc_backup_store.cpp
     src/core/network/zalo_api_client.h
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_crypto.h
@@ -338,6 +340,10 @@ install(FILES assets/fonts/ZalosEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf asse
 
 if(BUILD_TESTING)
     enable_testing()
+    add_executable(test_pc_backup tests/test_pc_backup.cpp src/core/offline/pc_backup.cpp src/core/network/url_policy.cpp)
+    target_include_directories(test_pc_backup PRIVATE src)
+    target_link_libraries(test_pc_backup PRIVATE Qt6::Core Qt6::Test OpenSSL::Crypto)
+    add_test(NAME test_pc_backup COMMAND test_pc_backup)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     
     add_executable(test_crypto
@@ -451,6 +457,8 @@ if(BUILD_TESTING)
         src/core/offline/offline_store.cpp
         src/core/offline/media_archive.cpp
         src/core/offline/data_transfer.cpp
+        src/core/offline/pc_backup.cpp
+        src/core/offline/pc_backup_store.cpp
         src/core/network/zalo_crypto.cpp
         src/core/network/zalo_session.cpp
         src/core/network/zalo_api_client.cpp
@@ -498,6 +506,10 @@ if(BUILD_TESTING)
         PkgConfig::ZSTD
         ${CMAKE_DL_LIBS}
     )
+
+    add_executable(test_pc_transfer tests/test_pc_transfer.cpp $<TARGET_OBJECTS:zalos_test_core>)
+    target_link_libraries(test_pc_transfer PRIVATE zalos_test_core)
+    add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
 
     add_executable(test_e2e
         tests/test_e2e.cpp

@@ -17,6 +17,7 @@
 #include <QTimer>
 
 #include <functional>
+#include "core/offline/pc_backup.h"
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -50,6 +51,7 @@ public:
     explicit ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObject* parent = nullptr);
 
     void login(const QString& imei, const QString& userAgent, const QString& language);
+    void fetchPcBackupKey(const QString& owner, std::function<void(Offline::PcBackup::KeyPtr)> done);
     void reset();
 
     bool isReady() const { return !m_secretKey.isEmpty(); }
