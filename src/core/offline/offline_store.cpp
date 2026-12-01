@@ -1474,6 +1474,7 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
     resetCachedQueries();
 
     QSqlQuery attach(m_db);
+    attach.exec(QStringLiteral("PRAGMA trusted_schema=OFF;"));
     attach.prepare(QStringLiteral("ATTACH DATABASE :path AS imp;"));
     attach.bindValue(QStringLiteral(":path"), snapshotPath);
     if (!attach.exec()) {
@@ -1485,6 +1486,14 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         QSqlQuery det(m_db);
         det.exec(QStringLiteral("DETACH DATABASE imp;"));
     });
+    {
+        QSqlQuery check(m_db);
+        if (!check.exec(QStringLiteral("PRAGMA imp.quick_check;")) || !check.next()
+            || check.value(0).toString() != QLatin1String("ok")) {
+            res.error = QStringLiteral("imported snapshot failed integrity check");
+            return res;
+        }
+    }
 
     if (!m_db.transaction()) {
         res.error = m_db.lastError().text();

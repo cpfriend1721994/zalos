@@ -1,5 +1,9 @@
 #pragma once
 
+#include <memory>
+
+#include <deque>
+
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -206,7 +210,6 @@ public:
     void updateQuickMessage(qint64 itemId, const QString& keyword, const QString& title, Callback cb);
     void deleteQuickMessage(qint64 itemId, Callback cb);
     void fetchBizAccount(const QString& fid, Callback cb);
-    void registerCatalog(bool enable, Callback cb);
     void fetchCatalogList(int page, int limit, Callback cb);
     void createCatalog(const QString& name, Callback cb);
     void updateCatalog(const QString& catalogId, const QString& name, Callback cb);
@@ -280,6 +283,8 @@ public:
     static QJsonObject globalIdDecryptParams(const QStringList& globalIds);
     static QHash<QString, QString> globalIdMapOf(const QJsonValue& data);
     static bool syncV2AckOf(const QJsonObject& frame, QString* reqId, int* err);
+    static QJsonValue extractQueueCursor(const QJsonObject& data, int cmd, int subCmd);
+    static QJsonObject initialPullPayload(const QJsonValue& cursor);
     static QJsonObject nextPullPage(const QJsonObject& data, int cmd, int subCmd);
     static QJsonArray readPointsOf(const QJsonObject& data);
     static bool isFailoverError(int networkError, int httpStatus);
@@ -340,12 +345,27 @@ private:
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);
     void scheduleWsReconnect();
     void onWsBinary(const QByteArray& frame);
+    struct WsInboxEntry {
+        QByteArray frame;
+        bool ready{true};
+        bool preDecoded{false};
+        QJsonObject parsed;
+        QByteArray json;
+        bool jsonOk{false};
+        QString key;
+    };
+    void handleWsFrame(const WsInboxEntry& entry);
+    void drainWsInbox();
+    void resetWsInbox();
+    std::deque<std::shared_ptr<WsInboxEntry>> m_wsInbox;
+    quint64 m_wsInboxGen{0};
 #ifdef ZALOS_TESTING
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
     void handleControlsForTesting(const QJsonArray& controls) { handleControls(controls); }
     void applyHeadersForTesting(QNetworkRequest& req, bool isPost = false) const { applyHeaders(req, isPost); }
     int pendingWsFrameCountForTesting() const { return m_pendingWsFrames.size(); }
+    QJsonValue queueCursorForTesting(int cmd, int subCmd) const { return m_queueCursors.value((cmd << 8) | subCmd); }
     void enqueuePendingWsFrameForTesting(int cmd, int subCmd, QJsonObject data,
                                          const QString& reqIdKey = QStringLiteral("req_id")) {
         enqueuePendingWsFrame(cmd, subCmd, std::move(data), reqIdKey);
@@ -395,6 +415,7 @@ private:
     QList<QPair<int, int>> m_serverQueues;
     QList<PendingWsFrame> m_pendingWsFrames;
     QHash<int, int> m_pullPages;
+    QHash<int, QJsonValue> m_queueCursors;
     QString m_wsAttempt;
     QHash<QString, int> m_preferredHost;
     QHash<QString, std::function<void(const QJsonObject& fileData)>> m_uploadWaiters;

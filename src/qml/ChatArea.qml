@@ -8,8 +8,8 @@ import "MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
-    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
-    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property bool windowShowing: UiWindow.showing
     objectName: "chatArea"
     color: ThemeManager.chatBackgroundColor
@@ -490,7 +490,7 @@ Rectangle {
                 items.push({ uid: "-1", name: "All", avatar: "", hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
             }
             const members = ZaloClient.groupMembers(ZaloClient.currentConversationId);
-            for (let i = 0; i < members.length && items.length < 8; ++i) {
+            for (let i = 0; i < members.length && items.length < 50; ++i) {
                 const m = members[i];
                 if (m.isMe || m.name.length === 0) continue;
                 const memberFolded = (m.foldedName !== undefined && m.foldedName !== null) ? m.foldedName : root.foldText(m.name);
@@ -510,7 +510,8 @@ Rectangle {
             const list = ZaloClient.quickMessages;
             const items = [];
             for (let i = 0; i < list.length && items.length < 8; ++i) {
-                if (q.length === 0 || root.foldText(list[i].keyword).startsWith(q)) items.push(list[i]);
+                if (q.length === 0 || root.foldText(list[i].keyword).startsWith(q))
+                    items.push({ keyword: list[i].keyword, text: list[i].text, preview: String(list[i].text).replace(/\s+/g, " ").trim() });
             }
             root.suggestMode = "quick";
             root.suggestStart = 0;
@@ -1147,6 +1148,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.alignment: Qt.AlignHCenter
                         text: ZaloClient.currentConversationName
                         font.family: Theme.fontFamily
@@ -1523,7 +1525,7 @@ Rectangle {
                 clip: true
                 model: ZaloClient.messageModel
                 reuseItems: true
-                cacheBuffer: 280
+                cacheBuffer: Math.round(Math.max(Theme.dp(600), height))
                 spacing: 0
                 topMargin: pinBar.visible ? 16 + 56 : 16
                 bottomMargin: 5
@@ -1690,6 +1692,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         text: ZaloClient.currentConversationStatus.length > 0 ? ZaloClient.currentConversationStatus : I18n.t("Đang soạn tin...", "Typing...")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
@@ -1773,6 +1776,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -1885,6 +1889,7 @@ Rectangle {
                                 color: Theme.zaloBlue
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 id: draftNameText
                                 Layout.fillWidth: true
                                 text: draftChip.name
@@ -2139,22 +2144,51 @@ Rectangle {
                         spacing: Theme.dp(6)
 
                         ZIconButton {
-                            id: tbSticker
+                            id: tbEmoji
+                            objectName: "composerEmojiButton"
                             width: Theme.dp(28)
                             height: Theme.dp(28)
                             radius: Theme.dp(4)
                             color: "transparent"
                             pressedScale: 0.94
                             iconName: "sticker"
-                            iconColor: root.emojiPickerOpen ? Theme.zaloBlue : (tbSticker.pressed ? Theme.zaloBlueHover : (tbSticker.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))
-                            tooltip: I18n.t("Biểu tượng cảm xúc (Emoji/Stickers)", "Stickers & Emojis")
+                            iconColor: (root.emojiPickerOpen && root.emojiPickerTab === 0) ? Theme.zaloBlue : (tbEmoji.pressed ? Theme.zaloBlueHover : (tbEmoji.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))
+                            tooltip: I18n.t("Biểu tượng cảm xúc", "Emoji")
                             property bool wasOpenOnPress: false
-                            onPressStarted: wasOpenOnPress = root.emojiPickerOpen
-                            onClicked: {
-                                if (!wasOpenOnPress) {
-                                    root.emojiPickerOpen = true;
-                                }
-                            }
+                            onPressStarted: wasOpenOnPress = root.emojiPickerOpen && root.emojiPickerTab === 0
+                            onClicked: if (!wasOpenOnPress) root.openEmojiPicker(0)
+                        }
+
+                        ZIconButton {
+                            id: tbSticker
+                            objectName: "composerStickerButton"
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
+                            color: "transparent"
+                            pressedScale: 0.94
+                            iconName: "sticker_square"
+                            iconColor: (root.emojiPickerOpen && root.emojiPickerTab === 1) ? Theme.zaloBlue : (tbSticker.pressed ? Theme.zaloBlueHover : (tbSticker.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))
+                            tooltip: I18n.t("Gửi sticker", "Send a sticker")
+                            property bool wasOpenOnPress: false
+                            onPressStarted: wasOpenOnPress = root.emojiPickerOpen && root.emojiPickerTab === 1
+                            onClicked: if (!wasOpenOnPress) root.openEmojiPicker(1)
+                        }
+
+                        ZIconButton {
+                            id: tbGif
+                            objectName: "composerGifButton"
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            radius: Theme.dp(4)
+                            color: "transparent"
+                            pressedScale: 0.94
+                            iconName: "gif"
+                            iconColor: (root.emojiPickerOpen && root.emojiPickerTab === 2) ? Theme.zaloBlue : (tbGif.pressed ? Theme.zaloBlueHover : (tbGif.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))
+                            tooltip: I18n.t("Gửi ảnh GIF", "Send a GIF")
+                            property bool wasOpenOnPress: false
+                            onPressStarted: wasOpenOnPress = root.emojiPickerOpen && root.emojiPickerTab === 2
+                            onClicked: if (!wasOpenOnPress) root.openEmojiPicker(2)
                         }
 
                         ZIconButton {
@@ -2223,7 +2257,7 @@ Rectangle {
                             color: "transparent"
                             pressedScale: 0.94
                             visible: ZaloClient.currentConversationId.length > 0 && !root.composerOverflow
-                            iconName: "contacts"
+                            iconName: "contact_card"
                             iconColor: tbCard.pressed ? Theme.zaloBlueHover : (tbCard.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
                             tooltip: I18n.t("Gửi danh thiếp", "Send a contact card")
                             onClicked: ZaloClient.openSendCardPicker()
@@ -2625,14 +2659,18 @@ Rectangle {
                             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                             anchors.fill: parent
                             clip: true
+                            interactive: true
+                            boundsBehavior: Flickable.StopAtBounds
                             model: root.suggestItems
                             currentIndex: root.suggestIndex
+                            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
                             delegate: Rectangle {
                                 id: sugRow
                                 required property var modelData
                                 required property int index
                                 width: suggestList.width
                                 height: Theme.dp(44)
+                                clip: true
                                 radius: Theme.dp(6)
                                 color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                 RowLayout {
@@ -2663,11 +2701,13 @@ Rectangle {
                                         Text {
                                             visible: text.length > 0
                                             Layout.fillWidth: true
-                                            text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "") : ((sugRow.modelData && sugRow.modelData.text) || "")
+                                            text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "") : ((sugRow.modelData && sugRow.modelData.preview) || "")
                                             textFormat: Text.PlainText
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontCaption
                                             color: ThemeManager.secondaryTextColor
+                                            wrapMode: Text.NoWrap
+                                            maximumLineCount: 1
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -2818,6 +2858,20 @@ Rectangle {
     }
 
     property bool emojiPickerOpen: false
+    property int emojiPickerTab: 0
+    function openEmojiPicker(tab: int): void {
+        root.emojiPickerTab = tab;
+        if (root.emojiPickerOpen && emojiPickerLoader.item) {
+            emojiPickerLoader.item.tab = tab;
+            root.preparePickerTab(tab);
+            return;
+        }
+        root.emojiPickerOpen = true;
+    }
+    function preparePickerTab(tab: int): void {
+        if (tab === 1) ZaloClient.stickers.load();
+        else if (tab === 2 && ZaloClient.gifResults.length === 0) ZaloClient.loadGifs("");
+    }
     onEmojiPickerOpenChanged: {
         if (emojiPickerOpen) emojiPopup.open();
         else emojiPopup.close();
@@ -2838,6 +2892,10 @@ Rectangle {
             active: root.emojiPickerOpen
             anchors.fill: parent
             source: active ? Qt.resolvedUrl("EmojiPickerPopup.qml") : ""
+            onLoaded: {
+                item.tab = root.emojiPickerTab;
+                root.preparePickerTab(root.emojiPickerTab);
+            }
         }
     }
     Connections {
@@ -2938,6 +2996,7 @@ Rectangle {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: (pinDetailPopup.detail.senderName || "").length > 0
                         text: I18n.t("Người gửi: ", "From: ") + (pinDetailPopup.detail.senderName || "")
@@ -3176,7 +3235,7 @@ Rectangle {
             }
             ZMenuRow {
                 visible: ZaloClient.currentConversationId.length > 0
-                icon: "contacts"
+                icon: "contact_card"
                 label: I18n.t("Gửi danh thiếp", "Send a contact card")
                 onTriggered: {
                     composerMoreMenu.close();
@@ -3400,6 +3459,7 @@ Rectangle {
                                 spacing: Theme.dp(10)
                                 ZAvatar { size: 34; avatarUrl: personRow.modelData.avatar; name: personRow.modelData.name }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: personRow.modelData.name + (personRow.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
                                     elide: Text.ElideRight
@@ -3495,6 +3555,7 @@ Rectangle {
                                     name: seenPersonRow.name
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: seenPersonRow.name
                                     elide: Text.ElideRight
@@ -3604,6 +3665,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 2
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: topicRow.typeTitle()
                     elide: Text.ElideRight

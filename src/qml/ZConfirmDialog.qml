@@ -46,6 +46,7 @@ Popup {
         spacing: Theme.spacingMedium
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: root.title.length > 0
             text: root.title

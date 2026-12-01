@@ -460,6 +460,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 2
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                         elide: Text.ElideRight
@@ -509,6 +510,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
@@ -623,6 +625,7 @@ Item {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: (partCol.modelData.name || "").split(" ").slice(-1)[0]
                             font.pixelSize: Theme.fontCaption
@@ -1444,6 +1447,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: srcCard.isAll
                                           ? I18n.t("%1×%2 · %3 màn hình", "%1×%2 · %3 monitors").arg(srcCard.w).arg(srcCard.h).arg(srcCard.screenCount)

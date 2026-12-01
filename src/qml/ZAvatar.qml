@@ -52,6 +52,7 @@ Item {
         color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? Theme.zaloBlue : root.paletteColor(root.name || ""))
 
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text.length > 0
             text: root.initials(root.name)
@@ -188,6 +189,7 @@ Item {
                     color: "#FFFFFF"
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
                     text: root.initials(memberCell.modelData.name).charAt(0)

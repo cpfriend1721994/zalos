@@ -121,6 +121,7 @@ void ZaloSession::reset() {
     m_uploadWaiters.clear();
     m_earlyFileDone.clear();
     m_pullPages.clear();
+    m_queueCursors.clear();
     m_preferredHost.clear();
     m_secretKey.clear();
     m_uid.clear();
@@ -1839,10 +1840,6 @@ void ZaloSession::fetchBizAccount(const QString& fid, Callback cb) {
     apiPost("profile", "/api/social/friend/get-bizacc", {{"fid", fid}}, std::move(cb));
 }
 
-void ZaloSession::registerCatalog(bool enable, Callback cb) {
-    apiPost("catalog", "/api/prodcatalog/catalog/register", {{"enable", enable ? 1 : 0}}, std::move(cb));
-}
-
 void ZaloSession::fetchCatalogList(int page, int limit, Callback cb) {
     apiPost("catalog", "/api/prodcatalog/catalog/list",
             {{"version_list_catalog", 0}, {"limit", limit}, {"last_product_id", -1}, {"page", page}},
@@ -2385,13 +2382,26 @@ void ZaloSession::connectRealtime() {
     const QJsonArray urls = m_loginInfo.value("zpw_ws").toArray();
     if (urls.isEmpty() || m_ws) return;
 
+    resetWsInbox();
     m_ws = new QWebSocket(QStringLiteral("https://chat.zalo.me"), QWebSocketProtocol::VersionLatest, this);
     connect(m_ws, &QWebSocket::binaryMessageReceived, this, &ZaloSession::onWsBinary);
     connect(m_ws, &QWebSocket::textMessageReceived, this, [this](const QString&) { m_pongWatchdog.stop(); });
     connect(m_ws, &QWebSocket::pong, this, [this](quint64, const QByteArray&) { m_pongWatchdog.stop(); });
+    QWebSocket* socket = m_ws;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    connect(m_ws, &QWebSocket::errorOccurred, this, [socket](QAbstractSocket::SocketError err) {
+        qWarning() << "[ZaloSession] realtime socket error" << int(err) << socket->errorString();
+    });
+#else
+    connect(m_ws, QOverload<QAbstractSocket::SocketError>::of(&QWebSocket::error), this, [socket](QAbstractSocket::SocketError err) {
+        qWarning() << "[ZaloSession] realtime socket error" << int(err) << socket->errorString();
+    });
+#endif
     connect(m_ws, &QWebSocket::disconnected, this, [this]() {
         const bool wasReady = m_realtimeReady;
         const auto closeCode = m_ws ? m_ws->closeCode() : QWebSocketProtocol::CloseCodeNormal;
+        qWarning() << "[ZaloSession] realtime closed code" << int(closeCode) << "ready" << wasReady
+                   << "replaced" << m_replacedByOtherClient << "reason" << (m_ws ? m_ws->closeReason() : QString());
         m_pingTimer.stop();
         m_pongWatchdog.stop();
         m_realtimeReady = false;
@@ -2455,6 +2465,7 @@ void ZaloSession::disconnectRealtime() {
     m_realtimeReady = false;
     m_cipherKey.clear();
     m_pendingWsFrames.clear();
+    resetWsInbox();
     if (m_ws) {
         QWebSocket* ws = m_ws;
         m_ws = nullptr;
@@ -2595,6 +2606,65 @@ bool isHistoryQueue(int cmd, int subCmd) {
     return subCmd == 1 && (cmd == 510 || cmd == 511 || cmd == 610 || cmd == 611);
 }
 constexpr int kMaxPullPages = 20;
+
+bool parseCursorUint64(const QJsonValue& v, quint64* out) {
+    if (v.isDouble()) {
+        const qint64 n = v.toInteger(-1);
+        if (n <= 1) return false;
+        if (out) *out = static_cast<quint64>(n);
+        return true;
+    }
+    if (v.isString()) {
+        const QString s = v.toString().trimmed();
+        if (s.isEmpty() || s == QLatin1String("0") || s == QLatin1String("1")) return false;
+        bool ok = false;
+        const quint64 n = s.toULongLong(&ok);
+        if (!ok || n <= 1) return false;
+        if (out) *out = n;
+        return true;
+    }
+    return false;
+}
+
+bool isValidQueueCursor(const QJsonValue& v) {
+    if (v.isDouble()) return v.toInteger(0) > 1;
+    if (v.isString()) {
+        const QString s = v.toString().trimmed();
+        return !s.isEmpty() && s != QLatin1String("0") && s != QLatin1String("1");
+    }
+    return false;
+}
+}
+
+QJsonValue ZaloSession::extractQueueCursor(const QJsonObject& data, int cmd, int subCmd) {
+    const QJsonValue direct = data.value("lastActionId");
+    if (isValidQueueCursor(direct)) return direct;
+
+    const QJsonValue statusLast = data.value("queueStatus").toObject()
+                                      .value(QStringLiteral("%1_%2").arg(cmd).arg(subCmd)).toObject()
+                                      .value("lastId");
+    if (isValidQueueCursor(statusLast)) return statusLast;
+
+    const QJsonArray controls = data.value("controls").toArray();
+    quint64 bestNum = 0;
+    QString bestText;
+    for (const QJsonValue& item : controls) {
+        const QJsonValue raw = item.toObject().value("actionId");
+        quint64 num = 0;
+        if (!parseCursorUint64(raw, &num)) continue;
+        if (num > bestNum) {
+            bestNum = num;
+            bestText = raw.isString() ? raw.toString().trimmed() : QString::number(num);
+        }
+    }
+    return bestNum > 1 ? QJsonValue(bestText) : QJsonValue();
+}
+
+QJsonObject ZaloSession::initialPullPayload(const QJsonValue& cursor) {
+    if (!cursor.isUndefined() && !cursor.isNull()) {
+        return {{"first", false}, {"lastId", cursor}, {"preIds", QJsonArray()}};
+    }
+    return {{"first", true}, {"lastId", 1}, {"preIds", QJsonArray()}};
 }
 
 QList<QPair<int, int>> ZaloSession::queuesFromAuth(const QJsonObject& auth) {
@@ -2624,7 +2694,8 @@ QJsonObject ZaloSession::nextPullPage(const QJsonObject& data, int cmd, int subC
 void ZaloSession::pullServerQueues() {
     for (const auto& q : std::as_const(m_serverQueues)) {
         if (isHistoryQueue(q.first, q.second)) continue;
-        sendWs(q.first, q.second, {{"first", true}, {"lastId", 1}, {"preIds", QJsonArray()}}, QStringLiteral("reqId"));
+        const int queueKey = (q.first << 8) | q.second;
+        sendWs(q.first, q.second, initialPullPayload(m_queueCursors.value(queueKey)), QStringLiteral("reqId"));
     }
 }
 
@@ -2678,13 +2749,68 @@ void ZaloSession::sendWs(int cmd, int subCmd, QJsonObject data, const QString& r
     if (cmd == 590) emit syncV2RequestSent();
 }
 
+void ZaloSession::resetWsInbox() {
+    m_wsInbox.clear();
+    ++m_wsInboxGen;
+}
+
+void ZaloSession::drainWsInbox() {
+    while (!m_wsInbox.empty() && m_wsInbox.front()->ready) {
+        const std::shared_ptr<WsInboxEntry> entry = m_wsInbox.front();
+        m_wsInbox.pop_front();
+        handleWsFrame(*entry);
+    }
+}
+
 void ZaloSession::onWsBinary(const QByteArray& frame) {
     m_pongWatchdog.stop();
     if (frame.size() < 4) return;
+    constexpr qsizetype kWsOffloadBytes = 32 * 1024;
+    if (frame.size() <= kWsOffloadBytes) {
+        if (m_wsInbox.empty()) {
+            handleWsFrame(WsInboxEntry{frame});
+            return;
+        }
+        auto entry = std::make_shared<WsInboxEntry>();
+        entry->frame = frame;
+        m_wsInbox.push_back(entry);
+        drainWsInbox();
+        return;
+    }
+    auto entry = std::make_shared<WsInboxEntry>();
+    entry->frame = frame;
+    entry->ready = false;
+    entry->key = m_cipherKey;
+    m_wsInbox.push_back(entry);
+    QPointer<ZaloSession> self(this);
+    const quint64 gen = m_wsInboxGen;
+    QThreadPool::globalInstance()->start([self, entry, frame, key = entry->key, gen]() {
+        const QJsonObject parsed = QJsonDocument::fromJson(frame.mid(4)).object();
+        bool ok = false;
+        QByteArray json;
+        if (!key.isEmpty() && parsed.value("data").isString()) {
+            json = ZaloCrypto::decodeEventData(parsed.value("data").toString(), parsed.value("encrypt").toInt(-1), key, &ok);
+        }
+        ZaloSession* target = self.data();
+        if (!target) return;
+        QMetaObject::invokeMethod(target, [self, entry, parsed, json, ok, gen]() {
+            if (!self || gen != self->m_wsInboxGen) return;
+            entry->parsed = parsed;
+            entry->json = json;
+            entry->jsonOk = ok;
+            entry->preDecoded = true;
+            entry->ready = true;
+            self->drainWsInbox();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
+    const QByteArray& frame = entry.frame;
     const int version = static_cast<quint8>(frame.at(0));
     const int cmd = qFromLittleEndian<quint16>(frame.constData() + 1);
     const int subCmd = static_cast<quint8>(frame.at(3));
-    const QJsonObject parsed = QJsonDocument::fromJson(frame.mid(4)).object();
+    const QJsonObject parsed = entry.preDecoded ? entry.parsed : QJsonDocument::fromJson(frame.mid(4)).object();
     if (parsed.isEmpty() || version != 1) return;
 
     if (cmd == 1 && subCmd == 1 && parsed.contains("key")) {
@@ -2777,9 +2903,11 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         return;
     }
 
-    bool ok = false;
-    const QByteArray json = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                        parsed.value("encrypt").toInt(-1), m_cipherKey, &ok);
+    const bool reuse = entry.preDecoded && entry.key == m_cipherKey;
+    bool ok = reuse && entry.jsonOk;
+    const QByteArray json = reuse ? entry.json
+                                  : ZaloCrypto::decodeEventData(parsed.value("data").toString(),
+                                                                parsed.value("encrypt").toInt(-1), m_cipherKey, &ok);
     if (!ok) return;
     const QJsonObject data = QJsonDocument::fromJson(json).object().value("data").toObject();
 
@@ -2793,6 +2921,17 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
 
     const QJsonObject next = nextPullPage(data, cmd, subCmd);
     const int queueKey = (cmd << 8) | subCmd;
+    if (!isHistoryQueue(cmd, subCmd)) {
+        const QJsonValue cursor = extractQueueCursor(data, cmd, subCmd);
+        if (isValidQueueCursor(cursor)) {
+            const QJsonValue existing = m_queueCursors.value(queueKey);
+            quint64 oldNum = 0;
+            quint64 newNum = 0;
+            if (!parseCursorUint64(existing, &oldNum) || !parseCursorUint64(cursor, &newNum) || newNum >= oldNum) {
+                m_queueCursors.insert(queueKey, cursor);
+            }
+        }
+    }
     if (!next.isEmpty()) {
         int& pages = m_pullPages[queueKey];
         if (pages++ < kMaxPullPages) {

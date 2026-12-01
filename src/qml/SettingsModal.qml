@@ -18,12 +18,36 @@ Item {
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
 
+    property string pendingSection: ""
+
     function normalizeTab(key: string): string {
-        return tabKeys.indexOf(key) >= 0 ? key : "general";
+        const tab = key.split(":")[0];
+        return tabKeys.indexOf(tab) >= 0 ? tab : "general";
+    }
+
+    function applyInitialTab(): void {
+        const key = ZaloClient.settingsInitialTab;
+        currentTab = normalizeTab(key);
+        pendingSection = key.indexOf(":") > 0 ? key.split(":")[1] : "";
+        scrollToPendingSection(0);
+    }
+
+    function scrollToPendingSection(attempt: int): void {
+        if (pendingSection.length === 0) return;
+        const page = currentTab === "sync" ? syncTabLoader.item : null;
+        const target = page && pendingSection === "backup" ? page.backupSectionItem : null;
+        if (!target || target.height <= 0) {
+            if (attempt < 8) Qt.callLater(() => root.scrollToPendingSection(attempt + 1));
+            return;
+        }
+        const flick = settingsScroll.contentItem;
+        const y = target.mapToItem(contentContainer, 0, 0).y - contentContainer.contentPadding;
+        flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height));
+        pendingSection = "";
     }
 
     function onShown(): void {
-        currentTab = normalizeTab(ZaloClient.settingsInitialTab);
+        applyInitialTab();
         ZaloClient.loadSystemSoundsAsync();
     }
 
@@ -38,7 +62,7 @@ Item {
         target: ZaloClient
         function onSettingsModalChanged() {
             if (ZaloClient.showSettingsModal)
-                root.currentTab = root.normalizeTab(ZaloClient.settingsInitialTab);
+                root.applyInitialTab();
         }
     }
 
@@ -86,6 +110,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.dp(2)
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: settingRow.title
                     font.family: Theme.fontFamily
@@ -95,6 +120,7 @@ Item {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     visible: settingRow.subtitle.length > 0
                     text: settingRow.subtitle
@@ -139,6 +165,7 @@ Item {
                 spacing: Theme.dp(2)
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: toggleRow.title
                     font.family: Theme.fontFamily
@@ -149,6 +176,7 @@ Item {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     visible: toggleRow.subtitle.length > 0
                     text: toggleRow.subtitle
@@ -378,6 +406,7 @@ Item {
             spacing: 8
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: soundPicker.title
                 font.family: Theme.fontFamily
@@ -388,6 +417,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: soundPicker.subtitle.length > 0
                 text: soundPicker.subtitle
@@ -414,8 +444,8 @@ Item {
                     font.pixelSize: Theme.fontBody
                     background: Rectangle {
                         radius: Theme.radiusSmall
-                        color: ThemeManager.inputFillColor
-                        border.color: soundCombo.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
+                        color: soundCombo.hovered ? ThemeManager.controlFillHoverColor : ThemeManager.controlFillColor
+                        border.color: soundCombo.activeFocus ? Theme.zaloBlue : ThemeManager.controlBorderColor
                         border.width: 1
                     }
                     contentItem: Text {
@@ -845,6 +875,25 @@ Item {
                                     onToggled: (value) => ZaloClient.hardwareAcceleration = value
                                 }
 
+                                SettingRow {
+                                    objectName: "renderBackendRow"
+                                    readonly property bool wantProbe: ZaloClient.hardwareAcceleration
+                                    onWantProbeChanged: if (wantProbe) ZaloClient.probeVulkanSupport()
+                                    Component.onCompleted: if (wantProbe) ZaloClient.probeVulkanSupport()
+                                    visible: ZaloClient.hardwareAcceleration && ZaloClient.vulkanSupport === 1
+                                    title: I18n.t("Cách vẽ giao diện", "Rendering method")
+                                    subtitle: I18n.t("Tự động là lựa chọn ổn định nhất. Vulkan có thể mượt hơn trên một số card đồ họa; nếu Zalos gặp sự cố khi vẽ bằng Vulkan, lần mở sau sẽ tự quay về OpenGL (cần khởi động lại Zalos)",
+                                                     "Automatic is the most stable choice. Vulkan can be smoother on some graphics cards; if Zalos runs into a problem drawing with Vulkan, it switches back to OpenGL next time (requires restarting Zalos)")
+                                    ZComboBox {
+                                        id: renderBackendBox
+                                        objectName: "renderBackendBox"
+                                        readonly property list<string> keys: ["auto", "opengl", "vulkan"]
+                                        model: [I18n.t("Tự động", "Automatic"), "OpenGL", "Vulkan"]
+                                        currentIndex: Math.max(0, keys.indexOf(ZaloClient.renderBackendChoice))
+                                        onActivated: (index) => ZaloClient.renderBackendChoice = renderBackendBox.keys[index]
+                                    }
+                                }
+
                                 Rectangle {
                                     visible: ZaloClient.hardwareAccelerationFailed
                                     Layout.fillWidth: true
@@ -889,8 +938,8 @@ Item {
                                         Text {
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
-                                            text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi tăng tốc phần cứng.",
-                                                         "Restart Zalos to apply the hardware acceleration change.")
+                                            text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa.",
+                                                         "Restart Zalos to apply the graphics change.")
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
                                             color: ThemeManager.textColor
@@ -1513,7 +1562,6 @@ Item {
                                                 objectName: "defaultReactionEmojiText"
                                                 anchors.centerIn: parent
                                                 anchors.verticalCenterOffset: -Math.max(1, Math.round(Theme.fontTitleLarge * 0.1))
-                                                anchors.horizontalCenterOffset: 0.5
                                                 text: reactionOption.reactionEmoji
                                                 textFormat: Text.PlainText
                                                 font.family: Theme.fontFamily
@@ -1971,6 +2019,7 @@ Item {
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
                             source: active ? Qt.resolvedUrl("SettingsSyncTab.qml") : ""
+                            onLoaded: root.scrollToPendingSection(0)
                         }
 
                         ZBoundLoader {
@@ -2099,6 +2148,7 @@ Item {
                                                 color: ThemeManager.secondaryTextColor
                                             }
                                             Text {
+                                                textFormat: Text.PlainText
                                                 text: "Qt " + ZaloClient.qtRuntimeVersion + " (" + ZaloClient.platformName + ")"
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontBody

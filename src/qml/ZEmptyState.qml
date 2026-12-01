@@ -41,6 +41,7 @@ ColumnLayout {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: root.title.length > 0
         horizontalAlignment: Text.AlignHCenter
@@ -53,6 +54,7 @@ ColumnLayout {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: root.subtitle.length > 0
         horizontalAlignment: Text.AlignHCenter

@@ -16,7 +16,7 @@ TextField {
     background: Rectangle {
         radius: Theme.radiusSmall
         color: ThemeManager.inputFillColor
-        border.color: control.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
+        border.color: control.activeFocus ? Theme.zaloBlue : ThemeManager.controlBorderColor
         border.width: 1
     }
 }

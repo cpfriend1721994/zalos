@@ -140,6 +140,7 @@ Rectangle {
                     height: isHeader ? 24 : 40
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: rowDelegate.isHeader
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
                         text: I18n.t(rowDelegate.nameVi, rowDelegate.nameEn)
@@ -314,6 +315,7 @@ Rectangle {
             Layout.fillHeight: true
 
             Text {
+                textFormat: Text.PlainText
                 id: stickerHeader
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 visible: text.length > 0

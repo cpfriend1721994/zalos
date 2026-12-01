@@ -79,6 +79,7 @@ Popup {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: root.title
                 wrapMode: Text.Wrap

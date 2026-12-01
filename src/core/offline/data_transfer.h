@@ -64,7 +64,7 @@ private:
 
     ZaloOfflineStore* m_offlineStore{nullptr};
     MediaArchive* m_mediaArchive{nullptr};
-    QString m_appVersion{QStringLiteral("1.3.4")};
+    QString m_appVersion{QStringLiteral("1.3.5")};
     std::function<void()> m_importRefreshHook;
 
     bool m_busy{false};

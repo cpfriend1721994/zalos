@@ -1,4 +1,5 @@
 #include "app_updater.h"
+#include "fs/file_utils.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -36,6 +37,7 @@ QString debArchTag(const QString& cpuArch) {
 bool probeInstalledDpkg() {
     if (QStandardPaths::findExecutable(QStringLiteral("dpkg-query")).isEmpty()) return false;
     QProcess p;
+    p.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
     p.start(QStringLiteral("dpkg-query"), {QStringLiteral("-W"), QStringLiteral("-f=${Status}"), QStringLiteral("zalos")});
     if (!p.waitForFinished(1500)) return false;
     return p.exitCode() == 0 && QString::fromUtf8(p.readAllStandardOutput()).contains(QLatin1String("install ok installed"));
@@ -44,6 +46,7 @@ bool probeInstalledDpkg() {
 bool probeInstalledRpm() {
     if (QStandardPaths::findExecutable(QStringLiteral("rpm")).isEmpty()) return false;
     QProcess p;
+    p.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
     p.start(QStringLiteral("rpm"), {QStringLiteral("-q"), QStringLiteral("zalos")});
     if (!p.waitForFinished(1500)) return false;
     return p.exitCode() == 0;
@@ -64,7 +67,7 @@ PackageKind detectPackageKind(const QString& appImageEnv,
 
 PackageKind detectRuntimePackageKind() {
     static const PackageKind cached = []() {
-        const QString appImage = qEnvironmentVariable("APPIMAGE");
+        const QString appImage = Fs::FileUtils::trustedAppImagePath();
         const QString exe = QCoreApplication::applicationFilePath();
         if (!appImage.trimmed().isEmpty()) return PackageKind::AppImage;
         if (exe.startsWith(QLatin1String("/nix/store/"))) return PackageKind::Nix;
@@ -164,7 +167,7 @@ bool replaceAppImageFile(const QString& targetPath, const QString& downloadedPat
         return false;
     }
     QFile dst(stagedPath);
-    if (!dst.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    if (!dst.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
         if (errorOut) *errorOut = dst.errorString();
         return false;
     }

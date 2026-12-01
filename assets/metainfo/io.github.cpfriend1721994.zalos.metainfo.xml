@@ -39,6 +39,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.3.5" date="2026-12-01">
+      <description>
+        <p>Keeps the most recent stickers in the local cache when it is full, and aligns the compact chat layout with the chat list at scaled interface sizes.</p>
+      </description>
+    </release>
     <release version="1.3.4" date="2026-11-30">
       <description>
         <p>Adds an in-app update banner, an optional Zalos window frame, live interface scaling (80% to 150%, with 110% added) without restart, OKLab dark system theme contrast improvements, an auto-saved local media archive and checksum-verified .zbak data export/import, watched video cache management, bundled fcitx5 and GNOME Wayland Qt plugins, Snap launch and autostart fixes, group call fixes, and chat list label and badge fixes.</p>

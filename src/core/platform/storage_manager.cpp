@@ -252,9 +252,18 @@ void StorageManager::pruneAsync() {
     });
 }
 
+QString StorageManager::privateTempDir() {
+    QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.local/share/Zalos/Zalos");
+    const QString dir = QDir(base).filePath(QStringLiteral("tmp"));
+    QDir().mkpath(dir);
+    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    return dir;
+}
+
 void StorageManager::cleanTemporaryFiles() {
-    const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    if (tempDir.isEmpty()) return;
+    for (const QString& tempDir : {privateTempDir(), QStandardPaths::writableLocation(QStandardPaths::TempLocation)}) {
+    if (tempDir.isEmpty()) continue;
     QDir dir(tempDir);
     const QStringList filters = {"zalos_paste_*", "zalos_annotated_*", "zalos_print_*", "zalos_shot_*"};
     const QFileInfoList list = dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks);
@@ -271,6 +280,7 @@ void StorageManager::cleanTemporaryFiles() {
         if (now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs) {
             QDir(fi.absoluteFilePath()).removeRecursively();
         }
+    }
     }
 }
 

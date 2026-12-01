@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.3.4 LANGUAGES CXX)
+project(zalos VERSION 1.3.5 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -165,6 +165,8 @@ set(ZALOS_SOURCES
     src/core/platform/icon_image_provider.h
     src/core/platform/icon_image_provider.cpp
     src/core/platform/render_profile.cpp
+    src/core/platform/vulkan_probe.h
+    src/core/platform/vulkan_probe.cpp
     src/core/platform/dependency_report.cpp
     src/core/platform/multimedia_support.cpp
     src/core/platform/app_updater.cpp
@@ -465,6 +467,7 @@ if(BUILD_TESTING)
         src/core/platform/system_tray.cpp
         src/core/platform/sound_engine.cpp
         src/core/platform/render_profile.cpp
+        src/core/platform/vulkan_probe.cpp
         src/core/platform/dependency_report.cpp
         src/core/platform/multimedia_support.cpp
         src/core/platform/app_updater.cpp
@@ -519,6 +522,7 @@ if(BUILD_TESTING)
     )
     set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/zalos_qmltyperegistrations.cpp PROPERTIES GENERATED TRUE)
     add_dependencies(test_system zalos)
+    target_compile_definitions(test_system PRIVATE ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(test_system PRIVATE zalos_test_core)
     add_test(NAME test_system COMMAND test_system)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")

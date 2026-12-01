@@ -256,6 +256,7 @@ Rectangle {
                                     Layout.fillWidth: true
                                     spacing: 3
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                         text: cap.title

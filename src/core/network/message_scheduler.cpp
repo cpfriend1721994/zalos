@@ -44,6 +44,7 @@ void MessageScheduler::updateTimer() {
 void MessageScheduler::setAccount(const QString& uid) {
     m_uid = uid;
     m_entries.clear();
+    bool recovered = false;
     if (!m_uid.isEmpty()) {
         QSettings settings;
         const QJsonArray arr = QJsonDocument::fromJson(settings.value(settingsKey(m_uid)).toString().toUtf8()).array();
@@ -56,8 +57,13 @@ void MessageScheduler::setAccount(const QString& uid) {
             e.text = o.value("text").toString();
             e.sendAt = o.value("sendAt").toVariant().toLongLong();
             e.state = o.value("state").toString("pending");
+            if (e.state == QLatin1String("sending")) {
+                e.state = QStringLiteral("failed");
+                recovered = true;
+            }
             if (!e.id.isEmpty() && !e.convId.isEmpty() && !e.text.isEmpty()) m_entries.append(e);
         }
+        if (recovered) save();
     }
     updateTimer();
     emit changed();
@@ -133,6 +139,7 @@ void MessageScheduler::runDue(qint64 nowMs) {
         updateTimer();
         return;
     }
+    save();
     QPointer<MessageScheduler> self(this);
     for (const auto& item : due) {
         if (!self) return;
@@ -160,7 +167,7 @@ void MessageScheduler::save() const {
     for (const auto& e : m_entries) {
         if (e.state == "sent" || e.state == "cancelled") continue;
         arr.append(QJsonObject{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
-                               {"sendAt", e.sendAt}, {"state", e.state == "sending" ? "pending" : e.state}});
+                               {"sendAt", e.sendAt}, {"state", e.state}});
     }
     QSettings settings;
     settings.setValue(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));

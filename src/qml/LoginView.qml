@@ -561,6 +561,7 @@ Rectangle {
                                             }
 
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 visible: ZaloClient.scannedUserName.length > 0
                                                 horizontalAlignment: Text.AlignHCenter

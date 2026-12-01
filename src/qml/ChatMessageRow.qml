@@ -518,8 +518,21 @@ Item {
                         id: mediaBox
                         readonly property real declW: msgRow.extra.mediaW ? msgRow.extra.mediaW : 0
                         readonly property real declH: msgRow.extra.mediaH ? msgRow.extra.mediaH : 0
-                        readonly property real imgW: mediaImg.implicitImageWidth
-                        readonly property real imgH: mediaImg.implicitImageHeight
+                        property real imgW: 0
+                        property real imgH: 0
+                        readonly property string sizeKey: msgRow.mediaUrl
+                        onSizeKeyChanged: {
+                            imgW = 0;
+                            imgH = 0;
+                            captureSize();
+                        }
+                        function captureSize(): void {
+                            if (imgW > 0 || mediaImg.status !== Image.Ready) return;
+                            if (mediaImg.implicitImageWidth > 0 && mediaImg.implicitImageHeight > 0) {
+                                imgW = mediaImg.implicitImageWidth;
+                                imgH = mediaImg.implicitImageHeight;
+                            }
+                        }
                         readonly property bool useDeclared: declW > 0 && declH > 0
                             && (imgW <= 0 || imgH <= 0 || Math.abs(declW / declH - imgW / imgH) <= 0.03 * (imgW / imgH))
                         readonly property real srcW: useDeclared ? declW : (imgW > 0 ? imgW : 240)
@@ -538,8 +551,10 @@ Item {
                             animatedSource: msgRow.extra.animatedUrl ? msgRow.extra.animatedUrl : ""
                             fillMode: Image.PreserveAspectFit
                             sourceSize.width: 640
-                            sourceSize.height: 1280
+                            sourceSize.height: 480
                             topOnly: !msgRow.bubbleless
+                            onStatusChanged: mediaBox.captureSize()
+                            Component.onCompleted: mediaBox.captureSize()
                         }
                         ColumnLayout {
                             objectName: "mediaExpiredHint"
@@ -560,7 +575,7 @@ Item {
                                                                         : I18n.t("Ảnh đã hết hạn", "Photo expired"))
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
-                                color: ThemeManager.secondaryTextColor
+                                color: ThemeManager.textColor
                             }
                         }
                         Rectangle {
@@ -1165,6 +1180,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 6
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 text: bankCardBox.bankName.length > 0 ? bankCardBox.bankName
                                                                                       : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
@@ -1718,11 +1734,23 @@ Item {
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
                                 Text {
+                                    objectName: "quickReactEmoji"
                                     anchors.centerIn: parent
+                                    visible: !quickLikeIcon.visible
+                                    opacity: quickLikeMouse.containsMouse ? 1.0 : 0.45
                                     text: ZaloClient.defaultReactionEmoji
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     renderType: Text.NativeRendering
+                                }
+                                ZIcon {
+                                    id: quickLikeIcon
+                                    objectName: "quickReactIdleIcon"
+                                    anchors.centerIn: parent
+                                    visible: ZaloClient.defaultReaction === "like" && !quickLikeMouse.containsMouse
+                                    name: "thumbs_up"
+                                    size: 13
+                                    color: ThemeManager.iconColor
                                 }
                                 MouseArea {
                                     id: quickLikeMouse

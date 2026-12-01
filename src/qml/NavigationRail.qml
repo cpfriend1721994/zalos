@@ -121,7 +121,7 @@ Rectangle {
             color: ThemeManager.isDarkMode
                    ? (folder.active ? Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.42)
                       : (folderMouse.containsMouse ? Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.28)
-                                                   : "transparent"))
+                                                   : Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0)))
                    : (folderMouse.containsMouse ? Qt.lighter(folder.dot, 1.12) : folder.dot)
             border.color: folder.active ? "#FFFFFF" : (!ThemeManager.isDarkMode ? Qt.rgba(1, 1, 1, 0.35) : "transparent")
             border.width: folder.active ? 2 : (!ThemeManager.isDarkMode ? 1 : 0)
@@ -410,6 +410,7 @@ Rectangle {
                             spacing: 2
 
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: ZaloClient.currentUserName.length > 0 ? ZaloClient.currentUserName
                                                                             : I18n.t("Tài khoản Zalo", "Zalo account")

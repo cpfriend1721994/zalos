@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.5] - 2026-12-01
+
+### Added
+
+- **Add Friend From a Profile:** a profile of someone who is not yet your friend shows a "Kết bạn" button that sends a friend request with the standard greeting; it changes to "Đã gửi lời mời" once Zalo has accepted the request.
+- **Sticker and GIF Buttons:** the composer toolbar now has Emoji, Sticker and GIF buttons side by side; Sticker and GIF open their tab directly, like Zalo PC ([#29](https://github.com/cpfriend1721994/zalos/issues/29)).
+- **Choose How Zalos Draws:** with "Tăng tốc phần cứng (GPU)" on, Settings › Cài đặt chung › "Cách vẽ giao diện" offers Tự động / OpenGL / Vulkan. The option appears only after a separate check confirms the machine has a working Vulkan GPU (graphics queue, swapchain and the window system's surface support); the same check runs at startup whenever Zalos is about to use Vulkan, and if Vulkan is missing Zalos switches back to normal mode without the GPU and says so ([#31](https://github.com/cpfriend1721994/zalos/issues/31)).
+
+### Changed & Improved
+
+- **OpenGL by Default on Wayland:** with hardware acceleration on, the automatic choice uses OpenGL in Wayland sessions instead of Vulkan, avoiding a Mesa Vulkan crash seen on AMD GPUs ([#31](https://github.com/cpfriend1721994/zalos/issues/31)).
+- **Smoother Free-Spin Scrolling:** fast mouse-wheel spins (such as free-spin wheels) keep their momentum instead of stopping short on every step ([#32](https://github.com/cpfriend1721994/zalos/issues/32)).
+- **Realtime Connection Diagnostics:** when the live connection to Zalo drops or fails, the socket error and close code are written to the log (`--debug` terminal or `logs/zalos.log`), so connection problems can be traced ([#35](https://github.com/cpfriend1721994/zalos/issues/35)).
+- **Clearer Quick Reaction Button:** the quick-reaction button on a message stays grey until you point at it, so it no longer looks like you have already reacted ([#28](https://github.com/cpfriend1721994/zalos/issues/28)).
+- **GNOME & GTK3/GTK4 Integration:** in "Theo hệ thống" mode, GTK desktops (GNOME, XFCE, Cinnamon, MATE, Budgie, Pantheon) use an Adwaita light/dark palette preset and read `@define-color` overrides from `~/.config/gtk-{4,3}.0/gtk.css` alongside system accent colours; font detection and live config watching now also read `~/.config/gtk-{4,3}.0/settings.ini`; native Wayland frames prefer the `adwaita` decoration plugin on GTK desktops, and "Dùng khung cửa sổ của Zalos" mirrors the desktop's `button-layout` (left/right side and visible buttons) ([#33](https://github.com/cpfriend1721994/zalos/issues/33)).
+- **Cleaner Profile Actions Layout:** the user profile modal now places all primary actions on one compact row right below the status card (`Kết bạn` + `Nhắn tin` + icon-only `Chia sẻ danh thiếp`/`Thêm vào nhóm` for strangers, `Nhắn tin` + icon-only call/share/group buttons for friends, or `Chỉnh sửa thông tin` + share icon for your own profile) and groups moderation actions (`Báo cáo`, `Chặn`/`Bỏ chặn`, `Xóa bạn`) into a single compact horizontal row at the bottom.
+- **Smoother Scrolling With the System Theme:** on GNOME and other GTK desktops, "Theo hệ thống" no longer rebuilds the desktop palette for every colour Zalos draws, so long chats and the chat list scroll more smoothly.
+- **Faster Catch-Up After Being Offline:** large batches of messages arriving at reconnect are decrypted off the main window thread; auto-save skips media types you turned off, writes each batch of incoming messages in one go, copies already-cached media in the background and refreshes its totals in batches instead of after every file; its in-memory index uses far less memory and no longer checks every saved file at sign-in.
+- **Lighter Photos and Stickers:** chat photos, stickers and rounded images are decoded closer to the size they are shown (HiDPI screens no longer decode them twice as large), using less memory.
+- **Lighter Screen Sharing:** an unchanged screen is no longer re-encoded on every capture tick on X11.
+- **Quicker Startup With Vulkan:** the Vulkan check result is remembered until the graphics driver changes, instead of running at every launch.
+- **Jumping to Old Messages Loads Less:** jumping to a quoted or searched message loads at most 1,500 messages in between.
+
+### Security
+
+- **Safe Backup Import:** a crafted backup file can no longer write or delete files outside Zalos's own folder; imported data is integrity-checked and extraction has size limits.
+- **No Local Files From Shared Media Links:** links in a conversation's shared media list are filtered like message links, so a peer cannot point them at files on your computer; files copied out of Zalos stay readable only by you.
+- **Names Shown as Plain Text:** names, group names, callers and link titles are always shown as plain text, so they cannot load images from other servers or change how the window looks.
+- **Private Temporary and App Files:** pasted images, screenshots, print jobs and forwarded files are staged in Zalos's private folder instead of the shared `/tmp`, and every file Zalos creates is readable only by you.
+- **Risky Files Open Their Folder:** files that can run programs (`.desktop`, `.exe`, `.jar`, `.sh`, …) open their folder instead of being launched directly.
+- **Hardening:** the single-instance socket lives in your runtime folder, phone history sync and backups have size limits, helper programs no longer inherit the AppImage's private libraries or window activation token, the updater stages the new AppImage safely and only trusts its own AppImage path, browser sign-in import ignores look-alike domains, and an unused text-recognition stub was removed.
+
+### Fixed
+
+- **Sticker Cache Keeps Recent Stickers:** when the sticker info cache is full, the oldest entry is dropped instead of an arbitrary one.
+- **Chat Layout Matches the List at Scaled Sizes:** the compact chat layout now switches at the same window size as the chat list when the interface is scaled, so the two no longer disagree between 720 and 900 px wide windows at 125%.
+- **Group Info No Longer Spills Down:** the member list in a group's info panel shows 5 members with "Xem tất cả" to expand, instead of 30 rows that pushed the sections below far down.
+- **@Mention List Scrolls:** the mention picker lists up to 50 matching members (instead of 8) and scrolls with the mouse wheel and the arrow keys, keeping the highlighted name in view.
+- **Light Theme Hover No Longer Flashes:** conversation rows fade to the hover colour without a grey flash in the light theme; the same fix applies to the folder circles in the dark theme.
+- **Graphics Crashes Fall Back Safely:** if Zalos crashes while drawing with the graphics card (Vulkan or OpenGL), the next launch switches back to normal mode without the GPU and says so; only real crashes on the drawing thread count, so being closed or killed never turns the graphics card off. The startup log now also shows the drawing method Qt actually uses ([#31](https://github.com/cpfriend1721994/zalos/issues/31)).
+- **Pinned Chats No Longer Flash Grey:** pointing at a pinned conversation in the light theme fades straight to the hover colour ([#28](https://github.com/cpfriend1721994/zalos/issues/28)).
+- **Album Photos No Longer Shift After Scrolling:** photo messages keep their height once the image loads instead of resizing a few times, and the chat prepares more messages ahead, so the first scroll through an album-heavy group is smoother ([#32](https://github.com/cpfriend1721994/zalos/issues/32)).
+- **Light Theme Contrast:** buttons, drop-down lists and text fields on grey cards (for example "Đổi…" next to the download folder) now have a white fill and a clearer border; expired photo placeholders stand out from the chat background; date pills in the chat are easier to read.
+- **Default Quick Emoji Centred:** the emoji in Settings › Trò chuyện's default quick-emoji circles sits centred.
+- **No Replayed Events After Reconnect:** WebSocket queue pulls resume from the last observed action cursor across reconnects instead of restarting from the beginning of the queue.
+- **Scheduled Messages Do Not Resend After a Crash:** in-flight scheduled messages are saved as sending and marked failed on next launch if the app closed mid-send, so you can check before retrying instead of sending a duplicate.
+- **Mutual Groups Fit the Profile:** the "Nhóm chung" list on a profile shows 3 groups, and "Xem thêm" opens up to 5 rows that scroll beyond that, at every interface scale, so the last row no longer runs into the buttons below.
+- **Quick Message Suggestions No Longer Overlap:** the `/` suggestion list shows each quick message on one line, so multi-line quick messages no longer spill over the rows below ([#36](https://github.com/cpfriend1721994/zalos/issues/36)).
+
+---
+
 ## [1.3.4] - 2026-11-30
 
 ### Added

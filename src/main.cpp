@@ -26,12 +26,14 @@
 #include <string>
 
 #include "core/network/zalo_client.h"
+#include "core/fs/file_utils.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/render_profile.h"
+#include "core/platform/vulkan_probe.h"
 #include "core/platform/window_frame.h"
 #include "core/platform/wheel_boost.h"
 #include "core/platform/swipe_back.h"
@@ -47,6 +49,7 @@
 #ifdef __linux__
 #include <sys/mman.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -87,6 +90,7 @@ bool hasInputContextPlugin(const QString& key) {
 const QByteArray& sessionBusOwnedNames() {
     static const QByteArray names = [] {
         QProcess proc;
+        proc.setProcessEnvironment(Zalos::Core::Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
         proc.start("dbus-send", {"--session", "--print-reply", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
                                  "org.freedesktop.DBus.ListNames"});
         if (!proc.waitForFinished(1500) || proc.exitCode() != 0) return QByteArray{};
@@ -348,6 +352,7 @@ void migrateLegacySettings() {
 }
 
 int main(int argc, char* argv[]) {
+    ::umask(077);
 #ifdef __GLIBC__
     mallopt(M_ARENA_MAX, 2);
     mallopt(M_MMAP_THRESHOLD, 256 * 1024);
@@ -371,6 +376,13 @@ int main(int argc, char* argv[]) {
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
         QGuiApplication probe(argc, argv);
         return Zalos::Core::Platform::DependencyReport::run();
+    }
+    for (int i = 1; i < argc; ++i) {
+        if (QByteArray(argv[i]) != "--probe-vulkan") continue;
+        return Zalos::Core::Platform::VulkanProbe::runCli(i + 1 < argc ? argv[i + 1] : "");
+    }
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
+        qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
     }
     bool foregroundRun = qEnvironmentVariableIsSet("ZALOS_DEBUG");
     for (int i = 1; i < argc && !foregroundRun; ++i) {
@@ -397,13 +409,31 @@ int main(int argc, char* argv[]) {
         qputenv("QT_MESSAGE_PATTERN", "[%{time hh:mm:ss.zzz}] %{if-category}%{category}: %{endif}%{message}");
     }
 
+    Zalos::Core::Platform::WindowFrame::applyPlatform();
+
     using Zalos::Core::Platform::RenderProfile;
-    const RenderProfile renderProfile = RenderProfile::decide(RenderProfile::probeSystem());
+    const QByteArray userRhiBackend = qgetenv("QSG_RHI_BACKEND");
+    const QByteArray userQuickBackend = qgetenv("QT_QUICK_BACKEND");
+    RenderProfile::Inputs renderInputs = RenderProfile::probeSystem();
+    RenderProfile renderProfile = RenderProfile::decide(renderInputs);
+    if (renderProfile.guarded() && renderProfile.backend == RenderProfile::Backend::Vulkan && userRhiBackend.isEmpty()
+        && userQuickBackend.isEmpty()
+        && !Zalos::Core::Platform::VulkanProbe::checkCached(renderInputs.wayland ? QStringLiteral("wayland")
+                                                                                   : QStringLiteral("xcb"), 5000)) {
+        renderInputs.vulkanProbeFailed = true;
+        if (renderInputs.backendChoice == QLatin1String("vulkan")) Zalos::Core::Platform::RenderGuard::recordVulkanUnavailable();
+        renderProfile = RenderProfile::decide(renderInputs);
+    }
     renderProfile.apply();
     std::cerr << "[zalos] renderer: " << RenderProfile::backendName(renderProfile.backend).toStdString()
-              << " (" << renderProfile.reason.toStdString() << ")" << std::endl;
-
-    Zalos::Core::Platform::WindowFrame::applyPlatform();
+              << " (" << renderProfile.reason.toStdString() << ")";
+    if (!userQuickBackend.isEmpty()) std::cerr << " [overridden by QT_QUICK_BACKEND=" << userQuickBackend.constData() << "]";
+    else if (!userRhiBackend.isEmpty()) std::cerr << " [overridden by QSG_RHI_BACKEND=" << userRhiBackend.constData() << "]";
+    std::cerr << std::endl;
+    if (renderProfile.guarded() && userRhiBackend.isEmpty() && userQuickBackend.isEmpty()) {
+        Zalos::Core::Platform::RenderGuard::armRenderCrashMarker(Zalos::Core::Platform::RenderGuard::crashMarkerPath(),
+                                                                 renderProfile.backend);
+    }
 
     configureInputMethod();
     setupMinimalPluginPath();
@@ -606,7 +636,8 @@ int main(int argc, char* argv[]) {
             zaloClient->calls()->shutdown();
         }
         trayController->shutdown();
-        const QString exe = qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
+        const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
+        const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
         singleInstance.release();
         QProcess::startDetached(exe, restartArgs());
         QCoreApplication::exit(0);
@@ -631,11 +662,19 @@ int main(int argc, char* argv[]) {
             *attemptMarked = true;
             Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
         }
+        QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window,
+                         []() { Zalos::Core::Platform::RenderGuard::setRenderThread(); }, Qt::DirectConnection);
         auto firstFrame = std::make_shared<QMetaObject::Connection>();
-        *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped]() {
+        *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped, window]() {
             *firstFrameSwapped = true;
             Zalos::Core::Platform::RenderGuard::markFirstFrame();
             QObject::disconnect(*firstFrame);
+            const auto api = window->rendererInterface() ? window->rendererInterface()->graphicsApi()
+                                                         : QSGRendererInterface::Unknown;
+            const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
+                             : api == QSGRendererInterface::OpenGL ? "opengl"
+                             : api == QSGRendererInterface::Software ? "software" : "other";
+            std::cerr << "[zalos] renderer active: " << name << std::endl;
         });
         auto* bgTrimTimer = new QTimer(window);
         bgTrimTimer->setSingleShot(true);
@@ -679,6 +718,11 @@ int main(int argc, char* argv[]) {
             engine.collectGarbage();
             engine.trimComponentCache();
         });
+    }
+
+    const QString vulkanNotice = Zalos::Core::Platform::RenderGuard::takeVulkanNotice();
+    if (!vulkanNotice.isEmpty()) {
+        QTimer::singleShot(2000, zaloClient, [zaloClient, vulkanNotice]() { zaloClient->showRendererFallbackNotice(vulkanNotice); });
     }
 
     if (parser.isSet(screenshotOption)) {

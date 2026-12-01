@@ -2079,8 +2079,10 @@ void ZaloClient::fetchConversationSharedMedia(const QString& convId) {
                 if (ts <= 0) ts = item.value("sendDttm").toVariant().toLongLong();
                 if (ts > 0 && ts < 10000000000LL) ts *= 1000;
                 const QString sender = ownerId == guard->m_myUid ? guard->m_userName : guard->displayNameOf(ownerId);
-                const QString srcUrl = item.value("src_url").toString(item.value("href").toString(item.value("url").toString()));
-                const QString thumb = item.value("thumb_url").toString(item.value("thumb").toString(item.value("previewThumb").toString()));
+                const QString srcUrl = UrlPolicy::sanitizeRemoteReference(
+                    item.value("src_url").toString(item.value("href").toString(item.value("url").toString())));
+                const QString thumb = UrlPolicy::sanitizeRemoteReference(
+                    item.value("thumb_url").toString(item.value("thumb").toString(item.value("previewThumb").toString())));
                 const QString title = item.value("file_name").toString(item.value("title").toString());
                 const qint64 fileSize = item.value("file_size").toVariant().toLongLong();
                 QVariantMap entry{{"msgId", msgId}, {"senderName", sender}, {"ts", ts}};

@@ -292,6 +292,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationRestartRequired READ hardwareAccelerationRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationFailed READ hardwareAccelerationFailed NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString renderBackendChoice READ renderBackendChoice WRITE setRenderBackendChoice NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(int vulkanSupport READ vulkanSupport NOTIFY vulkanSupportChanged FINAL)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT FINAL)
     Q_PROPERTY(QString qtRuntimeVersion READ qtRuntimeVersion CONSTANT FINAL)
     Q_PROPERTY(QString rendererBackend READ rendererBackend NOTIFY appLanguageChanged FINAL)
@@ -618,8 +620,15 @@ public:
     void setShowKikiButton(bool val);
     bool hardwareAcceleration() const { return m_hardwareAcceleration; }
     void setHardwareAcceleration(bool val);
-    bool hardwareAccelerationRestartRequired() const { return m_hardwareAcceleration != m_startupHardwareAcceleration; }
+    bool hardwareAccelerationRestartRequired() const {
+        return m_hardwareAcceleration != m_startupHardwareAcceleration || m_renderBackendChoice != m_startupRenderBackendChoice;
+    }
     bool hardwareAccelerationFailed() const { return m_hardwareAccelerationFailed; }
+    QString renderBackendChoice() const { return m_renderBackendChoice; }
+    void setRenderBackendChoice(const QString& choice);
+    int vulkanSupport() const { return m_vulkanSupport; }
+    Q_INVOKABLE void probeVulkanSupport();
+    void showRendererFallbackNotice(const QString& kind);
     Q_INVOKABLE void restartApp();
     QString defaultReaction() const { return m_defaultReaction; }
     QString defaultReactionEmoji() const;
@@ -722,8 +731,14 @@ public:
     int applyCorrectedSenders(const QHash<QString, QString>& senders);
     QJsonArray withoutServerCopies(const QJsonArray& messages, bool isGroup, int* dropped);
 #ifdef ZALOS_TESTING
+    void setVulkanSupportForTesting(int state) {
+        m_vulkanProbeStarted = true;
+        m_vulkanSupport = state;
+        emit vulkanSupportChanged();
+    }
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
+    void setProfileRelatedGroupsForTesting(const QVariantList& groups) { m_profileRelatedGroups = groups; emit currentProfileChanged(); }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
         QString thread, preview;
         return toMessageItem(msg, isGroup, &thread, &preview);
@@ -935,7 +950,7 @@ public:
     Q_INVOKABLE QVariantList searchConversationHits(const QString& query);
     Q_INVOKABLE bool revealMessage(const QString& msgId);
     enum class RevealResult { Shown, Missing, TooFar };
-    static constexpr int kMaxRevealGap = 5000;
+    static constexpr int kMaxRevealGap = 1500;
     RevealResult revealMessageResult(const QString& msgId);
     QString revealTooFarText() const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
@@ -1042,8 +1057,6 @@ public:
     Q_SLOT void onScreenshotResponse(uint response, const QVariantMap& results);
 
     Q_INVOKABLE bool generateThumbnail(const QString& inputPath, const QString& outputPath, int width = 256, int height = 256);
-    Q_INVOKABLE bool extractVideoThumbnail(const QString& videoPath, const QString& outputPath);
-    Q_INVOKABLE QString recognizeImageText(const QString& imagePath);
     Q_INVOKABLE void syncOfflineData();
 
     Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);
@@ -1146,6 +1159,7 @@ signals:
     void mobileSyncProgressChanged();
     void navigationTabChanged();
     void settingsChanged();
+    void vulkanSupportChanged();
     void trayAvailableChanged();
     void updateCheckChanged();
     void restartRequested();
@@ -1203,6 +1217,7 @@ private:
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
     void noticeCallUnavailable(const QString& reason);
     bool openLocalFile(const QString& path);
+    static bool isRiskyToOpen(const QString& path);
     QString nextOpenFailureFile();
     void watchOpenFailure(const QString& failureFile, const QUrl& url);
     void reportOpenFailure(const QUrl& url);
@@ -1632,6 +1647,10 @@ private:
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};
     bool m_hardwareAccelerationFailed{false};
+    QString m_renderBackendChoice{QStringLiteral("auto")};
+    QString m_startupRenderBackendChoice{QStringLiteral("auto")};
+    int m_vulkanSupport{0};
+    bool m_vulkanProbeStarted{false};
     QString m_defaultReaction{QStringLiteral("like")};
     int m_interfaceScale{100};
     bool m_customWindowFrame{false};

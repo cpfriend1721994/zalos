@@ -476,14 +476,14 @@ private slots:
         QCOMPARE(window->width(), 480);
         QCOMPARE(window->height(), 540);
         QImage quarterImg = window->grabWindow();
-        quarterImg.save("/workspace/build/test_quarter_screen.png");
+        quarterImg.save(ZALOS_BUILD_DIR "/test_quarter_screen.png");
 
         auto loginView = window->findChild<QQuickItem*>("loginViewRoot");
         if (loginView) {
             loginView->setProperty("activeTab", 1);
             QTest::qWait(100);
             QImage phoneImg = window->grabWindow();
-            phoneImg.save("/workspace/build/test_quarter_phone.png");
+            phoneImg.save(ZALOS_BUILD_DIR "/test_quarter_phone.png");
             loginView->setProperty("activeTab", 0);
             QTest::qWait(50);
         }
@@ -491,7 +491,7 @@ private slots:
         window->resize(360, 420);
         QTest::qWait(100);
         QCOMPARE(window->size(), QSize(360, 420));
-        window->grabWindow().save("/workspace/build/test_login_360x420.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_login_360x420.png");
         auto* loginLogo = window->findChild<QQuickItem*>("loginLogo");
         QVERIFY(loginLogo != nullptr);
         QVERIFY(loginLogo->isVisible());
@@ -2609,6 +2609,110 @@ private slots:
         QVERIFY(RP::decide(sw).reason.contains("software fallback"));
         sw.override = "vulkan";
         QCOMPARE(RP::decide(sw).backend, RP::Backend::Vulkan);
+
+        RP::Inputs wl = amd;
+        wl.vulkanFailedBefore = false;
+        wl.wayland = true;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Default);
+        QVERIFY(RP::decide(wl).reason.contains("Wayland"));
+        wl.backendChoice = "vulkan";
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Vulkan);
+        QVERIFY(RP::decide(wl).guarded());
+        wl.vulkanProbeFailed = true;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Software);
+        QVERIFY(!RP::decide(wl).guarded());
+        wl.vulkanProbeFailed = false;
+        wl.vulkanFailedBefore = true;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Software);
+        wl.vulkanFailedBefore = false;
+        wl.qtHasVulkan = false;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Software);
+        RP::Inputs probeFailed = amd;
+        probeFailed.vulkanFailedBefore = false;
+        probeFailed.vulkanProbeFailed = true;
+        QCOMPARE(RP::decide(probeFailed).backend, RP::Backend::Default);
+        QVERIFY(RP::decide(probeFailed).reason.contains("check failed"));
+        RP::Inputs gl = amd;
+        gl.vulkanFailedBefore = false;
+        gl.backendChoice = "opengl";
+        QCOMPARE(RP::decide(gl).backend, RP::Backend::OpenGL);
+        RP::Inputs nv = nvidia;
+        nv.qtHasVulkan = true;
+        nv.backendChoice = "vulkan";
+        QCOMPARE(RP::decide(nv).backend, RP::Backend::Vulkan);
+    }
+
+    void testVulkanCrashOrAbsenceFallsBackToSoftware() {
+        namespace RG = Zalos::Core::Platform::RenderGuard;
+        using RP = Zalos::Core::Platform::RenderProfile;
+        QSettings s;
+        for (const char* k : {"render/hardwareAcceleration", "render/hardwareFailed", "render/vulkanBroken",
+                              "render/vulkanNotice", "render/pending", "render/backend"}) s.remove(k);
+        s.sync();
+        RG::setHardwareAccelerationEnabled(true);
+        RG::setBackendChoice(QStringLiteral("vulkan"));
+        QCOMPARE(RG::backendChoice(), QStringLiteral("vulkan"));
+        const QString marker = RG::crashMarkerPath();
+        QVERIFY(!marker.isEmpty());
+        QDir().mkpath(QFileInfo(marker).absolutePath());
+        {
+            QFile f(marker);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("vulkan\n");
+        }
+        QVERIFY(RG::vulkanFailedBefore());
+        QVERIFY(!QFile::exists(marker));
+        QVERIFY(!RG::hardwareAccelerationEnabled());
+        QCOMPARE(RG::lastFailure(), QStringLiteral("vulkan"));
+        QCOMPARE(RG::backendChoice(), QStringLiteral("auto"));
+        RP::Inputs in = RP::probeSystem();
+        in.hasRenderNode = true;
+        in.gpuVendor = "0x1002";
+        in.mesaVulkanIcd = true;
+        in.qtHasVulkan = true;
+        QCOMPARE(RP::decide(in).backend, RP::Backend::Software);
+        QCOMPARE(RG::takeVulkanNotice(), QStringLiteral("crash"));
+        QVERIFY(RG::takeVulkanNotice().isEmpty());
+
+        RG::setHardwareAccelerationEnabled(true);
+        s.remove("render/vulkanBroken");
+        s.sync();
+        {
+            QFile f(marker);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("opengl\n");
+        }
+        QVERIFY(!RG::vulkanFailedBefore());
+        QVERIFY(!QFile::exists(marker));
+        QVERIFY(!RG::hardwareAccelerationEnabled());
+        QCOMPARE(RG::lastFailure(), QStringLiteral("opengl"));
+        QCOMPARE(RG::takeVulkanNotice(), QStringLiteral("crash"));
+        QVERIFY(!RP::probeSystem().hardwareAcceleration);
+
+        RG::setHardwareAccelerationEnabled(true);
+        RG::setBackendChoice(QStringLiteral("vulkan"));
+        QVERIFY(!RG::vulkanFailedBefore());
+        RG::recordVulkanUnavailable();
+        QVERIFY(!RG::hardwareAccelerationEnabled());
+        QCOMPARE(RG::backendChoice(), QStringLiteral("auto"));
+        QCOMPARE(RG::takeVulkanNotice(), QStringLiteral("unavailable"));
+        RG::setHardwareAccelerationEnabled(true);
+        RG::setBackendChoice(QStringLiteral("vulkan"));
+        QVERIFY(!RG::vulkanFailedBefore());
+        {
+            Zalos::Core::Network::ZaloClient client;
+            QCOMPARE(client.renderBackendChoice(), QStringLiteral("vulkan"));
+            QVERIFY(!client.hardwareAccelerationRestartRequired());
+            client.setRenderBackendChoice(QStringLiteral("bogus"));
+            QCOMPARE(client.renderBackendChoice(), QStringLiteral("auto"));
+            QVERIFY(client.hardwareAccelerationRestartRequired());
+            QCOMPARE(client.vulkanSupport(), 0);
+            client.probeVulkanSupport();
+            QCOMPARE(client.vulkanSupport(), -1);
+        }
+        for (const char* k : {"render/hardwareAcceleration", "render/hardwareFailed", "render/vulkanBroken",
+                              "render/vulkanNotice", "render/pending", "render/backend"}) s.remove(k);
+        s.sync();
     }
 
 
@@ -3081,6 +3185,36 @@ private slots:
         dragsPanel("settingsScrollBar", "settingsScroll");
         client.setShowSettingsModal(false);
         QTest::qWait(100);
+        client.openSettings(QStringLiteral("sync:backup"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("backupSectionTitle") != nullptr);
+        {
+            auto* scroll = window->findChild<QQuickItem*>("settingsScroll");
+            QVERIFY(scroll != nullptr);
+            QObject* flick = scroll->property("contentItem").value<QObject*>();
+            QVERIFY(flick != nullptr);
+            QTRY_VERIFY(flick->property("contentY").toDouble() > 0);
+        }
+        client.setShowSettingsModal(false);
+        QTest::qWait(100);
+        {
+            auto* stickerBtn = window->findChild<QQuickItem*>("composerStickerButton");
+            auto* emojiBtn = window->findChild<QQuickItem*>("composerEmojiButton");
+            QVERIFY(stickerBtn != nullptr);
+            QVERIFY(emojiBtn != nullptr);
+            QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 1));
+            QTRY_VERIFY(chatArea->property("emojiPickerOpen").toBool());
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
+            QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 0));
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 0);
+            auto* gifBtn = window->findChild<QQuickItem*>("composerGifButton");
+            QVERIFY(gifBtn != nullptr);
+            QVERIFY(emojiBtn->mapToScene(QPointF(0, 0)).x() < stickerBtn->mapToScene(QPointF(0, 0)).x());
+            QVERIFY(stickerBtn->mapToScene(QPointF(0, 0)).x() < gifBtn->mapToScene(QPointF(0, 0)).x());
+            QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 2));
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 2);
+            chatArea->setProperty("emojiPickerOpen", false);
+            QTest::qWait(100);
+        }
 
         window->resize(1100, 700);
         QTest::qWait(200);
@@ -3108,7 +3242,7 @@ private slots:
         QTRY_VERIFY(resultsList != nullptr && resultsList->isVisible());
         QTRY_COMPARE(resultsList->property("count").toInt(), int(hits.size()));
         QTest::qWait(300);
-        window->grabWindow().save(QStringLiteral("/workspace/build/ui_chat_search_results.png"));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_chat_search_results.png"));
         const int last = int(hits.size()) - 1;
         QVERIFY(QMetaObject::invokeMethod(resultsList, "positionViewAtEnd"));
         QTest::qWait(100);
@@ -3225,7 +3359,7 @@ private slots:
                  qPrintable(QStringLiteral("target top %1 is under the pin bar ending at %2").arg(targetTop).arg(pinBottom)));
         QVERIFY2(targetBottom <= listBottom,
                  qPrintable(QStringLiteral("target bottom %1 is below the list end %2").arg(targetBottom).arg(listBottom)));
-        window->grabWindow().save(QStringLiteral("/workspace/build/test_reaction_jump.png"));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_reaction_jump.png"));
     }
 
     void testExpiredMediaRunKeepsHoverActions() {
@@ -3281,7 +3415,7 @@ private slots:
         const QRectF bounds = actions->mapRectToScene(QRectF(QPointF(0, 0), QSizeF(actions->width(), actions->height())));
         QVERIFY(bounds.left() >= 0 && bounds.right() <= window->width());
         QVERIFY(bounds.top() >= 0 && bounds.bottom() <= window->height());
-        window->grabWindow().save(QStringLiteral("/workspace/build/test_expired_run_actions.png"));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_expired_run_actions.png"));
 
         std::function<void(QQuickItem*, QList<QQuickItem*>&)> collectTiles = [&](QQuickItem* root, QList<QQuickItem*>& out) {
             if (!root) return;
@@ -3327,7 +3461,7 @@ private slots:
         const QRectF videoBounds = videoActions->mapRectToScene(QRectF(QPointF(0, 0), QSizeF(videoActions->width(), videoActions->height())));
         QVERIFY(videoBounds.left() >= 0 && videoBounds.right() <= window->width());
         QVERIFY(videoBounds.top() >= 0 && videoBounds.bottom() <= window->height());
-        window->grabWindow().save(QStringLiteral("/workspace/build/test_expired_video_actions.png"));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_expired_video_actions.png"));
     }
 
     void testUiGalleryScreenshots() {
@@ -3402,7 +3536,7 @@ private slots:
         window->resize(1280, 800);
         auto shot = [&](const QString& name) {
             QTest::qWait(300);
-            window->grabWindow().save(QString("/workspace/build/ui_%1.png").arg(name));
+            window->grabWindow().save(QString(ZALOS_BUILD_DIR "/ui_%1.png").arg(name));
         };
         client.setNotifySound(true);
         for (int mode : {0, 1}) {
@@ -4182,9 +4316,6 @@ private slots:
         QVERIFY(client.offlineStore() != nullptr);
         QVERIFY(client.apiClient() != nullptr);
 
-        QString ocrResult = client.recognizeImageText("/nonexistent/file.png");
-        QVERIFY(ocrResult.isEmpty());
-
         QByteArray binNetBytes;
         binNetBytes.append(static_cast<char>(0x0b));
         binNetBytes.append(static_cast<char>(0x00));
@@ -4310,6 +4441,47 @@ private slots:
         QVERIFY(ZaloSession::isFailoverError(QNetworkReply::ContentNotFoundError, 404));
         QVERIFY(!ZaloSession::isFailoverError(QNetworkReply::NoError, 200));
         QVERIFY(!ZaloSession::isFailoverError(QNetworkReply::ContentAccessDenied, 403));
+
+        const QJsonArray ctrls{
+            QJsonObject{{"actionId", "8400"}},
+            QJsonObject{{"actionId", "9001"}},
+            QJsonObject{{"actionId", 8900}}
+        };
+        QCOMPARE(ZaloSession::extractQueueCursor({{"lastActionId", "9500"}, {"queueStatus", status}, {"controls", ctrls}}, 603, 1).toString(),
+                 QString("9500"));
+        QCOMPARE(ZaloSession::extractQueueCursor({{"queueStatus", status}, {"controls", ctrls}}, 603, 1).toString(),
+                 QString("70"));
+        QCOMPARE(ZaloSession::extractQueueCursor({{"controls", ctrls}}, 603, 1).toString(),
+                 QString("9001"));
+        QVERIFY(ZaloSession::extractQueueCursor({{"lastActionId", "1"}}, 603, 1).isNull());
+        QVERIFY(ZaloSession::extractQueueCursor({{"lastActionId", 0}}, 603, 1).isNull());
+        QVERIFY(ZaloSession::extractQueueCursor({{"lastActionId", ""}}, 603, 1).isNull());
+
+        const QJsonObject initEmpty = ZaloSession::initialPullPayload(QJsonValue());
+        QCOMPARE(initEmpty.value("first").toBool(false), true);
+        QCOMPARE(initEmpty.value("lastId").toInt(), 1);
+        const QJsonObject initResumed = ZaloSession::initialPullPayload(QStringLiteral("9001"));
+        QCOMPARE(initResumed.value("first").toBool(true), false);
+        QCOMPARE(initResumed.value("lastId").toString(), QString("9001"));
+
+        ZaloClient client;
+        auto* sess = client.apiClient()->session();
+        auto makeWsFrame = [](int cmd, int subCmd, const QJsonObject& innerData) {
+            QByteArray hdr(4, '\0');
+            hdr[0] = 1;
+            hdr[1] = static_cast<char>(cmd & 0xFF);
+            hdr[2] = static_cast<char>((cmd >> 8) & 0xFF);
+            hdr[3] = static_cast<char>(subCmd);
+            const QByteArray inner = QJsonDocument(QJsonObject{{"data", innerData}}).toJson(QJsonDocument::Compact);
+            const QByteArray outer = QJsonDocument(QJsonObject{{"encrypt", 0}, {"data", QString::fromUtf8(inner)}}).toJson(QJsonDocument::Compact);
+            return hdr + outer;
+        };
+        sess->injectWsBinaryForTesting(makeWsFrame(603, 1, {{"lastActionId", "9001"}}));
+        QCOMPARE(sess->queueCursorForTesting(603, 1).toString(), QString("9001"));
+        sess->injectWsBinaryForTesting(makeWsFrame(603, 1, {{"lastActionId", "8500"}}));
+        QCOMPARE(sess->queueCursorForTesting(603, 1).toString(), QString("9001"));
+        client.logout();
+        QVERIFY(sess->queueCursorForTesting(603, 1).isNull());
     }
 
     void testIncomingDedupeReadPointsQuoteAndReply() {
@@ -6262,6 +6434,31 @@ private slots:
         QCOMPARE(scheduler.entriesFor("c1").first().toMap().value("state").toString(), QString("failed"));
         scheduler.cancel(scheduler.entriesFor("c1").first().toMap().value("id").toString());
         QCOMPARE(scheduler.entriesFor("c1").size(), 0);
+
+        QSettings().remove(QStringLiteral("scheduler/u-sched-crash"));
+        {
+            MessageScheduler s1;
+            s1.setAccount(QStringLiteral("u-sched-crash"));
+            s1.setReadyCheck([]() { return true; });
+            s1.setSender([](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) {});
+            QVERIFY(s1.schedule("c1", false, "in-flight", at));
+            s1.runDue(at + 1);
+        }
+        {
+            MessageScheduler s2;
+            s2.setAccount(QStringLiteral("u-sched-crash"));
+            int resent = 0;
+            s2.setReadyCheck([]() { return true; });
+            s2.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++resent; });
+            const QVariantList recovered = s2.entriesFor("c1");
+            QCOMPARE(recovered.size(), 1);
+            QCOMPARE(recovered.first().toMap().value("state").toString(), QString("failed"));
+            s2.runDue(at + 60000);
+            QCOMPARE(resent, 0);
+            s2.cancel(recovered.first().toMap().value("id").toString());
+            QCOMPARE(s2.entriesFor("c1").size(), 0);
+        }
+        QSettings().remove(QStringLiteral("scheduler/u-sched-crash"));
     }
 
     void reactionSnapshotShapes_data() {
@@ -7129,7 +7326,7 @@ private slots:
         for (const QString& tab : {QStringLiteral("general"), QStringLiteral("storage"), QStringLiteral("about"), QStringLiteral("chat")}) {
             client.openSettings(tab);
             QTest::qWait(400);
-            window->grabWindow().save(QStringLiteral("/workspace/build/ui_settings_%1.png").arg(tab));
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_%1.png").arg(tab));
             client.setShowSettingsModal(false);
             QTest::qWait(100);
         }
@@ -7174,7 +7371,7 @@ private slots:
             }
             if (size.width() < 480) QVERIFY2(rightEdge("composerMoreButton") <= size.width(), qPrintable(where));
             if (size.height() < 600) QVERIFY2(composer->height() < 120, qPrintable(where));
-            window->grabWindow().save(QString("/workspace/build/test_chat_%1x%2.png").arg(size.width()).arg(size.height()));
+            window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_%1x%2.png").arg(size.width()).arg(size.height()));
         }
 
         const int rowsBeforeList = client.messageModel()->rowCount();
@@ -7183,7 +7380,7 @@ private slots:
             window->resize(size);
             QTest::qWait(250);
             QVERIFY(visibleItem("navigationRail"));
-            window->grabWindow().save(QString("/workspace/build/test_chat_list_%1x%2.png").arg(size.width()).arg(size.height()));
+            window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_list_%1x%2.png").arg(size.width()).arg(size.height()));
         }
         client.selectConversation("u-new", "Fixture New", "");
         QTest::qWait(100);
@@ -7367,17 +7564,17 @@ private slots:
                 QVERIFY2(panel->width() <= 280.5, qPrintable(where));
                 QVERIFY2(list->isVisible() && list->width() > 200, qPrintable(where));
             }
-            window->grabWindow().save(QString("/workspace/build/test_chat_info_%1x%2.png").arg(size.width()).arg(size.height()));
+            window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_info_%1x%2.png").arg(size.width()).arg(size.height()));
         }
         client.setShowConversationInfo(false);
 
         window->resize(1280, 720);
         client.setCurrentNavigationTab("contacts");
         QTest::qWait(200);
-        window->grabWindow().save("/workspace/build/test_contacts_tab.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_contacts_tab.png");
         client.contactModel()->setCategoryFilter("invites");
         QTest::qWait(200);
-        window->grabWindow().save("/workspace/build/test_contacts_invites.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_contacts_invites.png");
         client.contactModel()->setCategoryFilter("friends");
 
         client.setCurrentNavigationTab("messages");
@@ -7385,7 +7582,7 @@ private slots:
         if (accountMenu) {
             QMetaObject::invokeMethod(accountMenu, "open");
             QTest::qWait(200);
-            window->grabWindow().save("/workspace/build/test_settings_popup.png");
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_settings_popup.png");
             QMetaObject::invokeMethod(accountMenu, "close");
         }
         QCOMPARE(client.showLabelFolders(), false);
@@ -7396,23 +7593,23 @@ private slots:
         client.setShowLabelFolders(true);
         QCOMPARE(client.showLabelFolders(), true);
         QTest::qWait(150);
-        window->grabWindow().save("/workspace/build/test_rail_label_folders.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_rail_label_folders.png");
         client.setShowLabelFolders(false);
 
         client.setAppLanguage("en");
         QCOMPARE(client.appLanguage(), QString("en"));
         QTest::qWait(150);
-        window->grabWindow().save("/workspace/build/test_chat_english.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_english.png");
         client.setAppLanguage("vi");
         QCOMPARE(client.appLanguage(), QString("vi"));
 
         client.setCurrentNavigationTab("messages");
         themeMgr.setThemeMode(0);
         QTest::qWait(200);
-        window->grabWindow().save("/workspace/build/test_chat_light.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_light.png");
         themeMgr.setThemeMode(1);
         QTest::qWait(200);
-        window->grabWindow().save("/workspace/build/test_chat_dark.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_dark.png");
 
         auto chatArea = window->findChild<QQuickItem*>("chatArea");
         if (chatArea) {
@@ -7429,12 +7626,12 @@ private slots:
             auto composer = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(composer != nullptr);
             QVERIFY2(composer->height() >= 32 + 1 + 34 + 3 * 18 + 32, qPrintable(QString::number(composer->height())));
-            window->grabWindow().save("/workspace/build/test_chat_rtf_toolbar.png");
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_rtf_toolbar.png");
 
             chatArea->setProperty("isEditorExpanded", true);
             QTest::qWait(200);
             QCOMPARE(chatArea->property("isEditorExpanded").toBool(), true);
-            window->grabWindow().save("/workspace/build/test_chat_expanded_editor.png");
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_expanded_editor.png");
 
             chatArea->setProperty("isEditorExpanded", false);
             chatArea->setProperty("isFormattingActive", false);
@@ -7452,7 +7649,7 @@ private slots:
             QVERIFY(client.scheduleMessage(QString::fromUtf8("Tin hẹn giờ"), QDateTime::currentMSecsSinceEpoch() + 3600000));
             QMetaObject::invokeMethod(chatArea, "openSearch");
             QTest::qWait(250);
-            window->grabWindow().save("/workspace/build/test_chat_reply_schedule.png");
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_reply_schedule.png");
             QMetaObject::invokeMethod(chatArea, "closeSearch");
             client.clearReplyTarget();
             for (const QVariant& v : client.scheduledMessages()) client.cancelScheduledMessage(v.toMap().value("id").toString());
@@ -7466,14 +7663,14 @@ private slots:
         QCOMPARE(calls->canAnswer(), true);
         QCOMPARE(incomingSpy.count(), 1);
         QTest::qWait(200);
-        window->grabWindow().save("/workspace/build/test_call_incoming.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_call_incoming.png");
         const qint64 since = QDateTime::currentMSecsSinceEpoch() - 65000;
         calls->injectUiLineForTesting(QStringLiteral(R"({"type":"state","phase":"connected","name":"Fixture Caller","since":%1,"peerMuted":true})")
                                           .arg(since).toUtf8());
         QCOMPARE(calls->phase(), QString("connected"));
         QCOMPARE(calls->peerMuted(), true);
         QTest::qWait(1200);
-        window->grabWindow().save("/workspace/build/test_call_connected.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_call_connected.png");
         calls->injectUiLineForTesting(R"({"type":"close","text":""})");
         QCOMPARE(calls->phase(), QString("ended"));
         calls->hangup();
@@ -7482,7 +7679,7 @@ private slots:
         client.setLoggedInForTesting(false);
         client.logout();
         QTest::qWait(200);
-        window->grabWindow().save("/workspace/build/test_qr_view.png");
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_qr_view.png");
     }
 
     void testNetworkChaosAndMalformedJsonFuzzing() {
@@ -9746,7 +9943,16 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), tm.badgeColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 7.0);
+            const auto apart = [](const QColor& a, const QColor& b) {
+                return std::abs(ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b)) >= 0.03;
+            };
+            QVERIFY(apart(tm.controlFillColor(), tm.cardBackgroundColor()));
+            QVERIFY(apart(tm.mediaPlaceholderColor(), tm.chatBackgroundColor()));
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.mediaPlaceholderColor()) >= 7.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.controlFillColor()) >= 7.0);
         }
+        tm.setThemeMode(0);
+        QCOMPARE(tm.pinnedColor().alpha(), 255);
 
         tm.setThemeMode(1);
         QCOMPARE(tm.railBackgroundColor(), QColor(QStringLiteral("#121416")));
@@ -11101,6 +11307,35 @@ private slots:
         client.closeUserProfile();
         QTest::qWait(300);
 
+        client.viewProfile(QStringLiteral("u-fixture-stranger"));
+        QTest::qWait(300);
+        QQuickItem* addFriendBtn = findVisible(window->contentItem(), QStringLiteral("profileAddFriend"));
+        QQuickItem* chatBtn = findVisible(window->contentItem(), QStringLiteral("profileChatButton"));
+        QQuickItem* shareBtn = findVisible(window->contentItem(), QStringLiteral("profileShareContact"));
+        QQuickItem* groupBtn = findVisible(window->contentItem(), QStringLiteral("profileAddToGroups"));
+        QQuickItem* reportBtn = findVisible(window->contentItem(), QStringLiteral("profileReportAbuse"));
+        QQuickItem* blockBtn = findVisible(window->contentItem(), QStringLiteral("profileBlockUser"));
+        QVERIFY(addFriendBtn && chatBtn && shareBtn && groupBtn && reportBtn && blockBtn);
+        const qreal chatY = chatBtn->mapToScene(QPointF(0, 0)).y();
+        QVERIFY(qAbs(addFriendBtn->mapToScene(QPointF(0, 0)).y() - chatY) <= 1.0);
+        QVERIFY(qAbs(shareBtn->mapToScene(QPointF(0, 0)).y() - chatY) <= 1.0);
+        QVERIFY(qAbs(groupBtn->mapToScene(QPointF(0, 0)).y() - chatY) <= 1.0);
+        QVERIFY(qAbs(reportBtn->mapToScene(QPointF(0, 0)).y() - blockBtn->mapToScene(QPointF(0, 0)).y()) <= 1.0);
+        const int savedMode = themeMgr.themeMode();
+        for (const int mode : {0, 1}) {
+            themeMgr.setThemeMode(mode);
+            QTest::qWait(150);
+            window->grabWindow().save(mode == 0 ? QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_stranger_light.png")
+                                                : QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_stranger_dark.png"));
+        }
+        client.viewProfile(QStringLiteral("u-fixture-friend"));
+        themeMgr.setThemeMode(1);
+        QTest::qWait(200);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_friend_dark.png"));
+        themeMgr.setThemeMode(savedMode);
+        client.closeUserProfile();
+        QTest::qWait(250);
+
         QQuickItem* sidebarSearch = findVisible(window->contentItem(), QStringLiteral("sidebarSearchInput"));
         QVERIFY(sidebarSearch != nullptr);
         QVERIFY(!findVisible(window->contentItem(), QStringLiteral("sidebarSearchClear")));
@@ -11175,13 +11410,209 @@ private slots:
                 for (const int mode : {0, 1}) {
                     themeMgr.setThemeMode(mode);
                     QTest::qWait(150);
-                    window->grabWindow().save(mode == 0 ? QStringLiteral("/workspace/build/ui_custom_frame_light.png")
-                                                        : QStringLiteral("/workspace/build/ui_custom_frame_dark.png"));
+                    window->grabWindow().save(mode == 0 ? QStringLiteral(ZALOS_BUILD_DIR "/ui_custom_frame_light.png")
+                                                        : QStringLiteral(ZALOS_BUILD_DIR "/ui_custom_frame_dark.png"));
                 }
                 themeMgr.setThemeMode(savedMode);
             }
         }
         WindowFrame::setCustomFrameEnabled(saved);
+    }
+
+    void testGtkCssAndSettingsParsing() {
+        using Zalos::Core::Platform::ThemeManager;
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("GNOME")));
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("ubuntu:GNOME")));
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("XFCE")));
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("X-Cinnamon")));
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("MATE")));
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("Budgie:GNOME")));
+        QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("Pantheon")));
+        QVERIFY(!ThemeManager::isGtkDesktop(QStringLiteral("KDE")));
+        QVERIFY(!ThemeManager::isGtkDesktop(QString()));
+
+        const QByteArray css =
+            "/* comment @define-color window_bg_color #000000; */\n"
+            "@define-color base_bg #1E1F24;\n"
+            "@define-color window_bg_color @base_bg;\n"
+            "@define-color window_fg_color #EAECEF;\n"
+            "@define-color view_bg_color #141519;\n"
+            "@define-color card_bg_color rgba(255, 255, 255, 0.1);\n"
+            "@define-color accent_bg_color #3584E480;\n"
+            "@define-color headerbar_bg_color shade(#242424, 1.1);\n";
+        const ThemeManager::GtkCssColors parsed = ThemeManager::gtkColorsFromCss(css);
+        QVERIFY(parsed.hasAny());
+        QCOMPARE(parsed.windowBg, QColor(0x1E, 0x1F, 0x24));
+        QCOMPARE(parsed.windowFg, QColor(0xEA, 0xEC, 0xEF));
+        QCOMPARE(parsed.viewBg, QColor(0x14, 0x15, 0x19));
+        QVERIFY(parsed.cardBg.isValid());
+        QCOMPARE(parsed.cardBg.alpha(), 255);
+        QVERIFY(parsed.cardBg != parsed.windowBg);
+        QCOMPARE(parsed.accentBg, QColor(0x35, 0x84, 0xE4, 0xFF));
+        QVERIFY(!parsed.headerbarBg.isValid());
+
+        const QByteArray edgeCss =
+            "@define-color window_bg_color rgba(0, 0, 0, 0);\n"
+            "@define-color headerbar_bg_color rgba(30, 30, 30, 0.85);\n"
+            "@define-color window_fg_color rgba(255, 255, 255, 0.85);\n"
+            "@define-color accent_bg_color #3584E440;\n";
+        const ThemeManager::GtkCssColors parsedEdge = ThemeManager::gtkColorsFromCss(edgeCss);
+        QVERIFY(!parsedEdge.windowBg.isValid());
+        QCOMPARE(parsedEdge.headerbarBg, QColor(30, 30, 30, 255));
+        QVERIFY(parsedEdge.windowFg.isValid());
+        QCOMPARE(parsedEdge.windowFg.alpha(), 255);
+        QVERIFY(!parsedEdge.accentBg.isValid());
+        QVERIFY(!ThemeManager::gtkColorsFromCss("@define-color accent_bg_color #FFFFFF;\n").accentBg.isValid());
+        QVERIFY(!ThemeManager::gtkColorsFromCss("@define-color accent_bg_color #000000;\n").accentBg.isValid());
+
+        const QByteArray gtk3Css =
+            "@define-color theme_bg_color #F6F5F4;\n"
+            "@define-color theme_fg_color #2E3436;\n"
+            "@define-color theme_base_color #FFFFFF;\n"
+            "@define-color theme_selected_bg_color rgb(53, 132, 228);\n";
+        const ThemeManager::GtkCssColors parsedGtk3 = ThemeManager::gtkColorsFromCss(gtk3Css);
+        QCOMPARE(parsedGtk3.windowBg, QColor(0xF6, 0xF5, 0xF4));
+        QCOMPARE(parsedGtk3.windowFg, QColor(0x2E, 0x34, 0x36));
+        QCOMPARE(parsedGtk3.viewBg, QColor(0xFF, 0xFF, 0xFF));
+        QCOMPARE(parsedGtk3.accentBg, QColor(53, 132, 228));
+
+        const QByteArray ini =
+            "[Settings]\n"
+            "gtk-font-name = \"Cantarell 11\"\n"
+            "gtk-decoration-layout = 'appmenu:close'\n";
+        QCOMPARE(ThemeManager::gtkFontFromSettingsIni(ini), QStringLiteral("Cantarell 11"));
+        QCOMPARE(ThemeManager::gtkDecorationLayoutFromSettingsIni(ini), QStringLiteral("appmenu:close"));
+        QCOMPARE(ThemeManager::familyFromFontSpec(QStringLiteral("Ubuntu 11pt")), QStringLiteral("Ubuntu"));
+        QCOMPARE(ThemeManager::familyFromFontSpec(QStringLiteral("Inter 13px")), QStringLiteral("Inter"));
+        const QString fallbackFont = ThemeManager::resolveFontSpecForTesting(QStringLiteral("NonExistentFontXYZ 11"));
+        QVERIFY(!fallbackFont.isEmpty());
+        QVERIFY(fallbackFont != QStringLiteral("NonExistentFontXYZ"));
+
+        ThemeManager tm;
+        tm.setThemeMode(ThemeManager::SystemTheme);
+        tm.setGtkEnvironmentForTesting(true);
+        for (const bool dark : {false, true}) {
+            tm.setDarkMode(dark);
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
+            QVERIFY(tm.surfaceColor() != tm.chatBackgroundColor());
+            QVERIFY(tm.chatBubbleTheir() != tm.chatBackgroundColor());
+            QVERIFY(tm.linkColor() != QColor(QStringLiteral("#0000ff")));
+            QVERIFY(tm.uiLinkColor() != QColor(QStringLiteral("#0000ff")));
+        }
+        tm.setDarkMode(true);
+        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#1E1E1E")));
+        QVERIFY(ThemeManager::oklabLightness(tm.surfaceColor()) - ThemeManager::oklabLightness(tm.chatBackgroundColor()) >= 0.05);
+        tm.setDarkMode(false);
+        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#FAFAFA")));
+
+        tm.setDarkMode(true);
+        tm.setGtkCssForTesting(
+            "@define-color window_bg_color #2E3440;\n"
+            "@define-color window_fg_color #ECEFF4;\n"
+            "@define-color view_bg_color #1B1F27;\n"
+            "@define-color accent_bg_color #61AFEF;\n");
+        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#2E3440")));
+        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#1B1F27")));
+        QCOMPARE(tm.accentColor(), QColor(QStringLiteral("#61AFEF")));
+
+        tm.setGtkCssForTesting("@define-color window_bg_color #1E1E1E;\n");
+        QVERIFY(tm.linkColor() != QColor(QStringLiteral("#0000ff")));
+        QVERIFY(tm.uiLinkColor() != QColor(QStringLiteral("#0000ff")));
+        QVERIFY(ThemeManager::oklabLightness(tm.cardBackgroundColor()) < 0.5);
+        QVERIFY(ThemeManager::oklabLightness(tm.inactiveDisabledColor()) > 0.15);
+        QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 4.5);
+        QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
+        QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
+        QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
+
+        tm.setGtkCssForTesting("");
+        QVERIFY(tm.accentColor() != QColor(QStringLiteral("#61AFEF")));
+    }
+
+    void testWindowFrameDecorationAndButtonLayout() {
+        using Zalos::Core::Platform::ThemeManager;
+        QCOMPARE(WindowFrame::waylandDecorationFor("", true, QStringLiteral("ubuntu:GNOME"), true, false),
+                 QByteArray("adwaita"));
+        QCOMPARE(WindowFrame::waylandDecorationFor("bradient", true, QStringLiteral("GNOME"), true, false),
+                 QByteArray("bradient"));
+        QCOMPARE(WindowFrame::waylandDecorationFor("", true, QStringLiteral("KDE"), true, false),
+                 QByteArray());
+        QCOMPARE(WindowFrame::waylandDecorationFor("", false, QStringLiteral("GNOME"), true, false),
+                 QByteArray());
+        QCOMPARE(WindowFrame::waylandDecorationFor("", true, QStringLiteral("GNOME"), false, false),
+                 QByteArray());
+        QCOMPARE(WindowFrame::waylandDecorationFor("", true, QStringLiteral("GNOME"), true, true),
+                 QByteArray());
+
+        const auto gnomeDefault = ThemeManager::parseWindowButtonLayout(QStringLiteral("appmenu:close"));
+        QVERIFY(gnomeDefault.left.isEmpty());
+        QCOMPARE(gnomeDefault.right, QStringList({QStringLiteral("close")}));
+
+        const auto leftAll = ThemeManager::parseWindowButtonLayout(QStringLiteral("close,minimize,maximize:"));
+        QCOMPARE(leftAll.left, QStringList({QStringLiteral("close"), QStringLiteral("minimize"), QStringLiteral("maximize")}));
+        QVERIFY(leftAll.right.isEmpty());
+
+        const auto dupes = ThemeManager::parseWindowButtonLayout(QStringLiteral("close,close:minimize,close"));
+        QCOMPARE(dupes.left, QStringList({QStringLiteral("close")}));
+        QCOMPARE(dupes.right, QStringList({QStringLiteral("minimize")}));
+
+        const auto fallback = ThemeManager::parseWindowButtonLayout(QStringLiteral("appmenu:"));
+        QVERIFY(fallback.left.isEmpty());
+        QCOMPARE(fallback.right, QStringList({QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")}));
+
+        auto findVisible = [](QQuickItem* root, const QString& name) {
+            std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {
+                if (!node) return nullptr;
+                if (node->objectName() == name && node->isVisible()) return node;
+                for (QQuickItem* child : node->childItems()) {
+                    if (QQuickItem* hit = walk(child)) return hit;
+                }
+                return nullptr;
+            };
+            return walk(root);
+        };
+
+        const bool savedFrame = WindowFrame::customFrameEnabled();
+        WindowFrame::setCustomFrameEnabled(true);
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(900, 640);
+        QTest::qWait(150);
+
+        QQuickItem* titleBar = findVisible(window->contentItem(), QStringLiteral("windowTitleBar"));
+        QVERIFY(titleBar != nullptr);
+
+        themeMgr.setWindowButtonLayoutForTesting(QStringLiteral(":close"));
+        QTest::qWait(80);
+        QVERIFY(findVisible(titleBar, QStringLiteral("titleBarClose")) != nullptr);
+        QVERIFY(findVisible(titleBar, QStringLiteral("titleBarMinimize")) == nullptr);
+        QVERIFY(findVisible(titleBar, QStringLiteral("titleBarMaximize")) == nullptr);
+
+        themeMgr.setWindowButtonLayoutForTesting(QStringLiteral("close,minimize,maximize:"));
+        QTest::qWait(80);
+        QQuickItem* title = findVisible(titleBar, QStringLiteral("windowTitleText"));
+        QQuickItem* icon = findVisible(titleBar, QStringLiteral("windowTitleIcon"));
+        QQuickItem* closeBtn = findVisible(titleBar, QStringLiteral("titleBarClose"));
+        QVERIFY(title && icon && closeBtn);
+        QVERIFY(closeBtn->mapToItem(titleBar, QPointF(0, 0)).x() < title->x());
+        QVERIFY(icon->x() > title->x());
+
+        WindowFrame::setCustomFrameEnabled(savedFrame);
     }
 
     void testSidebarTagPillAndBadgesKeepTheirSize() {
@@ -11487,6 +11918,140 @@ private slots:
 
         themeMgr.setInterfaceScalePercent(100);
         if (client.showConversationInfo()) client.toggleConversationInfo();
+    }
+
+    void testGroupInfoPanelLongRosterScreenshot() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QJsonArray memVer;
+        for (int i = 0; i < 14; ++i) memVer.append(QStringLiteral("u-m%1_0").arg(i, 2, 10, QLatin1Char('0')));
+        memVer.append(QStringLiteral("u-me_2"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-long", QJsonObject{
+            {"name", "Fixture Long Roster Group"},
+            {"totalMember", 15},
+            {"creatorId", "u-m00"},
+            {"adminIds", QJsonArray{"u-me"}},
+            {"memVerList", memVer}
+        }}});
+        client.selectConversation(QStringLiteral("g-long"), QStringLiteral("Fixture Long Roster Group"), QString());
+        QVERIFY(client.currentConversationIsGroup());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        if (!client.showConversationInfo()) client.toggleConversationInfo();
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_group_info_long_roster.png"));
+        auto* scroll = window->findChild<QQuickItem*>("infoScroll");
+        QVERIFY(scroll != nullptr);
+        auto* flick = scroll->property("contentItem").value<QQuickItem*>();
+        QVERIFY(flick != nullptr);
+        flick->setProperty("contentY", 520);
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_group_info_long_roster_scrolled.png"));
+        flick->setProperty("contentY", 1400);
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_group_info_long_roster_bottom.png"));
+        if (client.showConversationInfo()) client.toggleConversationInfo();
+    }
+
+    void testMutualGroupsFitAtScales() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QVariantList groups;
+        for (int i = 0; i < 9; ++i) {
+            groups.append(QVariantMap{{"id", QStringLiteral("g-mut%1").arg(i)},
+                                      {"name", QStringLiteral("Fixture Mutual %1").arg(i)},
+                                      {"avatar", QString()},
+                                      {"memberCount", 10}});
+        }
+        client.viewProfile(QStringLiteral("u-mutual"));
+        client.setProfileRelatedGroupsForTesting(groups);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+
+        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
+            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
+                if (!node) return;
+                if (node->objectName() == name && node->isVisible()) out.append(node);
+                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
+            };
+
+        QQuickItem* box = nullptr;
+        QQuickItem* list = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            QList<QQuickItem*> boxes;
+            QList<QQuickItem*> lists;
+            findVisual(window->contentItem(), QStringLiteral("mutualGroupsBox"), boxes);
+            findVisual(window->contentItem(), QStringLiteral("mutualGroupsList"), lists);
+            if (boxes.size() == 1 && lists.size() == 1) {
+                box = boxes.first();
+                list = lists.first();
+            }
+            return list != nullptr;
+        }()), 2000);
+
+        for (const int pct : {100, 125, 150}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            QTest::qWait(60);
+            const qreal rowH = std::round(36.0 * pct / 100.0);
+            const qreal gap = std::round(4.0 * pct / 100.0);
+
+            for (const bool expanded : {false, true}) {
+                box->setProperty("mutualExpanded", expanded);
+                QTest::qWait(60);
+                const int expectedRows = expanded ? 5 : 3;
+                const qreal expectedHeight = expectedRows * rowH + (expectedRows - 1) * gap;
+                QVERIFY2(qAbs(list->height() - expectedHeight) <= 1.5,
+                         qPrintable(QStringLiteral("scale=%1 expanded=%2 list height %3 != %4")
+                                    .arg(pct).arg(expanded).arg(list->height()).arg(expectedHeight)));
+
+                QList<QQuickItem*> rows;
+                findVisual(window->contentItem(), QStringLiteral("mutualGroupRow"), rows);
+                QVERIFY2(rows.size() >= expectedRows,
+                         qPrintable(QStringLiteral("scale=%1 expanded=%2 only %3 rows").arg(pct).arg(expanded).arg(rows.size())));
+                for (QQuickItem* row : std::as_const(rows)) {
+                    const qreal top = row->mapToItem(list, QPointF(0, 0)).y();
+                    if (top >= list->height() - 0.5) continue;
+                    QVERIFY2(top + row->height() <= list->height() + 0.5,
+                             qPrintable(QStringLiteral("scale=%1 expanded=%2 row bottom %3 > list %4")
+                                        .arg(pct).arg(expanded).arg(top + row->height()).arg(list->height())));
+                }
+            }
+        }
+
+        box->setProperty("mutualExpanded", false);
+        client.setProfileRelatedGroupsForTesting(QVariantList());
+        client.closeUserProfile();
+        themeMgr.setInterfaceScalePercent(100);
     }
 
     void testInterfaceScaleShortcutsAndWheelZoom() {
@@ -11817,8 +12382,8 @@ private slots:
         cachedMsg.href = cachedUrl;
         cachedMsg.ts = 500;
         archive->enqueueMessage(QStringLiteral("conv-1"), cachedMsg);
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(cachedUrl).isEmpty(), 5000);
         const QString rescuedPath = archive->localPathForUrl(cachedUrl);
-        QVERIFY(!rescuedPath.isEmpty());
         QVERIFY(QFile::exists(rescuedPath));
         QCOMPARE(AvatarImageProvider::resolveLocalMedia(cachedUrl), rescuedPath);
         QCOMPARE(requestOrder.size(), 0);
@@ -11941,8 +12506,8 @@ private slots:
         msg.ts = 5000;
         QVERIFY(client.offlineStore()->saveMessage(conv.id, msg, {}, false));
         client.mediaArchive()->enqueueMessage(conv.id, msg);
+        QTRY_VERIFY_WITH_TIMEOUT(!client.mediaArchive()->localPathForUrl(photoUrl).isEmpty(), 5000);
         const QString origArchived = client.mediaArchive()->localPathForUrl(photoUrl);
-        QVERIFY(!origArchived.isEmpty());
 
         auto* xfer = client.dataTransfer();
         QVERIFY(xfer != nullptr);

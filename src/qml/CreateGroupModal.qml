@@ -203,6 +203,7 @@ Item {
                         clip: true
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Đặt tên nhóm", "Group name")
@@ -266,6 +267,7 @@ Item {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Tìm bạn bè theo tên", "Search friends by name")

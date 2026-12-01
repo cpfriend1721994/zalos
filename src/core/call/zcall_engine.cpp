@@ -1,4 +1,5 @@
 #include "zcall_engine.h"
+#include "fs/file_utils.h"
 
 #include <openssl/hmac.h>
 #include <openssl/evp.h>
@@ -194,6 +195,7 @@ QVector<AudioDevice> ZCallEngine::getAudioDevices(bool input) {
     devices.append(def);
 
     QProcess proc;
+    proc.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
     QString cmd = input ? "sources" : "sinks";
     proc.start("pactl", QStringList() << "list" << cmd << "short");
     if (proc.waitForFinished(1000) && proc.exitCode() == 0) {

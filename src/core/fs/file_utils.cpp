@@ -1,4 +1,6 @@
 #include "file_utils.h"
+#include <QDir>
+#include <QCoreApplication>
 
 #include <QDesktopServices>
 #include <QProcess>
@@ -34,7 +36,8 @@ QProcessEnvironment FileUtils::launchEnvironment(const QProcessEnvironment& env)
     filterList(QStringLiteral("PATH"));
     filterList(QStringLiteral("XDG_DATA_DIRS"));
     for (const char* key : {"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "ZALOS_BUNDLED_QT",
-                            "GLIBC_TUNABLES", "QT_QPA_PLATFORMTHEME", "APPDIR", "APPIMAGE", "ARGV0", "OWD"}) {
+                            "GLIBC_TUNABLES", "QT_QPA_PLATFORMTHEME", "APPDIR", "APPIMAGE", "ARGV0", "OWD",
+                            "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID", "ZCALL_TOKEN", "ZCALL_UI_TOKEN"}) {
         out.remove(QString::fromLatin1(key));
     }
     if (out.contains(QStringLiteral("ZALOS_OWN_SCALE_FACTOR"))) {
@@ -43,6 +46,14 @@ QProcessEnvironment FileUtils::launchEnvironment(const QProcessEnvironment& env)
     }
     if (!out.contains(QStringLiteral("PATH"))) out.insert(QStringLiteral("PATH"), QStringLiteral("/usr/local/bin:/usr/bin:/bin"));
     return out;
+}
+
+QString FileUtils::trustedAppImagePath() {
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    const QString appDir = qEnvironmentVariable("APPDIR");
+    if (appImage.trimmed().isEmpty() || appDir.trimmed().isEmpty()) return {};
+    const QString exe = QCoreApplication::applicationFilePath();
+    return exe.startsWith(QDir::cleanPath(appDir) + QLatin1Char('/')) ? appImage : QString();
 }
 
 QString FileUtils::urlLauncher() {

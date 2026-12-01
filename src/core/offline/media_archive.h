@@ -93,6 +93,7 @@ public:
     Q_INVOKABLE void clearArchive();
     Q_INVOKABLE void refreshStatsAsync();
     void refreshStatsNow();
+    void scheduleStatsRefresh();
 
     QString localPathForUrl(const QString& url) const;
     Q_INVOKABLE QString resolveLocalUrl(const QString& url) const;
@@ -101,7 +102,9 @@ public:
     QVector<MediaEntry> listEntries(const QSet<QString>& kinds) const;
     int mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath);
 
-    static void registerEntry(QHash<QString, QString>& map, const QString& url, const QString& path);
+    static QByteArray lookupKey(const QString& url);
+    void beginBatch();
+    void endBatch();
 
 #ifdef ZALOS_TESTING
     void setBaseDirectoryForTesting(const QString& dir) { m_baseDirOverride = dir; }
@@ -135,11 +138,16 @@ private:
     void closeIndexDatabase();
     void loadLookupMap();
     void queueUrl(const QString& convId, const QString& msgId, const QString& cliMsgId, const QString& kind,
-                  const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs);
+                  const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs, bool allowRescue = true);
+    void startRescue(const QString& urlHash, const QString& src, const QString& url, const QString& msgId,
+                     const QString& cliMsgId, const QString& convId, const QString& kind, const QString& fileName,
+                     qint64 expectedBytes, qint64 msgTs);
     bool rescueFromCache(const QString& urlHash, const QString& url, const QString& msgId, const QString& cliMsgId,
                          const QString& convId, const QString& kind, const QString& fileName, qint64 msgTs);
     QString cacheSourceForUrl(const QString& url, const QString& kind) const;
     QString targetPathFor(const QString& kind, const QString& urlHash, const QString& url, const QString& fileName) const;
+    QString containedPath(const QString& rel) const;
+    static bool isKnownKind(const QString& kind);
     bool insertMediaItem(const QString& urlHash, const QString& url, const QString& msgId, const QString& cliMsgId,
                          const QString& convId, const QString& kind, const QString& localPath, const QString& fileName,
                          qint64 sizeBytes, qint64 msgTs);
@@ -170,10 +178,15 @@ private:
 
     QSqlDatabase m_db;
     mutable QMutex m_lookupMutex;
-    QHash<QString, QString> m_urlToPath;
+    QHash<QByteArray, QString> m_urlToPath;
+    QString m_lookupRoot;
+    int m_batchDepth{0};
+    QSet<QString> m_rescuing;
+    bool m_batchOpen{false};
 
     QNetworkAccessManager* m_nam{nullptr};
     QTimer* m_pumpTimer{nullptr};
+    QTimer* m_statsTimer{nullptr};
     QSet<QString> m_inFlight;
     QSet<QNetworkReply*> m_activeReplies;
 };

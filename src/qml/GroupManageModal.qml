@@ -88,6 +88,7 @@ Item {
             showStatusDot: false
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: personRow.pName.length > 0 ? personRow.pName : personRow.pId

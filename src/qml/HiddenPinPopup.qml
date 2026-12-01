@@ -178,6 +178,7 @@ Popup {
         spacing: 14
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: root.stepTitle()
             wrapMode: Text.Wrap

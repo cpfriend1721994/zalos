@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.3.4
+Version:        1.3.5
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -90,6 +90,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Tue Dec 01 2026 Zalos Team <dev@zalos.local> - 1.3.5-1
+- Keep the most recent stickers in the local cache when it is full.
+- Match compact chat layout breakpoints to the chat list at scaled interface sizes.
 * Mon Nov 30 2026 Zalos Team <dev@zalos.local> - 1.3.4-1
 - Show new versions in a banner above the chat list with release notes, progress and restart.
 - Bundle Qt wayland-decoration-client plugins so GNOME Wayland keeps window buttons and resize borders (#26); add an optional Zalos window frame.

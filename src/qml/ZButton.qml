@@ -21,12 +21,12 @@ Button {
             switch (control.variant) {
             case "danger": return control.hovered || control.pressed ? Qt.darker(Theme.badgeRed, 1.1) : Theme.badgeRed;
             case "secondary": return control.pressed ? ThemeManager.selectedColor
-                                   : control.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor;
+                                   : control.hovered ? ThemeManager.controlFillHoverColor : ThemeManager.controlFillColor;
             case "tonal": return control.hovered || control.pressed ? Qt.darker(Theme.zaloBlueLight, 1.06) : Theme.zaloBlueLight;
             }
             return control.hovered || control.pressed ? Theme.zaloBlueHover : Theme.zaloBlue;
         }
-        border.color: control.variant === "secondary" ? ThemeManager.borderColor : "transparent"
+        border.color: control.variant === "secondary" ? ThemeManager.controlBorderColor : "transparent"
         border.width: control.variant === "secondary" ? 1 : 0
         Behavior on color { ColorAnimation { duration: 120 } }
     }

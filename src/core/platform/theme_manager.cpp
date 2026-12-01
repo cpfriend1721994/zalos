@@ -23,10 +23,15 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QDebug>
+#include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
 
 namespace Zalos::Core::Platform {
+
+namespace {
+bool isKdeSession();
+}
 
 ThemeManager::ThemeManager(QObject* parent)
     : QObject(parent) {
@@ -38,6 +43,7 @@ ThemeManager::ThemeManager(QObject* parent)
     m_themeMode = settings.value("appearance/themeMode", 2).toInt();
     m_configuredScale = normalizeScalePercent(settings.value("appearance/interfaceScale", 100).toInt());
     recomputeUiScale();
+    m_isGtkEnv = isGtkDesktop(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
     m_systemIsDark = settings.value("appearance/cachedSystemDark", false).toBool();
     m_systemPalette = QGuiApplication::palette();
     if (paletteIsDark(m_systemPalette)) {
@@ -48,6 +54,15 @@ ThemeManager::ThemeManager(QObject* parent)
         const QColor c(cachedAccent);
         if (c.isValid()) m_systemAccentColor = c;
     }
+    const bool kdeSession = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower().contains(QLatin1String("kde"))
+                            || qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower().contains(QLatin1String("plasma"))
+                            || !qEnvironmentVariableIsEmpty("KDE_FULL_SESSION");
+    if (!kdeSession) {
+        const QString cachedButtonLayout = settings.value("appearance/cachedButtonLayout").toString();
+        if (!cachedButtonLayout.isEmpty()) {
+            applyWindowButtonLayout(cachedButtonLayout, false);
+        }
+    }
     settings.remove("appearance/cachedSystemFont");
     const QString cachedFont = installedFamilyName(settings.value("appearance/cachedDesktopFont").toString());
     if (isUsableUiFamily(cachedFont)) {
@@ -56,6 +71,7 @@ ThemeManager::ThemeManager(QObject* parent)
 
     initSystemThemeDetection();
     detectSystemFont();
+    if (!kdeSession) detectWindowButtonLayout();
 
     if (m_themeMode == 0) {
         setDarkMode(false);
@@ -79,6 +95,7 @@ void ThemeManager::setThemeMode(int mode) {
         setDarkMode(true);
     } else {
         detectGnomeOrPortalTheme();
+        detectGtkTheme();
         detectKdeTheme();
         detectSystemAccentColor();
         setDarkMode(m_systemIsDark);
@@ -300,10 +317,16 @@ bool ThemeManager::isWayland() const {
     return env.value("XDG_SESSION_TYPE").compare("wayland", Qt::CaseInsensitive) == 0;
 }
 
+bool ThemeManager::isGtkDesktop(const QString& desktopEnv) {
+    const QString desktop = desktopEnv.toLower();
+    return desktop.contains(QLatin1String("gnome")) || desktop.contains(QLatin1String("ubuntu"))
+           || desktop.contains(QLatin1String("unity")) || desktop.contains(QLatin1String("cinnamon"))
+           || desktop.contains(QLatin1String("xfce")) || desktop.contains(QLatin1String("mate"))
+           || desktop.contains(QLatin1String("budgie")) || desktop.contains(QLatin1String("pantheon"));
+}
+
 bool ThemeManager::isGtkEnvironment() const {
-    const auto env = QProcessEnvironment::systemEnvironment();
-    const QString desktop = env.value("XDG_CURRENT_DESKTOP").toLower();
-    return desktop.contains("gnome") || desktop.contains("ubuntu") || desktop.contains("unity") || desktop.contains("cinnamon") || desktop.contains("xfce");
+    return m_isGtkEnv;
 }
 
 bool ThemeManager::paletteIsDark(const QPalette& pal) {
@@ -312,7 +335,69 @@ bool ThemeManager::paletteIsDark(const QPalette& pal) {
     return 0.299 * win.red() + 0.587 * win.green() + 0.114 * win.blue() < 128.0;
 }
 
+QPalette ThemeManager::adwaitaPalette(bool dark) {
+    static const QPalette cachedDark = buildAdwaitaPalette(true);
+    static const QPalette cachedLight = buildAdwaitaPalette(false);
+    return dark ? cachedDark : cachedLight;
+}
+
+QPalette ThemeManager::buildAdwaitaPalette(bool dark) {
+    QPalette pal;
+    if (dark) {
+        pal.setColor(QPalette::Window, QColor("#242424"));
+        pal.setColor(QPalette::Base, QColor("#1E1E1E"));
+        pal.setColor(QPalette::AlternateBase, QColor("#303030"));
+        pal.setColor(QPalette::WindowText, QColor("#FFFFFF"));
+        pal.setColor(QPalette::Text, QColor("#FFFFFF"));
+        pal.setColor(QPalette::PlaceholderText, QColor("#9A9996"));
+    } else {
+        pal.setColor(QPalette::Window, QColor("#FAFAFA"));
+        pal.setColor(QPalette::Base, QColor("#FFFFFF"));
+        pal.setColor(QPalette::AlternateBase, QColor("#EBEBEB"));
+        pal.setColor(QPalette::WindowText, QColor("#323232"));
+        pal.setColor(QPalette::Text, QColor("#323232"));
+        pal.setColor(QPalette::PlaceholderText, QColor("#636363"));
+    }
+    return pal;
+}
+
 QColor ThemeManager::systemPaletteColor(QPalette::ColorRole role) const {
+    if (m_gtkCssRoles.valid && m_gtkCssRoles.dark == m_isDarkMode) {
+        switch (role) {
+        case QPalette::Window:
+            return m_gtkCssRoles.window;
+        case QPalette::WindowText:
+        case QPalette::Text:
+            return m_gtkCssRoles.windowText;
+        case QPalette::Base:
+            return m_gtkCssRoles.base;
+        case QPalette::AlternateBase:
+            return m_gtkCssRoles.alternateBase;
+        default:
+            return {};
+        }
+    }
+    if (m_hasExplicitSystemPalette) {
+        const QColor win = m_systemPalette.color(QPalette::Window);
+        if (win.isValid() && paletteIsDark(m_systemPalette) == m_isDarkMode) {
+            return m_systemPalette.color(role);
+        }
+    }
+    if (m_isGtkEnv) {
+        if (!isKdeSession()) {
+            switch (role) {
+            case QPalette::Window:
+            case QPalette::WindowText:
+            case QPalette::Text:
+            case QPalette::Base:
+            case QPalette::AlternateBase:
+            case QPalette::PlaceholderText:
+                return adwaitaPalette(m_isDarkMode).color(role);
+            default:
+                return {};
+            }
+        }
+    }
     const QColor win = m_systemPalette.color(QPalette::Window);
     if (!win.isValid() || paletteIsDark(m_systemPalette) != m_isDarkMode) return QColor();
     return m_systemPalette.color(role);
@@ -643,7 +728,7 @@ QColor ThemeManager::selectedColor() const {
 }
 
 QColor ThemeManager::pinnedColor() const {
-    if (m_themeMode == 0) return QColor("#08081B3A");
+    if (m_themeMode == 0) return QColor("#F7F8F9");
     if (m_themeMode == 1) return QColor("#26000000");
     return m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 15);
 }
@@ -666,6 +751,28 @@ QColor ThemeManager::inputFillHoverColor() const {
     if (m_themeMode == 0) return QColor("#E5E7EB");
     if (m_themeMode == 1) return QColor("#1D2025");
     return cardBackgroundColor();
+}
+
+QColor ThemeManager::controlFillColor() const {
+    if (m_themeMode == 1 || (m_themeMode != 0 && m_isDarkMode)) return inputFillColor();
+    return surfaceColor();
+}
+
+QColor ThemeManager::controlFillHoverColor() const {
+    if (m_themeMode == 1 || (m_themeMode != 0 && m_isDarkMode)) return inputFillHoverColor();
+    if (m_themeMode == 0) return QColor("#F3F4F6");
+    return liftLightness(surfaceColor(), -0.02);
+}
+
+QColor ThemeManager::controlBorderColor() const {
+    if (m_themeMode == 1 || (m_themeMode != 0 && m_isDarkMode)) return borderColor();
+    return QColor(0, 0, 0, 46);
+}
+
+QColor ThemeManager::mediaPlaceholderColor() const {
+    if (m_themeMode == 0) return QColor("#DCDFE4");
+    if (m_themeMode == 1 || m_isDarkMode) return cardBackgroundColor();
+    return liftLightness(chatBackgroundColor(), -0.05);
 }
 
 QColor ThemeManager::dividerColor() const {
@@ -801,8 +908,188 @@ QColor ThemeManager::dropOverlayColor() const {
     return QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 45 : 28);
 }
 
+namespace {
+
+bool isKdeSession() {
+    static const bool kde = []() {
+        const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower();
+        return desktop.contains(QLatin1String("kde")) || desktop.contains(QLatin1String("plasma"))
+               || !qEnvironmentVariableIsEmpty("KDE_FULL_SESSION");
+    }();
+    return kde;
+}
+
+QString stripCssComments(const QString& input) {
+    QString out;
+    out.reserve(input.size());
+    int i = 0;
+    const int n = input.size();
+    while (i < n) {
+        if (i + 1 < n && input[i] == QLatin1Char('/') && input[i + 1] == QLatin1Char('*')) {
+            const int end = input.indexOf(QLatin1String("*/"), i + 2);
+            if (end < 0) break;
+            i = end + 2;
+            continue;
+        }
+        out.append(input[i]);
+        ++i;
+    }
+    return out;
+}
+
+int parseCssColorChannel(const QString& token) {
+    const QString t = token.trimmed();
+    if (t.endsWith(QLatin1Char('%'))) {
+        bool ok = false;
+        const double pct = t.left(t.size() - 1).trimmed().toDouble(&ok);
+        if (!ok || !std::isfinite(pct)) return -1;
+        return std::clamp(int(std::lround(pct * 2.55)), 0, 255);
+    }
+    bool ok = false;
+    const double val = t.toDouble(&ok);
+    if (!ok || !std::isfinite(val)) return -1;
+    return std::clamp(int(std::lround(val)), 0, 255);
+}
+
+int parseCssAlpha(const QString& token) {
+    const QString t = token.trimmed();
+    if (t.endsWith(QLatin1Char('%'))) {
+        bool ok = false;
+        const double pct = t.left(t.size() - 1).trimmed().toDouble(&ok);
+        if (!ok || !std::isfinite(pct)) return -1;
+        return std::clamp(int(std::lround(pct * 2.55)), 0, 255);
+    }
+    bool ok = false;
+    const double val = t.toDouble(&ok);
+    if (!ok || !std::isfinite(val)) return -1;
+    return std::clamp(int(std::lround(val * 255.0)), 0, 255);
+}
+
+QColor parseCssColorValue(const QString& rawValue) {
+    const QString v = rawValue.trimmed();
+    if (v.isEmpty()) return {};
+    if (v.startsWith(QLatin1Char('#'))) {
+        const QString hex = v.mid(1);
+        auto parseHexByte = [](const QString& s, int pos, bool* ok) -> int {
+            return s.mid(pos, 2).toInt(ok, 16);
+        };
+        auto parseHexNibble = [](const QChar ch, bool* ok) -> int {
+            const int n = QString(ch).toInt(ok, 16);
+            return n * 17;
+        };
+        if (hex.size() == 3 || hex.size() == 4) {
+            bool okR = false, okG = false, okB = false, okA = true;
+            const int r = parseHexNibble(hex[0], &okR);
+            const int g = parseHexNibble(hex[1], &okG);
+            const int b = parseHexNibble(hex[2], &okB);
+            const int a = hex.size() == 4 ? parseHexNibble(hex[3], &okA) : 255;
+            if (okR && okG && okB && okA) return QColor(r, g, b, a);
+            return {};
+        }
+        if (hex.size() == 6 || hex.size() == 8) {
+            bool okR = false, okG = false, okB = false, okA = true;
+            const int r = parseHexByte(hex, 0, &okR);
+            const int g = parseHexByte(hex, 2, &okG);
+            const int b = parseHexByte(hex, 4, &okB);
+            const int a = hex.size() == 8 ? parseHexByte(hex, 6, &okA) : 255;
+            if (okR && okG && okB && okA) return QColor(r, g, b, a);
+            return {};
+        }
+        return {};
+    }
+
+    const QString lower = v.toLower();
+    const bool isRgba = lower.startsWith(QLatin1String("rgba("));
+    const bool isRgb = lower.startsWith(QLatin1String("rgb("));
+    if ((isRgb || isRgba) && v.endsWith(QLatin1Char(')'))) {
+        const int open = v.indexOf(QLatin1Char('('));
+        const QString inner = v.mid(open + 1, v.size() - open - 2).trimmed();
+        QStringList parts;
+        QString alphaStr;
+        if (inner.contains(QLatin1Char(','))) {
+            parts = inner.split(QLatin1Char(','), Qt::SkipEmptyParts);
+            if (parts.size() == 4) alphaStr = parts.takeLast();
+        } else {
+            const int slash = inner.indexOf(QLatin1Char('/'));
+            const QString rgbPart = slash >= 0 ? inner.left(slash) : inner;
+            if (slash >= 0) alphaStr = inner.mid(slash + 1);
+            parts = rgbPart.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+        }
+        if (parts.size() != 3) return {};
+        const int r = parseCssColorChannel(parts[0]);
+        const int g = parseCssColorChannel(parts[1]);
+        const int b = parseCssColorChannel(parts[2]);
+        const int a = alphaStr.isEmpty() ? 255 : parseCssAlpha(alphaStr);
+        if (r < 0 || g < 0 || b < 0 || a < 0) return {};
+        return QColor(r, g, b, a);
+    }
+    return {};
+}
+
+QColor resolveCssDefineColor(const QHash<QString, QString>& defs, const QString& key) {
+    QString val = defs.value(key);
+    for (int hop = 0; hop < 4 && val.startsWith(QLatin1Char('@')); ++hop) {
+        val = defs.value(val.mid(1).trimmed().toLower());
+    }
+    return parseCssColorValue(val);
+}
+
+QColor firstValidCssColor(const QHash<QString, QString>& defs, std::initializer_list<const char*> keys) {
+    for (const char* k : keys) {
+        const QColor c = resolveCssDefineColor(defs, QString::fromLatin1(k));
+        if (c.isValid()) return c;
+    }
+    return {};
+}
+
+QString stripMatchingQuotes(QString val) {
+    val = val.trimmed();
+    if (val.size() >= 2) {
+        const QChar first = val.front();
+        const QChar last = val.back();
+        if ((first == QLatin1Char('"') && last == QLatin1Char('"'))
+            || (first == QLatin1Char('\'') && last == QLatin1Char('\''))) {
+            return val.mid(1, val.size() - 2).trimmed();
+        }
+    }
+    return val;
+}
+
+QByteArray readBoundedFile(const QString& path, qint64 maxBytes) {
+    const QFileInfo info(path);
+    if (!info.exists() || !info.isFile()) return {};
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    return file.read(maxBytes);
+}
+
+QString gtkSettingsIniValue(const QByteArray& content, const QString& targetKey) {
+    const QStringList lines = QString::fromUtf8(content).split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';'))
+            || line.startsWith(QLatin1Char('['))) {
+            continue;
+        }
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        if (line.left(eq).trimmed() == targetKey) return stripMatchingQuotes(line.mid(eq + 1));
+    }
+    return {};
+}
+
+QStringList gtkConfigDirs() {
+    return {
+        QDir::homePath() + QStringLiteral("/.config/gtk-4.0"),
+        QDir::homePath() + QStringLiteral("/.config/gtk-3.0")
+    };
+}
+
+}
+
 void ThemeManager::initSystemThemeDetection() {
     detectGnomeOrPortalTheme();
+    detectGtkTheme();
     detectKdeTheme();
     detectSystemAccentColor();
 
@@ -816,6 +1103,7 @@ void ThemeManager::initSystemThemeDetection() {
     );
 
     watchKdeGlobals();
+    if (m_isGtkEnv && !isKdeSession()) watchGtkConfigs();
 }
 
 namespace {
@@ -900,6 +1188,11 @@ void ThemeManager::watchKdeGlobals() {
 
 void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
     QColor next = detectedAccent;
+    bool fromGtkCss = false;
+    if (!next.isValid() && (m_isGtkEnv || m_gtkCssRoles.valid) && !isKdeSession() && m_gtkCssAccent.isValid()) {
+        next = m_gtkCssAccent;
+        fromGtkCss = true;
+    }
     if (!next.isValid()) {
         QFile kdeGlobals(kdeGlobalsPath());
         if (kdeGlobals.open(QIODevice::ReadOnly)) next = kdeAccentFromGlobals(kdeGlobals.readAll());
@@ -910,11 +1203,23 @@ void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
             next = highlight;
         }
     }
-    if (next.isValid() && next != m_systemAccentColor) {
-        m_systemAccentColor = next;
-        emit systemAccentColorChanged(m_systemAccentColor);
-        if (m_themeMode == 2) {
-            emit themeColorsChanged();
+    if (next.isValid()) {
+        m_accentFromGtkCss = fromGtkCss;
+        if (next != m_systemAccentColor) {
+            m_systemAccentColor = next;
+            emit systemAccentColorChanged(m_systemAccentColor);
+            if (m_themeMode == 2) {
+                emit themeColorsChanged();
+            }
+        }
+    } else if (m_accentFromGtkCss) {
+        m_accentFromGtkCss = false;
+        if (m_systemAccentColor.isValid()) {
+            m_systemAccentColor = QColor();
+            emit systemAccentColorChanged(m_systemAccentColor);
+            if (m_themeMode == 2) {
+                emit themeColorsChanged();
+            }
         }
     }
 }
@@ -946,7 +1251,7 @@ bool ThemeManager::gtkDarkFromSettingsIni(const QByteArray& content, bool* known
         const int eq = line.indexOf(QLatin1Char('='));
         if (eq <= 0) continue;
         const QString key = line.left(eq).trimmed();
-        const QString val = line.mid(eq + 1).trimmed().toLower();
+        const QString val = stripMatchingQuotes(line.mid(eq + 1)).toLower();
         if (key == QLatin1String("gtk-application-prefer-dark-theme")) {
             hasSetting = true;
             hasPreferDark = true;
@@ -1070,6 +1375,9 @@ void ThemeManager::detectKdeTheme() {
     if (viewBg.isValid()) m_systemPalette.setColor(QPalette::Base, viewBg);
     if (viewAlt.isValid()) m_systemPalette.setColor(QPalette::AlternateBase, viewAlt);
     if (viewMuted.isValid()) m_systemPalette.setColor(QPalette::PlaceholderText, viewMuted);
+    if (winBg.isValid() || winFg.isValid() || viewBg.isValid() || viewAlt.isValid() || viewMuted.isValid()) {
+        m_hasExplicitSystemPalette = true;
+    }
     if (known) {
         m_systemIsDark = dark;
         QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
@@ -1178,9 +1486,16 @@ QString ThemeManager::familyFromFontSpec(const QString& spec) {
     QString s = spec.trimmed();
     if (s.contains(',')) s = s.section(',', 0, 0).trimmed();
     QStringList words = s.split(' ', Qt::SkipEmptyParts);
-    bool sizeOk = false;
-    if (!words.isEmpty()) words.last().toDouble(&sizeOk);
-    if (sizeOk) words.removeLast();
+    if (!words.isEmpty()) {
+        QString sizeToken = words.last();
+        if (sizeToken.endsWith(QLatin1String("pt"), Qt::CaseInsensitive)
+            || sizeToken.endsWith(QLatin1String("px"), Qt::CaseInsensitive)) {
+            sizeToken.chop(2);
+        }
+        bool sizeOk = false;
+        sizeToken.toDouble(&sizeOk);
+        if (sizeOk) words.removeLast();
+    }
     static const QStringList kStyleWords{
         "thin", "hairline", "extralight", "ultralight", "light", "semilight", "book", "regular", "normal", "medium",
         "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black", "italic", "oblique",
@@ -1191,18 +1506,20 @@ QString ThemeManager::familyFromFontSpec(const QString& spec) {
 
 namespace {
 
-bool isKdeSession() {
-    const auto env = QProcessEnvironment::systemEnvironment();
-    const QString desktop = env.value(QStringLiteral("XDG_CURRENT_DESKTOP")).toLower();
-    return desktop.contains(QLatin1String("kde"))
-           || desktop.contains(QLatin1String("plasma"))
-           || !env.value(QStringLiteral("KDE_FULL_SESSION")).isEmpty();
-}
-
 QString readKdeFontSpec() {
     QFile kdeGlobals(kdeGlobalsPath());
     if (!kdeGlobals.open(QIODevice::ReadOnly)) return QString();
     return kdeValue(kdeGlobals.readAll(), QStringLiteral("General"), QStringLiteral("font"));
+}
+
+QString readGtkIniValue(const QString& key) {
+    for (const QString& dir : gtkConfigDirs()) {
+        const QByteArray raw = readBoundedFile(dir + QStringLiteral("/settings.ini"), 64 * 1024);
+        if (raw.isEmpty()) continue;
+        const QString val = gtkSettingsIniValue(raw, key);
+        if (!val.isEmpty()) return val;
+    }
+    return {};
 }
 
 QString userFontChoice() {
@@ -1218,9 +1535,241 @@ QString pickUiFont(const QStringList& specs) {
 
 }
 
+ThemeManager::GtkCssColors ThemeManager::gtkColorsFromCss(const QByteArray& content) {
+    GtkCssColors out;
+    if (content.isEmpty()) return out;
+    const QString clean = stripCssComments(QString::fromUtf8(content));
+    QHash<QString, QString> defs;
+    static const QRegularExpression kDefineRe(
+        QStringLiteral("@define-color\\s+([A-Za-z0-9_-]+)\\s+([^;]+);"),
+        QRegularExpression::CaseInsensitiveOption);
+    QRegularExpressionMatchIterator it = kDefineRe.globalMatch(clean);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        defs.insert(m.captured(1).trimmed().toLower(), m.captured(2).trimmed());
+    }
+    if (defs.isEmpty()) return out;
+
+    auto sanitizeSurface = [](QColor c) -> QColor {
+        if (!c.isValid() || c.alpha() < 128) return {};
+        c.setAlpha(255);
+        return c;
+    };
+
+    out.windowBg = sanitizeSurface(firstValidCssColor(defs, {"window_bg_color", "theme_bg_color"}));
+    out.viewBg = sanitizeSurface(firstValidCssColor(defs, {"view_bg_color", "theme_base_color"}));
+    out.headerbarBg = sanitizeSurface(firstValidCssColor(defs, {"headerbar_bg_color"}));
+
+    const QColor backdrop = out.windowBg.isValid() ? out.windowBg : out.headerbarBg;
+    out.windowFg = firstValidCssColor(defs, {"window_fg_color", "theme_fg_color"});
+    if (out.windowFg.isValid()) {
+        if (out.windowFg.alpha() < 255) {
+            if (backdrop.isValid()) out.windowFg = compositeOver(out.windowFg, backdrop);
+            else if (out.windowFg.alpha() < 128) out.windowFg = QColor();
+            else out.windowFg.setAlpha(255);
+        }
+    }
+
+    out.cardBg = firstValidCssColor(defs, {"card_bg_color"});
+    if (out.cardBg.isValid() && out.cardBg.alpha() < 255) {
+        if (out.cardBg.alpha() >= 16 && backdrop.isValid()) {
+            out.cardBg = compositeOver(out.cardBg, backdrop);
+        } else if (out.cardBg.alpha() >= 128) {
+            out.cardBg.setAlpha(255);
+        } else {
+            out.cardBg = QColor();
+        }
+    }
+
+    out.accentBg = sanitizeSurface(firstValidCssColor(defs, {"accent_bg_color", "accent_color", "theme_selected_bg_color"}));
+    if (out.accentBg.isValid()) {
+        const double l = oklabLightness(out.accentBg);
+        if (l < 0.15 || l > 0.92) out.accentBg = QColor();
+    }
+    return out;
+}
+
+QString ThemeManager::gtkFontFromSettingsIni(const QByteArray& content) {
+    return gtkSettingsIniValue(content, QStringLiteral("gtk-font-name"));
+}
+
+QString ThemeManager::gtkDecorationLayoutFromSettingsIni(const QByteArray& content) {
+    return gtkSettingsIniValue(content, QStringLiteral("gtk-decoration-layout"));
+}
+
+ThemeManager::WindowButtonLayout ThemeManager::parseWindowButtonLayout(const QString& spec) {
+    WindowButtonLayout def;
+    def.right = {QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
+    const QString trimmed = spec.trimmed().toLower();
+    if (trimmed.isEmpty()) return def;
+
+    const int colon = trimmed.indexOf(QLatin1Char(':'));
+    const QString leftStr = colon >= 0 ? trimmed.left(colon) : trimmed;
+    const QString rightStr = colon >= 0 ? trimmed.mid(colon + 1) : QString();
+
+    QSet<QString> seen;
+    auto parseSide = [&seen](const QString& side) -> QStringList {
+        QStringList out;
+        for (const QString& raw : side.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QString tok = raw.trimmed();
+            if ((tok == QLatin1String("minimize") || tok == QLatin1String("maximize") || tok == QLatin1String("close"))
+                && !seen.contains(tok)) {
+                seen.insert(tok);
+                out << tok;
+            }
+        }
+        return out;
+    };
+
+    WindowButtonLayout parsed;
+    parsed.left = parseSide(leftStr);
+    parsed.right = parseSide(rightStr);
+    if (parsed.left.isEmpty() && parsed.right.isEmpty()) return def;
+    return parsed;
+}
+
+void ThemeManager::applyGtkCssColors(const GtkCssColors& colors) {
+    m_gtkCssRoles = {};
+    m_gtkCssAccent = colors.accentBg;
+
+    const QColor win = colors.windowBg.isValid() ? colors.windowBg : colors.headerbarBg;
+    if (win.isValid()) {
+        m_gtkCssRoles.window = win;
+        m_gtkCssRoles.windowText = colors.windowFg;
+        m_gtkCssRoles.base = colors.viewBg.isValid() ? colors.viewBg : win;
+        m_gtkCssRoles.alternateBase = colors.cardBg.isValid()
+                                          ? colors.cardBg
+                                          : (colors.headerbarBg.isValid() && colors.headerbarBg != win
+                                                 ? colors.headerbarBg
+                                                 : QColor());
+        m_gtkCssRoles.dark = 0.299 * win.red() + 0.587 * win.green() + 0.114 * win.blue() < 128.0;
+        m_gtkCssRoles.valid = true;
+    }
+
+    if (!colors.accentBg.isValid() && m_accentFromGtkCss) {
+        m_accentFromGtkCss = false;
+        if (m_systemAccentColor.isValid()) {
+            m_systemAccentColor = QColor();
+            emit systemAccentColorChanged(m_systemAccentColor);
+        }
+    }
+
+    if (m_themeMode == 2) {
+        syncApplicationPalette();
+        emit themeColorsChanged();
+    }
+}
+
+void ThemeManager::detectGtkTheme() {
+    if (!m_isGtkEnv || isKdeSession()) return;
+    GtkCssColors merged;
+    for (const QString& dir : gtkConfigDirs()) {
+        const QByteArray raw = readBoundedFile(dir + QStringLiteral("/gtk.css"), 256 * 1024);
+        if (raw.isEmpty()) continue;
+        const GtkCssColors parsed = gtkColorsFromCss(raw);
+        if (!merged.windowBg.isValid() && parsed.windowBg.isValid()) merged.windowBg = parsed.windowBg;
+        if (!merged.windowFg.isValid() && parsed.windowFg.isValid()) merged.windowFg = parsed.windowFg;
+        if (!merged.viewBg.isValid() && parsed.viewBg.isValid()) merged.viewBg = parsed.viewBg;
+        if (!merged.cardBg.isValid() && parsed.cardBg.isValid()) merged.cardBg = parsed.cardBg;
+        if (!merged.headerbarBg.isValid() && parsed.headerbarBg.isValid()) merged.headerbarBg = parsed.headerbarBg;
+        if (!merged.accentBg.isValid() && parsed.accentBg.isValid()) merged.accentBg = parsed.accentBg;
+    }
+    applyGtkCssColors(merged);
+}
+
+void ThemeManager::watchGtkConfigs() {
+    const QStringList dirs = gtkConfigDirs();
+    QStringList watchPaths;
+    for (const QString& dir : dirs) {
+        if (QDir(dir).exists()) watchPaths << dir;
+        for (const QString& name : {QStringLiteral("/settings.ini"), QStringLiteral("/gtk.css")}) {
+            const QString filePath = dir + name;
+            if (QFile::exists(filePath)) watchPaths << filePath;
+        }
+    }
+    if (watchPaths.isEmpty()) return;
+    if (!m_gtkWatcher) {
+        m_gtkWatcher = new QFileSystemWatcher(this);
+        m_gtkDebounce.setSingleShot(true);
+        m_gtkDebounce.setInterval(150);
+        connect(&m_gtkDebounce, &QTimer::timeout, this, [this]() {
+            for (const QString& dir : gtkConfigDirs()) {
+                for (const QString& name : {QStringLiteral("/settings.ini"), QStringLiteral("/gtk.css")}) {
+                    const QString filePath = dir + name;
+                    if (QFile::exists(filePath) && !m_gtkWatcher->files().contains(filePath)) {
+                        m_gtkWatcher->addPath(filePath);
+                    }
+                }
+            }
+            detectGtkTheme();
+            detectGnomeOrPortalTheme();
+            detectSystemAccentColor();
+            detectSystemFont();
+            detectWindowButtonLayout();
+        });
+        connect(m_gtkWatcher, &QFileSystemWatcher::fileChanged, &m_gtkDebounce, qOverload<>(&QTimer::start));
+        connect(m_gtkWatcher, &QFileSystemWatcher::directoryChanged, &m_gtkDebounce, qOverload<>(&QTimer::start));
+    }
+    m_gtkWatcher->addPaths(watchPaths);
+}
+
+void ThemeManager::applyWindowButtonLayout(const QString& spec, bool persist) {
+    const WindowButtonLayout layout = parseWindowButtonLayout(spec);
+    if (persist && !spec.trimmed().isEmpty()) {
+        QSettings().setValue(QStringLiteral("appearance/cachedButtonLayout"), spec.trimmed());
+    }
+    if (m_titleBarLeftButtons != layout.left || m_titleBarRightButtons != layout.right) {
+        m_titleBarLeftButtons = layout.left;
+        m_titleBarRightButtons = layout.right;
+        emit windowButtonLayoutChanged();
+    }
+}
+
+void ThemeManager::detectWindowButtonLayout() {
+    if (isKdeSession()) return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "Read"
+    );
+    msg << "org.gnome.desktop.wm.preferences" << "button-layout";
+
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
+    auto* watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<ThemeManager> self(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher]() {
+        watcher->deleteLater();
+        if (!self) return;
+        QString spec;
+        QDBusPendingReply<QDBusVariant> reply = *watcher;
+        if (reply.isValid()) {
+            spec = unwrapDbusVariant(reply.value().variant()).toString().trimmed();
+        }
+        if (spec.isEmpty()) {
+            spec = readGtkIniValue(QStringLiteral("gtk-decoration-layout"));
+        }
+        if (!spec.isEmpty()) {
+            self->applyWindowButtonLayout(spec, true);
+        } else {
+            QSettings().remove(QStringLiteral("appearance/cachedButtonLayout"));
+            self->applyWindowButtonLayout(QString(), false);
+        }
+    });
+}
+
 #ifdef ZALOS_TESTING
 QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
     return pickUiFont({spec});
+}
+
+void ThemeManager::setGtkCssForTesting(const QByteArray& css) {
+    applyGtkCssColors(gtkColorsFromCss(css));
+    applySystemAccentColor(QColor());
+}
+
+void ThemeManager::setWindowButtonLayoutForTesting(const QString& spec) {
+    applyWindowButtonLayout(spec, false);
 }
 #endif
 
@@ -1239,8 +1788,9 @@ void ThemeManager::detectSystemFont() {
         applyDetectedFont(pickUiFont({user, kdeSpec}));
         return;
     }
+    const QString gtkSpec = readGtkIniValue(QStringLiteral("gtk-font-name"));
     if (m_systemFontFamily.isEmpty() || !isUsableUiFamily(m_systemFontFamily)) {
-        applyDetectedFont(pickUiFont({user, kdeSpec}));
+        applyDetectedFont(pickUiFont({user, gtkSpec, kdeSpec}));
     }
 
     QDBusMessage msg = QDBusMessage::createMethodCall(
@@ -1254,13 +1804,13 @@ void ThemeManager::detectSystemFont() {
     QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
     auto* watcher = new QDBusPendingCallWatcher(pending, this);
     QPointer<ThemeManager> self(this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher, user, kdeSpec]() {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher, user, gtkSpec, kdeSpec]() {
         watcher->deleteLater();
         if (!self) return;
         QString portalSpec;
         QDBusPendingReply<QDBusVariant> reply = *watcher;
         if (reply.isValid()) portalSpec = unwrapDbusVariant(reply.value().variant()).toString();
-        self->applyDetectedFont(pickUiFont({user, portalSpec, kdeSpec}));
+        self->applyDetectedFont(pickUiFont({user, portalSpec, gtkSpec, kdeSpec}));
     });
 }
 
@@ -1293,16 +1843,27 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
     } else if (key == QLatin1String("font-name")) {
         if (raw.isValid() && !isKdeSession()) {
             const QString spec = unwrapDbusVariant(raw).toString();
-            applyDetectedFont(pickUiFont({userFontChoice(), spec}));
+            applyDetectedFont(pickUiFont({userFontChoice(), spec, readGtkIniValue(QStringLiteral("gtk-font-name"))}));
             return;
         }
         detectSystemFont();
+    } else if (key == QLatin1String("button-layout")) {
+        if (raw.isValid()) {
+            const QString spec = unwrapDbusVariant(raw).toString().trimmed();
+            if (!spec.isEmpty()) {
+                applyWindowButtonLayout(spec, true);
+                return;
+            }
+        }
+        detectWindowButtonLayout();
     } else if (ns == QLatin1String("org.freedesktop.appearance")) {
         detectGnomeOrPortalTheme();
         detectSystemAccentColor();
     } else if (ns == QLatin1String("org.gnome.desktop.interface")) {
         detectGnomeOrPortalTheme();
         detectSystemFont();
+    } else if (ns == QLatin1String("org.gnome.desktop.wm.preferences")) {
+        detectWindowButtonLayout();
     }
 }
 

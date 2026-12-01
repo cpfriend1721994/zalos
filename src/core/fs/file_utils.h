@@ -12,6 +12,7 @@ public:
     static bool sandboxed();
 
     static QProcessEnvironment launchEnvironment(const QProcessEnvironment& env);
+    static QString trustedAppImagePath();
 
     static QString urlLauncher();
 

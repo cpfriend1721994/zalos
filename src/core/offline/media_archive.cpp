@@ -68,6 +68,10 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_pumpTimer = new QTimer(this);
     m_pumpTimer->setSingleShot(true);
     connect(m_pumpTimer, &QTimer::timeout, this, &MediaArchive::pumpQueue);
+    m_statsTimer = new QTimer(this);
+    m_statsTimer->setSingleShot(true);
+    m_statsTimer->setInterval(300);
+    connect(m_statsTimer, &QTimer::timeout, this, &MediaArchive::refreshStatsNow);
 }
 
 MediaArchive::~MediaArchive() {
@@ -211,6 +215,7 @@ void MediaArchive::unbindAccount() {
     {
         QMutexLocker locker(&m_lookupMutex);
         m_urlToPath.clear();
+        m_lookupRoot.clear();
     }
     m_uid.clear();
     m_accountHash.clear();
@@ -271,6 +276,8 @@ bool MediaArchive::openIndexDatabase() {
 }
 
 void MediaArchive::closeIndexDatabase() {
+    m_batchDepth = 0;
+    m_batchOpen = false;
     if (!m_db.isValid()) return;
     const QString connName = m_db.connectionName();
     if (m_db.isOpen()) m_db.close();
@@ -278,33 +285,47 @@ void MediaArchive::closeIndexDatabase() {
     if (!connName.isEmpty()) QSqlDatabase::removeDatabase(connName);
 }
 
+void MediaArchive::beginBatch() {
+    if (m_batchDepth++ == 0 && m_db.isOpen()) m_batchOpen = m_db.transaction();
+}
+
+void MediaArchive::endBatch() {
+    if (m_batchDepth == 0 || --m_batchDepth > 0) return;
+    if (m_batchOpen && m_db.isOpen()) m_db.commit();
+    m_batchOpen = false;
+}
+
+QByteArray MediaArchive::lookupKey(const QString& url) {
+    return QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha256).left(16);
+}
+
 void MediaArchive::loadLookupMap() {
-    QHash<QString, QString> loaded;
+    QHash<QByteArray, QString> loaded;
     if (m_db.isOpen()) {
         QSqlQuery q(m_db);
+        q.setForwardOnly(true);
         if (q.exec(QStringLiteral("SELECT url, local_path FROM media_items;"))) {
             while (q.next()) {
                 const QString url = q.value(0).toString();
                 const QString rel = q.value(1).toString();
-                const QString full = QFileInfo(rel).isAbsolute() ? rel : QDir(m_accountDir).filePath(rel);
-                if (QFileInfo::exists(full)) registerEntry(loaded, url, full);
+                if (!url.isEmpty() && !rel.isEmpty()) loaded.insert(lookupKey(url), rel);
             }
         }
     }
     QMutexLocker locker(&m_lookupMutex);
     m_urlToPath = std::move(loaded);
-}
-
-void MediaArchive::registerEntry(QHash<QString, QString>& map, const QString& url, const QString& path) {
-    if (!url.isEmpty() && !path.isEmpty()) map.insert(url, path);
+    m_lookupRoot = m_accountDir;
 }
 
 QString MediaArchive::localPathForUrl(const QString& url) const {
     if (url.isEmpty()) return {};
     QMutexLocker locker(&m_lookupMutex);
-    const QString path = m_urlToPath.value(url);
+    const QString rel = m_urlToPath.value(lookupKey(url));
+    const QString root = m_lookupRoot;
     locker.unlock();
-    if (!path.isEmpty() && QFileInfo::exists(path)) return path;
+    if (rel.isEmpty()) return {};
+    const QString path = QFileInfo(rel).isAbsolute() ? rel : QDir(root).filePath(rel);
+    if (QFileInfo::exists(path)) return path;
     return {};
 }
 
@@ -357,9 +378,52 @@ void MediaArchive::enqueueMessage(const QString& convId, const Models::MessageIt
     }
 }
 
+void MediaArchive::scheduleStatsRefresh() {
+    if (m_statsTimer) m_statsTimer->start();
+    else refreshStatsNow();
+}
+
+void MediaArchive::startRescue(const QString& urlHash, const QString& src, const QString& url, const QString& msgId,
+                               const QString& cliMsgId, const QString& convId, const QString& kind, const QString& fileName,
+                               qint64 expectedBytes, qint64 msgTs) {
+    const QString rel = targetPathFor(kind, urlHash, url, fileName);
+    const QString dst = containedPath(rel);
+    if (dst.isEmpty()) {
+        queueUrl(convId, msgId, cliMsgId, kind, url, fileName, expectedBytes, msgTs, false);
+        return;
+    }
+    m_rescuing.insert(urlHash);
+    const QString accountDir = m_accountDir;
+    QPointer<MediaArchive> self(this);
+    QThreadPool::globalInstance()->start([=]() {
+        QDir().mkpath(QFileInfo(dst).absolutePath());
+        QFile::remove(dst);
+        const bool copied = QFile::copy(src, dst);
+        if (copied) QFile::setPermissions(dst, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        const qint64 sz = copied ? QFileInfo(dst).size() : 0;
+        MediaArchive* target = self.data();
+        if (!target) return;
+        QMetaObject::invokeMethod(target, [=]() {
+            if (!self) return;
+            self->m_rescuing.remove(urlHash);
+            if (self->m_accountDir != accountDir) {
+                QFile::remove(dst);
+                return;
+            }
+            if (sz > 0 && self->insertMediaItem(urlHash, url, msgId, cliMsgId, convId, kind, rel, fileName, sz, msgTs)) {
+                self->removeQueueEntry(urlHash);
+                self->scheduleStatsRefresh();
+                return;
+            }
+            QFile::remove(dst);
+            self->queueUrl(convId, msgId, cliMsgId, kind, url, fileName, expectedBytes, msgTs, false);
+        }, Qt::QueuedConnection);
+    });
+}
+
 void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const QString& cliMsgId, const QString& kind,
-                            const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs) {
-    if (!m_db.isOpen() || url.isEmpty()) return;
+                            const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs, bool allowRescue) {
+    if (!m_db.isOpen() || url.isEmpty() || !isKindEnabled(kind)) return;
     const QUrl parsed(url);
     if (!isAllowedCdnUrl(parsed, m_allowLoopbackForTesting)) return;
     const QString uHash = urlHashOf(url);
@@ -377,9 +441,13 @@ void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const Q
         del.exec();
     }
 
-    if (rescueFromCache(uHash, url, msgId, cliMsgId, convId, kind, fileName, msgTs)) {
-        refreshStatsNow();
-        return;
+    if (m_rescuing.contains(uHash)) return;
+    if (allowRescue) {
+        const QString src = cacheSourceForUrl(url, kind);
+        if (!src.isEmpty()) {
+            startRescue(uHash, src, url, msgId, cliMsgId, convId, kind, fileName, expectedBytes, msgTs);
+            return;
+        }
     }
 
     const bool hasCap = m_maxAutoSaveMb > 0;
@@ -425,8 +493,20 @@ QString MediaArchive::cacheSourceForUrl(const QString& url, const QString& kind)
     return {};
 }
 
+bool MediaArchive::isKnownKind(const QString& kind) {
+    return kind == QLatin1String("photos") || kind == QLatin1String("videos") || kind == QLatin1String("voice")
+           || kind == QLatin1String("files");
+}
+
+QString MediaArchive::containedPath(const QString& rel) const {
+    if (m_accountDir.isEmpty() || rel.isEmpty()) return {};
+    const QString root = QDir::cleanPath(m_accountDir);
+    const QString full = QDir::cleanPath(QFileInfo(rel).isAbsolute() ? rel : root + QLatin1Char('/') + rel);
+    return full.startsWith(root + QLatin1Char('/')) ? full : QString();
+}
+
 QString MediaArchive::targetPathFor(const QString& kind, const QString& urlHash, const QString& url, const QString& fileName) const {
-    const QString sub = kind.isEmpty() ? QStringLiteral("files") : kind;
+    const QString sub = isKnownKind(kind) ? kind : QStringLiteral("files");
     return sub + QLatin1Char('/') + urlHash + suffixFromUrlOrName(url, fileName, sub);
 }
 
@@ -435,7 +515,8 @@ bool MediaArchive::rescueFromCache(const QString& urlHash, const QString& url, c
     const QString src = cacheSourceForUrl(url, kind);
     if (src.isEmpty()) return false;
     const QString rel = targetPathFor(kind, urlHash, url, fileName);
-    const QString dst = QDir(m_accountDir).filePath(rel);
+    const QString dst = containedPath(rel);
+    if (dst.isEmpty()) return false;
     QDir().mkpath(QFileInfo(dst).absolutePath());
     QFile::remove(dst);
     if (!QFile::copy(src, dst)) return false;
@@ -473,7 +554,7 @@ bool MediaArchive::insertMediaItem(const QString& urlHash, const QString& url, c
     const QString full = QFileInfo(localPath).isAbsolute() ? localPath : QDir(m_accountDir).filePath(localPath);
     {
         QMutexLocker locker(&m_lookupMutex);
-        m_urlToPath.insert(url, full);
+        m_urlToPath.insert(lookupKey(url), localPath);
     }
     emit mediaArchived(url, full);
     return true;
@@ -534,7 +615,7 @@ void MediaArchive::pumpQueue() {
             continue;
         }
         if (rescueFromCache(task.urlHash, task.url, task.msgId, task.cliMsgId, task.convId, task.kind, task.fileName, task.msgTs)) {
-            refreshStatsNow();
+            scheduleStatsRefresh();
             continue;
         }
         m_inFlight.insert(task.urlHash);
@@ -633,7 +714,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         if (*sizeExceeded) {
             QFile::remove(partPath);
             self->markQueueState(task.urlHash, QStringLiteral("skipped_size"), task.attempts, 0);
-            self->refreshStatsNow();
+            self->scheduleStatsRefresh();
             self->schedulePump();
             return;
         }
@@ -654,7 +735,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
                                          QDateTime::currentMSecsSinceEpoch() + delay);
                 }
             }
-            self->refreshStatsNow();
+            self->scheduleStatsRefresh();
             self->schedulePump();
             return;
         }
@@ -663,7 +744,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         if (finalSize <= 0) {
             QFile::remove(partPath);
             self->markQueueState(task.urlHash, QStringLiteral("failed"), task.attempts + 1, 0);
-            self->refreshStatsNow();
+            self->scheduleStatsRefresh();
             self->schedulePump();
             return;
         }
@@ -680,7 +761,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
                                   task.fileName, finalSize, task.msgTs)) {
             self->removeQueueEntry(task.urlHash);
         }
-        self->refreshStatsNow();
+        self->scheduleStatsRefresh();
         self->schedulePump();
     });
 }
@@ -718,12 +799,13 @@ void MediaArchive::removeFilesForWhere(const QString& whereClause, const QVarian
                 hashes << sel.value(0).toString();
                 urls << sel.value(1).toString();
                 const QString rel = sel.value(2).toString();
-                paths << (QFileInfo(rel).isAbsolute() ? rel : QDir(m_accountDir).filePath(rel));
+                paths << containedPath(rel);
             }
         }
     }
 
     for (const QString& p : paths) {
+        if (p.isEmpty()) continue;
         QFile::remove(p);
         QFile::remove(p + QStringLiteral(".part"));
     }
@@ -740,7 +822,7 @@ void MediaArchive::removeFilesForWhere(const QString& whereClause, const QVarian
 
     if (!urls.isEmpty()) {
         QMutexLocker locker(&m_lookupMutex);
-        for (const QString& u : urls) m_urlToPath.remove(u);
+        for (const QString& u : urls) m_urlToPath.remove(lookupKey(u));
     }
     refreshStatsNow();
 }
@@ -868,7 +950,10 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
         impDb.setDatabaseName(importedIndexPath);
         if (impDb.open()) {
             QSqlQuery q(impDb);
-            if (q.exec(QStringLiteral(
+            q.exec(QStringLiteral("PRAGMA trusted_schema=OFF;"));
+            const bool intact = q.exec(QStringLiteral("PRAGMA quick_check;")) && q.next()
+                                && q.value(0).toString() == QLatin1String("ok");
+            if (intact && q.exec(QStringLiteral(
                     "SELECT url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path, file_name, msg_ts "
                     "FROM media_items;"))) {
                 while (q.next()) {
@@ -882,6 +967,8 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
                     const QString fileName = q.value(7).toString();
                     const qint64 msgTs = q.value(8).toLongLong();
                     if (rel.contains(QStringLiteral("..")) || QFileInfo(rel).isAbsolute()) continue;
+                    if (!kind.isEmpty() && !isKnownKind(kind)) continue;
+                    if (url.isEmpty() || uHash != urlHashOf(url)) continue;
                     const QString srcFile = QDir(extractedDir).filePath(QStringLiteral("media/") + rel);
                     if (!QFileInfo::exists(srcFile)) continue;
 
@@ -890,14 +977,13 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
                     chk.bindValue(QStringLiteral(":h"), uHash);
                     if (chk.exec() && chk.next()) {
                         const QString existingRel = chk.value(0).toString();
-                        const QString existingFull = QFileInfo(existingRel).isAbsolute()
-                                                         ? existingRel
-                                                         : QDir(m_accountDir).filePath(existingRel);
-                        if (QFileInfo::exists(existingFull)) continue;
+                        const QString existingFull = containedPath(existingRel);
+                        if (!existingFull.isEmpty() && QFileInfo::exists(existingFull)) continue;
                     }
 
                     const QString dstRel = targetPathFor(kind, uHash, url, fileName);
-                    const QString dstFull = QDir(m_accountDir).filePath(dstRel);
+                    const QString dstFull = containedPath(dstRel);
+                    if (dstFull.isEmpty()) continue;
                     QDir().mkpath(QFileInfo(dstFull).absolutePath());
                     QFile::remove(dstFull);
                     if (!QFile::copy(srcFile, dstFull)) continue;

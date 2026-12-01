@@ -569,6 +569,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 60
                 Text {
+                    textFormat: Text.PlainText
                     text: ImageViewerState.currentIsMine ? I18n.t("Bạn", "You") : ImageViewerState.currentSenderName
                     color: "#FFFFFF"
                     font.family: Theme.fontFamily

@@ -1,4 +1,5 @@
 #include "system_tray.h"
+#include "fs/file_utils.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -685,7 +686,7 @@ QStringList SystemTrayController::launcherDesktopFiles() {
         if (!names.contains(name)) names << name;
     };
     add(QGuiApplication::desktopFileName());
-    const QString appImage = qEnvironmentVariable("APPIMAGE").section(QLatin1Char('/'), -1);
+    const QString appImage = Fs::FileUtils::trustedAppImagePath().section(QLatin1Char('/'), -1);
     if (!appImage.isEmpty()) {
         QString base = appImage;
         base.remove(QRegularExpression(QStringLiteral("\\.AppImage$"), QRegularExpression::CaseInsensitiveOption));

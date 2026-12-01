@@ -25,7 +25,7 @@ Item {
     readonly property bool ready: (img.status === Image.Ready && img.source.toString().length > 0) || root.animReady
     readonly property real screenDpr: Screen.devicePixelRatio || 1
     function decodeEdge(px: real): int {
-        return Math.min(2048, Math.max(128, Math.ceil(px * root.screenDpr / 128) * 128));
+        return Math.min(2048, Math.max(128, Math.ceil(px / 128) * 128));
     }
     readonly property size layerTextureSize: Qt.size(Math.min(4096, Math.max(1, Math.ceil(root.width * (root.screenDpr > 1 ? root.screenDpr : 1)))),
                                                      Math.min(4096, Math.max(1, Math.ceil(root.height * (root.screenDpr > 1 ? root.screenDpr : 1)))))

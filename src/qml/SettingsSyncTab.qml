@@ -7,6 +7,7 @@ import Zalos
 ColumnLayout {
     id: syncTab
     spacing: 12
+    readonly property Item backupSectionItem: backupSectionTitle
 
     function refresh(): void {
         ZaloClient.mediaArchive.refreshStatsAsync();
@@ -56,6 +57,7 @@ ColumnLayout {
             spacing: Theme.dp(12)
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: settingRow.title
                 font.family: Theme.fontFamily
@@ -92,6 +94,7 @@ ColumnLayout {
             spacing: Theme.dp(12)
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: toggleRow.title
                 font.family: Theme.fontFamily
@@ -302,7 +305,11 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SectionTitle { text: I18n.t("Sao lưu & chuyển máy", "Backup & transfer") }
+    SectionTitle {
+        id: backupSectionTitle
+        objectName: "backupSectionTitle"
+        text: I18n.t("Sao lưu & chuyển máy", "Backup & transfer")
+    }
     SectionHint {
         text: I18n.t("Xuất tin nhắn và media đã lưu thành một tệp dự phòng để chuyển sang máy khác, hoặc nhập lại vào đúng tài khoản này mà không ghi đè dữ liệu hiện có.",
                      "Export saved messages and media into a single backup file to move to another computer, or merge it back into this account without overwriting existing data.")
@@ -376,7 +383,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(6)
                 radius: Theme.dp(3)
-                color: ThemeManager.inputFillColor
+                color: ThemeManager.controlBorderColor
                 Rectangle {
                     width: parent.width * Math.max(0.02, ZaloClient.dataTransfer.progress)
                     height: parent.height

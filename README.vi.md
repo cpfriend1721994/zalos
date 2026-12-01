@@ -45,7 +45,7 @@
 ## ✨ Tính năng
 
 - **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.8.3 LTS đóng gói sẵn (~21–26 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
-- **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
+- **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt (chọn OpenGL hoặc Vulkan; Vulkan chỉ hiện khi máy chạy được) và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
 - **Tự đổi giao diện sáng/tối** — bám theo màu và font chữ của desktop theo thời gian thực trên cả GNOME và KDE; dùng Noto Sans khi font của desktop không có hoặc không đủ tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
   thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), và tìm kiếm toàn bộ lịch sử;
@@ -182,7 +182,7 @@ docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm 
 docker compose run --rm package-nix      # dist/*-nixos.tar.gz
 ```
 
-Đẩy một tag theo chuẩn semantic (`git tag v1.3.4 && git push origin v1.3.4`) sẽ build toàn bộ gói và phát hành
+Đẩy một tag theo chuẩn semantic (`git tag v1.3.5 && git push origin v1.3.5`) sẽ build toàn bộ gói và phát hành
 một GitHub Release.
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.

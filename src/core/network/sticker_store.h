@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
 #include <QHash>
@@ -96,6 +97,7 @@ private:
     QList<int> m_excludedCates;
     QHash<int, QVariantList> m_byCategory;
     mutable QHash<QString, QVariantMap> m_info;
+    mutable QStringList m_infoOrder;
     mutable bool m_cacheLoaded{false};
     QVariantList m_stickers;
     int m_current{kRecentId};

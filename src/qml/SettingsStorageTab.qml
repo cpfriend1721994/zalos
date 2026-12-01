@@ -79,6 +79,7 @@ ColumnLayout {
             spacing: Theme.dp(12)
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: settingRow.title
                 font.family: Theme.fontFamily

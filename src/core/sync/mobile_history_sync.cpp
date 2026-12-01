@@ -49,6 +49,7 @@ constexpr int kConfirmTimeoutMs = 3 * 60 * 1000;
 constexpr int kBackupTimeoutMs = 30 * 60 * 1000;
 constexpr int kNoiseBatch = 100;
 constexpr int kDownloadStallMs = 2 * 60 * 1000;
+constexpr qint64 kMaxBackupDownloadBytes = qint64(16) << 30;
 constexpr int kReleaseAckMs = 2000;
 constexpr int kBatchIdleMs = 20 * 1000;
 constexpr int kFirstBatchMs = 60 * 1000;
@@ -1139,7 +1140,12 @@ void MobileHistorySync::download() {
         }
     });
     connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, gen](qint64 got, qint64 total) {
-        if (!reply || gen != m_generation || total <= 0) return;
+        if (!reply || gen != m_generation) return;
+        if (got > kMaxBackupDownloadBytes || total > kMaxBackupDownloadBytes) {
+            reply->abort();
+            return;
+        }
+        if (total <= 0) return;
         m_timeout.start(kDownloadStallMs);
         setState(Importing, L("Đang tải bản sao lưu từ máy chủ Zalo...", "Downloading the backup from Zalo..."),
                  20 + int(30.0 * double(got) / double(total)));
@@ -1763,7 +1769,19 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
             out.errorKind = V2MessageParseResult::InvalidFraming;
             return out;
         }
+        constexpr qsizetype kMaxFramesPerBatch = 4096;
+        constexpr qsizetype kMaxRowsPerBatch = 500000;
+        if (frames.size() > kMaxFramesPerBatch) {
+            out.errorKind = V2MessageParseResult::InvalidFraming;
+            return out;
+        }
         for (const QByteArrayView frame : frames) {
+            qsizetype rows = 0;
+            for (const auto& c : out.conversations) rows += c.rows.size();
+            if (rows > kMaxRowsPerBatch) {
+                out.errorKind = V2MessageParseResult::ParseFailed;
+                return out;
+            }
             QByteArray compressed;
             const V2::CryptoStatus st = V2::openMessage(session, frame, &compressed);
             if (st != V2::CryptoStatus::Ok) {

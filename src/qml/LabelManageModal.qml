@@ -301,6 +301,7 @@ Item {
         title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
         okText: I18n.t("Xóa", "Delete")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",

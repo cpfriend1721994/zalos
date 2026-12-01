@@ -684,6 +684,8 @@ void ZaloClient::loadSession() {
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
     m_startupHardwareAcceleration = m_hardwareAcceleration;
     m_hardwareAccelerationFailed = !m_hardwareAcceleration && !Platform::RenderGuard::lastFailure().isEmpty();
+    m_renderBackendChoice = Platform::RenderGuard::backendChoice();
+    m_startupRenderBackendChoice = m_renderBackendChoice;
     m_interfaceScale = normalizeInterfaceScale(settings.value("appearance/interfaceScale", 100).toInt());
     m_customWindowFrame = Platform::WindowFrame::customFrameEnabled();
     m_startupCustomWindowFrame = m_customWindowFrame;
@@ -1750,7 +1752,23 @@ void ZaloClient::reportOpenFailure(const QUrl& url) {
                   "No app can open this link. The link was copied."));
 }
 
+bool ZaloClient::isRiskyToOpen(const QString& path) {
+    static const QSet<QString> kRisky{
+        QStringLiteral("desktop"), QStringLiteral("exe"), QStringLiteral("msi"), QStringLiteral("bat"), QStringLiteral("cmd"),
+        QStringLiteral("com"), QStringLiteral("scr"), QStringLiteral("jar"), QStringLiteral("sh"), QStringLiteral("bash"),
+        QStringLiteral("run"), QStringLiteral("bin"), QStringLiteral("appimage"), QStringLiteral("py"), QStringLiteral("pl"),
+        QStringLiteral("ps1"), QStringLiteral("vbs"), QStringLiteral("lnk"), QStringLiteral("flatpakref"),
+        QStringLiteral("flatpakrepo")};
+    return kRisky.contains(QFileInfo(path).suffix().toLower());
+}
+
 bool ZaloClient::openLocalFile(const QString& path) {
+    if (isRiskyToOpen(path)) {
+        Fs::FileUtils::openLocalPath(QFileInfo(path).absolutePath());
+        emit notice(L("Tệp này có thể chạy chương trình nên Zalos mở thư mục chứa tệp thay vì mở trực tiếp.",
+                      "This file can run programs, so Zalos opened its folder instead of the file."));
+        return true;
+    }
     if (Fs::FileUtils::openLocalPath(path)) return true;
     emit notice(L("Không có ứng dụng nào mở được tệp này. Tệp vẫn được lưu tại ", "No app could open this file. It is saved at ")
                 + QDir::toNativeSeparators(path));

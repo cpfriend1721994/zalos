@@ -1,6 +1,7 @@
 #include "zalo_client_internal.h"
 #include "platform/background_portal.h"
 #include "platform/theme_manager.h"
+#include "platform/vulkan_probe.h"
 
 #include <QCollator>
 #include <algorithm>
@@ -839,7 +840,7 @@ QVariantList ZaloClient::getClipboardAttachments() {
     if (mime->hasImage()) {
         QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
-            const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+            const QString tempDir = Platform::StorageManager::privateTempDir();
             const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
                                          .arg(tempDir)
                                          .arg(QDateTime::currentMSecsSinceEpoch())
@@ -870,7 +871,7 @@ bool ZaloClient::pasteClipboardToDraft() {
     if (mime->hasImage()) {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
-            const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+            const QString tempDir = Platform::StorageManager::privateTempDir();
             const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
                                          .arg(tempDir)
                                          .arg(QDateTime::currentMSecsSinceEpoch())
@@ -923,7 +924,7 @@ bool ZaloClient::tryPasteClipboardImage() {
     if (mime->hasImage()) {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
-            const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+            const QString tempDir = Platform::StorageManager::privateTempDir();
             const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
                                          .arg(tempDir)
                                          .arg(QDateTime::currentMSecsSinceEpoch())
@@ -1181,7 +1182,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                       : msgType == QLatin1String("video") ? QStringLiteral(".mp4")
                                                           : QString();
             }
-            const QString tempDir = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+            const QString tempDir = QDir(Platform::StorageManager::privateTempDir())
                                         .filePath(QStringLiteral("zalos_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
@@ -1429,6 +1430,60 @@ void ZaloClient::setHardwareAcceleration(bool val) {
     if (val) m_hardwareAccelerationFailed = false;
     Platform::RenderGuard::setHardwareAccelerationEnabled(val);
     emit settingsChanged();
+}
+
+void ZaloClient::setRenderBackendChoice(const QString& choice) {
+    const QString normalized = choice == QLatin1String("opengl") || choice == QLatin1String("vulkan") ? choice
+                                                                                                       : QStringLiteral("auto");
+    if (m_renderBackendChoice == normalized) return;
+    m_renderBackendChoice = normalized;
+    Platform::RenderGuard::setBackendChoice(normalized);
+    emit settingsChanged();
+}
+
+void ZaloClient::probeVulkanSupport() {
+    if (m_vulkanProbeStarted) return;
+    m_vulkanProbeStarted = true;
+    auto finish = [this](int state) {
+        if (m_vulkanSupport == state) return;
+        m_vulkanSupport = state;
+        emit vulkanSupportChanged();
+    };
+#if !QT_CONFIG(vulkan) || defined(ZALOS_TESTING)
+    finish(-1);
+#else
+    const QString platform = QGuiApplication::platformName();
+    if (const int cached = Platform::VulkanProbe::cachedVerdict(platform)) {
+        finish(cached);
+        return;
+    }
+    auto* proc = new QProcess(this);
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    auto* timer = new QTimer(proc);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, proc, [proc]() { proc->kill(); });
+    connect(proc, &QProcess::finished, this, [proc, finish, platform](int code, QProcess::ExitStatus status) {
+        const bool ok = status == QProcess::NormalExit && code == 0;
+        Platform::VulkanProbe::storeVerdict(platform, ok);
+        finish(ok ? 1 : -1);
+        proc->deleteLater();
+    });
+    connect(proc, &QProcess::errorOccurred, this, [proc, finish](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) return;
+        finish(-1);
+        proc->deleteLater();
+    });
+    timer->start(8000);
+    proc->start(QCoreApplication::applicationFilePath(), {QStringLiteral("--probe-vulkan"), platform});
+#endif
+}
+
+void ZaloClient::showRendererFallbackNotice(const QString& kind) {
+    showNotice(kind == QLatin1String("crash")
+                   ? L("Lần trước Zalos gặp sự cố khi vẽ bằng card đồ họa nên đã chuyển về chế độ thường (không dùng GPU).",
+                       "Zalos ran into a problem drawing with the graphics card last time, so it switched back to normal mode (no GPU).")
+                   : L("Máy này không dùng được Vulkan nên Zalos đã chuyển về chế độ thường (không dùng GPU).",
+                       "Vulkan is not available on this machine, so Zalos switched back to normal mode (no GPU)."));
 }
 
 QString ZaloClient::defaultReactionEmoji() const {
@@ -1887,7 +1942,7 @@ void ZaloClient::installAvailableUpdate() {
     if (m_updatingApp || m_checkingUpdate || !canInAppUpdate()) return;
 
     const auto kind = Platform::detectRuntimePackageKind();
-    const QString appImageTarget = qEnvironmentVariable("APPIMAGE");
+    const QString appImageTarget = Fs::FileUtils::trustedAppImagePath();
     if (m_updateShaSumsUrl.isEmpty()) {
         m_updateState = UpdateCheckState::VerifyFailed;
         emit updateCheckChanged();
@@ -2194,7 +2249,7 @@ void ZaloClient::setStartWithSystem(bool val) {
     } else {
         const QString exe = qEnvironmentVariableIsSet("SNAP")
                                 ? qEnvironmentVariable("SNAP_NAME", QStringLiteral("zalos"))
-                                : qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
+                                : (Fs::FileUtils::trustedAppImagePath().isEmpty() ? QCoreApplication::applicationFilePath() : Fs::FileUtils::trustedAppImagePath());
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -2277,14 +2332,6 @@ void ZaloClient::declineCall() {
 
 bool ZaloClient::generateThumbnail(const QString& inputPath, const QString& outputPath, int width, int height) {
     return Media::MediaUtils::generateThumbnailFs(inputPath, outputPath, width, height);
-}
-
-bool ZaloClient::extractVideoThumbnail(const QString& videoPath, const QString& outputPath) {
-    return Media::MediaUtils::extractVideoThumbnail(videoPath, outputPath);
-}
-
-QString ZaloClient::recognizeImageText(const QString& imagePath) {
-    return Media::MediaUtils::recognizeTextFromImage(imagePath);
 }
 
 void ZaloClient::syncOfflineData() {
@@ -2387,7 +2434,7 @@ void ZaloClient::requestScreenshot(bool hideWindow) {
 }
 
 void ZaloClient::executeScreenshotCapture() {
-    const QString tempPath = QDir::tempPath() + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+    const QString tempPath = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
 
     auto onFinishedCapture = [this, tempPath](bool ok) {
         emit requestRestoreAfterScreenshot();
@@ -2541,7 +2588,7 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
     emit requestRestoreAfterScreenshot();
     if (response == 1) return;
     if (response != 0) {
-        const QString tempPath = QDir::tempPath() + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString tempPath = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
         QScreen* screen = QGuiApplication::primaryScreen();
         if (screen) {
             QPixmap pix = screen->grabWindow(0);
@@ -2999,12 +3046,16 @@ void ZaloClient::printMedia(const QString& url) {
             emit notice(L("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
             return;
         }
-        const QString tempPath = QDir::tempPath() + QStringLiteral("/zalos_print_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString tempPath = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_print_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
         QFile f(tempPath);
         if (f.open(QIODevice::WriteOnly)) {
             f.write(data);
             f.close();
-            if (!QProcess::startDetached("lpr", {tempPath})) {
+            QProcess lpr;
+            lpr.setProgram(QStringLiteral("lpr"));
+            lpr.setArguments({tempPath});
+            lpr.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
+            if (!lpr.startDetached()) {
                 Fs::FileUtils::openLocalPath(tempPath);
             }
             emit notice(L("Đã gửi lệnh in.", "Sent to printer."));

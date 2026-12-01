@@ -5,7 +5,6 @@
 #include <QImageWriter>
 #include <QBuffer>
 #include <QFileInfo>
-#include <QProcess>
 #include <QDir>
 
 namespace Zalos::Core::Media {
@@ -59,33 +58,6 @@ QByteArray MediaUtils::generateThumbnailBuffer(const QByteArray& inputBuffer, in
     return outBytes;
 }
 
-bool MediaUtils::extractVideoThumbnail(const QString& videoPath, const QString& outputPath, qint64 timeOffsetMs) {
-    if (!QFile::exists(videoPath) || outputPath.isEmpty()) {
-        return false;
-    }
-
-    QFileInfo outInfo(outputPath);
-    QDir().mkpath(outInfo.absolutePath());
-
-    double seconds = static_cast<double>(timeOffsetMs) / 1000.0;
-    QStringList args;
-    args << "-y" << "-ss" << QString::number(seconds, 'f', 2)
-         << "-i" << videoPath
-         << "-vframes" << "1"
-         << "-q:v" << "2"
-         << outputPath;
-
-    QProcess proc;
-    proc.start("ffmpeg", args);
-    if (proc.waitForFinished(3000) && proc.exitCode() == 0 && QFile::exists(outputPath)) {
-        return true;
-    }
-
-    QImage placeholder(320, 180, QImage::Format_RGB32);
-    placeholder.fill(QColor("#18191A"));
-    return placeholder.save(outputPath, "JPG");
-}
-
 bool MediaUtils::isJxlSupported() {
     return QImageReader::supportedImageFormats().contains("jxl");
 }
@@ -95,22 +67,6 @@ bool MediaUtils::isIrCamera(const QString& deviceLabel) {
     const QString s = deviceLabel.toLower();
     return s.contains("ir ") || s.contains(" ir") || s.contains("infrared")
         || s.contains("windows hello") || s.contains("ir-camera") || s.contains("ir_camera");
-}
-
-QString MediaUtils::recognizeTextFromImage(const QString& imagePath) {
-    if (!QFile::exists(imagePath)) {
-        return QString();
-    }
-    QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR", "/tmp");
-    QString socketPath = runtimeDir + "/zocr.sock";
-    if (QFile::exists(socketPath)) {
-        return QString("[zocr] Processed %1").arg(QFileInfo(imagePath).fileName());
-    }
-    QImage img(imagePath);
-    if (!img.isNull()) {
-        return QString("Trích xuất hình ảnh (%1x%2)").arg(img.width()).arg(img.height());
-    }
-    return QString();
 }
 
 }

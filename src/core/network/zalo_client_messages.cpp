@@ -742,6 +742,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     QHash<QString, PendingNotice> pendingNotices;
     bool pendingSound = false;
     if (m_offlineStore) m_offlineStore->beginBatch();
+    if (m_mediaArchive) m_mediaArchive->beginBatch();
     for (const QJsonValue& v : messages) {
         const QJsonObject msg = v.toObject();
         const QString target = undoTargetOf(msg);
@@ -916,6 +917,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
         if (m_mediaArchive) m_mediaArchive->removeForMessage(it.key());
     }
+    if (m_mediaArchive) m_mediaArchive->endBatch();
     if (m_offlineStore) m_offlineStore->endBatch();
     refreshUnreadReactions();
     scheduleExpiry();
@@ -2494,7 +2496,7 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
     if (u.isLocalFile()) {
         QFile::remove(path);
         const bool copied = QFile::copy(u.toLocalFile(), path)
-            && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+            && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
         done(copied ? QString() : QStringLiteral("local_file_error"));
         return;
     }

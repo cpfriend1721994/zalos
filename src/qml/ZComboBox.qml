@@ -12,8 +12,8 @@ ComboBox {
 
     background: Rectangle {
         radius: Theme.radiusSmall
-        color: ThemeManager.inputFillColor
-        border.color: control.activeFocus || control.popup.visible ? Theme.zaloBlue : ThemeManager.borderColor
+        color: control.hovered ? ThemeManager.controlFillHoverColor : ThemeManager.controlFillColor
+        border.color: control.activeFocus || control.popup.visible ? Theme.zaloBlue : ThemeManager.controlBorderColor
         border.width: 1
     }
     contentItem: Text {

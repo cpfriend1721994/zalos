@@ -34,7 +34,7 @@ Rectangle {
     property string myRole: ""
     property bool showAllMembers: false
     property string trackedConvId: ""
-    readonly property int memberLimit: 30
+    readonly property int memberLimit: 5
     property var sharedMedia: []
     property var sharedFiles: []
     property var sharedLinks: []
@@ -151,6 +151,7 @@ Rectangle {
             spacing: 12
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: ThemeManager.textColor
@@ -289,6 +290,7 @@ Rectangle {
         }
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: qa.caption
@@ -603,7 +605,7 @@ Rectangle {
                         Layout.preferredWidth: root.quickActionWidth
                         visible: ZaloClient.currentConversationCanShareContact
                         actionEnabled: root.hasConversation
-                        iconName: "contacts"
+                        iconName: "contact_card"
                         caption: I18n.t("Chia sẻ danh thiếp", "Share card")
                         onTriggered: ZaloClient.openShareCard(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
                     }
@@ -994,6 +996,7 @@ Rectangle {
                         spacing: Theme.dp(8)
                         ZIcon { name: "contacts"; size: 16; color: Theme.zaloBlue }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.t("Thành viên", "Members") + " (" + Math.max(ZaloClient.currentConversationMemberCount, root.members.length) + ")"
                             font.family: Theme.fontFamily

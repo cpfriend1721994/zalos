@@ -454,6 +454,13 @@ void CameraSender::dispatchScreenImage(const QImage& img) {
     }, Qt::QueuedConnection);
 }
 
+size_t CameraSender::sampledImageSignature(const QImage& img) {
+    size_t seed = qHash(img.width()) ^ (qHash(img.height()) << 1) ^ (qHash(int(img.format())) << 2);
+    const qsizetype rowBytes = img.bytesPerLine();
+    for (int y = 0; y < img.height(); y += 8) seed = qHashBits(img.constScanLine(y), size_t(rowBytes), seed);
+    return seed;
+}
+
 void CameraSender::captureScreenFrame() {
     const bool encodeBlocked = !m_encodingEnabled.load() || m_encodeBusy.load();
     if (encodeBlocked && (m_previewBusy.load() || !m_preview)) return;
@@ -470,11 +477,11 @@ void CameraSender::captureScreenFrame() {
     }
     if (img.isNull()) return;
     constexpr qint64 kUnchangedRefreshMs = 600;
-    if (img.cacheKey() == m_lastDispatchedKey && m_lastFrameMs >= 0
-        && m_clock.elapsed() - m_lastFrameMs < kUnchangedRefreshMs) {
-        return;
-    }
+    const size_t signature = sampledImageSignature(img);
+    const bool recent = m_lastFrameMs >= 0 && m_clock.elapsed() - m_lastFrameMs < kUnchangedRefreshMs;
+    if (recent && (img.cacheKey() == m_lastDispatchedKey || signature == m_lastScreenSignature)) return;
     m_lastDispatchedKey = img.cacheKey();
+    m_lastScreenSignature = signature;
     dispatchScreenImage(img);
 }
 

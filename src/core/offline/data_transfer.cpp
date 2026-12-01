@@ -1,4 +1,5 @@
 #include "data_transfer.h"
+#include "platform/storage_manager.h"
 
 #include "media_archive.h"
 #include "offline_store.h"
@@ -14,6 +15,7 @@
 #include <QJsonObject>
 #include <QPointer>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <QThreadPool>
 #include <QUrl>
 #include <QtEndian>
@@ -484,7 +486,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
         QString srcPath;
     };
     QVector<ExportItem> items;
-    auto tempDir = std::make_shared<QTemporaryDir>();
+    auto tempDir = std::make_shared<QTemporaryDir>(Platform::StorageManager::privateTempDir() + QStringLiteral("/zbak-XXXXXX"));
     if (!tempDir->isValid()) {
         emit exportFinished(false, resolved,
                             trText("Không tạo được thư mục tạm để xuất dữ liệu.",
@@ -698,7 +700,7 @@ void DataTransfer::startImport(const QString& srcPath) {
         return;
     }
 
-    auto tempDir = std::make_shared<QTemporaryDir>();
+    auto tempDir = std::make_shared<QTemporaryDir>(Platform::StorageManager::privateTempDir() + QStringLiteral("/zbak-XXXXXX"));
     if (!tempDir->isValid()) {
         emit importFinished(false, 0, 0,
                             trText("Không tạo được thư mục tạm để giải nén.", "Couldn't create temporary folder for import."));
@@ -775,6 +777,9 @@ void DataTransfer::startImport(const QString& srcPath) {
                             } else {
                                 int extractedCount = 0;
                                 bool failed = false;
+                                const qint64 extractBudget = std::min<qint64>(qint64(32) << 30,
+                                                                              std::max<qint64>(qint64(512) << 20, fSize * 8));
+                                qint64 extractedBytes = 0;
                                 while (in.pos() < qint64(manifestOffset)) {
                                     if (cancelFlag->load()) {
                                         failMsg = trText("Đã hủy nhập dữ liệu.", "Import cancelled.");
@@ -806,8 +811,9 @@ void DataTransfer::startImport(const QString& srcPath) {
                                         break;
                                     }
                                     const ReadEntryResult er = readEntryToDevice(
-                                        in, &outFile, -1, *cancelFlag);
+                                        in, &outFile, std::max<qint64>(1, extractBudget - extractedBytes), *cancelFlag);
                                     outFile.close();
+                                    extractedBytes += qint64(er.rawSize);
                                     if (!er.ok || !expectedEntries.contains(er.path)
                                         || qint64(er.rawSize) != expectedEntries.value(er.path).first
                                         || er.actualSha != expectedEntries.value(er.path).second) {

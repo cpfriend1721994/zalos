@@ -79,6 +79,7 @@ signals:
     void portalScreenStopped();
 
 private:
+    static size_t sampledImageSignature(const QImage& img);
     void ensureEncodeThread();
     void stopEncodeThread();
     void stopLocalCapture();
@@ -137,6 +138,7 @@ private:
     QElapsedTimer m_clock;
     qint64 m_lastFrameMs{-1};
     qint64 m_lastDispatchedKey{0};
+    size_t m_lastScreenSignature{0};
     qint64 m_lastKeyMs{-1};
     QString m_screenTarget;
     PortalScreenCast* m_portalCast{nullptr};

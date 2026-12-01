@@ -126,6 +126,7 @@ Rectangle {
         width: ctabLabel.implicitWidth
 
         Text {
+            textFormat: Text.PlainText
             id: ctabLabel
             anchors.centerIn: parent
             text: ctab.title
@@ -162,6 +163,7 @@ Rectangle {
         height: parent ? parent.height : 36
         width: stabLabel.implicitWidth
         Text {
+            textFormat: Text.PlainText
             id: stabLabel
             anchors.centerIn: parent
             text: stab.hits > 0 ? stab.title + " (" + stab.hits + ")" : stab.title
@@ -202,6 +204,7 @@ Rectangle {
         height: parent ? parent.height : 36
         width: vtabLabel.implicitWidth
         Text {
+            textFormat: Text.PlainText
             id: vtabLabel
             anchors.centerIn: parent
             text: vtab.title
@@ -943,7 +946,7 @@ Rectangle {
                     radius: 8
                     color: ZaloClient.currentConversationId === itemDelegate.id ? ThemeManager.selectedColor
                          : mouseArea.containsMouse ? ThemeManager.hoverColor
-                         : itemDelegate.isPinned ? ThemeManager.pinnedColor : "transparent"
+                         : itemDelegate.isPinned ? ThemeManager.pinnedColor : ThemeManager.hoverClearColor
                     Behavior on color {
                         enabled: !itemDelegate.reusing
                         ColorAnimation { duration: 130 }

@@ -292,6 +292,7 @@ Item {
                                 enabled: !root.searching
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.fill: parent
                                     verticalAlignment: Text.AlignVCenter
                                     text: root.searchMode === "username" ? I18n.t("Tên người dùng", "Username")
@@ -410,6 +411,7 @@ Item {
                                     }
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: root.foundName
                                         font.family: Theme.fontFamily
