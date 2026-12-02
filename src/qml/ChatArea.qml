@@ -1783,6 +1783,17 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
+                    MouseArea {
+                        objectName: "msgInputPadding"
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        acceptedButtons: Qt.LeftButton
+                        onPressed: {
+                            if (!msgInput.activeFocus) msgInput.cursorPosition = msgInput.length;
+                            msgInput.forceActiveFocus();
+                        }
+                    }
+
                     Flickable {
                         id: flickArea
                         anchors.fill: parent
@@ -3548,11 +3559,15 @@ Rectangle {
         }
     }
 
-    MouseArea {
+    Item {
         objectName: "compactBackArea"
         anchors.fill: parent
         z: 100
-        acceptedButtons: Qt.BackButton
-        onClicked: root.compactBack()
+
+        TapHandler {
+            acceptedButtons: Qt.BackButton
+            gesturePolicy: TapHandler.DragThreshold
+            onTapped: root.compactBack()
+        }
     }
 }

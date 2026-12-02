@@ -346,7 +346,9 @@ private slots:
         QCOMPARE(byId.value("9001").messageType, QString("image"));
         QCOMPARE(byId.value("9001").senderId, QString("42"));
         QCOMPARE(byId.value("9001").ts, now);
-        QCOMPARE(byId.value("9002").href, QString("https://example.test/expired-b.jpg"));
+        QVERIFY(byId.value("9002").isRecalled);
+        QVERIFY(byId.value("9002").href.isEmpty());
+        QVERIFY(!store.rawMessage("9002").contains("content"));
         QCOMPARE(byId.value("9003").href, QString("https://example.test/expired-c.pdf"));
         QCOMPARE(byId.value("9004").href, urlE);
         QCOMPARE(byId.value("9006").href, QString("https://example.test/expired-g.jpg"));
@@ -477,7 +479,7 @@ private slots:
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         QJsonObject pc{{"msgId", "9007199254740993"}, {"cliMsgId", "4001"},
             {"fromUid", "42"}, {"toUid", "42"}, {"msgType", 1}, {"originMsgType", "webchat"},
-            {"message", QString::fromUtf8("Tiếng Việt 😀")}, {"dName", "Friend"}, {"sendDttm", QString::number(now)}};
+            {"message", QString::fromUtf8("Tiếng Việt 😀\nDòng thứ hai")}, {"dName", "Friend"}, {"sendDttm", QString::number(now)}};
         auto group = pc; group["msgId"] = "9007199254740994"; group["cliMsgId"] = "4002"; group["toUid"] = "g99";
         auto photo = group; photo["msgId"] = "9007199254740995"; photo["cliMsgId"] = "4003"; photo["msgType"] = 2;
         const QString url = "https://example.test/photo.jpg";
@@ -499,6 +501,13 @@ private slots:
         auto merge = store.mergeFromSnapshot(QDir(extracted).filePath("offline.db"));
         QVERIFY2(merge.ok, qPrintable(merge.error)); QCOMPARE(merge.messagesAdded, 3);
         QCOMPARE(store.loadMessages("42").first().text, pc.value("message").toString());
+        bool previewFound = false;
+        for (const auto& conversation : store.loadConversations()) {
+            if (conversation.id != "42") continue;
+            previewFound = true;
+            QCOMPARE(conversation.lastMessage, QString::fromUtf8("Tiếng Việt 😀 Dòng thứ hai"));
+        }
+        QVERIFY(previewFound);
         QCOMPARE(store.loadMessages("99").size(), 2);
         merge = store.mergeFromSnapshot(QDir(extracted).filePath("offline.db"));
         QVERIFY(merge.ok); QCOMPARE(merge.messagesAdded, 0);

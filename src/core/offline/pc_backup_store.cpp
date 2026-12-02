@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QUrl>
@@ -173,7 +174,12 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (conversations.size() > 200000) return false;
         if (c.id.isEmpty()) { c.id = conv; c.isGroup = group; c.name = group ? conv : item.senderName; }
         if (c.name.isEmpty()) c.name = conv;
-        if (item.ts >= c.lastTs) { c.lastTs = item.ts; c.lastMessage = item.text; c.timestampStr = item.timeStr; }
+        if (item.ts >= c.lastTs) {
+            static const QRegularExpression breaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
+            c.lastTs = item.ts;
+            c.lastMessage = QString(item.text).replace(breaks, QStringLiteral(" "));
+            c.timestampStr = item.timeStr;
+        }
         const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"
             : item.messageType == "file" ? "files" : item.messageType == "voice" ? "voice" : "";
         if (kind.isEmpty()) return save();

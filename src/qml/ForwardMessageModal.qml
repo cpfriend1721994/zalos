@@ -279,12 +279,14 @@ Item {
                         Text {
                             visible: rowItem.rowSub.length > 0
                             Layout.fillWidth: true
-                            text: rowItem.rowSub
+                            text: rowItem.rowSub.replace(/[\r\n\u2028\u2029]+/g, " ")
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                             elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
+                            maximumLineCount: 1
                         }
                     }
                     ZButton {

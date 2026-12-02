@@ -137,8 +137,12 @@ Item {
     required property bool hasMenu
 
     property bool reusing: false
+    property bool quickReactBarOpen: false
     readonly property bool isLocal: msgRow.msgId.startsWith("local-")
-    ListView.onPooled: msgRow.reusing = true
+    ListView.onPooled: {
+        msgRow.reusing = true;
+        msgRow.quickReactBarOpen = false;
+    }
     ListView.onReused: {
         msgRow.reusing = false;
         msgText.deselect();
@@ -1727,9 +1731,10 @@ Item {
                             }
                         }
                         ZBoundLoader {
-                            active: reactionRow.canReact && rowHover.hovered
+                            active: reactionRow.canReact && (rowHover.hovered || msgRow.quickReactBarOpen)
                             visible: active
                             sourceComponent: Rectangle {
+                                id: quickLikeButton
                                 implicitWidth: 22
                                 implicitHeight: 22
                                 radius: 11
@@ -1760,11 +1765,66 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.reactToMessage(msgRow.msgId, ZaloClient.defaultReaction)
+                                    onClicked: {
+                                        ZaloClient.reactToMessage(msgRow.msgId, ZaloClient.defaultReaction);
+                                        quickReactBar.close();
+                                    }
                                 }
-                                ToolTip.visible: quickLikeMouse.containsMouse
-                                ToolTip.delay: 400
-                                ToolTip.text: I18n.t("Thả nhanh cảm xúc", "Quick react") + " " + ZaloClient.defaultReactionEmoji
+                                Timer {
+                                    interval: 350
+                                    running: quickLikeMouse.containsMouse && !quickReactBar.visible
+                                    onTriggered: quickReactBar.open()
+                                }
+                                Timer {
+                                    interval: 250
+                                    running: quickReactBar.visible && !quickLikeMouse.containsMouse && !quickReactBarHover.hovered
+                                    onTriggered: quickReactBar.close()
+                                }
+                                ZPopupMenu {
+                                    id: quickReactBar
+                                    objectName: "quickReactBar"
+                                    x: Math.round((quickLikeButton.width - width) / 2)
+                                    y: -height - Theme.dp(6)
+                                    margins: Theme.dp(4)
+                                    padding: Theme.dp(4)
+                                    cornerRadius: height / 2
+                                    onOpened: msgRow.quickReactBarOpen = true
+                                    onClosed: msgRow.quickReactBarOpen = false
+                                    contentItem: Row {
+                                        spacing: Theme.dp(2)
+                                        HoverHandler { id: quickReactBarHover }
+                                        Repeater {
+                                            model: quickReactBar.visible ? ZaloClient.defaultReactionOptions().slice(0, 6) : []
+                                            delegate: Rectangle {
+                                                id: quickReactItem
+                                                required property var modelData
+                                                objectName: "quickReactOption"
+                                                width: Theme.dp(32)
+                                                height: Theme.dp(32)
+                                                radius: width / 2
+                                                color: quickReactItemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: quickReactItem.modelData.emoji
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.fontTitle
+                                                    scale: quickReactItemMouse.containsMouse ? 1.2 : 1.0
+                                                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                                }
+                                                MouseArea {
+                                                    id: quickReactItemMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        ZaloClient.reactToMessage(msgRow.msgId, quickReactItem.modelData.key);
+                                                        quickReactBar.close();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

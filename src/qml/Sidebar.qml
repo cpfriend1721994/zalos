@@ -263,6 +263,14 @@ Rectangle {
                     border.color: searchInput.activeFocus ? Theme.zaloBlue : "transparent"
                     border.width: 1
 
+                    MouseArea {
+                        objectName: "sidebarSearchBox"
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        acceptedButtons: Qt.LeftButton
+                        onPressed: searchInput.forceActiveFocus()
+                    }
+
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 10
@@ -1034,10 +1042,11 @@ Rectangle {
                                     if (itemDelegate.isTyping) return I18n.t("Đang soạn tin...", "Typing...");
                                     if (ZaloClient.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
                                     if (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) {
-                                        return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/\n/g, " ");
+                                        return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/[\r\n\u2028\u2029]+/g, " ");
                                     }
                                     if (itemDelegate.lastMessage && itemDelegate.lastMessage.length > 0) {
-                                        return (itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage;
+                                        return ((itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage)
+                                               .replace(/[\r\n\u2028\u2029]+/g, " ");
                                     }
                                     if (itemDelegate.isGroup) {
                                         return itemDelegate.memberCount > 0
@@ -1059,6 +1068,8 @@ Rectangle {
                                      : (itemDelegate.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
                                 font.weight: Font.Normal
                                 elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                                maximumLineCount: 1
                                 Layout.fillWidth: true
                             }
 

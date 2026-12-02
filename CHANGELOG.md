@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Reaction Bar on Hover:** hovering the quick-reaction button on a message for a moment shows a row of reactions above it, like Zalo PC; click one to react. Clicking the button itself still sends your default reaction ([#49](https://github.com/cpfriend1721994/zalos/issues/49)).
+
+### Fixed
+
+- **Recalled Messages Leave No Trace:** when a message is recalled, Zalos keeps only what it needs to identify it and drops its text, photo and file links from this computer. Messages recalled before this update are cleaned once on the next start, and backups no longer carry words from recalled, deleted or expired messages in the search index ([#45](https://github.com/cpfriend1721994/zalos/issues/45)).
+- **Replies Don't Quote Recalled Messages:** if the message you are replying to is recalled, deleted or expires while you type, the reply bar closes and the reply is sent without the quote ([#46](https://github.com/cpfriend1721994/zalos/issues/46)).
+- **Auto-Saved Media Follows Removed Messages:** a photo or file that was still downloading when its message was recalled, deleted or expired is discarded instead of being saved, and is not downloaded again. Messages deleted from another device also remove their saved media ([#47](https://github.com/cpfriend1721994/zalos/issues/47)).
+- **Shared Media Saved Under the Right Chat:** when the same photo or file appears in two chats before it finishes downloading, it is saved under the chat it ends up belonging to, so deleting either chat removes the right files ([#48](https://github.com/cpfriend1721994/zalos/issues/48)).
+- **One-Line Chat Previews:** a last message with line breaks no longer spills over the chats below it in the chat list or the forward dialog, and Zalo PC imports store a one-line preview ([#50](https://github.com/cpfriend1721994/zalos/issues/50)).
+- **Text Cursor Over Input Boxes:** the search box and the message box show the text cursor across their whole area, and clicking anywhere in the search box puts the cursor in it ([#52](https://github.com/cpfriend1721994/zalos/issues/52)).
+
 ## [1.3.6] - 2026-12-02
 
 ### Added
