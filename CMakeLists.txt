@@ -523,6 +523,13 @@ if(BUILD_TESTING)
     target_link_libraries(test_qr_login PRIVATE zalos_test_core)
     add_test(NAME test_qr_login COMMAND test_qr_login)
 
+    add_executable(test_mpris_bus
+        tests/test_mpris_bus.cpp
+        $<TARGET_OBJECTS:zalos_test_core>
+    )
+    target_link_libraries(test_mpris_bus PRIVATE zalos_test_core)
+    add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+
     add_executable(test_system
         tests/test_system.cpp
         $<TARGET_OBJECTS:zalos_test_core>
