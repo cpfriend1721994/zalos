@@ -11747,6 +11747,70 @@ private slots:
         QCOMPARE(unread.first()->height(), 20.0);
     }
 
+    void testChatHeaderStaysInsideBarAcrossRepeatedZoom() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QJsonArray members;
+        for (int i = 1; i <= 9; ++i) {
+            const QString uid = QStringLiteral("u-hdr%1").arg(i);
+            client.setUserForTesting(uid, QStringLiteral("Fixture Member %1").arg(i), QString());
+            members.append(uid + QStringLiteral("_0"));
+        }
+        client.applyGroupInfoForTesting(QJsonObject{{"g-hdr", QJsonObject{
+            {"name", QStringLiteral("Fixture Header Group")},
+            {"totalMember", 9}, {"memVerList", members}, {"creatorId", "u-me"}}}});
+        client.selectConversation(QStringLiteral("g-hdr"), QStringLiteral("Fixture Header Group"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+
+        QQuickItem* bar = nullptr;
+        QQuickItem* avatar = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            bar = window->findChild<QQuickItem*>(QStringLiteral("chatHeaderBar"));
+            avatar = window->findChild<QQuickItem*>(QStringLiteral("chatHeaderAvatar"));
+            return bar != nullptr && avatar != nullptr && bar->isVisible();
+        }()), 2000);
+
+        QStringList report;
+        const QList<int> sequence{100, 110, 125, 150, 125, 110, 100, 90, 80, 90, 100, 150, 80, 100};
+        for (const int pct : sequence) {
+            themeMgr.setInterfaceScalePercent(pct);
+            QTest::qWait(120);
+            const qreal barH = bar->height();
+            const QString where = QStringLiteral("scale=%1 bar=%2").arg(pct).arg(barH);
+            const QRectF avatarRect(avatar->mapToItem(bar, QPointF(0, 0)), QSizeF(avatar->width(), avatar->height()));
+            if (avatarRect.top() < -0.5 || avatarRect.bottom() > barH + 0.5)
+                report << QStringLiteral("%1 avatar %2..%3").arg(where).arg(avatarRect.top()).arg(avatarRect.bottom());
+            std::function<void(QQuickItem*)> visit = [&](QQuickItem* item) {
+                if (!item->isVisible()) return;
+                if (item->inherits("QQuickText") && !item->property("text").toString().isEmpty()) {
+                    const QRectF r(item->mapToItem(bar, QPointF(0, 0)), QSizeF(item->width(), item->height()));
+                    if (r.top() < -0.5 || r.bottom() > barH + 0.5)
+                        report << QStringLiteral("%1 text '%2' %3..%4").arg(where, item->property("text").toString().left(30))
+                                      .arg(r.top()).arg(r.bottom());
+                }
+                for (QQuickItem* child : item->childItems()) visit(child);
+            };
+            visit(bar);
+        }
+        themeMgr.setInterfaceScalePercent(100);
+        QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
+    }
+
     void testTextFitsAcrossScalesAndSizes() {
         ZaloClient client;
         ThemeManager themeMgr;

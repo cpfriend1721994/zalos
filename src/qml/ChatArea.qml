@@ -691,8 +691,9 @@ Rectangle {
             spacing: 0
 
             Rectangle {
+                objectName: "chatHeaderBar"
                 Layout.fillWidth: true
-                height: Theme.dp(56)
+                Layout.preferredHeight: Theme.dp(56)
                 color: ThemeManager.surfaceColor
 
                 Rectangle {
@@ -722,6 +723,7 @@ Rectangle {
 
                     ZAvatar {
                         id: headerAvatar
+                        objectName: "chatHeaderAvatar"
                         size: 40
                         avatarUrl: ZaloClient.currentConversationAvatar
                         name: ZaloClient.currentConversationName
