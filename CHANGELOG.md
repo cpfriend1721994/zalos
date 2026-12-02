@@ -11,19 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Right-Click Search Results:** right-click a message in search results to open it, reply to it, forward it or copy it. Reply and forward work when the message is in the conversation you have open; open the message first for any other conversation.
+- **Right-Click Search Results:** right-click a message in search results to open it, reply to it, forward it or copy it. Reply and forward work when the message is in the conversation you have open; open the message first for any other conversation. Right-click a person or group in search results for the same menu as in the conversation list.
+- **Right-Click Text Menus:** right-click a text box (search, composer, login and dialog fields) for a Telegram-style menu with Undo, Redo, Cut, Copy, Paste, Delete and Select All. Cut and Copy are hidden in password fields.
 - **Media Keys for Voice Messages:** a voice message that is playing can be paused, resumed, moved within and stopped from the keyboard media keys or the desktop's media widget. A paused voice message keeps its place and shows the play icon.
 - **Reply With Ctrl+Up / Ctrl+Down:** Ctrl+Up jumps to the previous message you can reply to and Ctrl+Down to the next one; past the newest message it cancels the reply. The shortcuts are listed in the keyboard shortcuts window.
 
 ### Changed & Improved
 
-- **Long Labels Wrap:** at 125% and 150% interface size, long labels in Settings (theme options, chat background, storage, About and the update check), Contacts and Conversation info wrap onto a second line instead of being cut off with "...".
-- **Drop-downs Fit Their Text:** drop-down lists grow to fit their longest option, and the notification sound picker keeps its width on narrow windows.
+- **Long Labels Wrap:** at 125% and 150% interface size, long labels in Settings (theme options, chat background, storage, About and the update check), Contacts, Conversation info and the Kiki assistant view wrap onto a second line instead of being cut off with "...".
+- **Drop-downs Fit Their Text:** drop-down lists grow to fit their longest option.
+- **Tray Badge Follows Muting:** the unread badge on the tray icon is red for new messages and mentions, and grey when every unread chat is muted and nobody mentioned you, like Telegram.
 - **Sign-In Follows Zalo Web:** at sign-in Zalos reads the current Zalo Web API version, and QR sign-in uses Zalo's current flow, including the second scan some accounts are asked for.
 
 ### Fixed
 
 - **Welcome Buttons No Longer Overlap:** "Keyboard shortcuts", "Sync from your phone" and "Customize appearance" move to a new row at larger interface sizes instead of sitting on top of each other.
+- **Sidebar Tabs Stay Whole:** when the window is too narrow for the conversation tabs and the label and filter buttons side by side, the buttons move to a row below so every tab stays visible at any zoom.
+- **Header Follows Zoom:** the chat header and its avatar resize with the interface zoom, so the member count no longer spills below the header after zooming.
+- **Filter Menu Fits Its Text:** the conversation filter menu is sized to its longest row, so "Mark as read" is no longer cut off.
+- **Notification Sound Row Stays In Window:** on narrow windows the sound pickers wrap the "Preview" button and long sound names onto their own lines instead of running past the settings window.
 - **Downloads Never Saved Half-Written:** a file whose last write fails (for example when the disk is full) is retried instead of being kept as if it were complete; synced phone history batches get the same check.
 
 ---
