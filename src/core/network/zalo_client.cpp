@@ -1012,6 +1012,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_restoreRetryTimer->stop();
     m_restoreAttempts = 0;
     if (m_offlineStore) m_offlineStore->clearCache();
+    if (m_apiClient && m_apiClient->session()) m_apiClient->session()->forgetQueueCursors();
     m_cachedUid.clear();
     m_cacheMerged.clear();
     resetReadPoints();

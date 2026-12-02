@@ -372,6 +372,9 @@ private:
     void resetWsInbox();
     std::deque<std::shared_ptr<WsInboxEntry>> m_wsInbox;
     quint64 m_wsInboxGen{0};
+public:
+    void forgetQueueCursors();
+private:
 #ifdef ZALOS_TESTING
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
@@ -431,10 +434,15 @@ private:
     QList<PendingWsFrame> m_pendingWsFrames;
     QHash<int, int> m_pullPages;
     QHash<int, QJsonValue> m_queueCursors;
+    bool m_queueCursorsLoaded{false};
+    QTimer m_queueCursorSaveTimer;
     QString m_wsAttempt;
     QHash<QString, int> m_preferredHost;
     QHash<QString, std::function<void(const QJsonObject& fileData)>> m_uploadWaiters;
     QHash<QString, QJsonObject> m_earlyFileDone;
+    void restoreQueueCursors();
+    void saveQueueCursors();
+    void scheduleQueueCursorSave();
 };
 
 }
