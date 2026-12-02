@@ -25,7 +25,8 @@ ComboBox {
         return widest;
     }
     implicitHeight: Theme.dp(34)
-    implicitWidth: Math.max(Theme.dp(160), Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8))
+    property real chromeMinimumWidth: Theme.dp(160)
+    implicitWidth: Math.max(chromeMinimumWidth, Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8))
     Layout.minimumWidth: implicitWidth
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody

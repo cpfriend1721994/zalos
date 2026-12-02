@@ -788,10 +788,11 @@ Rectangle {
                             font.weight: Font.DemiBold
                             color: ThemeManager.textColor
                             wrapMode: Text.WordWrap
-                            Layout.minimumWidth: Theme.dp(120)
+                            Layout.minimumWidth: Theme.dp(90)
                         }
                         ZComboBox {
                             id: ttlCombo
+                            chromeMinimumWidth: Theme.dp(72)
                             implicitHeight: 28
                             font.pixelSize: Theme.fontSmall
                             model: [

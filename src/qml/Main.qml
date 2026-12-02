@@ -424,6 +424,7 @@ ApplicationWindow {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumWidth: 0
             source: active ? Qt.resolvedUrl("KikiView.qml") : ""
         }
     }

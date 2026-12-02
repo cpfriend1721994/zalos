@@ -101,7 +101,6 @@ Rectangle {
                 id: lrowText
                 Layout.fillWidth: true
                 text: lrow.labelText
-                wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 color: ThemeManager.textColor

@@ -106,7 +106,7 @@ Rectangle {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp(36)
                         radius: Theme.dp(8)
                         color: (ThemeManager.hoverColor)
 
@@ -208,7 +208,7 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 64
+                    implicitHeight: Math.max(Theme.dp(64), headerRow.implicitHeight + Theme.dp(12))
                     color: ThemeManager.surfaceColor
 
                     Rectangle {
@@ -219,7 +219,10 @@ Rectangle {
                     }
 
                     RowLayout {
-                        anchors.fill: parent
+                        id: headerRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: 20
                         anchors.rightMargin: 12
                         spacing: 10
@@ -235,16 +238,17 @@ Rectangle {
                                   : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
                                   : I18n.t("Danh sách bạn bè", "Friends list")
                             wrapMode: Text.WordWrap
-                            Layout.minimumWidth: Theme.dp(100)
+                            Layout.minimumWidth: Theme.dp(72)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontTitle
                             font.weight: Font.DemiBold
                             color: ThemeManager.textColor
                         }
 
-                        Row {
+                        Flow {
                             visible: root.compact
-                            spacing: 4
+                            Layout.fillWidth: true
+                            spacing: Theme.dp(4)
                             Repeater {
                                 model: [
                                     { key: "friends", vi: "Bạn bè", en: "Friends" },
@@ -255,8 +259,8 @@ Rectangle {
                                     id: chipItem
                                     required property var modelData
                                     readonly property bool selected: root.activeCategory === chipItem.modelData.key
-                                    width: chipText.implicitWidth + 20
-                                    height: 28
+                                    width: chipText.implicitWidth + Theme.dp(20)
+                                    height: Theme.dp(28)
                                     radius: 14
                                     color: selected ? Theme.zaloBlue : root.hoverColor()
                                     Text {
@@ -291,6 +295,8 @@ Rectangle {
                                                                                                : I18n.t("Lời mời đã nhận", "Received"))
                                : I18n.t("Bạn bè", "Friends"))
                               + " (" + (root.showingSentRequests ? ZaloClient.sentFriendRequests.length : ZaloClient.contactModel.count) + ")"
+                        Layout.maximumWidth: Theme.dp(140)
+                        wrapMode: Text.WordWrap
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold

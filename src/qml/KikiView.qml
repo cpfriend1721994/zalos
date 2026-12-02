@@ -111,9 +111,9 @@ Rectangle {
                         }
 
                         Rectangle {
-                            height: 18
-                            radius: 9
-                            implicitWidth: statusText.implicitWidth + 12
+                            implicitHeight: statusText.implicitHeight + Theme.dp(4)
+                            radius: height / 2
+                            implicitWidth: statusText.implicitWidth + Theme.dp(12)
                             color: ZaloClient.kikiAvailable ? ThemeManager.accentTonalColor : ThemeManager.hoverColor
                             Text {
                                 id: statusText
@@ -129,7 +129,8 @@ Rectangle {
 
                     Text {
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
+                        Layout.minimumWidth: 0
                         text: I18n.t("Soạn thảo văn bản, tóm tắt và hỗ trợ bán hàng", "Text drafting, summaries and sales productivity")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
@@ -153,6 +154,7 @@ Rectangle {
             Layout.fillHeight: true
 
             Flickable {
+                id: kikiEmptyFlick
                 visible: kikiChatModel.count === 0
                 anchors.fill: parent
                 contentWidth: width
@@ -164,14 +166,14 @@ Rectangle {
 
                 ColumnLayout {
                     id: centerCol
-                    width: Math.min(parent.width - 40, 680)
+                    width: Math.min(kikiEmptyFlick.width - Theme.dp(40), Theme.dp(680))
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     anchors.topMargin: 32
                     spacing: 24
 
                     ColumnLayout {
-                        Layout.alignment: Qt.AlignHCenter
+                        Layout.fillWidth: true
                         spacing: 12
 
                         Rectangle {
@@ -190,7 +192,10 @@ Rectangle {
                         }
 
                         Text {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             text: I18n.t("Xin chào, tôi là Trợ lý Kiki!", "Hello, I am Kiki Assistant!")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontTitleLarge
@@ -199,7 +204,8 @@ Rectangle {
                         }
 
                         Text {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             Layout.maximumWidth: 520
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
@@ -258,7 +264,8 @@ Rectangle {
                                     Text {
                                         textFormat: Text.PlainText
                                         Layout.fillWidth: true
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.WordWrap
+                                        Layout.minimumWidth: 0
                                         text: cap.title
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBody
@@ -267,11 +274,12 @@ Rectangle {
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        Layout.minimumWidth: 0
                                         text: cap.desc
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
-                                        elide: Text.ElideRight
                                     }
                                 }
                             }
@@ -386,6 +394,7 @@ Rectangle {
                                     onLinkActivated: function(link) { ZaloClient.openLink(link); }
                                     HoverHandler { cursorShape: bubbleText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                     wrapMode: Text.WordWrap
+                                    Layout.minimumWidth: 0
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBody
                                     lineHeight: 1.35
@@ -507,8 +516,12 @@ Rectangle {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.textColor
-                            placeholderText: I18n.t("Nhập yêu cầu hoặc câu hỏi... (Enter để gửi)", "Type a prompt or query... (Enter to send)")
+                            placeholderText: I18n.t("Nhập yêu cầu hoặc câu hỏi...", "Type a prompt or query...")
                             placeholderTextColor: ThemeManager.secondaryTextColor
+                            HoverHandler { id: inputHover }
+                            ToolTip.visible: inputHover.hovered
+                            ToolTip.delay: 400
+                            ToolTip.text: I18n.t("Nhập yêu cầu hoặc câu hỏi... (Enter để gửi)", "Type a prompt or query... (Enter to send)")
                             onAccepted: sendBtn.send()
                             Keys.onReturnPressed: function(event) { event.accepted = true; sendBtn.send(); }
                             Keys.onEnterPressed: function(event) { event.accepted = true; sendBtn.send(); }

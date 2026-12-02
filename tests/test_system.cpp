@@ -12006,7 +12006,8 @@ private slots:
                         labels << Label{item, rect, content};
                         QString kind;
                         const bool fixtureName = content.contains(QStringLiteral("Nhóm thử nghiệm"))
-                            || content.contains(QStringLiteral("Fixture long message"));
+                            || content.contains(QStringLiteral("Fixture long message"))
+                            || content.contains(QStringLiteral("Fixture group message"));
                         const bool inputPlaceholder = item->parentItem() && item->parentItem()->inherits("QQuickTextInput");
                         if (item->property("truncated").toBool()) {
                             if (!fixtureName) kind = QStringLiteral("elided");
@@ -12024,16 +12025,24 @@ private slots:
             };
             visit(window->contentItem());
             const QRectF windowRect(0, 0, window->width(), window->height());
-            auto clipped = [](QQuickItem* item) {
+            auto clipper = [](QQuickItem* item) -> QQuickItem* {
                 for (QQuickItem* p = item->parentItem(); p; p = p->parentItem())
-                    if (p->clip() || p->inherits("QQuickFlickable")) return true;
-                return false;
+                    if (p->clip() || p->inherits("QQuickFlickable")) return p;
+                return nullptr;
             };
             for (const Label& label : labels) {
-                if (clipped(label.item)) continue;
                 const QString name = label.text.left(60);
-                if (!windowRect.adjusted(-0.5, -0.5, 0.5, 0.5).contains(label.rect))
+                if (label.rect.right() > windowRect.right() + 0.5 || label.rect.left() < -0.5)
                     report << QStringLiteral("%1 [outside-window] %2").arg(where, name);
+                if (QQuickItem* clip = clipper(label.item)) {
+                    if (clip->inherits("QQuickFlickable") && clip->property("contentWidth").toDouble() > clip->width() + 1)
+                        continue;
+                    const QRectF clipRect(clip->mapToItem(window->contentItem(), QPointF(0, 0)),
+                                          QSizeF(clip->width(), clip->height()));
+                    if (label.rect.right() > clipRect.right() + 1 || label.rect.left() < clipRect.left() - 1)
+                        report << QStringLiteral("%1 [outside-clip-x] %2").arg(where, name);
+                    continue;
+                }
                 QQuickItem* box = label.item->parentItem();
                 while (box && !(box->inherits("QQuickRectangle") && box->isVisible() && box->width() > 0 && box->height() > 0))
                     box = box->parentItem();
@@ -12090,7 +12099,7 @@ private slots:
                                               .arg(screen).arg(size.width()).arg(size.height()).arg(pct));
         };
 
-        for (const QSize size : {QSize(1280, 800), QSize(480, 800), QSize(360, 640), QSize(360, 420)}) {
+        for (const QSize size : {QSize(1440, 900), QSize(1280, 800), QSize(1100, 760), QSize(480, 800), QSize(360, 640), QSize(360, 420)}) {
             window->resize(size);
             QTRY_COMPARE_WITH_TIMEOUT(window->width(), size.width(), 1000);
             QTRY_COMPARE_WITH_TIMEOUT(window->height(), size.height(), 1000);
@@ -12105,6 +12114,11 @@ private slots:
                 client.setCurrentNavigationTab(QStringLiteral("messages"));
                 client.selectConversation("u-fit", "Fixture Fit", "");
                 audit(QStringLiteral("chat"), pct, size);
+                if (QObject* labelMenu = window->findChild<QObject*>(QStringLiteral("labelFilterMenu"))) {
+                    QMetaObject::invokeMethod(labelMenu, "open");
+                    audit(QStringLiteral("label-menu"), pct, size);
+                    QMetaObject::invokeMethod(labelMenu, "close");
+                }
                 client.selectConversation("g-fit", QString::fromUtf8("Nhóm thử nghiệm có tên rất dài để kiểm tra cách hiển thị trên mọi cỡ màn hình"), "");
                 audit(QStringLiteral("group-chat"), pct, size);
                 client.setShowConversationInfo(true);
