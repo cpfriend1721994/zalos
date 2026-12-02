@@ -530,6 +530,13 @@ if(BUILD_TESTING)
     target_link_libraries(test_mpris_bus PRIVATE zalos_test_core)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
 
+    add_executable(test_fuzz
+        tests/test_fuzz.cpp
+        $<TARGET_OBJECTS:zalos_test_core>
+    )
+    target_link_libraries(test_fuzz PRIVATE zalos_test_core)
+    add_test(NAME test_fuzz COMMAND test_fuzz)
+
     add_executable(test_system
         tests/test_system.cpp
         $<TARGET_OBJECTS:zalos_test_core>
