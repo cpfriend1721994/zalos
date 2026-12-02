@@ -494,17 +494,20 @@ Rectangle {
         }
 
         Item {
+            id: tabBar
             visible: !root.searching
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
+            readonly property real controlsWidth: labelFilterButton.width + Theme.dp(4) + typeFilterButton.width + Theme.dp(10)
+            readonly property bool controlsBelow: tabRow.implicitWidth > width - Theme.dp(14) - Theme.dp(6) - controlsWidth
+            Layout.preferredHeight: controlsBelow ? Theme.dp(66) : Theme.dp(36)
 
             Flickable {
                 anchors.left: parent.left
-                anchors.leftMargin: 14
-                anchors.right: labelFilterButton.left
-                anchors.rightMargin: 6
+                anchors.leftMargin: Theme.dp(14)
+                anchors.right: tabBar.controlsBelow ? parent.right : labelFilterButton.left
+                anchors.rightMargin: tabBar.controlsBelow ? Theme.dp(14) : Theme.dp(6)
                 anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                height: Theme.dp(36)
                 clip: true
                 contentWidth: tabRow.implicitWidth
                 contentHeight: height
@@ -549,9 +552,10 @@ Rectangle {
 
             Rectangle {
                 id: labelFilterButton
+                objectName: "labelFilterButton"
                 anchors.right: typeFilterButton.left
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: Theme.dp(4)
+                y: tabBar.controlsBelow ? Theme.dp(36) + Math.round((Theme.dp(30) - height) / 2) : Math.round((tabBar.height - height) / 2)
                 readonly property bool hasCurrent: currentText.length > 0
                 readonly property string currentText: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "text")
                 readonly property string currentColor: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "color")
@@ -610,6 +614,7 @@ Rectangle {
                 }
                 Popup {
                     id: labelFilterMenu
+                    objectName: "labelFilterMenu"
                     margins: 8
                     y: parent.height + 4
                     x: parent.width - width
@@ -662,11 +667,11 @@ Rectangle {
                 id: typeFilterButton
                 objectName: "typeFilterButton"
                 anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                width: typeFilterRow.implicitWidth + 14
-                height: 26
-                radius: 13
+                anchors.rightMargin: Theme.dp(10)
+                y: tabBar.controlsBelow ? Theme.dp(36) + Math.round((Theme.dp(30) - height) / 2) : Math.round((tabBar.height - height) / 2)
+                width: typeFilterRow.implicitWidth + Theme.dp(14)
+                height: Theme.dp(26)
+                radius: height / 2
                 readonly property string currentType: ZaloClient.conversationModel.typeFilter
                 readonly property bool hasCurrent: currentType !== "all"
                 color: typeFilterMenu.opened ? ThemeManager.selectedColor
@@ -718,11 +723,12 @@ Rectangle {
                     objectName: "typeFilterMenu"
                     y: parent.height + 4
                     x: parent.width - width
-                    width: 210
+                    width: Math.min(Theme.dp(360), Math.max(Theme.dp(230), typeFilterCol.implicitWidth + Theme.dp(12)))
                     padding: 6
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                     background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
                     contentItem: ColumnLayout {
+                        id: typeFilterCol
                         spacing: 2
                         LabelMenuRow {
                             labelText: I18n.t("Tất cả hội thoại", "All conversations")
@@ -757,7 +763,7 @@ Rectangle {
                             objectName: "markAllReadRow"
                             enabled: ZaloClient.conversationModel.totalUnreadCount > 0
                             icon: "check"
-                            label: I18n.t("Đánh dấu tất cả đã đọc", "Mark all as read")
+                            label: I18n.t("Đánh dấu đã đọc", "Mark as read")
                             onTriggered: { typeFilterMenu.close(); markAllReadDialog.open(); }
                         }
                     }
@@ -1481,7 +1487,7 @@ Rectangle {
     ZConfirmDialog {
         id: markAllReadDialog
         objectName: "markAllReadDialog"
-        title: I18n.t("Đánh dấu tất cả đã đọc?", "Mark all as read?")
+        title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
         okText: I18n.t("Đánh dấu", "Mark")
         Text {
             Layout.fillWidth: true

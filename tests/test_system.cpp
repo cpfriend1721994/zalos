@@ -11811,6 +11811,143 @@ private slots:
         QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
     }
 
+    void testSidebarTabsAndFiltersFitAtLowZoom() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+
+        std::function<QQuickItem*(QQuickItem*, const std::function<bool(QQuickItem*)>&)> findFirst =
+            [&](QQuickItem* node, const std::function<bool(QQuickItem*)>& pred) -> QQuickItem* {
+                if (!node) return nullptr;
+                if (pred(node)) return node;
+                for (QQuickItem* child : node->childItems())
+                    if (QQuickItem* hit = findFirst(child, pred)) return hit;
+                return nullptr;
+            };
+        const QStringList titles{QStringLiteral("Tất cả"), QStringLiteral("Chưa đọc"), QStringLiteral("Khác"), QStringLiteral("Nhắn tôi")};
+        const QStringList englishTitles{QStringLiteral("All"), QStringLiteral("Unread"), QStringLiteral("Other"), QStringLiteral("Direct")};
+
+        QStringList report;
+        for (const int pct : {80, 90, 100, 110, 125}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            QTest::qWait(150);
+            const QString where = QStringLiteral("scale=%1").arg(pct);
+            auto* labelBtn = window->findChild<QQuickItem*>(QStringLiteral("labelFilterButton"));
+            auto* typeBtn = window->findChild<QQuickItem*>(QStringLiteral("typeFilterButton"));
+            if (!labelBtn || !typeBtn) {
+                report << where + QStringLiteral(" filter buttons missing");
+                continue;
+            }
+            QQuickItem* strip = nullptr;
+            for (int i = 0; i < titles.size(); ++i) {
+                const QString& title = titles.at(i);
+                QQuickItem* tab = findFirst(window->contentItem(), [&](QQuickItem* n) {
+                    if (!n->isVisible()) return false;
+                    const QString t = n->property("title").toString();
+                    return t == title || t == englishTitles.at(i);
+                });
+                if (!tab) {
+                    report << QStringLiteral("%1 tab '%2' missing").arg(where, title);
+                    continue;
+                }
+                QQuickItem* p = tab->parentItem();
+                while (p && !p->property("contentWidth").isValid()) p = p->parentItem();
+                if (!strip) strip = p;
+                if (p != strip) report << QStringLiteral("%1 tab '%2' not in tab strip").arg(where, title);
+                const qreal left = tab->mapToItem(strip, QPointF(0, 0)).x();
+                if (left < -0.5 || left + tab->width() > strip->width() + 0.5)
+                    report << QStringLiteral("%1 tab '%2' %3..%4 outside strip width %5")
+                                  .arg(where, title).arg(left).arg(left + tab->width()).arg(strip->width());
+            }
+            if (strip && strip->property("contentWidth").toDouble() > strip->width() + 0.5)
+                report << QStringLiteral("%1 tab strip scrolls: content %2 > width %3")
+                              .arg(where).arg(strip->property("contentWidth").toDouble()).arg(strip->width());
+
+            const QRectF labelRect(labelBtn->mapToItem(typeBtn->parentItem(), QPointF(0, 0)), QSizeF(labelBtn->width(), labelBtn->height()));
+            const QRectF typeRect(typeBtn->mapToItem(typeBtn->parentItem(), QPointF(0, 0)), QSizeF(typeBtn->width(), typeBtn->height()));
+            if (typeRect.right() > typeBtn->parentItem()->width() + 0.5 || typeRect.left() < -0.5)
+                report << QStringLiteral("%1 type filter %2..%3 outside row").arg(where).arg(typeRect.left()).arg(typeRect.right());
+            if (labelRect.left() < -0.5 || labelRect.right() > typeRect.left() + 0.5)
+                report << QStringLiteral("%1 label filter %2..%3 overlaps type filter %4")
+                              .arg(where).arg(labelRect.left()).arg(labelRect.right()).arg(typeRect.left());
+            if (strip) {
+                const QPointF stripOrigin = strip->mapToItem(typeBtn->parentItem(), QPointF(0, 0));
+                const QRectF stripRect(stripOrigin, QSizeF(strip->width(), strip->height()));
+                const bool sameRow = labelRect.top() < stripRect.bottom() && labelRect.bottom() > stripRect.top();
+                if (sameRow && stripRect.right() > labelRect.left() + 0.5)
+                    report << QStringLiteral("%1 tab strip right %2 overlaps label filter %3")
+                                  .arg(where).arg(stripRect.right()).arg(labelRect.left());
+            }
+        }
+        themeMgr.setInterfaceScalePercent(100);
+        QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
+    }
+
+    void testTypeFilterMenuRowsFitWithoutElision() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+
+        for (const int pct : {100, 125, 150}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            QTest::qWait(120);
+            QObject* menuObj = nullptr;
+            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                menuObj = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
+                return menuObj != nullptr;
+            }()), 2000);
+            QMetaObject::invokeMethod(menuObj, "open");
+            QTest::qWait(120);
+            auto* popup = menuObj->property("contentItem").value<QQuickItem*>();
+            QVERIFY(popup != nullptr);
+            QStringList report;
+            std::function<void(QQuickItem*)> visit = [&](QQuickItem* item) {
+                if (!item->isVisible()) return;
+                if (item->inherits("QQuickText") && !item->property("text").toString().isEmpty()) {
+                    const QString text = item->property("text").toString();
+                    if (item->property("truncated").toBool())
+                        report << QStringLiteral("scale=%1 elided '%2'").arg(pct).arg(text.left(30));
+                    if (item->property("contentWidth").toDouble() > item->width() + 0.5)
+                        report << QStringLiteral("scale=%1 overflow '%2'").arg(pct).arg(text.left(30));
+                }
+                for (QQuickItem* child : item->childItems()) visit(child);
+            };
+            visit(popup);
+            QMetaObject::invokeMethod(menuObj, "close");
+            QTest::qWait(60);
+            QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
+        }
+        themeMgr.setInterfaceScalePercent(100);
+    }
+
     void testTextFitsAcrossScalesAndSizes() {
         ZaloClient client;
         ThemeManager themeMgr;
