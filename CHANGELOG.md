@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Sync Prompt Returns After Sign-In:** if this computer has no older messages stored after you sign in, Zalos offers to sync messages from your phone again, even if you synced before. "Don't ask again" still hides it.
+- **No Sync Button In Group Chats:** empty group chats no longer show the "Sync messages from phone" button.
 - **Welcome Buttons No Longer Overlap:** "Keyboard shortcuts", "Sync from your phone" and "Customize appearance" move to a new row at larger interface sizes instead of sitting on top of each other.
 - **Sidebar Tabs Stay Whole:** when the window is too narrow for the conversation tabs and the label and filter buttons side by side, the buttons move to a row below so every tab stays visible at any zoom.
 - **Header Follows Zoom:** the chat header and its avatar resize with the interface zoom, so the member count no longer spills below the header after zooming.
