@@ -146,8 +146,9 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (group && conv.startsWith('g')) conv.remove(0, 1);
         if (conv.isEmpty()) return false;
         wire["idTo"] = group ? conv : recipient;
-        const auto item = stored(wire, uid);
-        if (item.id.isEmpty() || !staging.saveMessage(conv, item, wire, group)) return false;
+        auto item = stored(wire, uid);
+        if (item.id.isEmpty()) return false;
+        auto save = [&] { return staging.saveMessage(conv, item, wire, group); };
         const QString convKey = (group ? "g" : "") + conv;
         auto& c = conversations[convKey];
         if (conversations.size() > 200000) return false;
@@ -156,7 +157,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (item.ts >= c.lastTs) { c.lastTs = item.ts; c.lastMessage = item.text; c.timestampStr = item.timeStr; }
         const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"
             : item.messageType == "file" ? "files" : item.messageType == "voice" ? "voice" : "";
-        if (kind.isEmpty()) return true;
+        if (kind.isEmpty()) return save();
         const auto body = object(row.value("message"));
         QStringList urls{body.value("oriUrl").toString(), body.value("hdUrl").toString(), body.value("normalUrl").toString()};
         if (kind == "videos") {
@@ -164,6 +165,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         } else {
             urls << item.href << item.mediaUrl << body.value("thumbUrl").toString();
         }
+        QSet<QString> archived;
         for (const auto& ref : urls) {
             const auto url = Network::UrlPolicy::sanitizeRemoteReference(ref);
             if (!Network::UrlPolicy::isWebUrl(url)) continue;
@@ -213,12 +215,49 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
                     || !QFile::copy(archiveFile, dst)) return false;
                 stagedMediaBytes += size;
             }
+            if (QFileInfo(dst).size() <= 0) continue;
             QSqlQuery insert(media.db);
             insert.prepare("INSERT OR IGNORE INTO media_items VALUES (?,?,?,?,?,?,?,?,?)");
             for (const QVariant& v : QVariantList{hash, url, item.id, item.cliMsgId, conv, kind, rel, fileName, item.ts}) insert.addBindValue(v);
             if (!insert.exec()) return false;
+            archived.insert(url);
         }
-        return true;
+        if (kind != "photos" || archived.isEmpty()) return save();
+        auto has = [&](const QString& value) {
+            const QString url = Network::UrlPolicy::sanitizeRemoteReference(value);
+            if (url.isEmpty()) return false;
+            if (archived.contains(url)) return true;
+            QSqlQuery known(media.db);
+            known.prepare("SELECT 1 FROM media_items WHERE url_hash = ? LIMIT 1");
+            known.addBindValue(MediaArchive::urlHashOf(url));
+            return known.exec() && known.next();
+        };
+        QString full;
+        for (const auto& key : {"oriUrl", "hdUrl", "normalUrl"}) {
+            if (has(body.value(key).toString())) {
+                full = Network::UrlPolicy::sanitizeRemoteReference(body.value(key).toString());
+                break;
+            }
+        }
+        if (full.isEmpty()) full = *archived.cbegin();
+        const QString thumb = body.value("thumbUrl").toString();
+        const QString preview = has(thumb) ? Network::UrlPolicy::sanitizeRemoteReference(thumb) : full;
+        const bool replaceHref = !has(item.href);
+        const bool replacePreview = !has(item.mediaUrl);
+        if (!replaceHref && !replacePreview) return save();
+        const auto contentValue = wire.value("content");
+        QJsonObject contentObject = object(contentValue);
+        if (replaceHref) {
+            item.href = full;
+            if (contentObject.contains("href")) contentObject["href"] = full;
+        }
+        if (replacePreview) {
+            item.mediaUrl = preview;
+            if (contentObject.contains("thumb")) contentObject["thumb"] = preview;
+        }
+        if (contentValue.isString()) wire["content"] = QString::fromUtf8(QJsonDocument(contentObject).toJson(QJsonDocument::Compact));
+        else if (contentValue.isObject()) wire["content"] = contentObject;
+        return save();
     });
     if (!staging.endBatch() || !imported || !media.db.commit())
         return fail(error, cancel.load() ? QStringLiteral("Cancelled.") : QStringLiteral("Cannot convert Zalo PC messages."));

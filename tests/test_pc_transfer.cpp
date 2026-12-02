@@ -282,6 +282,76 @@ private slots:
         archive.removeForMessage("9001");
         QVERIFY2(!QFileInfo::exists(local), "deleting the kept message must remove the restored file");
     }
+    void pcImportLinksMessageToArchivedPhotoVariant() {
+        QTemporaryDir tmp;
+        const auto oldData = qgetenv("XDG_DATA_HOME");
+        auto restoreEnv = qScopeGuard([&] { if (oldData.isNull()) qunsetenv("XDG_DATA_HOME"); else qputenv("XDG_DATA_HOME", oldData); });
+        qputenv("XDG_DATA_HOME", tmp.filePath("data").toUtf8());
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner("7");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QString original = "https://example.test/gr/jxl/photo.jxl";
+        const QString normal = original + "?jxlstatus=1";
+        QJsonObject row{{"msgId", "7181097191701_000"}, {"cliMsgId", "6101"}, {"fromUid", "42"}, {"toUid", "42"}, {"msgType", 2},
+            {"originMsgType", "chat.photo"}, {"message", QJsonObject{{"oriUrl", original}, {"normalUrl", normal}, {"thumbUrl", normal}}},
+            {"dName", "Friend"}, {"sendDttm", QString::number(now)}};
+        const auto content = tmp.filePath("input");
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::databasePath({}, "7", "zmessage")),
+                      QJsonDocument(row).toJson(QJsonDocument::Compact) + '\n'));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::databasePath({}, "7", "zconversation")), "{\"userId\":\"42\",\"isGroup\":0}\n"));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::resourcePath(row, normal, "photos", "7")), "normal-bytes"));
+        QVERIFY(PcBackup::resourcePath(row, original, "photos", "7") != PcBackup::resourcePath(row, normal, "photos", "7"));
+        std::atomic<bool> cancel{false}; QString error;
+        QVERIFY2(PcBackup::stageImport(content, "7", cancel, &error), qPrintable(error));
+        const auto merge = store.mergePcSnapshot(QDir(content).filePath("offline.db"));
+        QVERIFY2(merge.ok, qPrintable(merge.error));
+        MediaArchive archive;
+        QVERIFY(archive.bindAccount("7"));
+        QCOMPARE(archive.mergeImportedMedia(content, QDir(content).filePath("media_index.db")), 1);
+        const auto messages = store.loadMessages("42");
+        QCOMPARE(messages.size(), 1);
+        QVERIFY2(!archive.localPathForUrl(messages.first().href).isEmpty(), "the message must open the archived photo");
+        QVERIFY2(!archive.localPathForUrl(messages.first().mediaUrl).isEmpty(), "the preview must use the archived photo");
+        const auto raw = store.rawMessage("7181097191701_000").value("content").toObject();
+        QVERIFY2(!archive.localPathForUrl(raw.value("href").toString()).isEmpty(), "reparsing must keep the archived photo");
+    }
+    void pcImportKeepsSharedOriginalAndSkipsEmptyVariants() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner("7");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QString shared = "https://example.test/gr/jxl/shared.jxl";
+        auto photo = [&](const QString& msgId, const QString& cli, const QJsonObject& urls) {
+            QJsonObject row{{"msgId", msgId}, {"cliMsgId", cli}, {"fromUid", "42"}, {"toUid", "42"}, {"msgType", 2},
+                {"originMsgType", "chat.photo"}, {"message", urls}, {"dName", "Friend"}, {"sendDttm", QString::number(now)}};
+            return row;
+        };
+        const auto first = photo("7181097191711_000", "6111", QJsonObject{{"oriUrl", shared}, {"thumbUrl", shared}});
+        const auto second = photo("7181097191712_000", "6112", QJsonObject{{"oriUrl", shared}, {"thumbUrl", shared + "?thumb=1"}});
+        const QString normal = "https://example.test/gr/jxl/empty.jxl?jxlstatus=1";
+        const QString hd = "https://example.test/gr/jxl/empty-hd.jxl";
+        const auto third = photo("7181097191713_000", "6113", QJsonObject{{"oriUrl", "https://example.test/gr/jxl/empty.jxl"},
+            {"hdUrl", hd}, {"normalUrl", normal}, {"thumbUrl", normal}});
+        const auto content = tmp.filePath("input");
+        QByteArray rows;
+        for (const auto& row : {first, second, third}) rows += QJsonDocument(row).toJson(QJsonDocument::Compact) + '\n';
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::databasePath({}, "7", "zmessage")), rows));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::databasePath({}, "7", "zconversation")), "{\"userId\":\"42\",\"isGroup\":0}\n"));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::resourcePath(first, shared, "photos", "7")), "shared-bytes"));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::resourcePath(second, shared + "?thumb=1", "photos", "7")), "thumb-bytes"));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::resourcePath(third, hd, "photos", "7")), ""));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::resourcePath(third, normal, "photos", "7")), "normal-bytes"));
+        std::atomic<bool> cancel{false}; QString error;
+        QVERIFY2(PcBackup::stageImport(content, "7", cancel, &error), qPrintable(error));
+        const auto merge = store.mergePcSnapshot(QDir(content).filePath("offline.db"));
+        QVERIFY2(merge.ok, qPrintable(merge.error));
+        QHash<QString, Zalos::Core::Models::MessageItem> byId;
+        for (const auto& item : store.loadMessages("42")) byId.insert(item.id, item);
+        QCOMPARE(byId.value("7181097191712_000").href, shared);
+        QCOMPARE(byId.value("7181097191713_000").href, normal);
+    }
     void importExportMerge() {
         QTemporaryDir tmp;
         const auto content = tmp.filePath("input");
