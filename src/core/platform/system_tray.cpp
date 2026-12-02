@@ -235,7 +235,7 @@ SystemTrayController::SystemTrayController(QObject* parent)
         refreshIconAndTooltip();
     });
     setupMenu();
-    m_badgeImage = createBadgeImage(0, false);
+    m_badgeImage = createBadgeImage(0, false, false);
     retranslate();
     setupDbus();
 }
@@ -651,10 +651,11 @@ void SystemTrayController::setWindowVisible(bool visible) {
     notifyMenuChanged();
 }
 
-void SystemTrayController::setUnreadCount(int count, bool hasMentions) {
-    if (m_unreadCount == count && m_hasMentions == hasMentions) return;
+void SystemTrayController::setUnreadCount(int count, bool hasMentions, bool mutedOnly) {
+    if (m_unreadCount == count && m_hasMentions == hasMentions && m_mutedOnly == mutedOnly) return;
     m_unreadCount = count;
     m_hasMentions = hasMentions;
+    m_mutedOnly = mutedOnly;
     if (syncMarkAllReadAction()) notifyMenuChanged();
     refreshIconAndTooltip();
 
@@ -755,14 +756,15 @@ void SystemTrayController::refreshIconAndTooltip() {
     const QString callKey = (!m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended"))
         ? (m_callPhase == QLatin1String("connected") ? QStringLiteral("connected") : QStringLiteral("active"))
         : QString();
-    if (m_unreadCount != m_lastBadgeCount || m_hasMentions != m_lastBadgeMentions
+    if (m_unreadCount != m_lastBadgeCount || m_hasMentions != m_lastBadgeMentions || m_mutedOnly != m_lastBadgeMutedOnly
         || m_antiPeeking != m_lastBadgeAntiPeeking || callKey != m_lastBadgeCallPhase || m_offline != m_lastBadgeOffline) {
         m_lastBadgeOffline = m_offline;
         m_lastBadgeCount = m_unreadCount;
         m_lastBadgeMentions = m_hasMentions;
+        m_lastBadgeMutedOnly = m_mutedOnly;
         m_lastBadgeAntiPeeking = m_antiPeeking;
         m_lastBadgeCallPhase = callKey;
-        m_badgeImage = createBadgeImage(m_unreadCount, m_hasMentions);
+        m_badgeImage = createBadgeImage(m_unreadCount, m_hasMentions, m_mutedOnly);
         if (m_offline) m_badgeImage = dimmedImage(m_badgeImage);
         if (m_sniAdaptor && m_busObjectsRegistered) emit m_sniAdaptor->NewIcon();
     }
@@ -804,7 +806,7 @@ void SystemTrayController::showMessage(const QString& title, const QString& mess
     bus.asyncCall(call);
 }
 
-QImage SystemTrayController::createBadgeImage(int count, bool hasMentions) {
+QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool mutedOnly) {
     if (m_baseImage.isNull()) {
         QIcon baseIcon(QStringLiteral(":/Zalos/assets/icons/zalos.svg"));
         QImage base = baseIcon.pixmap(64, 64).toImage().convertToFormat(QImage::Format_ARGB32);
@@ -851,7 +853,7 @@ QImage SystemTrayController::createBadgeImage(int count, bool hasMentions) {
         const int badgeY = badgeBottom - badgeHeight;
         const QRectF badgeRect(badgeX, badgeY, badgeWidth, badgeHeight);
 
-        const QColor badgeColor = hasMentions ? QColor("#DC2626") : QColor("#EF4444");
+        const QColor badgeColor = (hasMentions || !mutedOnly) ? QColor("#EF4444") : QColor("#6B7280");
 
         painter.setBrush(badgeColor);
         painter.setPen(QPen(QColor(15, 23, 42, 230), 2.0));

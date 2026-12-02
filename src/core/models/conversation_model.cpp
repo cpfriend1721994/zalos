@@ -114,7 +114,7 @@ void ConversationModel::emitUnreadChanged() {
         return;
     }
     m_unreadDirty = false;
-    emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention());
+    emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention(), allUnreadMuted());
 }
 
 void ConversationModel::applyFilter() {
@@ -396,6 +396,7 @@ void ConversationModel::setMuted(const QString& convId, bool muted) {
         emit dataChanged(idx, idx, {IsMutedRole});
         break;
     }
+    emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention(), allUnreadMuted());
 }
 
 namespace {
@@ -665,6 +666,16 @@ int ConversationModel::totalUnreadCount() const {
     return total;
 }
 
+bool ConversationModel::allUnreadMuted() const {
+    bool anyUnread = false;
+    for (const auto& item : m_allItems) {
+        if (item.unreadCount <= 0 || m_hiddenIds.contains(item.id)) continue;
+        if (!item.isMuted) return false;
+        anyUnread = true;
+    }
+    return anyUnread;
+}
+
 bool ConversationModel::hasAnyUnreadMention() const {
     for (const auto& item : m_allItems) {
         if (item.unreadCount > 0 && item.hasUnreadMention && !m_hiddenIds.contains(item.id)) return true;
@@ -700,7 +711,7 @@ void ConversationModel::clearAll() {
     m_unreadDirty = false;
     endResetModel();
     emit filterChanged();
-    emit unreadCountChanged(0, false);
+    emit unreadCountChanged(0, false, false);
 }
 
 }

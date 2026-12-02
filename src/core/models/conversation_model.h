@@ -102,6 +102,7 @@ public:
     void applyLabels(const QHash<QString, QVariantMap>& labels);
     Q_INVOKABLE int totalUnreadCount() const;
     Q_INVOKABLE bool hasAnyUnreadMention() const;
+    Q_INVOKABLE bool allUnreadMuted() const;
 
     void addConversation(const ConversationItem& item);
     void upsertConversation(const ConversationItem& item);
@@ -135,7 +136,7 @@ public:
     void clearAll();
 
 signals:
-    void unreadCountChanged(int totalUnread, bool hasMentions);
+    void unreadCountChanged(int totalUnread, bool hasMentions, bool allUnreadMuted);
     void filterChanged();
 
 private:

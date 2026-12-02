@@ -529,7 +529,8 @@ int main(int argc, char* argv[]) {
     QObject::connect(zaloClient->conversationModel(), &Zalos::Core::Models::ConversationModel::unreadCountChanged,
                      trayController, &Zalos::Core::Platform::SystemTrayController::setUnreadCount);
     trayController->setUnreadCount(zaloClient->conversationModel()->totalUnreadCount(),
-                                   zaloClient->conversationModel()->hasAnyUnreadMention());
+                                   zaloClient->conversationModel()->hasAnyUnreadMention(),
+                                   zaloClient->conversationModel()->allUnreadMuted());
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::markAllReadRequested,
                      zaloClient, [zaloClient]() {
         if (!zaloClient->isLoggedIn()) return;

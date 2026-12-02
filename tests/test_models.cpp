@@ -388,6 +388,25 @@ private slots:
         QCOMPARE(msgs.threadSize("t"), 0);
     }
 
+    void testAllUnreadMutedFollowsMuting() {
+        ConversationModel convs;
+        ConversationItem a; a.id = "a";
+        ConversationItem b; b.id = "b";
+        convs.setConversations({a, b});
+        QVERIFY(!convs.allUnreadMuted());
+        convs.setUnreadCount("a", 1);
+        QVERIFY(!convs.allUnreadMuted());
+        convs.setMuted("a", true);
+        QVERIFY(convs.allUnreadMuted());
+        convs.setUnreadCount("b", 1);
+        QVERIFY(!convs.allUnreadMuted());
+        convs.setMuted("b", true);
+        QVERIFY(convs.allUnreadMuted());
+        convs.clearUnread("a");
+        convs.clearUnread("b");
+        QVERIFY(!convs.allUnreadMuted());
+    }
+
     void testQuoteRoles() {
         MessageModel model;
         model.loadConversation("t");

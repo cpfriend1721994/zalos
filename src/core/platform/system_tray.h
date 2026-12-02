@@ -188,7 +188,7 @@ public:
     bool cachedAvailable() const { return m_hostAvailable; }
     void seedAvailabilitySync();
 
-    void setUnreadCount(int count, bool hasMentions = false);
+    void setUnreadCount(int count, bool hasMentions = false, bool mutedOnly = false);
     void setHasMentions(bool hasMentions);
     void setOffline(bool offline);
     bool offline() const { return m_offline; }
@@ -254,7 +254,7 @@ private:
     void setupDbus();
     void refreshAvailabilityAsync();
     void setAvailable(bool available);
-    QImage createBadgeImage(int count, bool hasMentions);
+    QImage createBadgeImage(int count, bool hasMentions, bool mutedOnly);
     QVariantMap actionProperties(const QAction* action, const QStringList& filter) const;
     void notifyMenuChanged();
     bool syncMarkAllReadAction();
@@ -278,6 +278,7 @@ private:
 
     int m_unreadCount{0};
     bool m_hasMentions{false};
+    bool m_mutedOnly{false};
     bool m_antiPeeking{false};
     bool m_offline{false};
     bool m_lastBadgeOffline{false};
@@ -313,6 +314,7 @@ private:
     QImage m_baseImage;
     int m_lastBadgeCount{-1};
     bool m_lastBadgeMentions{false};
+    bool m_lastBadgeMutedOnly{false};
     bool m_lastBadgeAntiPeeking{false};
     QString m_lastBadgeCallPhase;
 };
