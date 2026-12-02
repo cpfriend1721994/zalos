@@ -1193,6 +1193,11 @@ Rectangle {
                         searchInput.text = "";
                     }
                 }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: (point) => root.openConvMenu(personRow.convId, false, false, false, false, 0, false,
+                                                           personRow.mapToItem(root, point.position.x, point.position.y))
+                }
                 SearchHitRow {
                     anchors.fill: parent
                     avatarUrl: personRow.avatar
