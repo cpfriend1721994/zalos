@@ -550,6 +550,11 @@ if(BUILD_TESTING)
 
     add_executable(test_system
         tests/test_system.cpp
+        tests/test_system_ui.cpp
+        tests/test_system_chat.cpp
+        tests/test_system_data.cpp
+        tests/test_system_call.cpp
+        tests/test_system_platform.cpp
         $<TARGET_OBJECTS:zalos_test_core>
         src/core/platform/icon_image_provider.cpp
         src/core/platform/qml_singletons.h

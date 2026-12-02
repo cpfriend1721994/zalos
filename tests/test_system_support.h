@@ -1,0 +1,160 @@
+#pragma once
+
+#include <QtTest>
+#include <QGuiApplication>
+#include <QInputMethodEvent>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QNetworkCookie>
+#include <QNetworkReply>
+#include <QSettings>
+#include <QScopeGuard>
+#include <QSoundEffect>
+#include <QQmlComponent>
+#include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+#include <QProcess>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QQuickImageProvider>
+#include <QDateTime>
+#include <QBuffer>
+#include <QElapsedTimer>
+#include <functional>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
+#include <QStandardPaths>
+#include <QFileInfo>
+#include <QDir>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QVideoSink>
+#include <QMediaPlayer>
+#include <QVideoFrame>
+#include <QVideoFrameFormat>
+#include "core/media/software_video_item.h"
+#include "core/platform/bound_loader.h"
+#include "core/call/portal_screen_cast.h"
+#include <QPainter>
+#include <QSvgRenderer>
+#include <QDBusArgument>
+#include <QDBusObjectPath>
+#include <QDBusMetaType>
+#include <QDBusVariant>
+#include <QSqlQuery>
+#include "multimedia_support.h"
+#include "platform/app_updater.h"
+
+#include "core/network/zalo_client.h"
+#include "core/network/zalo_crypto.h"
+#include "core/platform/theme_manager.h"
+#include "core/platform/system_tray.h"
+#include "core/platform/swipe_back.h"
+#include <QPointingDevice>
+#include "core/platform/wheel_boost.h"
+#include "core/platform/wheel_zoom.h"
+#include "core/platform/shortcut_map.h"
+#include "core/platform/app_lock.h"
+#include "core/offline/media_archive.h"
+#include "core/platform/media_controls.h"
+#include "core/offline/data_transfer.h"
+#include "core/platform/middle_autoscroll.h"
+#include "core/network/zalo_client_internal.h"
+#include <QStyleHints>
+#include <QWheelEvent>
+#include "core/crypto/db_cross.h"
+#include "core/models/conversation_model.h"
+#include "core/models/message_model.h"
+#include "core/fs/file_utils.h"
+#include "core/platform/file_picker.h"
+#include "core/media/media_utils.h"
+#include "core/call/zcall_engine.h"
+#include "core/offline/offline_store.h"
+#include "core/network/zalo_api_client.h"
+#include "core/network/zalo_session.h"
+#include "core/network/sticker_store.h"
+#include "core/models/rich_composer.h"
+#include <QTextDocument>
+#include "core/platform/avatar_image_provider.h"
+#include "core/platform/icon_image_provider.h"
+#include "core/platform/sound_engine.h"
+#include "core/call/call_bridge.h"
+#include "core/call/h264_codec.h"
+#include "core/call/camera_sender.h"
+#include "core/media/voice_recorder.h"
+#include "core/network/message_scheduler.h"
+#include "core/platform/app_lock.h"
+#include "core/platform/desktop_notifications.h"
+#include "core/platform/shortcut_map.h"
+#include "core/platform/single_instance.h"
+#include "core/platform/storage_manager.h"
+#include "core/sync/mobile_history_sync.h"
+#include "core/platform/render_profile.h"
+
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <lzma.h>
+#include <openssl/evp.h>
+#include <openssl/rsa.h>
+#include <openssl/x509.h>
+#include "test_support_loopback.h"
+
+using namespace Zalos::Core::Network;
+using namespace Zalos::Core::Platform;
+using namespace Zalos::Core::Models;
+using namespace Zalos::Core::Crypto;
+using namespace Zalos::Core::Fs;
+using namespace Zalos::Core::Media;
+using namespace Zalos::Core::Call;
+using namespace Zalos::Core::Offline;
+
+namespace {
+void loadMainWindow(QQmlApplicationEngine& engine) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    engine.loadFromModule("Zalos", "Main");
+#else
+    engine.load(QUrl(QStringLiteral("qrc:/Zalos/src/qml/Main.qml")));
+#endif
+}
+}
+
+inline void systemTestSetup() {
+    QCoreApplication::setOrganizationName("Zalos");
+    QCoreApplication::setApplicationName("ZalosApp");
+    QSettings settings;
+    settings.setValue("auth/isLoggedIn", false);
+    settings.setValue("auth/userName", "");
+    settings.setValue("auth/userPhone", "");
+    settings.remove("settings/closeToTray");
+    QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QFile::remove(QDir(baseDir).filePath("offline.db"));
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+}
+
+inline void systemTestPerTest() {
+    QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QFile::remove(QDir(baseDir).filePath("offline.db"));
+}
+
+inline void systemTestTeardown() {
+    QSettings settings;
+    settings.setValue("auth/isLoggedIn", false);
+    settings.setValue("auth/userName", "");
+    settings.setValue("auth/userPhone", "");
+    settings.remove("settings/closeToTray");
+}
+
+inline bool systemClassSelected(const QMetaObject* meta, int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (argv[i][0] == '-') continue;
+        const QString name = QString::fromLocal8Bit(argv[i]).section(QLatin1Char(':'), 0, 0);
+        return meta->indexOfSlot((name + QStringLiteral("()")).toLatin1()) >= 0;
+    }
+    return true;
+}
