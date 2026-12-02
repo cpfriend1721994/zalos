@@ -1,0 +1,10 @@
+identicalConditionAfterEarlyExit:*src/core/network/sticker_store.cpp
+identicalConditionAfterEarlyExit:*src/core/network/zalo_client_profile.cpp
+CastIntegerToAddressAtReturn:*src/core/platform/avatar_image_provider.cpp
+CastIntegerToAddressAtReturn:*src/core/platform/middle_autoscroll.h
+ignoredReturnValue:*src/core/models/message_model.cpp
+ignoredReturnValue:*src/core/offline/offline_store.cpp
+ignoredReturnValue:*src/core/platform/theme_manager.cpp
+noCopyConstructor:*src/core/call/portal_screen_cast.cpp
+noOperatorEq:*src/core/call/portal_screen_cast.cpp
+noDestructor:*src/core/call/portal_screen_cast.cpp

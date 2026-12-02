@@ -565,6 +565,16 @@ if(BUILD_TESTING)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)
     add_test(NAME cpp_invariants COMMAND test_qml_gates cppInvariants)
+    add_test(NAME text_invariants COMMAND test_qml_gates textInvariants)
+    find_program(ZALOS_CPPCHECK cppcheck)
+    if(ZALOS_CPPCHECK)
+        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} --std=c++17 --library=qt --library=posix
+            --enable=warning,portability --inline-suppr --suppress=missingIncludeSystem --suppress=unmatchedSuppression
+            --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
+            --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+            "-DZALOS_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"" "-DZALOS_APP_VERSION=\"${PROJECT_VERSION}\"" "-DZALOS_CALL_BUILD_PATH=\"zalos-call\""
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
+    endif()
     add_test(NAME ui_visual_diff COMMAND test_qml_gates uiVisualDiff)
 
     add_test(NAME cli_accepts_force_sync_v2 COMMAND zalos --force-sync-v2 --version)

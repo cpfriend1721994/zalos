@@ -52,6 +52,7 @@ private slots:
     void qmlStyle();
     void qmlAotCoverage();
     void cppInvariants();
+    void textInvariants();
     void uiVisualDiff();
 };
 
@@ -243,6 +244,43 @@ void TestQmlGates::qmlAotCoverage() {
     for (int i = 0; i < qMin(5, int(top.size())); ++i) qInfo("  %5d  %s", top[i].first, qPrintable(top[i].second));
     QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 1).arg(ZALOS_AOT_MIN)));
 #endif
+}
+
+void TestQmlGates::textInvariants() {
+    const QString root = QStringLiteral(ZALOS_SOURCE_DIR);
+    const QRegularExpression commentRe(QStringLiteral(R"re(^\s*(//|/\*))re"));
+    const QRegularExpression allowedCommentRe(QStringLiteral(R"re(SPDX|NOLINT|TODO|FIXME|#include|#pragma)re"));
+    const QRegularExpression jargonRe(QStringLiteral(R"re(\b(E2EE|db-cross|wayland|pipewire|API|token|ZDB)\b)re"),
+                                      QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression userStringRe(QStringLiteral(
+        R"re((I18n\.t\(|\bL\(|^\s*(text|title|placeholderText|label|tooltip|ToolTip\.text)\s*:))re"));
+    const QRegularExpression singleI18nRe(QStringLiteral(R"re(I18n\.t\(\s*"[^"]*"\s*\))re"));
+    const QRegularExpression singleLRe(QStringLiteral(R"re(\bL\(\s*(QStringLiteral\(\s*"[^"]*"\s*\)|"[^"]*")\s*\))re"));
+
+    QStringList errors;
+    const QStringList dirs{root + QStringLiteral("/src"), root + QStringLiteral("/tests")};
+    const QStringList exts{QStringLiteral("*.h"), QStringLiteral("*.cpp"), QStringLiteral("*.qml"), QStringLiteral("*.js")};
+    for (const QString& dir : dirs) {
+        QDirIterator it(dir, exts, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            if (path.contains(QStringLiteral("/qrcodegen."))) continue;
+            const QString rel = path.mid(root.size() + 1);
+            const QStringList lines = readLines(path);
+            for (int i = 0; i < lines.size(); ++i) {
+                const QString& line = lines[i];
+                const QString where = QStringLiteral("%1:%2").arg(rel).arg(i + 1);
+                if (commentRe.match(line).hasMatch() && !allowedCommentRe.match(line).hasMatch())
+                    errors << QStringLiteral("%1: R3 explanatory comment (move the why to coding-comment)").arg(where);
+                if (userStringRe.match(line).hasMatch() && jargonRe.match(line).hasMatch())
+                    errors << QStringLiteral("%1: R2 jargon in user-visible text").arg(where);
+                if (singleI18nRe.match(line).hasMatch() || singleLRe.match(line).hasMatch())
+                    errors << QStringLiteral("%1: R1 user-visible text without a second language").arg(where);
+            }
+        }
+    }
+    for (const QString& e : std::as_const(errors)) qInfo("  %s", qPrintable(e));
+    QVERIFY2(errors.isEmpty(), qPrintable(QStringLiteral("%1 text invariant violations").arg(errors.size())));
 }
 
 void TestQmlGates::cppInvariants() {
