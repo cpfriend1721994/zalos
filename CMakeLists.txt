@@ -212,6 +212,10 @@ qt_add_qml_module(zalos
         src/qml/Sidebar.qml
         src/qml/WelcomeArea.qml
         src/qml/ChatArea.qml
+        src/qml/ChatComposerToolbar.qml
+        src/qml/ChatHeaderBar.qml
+        src/qml/ChatPinOverlay.qml
+        src/qml/ChatSearchBar.qml
         src/qml/ChatMessageRow.qml
         src/qml/Theme.qml
         src/qml/UiWindow.qml
@@ -272,6 +276,7 @@ qt_add_qml_module(zalos
         src/qml/AppLinkPopup.qml
         src/qml/HiddenPinPopup.qml
         src/qml/PinMenuHost.qml
+        src/qml/PinTopicRow.qml
         src/qml/CloudView.qml
         src/qml/KikiView.qml
         src/qml/BusinessToolsModal.qml
