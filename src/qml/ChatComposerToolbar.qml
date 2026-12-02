@@ -22,7 +22,7 @@ Rectangle {
     signal moreRequested(Item anchor)
     color: "transparent"
 
-    component ToolButton: ZIconButton {
+    component ComposerButton: ZIconButton {
         id: tool
         property bool active: false
         width: Theme.dp(28)
@@ -33,7 +33,7 @@ Rectangle {
         iconColor: tool.active ? Theme.zaloBlue : (tool.pressed ? Theme.zaloBlueHover : (tool.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))
     }
 
-    component PickerButton: ToolButton {
+    component PickerButton: ComposerButton {
         id: picker
         property int tab: 0
         property bool wasOpenOnPress: false
@@ -69,19 +69,19 @@ Rectangle {
             tooltip: I18n.t("Gửi ảnh GIF", "Send a GIF")
         }
 
-        ToolButton {
+        ComposerButton {
             iconName: "image"
             tooltip: I18n.t("Gửi hình ảnh", "Send image")
             onClicked: bar.imageRequested()
         }
 
-        ToolButton {
+        ComposerButton {
             iconName: "clip"
             tooltip: I18n.t("Đính kèm tệp tin", "Attach file")
             onClicked: bar.fileRequested()
         }
 
-        ToolButton {
+        ComposerButton {
             id: tbSnip
             visible: !bar.overflow
             iconName: "snip"
@@ -90,42 +90,42 @@ Rectangle {
             onClicked: ZaloClient.requestScreenshot()
         }
 
-        ToolButton {
+        ComposerButton {
             visible: ZaloClient.currentConversationIsGroup && !bar.overflow
             iconName: "mention"
             tooltip: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
             onClicked: bar.mentionRequested()
         }
 
-        ToolButton {
+        ComposerButton {
             visible: ZaloClient.currentConversationId.length > 0 && !bar.overflow
             iconName: "contact_card"
             tooltip: I18n.t("Gửi danh thiếp", "Send a contact card")
             onClicked: ZaloClient.openSendCardPicker()
         }
 
-        ToolButton {
+        ComposerButton {
             visible: ZaloClient.currentConversationIsGroup && !bar.overflow
             iconName: "poll"
             tooltip: I18n.t("Tạo cuộc bình chọn", "Create poll")
             onClicked: ZaloClient.openCreatePollModal()
         }
 
-        ToolButton {
+        ComposerButton {
             visible: !bar.overflow
             iconName: "reminder"
             tooltip: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
             onClicked: bar.reminderRequested()
         }
 
-        ToolButton {
+        ComposerButton {
             visible: !bar.overflow
             iconName: "quick_message"
             tooltip: I18n.t("Tin nhắn nhanh", "Quick message")
             onClicked: bar.quickMessageRequested()
         }
 
-        ToolButton {
+        ComposerButton {
             id: tbVoice
             iconName: "mic"
             opacity: ZaloClient.voiceRecorder.available ? 1.0 : 0.45
@@ -140,7 +140,7 @@ Rectangle {
             onClicked: ZaloClient.voiceRecorder.start()
         }
 
-        ToolButton {
+        ComposerButton {
             visible: !bar.overflow
             active: bar.formattingActive
             iconName: "format_text"
@@ -148,7 +148,7 @@ Rectangle {
             onClicked: bar.formattingToggled()
         }
 
-        ToolButton {
+        ComposerButton {
             id: tbUrgency
             objectName: "urgencyButton"
             visible: !bar.overflow
@@ -160,7 +160,7 @@ Rectangle {
             onClicked: ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3)
         }
 
-        ToolButton {
+        ComposerButton {
             id: tbMore
             objectName: "composerMoreButton"
             visible: bar.overflow
@@ -172,7 +172,7 @@ Rectangle {
 
         Item { Layout.fillWidth: true }
 
-        ToolButton {
+        ComposerButton {
             visible: !bar.overflow
             iconName: bar.editorExpanded ? "collapse" : "expand"
             tooltip: bar.editorExpanded ? I18n.t("Thu gọn ô soạn thảo", "Collapse editor") : I18n.t("Mở rộng ô soạn thảo", "Expand editor")
