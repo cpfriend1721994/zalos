@@ -3,24 +3,51 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 find_package(Threads REQUIRED)
 
 option(ZALOS_SYSTEM_OPUS "Link the call audio engine against the system libopus instead of the bundled 1.6.1" OFF)
+set(ZALOS_OPUS_PREBUILT_LIB "" CACHE FILEPATH "Path to a prebuilt static libopus.a matching third_party/opus")
+if(NOT ZALOS_OPUS_PREBUILT_LIB AND DEFINED ENV{ZALOS_OPUS_PREBUILT_LIB})
+    set(ZALOS_OPUS_PREBUILT_LIB "$ENV{ZALOS_OPUS_PREBUILT_LIB}")
+endif()
+set(ZALOS_OPUS_JOBS "" CACHE STRING "Parallel build jobs for bundled Opus")
 
 if(ZALOS_SYSTEM_OPUS)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(ZALOS_OPUS REQUIRED IMPORTED_TARGET opus)
     set(ZALOS_OPUS_TARGET PkgConfig::ZALOS_OPUS)
+elseif(ZALOS_OPUS_PREBUILT_LIB AND EXISTS "${ZALOS_OPUS_PREBUILT_LIB}")
+    set(ZALOS_OPUS_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/opus")
+    add_library(zalos_opus_static STATIC IMPORTED GLOBAL)
+    set_target_properties(zalos_opus_static PROPERTIES
+        IMPORTED_LOCATION "${ZALOS_OPUS_PREBUILT_LIB}"
+        INTERFACE_INCLUDE_DIRECTORIES "${ZALOS_OPUS_SOURCE_DIR}/include")
+    set(ZALOS_OPUS_TARGET zalos_opus_static)
 else()
     include(ExternalProject)
     set(ZALOS_OPUS_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/opus")
     set(ZALOS_OPUS_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/opus-build")
     set(ZALOS_OPUS_LIBRARY "${ZALOS_OPUS_BUILD_DIR}/libopus.a")
     set(ZALOS_OPUS_EXTRA_ARGS)
+    if(CMAKE_TOOLCHAIN_FILE)
+        list(APPEND ZALOS_OPUS_EXTRA_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
+    endif()
+    if(CMAKE_CROSSCOMPILING)
+        list(APPEND ZALOS_OPUS_EXTRA_ARGS
+            -DCMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}
+            -DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR})
+    endif()
     if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
         list(APPEND ZALOS_OPUS_EXTRA_ARGS -DOPUS_DISABLE_INTRINSICS=ON)
+    endif()
+    set(ZALOS_OPUS_BUILD_ARGS --parallel)
+    if(ZALOS_OPUS_JOBS)
+        list(APPEND ZALOS_OPUS_BUILD_ARGS ${ZALOS_OPUS_JOBS})
+    elseif("$ENV{ZALOS_EMULATED}" STREQUAL "1")
+        list(APPEND ZALOS_OPUS_BUILD_ARGS 5)
     endif()
     ExternalProject_Add(zalos_opus_bundled
         SOURCE_DIR "${ZALOS_OPUS_SOURCE_DIR}"
         BINARY_DIR "${ZALOS_OPUS_BUILD_DIR}"
         INSTALL_COMMAND ""
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> ${ZALOS_OPUS_BUILD_ARGS}
         CMAKE_ARGS
             -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}

@@ -25,6 +25,7 @@ pkgs.stdenv.mkDerivation rec {
   nativeBuildInputs = with pkgs; [
     cmake
     ninja
+    mold
     pkg-config
     qt6.wrapQtAppsHook
   ];
@@ -41,6 +42,7 @@ pkgs.stdenv.mkDerivation rec {
     openssl
     xz
     openh264
+    libopus
   ];
 
   qtWrapperArgs = [
@@ -53,6 +55,7 @@ pkgs.stdenv.mkDerivation rec {
     "-DCMAKE_BUILD_TYPE=Release"
     "-DBUILD_TESTING=OFF"
     "-DZALOS_QML_AOT=ON"
+    "-DZALOS_SYSTEM_OPUS=ON"
   ];
 
   meta = with pkgs.lib; {

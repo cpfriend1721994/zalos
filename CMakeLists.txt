@@ -27,6 +27,14 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         add_compile_options(-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2)
     endif()
     add_link_options(-Wl,--gc-sections)
+    find_program(ZALOS_MOLD_LINKER mold)
+    if(ZALOS_MOLD_LINKER)
+        include(CheckLinkerFlag)
+        check_linker_flag(CXX "-fuse-ld=mold" zalos_mold_ok)
+        if(zalos_mold_ok)
+            add_link_options(-fuse-ld=mold)
+        endif()
+    endif()
 endif()
 
 if(NOT "$ENV{ZALOS_EMULATED}" STREQUAL "1"
@@ -70,8 +78,7 @@ endif()
 
 include(GNUInstallDirs)
 
-set(ZALOS_SOURCES
-    src/main.cpp
+set(ZALOS_COMMON_SOURCES
     src/core/crypto/db_cross.h
     src/core/crypto/db_cross.cpp
     src/core/fs/file_utils.h
@@ -80,9 +87,7 @@ set(ZALOS_SOURCES
     src/core/media/media_utils.cpp
     src/core/call/zcall_engine.h
     src/core/call/zcall_engine.cpp
-    src/core/call/call_bridge.h
     src/core/call/camera_sender.h
-    src/core/call/call_bridge.cpp
     src/core/call/camera_sender.cpp
     src/core/call/h264_codec.h
     src/core/call/h264_codec.cpp
@@ -90,18 +95,12 @@ set(ZALOS_SOURCES
     src/core/call/peer_video.cpp
     src/core/call/portal_screen_cast.h
     src/core/call/portal_screen_cast.cpp
-    src/core/platform/desktop_notifications.h
-    src/core/platform/desktop_notifications.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
-    src/core/media/software_video_item.h
-    src/core/media/software_video_item.cpp
-    src/core/platform/bound_loader.h
-    src/core/platform/bound_loader.cpp
     src/core/platform/shortcut_map.h
     src/core/platform/shortcut_map.cpp
     src/core/platform/wheel_boost.h
@@ -115,51 +114,27 @@ set(ZALOS_SOURCES
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/background_portal.h
-    src/core/platform/media_controls.h
     src/core/platform/background_portal.cpp
+    src/core/platform/media_controls.h
     src/core/platform/media_controls.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
     src/core/platform/window_frame.h
     src/core/platform/window_frame.cpp
-    src/core/network/group_admin.h
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
     src/core/network/url_policy.h
     src/core/network/url_policy.cpp
-    src/core/network/group_admin.cpp
-    src/core/network/label_manager.h
-    src/core/network/label_manager.cpp
-    src/core/network/sticker_store.h
-    src/core/network/sticker_store.cpp
-    src/core/network/pin_board.h
     src/core/models/message_search_model.h
-    src/core/network/pin_board.cpp
     src/core/models/message_search_model.cpp
     src/core/models/emoji_catalog.h
     src/core/models/emoji_catalog.cpp
     src/core/models/rich_composer.h
     src/core/models/rich_composer.cpp
-    src/core/sync/mobile_history_sync.cpp
     src/core/sync/v2/sync_v2_crypto.cpp
     src/core/sync/v2/sync_v2_frames.cpp
-    src/core/offline/offline_store.h
-    src/core/offline/offline_store.cpp
-    src/core/offline/media_archive.h
-    src/core/offline/media_archive.cpp
-    src/core/offline/data_transfer.h
-    src/core/offline/data_transfer.cpp
-    src/core/network/zalo_api_client.h
-    src/core/network/zalo_api_client.cpp
     src/core/network/zalo_crypto.h
     src/core/network/zalo_crypto.cpp
-    src/core/network/zalo_session.h
-    src/core/network/zalo_session.cpp
-    src/core/network/zalo_client.h
-    src/core/network/zalo_client.cpp
-    src/core/network/zalo_client_messages.cpp
-    src/core/network/zalo_client_profile.cpp
-    src/core/network/zalo_client_social.cpp
     src/core/network/qrcodegen.hpp
     src/core/network/qrcodegen.cpp
     src/core/models/list_diff.h
@@ -169,30 +144,98 @@ set(ZALOS_SOURCES
     src/core/models/message_model.cpp
     src/core/models/contact_model.h
     src/core/models/contact_model.cpp
-    src/core/platform/theme_manager.h
-    src/core/platform/theme_manager.cpp
+    src/core/platform/browser_session_reader.h
+    src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
     src/core/platform/system_tray.cpp
-    src/core/platform/avatar_image_provider.h
-    src/core/platform/avatar_image_provider.cpp
-    src/core/platform/icon_image_provider.h
-    src/core/platform/icon_image_provider.cpp
+    src/core/platform/sound_engine.h
+    src/core/platform/sound_engine.cpp
     src/core/platform/render_profile.cpp
     src/core/platform/vulkan_probe.h
     src/core/platform/vulkan_probe.cpp
-    src/core/platform/dependency_report.cpp
     src/core/platform/multimedia_support.cpp
     src/core/platform/app_updater.cpp
+    src/core/platform/avatar_image_provider.h
+    src/core/platform/avatar_image_provider.cpp
+)
+
+add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES})
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(zalos_core_common PRIVATE $<$<CONFIG:Release>:-Os>)
+endif()
+target_include_directories(zalos_core_common PUBLIC
+    src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
+    src
+    src/core
+    ${LZMA_INCLUDE_DIRS}
+)
+target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
+target_precompile_headers(zalos_core_common PRIVATE src/core/pch.h)
+target_link_libraries(zalos_core_common PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Network
+    Qt6::DBus
+    Qt6::Svg
+    Qt6::Sql
+    Qt6::WebSockets
+    Qt6::Multimedia
+    OpenSSL::Crypto
+    ZLIB::ZLIB
+    ${LZMA_LIBRARIES}
+    PkgConfig::ZSTD
+    ${CMAKE_DL_LIBS}
+)
+
+set(ZALOS_SOURCES
+    src/main.cpp
+    src/core/call/call_bridge.h
+    src/core/call/call_bridge.cpp
+    src/core/platform/desktop_notifications.h
+    src/core/platform/desktop_notifications.cpp
+    src/core/media/software_video_item.h
+    src/core/media/software_video_item.cpp
+    src/core/platform/bound_loader.h
+    src/core/platform/bound_loader.cpp
+    src/core/network/group_admin.h
+    src/core/network/group_admin.cpp
+    src/core/network/label_manager.h
+    src/core/network/label_manager.cpp
+    src/core/network/sticker_store.h
+    src/core/network/sticker_store.cpp
+    src/core/network/pin_board.h
+    src/core/network/pin_board.cpp
+    src/core/sync/mobile_history_sync.cpp
+    src/core/offline/offline_store.h
+    src/core/offline/offline_store.cpp
+    src/core/offline/media_archive.h
+    src/core/offline/media_archive.cpp
+    src/core/offline/data_transfer.h
+    src/core/offline/data_transfer.cpp
+    src/core/network/zalo_api_client.h
+    src/core/network/zalo_api_client.cpp
+    src/core/network/zalo_session.h
+    src/core/network/zalo_session.cpp
+    src/core/network/zalo_client.h
+    src/core/network/zalo_client.cpp
+    src/core/network/zalo_client_messages.cpp
+    src/core/network/zalo_client_profile.cpp
+    src/core/network/zalo_client_social.cpp
+    src/core/platform/theme_manager.h
+    src/core/platform/theme_manager.cpp
+    src/core/platform/icon_image_provider.h
+    src/core/platform/icon_image_provider.cpp
+    src/core/platform/dependency_report.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
-    src/core/platform/browser_session_reader.h
-    src/core/platform/browser_session_reader.cpp
     src/core/platform/qml_singletons.h
-    src/core/platform/sound_engine.h
-    src/core/platform/sound_engine.cpp
 )
 
 qt_add_executable(zalos ${ZALOS_SOURCES})
+set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
@@ -307,6 +350,7 @@ else()
 endif()
 
 target_link_libraries(zalos PRIVATE
+    zalos_core_common
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
@@ -363,14 +407,14 @@ if(BUILD_TESTING)
     
     add_executable(test_crypto
         tests/test_crypto.cpp
-        src/core/crypto/db_cross.cpp
     )
     target_include_directories(test_crypto PRIVATE src src/core ${LZMA_INCLUDE_DIRS})
     target_link_libraries(test_crypto PRIVATE
+        zalos_core_common
         Qt6::Core
         Qt6::Test
         OpenSSL::Crypto
-            ${LZMA_LIBRARIES}
+        ${LZMA_LIBRARIES}
         PkgConfig::ZSTD
         ${CMAKE_DL_LIBS}
     )
@@ -378,13 +422,10 @@ if(BUILD_TESTING)
 
     add_executable(test_models
         tests/test_models.cpp
-        src/core/models/conversation_model.cpp
-        src/core/models/message_model.cpp
-        src/core/models/contact_model.cpp
-        src/core/models/emoji_catalog.cpp
     )
     target_include_directories(test_models PRIVATE src src/core)
     target_link_libraries(test_models PRIVATE
+        zalos_core_common
         Qt6::Core
         Qt6::Qml
         Qt6::Test
@@ -393,10 +434,10 @@ if(BUILD_TESTING)
 
     add_executable(test_protocol
         tests/test_protocol.cpp
-        src/core/network/zalo_crypto.cpp
     )
     target_include_directories(test_protocol PRIVATE src src/core)
     target_link_libraries(test_protocol PRIVATE
+        zalos_core_common
         Qt6::Core
         Qt6::Test
         OpenSSL::Crypto
@@ -406,10 +447,10 @@ if(BUILD_TESTING)
 
     add_executable(test_errors
         tests/test_errors.cpp
-        src/core/network/error_catalog.cpp
     )
     target_include_directories(test_errors PRIVATE src src/core)
     target_link_libraries(test_errors PRIVATE
+        zalos_core_common
         Qt6::Core
         Qt6::Test
     )
@@ -417,12 +458,11 @@ if(BUILD_TESTING)
 
     add_executable(test_sync_v2
         tests/test_sync_v2.cpp
-        src/core/sync/v2/sync_v2_crypto.cpp
-        src/core/sync/v2/sync_v2_frames.cpp
     )
     target_compile_definitions(test_sync_v2 PRIVATE ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_include_directories(test_sync_v2 PRIVATE src src/core)
     target_link_libraries(test_sync_v2 PRIVATE
+        zalos_core_common
         Qt6::Core
         Qt6::Test
         OpenSSL::Crypto
@@ -431,70 +471,29 @@ if(BUILD_TESTING)
     add_test(NAME test_sync_v2 COMMAND test_sync_v2)
 
     add_library(zalos_test_core OBJECT
-        src/core/crypto/db_cross.cpp
-        src/core/fs/file_utils.cpp
-        src/core/media/media_utils.cpp
-        src/core/call/zcall_engine.cpp
         src/core/call/call_bridge.cpp
-        src/core/call/camera_sender.cpp
-        src/core/call/h264_codec.cpp
-        src/core/call/peer_video.cpp
-        src/core/call/portal_screen_cast.cpp
         src/core/platform/desktop_notifications.cpp
-        src/core/platform/single_instance.cpp
-        src/core/network/message_scheduler.cpp
-        src/core/media/voice_recorder.cpp
         src/core/media/software_video_item.cpp
         src/core/platform/bound_loader.cpp
-        src/core/platform/shortcut_map.cpp
-        src/core/platform/wheel_boost.cpp
-        src/core/platform/swipe_back.cpp
-        src/core/platform/wheel_zoom.cpp
-        src/core/platform/middle_autoscroll.cpp
-        src/core/platform/app_lock.cpp
-        src/core/platform/background_portal.cpp
-        src/core/platform/media_controls.cpp
-        src/core/platform/storage_manager.cpp
-        src/core/platform/window_frame.cpp
         src/core/network/error_catalog.h
-        src/core/network/error_catalog.cpp
         src/core/network/url_policy.h
-        src/core/network/url_policy.cpp
         src/core/network/group_admin.cpp
         src/core/network/label_manager.cpp
         src/core/network/sticker_store.cpp
         src/core/network/pin_board.cpp
-        src/core/models/message_search_model.cpp
-        src/core/models/emoji_catalog.cpp
-        src/core/models/rich_composer.cpp
         src/core/sync/mobile_history_sync.cpp
-        src/core/sync/v2/sync_v2_crypto.cpp
-        src/core/sync/v2/sync_v2_frames.cpp
         src/core/offline/offline_store.cpp
         src/core/offline/media_archive.cpp
         src/core/offline/data_transfer.cpp
-        src/core/network/zalo_crypto.cpp
         src/core/network/zalo_session.cpp
         src/core/network/zalo_api_client.cpp
         src/core/network/zalo_client.cpp
-    src/core/network/zalo_client_messages.cpp
-    src/core/network/zalo_client_profile.cpp
-    src/core/network/zalo_client_social.cpp
-        src/core/network/qrcodegen.cpp
-        src/core/models/conversation_model.cpp
-        src/core/models/message_model.cpp
-        src/core/models/contact_model.cpp
+        src/core/network/zalo_client_messages.cpp
+        src/core/network/zalo_client_profile.cpp
+        src/core/network/zalo_client_social.cpp
         src/core/platform/theme_manager.cpp
-        src/core/platform/browser_session_reader.cpp
-        src/core/platform/system_tray.cpp
-        src/core/platform/sound_engine.cpp
-        src/core/platform/render_profile.cpp
-        src/core/platform/vulkan_probe.cpp
         src/core/platform/dependency_report.cpp
-        src/core/platform/multimedia_support.cpp
-        src/core/platform/app_updater.cpp
         src/core/platform/file_picker.cpp
-        src/core/platform/avatar_image_provider.cpp
     )
     target_compile_definitions(zalos_test_core PUBLIC ZALOS_TESTING ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_APP_VERSION="${PROJECT_VERSION}"
@@ -502,6 +501,7 @@ if(BUILD_TESTING)
     target_precompile_headers(zalos_test_core PRIVATE src/core/pch.h)
     target_include_directories(zalos_test_core PUBLIC . src src/core src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media ${LZMA_INCLUDE_DIRS})
     target_link_libraries(zalos_test_core PUBLIC
+        zalos_core_common
         Qt6::Core
         Qt6::Gui
         Qt6::Qml
@@ -516,7 +516,7 @@ if(BUILD_TESTING)
         Qt6::Svg
         OpenSSL::Crypto
         ZLIB::ZLIB
-            ${LZMA_LIBRARIES}
+        ${LZMA_LIBRARIES}
         PkgConfig::ZSTD
         ${CMAKE_DL_LIBS}
     )
@@ -525,6 +525,7 @@ if(BUILD_TESTING)
         tests/test_e2e.cpp
         $<TARGET_OBJECTS:zalos_test_core>
     )
+    target_precompile_headers(test_e2e REUSE_FROM zalos_test_core)
     target_link_libraries(test_e2e PRIVATE zalos_test_core)
     add_test(NAME test_e2e COMMAND test_e2e)
 
@@ -537,6 +538,7 @@ if(BUILD_TESTING)
         tests/test_qr_login.cpp
         $<TARGET_OBJECTS:zalos_test_core>
     )
+    target_precompile_headers(test_qr_login REUSE_FROM zalos_test_core)
     target_link_libraries(test_qr_login PRIVATE zalos_test_core)
     add_test(NAME test_qr_login COMMAND test_qr_login)
 
@@ -544,6 +546,7 @@ if(BUILD_TESTING)
         tests/test_mpris_bus.cpp
         $<TARGET_OBJECTS:zalos_test_core>
     )
+    target_precompile_headers(test_mpris_bus REUSE_FROM zalos_test_core)
     target_link_libraries(test_mpris_bus PRIVATE zalos_test_core)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
 
@@ -551,6 +554,7 @@ if(BUILD_TESTING)
         tests/test_fuzz.cpp
         $<TARGET_OBJECTS:zalos_test_core>
     )
+    target_precompile_headers(test_fuzz REUSE_FROM zalos_test_core)
     target_link_libraries(test_fuzz PRIVATE zalos_test_core)
     add_test(NAME test_fuzz COMMAND test_fuzz)
 
@@ -571,6 +575,7 @@ if(BUILD_TESTING)
     set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/zalos_qmltyperegistrations.cpp PROPERTIES GENERATED TRUE)
     add_dependencies(test_system zalos)
     target_compile_definitions(test_system PRIVATE ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+    target_precompile_headers(test_system PRIVATE src/core/pch.h)
     target_link_libraries(test_system PRIVATE zalos_test_core)
     add_test(NAME test_system COMMAND test_system)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")

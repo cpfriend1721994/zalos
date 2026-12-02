@@ -41,6 +41,7 @@ apps:
 parts:
   zalos:
     plugin: cmake
+    cmake-generator: Ninja
     source: .
     override-pull: |
       craftctl default
@@ -54,6 +55,7 @@ parts:
       - -DBUILD_TESTING=OFF
       - -DZALOS_QML_AOT=ON
     build-packages:
+      - ninja-build
       - pkg-config
       - qt6-base-dev
       - qt6-base-dev-tools

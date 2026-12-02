@@ -14,6 +14,7 @@
 #include <QSize>
 #include <QString>
 #include <QVideoFrame>
+#include <QVideoSink>
 #include <atomic>
 
 class QCamera;
@@ -21,7 +22,6 @@ class QMediaCaptureSession;
 class QProcess;
 class QThread;
 class QTimer;
-class QVideoSink;
 
 namespace Zalos::Core::Call {
 
