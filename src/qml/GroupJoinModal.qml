@@ -70,19 +70,14 @@ Item {
                     font.weight: Font.DemiBold
                     color: ThemeManager.textColor
                 }
-                Rectangle {
+                ZIconButton {
                     Layout.preferredWidth: Theme.dp(28)
                     Layout.preferredHeight: Theme.dp(28)
-                    radius: Theme.dp(14)
-                    color: closeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "close"; size: 16; color: ThemeManager.iconColor }
-                    MouseArea {
-                        id: closeMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.close()
-                    }
+                    iconName: "close"
+                    iconSize: 16
+                    iconColor: ThemeManager.iconColor
+                    tooltip: I18n.t("Đóng", "Close")
+                    onClicked: root.close()
                 }
             }
 

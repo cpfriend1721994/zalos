@@ -339,28 +339,16 @@ Rectangle {
                     elide: Text.ElideRight
                 }
 
-                Rectangle {
+                ZIconButton {
                     visible: !root.compactWindow
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     Layout.preferredWidth: Theme.dp(28)
                     Layout.preferredHeight: Theme.dp(28)
-                    radius: width / 2
-                    color: closeInfoMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "close"
-                        size: 16
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    MouseArea {
-                        id: closeInfoMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.toggleConversationInfo()
-                    }
+                    iconName: "close"
+                    iconSize: 16
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Đóng", "Close")
+                    onClicked: ZaloClient.toggleConversationInfo()
                 }
             }
 

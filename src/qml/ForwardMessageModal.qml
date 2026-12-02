@@ -94,26 +94,14 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Rectangle {
+                ZIconButton {
                     width: Theme.dp(28)
                     height: Theme.dp(28)
-                    radius: width / 2
-                    color: closeHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "close"
-                        size: 16
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    MouseArea {
-                        id: closeHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.closeModal()
-                    }
+                    iconName: "close"
+                    iconSize: 16
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Đóng", "Close")
+                    onClicked: root.closeModal()
                 }
             }
 
@@ -224,27 +212,15 @@ Item {
                         }
                     }
 
-                    Rectangle {
+                    ZIconButton {
                         visible: filterInput.text.length > 0
                         width: Theme.dp(18)
                         height: Theme.dp(18)
-                        radius: width / 2
-                        color: clearHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                        ZIcon {
-                            anchors.centerIn: parent
-                            name: "close"
-                            size: 12
-                            color: ThemeManager.secondaryTextColor
-                        }
-
-                        MouseArea {
-                            id: clearHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: filterInput.text = ""
-                        }
+                        iconName: "close"
+                        iconSize: 12
+                        iconColor: ThemeManager.secondaryTextColor
+                        tooltip: I18n.t("Xóa nội dung tìm kiếm", "Clear search")
+                        onClicked: filterInput.text = ""
                     }
                 }
             }

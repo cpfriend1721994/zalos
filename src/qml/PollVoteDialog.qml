@@ -231,24 +231,14 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Rectangle {
+                ZIconButton {
                     Layout.preferredWidth: Theme.dp(28)
                     Layout.preferredHeight: Theme.dp(28)
-                    radius: Theme.dp(14)
-                    color: closeMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "close"
-                        size: 16
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    MouseArea {
-                        id: closeMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.requestClose()
-                    }
+                    iconName: "close"
+                    iconSize: 16
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Đóng", "Close")
+                    onClicked: root.requestClose()
                 }
             }
 
@@ -493,24 +483,14 @@ Item {
                                         font.pixelSize: Theme.fontBody
                                         color: ThemeManager.textColor
                                     }
-                                    Rectangle {
+                                    ZIconButton {
                                         Layout.preferredWidth: Theme.dp(26)
                                         Layout.preferredHeight: Theme.dp(26)
-                                        radius: Theme.dp(13)
-                                        color: removeAddedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                        ZIcon {
-                                            anchors.centerIn: parent
-                                            name: "close"
-                                            size: 14
-                                            color: ThemeManager.secondaryTextColor
-                                        }
-                                        MouseArea {
-                                            id: removeAddedMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.removeAdded(addedRow.index)
-                                        }
+                                        iconName: "close"
+                                        iconSize: 14
+                                        iconColor: ThemeManager.secondaryTextColor
+                                        tooltip: I18n.t("Bỏ phương án này", "Remove this option")
+                                        onClicked: root.removeAdded(addedRow.index)
                                     }
                                 }
                             }
