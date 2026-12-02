@@ -218,6 +218,7 @@ void MediaArchive::unbindAccount() {
     }
     m_activeReplies.clear();
     m_inFlight.clear();
+    m_removedIds.clear();
     closeIndexDatabase();
     {
         QMutexLocker locker(&m_lookupMutex);
@@ -430,7 +431,7 @@ void MediaArchive::startRescue(const QString& urlHash, const QString& src, const
 
 void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const QString& cliMsgId, const QString& kind,
                             const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs, bool allowRescue) {
-    if (!m_db.isOpen() || url.isEmpty() || !isKindEnabled(kind)) return;
+    if (!m_db.isOpen() || url.isEmpty() || !isKindEnabled(kind) || isRemoved(msgId, cliMsgId)) return;
     const QUrl parsed(url);
     if (!isAllowedCdnUrl(parsed, m_allowLoopbackForTesting)) return;
     const QString uHash = urlHashOf(url);
@@ -466,7 +467,7 @@ void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const Q
     q.prepare(QStringLiteral(
         "INSERT INTO media_queue (url_hash, url, msg_id, cli_msg_id, conv_id, kind, file_name, expected_bytes, msg_ts, attempts, next_retry_ms, state) "
         "VALUES (:h, :url, :msg, :cli, :conv, :kind, :fname, :exp, :ts, 0, 0, :state) "
-        "ON CONFLICT(url_hash) DO UPDATE SET msg_id = excluded.msg_id, "
+        "ON CONFLICT(url_hash) DO UPDATE SET msg_id = excluded.msg_id, conv_id = excluded.conv_id, "
         "cli_msg_id = CASE WHEN excluded.cli_msg_id <> '' THEN excluded.cli_msg_id ELSE media_queue.cli_msg_id END;"));
     q.bindValue(QStringLiteral(":h"), nonNull(uHash));
     q.bindValue(QStringLiteral(":url"), nonNull(url));
@@ -540,7 +541,7 @@ bool MediaArchive::rescueFromCache(const QString& urlHash, const QString& url, c
 bool MediaArchive::insertMediaItem(const QString& urlHash, const QString& url, const QString& msgId, const QString& cliMsgId,
                                    const QString& convId, const QString& kind, const QString& localPath, const QString& fileName,
                                    qint64 sizeBytes, qint64 msgTs) {
-    if (!m_db.isOpen()) return false;
+    if (!m_db.isOpen() || isRemoved(msgId, cliMsgId)) return false;
     QSqlQuery q(m_db);
     q.prepare(QStringLiteral(
         "INSERT OR REPLACE INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path, file_name, size_bytes, msg_ts, created_at) "
@@ -761,6 +762,13 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
             return;
         }
 
+        PendingTask owner = task;
+        if (!self->claimQueueOwner(&owner)) {
+            QFile::remove(partPath);
+            self->scheduleStatsRefresh();
+            self->schedulePump();
+            return;
+        }
         QFile::remove(destPath);
         if (!QFile::rename(partPath, destPath)) {
             QFile::remove(partPath);
@@ -769,9 +777,11 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
             return;
         }
         QFile::setPermissions(destPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-        if (self->insertMediaItem(task.urlHash, task.url, task.msgId, task.cliMsgId, task.convId, task.kind, rel,
-                                  task.fileName, finalSize, task.msgTs)) {
+        if (self->insertMediaItem(owner.urlHash, owner.url, owner.msgId, owner.cliMsgId, owner.convId, owner.kind, rel,
+                                  owner.fileName, finalSize, owner.msgTs)) {
             self->removeQueueEntry(task.urlHash);
+        } else {
+            QFile::remove(destPath);
         }
         self->scheduleStatsRefresh();
         self->schedulePump();
@@ -839,8 +849,27 @@ void MediaArchive::removeFilesForWhere(const QString& whereClause, const QVarian
     refreshStatsNow();
 }
 
+bool MediaArchive::isRemoved(const QString& msgId, const QString& cliMsgId) const {
+    return (!msgId.isEmpty() && m_removedIds.contains(msgId)) || (!cliMsgId.isEmpty() && m_removedIds.contains(cliMsgId));
+}
+
+bool MediaArchive::claimQueueOwner(PendingTask* task) const {
+    if (!m_db.isOpen() || !task) return false;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("SELECT msg_id, cli_msg_id, conv_id, msg_ts FROM media_queue WHERE url_hash = :h;"));
+    q.bindValue(QStringLiteral(":h"), task->urlHash);
+    if (!q.exec() || !q.next()) return false;
+    task->msgId = q.value(0).toString();
+    task->cliMsgId = q.value(1).toString();
+    task->convId = q.value(2).toString();
+    task->msgTs = q.value(3).toLongLong();
+    return !isRemoved(task->msgId, task->cliMsgId);
+}
+
 void MediaArchive::removeForMessage(const QString& msgId, const QString& cliMsgId) {
     if (!m_db.isOpen() || (msgId.isEmpty() && cliMsgId.isEmpty())) return;
+    if (!msgId.isEmpty()) m_removedIds.insert(msgId);
+    if (!cliMsgId.isEmpty()) m_removedIds.insert(cliMsgId);
     if (!msgId.isEmpty() && !cliMsgId.isEmpty() && msgId != cliMsgId) {
         removeFilesForWhere(QStringLiteral("msg_id = ? OR cli_msg_id = ? OR msg_id = ?"),
                             {msgId, cliMsgId, cliMsgId});

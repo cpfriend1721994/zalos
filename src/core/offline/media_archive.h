@@ -159,6 +159,8 @@ private:
     void startTask(const PendingTask& task, const QUrl& requestUrl, int redirectsLeft);
     void markQueueState(const QString& urlHash, const QString& state, int attempts, qint64 nextRetryMs);
     void removeQueueEntry(const QString& urlHash);
+    bool isRemoved(const QString& msgId, const QString& cliMsgId) const;
+    bool claimQueueOwner(PendingTask* task) const;
     void removeFilesForWhere(const QString& whereClause, const QVariantList& binds);
 
     QString m_uid;
@@ -185,6 +187,7 @@ private:
     QString m_lookupRoot;
     int m_batchDepth{0};
     QSet<QString> m_rescuing;
+    QSet<QString> m_removedIds;
     bool m_batchOpen{false};
 
     QNetworkAccessManager* m_nam{nullptr};

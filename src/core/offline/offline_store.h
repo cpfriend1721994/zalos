@@ -146,6 +146,7 @@ public:
     int countMessagesUpTo(int limit) const;
     static QByteArray encodeRaw(const QJsonObject& raw);
     static QJsonObject decodeRaw(const QVariant& stored);
+    static QJsonObject recalledRaw(const QJsonObject& raw);
     void maintenance();
     bool markRecalled(const QString& msgId, const QString& placeholder);
     bool deleteMessage(const QString& msgId);
@@ -230,6 +231,7 @@ private:
     void resetCachedQueries();
     void closeDatabase();
     void indexMessage(const QString& msgId, const Models::MessageItem& item, qint64 newRowid = -1);
+    void scrubRecalled(const QString& msgId);
 };
 
 }

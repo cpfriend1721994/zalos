@@ -375,6 +375,59 @@ private slots:
         QCOMPARE(store.isOfflineActive(), false);
     }
 
+    void testRecalledContentLeavesStore() {
+        using Zalos::Core::Models::MessageItem;
+        QTemporaryDir tmp;
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner(QStringLiteral("u-recall-owner"));
+        const QString secret = QStringLiteral("fixturesecretword");
+        auto item = [&](const QString& id) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = id + QStringLiteral("-cli");
+            m.senderId = QStringLiteral("u-recall-peer");
+            m.text = secret + QLatin1Char(' ') + id;
+            m.messageType = QStringLiteral("text");
+            m.ts = 1000;
+            m.timeStr = QStringLiteral("00:00");
+            return m;
+        };
+        auto raw = [&](const QString& id) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id + "-cli"}, {"uidFrom", "u-recall-peer"},
+                               {"idTo", "u-recall-owner"}, {"ts", "1000"}, {"msgType", "webchat"},
+                               {"content", secret}, {"actionId", "1"}};
+        };
+
+        QVERIFY(store.saveMessage("c-recall", item("r-1"), raw("r-1")));
+        QVERIFY(store.markRecalled("r-1", "Recalled"));
+        const QJsonObject scrubbed = store.rawMessage("r-1");
+        QCOMPARE(scrubbed.value("msgId").toString(), QString("r-1"));
+        QCOMPARE(scrubbed.value("cliMsgId").toString(), QString("r-1-cli"));
+        QCOMPARE(scrubbed.value("uidFrom").toString(), QString("u-recall-peer"));
+        QVERIFY(!scrubbed.contains("content"));
+        QVERIFY(!scrubbed.contains("actionId"));
+
+        MessageItem live = item("r-2");
+        QVERIFY(store.saveMessage("c-recall", live, raw("r-2")));
+        live.isRecalled = true;
+        live.text = QStringLiteral("Recalled");
+        QVERIFY(store.saveMessage("c-recall", live, raw("r-2")));
+        QVERIFY(!store.rawMessage("r-2").contains("content"));
+        QVERIFY(store.saveMessage("c-recall", item("r-2"), raw("r-2")));
+        QVERIFY(!store.rawMessage("r-2").contains("content"));
+        QCOMPARE(store.rawMessage("r-2").value("msgId").toString(), QString("r-2"));
+
+        QVERIFY(store.saveMessage("c-recall", item("r-3"), raw("r-3")));
+        QVERIFY(store.deleteMessage("r-3"));
+        const QString snapshot = tmp.filePath("snapshot.db");
+        QVERIFY(store.snapshotTo(snapshot));
+        QFile file(snapshot);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(!file.readAll().contains(secret.toUtf8()));
+        QCOMPARE(store.searchMessages(secret).size(), 0);
+    }
+
     void testOfflineCacheTimelineAndOwner() {
         {
             ZaloOfflineStore store;
@@ -1490,6 +1543,14 @@ private slots:
         client.setReplyTarget("7001");
         QCOMPARE(client.replyTarget().value("id").toString(), QString("7001"));
         client.clearReplyTarget();
+        QVERIFY(client.replyTarget().isEmpty());
+        client.setReplyTarget("7001");
+        QCOMPARE(client.replyTarget().value("id").toString(), QString("7001"));
+        emit session->messagesReceived(QJsonArray{QJsonObject{{"msgId", "7003"}, {"cliMsgId", "13"}, {"uidFrom", "u-fixture"},
+            {"idTo", "0"}, {"msgType", "chat.undo"}, {"content", QJsonObject{{"globalMsgId", "7001"}, {"deleteMsg", 1}}},
+            {"ts", ts}}}, false, false);
+        QVERIFY(client.replyTarget().isEmpty());
+        client.setReplyTarget("7001");
         QVERIFY(client.replyTarget().isEmpty());
 
         QVERIFY(!client.scheduleMessage("muộn", QDateTime::currentMSecsSinceEpoch() - 1000));
@@ -2685,7 +2746,19 @@ private slots:
                         if (h.trimmed().toLower().startsWith("cookie:")) sawCookieHeader = true;
                     }
                     QByteArray status = "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\nConnection: close\r\n\r\ngone";
-                    if (target == QLatin1String("/big.bin")) {
+                    if (target == QLatin1String("/shared.bin") || target == QLatin1String("/slow.bin")) {
+                        const QByteArray body(4096, 'S');
+                        status = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "
+                                 + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+                        if (target == QLatin1String("/slow.bin")) {
+                            QTimer::singleShot(400, sock, [sock, status]() {
+                                sock->write(status);
+                                sock->flush();
+                                sock->disconnectFromHost();
+                            });
+                            return;
+                        }
+                    } else if (target == QLatin1String("/big.bin")) {
                         const QByteArray body(2 * 1024 * 1024, 'B');
                         status = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "
                                  + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
@@ -2799,6 +2872,44 @@ private slots:
         archive->removeForConversation(QStringLiteral("conv-1"));
         QVERIFY(archive->localPathForUrl(cachedUrl).isEmpty());
         QVERIFY(!QFile::exists(rescuedPath));
+
+        const QString sharedUrl = cdnBase + QStringLiteral("/shared.bin");
+        MessageItem sharedA;
+        sharedA.id = QStringLiteral("m-shared-a");
+        sharedA.messageType = QStringLiteral("file");
+        sharedA.href = sharedUrl;
+        sharedA.fileSize = 5 * 1024 * 1024;
+        sharedA.ts = 4000;
+        archive->enqueueMessage(QStringLiteral("conv-shared-a"), sharedA);
+        MessageItem sharedB = sharedA;
+        sharedB.id = QStringLiteral("m-shared-b");
+        archive->enqueueMessage(QStringLiteral("conv-shared-b"), sharedB);
+        archive->removeForConversation(QStringLiteral("conv-shared-a"));
+        archive->setMaxAutoSaveMb(0);
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(sharedUrl).isEmpty(), 5000);
+        const QString sharedPath = archive->localPathForUrl(sharedUrl);
+        archive->removeForConversation(QStringLiteral("conv-shared-b"));
+        QVERIFY(archive->localPathForUrl(sharedUrl).isEmpty());
+        QVERIFY(!QFile::exists(sharedPath));
+
+        const QString slowUrl = cdnBase + QStringLiteral("/slow.bin");
+        MessageItem slowMsg;
+        slowMsg.id = QStringLiteral("m-slow");
+        slowMsg.messageType = QStringLiteral("file");
+        slowMsg.href = slowUrl;
+        slowMsg.ts = 4500;
+        archive->enqueueMessage(QStringLiteral("conv-slow"), slowMsg);
+        QTRY_VERIFY_WITH_TIMEOUT(requestOrder.contains(QStringLiteral("/slow.bin")), 5000);
+        archive->removeForMessage(QStringLiteral("m-slow"));
+        QTRY_COMPARE_WITH_TIMEOUT(archive->pendingCount(), 0, 5000);
+        QTest::qWait(600);
+        QVERIFY(archive->localPathForUrl(slowUrl).isEmpty());
+        archive->enqueueMessage(QStringLiteral("conv-slow"), slowMsg);
+        QTest::qWait(200);
+        QCOMPARE(requestOrder.count(QStringLiteral("/slow.bin")), 1);
+        QVERIFY(QDir(QDir(archive->accountDirectory()).filePath(QStringLiteral("files")))
+                    .entryList({QStringLiteral("*.part")}, QDir::Files).isEmpty());
+        archive->setMaxAutoSaveMb(1);
 
         MessageItem keepMsg;
         keepMsg.id = QStringLiteral("m-keep");

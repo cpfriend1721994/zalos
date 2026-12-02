@@ -806,7 +806,9 @@ void ZaloClient::recallMessage(const QString& msgId) {
                 return;
             }
             m_messageModel->markRecalled(convId, msgId, L("Tin nhắn đã được thu hồi", "Message recalled"));
+            forgetRecalledContent(msgId);
             persistMessage(convId, msgId);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
         });
 }
 
@@ -834,6 +836,7 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
             m_messageThread.remove(msgId);
             if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
             if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
+            revalidateReplyTarget();
             emit notice(L("Đã xóa tin nhắn cho mọi người.", "Message deleted for everyone."));
         });
 }
@@ -970,6 +973,7 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         m_reactedIds.remove(msgId);
         if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
         if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
+        revalidateReplyTarget();
         refreshUnreadReactions();
     };
     if (raw.isEmpty() || !m_isLoggedIn) {
