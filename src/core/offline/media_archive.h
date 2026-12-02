@@ -90,6 +90,7 @@ public:
     void enqueueMessage(const QString& convId, const Models::MessageItem& item);
     void rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId);
     void removeForMessage(const QString& msgId, const QString& cliMsgId = QString());
+    bool reassignMessage(const QString& fromMsgId, const QString& toMsgId);
     void removeForConversation(const QString& convId);
 
     Q_INVOKABLE void clearArchive();

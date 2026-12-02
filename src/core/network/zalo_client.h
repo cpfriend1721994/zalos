@@ -448,6 +448,7 @@ public:
     bool hiddenUnread() const { return m_hiddenUnread; }
     static QString hiddenPinDigest(const QString& pin);
     static bool isReparsedOnLoad(const QString& msgType);
+    Offline::ZaloOfflineStore::ArchivedFn archivedUrl() const;
     static bool isGoneError(const QString& error);
     static bool storeOnlyIngest(bool resident, bool cacheUsable, bool phoneImport);
     QString myUid() const { return m_myUid; }

@@ -18,6 +18,7 @@
 #include <QTimer>
 
 #include <functional>
+#include "core/offline/pc_backup.h"
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -64,6 +65,7 @@ public:
     void resolveApiBuild(const std::function<void()>& done);
     void probeApiBundles(const QStringList& urls, int index, const QString& bundleName, const std::function<void()>& done);
     void useStoredApiBuild();
+    void fetchPcBackupKey(const QString& owner, std::function<void(Offline::PcBackup::KeyPtr)> done);
     void reset();
 
     bool isReady() const { return !m_secretKey.isEmpty(); }

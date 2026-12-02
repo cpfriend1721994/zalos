@@ -157,6 +157,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/app_updater.cpp
     src/core/platform/avatar_image_provider.h
     src/core/platform/avatar_image_provider.cpp
+    src/core/offline/pc_backup.h
+    src/core/offline/pc_backup.cpp
 )
 
 add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES})
@@ -215,6 +217,7 @@ set(ZALOS_SOURCES
     src/core/offline/media_archive.cpp
     src/core/offline/data_transfer.h
     src/core/offline/data_transfer.cpp
+    src/core/offline/pc_backup_store.cpp
     src/core/network/zalo_api_client.h
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_session.h
@@ -404,6 +407,11 @@ install(FILES assets/fonts/ZalosEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf asse
 if(BUILD_TESTING)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
+
+    add_executable(test_pc_backup tests/test_pc_backup.cpp)
+    target_include_directories(test_pc_backup PRIVATE src src/core)
+    target_link_libraries(test_pc_backup PRIVATE zalos_core_common Qt6::Core Qt6::Test OpenSSL::Crypto)
+    add_test(NAME test_pc_backup COMMAND test_pc_backup)
     
     add_executable(test_crypto
         tests/test_crypto.cpp
@@ -485,6 +493,7 @@ if(BUILD_TESTING)
         src/core/offline/offline_store.cpp
         src/core/offline/media_archive.cpp
         src/core/offline/data_transfer.cpp
+        src/core/offline/pc_backup_store.cpp
         src/core/network/zalo_session.cpp
         src/core/network/zalo_api_client.cpp
         src/core/network/zalo_client.cpp
@@ -520,6 +529,14 @@ if(BUILD_TESTING)
         PkgConfig::ZSTD
         ${CMAKE_DL_LIBS}
     )
+
+    add_executable(test_pc_transfer
+        tests/test_pc_transfer.cpp
+        $<TARGET_OBJECTS:zalos_test_core>
+    )
+    target_precompile_headers(test_pc_transfer REUSE_FROM zalos_test_core)
+    target_link_libraries(test_pc_transfer PRIVATE zalos_test_core)
+    add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
 
     add_executable(test_e2e
         tests/test_e2e.cpp

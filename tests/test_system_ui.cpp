@@ -1179,6 +1179,23 @@ private slots:
 
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 1000);
+
+        MessageItem video;
+        video.id = QStringLiteral("m-video-without-thumb");
+        video.senderId = conv.id;
+        video.messageType = QStringLiteral("video");
+        video.href = QUrl::fromLocalFile(dir.filePath(QStringLiteral("fixture.mp4"))).toString();
+        video.ts = 1700003000000LL;
+        client.messageModel()->mergeMessages(conv.id, {video});
+        QTRY_COMPARE_WITH_TIMEOUT(findItems(QStringLiteral("mediaClickArea")).size(), 3, 3000);
+        auto* videoArea = findItems(QStringLiteral("mediaClickArea")).last();
+        QTRY_VERIFY_WITH_TIMEOUT(videoArea->isVisible() && videoArea->height() > 0, 1000);
+        const QPoint videoCenter = videoArea->mapToScene(QPointF(videoArea->width() / 2, videoArea->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, videoCenter);
+        QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 2000);
+        auto* videoViewer = findItems(QStringLiteral("imageViewerRoot")).first();
+        QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
+        QVERIFY(videoViewer->property("isVideo").toBool());
     }
 
     void testRoundedImageReloadKeepsMaskChildrenStable() {

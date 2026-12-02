@@ -62,13 +62,30 @@ public:
         int conversationCount{0};
     };
     ExportSummary exportSummary() const;
+    struct AttachmentCandidate {
+        QString convId;
+        QString messageType;
+        QString messageId;
+        QString importedId;
+        QString storedMediaUrl;
+        QString storedHref;
+        QString mediaUrl;
+        QString href;
+        qint64 fileSize{0};
+    };
     struct MergeResult {
         bool ok{false};
         int messagesAdded{0};
         int conversationsAdded{0};
         QString error;
+        QVector<AttachmentCandidate> attachments;
     };
+    bool restoreAttachment(const AttachmentCandidate& candidate);
+    using ArchivedFn = std::function<bool(const QString& url)>;
+    static void keepArchivedAttachment(const Models::MessageItem& stored, Models::MessageItem* rebuilt,
+                                       const ArchivedFn& archived);
     MergeResult mergeFromSnapshot(const QString& snapshotPath);
+    MergeResult mergePcSnapshot(const QString& snapshotPath);
     QString connectionNameForTesting() const { return m_db.connectionName(); }
 
     static constexpr int kReparseChunkRows = 500;
@@ -137,8 +154,9 @@ public:
     QString metaValue(const QString& key) const;
     void setMetaValue(const QString& key, const QString& value);
     using StoredReparseFn = std::function<bool(const QJsonObject& raw, bool isGroup, Models::MessageItem* out)>;
-    QSet<QString> reparseStored(const StoredReparseFn& fn);
-    bool reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched);
+    QSet<QString> reparseStored(const StoredReparseFn& fn, const ArchivedFn& archived = {});
+    bool reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched,
+                            const ArchivedFn& archived = {});
     bool deleteMessagesUpTo(const QString& convId, const QString& lastMsgId);
     bool saveProfile(const CachedProfile& profile);
     QString pragmaForTesting(const QString& name) const;
@@ -177,7 +195,7 @@ public:
     bool setMessageReaction(const QString& msgId, const QString& summary);
     QVector<CachedProfile> loadProfiles();
     bool beginBatch();
-    void endBatch();
+    bool endBatch();
     bool deleteConversation(const QString& convId);
 
     Q_INVOKABLE void setOfflineActive(bool active);

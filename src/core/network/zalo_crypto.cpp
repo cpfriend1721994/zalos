@@ -87,6 +87,7 @@ QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bo
     if (EVP_DecryptUpdate(ctx.get(), reinterpret_cast<unsigned char*>(out.data()), &len1,
                           reinterpret_cast<const unsigned char*>(cipherText.constData()), cipherText.size()) != 1 ||
         EVP_DecryptFinal_ex(ctx.get(), reinterpret_cast<unsigned char*>(out.data()) + len1, &len2) != 1) {
+        OPENSSL_cleanse(out.data(), size_t(out.size()));
         return {};
     }
     out.resize(len1 + len2);
