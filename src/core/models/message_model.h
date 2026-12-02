@@ -123,6 +123,8 @@ public:
     void setReaction(const QString& convId, const QString& msgId, const QString& summary);
     void markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
     void setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl);
+    void setAttachment(const QString& convId, const QString& msgId, const QString& mediaUrl, const QString& href,
+                       qint64 fileSize);
     void setSticker(const QString& convId, const QString& msgId, const QVariantMap& info);
     void setMessageExtra(const QString& convId, const QString& msgId, const QString& text, const QVariantMap& extra);
     void setStatus(const QString& convId, const QString& msgId, const QString& status);

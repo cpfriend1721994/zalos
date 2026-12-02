@@ -365,6 +365,16 @@ ColumnLayout {
                 }
                 ZButton {
                     variant: "secondary"
+                    text: I18n.t("Xuất cho Zalo PC…", "Export for Zalo PC…")
+                    enabled: !ZaloClient.dataTransfer.busy && expMessages.checked
+                    onClicked: {
+                        exportPcBackupPicker.currentFile = "file://" + ZaloClient.downloadDirectory + "/backup_zalo_"
+                            + Qt.formatDateTime(new Date(), "dd_MM_yyyy") + ".zl.zip"
+                        exportPcBackupPicker.open()
+                    }
+                }
+                ZButton {
+                    variant: "secondary"
                     text: I18n.t("Nhập dữ liệu…", "Import data…")
                     enabled: !ZaloClient.dataTransfer.busy
                     onClicked: importBackupPicker.open()
@@ -376,6 +386,16 @@ ColumnLayout {
                     text: I18n.t("Hủy", "Cancel")
                     onClicked: ZaloClient.dataTransfer.cancel()
                 }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: I18n.t("Tệp .zbak dùng mã kiểm tra toàn vẹn và không mã hóa. Tệp .zl.zip dùng mã hóa của Zalo PC và cần phiên đăng nhập trực tuyến để lấy khóa.",
+                             ".zbak uses an integrity check and is unencrypted. .zl.zip uses Zalo PC encryption and requires an online session to get the key.")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                color: ThemeManager.secondaryTextColor
             }
 
             Rectangle {
@@ -416,10 +436,20 @@ ColumnLayout {
     }
 
     ZFilePicker {
+        id: exportPcBackupPicker
+        fileMode: ZFilePicker.SaveFile
+        title: I18n.t("Lưu bản sao lưu Zalo PC", "Save Zalo PC backup")
+        nameFilters: [I18n.t("Bản sao lưu Zalo PC (*.zl.zip)", "Zalo PC backups (*.zl.zip)")]
+        onAccepted: ZaloClient.dataTransfer.startPcBackupExport(
+            selectedFile.toString(),
+            expMessages.checked, expPhotos.checked, expVideos.checked, expFiles.checked, expVoice.checked)
+    }
+
+    ZFilePicker {
         id: importBackupPicker
         fileMode: ZFilePicker.OpenFile
-        title: I18n.t("Chọn tệp sao lưu Zalos", "Choose Zalos backup")
-        nameFilters: [I18n.t("Tệp sao lưu Zalos (*.zbak)", "Zalos backups (*.zbak)")]
+        title: I18n.t("Chọn bản sao lưu Zalos hoặc Zalo PC", "Choose Zalos or Zalo PC backup")
+        nameFilters: [I18n.t("Bản sao lưu (*.zbak *.zl.zip)", "Backups (*.zbak *.zl.zip)")]
         onAccepted: ZaloClient.dataTransfer.startImport(selectedFile.toString())
     }
 }

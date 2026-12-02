@@ -27,6 +27,7 @@
 #include <QWebSocket>
 #include <QtEndian>
 #include <QCryptographicHash>
+#include <QRegularExpression>
 
 #include <memory>
 
@@ -129,6 +130,53 @@ void ZaloSession::reset() {
     m_serverSettings = {};
     m_extraVer = {};
     m_wsReconnectAttempts = 0;
+}
+
+void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offline::PcBackup::KeyPtr)> done) {
+    if (owner.isEmpty() || owner != m_uid || m_imei.isEmpty() || !isReady()) {
+        done({});
+        return;
+    }
+    constexpr int pcApiType = 24;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
+    const ZaloCrypto::ParamsEncryptor encryptor(pcApiType, m_imei, now);
+    const QMap<QString, QString> params{
+        {"zcid", encryptor.zcid()},
+        {"zcid_ext", encryptor.zcidExt()},
+        {"enc_ver", encryptor.encVersion()},
+        {"params", encryptor.encrypt(compactJson(data).toUtf8())},
+        {"type", QString::number(pcApiType)},
+        {"client_version", QString::number(kApiVersion)},
+    };
+    QList<QPair<QString, QString>> query;
+    for (auto it = params.cbegin(); it != params.cend(); ++it) query.append(qMakePair(it.key(), it.value()));
+    query.append({QStringLiteral("signkey"), ZaloCrypto::signKey("getlogininfo", params)});
+    query.append({QStringLiteral("nretry"), QStringLiteral("0")});
+    QNetworkRequest request(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", query, false));
+    applyHeaders(request, false);
+    // The PC response must not replace the web session's cookies or credentials.
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+
+    auto* reply = m_nam->get(request);
+    QTimer::singleShot(15000, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    const auto generation = m_sessionGen;
+    const auto requestKey = encryptor.encryptKey().toUtf8();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation, owner, requestKey, done = std::move(done)] {
+        reply->deleteLater();
+        if (generation != m_sessionGen || owner != m_uid || reply->error() != QNetworkReply::NoError
+            || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
+            done({});
+            return;
+        }
+        const auto outer = QJsonDocument::fromJson(reply->readAll()).object();
+        bool decoded = false;
+        auto plain = ZaloCrypto::decodeRespAES(requestKey, outer.value("data").toString(), &decoded);
+        done(Offline::PcBackup::takeLoginKey(plain, decoded ? owner : QString()));
+    });
 }
 
 void ZaloSession::scheduleWsReconnect() {

@@ -1777,7 +1777,8 @@ void ZaloClient::migrateCachedParses() {
             timer->deleteLater();
             return;
         }
-        if (m_offlineStore->reparseStoredChunk(parse, cursor->afterRowId, Offline::ZaloOfflineStore::kReparseChunkRows, cursor->touched)) {
+        if (m_offlineStore->reparseStoredChunk(parse, cursor->afterRowId, Offline::ZaloOfflineStore::kReparseChunkRows, cursor->touched,
+                                               archivedUrl())) {
             timer->start();
             return;
         }
@@ -1962,6 +1963,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
                 rebuilt.id = row.id;
                 rebuilt.status = row.status;
                 rebuilt.reaction = row.reaction;
+                Offline::ZaloOfflineStore::keepArchivedAttachment(row, &rebuilt, archivedUrl());
                 for (const QString& u : row.seenUids) {
                     if (!rebuilt.seenUids.contains(u)) rebuilt.seenUids.append(u);
                 }
@@ -2572,6 +2574,12 @@ QString ZaloClient::linkHrefOf(const QJsonObject& obj, const QJsonObject& params
     while (!href.isEmpty() && QStringLiteral(".,;:!?)]}").contains(href.back())) href.chop(1);
     if (href.startsWith(QLatin1String("www."), Qt::CaseInsensitive)) href.prepend(QStringLiteral("https://"));
     return href;
+}
+
+Offline::ZaloOfflineStore::ArchivedFn ZaloClient::archivedUrl() const {
+    return [archive = QPointer<Offline::MediaArchive>(m_mediaArchive)](const QString& url) {
+        return archive && !archive->localPathForUrl(url).isEmpty();
+    };
 }
 
 bool ZaloClient::isReparsedOnLoad(const QString& msgType) {

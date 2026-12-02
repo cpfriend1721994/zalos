@@ -511,11 +511,14 @@ Item {
 
                 ZBoundLoader {
                     id: mediaLoader
-                    active: msgRow.isPhoto && msgRow.mediaUrl.length > 0 && !msgRow.runHead
+                    active: msgRow.isPhoto && !msgRow.runHead
+                            && (msgRow.mediaUrl.length > 0
+                                || (msgRow.messageType === "video" && msgRow.href.length > 0))
                     visible: active
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
                     sourceComponent: Item {
                         id: mediaBox
+                        readonly property bool hasVideoSource: msgRow.messageType === "video" && msgRow.href.length > 0
                         readonly property real declW: msgRow.extra.mediaW ? msgRow.extra.mediaW : 0
                         readonly property real declH: msgRow.extra.mediaH ? msgRow.extra.mediaH : 0
                         property real imgW: 0
@@ -558,7 +561,7 @@ Item {
                         }
                         ColumnLayout {
                             objectName: "mediaExpiredHint"
-                            visible: mediaImg.status === Image.Error
+                            visible: mediaImg.status === Image.Error && !mediaBox.hasVideoSource
                             anchors.centerIn: parent
                             spacing: 6
                             ZIcon {
@@ -585,7 +588,7 @@ Item {
                             visible: mediaMouse.containsMouse
                         }
                         Rectangle {
-                            visible: msgRow.messageType === "video" && mediaImg.status !== Image.Error
+                            visible: msgRow.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
                             anchors.centerIn: parent
                             width: Theme.dp(44)
                             height: Theme.dp(44)

@@ -1,0 +1,398 @@
+#include "pc_backup.h"
+#include "offline_store.h"
+#include "media_archive.h"
+#include "core/network/url_policy.h"
+#include <QDateTime>
+#include <algorithm>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QUrl>
+#include <QUuid>
+
+namespace Zalos::Core::Offline::PcBackup {
+namespace {
+QString id(const QJsonValue& v) { return v.toVariant().toString(); }
+bool fail(QString* error, const QString& message) { if (error) *error = message; return false; }
+bool lines(const QString& path, const Cancel& cancel, const std::function<bool(const QJsonObject&)>& visit) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    int count = 0;
+    while (!file.atEnd()) {
+        if (cancel.load() || ++count > 5000000) return false;
+        const auto line = file.readLine((16 << 20) + 1);
+        if (line.size() > (16 << 20)) return false;
+        if (line.trimmed().isEmpty()) continue;
+        const auto doc = QJsonDocument::fromJson(line);
+        if (!doc.isObject() || !visit(doc.object())) return false;
+    }
+    return !cancel.load();
+}
+QString first(const QJsonObject& object, std::initializer_list<const char*> keys) {
+    for (const char* key : keys) { const auto v = object.value(QLatin1String(key)).toString(); if (!v.isEmpty()) return v; }
+    return {};
+}
+QJsonObject object(const QJsonValue& value) {
+    return value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object() : value.toObject();
+}
+Models::MessageItem stored(const QJsonObject& wire, const QString& uid) {
+    Models::MessageItem item;
+    item.id = id(wire.value("msgId"));
+    item.cliMsgId = id(wire.value("cliMsgId"));
+    item.senderId = id(wire.value("uidFrom"));
+    item.isMine = item.senderId == uid || item.senderId == "0";
+    if (item.isMine) item.senderId = uid;
+    item.senderName = wire.value("dName").toString();
+    item.ts = wire.value("ts").toVariant().toLongLong();
+    item.timeStr = QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm");
+    item.status = item.isMine ? QStringLiteral("sent") : QString();
+    const auto content = wire.value("content");
+    const auto body = object(content);
+    const auto params = object(body.value("params"));
+    const auto type = wire.value("msgType").toString();
+    item.text = content.isString() ? content.toString() : first(body, {"title", "description"});
+    item.href = first(body, {"href", "oriUrl", "hdUrl", "normalUrl", "url"});
+    item.mediaUrl = first(body, {"thumb", "thumbUrl", "normalUrl"});
+    if (item.mediaUrl.isEmpty()) item.mediaUrl = item.href;
+    if (item.href.isEmpty()) item.href = item.mediaUrl;
+    if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle") item.messageType = "image";
+    else if (type == "share.file") item.messageType = "file";
+    else if (type == "chat.voice") { item.messageType = "voice"; if (item.href.isEmpty()) item.href = params.value("m4a").toString(); }
+    else if (type == "chat.video.msg") item.messageType = "video";
+    else if (type == "chat.sticker") item.messageType = "sticker";
+    item.fileSize = params.value("fileSize").toVariant().toLongLong();
+    const auto quote = wire.value("quote").toObject();
+    item.quoteMsgId = first(quote, {"globalMsgId", "msgId", "cliMsgId"});
+    item.quoteSender = quote.value("fromD").toString();
+    item.quoteText = quote.value("msg").toString();
+    item.expireOn = ZaloOfflineStore::expiryOf(wire, item.ts);
+    Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+    const int pcType = wire.value("_zaloPcRecord").toObject().value("msgType").toInt();
+    if (type == "chat.undo" || type == "chat.delete.everyone" || pcType == 20 || pcType == -27) {
+        item.isRecalled = true;
+        item.text = QStringLiteral("Tin nhắn đã thu hồi");
+        item.messageType = QStringLiteral("text");
+        item.mediaUrl.clear(); item.href.clear(); item.fileSize = 0;
+    }
+    return item;
+}
+struct Database {
+    QString name = "pc_backup_" + QUuid::createUuid().toString(QUuid::Id128);
+    QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", name);
+    ~Database() { db.close(); db = {}; QSqlDatabase::removeDatabase(name); }
+};
+bool writeLine(QFile& file, const QJsonObject& row) {
+    const auto data = QJsonDocument(row).toJson(QJsonDocument::Compact) + '\n';
+    return file.write(data) == data.size();
+}
+void collectUrls(const QJsonValue& value, QSet<QString>& urls, int depth = 0) {
+    if (depth > 8) return;
+    if (value.isObject()) {
+        const auto obj = value.toObject();
+        for (auto it = obj.begin(); it != obj.end(); ++it) collectUrls(it.value(), urls, depth + 1);
+    } else if (value.isArray()) {
+        for (const auto& item : value.toArray()) collectUrls(item, urls, depth + 1);
+    } else if (value.isString()) {
+        const auto text = value.toString();
+        const QUrl url(text);
+        if (url.scheme() == "https" || url.scheme() == "http") urls.insert(text);
+        else if (text.startsWith('{')) collectUrls(QJsonDocument::fromJson(text.toUtf8()).object(), urls, depth + 1);
+    }
+}
+}
+
+bool stageImport(const QString& directory, const QString& uid, const Cancel& cancel, QString* error) {
+    ZaloOfflineStore staging;
+    if (!staging.initializeDatabase(QDir(directory).filePath("offline.db")))
+        return fail(error, QStringLiteral("Cannot create import database."));
+    staging.bindOwner(uid);
+    if (staging.ownerUid() != uid) return fail(error, QStringLiteral("Cannot bind import account."));
+    QHash<QString, Models::ConversationItem> conversations;
+    if (!lines(extractedPath(directory, databasePath({}, uid, "zconversation")), cancel, [&](const QJsonObject& row) {
+        Models::ConversationItem c;
+        c.id = id(row.value("userId"));
+        c.isGroup = row.value("isGroup").toVariant().toBool() || c.id.startsWith('g');
+        if (c.isGroup && c.id.startsWith('g')) c.id.remove(0, 1);
+        if (c.id.isEmpty()) return false;
+        c.name = first(row, {"name", "dName", "displayName"});
+        if (c.name.isEmpty()) c.name = c.id;
+        c.isPinned = row.value("pinned").toVariant().toBool();
+        conversations.insert((c.isGroup ? "g" : "") + c.id, c);
+        if (conversations.size() > 200000) return false;
+        return true;
+    })) return fail(error, QStringLiteral("Cannot read Zalo PC conversations."));
+
+    Database media;
+    media.db.setDatabaseName(QDir(directory).filePath("media_index.db"));
+    if (!media.db.open()) return fail(error, QStringLiteral("Cannot create imported media index."));
+    QSqlQuery create(media.db);
+    if (!create.exec("CREATE TABLE media_items (url_hash TEXT PRIMARY KEY, url TEXT, msg_id TEXT, cli_msg_id TEXT, conv_id TEXT, kind TEXT, local_path TEXT, file_name TEXT, msg_ts INTEGER)"))
+        return fail(error, create.lastError().text());
+    if (!media.db.transaction()) return fail(error, QStringLiteral("Cannot begin media staging."));
+    if (!staging.beginBatch()) return fail(error, QStringLiteral("Cannot begin import batch."));
+    qint64 stagedMediaBytes = 0;
+    int stagedMediaCount = 0;
+    const bool imported = lines(extractedPath(directory, databasePath({}, uid, "zmessage")), cancel, [&](const QJsonObject& source) {
+        auto wire = toWire(source);
+        const auto row = wire.value("_zaloPcRecord").toObject();
+        const QString recipient = id(row.value("toUid"));
+        const bool group = row.value("isGroup").toVariant().toBool() || recipient.startsWith('g')
+            || conversations.contains("g" + recipient);
+        QString conv = group ? recipient : (id(row.value("fromUid")) == uid || id(row.value("fromUid")) == "0" ? recipient : id(row.value("fromUid")));
+        if (group && conv.startsWith('g')) conv.remove(0, 1);
+        if (conv.isEmpty()) return false;
+        wire["idTo"] = group ? conv : recipient;
+        auto item = stored(wire, uid);
+        if (item.id.isEmpty()) return false;
+        auto save = [&] { return staging.saveMessage(conv, item, wire, group); };
+        const QString convKey = (group ? "g" : "") + conv;
+        auto& c = conversations[convKey];
+        if (conversations.size() > 200000) return false;
+        if (c.id.isEmpty()) { c.id = conv; c.isGroup = group; c.name = group ? conv : item.senderName; }
+        if (c.name.isEmpty()) c.name = conv;
+        if (item.ts >= c.lastTs) { c.lastTs = item.ts; c.lastMessage = item.text; c.timestampStr = item.timeStr; }
+        const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"
+            : item.messageType == "file" ? "files" : item.messageType == "voice" ? "voice" : "";
+        if (kind.isEmpty()) return save();
+        const auto body = object(row.value("message"));
+        QStringList urls{body.value("oriUrl").toString(), body.value("hdUrl").toString(), body.value("normalUrl").toString()};
+        if (kind == "videos") {
+            urls << body.value("href").toString();
+        } else {
+            urls << item.href << item.mediaUrl << body.value("thumbUrl").toString();
+        }
+        QSet<QString> archived;
+        for (const auto& ref : urls) {
+            const auto url = Network::UrlPolicy::sanitizeRemoteReference(ref);
+            if (!Network::UrlPolicy::isWebUrl(url)) continue;
+            QString archiveFile;
+            const auto expected = resourcePath(row, url, kind, uid);
+            const QString downloads = uid + "/ZaloDownloads/";
+            const QString legacyThread = group ? conv + "_group" : conv;
+            QStringList candidates{expected};
+            if (kind == "files" && !expected.isEmpty()) {
+                QString noise = expected;
+                noise.replace("/file/", "/fileNoise/");
+                candidates << noise;
+            }
+            if (kind == "photos" && !expected.isEmpty()) {
+                const QString base = id(row.value("cliMsgId")) + '_' + (id(row.value("fromUid")) == "0" ? uid : id(row.value("fromUid"))) + '_' + id(row.value("toUid"));
+                const QString suffix = QFileInfo(expected).fileName().mid(base.size() + 1);
+                candidates << downloads + "picture/" + legacyThread + "/z" + item.id + '_' + suffix
+                           << downloads + "picture/" + legacyThread + '/' + item.id;
+            } else if (kind == "voice" || kind == "videos") {
+                candidates << downloads + (kind == "voice" ? "voice/" : "video/") + (group ? "group/" : "") + item.id;
+            } else if (kind == "files") {
+                const QString checksum = object(body.value("params")).value("checksum").toString();
+                if (!checksum.isEmpty()) for (const auto& folder : {"file/", "fileNoise/"})
+                    candidates << downloads + folder + (group ? "group/" : "") + checksum;
+            }
+            for (const auto& candidate : candidates) {
+                const auto path = extractedPath(directory, candidate);
+                if (!path.isEmpty() && QFileInfo(path).isFile()) {
+                    archiveFile = path;
+                    break;
+                }
+            }
+            const QString name = QUrl(url).fileName();
+            if (archiveFile.isEmpty()) continue;
+            QString fileName = name;
+            if (kind == "files") {
+                const QString title = QFileInfo(body.value("title").toString().trimmed()).fileName();
+                if (!title.isEmpty() && title != "." && title != "..") fileName = title;
+            }
+            const QString hash = MediaArchive::urlHashOf(url);
+            const QString rel = kind + '/' + hash;
+            const QString dst = QDir(directory).filePath("media/" + rel);
+            QDir().mkpath(QFileInfo(dst).absolutePath());
+            if (!QFileInfo::exists(dst)) {
+                const auto size = QFileInfo(archiveFile).size();
+                if (++stagedMediaCount > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes
+                    || !QFile::copy(archiveFile, dst)) return false;
+                stagedMediaBytes += size;
+            }
+            if (QFileInfo(dst).size() <= 0) continue;
+            QSqlQuery insert(media.db);
+            insert.prepare("INSERT OR IGNORE INTO media_items VALUES (?,?,?,?,?,?,?,?,?)");
+            for (const QVariant& v : QVariantList{hash, url, item.id, item.cliMsgId, conv, kind, rel, fileName, item.ts}) insert.addBindValue(v);
+            if (!insert.exec()) return false;
+            archived.insert(url);
+        }
+        if (kind != "photos" || archived.isEmpty()) return save();
+        auto has = [&](const QString& value) {
+            const QString url = Network::UrlPolicy::sanitizeRemoteReference(value);
+            if (url.isEmpty()) return false;
+            if (archived.contains(url)) return true;
+            QSqlQuery known(media.db);
+            known.prepare("SELECT 1 FROM media_items WHERE url_hash = ? LIMIT 1");
+            known.addBindValue(MediaArchive::urlHashOf(url));
+            return known.exec() && known.next();
+        };
+        QString full;
+        for (const auto& key : {"oriUrl", "hdUrl", "normalUrl"}) {
+            if (has(body.value(key).toString())) {
+                full = Network::UrlPolicy::sanitizeRemoteReference(body.value(key).toString());
+                break;
+            }
+        }
+        if (full.isEmpty()) full = *archived.cbegin();
+        const QString thumb = body.value("thumbUrl").toString();
+        const QString preview = has(thumb) ? Network::UrlPolicy::sanitizeRemoteReference(thumb) : full;
+        const bool replaceHref = !has(item.href);
+        const bool replacePreview = !has(item.mediaUrl);
+        if (!replaceHref && !replacePreview) return save();
+        const auto contentValue = wire.value("content");
+        QJsonObject contentObject = object(contentValue);
+        if (replaceHref) {
+            item.href = full;
+            if (contentObject.contains("href")) contentObject["href"] = full;
+        }
+        if (replacePreview) {
+            item.mediaUrl = preview;
+            if (contentObject.contains("thumb")) contentObject["thumb"] = preview;
+        }
+        if (contentValue.isString()) wire["content"] = QString::fromUtf8(QJsonDocument(contentObject).toJson(QJsonDocument::Compact));
+        else if (contentValue.isObject()) wire["content"] = contentObject;
+        return save();
+    });
+    if (!staging.endBatch() || !imported || !media.db.commit())
+        return fail(error, cancel.load() ? QStringLiteral("Cancelled.") : QStringLiteral("Cannot convert Zalo PC messages."));
+    for (const auto& c : conversations) if (!staging.saveConversation(c)) return fail(error, QStringLiteral("Cannot stage conversation."));
+    return true;
+}
+
+bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
+                 const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
+                 int* localNoticesSkipped, ExportIssue* issue, int* missingMedia,
+                 int* unsupportedMedia) {
+    if (localNoticesSkipped) *localNoticesSkipped = 0;
+    if (issue) *issue = ExportIssue::None;
+    if (missingMedia) *missingMedia = 0;
+    if (unsupportedMedia) *unsupportedMedia = 0;
+    auto segment = [](const QString& value) {
+        return !value.isEmpty() && value != "." && value != ".." && !value.contains('/')
+            && !value.contains('\\') && !value.contains(':') && !value.contains(QChar(0));
+    };
+    if (!segment(uid)) return fail(error, QStringLiteral("Invalid export account."));
+    Database source;
+    source.db.setConnectOptions("QSQLITE_OPEN_READONLY");
+    source.db.setDatabaseName(snapshot);
+    if (!source.db.open()) return fail(error, QStringLiteral("Cannot open export snapshot."));
+    const auto messagePath = databasePath(directory, uid, "zmessage");
+    QDir().mkpath(QFileInfo(messagePath).absolutePath());
+    QFile messages(messagePath), conversations(databasePath(directory, uid, "zconversation"));
+    if (!messages.open(QIODevice::WriteOnly) || !conversations.open(QIODevice::WriteOnly)) return fail(error, QStringLiteral("Cannot create PC databases."));
+    QSqlQuery q(source.db);
+    q.prepare("SELECT id, conv_id, sender_id, text, ts, cli_msg_id, is_group, raw, message_type, is_mine FROM messages WHERE is_recalled = 0 AND (expire_on = 0 OR expire_on > ?) ORDER BY ts, id");
+    q.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    if (!q.exec())
+        return fail(error, q.lastError().text());
+    QHash<QString, QJsonObject> convs;
+    struct ResourceReference { QJsonObject row; QString url; QString kind; };
+    QMultiHash<QByteArray, ResourceReference> resources;
+    while (q.next()) {
+        if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+        auto wire = ZaloOfflineStore::decodeRaw(q.value(7));
+        const QString conv = q.value(1).toString();
+        const bool group = q.value(6).toBool();
+        if (wire.isEmpty()) {
+            // Locally generated notices have no server message to restore in PC.
+            if (q.value(8).toString() == "system" && q.value(2).toString() == "system"
+                && q.value(0).toString().startsWith("sys-")) {
+                if (localNoticesSkipped) ++*localNoticesSkipped;
+                continue;
+            }
+            if (q.value(8).toString() != "text") {
+                if (issue) *issue = ExportIssue::MissingOriginal;
+                return fail(error, QStringLiteral("A message has no original payload."));
+            }
+            wire = {{"content", q.value(3).toString()}, {"msgType", "webchat"}};
+        }
+        wire["msgId"] = q.value(0).toString(); wire["cliMsgId"] = q.value(5).toString();
+        wire["uidFrom"] = q.value(9).toBool() ? uid : q.value(2).toString();
+        wire["idTo"] = group ? "g" + conv : (q.value(9).toBool() ? conv : uid);
+        wire["ts"] = q.value(4).toLongLong();
+        const auto pc = toPc(wire, uid, group);
+        if (pc.isEmpty()) {
+            if (issue) *issue = ExportIssue::UnsupportedMessage;
+            return fail(error, QStringLiteral("Unsupported PC message type."));
+        }
+        const auto type = wire.value("msgType").toString();
+        const QString kind = type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" ? "photos"
+            : type == "chat.video.msg" ? "videos" : type == "chat.voice" ? "voice" : type == "share.file" ? "files" : "";
+        if (!kind.isEmpty()) {
+            QSet<QString> urls;
+            collectUrls(pc.value("message"), urls);
+            for (const auto& url : urls) resources.insert(MediaArchive::lookupKey(url), {pc, url, kind});
+        }
+        if (!writeLine(messages, pc)) return fail(error, QStringLiteral("Cannot write PC message."));
+        const QString key = (group ? "g" : "") + conv;
+        auto& c = convs[key];
+        if (c.isEmpty()) c = {{"userId", key}, {"isGroup", group ? 1 : 0}, {"firstSmsLocalId", q.value(5).toString()}, {"numMsg", 0}};
+        c["preLastSmsLocalId"] = c.value("lastSmsLocalId");
+        c["lastSmsLocalId"] = q.value(5).toString(); c["numMsg"] = c.value("numMsg").toInt() + 1;
+    }
+    for (const auto& c : convs) if (!writeLine(conversations, c)) return fail(error, QStringLiteral("Cannot write PC conversation."));
+    if (!messages.flush() || !conversations.flush()) return fail(error, QStringLiteral("Cannot flush PC databases."));
+    messages.close(); conversations.close();
+    if (!mediaIndex.isEmpty()) {
+        Database media;
+        media.db.setConnectOptions("QSQLITE_OPEN_READONLY");
+        media.db.setDatabaseName(mediaIndex);
+        if (!media.db.open()) return fail(error, QStringLiteral("Cannot open media export index."));
+        QSqlQuery mq(media.db);
+        if (!mq.exec("SELECT url, conv_id, local_path, file_name, kind, msg_id FROM media_items")) return fail(error, mq.lastError().text());
+        QSet<QString> destinations;
+        QHash<QString, bool> omitted;
+        auto omit = [&](const QString& key, bool present) {
+            if (!destinations.contains(key)) omitted[key] = omitted.value(key) || present;
+        };
+        qint64 stagedMediaBytes = 0;
+        while (mq.next()) {
+            if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+            const auto references = resources.values(MediaArchive::lookupKey(mq.value(0).toString()));
+            if (references.isEmpty()) continue;
+            const QString src = QDir(mediaRoot).filePath(mq.value(2).toString());
+            const QString root = QFileInfo(mediaRoot).canonicalFilePath() + '/';
+            const bool present = QFileInfo(src).canonicalFilePath().startsWith(root) && QFileInfo(src).isFile();
+            const bool available = present && segment(mq.value(1).toString());
+            const QString kind = mq.value(4).toString();
+            for (const auto& ref : references) {
+                if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+                const QString reference = ref.row.value("msgId").toString() + '\n' + ref.url;
+                if (ref.kind != kind) {
+                    if (!present && ref.kind == QLatin1String("videos") && kind == QLatin1String("photos"))
+                        omit(reference + QStringLiteral("\nthumbnail"), false);
+                    continue;
+                }
+                const QString relative = resourcePath(ref.row, ref.url, ref.kind, uid);
+                if (relative.isEmpty()) {
+                    omit(reference, present);
+                    continue;
+                }
+                if (destinations.contains(relative)) continue;
+                if (!available) {
+                    omit(relative, present);
+                    continue;
+                }
+                const QString dst = QDir(directory).filePath(relative);
+                destinations.insert(relative);
+                omitted.remove(relative);
+                QDir().mkpath(QFileInfo(dst).absolutePath());
+                const auto size = QFileInfo(src).size();
+                if (destinations.size() > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes || !QFile::copy(src, dst))
+                    return fail(error, QStringLiteral("Cannot stage media export."));
+                stagedMediaBytes += size;
+            }
+        }
+        const auto held = int(std::count(omitted.cbegin(), omitted.cend(), true));
+        if (missingMedia) *missingMedia = int(omitted.size()) - held;
+        if (unsupportedMedia) *unsupportedMedia = held;
+    }
+    return !cancel.load();
+}
+}
