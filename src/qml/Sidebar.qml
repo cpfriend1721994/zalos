@@ -1036,7 +1036,9 @@ Rectangle {
                                         return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/\n/g, " ");
                                     }
                                     if (itemDelegate.lastMessage && itemDelegate.lastMessage.length > 0) {
-                                        return (itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage;
+                                        // The preview is one line; stored previews may still contain line breaks.
+                                        return ((itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "")
+                                                + itemDelegate.lastMessage).replace(/[\r\n\u2028\u2029]+/g, " ");
                                     }
                                     if (itemDelegate.isGroup) {
                                         return itemDelegate.memberCount > 0
@@ -1058,6 +1060,7 @@ Rectangle {
                                      : (itemDelegate.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
                                 font.weight: Font.Normal
                                 elide: Text.ElideRight
+                                maximumLineCount: 1
                                 Layout.fillWidth: true
                             }
 

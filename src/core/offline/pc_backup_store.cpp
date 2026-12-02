@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QSqlQuery>
+#include <QRegularExpression>
 #include <QSqlError>
 #include <QUrl>
 #include <QUuid>
@@ -136,6 +137,8 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
     if (!staging.beginBatch()) return fail(error, QStringLiteral("Cannot begin import batch."));
     qint64 stagedMediaBytes = 0;
     int stagedMediaCount = 0;
+    // The preview is shown on one line; keep other spacing as sent.
+    static const QRegularExpression lineBreaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
     const bool imported = lines(extractedPath(directory, databasePath({}, uid, "zmessage")), cancel, [&](const QJsonObject& source) {
         auto wire = toWire(source);
         const auto row = wire.value("_zaloPcRecord").toObject();
@@ -154,7 +157,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (conversations.size() > 200000) return false;
         if (c.id.isEmpty()) { c.id = conv; c.isGroup = group; c.name = group ? conv : item.senderName; }
         if (c.name.isEmpty()) c.name = conv;
-        if (item.ts >= c.lastTs) { c.lastTs = item.ts; c.lastMessage = item.text; c.timestampStr = item.timeStr; }
+        if (item.ts >= c.lastTs) { c.lastTs = item.ts; c.lastMessage = QString(item.text).replace(lineBreaks, QStringLiteral(" ")); c.timestampStr = item.timeStr; }
         const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"
             : item.messageType == "file" ? "files" : item.messageType == "voice" ? "voice" : "";
         if (kind.isEmpty()) return save();

@@ -301,6 +301,7 @@ Item {
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                             elide: Text.ElideRight
+                            maximumLineCount: 1
                         }
                     }
                     ZButton {
@@ -340,7 +341,7 @@ Item {
                         rowIsGroup: !!modelData.isGroup
                         rowMemberCount: modelData.memberCount || 0
                         rowMembers: modelData.memberAvatars || []
-                        rowSub: modelData.lastMessage || (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
+                        rowSub: (modelData.lastMessage || "").replace(/[\r\n\u2028\u2029]+/g, " ") || (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
                     }
                 }
 

@@ -358,7 +358,7 @@ private slots:
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         QJsonObject pc{{"msgId", "9007199254740993"}, {"cliMsgId", "4001"},
             {"fromUid", "42"}, {"toUid", "42"}, {"msgType", 1}, {"originMsgType", "webchat"},
-            {"message", QString::fromUtf8("Tiếng Việt 😀")}, {"dName", "Friend"}, {"sendDttm", QString::number(now)}};
+            {"message", QString::fromUtf8("Tiếng Việt 😀\n- dòng  hai")}, {"dName", "Friend"}, {"sendDttm", QString::number(now)}};
         auto group = pc; group["msgId"] = "9007199254740994"; group["cliMsgId"] = "4002"; group["toUid"] = "g99";
         auto photo = group; photo["msgId"] = "9007199254740995"; photo["cliMsgId"] = "4003"; photo["msgType"] = 2;
         const QString url = "https://example.test/photo.jpg";
@@ -381,6 +381,13 @@ private slots:
         QVERIFY2(merge.ok, qPrintable(merge.error)); QCOMPARE(merge.messagesAdded, 3);
         QCOMPARE(store.loadMessages("42").first().text, pc.value("message").toString());
         QCOMPARE(store.loadMessages("99").size(), 2);
+        bool previewChecked = false;
+        for (const auto& conv : store.loadConversations()) {
+            if (conv.id != QLatin1String("42")) continue;
+            QCOMPARE(conv.lastMessage, QString::fromUtf8("Tiếng Việt 😀 - dòng  hai"));
+            previewChecked = true;
+        }
+        QVERIFY(previewChecked);
         merge = store.mergeFromSnapshot(QDir(extracted).filePath("offline.db"));
         QVERIFY(merge.ok); QCOMPARE(merge.messagesAdded, 0);
         QVERIFY(store.markRecalled("9007199254740994", "Recalled"));
