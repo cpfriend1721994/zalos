@@ -1020,20 +1020,6 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                     emit historyLoadingChanged();
                     return;
                 }
-                if (initialOpen && isGroup) {
-                    session->fetchGroupHistory(convId, 50,
-                        [guard, this, isGroup, gen](bool gOk, const QJsonValue& gData, const QString&, int) {
-                            if (!guard || gen != guard->m_accountLoadGen) return;
-                            if (gOk) {
-                                QJsonArray gMsgs;
-                                unwrapCloudHistoryPayload(gData, &gMsgs);
-                                handleIncomingMessages(gMsgs, isGroup, true);
-                            }
-                            m_loadingHistory = false;
-                            emit historyLoadingChanged();
-                        });
-                    return;
-                }
                 m_loadingHistory = false;
                 emit historyLoadingChanged();
                 if (!initialOpen && session->isRealtimeConnected()) {

@@ -705,10 +705,6 @@ void ZaloSession::fetchUserInfo(const QStringList& userIds, Callback cb) {
             cb);
 }
 
-void ZaloSession::fetchGroupHistory(const QString& groupId, int count, Callback cb) {
-    apiGet("group", "/api/group/history", {{"grid", groupId}, {"count", count}}, cb);
-}
-
 void ZaloSession::fetchLastMessages(const QStringList& threadIds, const QSet<QString>& groupIds, Callback cb) {
     QJsonObject map;
     if (threadIds.size() <= 25) {

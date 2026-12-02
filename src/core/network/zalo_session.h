@@ -89,7 +89,6 @@ public:
     void fetchGroupInfo(const QStringList& groupIds, Callback cb);
     void fetchPinnedConversations(Callback cb);
     void fetchUserInfo(const QStringList& userIds, Callback cb);
-    void fetchGroupHistory(const QString& groupId, int count, Callback cb);
     void fetchLastMessages(const QStringList& threadIds, const QSet<QString>& groupIds, Callback cb);
     void fetchLastSeen(const QStringList& groupIds, const QStringList& userIds, Callback cb);
     void fetchCloudHistory(const QString& threadId, bool isMyCloud, const QString& beforeMsgId, int count,
