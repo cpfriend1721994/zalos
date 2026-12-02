@@ -277,6 +277,7 @@ qt_add_qml_module(zalos
         src/qml/HiddenPinPopup.qml
         src/qml/PinMenuHost.qml
         src/qml/PinTopicRow.qml
+        src/qml/PinMoreButton.qml
         src/qml/CloudView.qml
         src/qml/KikiView.qml
         src/qml/BusinessToolsModal.qml
