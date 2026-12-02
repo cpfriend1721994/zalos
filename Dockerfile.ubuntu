@@ -127,6 +127,8 @@ RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=
     && curl -fsSL https://github.com/fcitx/fcitx5-qt/archive/refs/tags/5.1.17.tar.gz -o /tmp/fcitx5-qt.tar.gz \
     && echo "6c919e9e5a4c5525aaf11727bfb37cb92b3107a8a880f3e331443816806c54f9  /tmp/fcitx5-qt.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/fcitx5-qt.tar.gz -C /tmp \
+    && python3 -c "import re; p='/tmp/fcitx5-qt-5.1.17/qt5/platforminputcontext/qfcitxplatforminputcontext.cpp'; s=open(p).read(); s=s.replace('#include <QWidget>\n', '', 1); s,a=re.subn(r'QObject \*deepestFocusProxy\(QObject \*object\) \{.*?\n\}\n', 'QObject *deepestFocusProxy(QObject *object) { return object; }\n', s, count=1, flags=re.S); s,b=re.subn(r'QWindow \*QFcitxPlatformInputContext::focusWindowWrapper\(\) const \{.*?\n\}\n', 'QWindow *QFcitxPlatformInputContext::focusWindowWrapper() const { return qGuiApp->focusWindow(); }\n', s, count=1, flags=re.S); s,c=re.subn(r'QRect QFcitxPlatformInputContext::cursorRectangleWrapper\(\) const \{.*?\n\}\n', 'QRect QFcitxPlatformInputContext::cursorRectangleWrapper() const { return qGuiApp->inputMethod()->cursorRectangle().toRect(); }\n', s, count=1, flags=re.S); assert (a, b, c) == (1, 1, 1) and 'QWidget' not in s, (a, b, c); open(p, 'w').write(s)" \
+    && sed -i '/Qt6::Widgets/d' /tmp/fcitx5-qt-5.1.17/qt6/platforminputcontext/CMakeLists.txt \
     && LD_LIBRARY_PATH=/opt/qt6/lib /opt/qt6/bin/qt-cmake -G Ninja \
         -S /tmp/fcitx5-qt-5.1.17 -B /tmp/fcitx5-build \
         -DCMAKE_BUILD_TYPE=Release -DENABLE_QT4=OFF -DENABLE_QT5=OFF -DENABLE_QT6=ON \
@@ -135,6 +137,7 @@ RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=
     && FCITX_PLUGIN="$(find /tmp/fcitx5-build -name libfcitx5platforminputcontextplugin.so -type f | head -n 1)" \
     && test -n "${FCITX_PLUGIN}" \
     && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${FCITX_PLUGIN}" | grep -q 'not found' \
+    && ! readelf -d "${FCITX_PLUGIN}" | grep -q 'libQt6Widgets' \
     && strings "${FCITX_PLUGIN}" | grep -q 'fcitx' \
     && strip --strip-unneeded "${FCITX_PLUGIN}" \
     && install -m 0755 "${FCITX_PLUGIN}" /opt/qt6/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so \
