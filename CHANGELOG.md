@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Filter Menu Fits Its Text:** the conversation filter menu is sized to its longest row, so "Mark as read" is no longer cut off.
 - **Notification Sound Row Stays In Window:** on narrow windows the sound pickers wrap the "Preview" button and long sound names onto their own lines instead of running past the settings window.
 - **Labels Wrap With Wide System Fonts:** the passcode field hint, the "Hardware acceleration (GPU)" row in About and the QR sign-in heading wrap onto a second line instead of being cut off when the system font is wide.
+- **Unreadable Media Says So:** a photo or video that cannot be opened shows "Couldn't open this photo" or "Couldn't open this video" instead of "expired".
 - **Downloads Never Saved Half-Written:** a file whose last write fails (for example when the disk is full) is retried instead of being kept as if it were complete; synced phone history batches get the same check.
 
 ---

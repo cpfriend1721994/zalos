@@ -571,8 +571,8 @@ Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
                                       ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
-                                      : (msgRow.messageType === "video" ? I18n.t("Video đã hết hạn", "Video expired")
-                                                                        : I18n.t("Ảnh đã hết hạn", "Photo expired"))
+                                      : (msgRow.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
+                                                                        : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 color: ThemeManager.textColor
@@ -718,8 +718,8 @@ Item {
                                     }
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
-                                        text: tile.modelData.messageType === "video" ? I18n.t("Video đã hết hạn", "Video expired")
-                                                                                     : I18n.t("Ảnh đã hết hạn", "Photo expired")
+                                        text: tile.modelData.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
+                                                                                     : I18n.t("Không mở được ảnh", "Couldn't open this photo")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
