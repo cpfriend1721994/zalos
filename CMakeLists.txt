@@ -516,6 +516,13 @@ if(BUILD_TESTING)
     else()
         set(ZALOS_QT_RCC_DIR ${CMAKE_CURRENT_BINARY_DIR}/.qt/rcc)
     endif()
+    add_executable(test_qr_login
+        tests/test_qr_login.cpp
+        $<TARGET_OBJECTS:zalos_test_core>
+    )
+    target_link_libraries(test_qr_login PRIVATE zalos_test_core)
+    add_test(NAME test_qr_login COMMAND test_qr_login)
+
     add_executable(test_system
         tests/test_system.cpp
         $<TARGET_OBJECTS:zalos_test_core>

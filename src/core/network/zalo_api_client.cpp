@@ -82,7 +82,7 @@ void ZaloApiClient::generateQrToken() {
     cancelQrLogin();
     ++m_qrGeneration;
 
-    QNetworkRequest request(QUrl("https://id.zalo.me/account?continue=https%3A%2F%2Fchat.zalo.me%2F"));
+    QNetworkRequest request(QUrl(m_idBase + "/account?continue=https%3A%2F%2Fchat.zalo.me%2F"));
     applyIdHeaders(request, "https://chat.zalo.me/", true);
     request.setRawHeader("sec-fetch-site", "same-site");
     request.setAttribute(kTagAttr, "qr_step1_load_page");
@@ -124,14 +124,14 @@ void ZaloApiClient::postIdForm(const QString& url, const QList<QPair<QString, QS
 
 void ZaloApiClient::pollWaitingScan() {
     if (!m_isPollingScan || m_qrCode.isEmpty()) return;
-    postIdForm("https://id.zalo.me/account/authen/qr/waiting-scan",
+    postIdForm(m_idBase + "/account/authen/qr/waiting-scan",
                {{"code", m_qrCode}, {"continue", "https://chat.zalo.me/"}, {"v", m_qrVersion}},
                "qr_step5_waiting_scan", kRefererChat);
 }
 
 void ZaloApiClient::pollWaitingConfirm() {
     if (!m_isPollingConfirm || m_qrCode.isEmpty()) return;
-    postIdForm("https://id.zalo.me/account/authen/qr/waiting-confirm",
+    postIdForm(m_idBase + "/account/authen/qr/waiting-confirm",
                {{"code", m_qrCode}, {"gToken", ""}, {"gAction", "CONFIRM_QR"},
                 {"continue", "https://chat.zalo.me/"}, {"v", m_qrVersion}},
                "qr_step6_waiting_confirm", kRefererChat);
@@ -139,7 +139,7 @@ void ZaloApiClient::pollWaitingConfirm() {
 
 void ZaloApiClient::checkSession() {
     const QString url = m_checkSessionUrl.isEmpty()
-        ? QStringLiteral("https://id.zalo.me/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html")
+        ? m_idBase + QStringLiteral("/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html")
         : m_checkSessionUrl;
     QNetworkRequest req{QUrl(url)};
     applyIdHeaders(req, kRefererChat, true);
@@ -257,13 +257,13 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
         }
         m_qrVersion = match.captured(1);
         m_checkSessionUrl.clear();
-        postIdForm("https://id.zalo.me/account/logininfo",
+        postIdForm(m_idBase + "/account/logininfo",
                    {{"continue", "https://chat.zalo.me/"}, {"v", m_qrVersion}}, "qr_step2_login_info", kRefererChat);
         return;
     }
 
     if (tag == "qr_step2_login_info") {
-        postIdForm("https://id.zalo.me/account/authen/qr/generate",
+        postIdForm(m_idBase + "/account/authen/qr/generate",
                    {{"cliGenQR", "0"}, {"continue", "https://chat.zalo.me/"}, {"v", m_qrVersion}},
                    "qr_step4_generate", kRefererChat);
         return;

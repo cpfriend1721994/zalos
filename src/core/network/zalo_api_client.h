@@ -34,6 +34,7 @@ public:
 
     Q_INVOKABLE void generateQrToken();
     Q_INVOKABLE void cancelQrLogin();
+    void setQrHostForTesting(const QString& baseUrl) { m_idBase = baseUrl; }
 
     Q_INVOKABLE void syncFromBrowserSession();
 
@@ -68,6 +69,7 @@ private:
     ZaloSession* m_session{nullptr};
     QString m_networkStatus{"CONNECTED"};
     QString m_language{"vi"};
+    QString m_idBase{QStringLiteral("https://id.zalo.me")};
     QString m_qrVersion;
     QString m_checkSessionUrl;
     QString m_qrCode;

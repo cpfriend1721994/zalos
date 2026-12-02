@@ -33,6 +33,7 @@ public:
         m_server.listen(QHostAddress::LocalHost, 0);
         QObject::connect(&m_server, &QTcpServer::newConnection, &m_server, [this]() {
             while (QTcpSocket* socket = m_server.nextPendingConnection()) {
+                socket->setParent(&m_server);
                 QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket]() { onReadyRead(socket); });
                 QObject::connect(socket, &QTcpSocket::disconnected, socket, [this, socket]() {
                     m_buffers.remove(socket);
@@ -40,6 +41,10 @@ public:
                 });
             }
         });
+    }
+
+    ~LoopbackApi() {
+        for (QTcpSocket* socket : m_server.findChildren<QTcpSocket*>()) socket->disconnect();
     }
 
     bool isListening() const { return m_server.isListening(); }
