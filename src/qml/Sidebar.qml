@@ -422,18 +422,11 @@ Rectangle {
                         onClicked: groupMenu.open()
                     }
 
-                    Popup {
+                    ZPopupMenu {
                         id: groupMenu
                         y: parent.height + Theme.dp(4)
                         x: parent.width - width
                         width: Theme.dp(240)
-                        padding: Theme.dp(6)
-                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                        background: Rectangle {
-                            color: ThemeManager.surfaceColor
-                            radius: Theme.dp(8)
-                            border.color: ThemeManager.borderColor
-                        }
                         contentItem: ColumnLayout {
                             spacing: 2
                             ZMenuRow {
@@ -611,17 +604,14 @@ Rectangle {
                                   : I18n.t("Phân loại thẻ", "Filter by label")
                     onClicked: labelFilterMenu.open()
                 }
-                Popup {
+                ZPopupMenu {
                     id: labelFilterMenu
                     objectName: "labelFilterMenu"
                     margins: 8
                     y: parent.height + 4
                     x: parent.width - width
                     width: Math.min(Theme.dp(360), Math.max(Theme.dp(230), labelFilterCol.implicitWidth + Theme.dp(12)))
-                    height: Math.min(labelFilterCol.implicitHeight + 12, Math.max(120, root.height - 32))
-                    padding: 6
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                    background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
+                    height: Math.min(labelFilterCol.implicitHeight + topPadding + bottomPadding, Math.max(120, root.height - 32))
                     contentItem: Flickable {
                         clip: true
                         contentWidth: width
@@ -717,15 +707,12 @@ Rectangle {
                     onClicked: typeFilterMenu.open()
                 }
 
-                Popup {
+                ZPopupMenu {
                     id: typeFilterMenu
                     objectName: "typeFilterMenu"
                     y: parent.height + 4
                     x: parent.width - width
                     width: Math.min(Theme.dp(360), Math.max(Theme.dp(230), typeFilterCol.implicitWidth + Theme.dp(12)))
-                    padding: 6
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                    background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
                     contentItem: ColumnLayout {
                         id: typeFilterCol
                         spacing: 2
@@ -1285,18 +1272,11 @@ Rectangle {
         hitMenu.open();
     }
 
-    Popup {
+    ZPopupMenu {
         id: hitMenu
         margins: 8
         width: 220
-        height: hitMenuCol.implicitHeight + 12
-        padding: 6
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            radius: 8
-            border.color: ThemeManager.borderColor
-        }
+        height: hitMenuCol.implicitHeight + topPadding + bottomPadding
         contentItem: ColumnLayout {
             id: hitMenuCol
             spacing: 2
@@ -1326,18 +1306,11 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopupMenu {
         id: convMenu
         margins: 8
         width: 240
-        height: Math.min(convMenuCol.implicitHeight + 12, Math.max(140, root.height - 24))
-        padding: 6
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            radius: 8
-            border.color: ThemeManager.borderColor
-        }
+        height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(140, root.height - 24))
 
         contentItem: Flickable {
             clip: true

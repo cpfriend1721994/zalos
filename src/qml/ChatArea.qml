@@ -3205,14 +3205,11 @@ Rectangle {
         ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
     }
 
-    Popup {
+    ZPopupMenu {
         id: headerMoreMenu
         objectName: "headerMoreMenu"
         margins: 8
         width: 220
-        padding: 6
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
         contentItem: ColumnLayout {
             spacing: 2
             ZMenuRow {
@@ -3247,14 +3244,11 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopupMenu {
         id: composerMoreMenu
         objectName: "composerMoreMenu"
         margins: 8
         width: 240
-        padding: 6
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
         contentItem: ColumnLayout {
             spacing: 2
             ZMenuRow {
@@ -3343,15 +3337,12 @@ Rectangle {
     PinMenuHost {
             id: pinMenuHost
             popup: pinItemMenu
-            Popup {
+            ZPopupMenu {
                 id: pinItemMenu
                 margins: 8
                 readonly property var topic: pinMenuHost.topic
                 readonly property int topicIndex: pinMenuHost.topicIndex
                 width: 200
-                padding: 6
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
                 contentItem: ColumnLayout {
                     spacing: 2
                     ZMenuRow {
@@ -3781,18 +3772,10 @@ Rectangle {
         }
     }
 
-    component FormatPopup: Popup {
+    component FormatPopup: ZPopupMenu {
         margins: 8
-        padding: 6
         modal: false
         focus: false
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
-            radius: 8
-        }
     }
 
     FormatPopup {
@@ -4210,7 +4193,7 @@ Rectangle {
                 }
             }
 
-            Popup {
+            ZPopupMenu {
                 id: messageMenu
                 property bool canModerate: false
                 property bool canReact: false
@@ -4219,13 +4202,6 @@ Rectangle {
                 property bool canCopy: false
                 margins: 8
                 width: Math.max(230, implicitContentWidth + leftPadding + rightPadding)
-                padding: 6
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                background: Rectangle {
-                    color: ThemeManager.surfaceColor
-                    radius: 8
-                    border.color: ThemeManager.borderColor
-                }
 
                 readonly property string msgId: root.menuMessageId || ""
                 readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)

@@ -363,19 +363,14 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopupMenu {
         id: accountMenu
         objectName: "accountMenu"
         x: root.width + Theme.dp(6)
         y: Theme.dp(12)
         width: Theme.dp(260)
         padding: Theme.dp(8)
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            radius: Theme.dp(10)
-            border.color: ThemeManager.borderColor
-        }
+        cornerRadius: Theme.dp(10)
 
         contentItem: ColumnLayout {
             spacing: Theme.dp(2)
@@ -477,19 +472,14 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopupMenu {
         id: snipMenu
         objectName: "snipMenu"
         x: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
         width: Theme.dp(250)
         padding: Theme.dp(8)
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            radius: Theme.dp(10)
-            border.color: ThemeManager.borderColor
-        }
+        cornerRadius: Theme.dp(10)
 
         contentItem: ColumnLayout {
             spacing: 2
@@ -529,19 +519,14 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopupMenu {
         id: bizMenu
         objectName: "bizMenu"
         x: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
         width: Theme.dp(250)
         padding: Theme.dp(8)
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            radius: Theme.dp(10)
-            border.color: ThemeManager.borderColor
-        }
+        cornerRadius: Theme.dp(10)
 
         contentItem: ColumnLayout {
             spacing: 2

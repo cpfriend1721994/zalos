@@ -247,6 +247,7 @@ qt_add_qml_module(zalos
         src/qml/WindowResizeFrame.qml
         src/qml/I18n.qml
         src/qml/ZMenuRow.qml
+        src/qml/ZPopupMenu.qml
         src/qml/ImageViewer.qml
         src/qml/ImageViewerState.qml
         src/qml/ZSwitch.qml

@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Zalos
 
-Popup {
+ZPopupMenu {
     id: menu
     property var target: null
     readonly property bool secret: target !== null && target.echoMode !== undefined && target.echoMode !== TextInput.Normal
@@ -13,15 +13,8 @@ Popup {
 
     parent: Overlay.overlay
     margins: Theme.dp(8)
-    padding: Theme.dp(6)
     width: Theme.dp(200)
-    height: menuCol.implicitHeight + Theme.dp(12)
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    background: Rectangle {
-        color: ThemeManager.surfaceColor
-        radius: 8
-        border.color: ThemeManager.borderColor
-    }
+    height: menuCol.implicitHeight + topPadding + bottomPadding
 
     function openAt(p: point): void {
         if (!menu.target) return;
