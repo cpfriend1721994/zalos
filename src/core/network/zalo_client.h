@@ -50,6 +50,10 @@ namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayCo
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 
 
+namespace Zalos::Core::Platform {
+class MediaControls;
+}
+
 namespace Zalos::Core::Network {
 
 constexpr int kMaxTrackedIds = 2000;
@@ -341,6 +345,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(qint64 voicePosition READ voicePosition NOTIFY voicePlaybackChanged FINAL)
     Q_PROPERTY(qint64 voiceDuration READ voiceDuration NOTIFY voicePlaybackChanged FINAL)
     Q_PROPERTY(qreal voicePlaybackRate READ voicePlaybackRate WRITE setVoicePlaybackRate NOTIFY voicePlaybackChanged FINAL)
+    Q_PROPERTY(bool voicePaused READ voicePaused NOTIFY voicePlaybackChanged FINAL)
 
     Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
@@ -838,6 +843,7 @@ public:
     qint64 voicePosition() const;
     qint64 voiceDuration() const;
     qreal voicePlaybackRate() const { return m_voicePlaybackRate; }
+    bool voicePaused() const;
     Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
     Q_INVOKABLE void seekVoice(qint64 positionMs);
     Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
@@ -1038,6 +1044,7 @@ public:
 
     Q_INVOKABLE void setReplyTarget(const QString& msgId);
     Q_INVOKABLE void clearReplyTarget();
+    Q_INVOKABLE QString stepReplyTarget(int direction);
 
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
@@ -1476,6 +1483,11 @@ private:
     bool m_loadingReminders{false};
     QMediaPlayer* m_voicePlayer{nullptr};
     QString m_playingVoiceId;
+    Platform::MediaControls* m_mediaControls{nullptr};
+    void initMediaControls();
+    void syncMediaControls();
+    void pauseVoice();
+    void resumeVoice();
     qreal m_voicePlaybackRate{1.0};
     BoundedSet<QString> m_voiceErrors;
     QHash<QString, QString> m_aliases;

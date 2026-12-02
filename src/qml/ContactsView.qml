@@ -27,13 +27,16 @@ Rectangle {
         readonly property bool selected: root.activeCategory === key
 
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(48)
+        implicitHeight: Math.max(Theme.dp(48), categoryRow.implicitHeight + Theme.dp(12))
         radius: Theme.dp(8)
         color: selected ? (ThemeManager.selectedColor) : (catMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor)
         Behavior on color { ColorAnimation { duration: 140 } }
 
         RowLayout {
-            anchors.fill: parent
+            id: categoryRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: Theme.dp(12)
             anchors.rightMargin: Theme.dp(12)
             spacing: Theme.dp(12)
@@ -46,7 +49,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: cat.label
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: cat.selected ? Font.DemiBold : Font.Normal
@@ -231,7 +234,8 @@ Rectangle {
                             text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
                                   : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
                                   : I18n.t("Danh sách bạn bè", "Friends list")
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: Theme.dp(100)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontTitle
                             font.weight: Font.DemiBold

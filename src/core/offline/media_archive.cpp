@@ -140,6 +140,12 @@ QString MediaArchive::urlHashOf(const QString& url) {
     return QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha256).toHex().left(32));
 }
 
+bool MediaArchive::closePartFile(QFile& out, bool writesOk) {
+    const bool flushed = out.flush();
+    out.close();
+    return writesOk && flushed;
+}
+
 bool MediaArchive::isAllowedCdnUrl(const QUrl& url, bool allowLoopback) {
     if (!url.isValid() || !url.userInfo().isEmpty()) return false;
     const QString scheme = url.scheme().toLower();
@@ -656,19 +662,21 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
     const qint64 maxBytes = qint64(m_maxAutoSaveMb) * kMb;
     auto writtenBytes = std::make_shared<qint64>(0);
     auto sizeExceeded = std::make_shared<bool>(false);
+    auto writeFailed = std::make_shared<bool>(false);
     QPointer<MediaArchive> self(this);
 
-    connect(reply, &QNetworkReply::readyRead, reply, [reply, outFile, enforceCap, maxBytes, writtenBytes, sizeExceeded]() {
+    connect(reply, &QNetworkReply::readyRead, reply, [reply, outFile, enforceCap, maxBytes, writtenBytes, sizeExceeded, writeFailed]() {
         const QVariant redir = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
         if (redir.isValid() && !redir.toUrl().isEmpty()) return;
         const QByteArray chunk = reply->readAll();
-        if (chunk.isEmpty()) return;
+        if (chunk.isEmpty() || *writeFailed) return;
         if (enforceCap && (*writtenBytes + chunk.size()) > maxBytes) {
             *sizeExceeded = true;
             reply->abort();
             return;
         }
         if (outFile->write(chunk) != chunk.size()) {
+            *writeFailed = true;
             reply->abort();
             return;
         }
@@ -676,22 +684,25 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
     });
 
     connect(reply, &QNetworkReply::finished, this,
-            [self, reply, task, rel, destPath, partPath, outFile, redirectsLeft, enforceCap, maxBytes, writtenBytes, sizeExceeded]() {
+            [self, reply, task, rel, destPath, partPath, outFile, redirectsLeft, enforceCap, maxBytes, writtenBytes, sizeExceeded,
+             writeFailed]() {
         if (self) self->m_activeReplies.remove(reply);
         reply->deleteLater();
         const QVariant redir = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
         const bool hasRedirect = redir.isValid() && !redir.toUrl().isEmpty();
-        if (self && self->isBound() && !(*sizeExceeded) && !hasRedirect) {
+        if (self && self->isBound() && !(*sizeExceeded) && !hasRedirect && !(*writeFailed)) {
             const QByteArray tail = reply->readAll();
             if (!tail.isEmpty()) {
                 if (enforceCap && (*writtenBytes + tail.size()) > maxBytes) {
                     *sizeExceeded = true;
                 } else if (outFile->write(tail) == tail.size()) {
                     *writtenBytes += tail.size();
+                } else {
+                    *writeFailed = true;
                 }
             }
         }
-        outFile->close();
+        const bool fileComplete = MediaArchive::closePartFile(*outFile, !*writeFailed);
         if (!self || !self->isBound()) {
             QFile::remove(partPath);
             return;
@@ -720,7 +731,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         }
 
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (reply->error() != QNetworkReply::NoError || (status >= 400)) {
+        if (!fileComplete || reply->error() != QNetworkReply::NoError || (status >= 400)) {
             QFile::remove(partPath);
             if (status == 403 || status == 404 || status == 410) {
                 self->markQueueState(task.urlHash, QStringLiteral("gone"), task.attempts + 1, 0);

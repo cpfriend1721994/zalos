@@ -579,6 +579,30 @@ Rectangle {
         enabled: root.visible
         onActivated: root.openSearch()
     }
+    function stepReply(direction: int): void {
+        const id = ZaloClient.stepReplyTarget(direction);
+        if (id.length > 0) {
+            const row = ZaloClient.messageModel.rowOfMessage(id);
+            if (row >= 0) {
+                messageList.stickToBottom = false;
+                root.revealMessageAtRow(row);
+                root.flashMessage(id);
+            }
+        } else if (direction > 0) {
+            messageList.scrollToEnd();
+        }
+        msgInput.forceActiveFocus();
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("composer.replyPrevious")
+        enabled: root.visible && composerBox.visible && !mainWindow.anyModalOpen
+        onActivated: root.stepReply(-1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("composer.replyNext")
+        enabled: root.visible && composerBox.visible && !mainWindow.anyModalOpen && ZaloClient.replyTarget.id !== undefined
+        onActivated: root.stepReply(1)
+    }
     Shortcut {
         sequence: "Esc"
         enabled: root.visible && !mainWindow.anyModalOpen && (root.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)

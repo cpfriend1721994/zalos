@@ -454,6 +454,31 @@ private slots:
         QVERIFY(reactRoleChanged);
     }
 
+    void testReplyStepSkipsMessagesWithoutReply() {
+        MessageModel model;
+        model.loadConversation("r");
+        auto item = [](const char* id, const char* type, qint64 ts) {
+            MessageItem m;
+            m.id = QString::fromLatin1(id);
+            m.messageType = QString::fromLatin1(type);
+            m.text = QStringLiteral("fixture");
+            m.ts = ts;
+            return m;
+        };
+        model.mergeMessages("r", {item("101", "text", 1000), item("102", "call", 2000), item("103", "sticker", 3000),
+                                  item("local-1-1", "text", 4000), item("104", "system", 5000)});
+        QCOMPARE(model.replyStep(QString(), -1), QStringLiteral("103"));
+        QCOMPARE(model.replyStep(QStringLiteral("103"), -1), QStringLiteral("101"));
+        QCOMPARE(model.replyStep(QStringLiteral("101"), -1), QString());
+        QCOMPARE(model.replyStep(QStringLiteral("101"), 1), QStringLiteral("103"));
+        QCOMPARE(model.replyStep(QStringLiteral("103"), 1), QString());
+        QCOMPARE(model.replyStep(QString(), 1), QString());
+        QCOMPARE(model.replyStep(QStringLiteral("missing"), -1), QStringLiteral("103"));
+        QCOMPARE(model.replyStep(QStringLiteral("101"), 0), QString());
+        model.markRecalled("r", "103", "recalled");
+        QCOMPARE(model.replyStep(QString(), -1), QStringLiteral("101"));
+    }
+
     void testE2EEFlagRole() {
         MessageModel model;
         model.loadConversation("t");

@@ -25,8 +25,11 @@ constexpr auto kGenAttr = QNetworkRequest::Attribute(QNetworkRequest::User + 2);
 constexpr int kTransferTimeoutMs = 45000;
 constexpr int kLongPollTimeoutMs = 180000;
 
-const QString kRefererPc = QStringLiteral("https://id.zalo.me/account?continue=https%3A%2F%2Fzalo.me%2Fpc");
 const QString kRefererChat = QStringLiteral("https://id.zalo.me/account?continue=https%3A%2F%2Fchat.zalo.me%2F");
+
+QString qrImageDataUrl(const QString& image) {
+    return image.startsWith(QLatin1String("data:")) ? image : QStringLiteral("data:image/png;base64,") + image;
+}
 
 void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate = false) {
     req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
@@ -135,7 +138,10 @@ void ZaloApiClient::pollWaitingConfirm() {
 }
 
 void ZaloApiClient::checkSession() {
-    QNetworkRequest req(QUrl("https://id.zalo.me/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html"));
+    const QString url = m_checkSessionUrl.isEmpty()
+        ? QStringLiteral("https://id.zalo.me/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html")
+        : m_checkSessionUrl;
+    QNetworkRequest req{QUrl(url)};
     applyIdHeaders(req, kRefererChat, true);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setAttribute(kTagAttr, "qr_step7_check_session");
@@ -250,21 +256,16 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
             return;
         }
         m_qrVersion = match.captured(1);
+        m_checkSessionUrl.clear();
         postIdForm("https://id.zalo.me/account/logininfo",
-                   {{"continue", "https://zalo.me/pc"}, {"v", m_qrVersion}}, "qr_step2_login_info", kRefererPc);
+                   {{"continue", "https://chat.zalo.me/"}, {"v", m_qrVersion}}, "qr_step2_login_info", kRefererChat);
         return;
     }
 
     if (tag == "qr_step2_login_info") {
-        postIdForm("https://id.zalo.me/account/verify-client",
-                   {{"type", "device"}, {"continue", "https://zalo.me/pc"}, {"v", m_qrVersion}},
-                   "qr_step3_verify_client", kRefererPc);
-        return;
-    }
-
-    if (tag == "qr_step3_verify_client") {
         postIdForm("https://id.zalo.me/account/authen/qr/generate",
-                   {{"continue", "https://zalo.me/pc"}, {"v", m_qrVersion}}, "qr_step4_generate", kRefererPc);
+                   {{"cliGenQR", "0"}, {"continue", "https://chat.zalo.me/"}, {"v", m_qrVersion}},
+                   "qr_step4_generate", kRefererChat);
         return;
     }
 
@@ -278,10 +279,7 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
         }
         const QJsonObject dataObj = rootObj.value("data").toObject();
         m_qrCode = dataObj.value("code").toString();
-        m_qrImageUrl = dataObj.value("image").toString();
-        if (!m_qrImageUrl.startsWith("data:")) {
-            m_qrImageUrl = "data:image/png;base64," + m_qrImageUrl;
-        }
+        m_qrImageUrl = qrImageDataUrl(dataObj.value("image").toString());
         emit qrTokenGenerated(m_qrImageUrl, dataObj.value("token").toString());
 
         m_isPollingScan = true;
@@ -296,9 +294,26 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
             pollWaitingScan();
             return;
         }
+        const QJsonObject scanData = rootObj.value("data").toObject();
+        const int scanStatus = scanData.value("status").toInt(-1);
+        if (errorCode == 0 && scanStatus == 4) {
+            const QString code = scanData.value("code").toString();
+            const QString token = scanData.value("token").toString();
+            const QString image = scanData.value("image").toString();
+            if (code.isEmpty() || token.isEmpty() || image.isEmpty()) {
+                m_isPollingScan = false;
+                emit qrExpired();
+                return;
+            }
+            m_qrCode = code;
+            m_qrImageUrl = qrImageDataUrl(image);
+            emit qrTokenGenerated(m_qrImageUrl, token);
+            pollWaitingScan();
+            return;
+        }
         m_isPollingScan = false;
-        if (errorCode == 0) {
-            const QJsonObject dataObj = rootObj.value("data").toObject();
+        if (errorCode == 0 && scanStatus != 5) {
+            const QJsonObject dataObj = scanData;
             emit qrScanned(dataObj.value("display_name").toString(), dataObj.value("avatar").toString());
             m_isPollingConfirm = true;
             pollWaitingConfirm();
@@ -317,6 +332,7 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
         }
         m_isPollingConfirm = false;
         if (errorCode == 0) {
+            m_checkSessionUrl = rootObj.value("data").toObject().value("url").toString();
             emit qrConfirmed();
             checkSession();
         } else if (errorCode == -13) {

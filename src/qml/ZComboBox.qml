@@ -1,12 +1,32 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 import Zalos
 
 ComboBox {
     id: control
+    Item {
+        visible: false
+        Repeater {
+            id: labelRepeater
+            model: control.model
+            Text {
+                required property var modelData
+                font: control.font
+                text: String(control.textRole.length > 0 ? modelData[control.textRole] : modelData)
+            }
+        }
+    }
+    readonly property real longestLabelWidth: {
+        let widest = 0;
+        for (let i = 0; i < labelRepeater.count; ++i)
+            widest = Math.max(widest, labelRepeater.itemAt(i).implicitWidth);
+        return widest;
+    }
     implicitHeight: Theme.dp(34)
-    implicitWidth: Theme.dp(160)
+    implicitWidth: Math.max(Theme.dp(160), Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8))
+    Layout.minimumWidth: implicitWidth
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
 

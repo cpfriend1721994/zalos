@@ -1349,6 +1349,22 @@ QString MessageModel::linkify(const QString& text, qreal uiScale) {
     return out;
 }
 
+QString MessageModel::replyStep(const QString& fromId, int direction) const {
+    if (direction == 0) return {};
+    const int count = int(m_items.size());
+    int row = fromId.isEmpty() ? -1 : rowOfMessage(fromId);
+    if (row < 0) {
+        if (direction > 0) return {};
+        row = count;
+    }
+    const int step = direction < 0 ? -1 : 1;
+    for (int r = row + step; r >= 0 && r < count; r += step) {
+        const MessageItem& m = m_items.at(r);
+        if (actionsFor(m) & ActionReply) return m.id;
+    }
+    return {};
+}
+
 int MessageModel::rowOfMessage(const QString& msgId) const {
     const int row = activeRowOf(msgId);
     return (row >= 0 && row < m_items.size()) ? row : -1;

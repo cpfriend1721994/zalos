@@ -39,6 +39,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.3.6" date="2026-12-02">
+      <description>
+        <p>Adds right-click actions on message search results, media keys and desktop media widget control for voice messages, Ctrl+Up and Ctrl+Down reply shortcuts, sign-in with the current Zalo Web version and QR flow, and safer retries for interrupted downloads. Fixes welcome buttons overlapping and long labels being cut off at larger interface sizes in Settings, Contacts and Conversation info, and sizes drop-down lists to their text.</p>
+      </description>
+    </release>
     <release version="1.3.5" date="2026-12-01">
       <description>
         <p>Keeps the most recent stickers in the local cache when it is full, and aligns the compact chat layout with the chat list at scaled interface sizes.</p>

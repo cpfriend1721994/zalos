@@ -81,7 +81,7 @@ Rectangle {
         signal triggered()
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.dp(32)
-        implicitWidth: Theme.dp(200)
+        implicitWidth: Math.max(Theme.dp(200), Theme.dp(66) + lrowText.implicitWidth)
         radius: Theme.dp(6)
         color: lrowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
         RowLayout {
@@ -98,9 +98,10 @@ Rectangle {
                 border.color: ThemeManager.borderColor
             }
             Text {
+                id: lrowText
                 Layout.fillWidth: true
                 text: lrow.labelText
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 color: ThemeManager.textColor
@@ -604,7 +605,7 @@ Rectangle {
                     margins: 8
                     y: parent.height + 4
                     x: parent.width - width
-                    width: 230
+                    width: Math.min(Theme.dp(360), Math.max(Theme.dp(230), labelFilterCol.implicitWidth + Theme.dp(12)))
                     height: Math.min(labelFilterCol.implicitHeight + 12, Math.max(120, root.height - 32))
                     padding: 6
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -1218,6 +1219,11 @@ Rectangle {
                 color: hitHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 HoverHandler { id: hitHover }
                 TapHandler { onTapped: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId) }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: (point) => root.openHitMenu({ msgId: hitRow.msgId, convId: hitRow.convId, text: hitRow.text },
+                                                          hitRow.mapToItem(root, point.position.x, point.position.y))
+                }
                 SearchHitRow {
                     anchors.fill: parent
                     avatarUrl: hitRow.avatar
@@ -1248,6 +1254,56 @@ Rectangle {
                 subtitle: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
                           : ZaloClient.conversationModel.searchQuery.length > 0 ? ""
                           : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting")
+            }
+        }
+    }
+
+    property var menuHit: ({})
+    function openHitMenu(hit: var, p: point): void {
+        root.menuHit = hit;
+        const h = Math.max(hitMenu.height, hitMenu.implicitHeight);
+        hitMenu.x = Math.max(8, Math.min(p.x, root.width - hitMenu.width - 8));
+        hitMenu.y = Math.max(8, p.y + h > root.height - 8 ? p.y - h : p.y);
+        hitMenu.open();
+    }
+
+    Popup {
+        id: hitMenu
+        margins: 8
+        width: 220
+        height: hitMenuCol.implicitHeight + 12
+        padding: 6
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: ThemeManager.surfaceColor
+            radius: 8
+            border.color: ThemeManager.borderColor
+        }
+        contentItem: ColumnLayout {
+            id: hitMenuCol
+            spacing: 2
+            ZMenuRow {
+                icon: "open_external"
+                label: I18n.t("Mở tin nhắn", "Open message")
+                onTriggered: { hitMenu.close(); ZaloClient.openMessageFromSearch(root.menuHit.convId, root.menuHit.msgId); }
+            }
+            ZMenuRow {
+                visible: root.menuHit.convId === ZaloClient.currentConversationId
+                icon: "reply"
+                label: I18n.t("Trả lời", "Reply")
+                onTriggered: { hitMenu.close(); ZaloClient.setReplyTarget(root.menuHit.msgId); }
+            }
+            ZMenuRow {
+                visible: root.menuHit.convId === ZaloClient.currentConversationId
+                icon: "forward"
+                label: I18n.t("Chuyển tiếp", "Forward")
+                onTriggered: { hitMenu.close(); ZaloClient.openForwardModal(root.menuHit.msgId, root.menuHit.text); }
+            }
+            ZMenuRow {
+                visible: (root.menuHit.text || "").length > 0
+                icon: "copy"
+                label: I18n.t("Sao chép", "Copy")
+                onTriggered: { hitMenu.close(); ZaloClient.copyText(root.menuHit.text); }
             }
         }
     }

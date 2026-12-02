@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.3.5 LANGUAGES CXX)
+project(zalos VERSION 1.3.6 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -104,7 +104,9 @@ set(ZALOS_SOURCES
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/background_portal.h
+    src/core/platform/media_controls.h
     src/core/platform/background_portal.cpp
+    src/core/platform/media_controls.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
     src/core/platform/window_frame.h
@@ -432,6 +434,7 @@ if(BUILD_TESTING)
         src/core/platform/middle_autoscroll.cpp
         src/core/platform/app_lock.cpp
         src/core/platform/background_portal.cpp
+        src/core/platform/media_controls.cpp
         src/core/platform/storage_manager.cpp
         src/core/platform/window_frame.cpp
         src/core/network/error_catalog.h

@@ -787,12 +787,11 @@ Rectangle {
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
                             color: ThemeManager.textColor
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: Theme.dp(120)
                         }
                         ZComboBox {
                             id: ttlCombo
-                            Layout.preferredWidth: 88
-                            Layout.minimumWidth: 84
                             implicitHeight: 28
                             font.pixelSize: Theme.fontSmall
                             model: [
@@ -924,6 +923,9 @@ Rectangle {
                             radius: Theme.dp(6)
                             color: remRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             MouseArea { id: remRowMouse; anchors.fill: parent; hoverEnabled: true }
+                            ToolTip.visible: remRowMouse.containsMouse && remRow.remTitle.length > 0
+                            ToolTip.delay: 400
+                            ToolTip.text: remRow.remTitle + "\n" + root.dueLabel(remRow.remStartTime)
                             RowLayout {
                                 id: remRowLayout
                                 anchors.fill: parent
@@ -945,7 +947,7 @@ Rectangle {
                                         linkColor: Theme.linkColor
                                         onLinkActivated: function(link) { ZaloClient.openLink(link); }
                                         HoverHandler { cursorShape: remTitleText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.WordWrap
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBody
                                         color: ThemeManager.textColor

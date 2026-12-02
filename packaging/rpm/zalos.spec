@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.3.5
+Version:        1.3.6
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -90,6 +90,15 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Wed Dec 02 2026 Zalos Team <dev@zalos.local> - 1.3.6-1
+- Keep welcome buttons from overlapping at larger interface sizes.
+- Wrap long labels in Settings, Contacts and Conversation info instead of cutting them off.
+- Size drop-down lists to their longest option.
+- Add right-click actions (open, reply, forward, copy) to message search results.
+- Pause, resume, seek and stop voice messages from media keys and the desktop media widget (MPRIS).
+- Reply to the previous or next message with Ctrl+Up and Ctrl+Down.
+- Read the current Zalo Web API version at sign-in and use Zalo's current QR sign-in flow, including the second scan.
+- Retry downloads and synced phone history batches whose last write fails, instead of keeping them as complete.
 * Tue Dec 01 2026 Zalos Team <dev@zalos.local> - 1.3.5-1
 - Keep the most recent stickers in the local cache when it is full.
 - Match compact chat layout breakpoints to the chat list at scaled interface sizes.

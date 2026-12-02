@@ -21,6 +21,8 @@
 #include <QPointer>
 #include <QScopeGuard>
 #include <QSaveFile>
+#include <QRegularExpression>
+#include <QSettings>
 #include <QThreadPool>
 #include <QUrl>
 #include <QUrlQuery>
@@ -191,24 +193,130 @@ void ZaloSession::importCookies(SessionCookieJar* jar, const QJsonArray& cookies
     }
 }
 
+namespace {
+constexpr int kApiProbeTimeoutMs = 8000;
+}
+
 void ZaloSession::login(const QString& imei, const QString& userAgent, const QString& language) {
     reset();
     const quint64 gen = ++m_sessionGen;
     m_imei = imei;
     m_userAgent = userAgent.isEmpty() ? kDefaultUserAgent : userAgent;
     m_language = language.isEmpty() ? QStringLiteral("vi") : language;
+    resolveApiBuild([this, gen]() {
+        if (gen == m_sessionGen) requestLoginInfo(gen);
+    });
+}
 
+std::optional<ZaloSession::ApiBuild> ZaloSession::parseApiBuild(const QString& script, const QString& bundleName) {
+    static const QRegularExpression versionRe(QStringLiteral(R"(\bapiVersion:(\d+))"));
+    static const QRegularExpression typeRe(
+        QStringLiteral(R"(\bapiType:(?:"embed"===__ZaBUNDLENAME__\?(\d+):(\d+)|(\d+)))"));
+    const QRegularExpressionMatch versionMatch = versionRe.match(script);
+    const QRegularExpressionMatch typeMatch = typeRe.match(script);
+    if (!versionMatch.hasMatch() || !typeMatch.hasMatch()) return std::nullopt;
+    const QString literal = typeMatch.captured(3);
+    const bool embed = bundleName.toLower() == QLatin1String("embed");
+    const QString picked = literal.isEmpty() ? (embed ? typeMatch.captured(1) : typeMatch.captured(2)) : literal;
+    const ApiBuild build{picked.toInt(), versionMatch.captured(1).toInt()};
+    if (build.type <= 0 || build.version <= 0) return std::nullopt;
+    return build;
+}
+
+QStringList ZaloSession::chatBundleUrls(const QString& html) {
+    static const QRegularExpression scriptRe(QStringLiteral(R"(<script[^>]+src=["']([^"']+\.js)["'])"));
+    static const QRegularExpression configRe(QStringLiteral(R"(/default-embed-render\.[0-9a-f]+\.js$)"));
+    const QUrl base(QStringLiteral("https://chat.zalo.me/"));
+    QStringList configFirst;
+    QStringList others;
+    QRegularExpressionMatchIterator it = scriptRe.globalMatch(html);
+    while (it.hasNext()) {
+        const QUrl url = base.resolved(QUrl(it.next().captured(1)));
+        if (!url.host().startsWith(QLatin1String("zalo-chat-static."))) continue;
+        const QString href = url.toString();
+        (configRe.match(href).hasMatch() ? configFirst : others).append(href);
+    }
+    return configFirst + others;
+}
+
+void ZaloSession::resolveApiBuild(const std::function<void()>& done) {
+    QNetworkRequest req(QUrl(QStringLiteral("https://chat.zalo.me/")));
+    req.setTransferTimeout(kApiProbeTimeoutMs);
+    req.setRawHeader("User-Agent", m_userAgent.toUtf8());
+    req.setRawHeader("Accept", "text/html");
+    QNetworkReply* reply = m_nam->get(req);
+    const QPointer<ZaloSession> guard(this);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, guard, done]() {
+        reply->deleteLater();
+        if (!guard) return;
+        const QString html = reply->error() == QNetworkReply::NoError ? QString::fromUtf8(reply->readAll()) : QString();
+        static const QRegularExpression nameRe(QStringLiteral(R"(__ZaBUNDLENAME__\s*=\s*['"](\w+)['"])"));
+        const QRegularExpressionMatch nameMatch = nameRe.match(html);
+        const QString bundleName = nameMatch.hasMatch() ? nameMatch.captured(1) : QStringLiteral("WEB");
+        const QStringList urls = chatBundleUrls(html);
+        const QString cachedUrl = QSettings().value(QStringLiteral("api/bundleUrl")).toString();
+        if (!cachedUrl.isEmpty() && urls.contains(cachedUrl)) {
+            useStoredApiBuild();
+            done();
+            return;
+        }
+        probeApiBundles(urls, 0, bundleName, done);
+    });
+}
+
+void ZaloSession::probeApiBundles(const QStringList& urls, int index, const QString& bundleName,
+                                  const std::function<void()>& done) {
+    if (index >= urls.size()) {
+        useStoredApiBuild();
+        done();
+        return;
+    }
+    QNetworkRequest req(QUrl(urls.at(index)));
+    req.setTransferTimeout(kApiProbeTimeoutMs);
+    req.setRawHeader("User-Agent", m_userAgent.toUtf8());
+    req.setRawHeader("Accept", "*/*");
+    QNetworkReply* reply = m_nam->get(req);
+    const QPointer<ZaloSession> guard(this);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, guard, urls, index, bundleName, done]() {
+        reply->deleteLater();
+        if (!guard) return;
+        if (reply->error() == QNetworkReply::NoError) {
+            const std::optional<ApiBuild> build = parseApiBuild(QString::fromUtf8(reply->readAll()), bundleName);
+            if (build) {
+                m_apiType = build->type;
+                m_apiVersion = build->version;
+                QSettings settings;
+                settings.setValue(QStringLiteral("api/bundleUrl"), urls.at(index));
+                settings.setValue(QStringLiteral("api/apiType"), m_apiType);
+                settings.setValue(QStringLiteral("api/apiVersion"), m_apiVersion);
+                done();
+                return;
+            }
+        }
+        probeApiBundles(urls, index + 1, bundleName, done);
+    });
+}
+
+void ZaloSession::useStoredApiBuild() {
+    QSettings settings;
+    const int type = settings.value(QStringLiteral("api/apiType")).toInt();
+    const int version = settings.value(QStringLiteral("api/apiVersion")).toInt();
+    m_apiType = type > 0 ? type : kDefaultApiType;
+    m_apiVersion = version > 0 ? version : kDefaultApiVersion;
+}
+
+void ZaloSession::requestLoginInfo(quint64 gen) {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
-    const ZaloCrypto::ParamsEncryptor encryptor(kApiType, m_imei, now);
+    const ZaloCrypto::ParamsEncryptor encryptor(m_apiType, m_imei, now);
 
     QMap<QString, QString> params{
         {"zcid", encryptor.zcid()},
         {"zcid_ext", encryptor.zcidExt()},
         {"enc_ver", encryptor.encVersion()},
         {"params", encryptor.encrypt(compactJson(data).toUtf8())},
-        {"type", QString::number(kApiType)},
-        {"client_version", QString::number(kApiVersion)},
+        {"type", QString::number(m_apiType)},
+        {"client_version", QString::number(m_apiVersion)},
     };
     const QString sign = ZaloCrypto::signKey("getlogininfo", params);
 
@@ -263,11 +371,11 @@ void ZaloSession::login(const QString& imei, const QString& userAgent, const QSt
 }
 
 QList<QPair<QString, QString>> ZaloSession::serverInfoQuery(const QString& imei, bool signAll, int supportMaintenance,
-                                                            int bucketId) {
+                                                            int bucketId, int apiType, int apiVersion) {
     QList<QPair<QString, QString>> query{
         {"imei", imei},
-        {"type", QString::number(kApiType)},
-        {"client_version", QString::number(kApiVersion)},
+        {"type", QString::number(apiType)},
+        {"client_version", QString::number(apiVersion)},
         {"computer_name", "Web"},
     };
     QMap<QString, QString> signParams;
@@ -284,7 +392,7 @@ QList<QPair<QString, QString>> ZaloSession::serverInfoQuery(const QString& imei,
 }
 
 void ZaloSession::requestServerInfo(int retryCount, bool signAll) {
-    const auto query = serverInfoQuery(m_imei, signAll, m_drSupportMaintenance, m_drBucketId);
+    const auto query = serverInfoQuery(m_imei, signAll, m_drSupportMaintenance, m_drBucketId, m_apiType, m_apiVersion);
     QNetworkRequest req(makeUrl("https://wpa.chat.zalo.me/api/login/getServerInfo", query, false));
     applyHeaders(req, false);
     QNetworkReply* reply = m_nam->get(req);
@@ -389,8 +497,8 @@ bool ZaloSession::isFailoverError(int networkError, int httpStatus) {
 QUrl ZaloSession::makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion) const {
     QList<QPair<QString, QString>> items;
     if (withVersion) {
-        items.append(qMakePair(QStringLiteral("zpw_ver"), QString::number(kApiVersion)));
-        items.append(qMakePair(QStringLiteral("zpw_type"), QString::number(kApiType)));
+        items.append(qMakePair(QStringLiteral("zpw_ver"), QString::number(m_apiVersion)));
+        items.append(qMakePair(QStringLiteral("zpw_type"), QString::number(m_apiType)));
     }
     items.append(query);
     QByteArray encoded = base.toUtf8();

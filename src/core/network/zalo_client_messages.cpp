@@ -1287,6 +1287,18 @@ void ZaloClient::clearReplyTarget() {
     emit replyTargetChanged();
 }
 
+QString ZaloClient::stepReplyTarget(int direction) {
+    QString from = m_replyTarget.value(QStringLiteral("id")).toString();
+    for (QString next = m_messageModel->replyStep(from, direction); !next.isEmpty();
+         next = m_messageModel->replyStep(from, direction)) {
+        setReplyTarget(next);
+        if (m_replyTarget.value(QStringLiteral("id")).toString() == next) return next;
+        from = next;
+    }
+    if (direction > 0) clearReplyTarget();
+    return m_replyTarget.value(QStringLiteral("id")).toString();
+}
+
 void ZaloClient::sendAttachment(const QString& type, const QString& name, const QString& url) {
     Q_UNUSED(type);
     Q_UNUSED(name);

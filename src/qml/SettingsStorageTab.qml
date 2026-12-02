@@ -69,7 +69,7 @@ ColumnLayout {
         border.color: outlined ? ThemeManager.borderColor : "transparent"
         border.width: outlined ? 1 : 0
 
-        RowLayout {
+        Flow {
             id: settingLayout
             anchors.left: parent.left
             anchors.right: parent.right
@@ -80,7 +80,7 @@ ColumnLayout {
 
             Text {
                 textFormat: Text.PlainText
-                Layout.fillWidth: true
+                width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
                 text: settingRow.title
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
@@ -120,7 +120,7 @@ ColumnLayout {
                 spacing: 0
                 Text {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                     text: I18n.t("Kho media đã tự lưu", "Auto-saved media archive")
                     color: ThemeManager.textColor
                     font.family: Theme.fontFamily
@@ -128,7 +128,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                     text: ZaloClient.storage.formatBytes(ZaloClient.mediaArchive.totalBytes) + " · "
                           + ZaloClient.mediaArchive.totalFiles + I18n.t(" tệp", " files")
                           + (ZaloClient.mediaArchive.pendingCount > 0
@@ -171,7 +171,7 @@ ColumnLayout {
                 spacing: 0
                 Text {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                     text: I18n.t("Thư mục tải xuống", "Downloads folder")
                     color: ThemeManager.textColor
                     font.family: Theme.fontFamily
@@ -179,7 +179,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                     text: storageTab.usageLoading
                           ? I18n.t("Đang tính…", "Calculating…")
                           : ZaloClient.storage.formatBytes(ZaloClient.storage.downloadsBytes) + " · "
@@ -220,7 +220,7 @@ ColumnLayout {
                 spacing: 0
                 Text {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                     text: I18n.t("Bộ nhớ tạm", "Temporary cache")
                     color: ThemeManager.textColor
                     font.family: Theme.fontFamily
@@ -228,7 +228,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                     text: storageTab.usageLoading
                           ? I18n.t("Đang tính…", "Calculating…")
                           : ZaloClient.storage.formatBytes(ZaloClient.storage.cacheTotalBytes) + " · "
@@ -288,7 +288,7 @@ ColumnLayout {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
                             text: storageTab.labelFor(usageRow.itemKey)
                             color: ThemeManager.textColor
                             font.family: Theme.fontFamily
@@ -296,7 +296,7 @@ ColumnLayout {
                         }
                         Text {
                             Layout.fillWidth: true
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
                             text: ZaloClient.storage.formatBytes(usageRow.itemBytes) + " · " + usageRow.itemFiles
                                   + I18n.t(" tệp", " files")
                             color: ThemeManager.secondaryTextColor

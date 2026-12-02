@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.6] - 2026-12-02
+
+### Added
+
+- **Right-Click Search Results:** right-click a message in search results to open it, reply to it, forward it or copy it. Reply and forward work when the message is in the conversation you have open; open the message first for any other conversation.
+- **Media Keys for Voice Messages:** a voice message that is playing can be paused, resumed, moved within and stopped from the keyboard media keys or the desktop's media widget. A paused voice message keeps its place and shows the play icon.
+- **Reply With Ctrl+Up / Ctrl+Down:** Ctrl+Up jumps to the previous message you can reply to and Ctrl+Down to the next one; past the newest message it cancels the reply. The shortcuts are listed in the keyboard shortcuts window.
+
+### Changed & Improved
+
+- **Long Labels Wrap:** at 125% and 150% interface size, long labels in Settings (theme options, chat background, storage, About and the update check), Contacts and Conversation info wrap onto a second line instead of being cut off with "...".
+- **Drop-downs Fit Their Text:** drop-down lists grow to fit their longest option, and the notification sound picker keeps its width on narrow windows.
+- **Sign-In Follows Zalo Web:** at sign-in Zalos reads the current Zalo Web API version, and QR sign-in uses Zalo's current flow, including the second scan some accounts are asked for.
+
+### Fixed
+
+- **Welcome Buttons No Longer Overlap:** "Keyboard shortcuts", "Sync from your phone" and "Customize appearance" move to a new row at larger interface sizes instead of sitting on top of each other.
+- **Downloads Never Saved Half-Written:** a file whose last write fails (for example when the disk is full) is retried instead of being kept as if it were complete; synced phone history batches get the same check.
+
+---
+
 ## [1.3.5] - 2026-12-01
 
 ### Added

@@ -22,6 +22,8 @@ Item {
         case "chat.pinned5": return I18n.t("Mở hội thoại ghim thứ 5", "Open pinned chat 5");
         case "chat.search": return I18n.t("Tìm kiếm", "Search");
         case "chat.find": return I18n.t("Tìm trong hội thoại", "Find in conversation");
+        case "composer.replyPrevious": return I18n.t("Trả lời tin nhắn trước", "Reply to previous message");
+        case "composer.replyNext": return I18n.t("Trả lời tin nhắn sau", "Reply to next message");
         case "composer.voice": return I18n.t("Ghi âm tin nhắn thoại", "Record a voice message");
         case "privacy.antiPeeking": return I18n.t("Bật/tắt chống nhìn trộm", "Toggle anti-peeking");
         case "app.zoomIn": return I18n.t("Phóng to giao diện", "Zoom in interface");

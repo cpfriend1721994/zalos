@@ -188,6 +188,7 @@ Rectangle {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: I18n.t("Cuộc gọi HD", "HD Calls")
+                                    wrapMode: Text.WordWrap
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: Font.DemiBold
@@ -518,32 +519,36 @@ Rectangle {
             }
 
             GridLayout {
+                id: discoverGrid
                 objectName: "welcomeDiscover"
                 Layout.alignment: Qt.AlignHCenter
-                columns: mainCol.width >= 540 ? 3 : 1
+                Layout.preferredWidth: Math.min(mainCol.width, naturalWidth)
+                columns: naturalWidth <= mainCol.width ? 3 : 1
                 columnSpacing: 8
                 rowSpacing: 8
+                readonly property real naturalWidth: shortcutsButton.implicitWidth + syncButton.implicitWidth
+                                                     + appearanceButton.implicitWidth + 2 * columnSpacing
 
                 ZButton {
+                    id: shortcutsButton
                     objectName: "welcomeShortcuts"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 200
                     variant: "tonal"
                     iconName: "info"
                     text: I18n.t("Xem phím tắt", "Keyboard shortcuts")
                     onClicked: UiWindow.shortcutsRequested()
                 }
                 ZButton {
+                    id: syncButton
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 200
                     variant: "tonal"
                     iconName: "refresh"
                     text: I18n.t("Đồng bộ từ điện thoại", "Sync from your phone")
                     onClicked: ZaloClient.openSettings("sync")
                 }
                 ZButton {
+                    id: appearanceButton
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 200
                     variant: "tonal"
                     iconName: "palette"
                     text: I18n.t("Tùy chỉnh giao diện", "Customize appearance")

@@ -1492,7 +1492,7 @@ Item {
                                     Layout.preferredHeight: Theme.dp(32)
                                     radius: width / 2
                                     color: Theme.zaloBlue
-                                    ZIcon { anchors.centerIn: parent; name: voiceRow.playing ? "pause" : "play"; size: 18; color: "#FFFFFF" }
+                                    ZIcon { anchors.centerIn: parent; name: voiceRow.playing && !ZaloClient.voicePaused ? "pause" : "play"; size: 18; color: "#FFFFFF" }
                                     MouseArea {
                                         anchors.fill: parent
                                         hoverEnabled: true

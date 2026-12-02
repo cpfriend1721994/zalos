@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include <deque>
 
@@ -37,9 +38,18 @@ class ZaloSession : public QObject {
     Q_OBJECT
 
 public:
-    static constexpr int kApiType = 30;
-    static constexpr int kApiVersion = 695;
-    static QList<QPair<QString, QString>> serverInfoQuery(const QString& imei, bool signAll, int supportMaintenance, int bucketId);
+    static constexpr int kDefaultApiType = 30;
+    static constexpr int kDefaultApiVersion = 695;
+    struct ApiBuild {
+        int type{0};
+        int version{0};
+    };
+    static std::optional<ApiBuild> parseApiBuild(const QString& script, const QString& bundleName);
+    static QStringList chatBundleUrls(const QString& html);
+    int apiType() const { return m_apiType; }
+    int apiVersion() const { return m_apiVersion; }
+    static QList<QPair<QString, QString>> serverInfoQuery(const QString& imei, bool signAll, int supportMaintenance, int bucketId,
+                                                          int apiType = kDefaultApiType, int apiVersion = kDefaultApiVersion);
     void setNextUrgency(int urgency) { m_nextUrgency = urgency; }
     void setPhotoSendExtras(const QString& clientId, const QJsonObject& extras) { m_photoSendExtras.insert(clientId, extras); }
     static const QString kDefaultUserAgent;
@@ -50,6 +60,10 @@ public:
     explicit ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObject* parent = nullptr);
 
     void login(const QString& imei, const QString& userAgent, const QString& language);
+    void requestLoginInfo(quint64 gen);
+    void resolveApiBuild(const std::function<void()>& done);
+    void probeApiBundles(const QStringList& urls, int index, const QString& bundleName, const std::function<void()>& done);
+    void useStoredApiBuild();
     void reset();
 
     bool isReady() const { return !m_secretKey.isEmpty(); }
@@ -389,6 +403,8 @@ private:
     QString m_imei;
     QString m_userAgent;
     QString m_language{"vi"};
+    int m_apiType{kDefaultApiType};
+    int m_apiVersion{kDefaultApiVersion};
     QString m_secretKey;
     QString m_uid;
     QJsonObject m_loginInfo;

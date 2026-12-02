@@ -97,7 +97,7 @@ Item {
         border.color: outlined ? ThemeManager.borderColor : "transparent"
         border.width: outlined ? 1 : 0
 
-        RowLayout {
+        Flow {
             id: settingLayout
             anchors.left: parent.left
             anchors.right: parent.right
@@ -107,7 +107,7 @@ Item {
             spacing: Theme.dp(12)
 
             ColumnLayout {
-                Layout.fillWidth: true
+                width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
                 spacing: Theme.dp(2)
                 Text {
                     textFormat: Text.PlainText
@@ -203,12 +203,13 @@ Item {
         signal chosen()
 
         Layout.fillWidth: true
-        implicitHeight: Theme.dp(34)
+        implicitHeight: Math.max(Theme.dp(34), segmentLabel.implicitHeight + Theme.dp(10))
         radius: Theme.radiusRound
         color: selected ? Theme.zaloBlueLight
                         : (segmentMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
 
         Text {
+            id: segmentLabel
             anchors.centerIn: parent
             width: Math.max(0, parent.width - Theme.dp(8))
             horizontalAlignment: Text.AlignHCenter
@@ -217,7 +218,7 @@ Item {
             font.pixelSize: Theme.fontBody
             font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal
             color: segmentedOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
-            elide: Text.ElideRight
+            wrapMode: Text.WordWrap
         }
 
         MouseArea {
@@ -312,7 +313,7 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.textColor
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
             }
         }
     }
@@ -433,8 +434,8 @@ Item {
 
                 ComboBox {
                     id: soundCombo
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: Theme.dp(280)
+                    Layout.minimumWidth: implicitWidth
+                    Layout.maximumWidth: Theme.dp(320)
                     Layout.preferredHeight: Theme.dp(34)
                     model: soundPicker.options
                     textRole: "label"
@@ -2143,6 +2144,7 @@ Item {
                                             Text {
                                                 Layout.fillWidth: true
                                                 text: I18n.t("Phiên bản Qt & nền tảng", "Qt version & platform")
+                                                wrapMode: Text.WordWrap
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontBody
                                                 color: ThemeManager.secondaryTextColor

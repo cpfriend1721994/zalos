@@ -47,7 +47,7 @@ ColumnLayout {
         border.color: outlined ? ThemeManager.borderColor : "transparent"
         border.width: outlined ? 1 : 0
 
-        RowLayout {
+        Flow {
             id: settingLayout
             anchors.left: parent.left
             anchors.right: parent.right
@@ -58,7 +58,7 @@ ColumnLayout {
 
             Text {
                 textFormat: Text.PlainText
-                Layout.fillWidth: true
+                width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
                 text: settingRow.title
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
@@ -165,6 +165,7 @@ ColumnLayout {
                                  : (ZaloClient.mobileSyncState === 5
                                     ? I18n.t("Đồng bộ chưa thành công", "Sync didn't complete")
                                     : I18n.t("Đang đồng bộ...", "Syncing in progress...")))
+                        wrapMode: Text.WordWrap
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBodyLarge
                         font.weight: Font.DemiBold

@@ -69,6 +69,7 @@ private:
     QString m_networkStatus{"CONNECTED"};
     QString m_language{"vi"};
     QString m_qrVersion;
+    QString m_checkSessionUrl;
     QString m_qrCode;
     QString m_qrImageUrl;
     int m_qrGeneration{0};
