@@ -838,6 +838,15 @@ void MediaArchive::removeForMessage(const QString& msgId, const QString& cliMsgI
     }
 }
 
+bool MediaArchive::reassignMessage(const QString& fromMsgId, const QString& toMsgId) {
+    if (!m_db.isOpen() || fromMsgId.isEmpty() || toMsgId.isEmpty()) return false;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("UPDATE media_items SET msg_id = :to WHERE msg_id = :from;"));
+    q.bindValue(QStringLiteral(":to"), toMsgId);
+    q.bindValue(QStringLiteral(":from"), fromMsgId);
+    return q.exec();
+}
+
 void MediaArchive::removeForConversation(const QString& convId) {
     if (!m_db.isOpen() || convId.isEmpty()) return;
     removeFilesForWhere(QStringLiteral("conv_id = ?"), {convId});

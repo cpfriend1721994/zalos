@@ -955,6 +955,7 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                 }
                 int msgsAdded = 0;
                 int mediaAdded = 0;
+                QVector<ZaloOfflineStore::AttachmentCandidate> attachments;
                 const QString snapDb = tempDir->filePath(QStringLiteral("offline.db"));
                 if (QFileInfo::exists(snapDb) && self->m_offlineStore) {
                     const auto mr = pc ? self->m_offlineStore->mergePcSnapshot(snapDb)
@@ -968,12 +969,15 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                         return;
                     }
                     msgsAdded = mr.messagesAdded;
+                    attachments = mr.attachments;
                 }
                 const QString snapIdx = tempDir->filePath(QStringLiteral("media_index.db"));
                 if (QFileInfo::exists(snapIdx) && self->m_mediaArchive) {
                     mediaAdded = self->m_mediaArchive->mergeImportedMedia(tempDir->path(), snapIdx);
                 }
+                const auto restored = restoreAttachments(self->m_offlineStore, self->m_mediaArchive, attachments);
                 if (self->m_importRefreshHook) self->m_importRefreshHook();
+                if (self->m_attachmentsRestoredHook && !restored.isEmpty()) self->m_attachmentsRestoredHook(restored);
                 self->refreshEstimateAsync();
                 self->setProgressValue(1.0);
                 const QString msg = trText("Đã nhập %1 tin nhắn và %2 tệp media.",
@@ -984,6 +988,26 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
             }, Qt::QueuedConnection);
         }
     });
+}
+
+QVector<ZaloOfflineStore::AttachmentCandidate> DataTransfer::restoreAttachments(
+    ZaloOfflineStore* store, MediaArchive* archive, const QVector<ZaloOfflineStore::AttachmentCandidate>& candidates) {
+    QVector<ZaloOfflineStore::AttachmentCandidate> restored;
+    if (!store || !archive) return restored;
+    auto archived = [archive](const QString& url) { return !url.isEmpty() && !archive->localPathForUrl(url).isEmpty(); };
+    for (const auto& candidate : candidates) {
+        const bool image = candidate.messageType == QLatin1String("image");
+        auto effective = candidate;
+        effective.href = archived(candidate.href) ? candidate.href
+            : image && archived(candidate.mediaUrl) ? candidate.mediaUrl : QString();
+        effective.mediaUrl = archived(candidate.mediaUrl) ? candidate.mediaUrl : image ? effective.href : QString();
+        if (effective.href.isEmpty() && effective.mediaUrl.isEmpty()) continue;
+        archive->reassignMessage(candidate.importedId, candidate.messageId);
+        const QString stored = candidate.storedHref.isEmpty() ? candidate.storedMediaUrl : candidate.storedHref;
+        if (archived(stored)) continue;
+        if (store->restoreAttachment(effective)) restored.append(effective);
+    }
+    return restored;
 }
 
 void DataTransfer::startPcExport(const QString& path, bool messages, bool photos, bool videos, bool files, bool voice,

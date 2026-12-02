@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include "pc_backup.h"
+#include "offline_store.h"
 
 namespace Zalos::Core::Offline {
 
@@ -40,6 +41,8 @@ public:
 
     void setAppVersion(const QString& version) { m_appVersion = version; }
     void setImportRefreshHook(std::function<void()> hook) { m_importRefreshHook = std::move(hook); }
+    using AttachmentsRestoredHook = std::function<void(const QVector<ZaloOfflineStore::AttachmentCandidate>&)>;
+    void setAttachmentsRestoredHook(AttachmentsRestoredHook hook) { m_attachmentsRestoredHook = std::move(hook); }
     using PcKeyResult = std::function<void(PcBackup::KeyPtr)>;
     using PcKeyProvider = std::function<void(const QString&, PcKeyResult)>;
     void setPcKeyProvider(PcKeyProvider provider) { m_pcKeyProvider = std::move(provider); }
@@ -55,6 +58,8 @@ public:
     Q_INVOKABLE void cancel();
 
     static QString normalizeLocalPath(const QString& pathOrUrl);
+    static QVector<ZaloOfflineStore::AttachmentCandidate> restoreAttachments(
+        ZaloOfflineStore* store, MediaArchive* archive, const QVector<ZaloOfflineStore::AttachmentCandidate>& candidates);
 
 signals:
     void stateChanged();
@@ -76,6 +81,7 @@ private:
     MediaArchive* m_mediaArchive{nullptr};
     QString m_appVersion{QStringLiteral("1.3.5")};
     std::function<void()> m_importRefreshHook;
+    AttachmentsRestoredHook m_attachmentsRestoredHook;
     PcKeyProvider m_pcKeyProvider;
 
     bool m_busy{false};

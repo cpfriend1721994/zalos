@@ -254,6 +254,10 @@ ZaloClient::ZaloClient(QObject* parent)
         if (activeSession) activeSession->fetchPcBackupKey(owner, std::move(done));
         else done({});
     });
+    m_dataTransfer->setAttachmentsRestoredHook([this](const QVector<Offline::ZaloOfflineStore::AttachmentCandidate>& restored) {
+        for (const auto& item : restored)
+            m_messageModel->setAttachment(item.convId, item.messageId, item.mediaUrl, item.href, item.fileSize);
+    });
     m_dataTransfer->setImportRefreshHook([this]() {
         if (!m_offlineStore || !m_offlineStore->isDatabaseOpen()) return;
         for (const auto& p : m_offlineStore->loadProfiles()) {

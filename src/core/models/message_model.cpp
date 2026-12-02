@@ -657,6 +657,18 @@ void MessageModel::setMedia(const QString& convId, const QString& msgId, const Q
                [&](MessageItem& m) { m.mediaUrl = mediaUrl; }, this, {MediaUrlRole});
 }
 
+void MessageModel::setAttachment(const QString& convId, const QString& msgId, const QString& mediaUrl, const QString& href,
+                                 qint64 fileSize) {
+    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
+        if (!mediaUrl.isEmpty()) m.mediaUrl = mediaUrl;
+        if (!href.isEmpty()) {
+            m.href = href;
+            if (m.extra.contains(QStringLiteral("animatedUrl"))) m.extra.insert(QStringLiteral("animatedUrl"), href);
+        }
+        if (fileSize > 0) m.fileSize = fileSize;
+    }, this, {MediaUrlRole, HrefRole, FileSizeRole, ExtraRole, MediaRunRole});
+}
+
 void MessageModel::setSticker(const QString& convId, const QString& msgId, const QVariantMap& info) {
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.mediaUrl = info.value("url").toString();

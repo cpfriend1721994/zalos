@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
@@ -1234,15 +1235,16 @@ void ZaloOfflineStore::setMetaValue(const QString& key, const QString& value) {
     }
 }
 
-QSet<QString> ZaloOfflineStore::reparseStored(const StoredReparseFn& fn) {
+QSet<QString> ZaloOfflineStore::reparseStored(const StoredReparseFn& fn, const ArchivedFn& archived) {
     QSet<QString> touched;
     qint64 afterRowId = 0;
-    while (reparseStoredChunk(fn, afterRowId, kReparseChunkRows, touched)) {
+    while (reparseStoredChunk(fn, afterRowId, kReparseChunkRows, touched, archived)) {
     }
     return touched;
 }
 
-bool ZaloOfflineStore::reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched) {
+bool ZaloOfflineStore::reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched,
+                                          const ArchivedFn& archived) {
     if (!m_db.isOpen() || limit <= 0) return false;
     struct Update { QString id; QString convId; Models::MessageItem item; };
     QVector<Update> updates;
@@ -1263,6 +1265,10 @@ bool ZaloOfflineStore::reparseStoredChunk(const StoredReparseFn& fn, qint64& aft
             if (raw.isEmpty()) continue;
             Models::MessageItem item;
             if (!fn(raw, r.value(3).toInt() == 1, &item)) continue;
+            Models::MessageItem stored;
+            stored.mediaUrl = r.value(7).toString();
+            stored.href = r.value(8).toString();
+            keepArchivedAttachment(stored, &item, archived);
             if (item.text == r.value(5).toString() && item.messageType == r.value(6).toString() &&
                 item.mediaUrl == r.value(7).toString() && item.href == r.value(8).toString()) {
                 continue;
@@ -1463,6 +1469,86 @@ ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummary() const {
     return out;
 }
 
+void ZaloOfflineStore::keepArchivedAttachment(const Models::MessageItem& stored, Models::MessageItem* rebuilt,
+                                              const ArchivedFn& archived) {
+    if (!archived || !rebuilt) return;
+    auto keep = [&](const QString& storedUrl, QString* rebuiltUrl) {
+        if (storedUrl.isEmpty() || storedUrl == *rebuiltUrl) return false;
+        if (!archived(storedUrl) || (!rebuiltUrl->isEmpty() && archived(*rebuiltUrl))) return false;
+        *rebuiltUrl = storedUrl;
+        return true;
+    };
+    keep(stored.href, &rebuilt->href);
+    if (stored.fileSize > 0 && !stored.href.isEmpty() && rebuilt->href == stored.href && archived(stored.href))
+        rebuilt->fileSize = stored.fileSize;
+    keep(stored.mediaUrl, &rebuilt->mediaUrl);
+}
+
+bool ZaloOfflineStore::restoreAttachment(const AttachmentCandidate& candidate) {
+    const QString mediaUrl = Network::UrlPolicy::sanitizeRemoteReference(candidate.mediaUrl);
+    const QString href = Network::UrlPolicy::sanitizeRemoteReference(candidate.href);
+    if (candidate.messageId.isEmpty() || (mediaUrl.isEmpty() && href.isEmpty())) return false;
+    while (m_batchDepth > 0) {
+        if (!endBatch()) return false;
+    }
+    QSqlQuery current(m_db);
+    current.prepare(QStringLiteral("SELECT raw, media_url, href FROM messages WHERE id = :id AND is_recalled = 0 "
+                                   "AND message_type IN ('image', 'video', 'file', 'voice');"));
+    current.bindValue(QStringLiteral(":id"), candidate.messageId);
+    if (!current.exec() || !current.next()) return false;
+    QHash<QString, QString> replaced;
+    const QString oldMedia = current.value(1).toString();
+    const QString oldHref = current.value(2).toString();
+    if (!mediaUrl.isEmpty() && !oldMedia.isEmpty()) replaced.insert(oldMedia, mediaUrl);
+    if (!href.isEmpty() && !oldHref.isEmpty()) replaced.insert(oldHref, href);
+    QJsonObject raw = decodeRaw(current.value(0));
+    current.finish();
+    std::function<QJsonValue(const QJsonValue&)> rewrite = [&](const QJsonValue& value) -> QJsonValue {
+        if (value.isString()) {
+            const QString text = value.toString();
+            if (replaced.contains(text)) return replaced.value(text);
+            if (text.startsWith(QLatin1Char('{'))) {
+                const QJsonDocument nested = QJsonDocument::fromJson(text.toUtf8());
+                if (nested.isObject()) {
+                    const QJsonObject rewritten = rewrite(nested.object()).toObject();
+                    if (rewritten != nested.object())
+                        return QString::fromUtf8(QJsonDocument(rewritten).toJson(QJsonDocument::Compact));
+                }
+            }
+            return text;
+        }
+        if (value.isObject()) {
+            QJsonObject object = value.toObject();
+            for (auto it = object.begin(); it != object.end(); ++it) it.value() = rewrite(it.value());
+            return object;
+        }
+        if (value.isArray()) {
+            QJsonArray array = value.toArray();
+            for (auto it = array.begin(); it != array.end(); ++it) *it = rewrite(*it);
+            return array;
+        }
+        return value;
+    };
+    if (raw.value(QStringLiteral("content")).isObject()) {
+        QJsonObject content = rewrite(raw.value(QStringLiteral("content"))).toObject();
+        if (!href.isEmpty() && content.contains(QStringLiteral("href"))) content.insert(QStringLiteral("href"), href);
+        if (!mediaUrl.isEmpty() && content.contains(QStringLiteral("thumb"))) content.insert(QStringLiteral("thumb"), mediaUrl);
+        raw.insert(QStringLiteral("content"), content);
+    }
+    QSqlQuery update(m_db);
+    update.prepare(QStringLiteral(
+        "UPDATE messages SET media_url = CASE WHEN :media <> '' THEN :media ELSE media_url END, "
+        "href = CASE WHEN :href <> '' THEN :href ELSE href END, "
+        "file_size = CASE WHEN :size > 0 THEN :size ELSE file_size END, raw = :raw "
+        "WHERE id = :id AND is_recalled = 0 AND message_type IN ('image', 'video', 'file', 'voice');"));
+    update.bindValue(QStringLiteral(":media"), mediaUrl);
+    update.bindValue(QStringLiteral(":href"), href);
+    update.bindValue(QStringLiteral(":size"), candidate.fileSize);
+    update.bindValue(QStringLiteral(":raw"), raw.isEmpty() ? QVariant() : QVariant(encodeRaw(raw)));
+    update.bindValue(QStringLiteral(":id"), candidate.messageId);
+    return update.exec() && update.numRowsAffected() == 1;
+}
+
 ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& snapshotPath) {
     MergeResult result;
     const auto name = QStringLiteral("pc_import_") + QUuid::createUuid().toString(QUuid::Id128);
@@ -1504,8 +1590,90 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
             result.error = rows.lastError().isValid() ? rows.lastError().text() : insert.lastError().text();
             return false;
         }
+        QHash<QString, QString> keptIds;
+        if (table == "messages") {
+            QSqlQuery staged(source);
+            staged.setForwardOnly(true);
+            QSqlQuery lookup(m_db);
+            if (!staged.exec(QStringLiteral("SELECT id, conv_id, cli_msg_id, sender_id FROM messages "
+                                            "WHERE cli_msg_id NOT IN ('', '0')"))
+                || !lookup.prepare(QStringLiteral("SELECT id FROM messages WHERE conv_id = ? AND cli_msg_id = ? "
+                                                  "AND cli_msg_id <> '' AND sender_id = ? LIMIT 1"))) {
+                result.error = staged.lastError().isValid() ? staged.lastError().text() : lookup.lastError().text();
+                return false;
+            }
+            while (staged.next()) {
+                lookup.bindValue(0, staged.value(1));
+                lookup.bindValue(1, staged.value(2));
+                lookup.bindValue(2, staged.value(3));
+                if (!lookup.exec()) {
+                    result.error = lookup.lastError().text();
+                    return false;
+                }
+                if (lookup.next() && lookup.value(0).toString() != staged.value(0).toString())
+                    keptIds.insert(staged.value(0).toString(), lookup.value(0).toString());
+                lookup.finish();
+            }
+        }
+        QSqlQuery known(m_db);
+        if (table == "messages"
+            && !known.prepare(QStringLiteral("SELECT id, message_type, is_recalled, media_url, href FROM messages "
+                                             "WHERE conv_id = ? AND cli_msg_id = ? AND cli_msg_id <> '' AND sender_id = ? LIMIT 1"))) {
+            result.error = known.lastError().text();
+            return false;
+        }
         while (rows.next()) {
+            if (table == "messages") {
+                const QString cli = rows.value(15).toString();
+                if (!cli.isEmpty() && cli != QLatin1String("0")) {
+                    known.bindValue(0, rows.value(1));
+                    known.bindValue(1, cli);
+                    known.bindValue(2, rows.value(11));
+                    if (!known.exec()) {
+                        result.error = known.lastError().text();
+                        return false;
+                    }
+                    if (known.next()) {
+                        static const QSet<QString> attachmentTypes{QStringLiteral("image"), QStringLiteral("video"),
+                                                                   QStringLiteral("file"), QStringLiteral("voice")};
+                        const QString type = rows.value(8).toString();
+                        if (known.value(0).toString() != rows.value(0).toString() && known.value(1).toString() == type
+                            && attachmentTypes.contains(type) && !known.value(2).toBool() && !rows.value(14).toBool()) {
+                            result.attachments.append({rows.value(1).toString(), type, known.value(0).toString(),
+                                                       rows.value(0).toString(),
+                                                       known.value(3).toString(), known.value(4).toString(),
+                                                       rows.value(9).toString(), rows.value(21).toString(),
+                                                       rows.value(22).toLongLong()});
+                        }
+                        known.finish();
+                        continue;
+                    }
+                    known.finish();
+                }
+            }
             for (qsizetype column = 0; column < names.size(); ++column) insert.bindValue(int(column), rows.value(int(column)));
+            if (table == "messages") {
+                QJsonObject raw = decodeRaw(rows.value(20));
+                QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
+                auto idText = [](const QJsonValue& value) {
+                    return value.isString() ? value.toString() : value.isDouble() ? QString::number(value.toInteger()) : QString();
+                };
+                QString skipped = rows.value(16).toString();
+                for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
+                    if (!skipped.isEmpty() && skipped != QLatin1String("0")) break;
+                    skipped = idText(quote.value(field));
+                }
+                if (const auto kept = keptIds.constFind(skipped); kept != keptIds.cend()) {
+                    insert.bindValue(16, *kept);
+                    for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
+                        if (idText(quote.value(field)) == skipped) quote.insert(field, *kept);
+                    }
+                    if (!quote.isEmpty()) {
+                        raw.insert(QStringLiteral("quote"), quote);
+                        insert.bindValue(20, encodeRaw(raw));
+                    }
+                }
+            }
             if (!insert.exec()) {
                 result.error = insert.lastError().text();
                 return false;
