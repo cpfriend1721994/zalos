@@ -19,4 +19,13 @@ TextField {
         border.color: control.activeFocus ? Theme.zaloBlue : ThemeManager.controlBorderColor
         border.width: 1
     }
+
+    ZEditMenu {
+        id: editMenu
+        target: control
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: (point) => editMenu.openAt(point.position)
+    }
 }

@@ -11,6 +11,38 @@ Item {
 
     signal closeRequested()
 
+    readonly property bool twoColumns: root.width >= Theme.dp(760)
+
+    readonly property var shortcutGroups: [
+        {
+            title: I18n.t("Trò chuyện", "Conversations"),
+            commands: ["chat.next", "chat.previous", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5", "chat.search", "chat.find"],
+            extras: []
+        },
+        {
+            title: I18n.t("Chỉnh sửa", "Editing"),
+            commands: ["edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll"],
+            extras: []
+        },
+        {
+            title: I18n.t("Soạn tin", "Composer"),
+            commands: ["composer.replyPrevious", "composer.replyNext", "composer.voice"],
+            extras: []
+        },
+        {
+            title: I18n.t("Giao diện & ứng dụng", "Interface & app"),
+            commands: ["privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.hide", "app.quit", "app.shortcuts"],
+            extras: [
+                { label: I18n.t("Phóng to / thu nhỏ giao diện", "Zoom interface in / out"), combos: [I18n.t("Ctrl+Cuộn chuột", "Ctrl+Scroll")] },
+                { label: I18n.t("Đóng cửa sổ đang mở", "Close the open dialog"), combos: ["Esc"] }
+            ]
+        }
+    ]
+
+    readonly property var allGroups: root.groupsWithUncategorized()
+    readonly property var leftGroups: root.twoColumns ? root.allGroups.slice(0, 2) : root.allGroups
+    readonly property var rightGroups: root.twoColumns ? root.allGroups.slice(2) : []
+
     function labelFor(command: string): string {
         switch (command) {
         case "chat.next": return I18n.t("Hội thoại tiếp theo", "Next conversation");
@@ -34,8 +66,42 @@ Item {
         case "app.hide": return I18n.t("Ẩn cửa sổ", "Hide window");
         case "app.quit": return I18n.t("Thoát Zalos", "Quit Zalos");
         case "app.shortcuts": return I18n.t("Xem phím tắt", "Show keyboard shortcuts");
+        case "edit.undo": return I18n.t("Hoàn tác", "Undo");
+        case "edit.redo": return I18n.t("Làm lại", "Redo");
+        case "edit.cut": return I18n.t("Cắt", "Cut");
+        case "edit.copy": return I18n.t("Sao chép", "Copy");
+        case "edit.paste": return I18n.t("Dán", "Paste");
+        case "edit.selectAll": return I18n.t("Chọn tất cả", "Select all");
         }
         return command;
+    }
+
+    function isGrouped(command: string): bool {
+        for (let g = 0; g < root.shortcutGroups.length; ++g) {
+            if (root.shortcutGroups[g].commands.indexOf(command) >= 0)
+                return true;
+        }
+        return false;
+    }
+
+    function groupsWithUncategorized(): var {
+        const others = [];
+        const all = ZaloClient.shortcuts.commands();
+        for (let i = 0; i < all.length; ++i) {
+            if (!root.isGrouped(all[i]))
+                others.push(all[i]);
+        }
+        if (others.length === 0)
+            return root.shortcutGroups;
+        return root.shortcutGroups.concat([{ title: I18n.t("Khác", "Other"), commands: others, extras: [] }]);
+    }
+
+    function groupHasKeys(commands: var): bool {
+        for (let i = 0; i < commands.length; ++i) {
+            if (ZaloClient.shortcuts.keys(commands[i]).length > 0)
+                return true;
+        }
+        return false;
     }
 
     ZModalScrim {
@@ -107,10 +173,56 @@ Item {
         }
     }
 
+    component ShortcutGroup: Rectangle {
+        id: group
+        required property var modelData
+        visible: root.groupHasKeys(group.modelData.commands) || group.modelData.extras.length > 0
+        implicitHeight: content.implicitHeight + Theme.dp(24)
+        radius: Theme.radiusMedium
+        color: ThemeManager.cardBackgroundColor
+
+        Column {
+            id: content
+            anchors.fill: parent
+            anchors.margins: Theme.dp(12)
+            spacing: 6
+
+            Text {
+                text: group.modelData.title
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                font.weight: Font.DemiBold
+                color: ThemeManager.secondaryTextColor
+            }
+
+            Repeater {
+                model: group.modelData.commands
+                delegate: ShortcutRow {
+                    id: entry
+                    required property string modelData
+                    width: content.width
+                    visible: entry.combos.length > 0
+                    label: root.labelFor(entry.modelData)
+                    combos: ZaloClient.shortcuts.keys(entry.modelData)
+                }
+            }
+
+            Repeater {
+                model: group.modelData.extras
+                delegate: ShortcutRow {
+                    required property var modelData
+                    width: content.width
+                    label: modelData.label
+                    combos: modelData.combos
+                }
+            }
+        }
+    }
+
     Rectangle {
         objectName: "shortcutsDialogCard"
         anchors.centerIn: parent
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(520))
+        width: Math.min(root.width - Theme.dp(32), root.twoColumns ? Theme.dp(760) : Theme.dp(520))
         height: Math.min(root.height - Theme.dp(40), Theme.dp(660))
         radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
@@ -159,37 +271,42 @@ Item {
                 Layout.fillHeight: true
                 clip: true
                 contentWidth: width
-                contentHeight: shortcutColumn.implicitHeight
+                contentHeight: columns.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { width: 6 }
 
-                Column {
-                    id: shortcutColumn
+                Row {
+                    id: columns
                     width: parent.width
-                    spacing: 6
+                    spacing: Theme.dp(24)
 
-                    Repeater {
-                        model: ZaloClient.shortcuts.commands()
-                        delegate: ShortcutRow {
-                            id: shortcutEntry
-                            required property string modelData
-                            width: shortcutColumn.width
-                            visible: shortcutEntry.combos.length > 0
-                            label: root.labelFor(shortcutEntry.modelData)
-                            combos: ZaloClient.shortcuts.keys(shortcutEntry.modelData)
+                    readonly property real columnWidth: root.twoColumns ? Math.floor((columns.width - columns.spacing) / 2) : columns.width
+
+                    Column {
+                        id: leftColumn
+                        width: columns.columnWidth
+                        spacing: Theme.dp(16)
+
+                        Repeater {
+                            model: root.leftGroups
+                            delegate: ShortcutGroup {
+                                width: leftColumn.width
+                            }
                         }
                     }
 
-                    ShortcutRow {
-                        width: shortcutColumn.width
-                        label: I18n.t("Phóng to / thu nhỏ giao diện", "Zoom interface in / out")
-                        combos: [I18n.t("Ctrl+Cuộn chuột", "Ctrl+Scroll")]
-                    }
+                    Column {
+                        id: rightColumn
+                        visible: root.rightGroups.length > 0
+                        width: columns.columnWidth
+                        spacing: Theme.dp(16)
 
-                    ShortcutRow {
-                        width: shortcutColumn.width
-                        label: I18n.t("Đóng cửa sổ đang mở", "Close the open dialog")
-                        combos: ["Esc"]
+                        Repeater {
+                            model: root.rightGroups
+                            delegate: ShortcutGroup {
+                                width: rightColumn.width
+                            }
+                        }
                     }
                 }
             }

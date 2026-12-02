@@ -924,6 +924,14 @@ Rectangle {
 
                     TextInput {
                         id: inChatSearchInput
+                        ZEditMenu {
+                            id: inChatSearchInputEditMenu
+                            target: inChatSearchInput
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => inChatSearchInputEditMenu.openAt(point.position)
+                        }
                         objectName: "inChatSearchInput"
                         Layout.fillWidth: true
                         color: ThemeManager.textColor
@@ -2561,6 +2569,14 @@ Rectangle {
 
                         TextArea.flickable: TextArea {
                             id: msgInput
+                            ZEditMenu {
+                                id: msgInputEditMenu
+                                target: msgInput
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: (point) => msgInputEditMenu.openAt(point.position)
+                            }
                             objectName: "msgInput"
                             wrapMode: TextEdit.Wrap
                             color: ThemeManager.textColor

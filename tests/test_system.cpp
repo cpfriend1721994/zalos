@@ -6904,6 +6904,7 @@ private slots:
             QJsonObject{{"command", "chat.next"}, {"keys", QJsonArray{"Alt+J"}}},
             QJsonObject{{"command", "app.quit"}, {"keys", QJsonArray{}}},
             QJsonObject{{"command", "made.up"}, {"keys", QJsonArray{"Ctrl+Y"}}},
+            QJsonObject{{"command", "edit.copy"}, {"keys", QJsonArray{"Ctrl+Y"}}},
             QJsonObject{{"command", "chat.previous"}, {"keys", QJsonArray{"not a key ###"}}}};
         custom.write(QJsonDocument(overrides).toJson());
         custom.close();
@@ -6912,6 +6913,7 @@ private slots:
         QCOMPARE(map.keys("chat.next"), QStringList({"Alt+J"}));
         QVERIFY(map.keys("app.quit").isEmpty());
         QVERIFY(map.keys("made.up").isEmpty());
+        QCOMPARE(map.keys("edit.copy"), QStringList({"Ctrl+C"}));
         QCOMPARE(map.keys("composer.voice"), QStringList({"Ctrl+Shift+V"}));
         QCOMPARE(map.keys("composer.replyPrevious"), QStringList({"Ctrl+Up"}));
         QCOMPARE(map.keys("composer.replyNext"), QStringList({"Ctrl+Down"}));
@@ -12305,6 +12307,8 @@ private slots:
         QCOMPARE(defaults.value(QStringLiteral("app.zoomIn")), (QStringList{QStringLiteral("Ctrl++"), QStringLiteral("Ctrl+=")}));
         QCOMPARE(defaults.value(QStringLiteral("app.zoomOut")), QStringList{QStringLiteral("Ctrl+-")});
         QCOMPARE(defaults.value(QStringLiteral("app.zoomReset")), QStringList{QStringLiteral("Ctrl+0")});
+        QCOMPARE(defaults.value(QStringLiteral("edit.redo")), QStringList{QStringLiteral("Ctrl+Shift+Z")});
+        QCOMPARE(defaults.value(QStringLiteral("edit.selectAll")), QStringList{QStringLiteral("Ctrl+A")});
 
         {
             struct Target : QObject {

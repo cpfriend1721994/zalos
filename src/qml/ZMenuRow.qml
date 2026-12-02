@@ -7,6 +7,7 @@ Rectangle {
     property string icon: ""
     property string label: ""
     property bool danger: false
+    property string shortcut: ""
     signal triggered()
 
     Layout.fillWidth: true
@@ -39,6 +40,13 @@ Rectangle {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBody
             color: row.danger ? Theme.badgeRed : ThemeManager.textColor
+        }
+        Text {
+            visible: row.shortcut.length > 0
+            text: row.shortcut
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            color: ThemeManager.secondaryTextColor
         }
     }
 

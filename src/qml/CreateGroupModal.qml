@@ -192,6 +192,14 @@ Item {
 
                     TextInput {
                         id: groupNameInput
+                        ZEditMenu {
+                            id: groupNameInputEditMenu
+                            target: groupNameInput
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => groupNameInputEditMenu.openAt(point.position)
+                        }
                         anchors.fill: parent
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
@@ -248,6 +256,14 @@ Item {
 
                     TextInput {
                         id: memberSearchInput
+                        ZEditMenu {
+                            id: memberSearchInputEditMenu
+                            target: memberSearchInput
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => memberSearchInputEditMenu.openAt(point.position)
+                        }
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         verticalAlignment: TextInput.AlignVCenter

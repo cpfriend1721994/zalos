@@ -16,6 +16,7 @@ namespace {
 const QStringList kOrder = {
     "chat.next", "chat.previous", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5",
     "chat.search", "chat.find", "composer.replyPrevious", "composer.replyNext", "composer.voice", "privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.hide", "app.quit", "app.shortcuts",
+    "edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll",
 };
 
 }
@@ -43,6 +44,12 @@ QHash<QString, QStringList> ShortcutMap::defaults() {
         {"app.hide", {"Ctrl+W"}},
         {"app.quit", {"Ctrl+Q"}},
         {"app.shortcuts", {"Ctrl+/"}},
+        {"edit.undo", {"Ctrl+Z"}},
+        {"edit.redo", {"Ctrl+Shift+Z"}},
+        {"edit.cut", {"Ctrl+X"}},
+        {"edit.copy", {"Ctrl+C"}},
+        {"edit.paste", {"Ctrl+V"}},
+        {"edit.selectAll", {"Ctrl+A"}},
     };
 }
 
@@ -71,7 +78,7 @@ void ShortcutMap::load(const QString& configDir) {
     for (const QJsonValue& v : entries) {
         const QJsonObject o = v.toObject();
         const QString command = o.value("command").toString();
-        if (!m_keys.contains(command)) continue;
+        if (!m_keys.contains(command) || command.startsWith(QLatin1String("edit."))) continue;
         QStringList keys;
         for (const QJsonValue& k : o.value("keys").toArray()) {
             const QString text = k.toString().trimmed();

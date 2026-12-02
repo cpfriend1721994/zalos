@@ -189,6 +189,14 @@ Item {
 
                     TextInput {
                         id: filterInput
+                        ZEditMenu {
+                            id: filterInputEditMenu
+                            target: filterInput
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => filterInputEditMenu.openAt(point.position)
+                        }
                         Layout.fillWidth: true
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBody

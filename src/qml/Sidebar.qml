@@ -290,6 +290,14 @@ Rectangle {
 
                         TextInput {
                             id: searchInput
+                            ZEditMenu {
+                                id: searchInputEditMenu
+                                target: searchInput
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: (point) => searchInputEditMenu.openAt(point.position)
+                            }
                             objectName: "sidebarSearchInput"
                             Layout.fillWidth: true
                             color: ThemeManager.textColor
