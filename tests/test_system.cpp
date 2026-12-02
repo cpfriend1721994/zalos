@@ -11757,6 +11757,25 @@ private slots:
         QCOMPARE(unread.first()->height(), 20.0);
     }
 
+    void testLayoutsStayInsideWithWideFont() {
+        const QString key = QStringLiteral("appearance/cachedDesktopFont");
+        QSettings settings;
+        const QVariant previous = settings.value(key);
+        settings.setValue(key, QStringLiteral("DejaVu Sans"));
+        QScopeGuard restore([&settings, key, previous]() {
+            if (previous.isValid()) settings.setValue(key, previous);
+            else settings.remove(key);
+        });
+
+        ThemeManager probe;
+        QCOMPARE(probe.systemFontFamily(), QStringLiteral("DejaVu Sans"));
+
+        testTextFitsAcrossScalesAndSizes();
+        testChatHeaderStaysInsideBarAcrossRepeatedZoom();
+        testSidebarTabsAndFiltersFitAtLowZoom();
+        testTypeFilterMenuRowsFitWithoutElision();
+    }
+
     void testChatHeaderStaysInsideBarAcrossRepeatedZoom() {
         ZaloClient client;
         ThemeManager themeMgr;
