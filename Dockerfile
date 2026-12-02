@@ -19,6 +19,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     make \
     cmake \
     ninja-build \
+    mold \
     git \
     curl \
     tar \
@@ -68,8 +69,7 @@ RUN pip3 install --no-cache-dir aqtinstall==3.3.0 \
          aqt install-qt linux desktop 6.8.3 linux_gcc_64 -O /opt/qt \
            -m qtimageformats qtmultimedia qtshadertools qtwebsockets; \
        fi \
-    && ln -sfn /opt/qt/6.8.3/gcc_* /opt/qt6 \
-    && pip3 uninstall -y aqtinstall || true
+    && ln -sfn /opt/qt/6.8.3/gcc_* /opt/qt6
 
 RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.tar.xz \
     && echo "de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
@@ -95,8 +95,7 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.ta
     && if printf '%s\n' "${LDD_CHK}" | grep -qE "not found|undefined symbol"; then printf '%s\n' "${LDD_CHK}" >&2; exit 1; fi \
     && rm -rf /tmp/ffmpeg.tar.xz /tmp/ff-src /tmp/ff-out
 
-RUN pip3 install --no-cache-dir aqtinstall==3.3.0 \
-    && aqt install-src linux 6.8.3 --archives qtbase -O /tmp/qt-src \
+RUN aqt install-src linux 6.8.3 --archives qtbase -O /tmp/qt-src \
     && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip -o /tmp/sqlite-amalgamation.zip \
     && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.8.3/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
     && sed -i '/SQLITE_OMIT_COMPLETE/d' /tmp/qt-src/6.8.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
@@ -115,6 +114,21 @@ RUN pip3 install --no-cache-dir aqtinstall==3.3.0 \
     && install -m 0755 "${SQLITE_PLUGIN}" /opt/qt6/plugins/sqldrivers/libqsqlite.so \
     && pip3 uninstall -y aqtinstall \
     && rm -rf /tmp/qt-src /tmp/qsql-build /tmp/sqlite-amalgamation.zip
+
+COPY engines/zcall-cpp/third_party/opus /tmp/opus-src
+RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DOPUS_BUILD_SHARED_LIBRARY=OFF \
+        -DOPUS_BUILD_PROGRAMS=OFF \
+        -DOPUS_BUILD_TESTING=OFF \
+        -DOPUS_INSTALL_PKG_CONFIG_MODULE=OFF \
+        -DOPUS_INSTALL_CMAKE_CONFIG_MODULE=OFF \
+        -DOPUS_DRED=OFF \
+        -DOPUS_OSCE=OFF \
+    && cmake --build /tmp/opus-build --parallel "$(nproc)" \
+    && install -D -m 0644 /tmp/opus-build/libopus.a /opt/opus/libopus.a \
+    && rm -rf /tmp/opus-src /tmp/opus-build
 
 RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     --mount=type=cache,target=/var/cache/dnf,sharing=locked \
@@ -140,6 +154,7 @@ ENV Qt6_DIR=/opt/qt6/lib/cmake/Qt6
 ENV CMAKE_PREFIX_PATH=/opt/qt6
 ENV PATH="/opt/qt6/bin:${PATH}"
 ENV LD_LIBRARY_PATH="/opt/qt6/lib"
+ENV ZALOS_OPUS_PREBUILT_LIB="/opt/opus/libopus.a"
 
 WORKDIR /workspace
 

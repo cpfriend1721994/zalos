@@ -1,4 +1,4 @@
-name: Base images (multiarch → GHCR)
+name: Base images (amd64 -> GHCR)
 
 on:
   workflow_dispatch: {}
@@ -6,7 +6,12 @@ on:
     branches: [ main ]
     paths:
       - 'Dockerfile.ubuntu'
+      - 'Dockerfile.ubuntu-cross'
       - 'Dockerfile.nix'
+      - 'default.nix'
+      - 'packaging/common/toolchain-aarch64.cmake'
+      - 'engines/zcall-cpp/third_party/opus/**'
+      - 'flake.lock'
 
 concurrency:
   group: base-images
@@ -27,6 +32,9 @@ jobs:
           - name: zalos-ubuntu
             file: Dockerfile.ubuntu
             tag: 24.04
+          - name: zalos-ubuntu-cross
+            file: Dockerfile.ubuntu-cross
+            tag: 24.04
           - name: zalos-nix
             file: Dockerfile.nix
             tag: latest
@@ -39,7 +47,6 @@ jobs:
       - name: Lowercase owner (GHCR requires lowercase)
         id: base
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}:${{ matrix.tag }}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -50,7 +57,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.file }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.base.outputs.image }}
           cache-from: type=gha,scope=${{ matrix.name }}

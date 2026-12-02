@@ -10,6 +10,14 @@ if [ "${5:-}" = "--build-icu-shim" ]; then
     BUILD_ICU_SHIM="1"
 fi
 
+CROSS_PREFIX="${CROSS_PREFIX:-}"
+CC_BIN="${CC:-${CROSS_PREFIX}gcc}"
+READELF_BIN="${READELF:-${CROSS_PREFIX}readelf}"
+OBJDUMP_BIN="${OBJDUMP:-${CROSS_PREFIX}objdump}"
+NM_BIN="${NM:-${CROSS_PREFIX}nm}"
+STRIP_BIN="${STRIP:-${CROSS_PREFIX}strip}"
+TARGET_MULTIARCH="${TARGET_MULTIARCH:-$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "$(uname -m)-linux-gnu")}"
+
 QT_PLUG_SRC="${QT_ROOT}/plugins"
 QT_QML_SRC="${QT_ROOT}/qml"
 QT_LIB_SRC="${QT_ROOT}/lib"
@@ -67,80 +75,97 @@ done
 find "${DEST_QT}/qml" -type d -name designer -prune -exec rm -rf {} +
 find "${DEST_QT}/qml" -type f \( -name '*.qmltypes' -o -name '*.a' -o -name '*.prl' \) -delete
 
-is_excluded_lib() {
-    case "$1" in
-        linux-vdso.so*|ld-linux-*.so*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|\
-        libresolv.so*|libutil.so*|libnsl.so*|libanl.so*|libcrypt.so*|libstdc++.so*|libgcc_s.so*|\
-        libGL.so*|libGLX.so*|libGLdispatch.so*|libOpenGL.so*|libEGL.so*|libvulkan.so*|libdrm*.so*|libgbm.so*|libwayland-*.so*|\
-        libX11.so*|libX11-xcb.so*|libXau.so*|libXdmcp.so*|libXext.so*|libXfixes.so*|libXrender.so*|libXrandr.so*|\
-        libXi.so*|libXcursor.so*|libXinerama.so*|libICE.so*|libSM.so*|\
-        libxcb.so*|libxcb-dri*.so*|libxcb-present.so*|libxcb-glx.so*|libxcb-xkb.so*|\
-        libglib-2.0.so*|libgobject-2.0.so*|libgio-2.0.so*|libgmodule-2.0.so*|libdbus-1.so*|libsystemd.so*|libudev.so*|\
-        libcap.so*|libuuid.so*|libselinux.so*|libmount.so*|libblkid.so*|libapparmor.so*|libffi.so*|libpcre2-8.so*|\
-        libfontconfig.so*|libfreetype.so*|libexpat.so*|libfribidi.so*|\
-        libz.so*|libzstd.so*|liblzma.so*|liblz4.so*|libbz2.so*|libbrotli*.so*|libpng16.so*|libxkbcommon.so*|libxkbcommon-x11.so*|\
-        libgssapi_krb5.so*|libkrb5*.so*|libk5crypto.so*|libcom_err.so*|libkeyutils.so*|libssl.so*|libcrypto.so*|\
-        libpulse*.so*|libasound.so*|libsndfile.so*|libFLAC.so*|libvorbis*.so*|libogg.so*|libopus.so*|\
-        libmp3lame.so*|libmpg123.so*|libasyncns.so*|libpipewire-*.so*|libjack*.so*|libgst*.so*|liborc-*.so*|\
-        libproxy.so*|libpxbackend-*.so*|libcurl*.so*|libduktape.so*|libunistring.so*|\
-        libidn2.so*|libpsl.so*|libssh.so*|librtmp.so*|libnghttp2.so*|libldap*.so*|liblber*.so*|\
-        libsasl2.so*|libgnutls.so*|libnettle.so*|libhogweed.so*|libtasn1.so*|libp11-kit.so*|\
-        libgcrypt.so*|libgpg-error.so*|libgmp.so*|libbsd.so*|libmd.so*|libzalos-glibc-compat.so)
-            return 0 ;;
-        libicu*.so*)
-            if [ "${BUILD_ICU_SHIM}" = "1" ]; then return 0; else return 1; fi ;;
-        *)
-            return 1 ;;
-    esac
-}
+EXCLUDED_PATTERNS='linux-vdso.so*|ld-linux-*.so*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|libutil.so*|libnsl.so*|libanl.so*|libcrypt.so*|libstdc++.so*|libgcc_s.so*|libGL.so*|libGLX.so*|libGLdispatch.so*|libOpenGL.so*|libEGL.so*|libvulkan.so*|libdrm*.so*|libgbm.so*|libwayland-*.so*|libX11.so*|libX11-xcb.so*|libXau.so*|libXdmcp.so*|libXext.so*|libXfixes.so*|libXrender.so*|libXrandr.so*|libXi.so*|libXcursor.so*|libXinerama.so*|libICE.so*|libSM.so*|libxcb.so*|libxcb-dri*.so*|libxcb-present.so*|libxcb-glx.so*|libxcb-xkb.so*|libglib-2.0.so*|libgobject-2.0.so*|libgio-2.0.so*|libgmodule-2.0.so*|libdbus-1.so*|libsystemd.so*|libudev.so*|libcap.so*|libuuid.so*|libselinux.so*|libmount.so*|libblkid.so*|libapparmor.so*|libffi.so*|libpcre2-8.so*|libfontconfig.so*|libfreetype.so*|libexpat.so*|libfribidi.so*|libz.so*|libzstd.so*|liblzma.so*|liblz4.so*|libbz2.so*|libbrotli*.so*|libpng16.so*|libxkbcommon.so*|libxkbcommon-x11.so*|libgssapi_krb5.so*|libkrb5*.so*|libk5crypto.so*|libcom_err.so*|libkeyutils.so*|libssl.so*|libcrypto.so*|libpulse*.so*|libasound.so*|libsndfile.so*|libFLAC.so*|libvorbis*.so*|libogg.so*|libopus.so*|libmp3lame.so*|libmpg123.so*|libasyncns.so*|libpipewire-*.so*|libjack*.so*|libgst*.so*|liborc-*.so*|libproxy.so*|libpxbackend-*.so*|libcurl*.so*|libduktape.so*|libunistring.so*|libidn2.so*|libpsl.so*|libssh.so*|librtmp.so*|libnghttp2.so*|libldap*.so*|liblber*.so*|libsasl2.so*|libgnutls.so*|libnettle.so*|libhogweed.so*|libtasn1.so*|libp11-kit.so*|libgcrypt.so*|libgpg-error.so*|libgmp.so*|libbsd.so*|libmd.so*|libzalos-glibc-compat.so'
 
-collect_deps_pass() {
-    local added=0
-    local roots=("${BIN_DIR}/zalos" "${LIBEXEC_DIR}/"*)
-    while IFS= read -r -d '' f; do
-        roots+=("$f")
-    done < <(find "${DEST_QT}/plugins" "${DEST_QT}/qml" "${DEST_QT}/lib" -type f -name '*.so*' -print0 2>/dev/null)
+python3 - "${BIN_DIR}" "${LIBEXEC_DIR}" "${DEST_QT}" "${QT_LIB_SRC}" "${TARGET_MULTIARCH}" "${READELF_BIN}" "${BUILD_ICU_SHIM}" "${EXCLUDED_PATTERNS}" <<'PY'
+import collections, fnmatch, os, re, shutil, subprocess, sys
 
-    while read -r name path; do
-        [ -n "${name}" ] || continue
-        if is_excluded_lib "${name}"; then
+bin_dir, libexec_dir, dest_qt, qt_lib_src, multiarch, readelf_bin, build_icu_shim, excl_raw = sys.argv[1:9]
+excl_pats = excl_raw.split("|")
+if build_icu_shim == "1":
+    excl_pats.append("libicu*.so*")
+
+def is_excluded(name):
+    return any(fnmatch.fnmatchcase(name, p) for p in excl_pats)
+
+search_dirs = [
+    qt_lib_src,
+    f"/usr/lib/{multiarch}",
+    f"/lib/{multiarch}",
+    "/usr/lib64",
+    "/lib64",
+    "/usr/lib",
+    "/lib",
+]
+
+def resolve_lib(name):
+    for d in search_dirs:
+        p = os.path.join(d, name)
+        if os.path.isfile(p):
+            return p
+    return None
+
+needed_re = re.compile(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]")
+def get_needed(path):
+    out = subprocess.check_output([readelf_bin, "-d", path], text=True, stderr=subprocess.DEVNULL)
+    return needed_re.findall(out)
+
+queue = collections.deque()
+seen_files = set()
+
+for cand in [os.path.join(bin_dir, "zalos")]:
+    if os.path.isfile(cand):
+        queue.append(cand)
+if os.path.isdir(libexec_dir):
+    for fn in sorted(os.listdir(libexec_dir)):
+        p = os.path.join(libexec_dir, fn)
+        if os.path.isfile(p):
+            queue.append(p)
+for sub in ("plugins", "qml", "lib"):
+    sub_dir = os.path.join(dest_qt, sub)
+    if os.path.isdir(sub_dir):
+        for r, _, files in os.walk(sub_dir):
+            for fn in sorted(files):
+                if ".so" in fn:
+                    queue.append(os.path.join(r, fn))
+
+dest_lib = os.path.join(dest_qt, "lib")
+while queue:
+    p = queue.popleft()
+    if p in seen_files:
+        continue
+    seen_files.add(p)
+    try:
+        deps = get_needed(p)
+    except subprocess.CalledProcessError:
+        continue
+    for name in deps:
+        if is_excluded(name):
             continue
-        fi
-        local resolved=""
-        if [ -f "${QT_LIB_SRC}/${name}" ]; then
-            resolved="${QT_LIB_SRC}/${name}"
-        elif [ -f "${path}" ]; then
-            resolved="${path}"
-        fi
-        if [ -n "${resolved}" ] && [ ! -e "${DEST_QT}/lib/${name}" ]; then
-            cp -L "${resolved}" "${DEST_QT}/lib/${name}"
-            added=1
-        fi
-    done < <(LD_LIBRARY_PATH="${QT_LIB_SRC}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" ldd "${roots[@]}" 2>/dev/null | awk '/=> \// {print $1, $3}' | sort -u)
-    return "${added}"
-}
-
-while true; do
-    if collect_deps_pass; then
-        break
-    fi
-done
+        dst = os.path.join(dest_lib, name)
+        if os.path.exists(dst):
+            continue
+        src = resolve_lib(name)
+        if src:
+            shutil.copy2(os.path.realpath(src), dst)
+            queue.append(dst)
+PY
 
 SHIM_TMP="$(mktemp -d)"
 trap 'rm -rf "${SHIM_TMP}"' EXIT
 
 if [ "${BUILD_ICU_SHIM}" = "1" ]; then
     QT_CORE_BUNDLED="${DEST_QT}/lib/libQt6Core.so.6"
-    ICU_SONAMES="$(readelf -d "${QT_CORE_BUNDLED}" | awk -F'[][]' '/NEEDED.*libicu/ {print $2}')"
+    ICU_SONAMES="$("${READELF_BIN}" -d "${QT_CORE_BUNDLED}" | awk -F'[][]' '/NEEDED.*libicu/ {print $2}')"
     ICU_VER="$(echo "${ICU_SONAMES}" | grep -oE '\.so\.[0-9]+' | grep -oE '[0-9]+' | head -n1)"
     rm -f "${DEST_QT}/lib/libicu"*.so*
     if [ -n "${ICU_VER}" ]; then
         echo "==> Building dynamic host-ICU forwarding shims for ICU ABI .${ICU_VER}..."
-        python3 - "${QT_CORE_BUNDLED}" "${QT_LIB_SRC}" "${ICU_VER}" "${SHIM_TMP}" <<'PY'
-import glob, os, re, subprocess, sys
+        python3 - "${QT_CORE_BUNDLED}" "${QT_LIB_SRC}" "${ICU_VER}" "${SHIM_TMP}" "${OBJDUMP_BIN}" "${NM_BIN}" "${TARGET_MULTIARCH}" <<'PY'
+import os, re, subprocess, sys
 
-qt_core, qt_lib, ver, out_dir = sys.argv[1:5]
-und_out = subprocess.check_output(["objdump", "-T", qt_core], text=True)
+qt_core, qt_lib, ver, out_dir, objdump_bin, nm_bin, multiarch = sys.argv[1:8]
+und_out = subprocess.check_output([objdump_bin, "-T", qt_core], text=True)
 syms = sorted({
     m.group(1)
     for line in und_out.splitlines()
@@ -150,13 +175,18 @@ syms = sorted({
 })
 
 def exported(so_name):
-    cands = [os.path.join(qt_lib, so_name)]
-    cands += glob.glob(f"/usr/lib/*/{so_name}")
-    cands += glob.glob(f"/lib/*/{so_name}")
-    cands += [f"/usr/lib64/{so_name}", f"/lib64/{so_name}", f"/usr/lib/{so_name}", f"/lib/{so_name}"]
+    cands = [
+        os.path.join(qt_lib, so_name),
+        f"/usr/lib/{multiarch}/{so_name}",
+        f"/lib/{multiarch}/{so_name}",
+        f"/usr/lib64/{so_name}",
+        f"/lib64/{so_name}",
+        f"/usr/lib/{so_name}",
+        f"/lib/{so_name}",
+    ]
     for p in cands:
         if os.path.exists(p):
-            out = subprocess.check_output(["nm", "-D", "--defined-only", p], text=True)
+            out = subprocess.check_output([nm_bin, "-D", "--defined-only", p], text=True)
             return {l.split()[-1] for l in out.splitlines() if l.strip()}
     return set()
 
@@ -273,11 +303,11 @@ print(f"Generated {len(uc_syms)} libicuuc + {len(i18n_syms)} libicui18n shims")
 PY
 
         if [ -s "${SHIM_TMP}/icuuc_shim.c" ] && grep -qE '_[0-9]+\(' "${SHIM_TMP}/icuuc_shim.c"; then
-            gcc -O2 -shared -fPIC "${SHIM_TMP}/icuuc_shim.c" \
+            "${CC_BIN}" -O2 -shared -fPIC "${SHIM_TMP}/icuuc_shim.c" \
                 -Wl,-soname,"libicuuc.so.${ICU_VER}" -ldl -lpthread -o "${DEST_QT}/lib/libicuuc.so.${ICU_VER}"
-            gcc -O2 -shared -fPIC "${SHIM_TMP}/icui18n_shim.c" \
+            "${CC_BIN}" -O2 -shared -fPIC "${SHIM_TMP}/icui18n_shim.c" \
                 -Wl,-soname,"libicui18n.so.${ICU_VER}" -ldl -lpthread -o "${DEST_QT}/lib/libicui18n.so.${ICU_VER}"
-            gcc -O2 -shared -fPIC -x c /dev/null \
+            "${CC_BIN}" -O2 -shared -fPIC -x c /dev/null \
                 -Wl,-soname,"libicudata.so.${ICU_VER}" -o "${DEST_QT}/lib/libicudata.so.${ICU_VER}"
         else
             echo "⚠️ No ICU symbols matched for shim generation; copying Qt ICU libs directly."
@@ -286,7 +316,7 @@ PY
     fi
 fi
 
-if ldd "${DEST_QT}/lib/libQt6Network.so.6" 2>/dev/null | grep -q "libproxy.so.1"; then
+if "${READELF_BIN}" -d "${DEST_QT}/lib/libQt6Network.so.6" 2>/dev/null | grep -q "NEEDED.*libproxy\.so\.1"; then
     cat > "${SHIM_TMP}/proxy_shim.c" <<'EOF'
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -362,15 +392,15 @@ LIBPROXY_0.4.16 {
     global: *;
 };
 EOF
-    gcc -O2 -shared -fPIC "${SHIM_TMP}/proxy_shim.c" \
+    "${CC_BIN}" -O2 -shared -fPIC "${SHIM_TMP}/proxy_shim.c" \
         -Wl,-soname,libproxy.so.1 -Wl,--version-script,"${SHIM_TMP}/proxy.map" \
         -ldl -lpthread -o "${DEST_QT}/lib/libproxy.so.1"
 fi
 
-python3 - "${DEST_QT}" "${BIN_DIR}" "${LIBEXEC_DIR}" <<'PY'
-import os, subprocess, sys
+python3 - "${DEST_QT}" "${BIN_DIR}" "${LIBEXEC_DIR}" "${STRIP_BIN}" <<'PY'
+import concurrent.futures, os, subprocess, sys
 
-dest_qt, bin_dir, libexec_dir = [os.path.abspath(p) for p in sys.argv[1:4]]
+dest_qt, bin_dir, libexec_dir, strip_bin = [os.path.abspath(p) if i < 3 else p for i, p in enumerate(sys.argv[1:5])]
 qt_lib = os.path.join(dest_qt, "lib")
 
 def is_elf(path):
@@ -392,16 +422,19 @@ for root_dir in [bin_dir, libexec_dir, dest_qt]:
             if is_elf(p):
                 targets.append(p)
 
-for p in targets:
+def patch_one(p):
     bn = os.path.basename(p)
     if bn == "libproxy.so.1" or bn.startswith("libicu"):
-        continue
+        return
     d = os.path.dirname(p)
     rel_qt = os.path.relpath(qt_lib, d)
     rpath_qt = "$ORIGIN" if rel_qt == "." else "$ORIGIN/" + rel_qt
     subprocess.check_call(["patchelf", "--set-rpath", rpath_qt, p])
     if ".so" in bn:
-        subprocess.run(["strip", "--strip-unneeded", "--remove-section=.comment", p], check=False)
+        subprocess.run([strip_bin, "--strip-unneeded", "--remove-section=.comment", p], check=False)
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as ex:
+    list(ex.map(patch_one, targets))
 PY
 
 if [ -f "${QT_ROOT}/../../Licenses/LICENSE.LGPLv3" ]; then

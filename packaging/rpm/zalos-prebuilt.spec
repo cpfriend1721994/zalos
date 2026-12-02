@@ -1,5 +1,5 @@
 %global debug_package %{nil}
-%global _binary_payload w9.xzdio
+%global _binary_payload w9T0.xzdio
 %global __os_install_post %{nil}
 %global _build_id_links none
 %global __provides_exclude_from ^/usr/lib/zalos/(qt6)/.*$

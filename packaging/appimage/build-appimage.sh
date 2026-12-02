@@ -6,8 +6,18 @@ echo "📦 Building Zalos AppImage"
 echo "=========================================================="
 
 WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
-ARCH="$(uname -m)"
-MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "${ARCH}-linux-gnu")"
+HOST_ARCH="$(uname -m)"
+case "${ZALOS_TARGET_ARCH:-${HOST_ARCH}}" in
+    aarch64|arm64) ARCH="aarch64"; MULTIARCH="aarch64-linux-gnu" ;;
+    x86_64|amd64) ARCH="x86_64"; MULTIARCH="x86_64-linux-gnu" ;;
+    *) ARCH="${HOST_ARCH}"; MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "${ARCH}-linux-gnu")" ;;
+esac
+CROSS_PREFIX="${CROSS_PREFIX:-}"
+CC_BIN="${CC:-${CROSS_PREFIX}gcc}"
+HOST_CC_BIN="${HOST_CC:-gcc}"
+OBJDUMP_BIN="${OBJDUMP:-${CROSS_PREFIX}objdump}"
+STRIP_BIN="${STRIP:-${CROSS_PREFIX}strip}"
+MULTIARCH="${TARGET_MULTIARCH:-${MULTIARCH}}"
 BUILD_DIR="${WORKSPACE_DIR}/build-appimage"
 APP_DIR="${BUILD_DIR}/AppDir"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
@@ -15,7 +25,7 @@ VERSION=$(grep -m1 'project(zalos VERSION' "${WORKSPACE_DIR}/CMakeLists.txt" | s
 
 mkdir -p "${BUILD_DIR}" "${APP_DIR}" "${OUTPUT_DIR}"
 
-DISTRO_STAMP="$(. /etc/os-release && echo "${ID}-${VERSION_ID}")"
+DISTRO_STAMP="$(. /etc/os-release && echo "${ID}-${VERSION_ID}-${ARCH}")"
 BUILD_JOBS="$(nproc)"
 if [ "${ZALOS_EMULATED:-0}" = "1" ] && [ "${BUILD_JOBS}" -gt 5 ]; then
     BUILD_JOBS=5
@@ -34,11 +44,20 @@ else
     fi
     mkdir -p "${CMAKE_BUILD_DIR}"
     echo "${DISTRO_STAMP}" > "${CMAKE_BUILD_DIR}/.distro"
-    cmake -B "${CMAKE_BUILD_DIR}" -S "${WORKSPACE_DIR}" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DBUILD_TESTING=OFF \
+    CMAKE_ARGS=(
+        -B "${CMAKE_BUILD_DIR}" -S "${WORKSPACE_DIR}" -G Ninja
+        -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_INSTALL_PREFIX=/usr
+        -DBUILD_TESTING=OFF
         -DZALOS_QML_AOT=ON
+    )
+    if [ -n "${CMAKE_TOOLCHAIN_FILE:-}" ]; then
+        CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE}")
+    fi
+    if [ -n "${ZALOS_OPUS_PREBUILT_LIB:-}" ] && [ -f "${ZALOS_OPUS_PREBUILT_LIB}" ]; then
+        CMAKE_ARGS+=(-DZALOS_OPUS_PREBUILT_LIB="${ZALOS_OPUS_PREBUILT_LIB}")
+    fi
+    cmake "${CMAKE_ARGS[@]}"
 
     cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
 fi
@@ -65,8 +84,16 @@ done
 
 echo "==> Bundling Qt 6.8.3 LTS runtime..."
 QT_FALLBACK="${APP_DIR}/usr/lib/qt6-fallback"
-bash "${WORKSPACE_DIR}/packaging/common/bundle-qt6.sh" \
-    "${QT_ROOT:-/opt/qt6}" "${QT_FALLBACK}" "${APP_DIR}/usr/bin" "${APP_DIR}/usr/libexec/zalos" --build-icu-shim
+DEB_QT_STAGE="${WORKSPACE_DIR}/build-deb/pkg/usr/lib/zalos/qt6"
+if [ -d "${DEB_QT_STAGE}" ] && [ -f "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ] \
+   && [ ! "${CMAKE_BUILD_DIR}/zalos" -nt "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ]; then
+    echo "==> Reusing staged Qt 6.8.3 tree from build-deb..."
+    mkdir -p "$(dirname "${QT_FALLBACK}")"
+    cp -a "${DEB_QT_STAGE}" "${QT_FALLBACK}"
+else
+    bash "${WORKSPACE_DIR}/packaging/common/bundle-qt6.sh" \
+        "${QT_ROOT:-/opt/qt6}" "${QT_FALLBACK}" "${APP_DIR}/usr/bin" "${APP_DIR}/usr/libexec/zalos" --build-icu-shim
+fi
 
 SHIM_TMP="$(mktemp -d)"
 trap 'rm -rf "${SHIM_TMP}"' EXIT
@@ -151,7 +178,7 @@ void __attribute__((constructor(101))) _ZSt21ios_base_library_initv(void) {
     if (ctor) ctor(io_init);
 }
 EOF
-gcc -O2 -shared -fPIC -Wall -Wextra "${SHIM_TMP}/glibc_compat.c" \
+"${CC_BIN}" -O2 -shared -fPIC -Wall -Wextra "${SHIM_TMP}/glibc_compat.c" \
     -Wl,-soname,libzalos-glibc-compat.so -ldl -o "${APP_DIR}/usr/lib/libzalos-glibc-compat.so"
 
 cat > "${SHIM_TMP}/elf_compat_patch.c" <<'EOF'
@@ -368,17 +395,18 @@ int main(int argc, char **argv) {
     return 0;
 }
 EOF
-gcc -O2 -Wall -Wextra "${SHIM_TMP}/elf_compat_patch.c" -o "${SHIM_TMP}/elf-compat-patch"
+"${HOST_CC_BIN}" -O2 -Wall -Wextra "${SHIM_TMP}/elf_compat_patch.c" -o "${SHIM_TMP}/elf-compat-patch"
 
 echo "==> Patching RPATHs & scrubbing glibc > 2.35 / GLIBCXX > 3.4.30 references..."
-python3 - "${APP_DIR}" "${QT_FALLBACK}" "${SHIM_TMP}/elf-compat-patch" <<'PY'
-import os, re, subprocess, sys
+python3 - "${APP_DIR}" "${QT_FALLBACK}" "${SHIM_TMP}/elf-compat-patch" "${OBJDUMP_BIN}" "${STRIP_BIN}" <<'PY'
+import concurrent.futures, os, re, subprocess, sys
 
-app_dir, qt_fallback, patcher = sys.argv[1:4]
+app_dir, qt_fallback, patcher, objdump_bin, strip_bin = sys.argv[1:6]
 qt_lib = os.path.join(qt_fallback, "lib")
 usr_lib = os.path.join(app_dir, "usr", "lib")
 
 compat_sym_re = re.compile(r"\*UND\*.*\b(__isoc23_[A-Za-z0-9_]+|arc4random[A-Za-z0-9_]*|_ZSt21ios_base_library_initv)\b")
+bad_sym_re = re.compile(r"\*UND\*.*(GLIBC_2\.(3[6-9]|[4-9][0-9])|GLIBCXX_3\.4\.(3[1-9]|[4-9][0-9])|CXXABI_1\.3\.(1[4-9]|[2-9][0-9]))")
 
 def is_elf(path):
     if os.path.islink(path) or not os.path.isfile(path):
@@ -389,55 +417,63 @@ def is_elf(path):
     except OSError:
         return False
 
+elfs = []
 for root_dir, _, files in os.walk(app_dir):
     for fn in sorted(files):
         p = os.path.join(root_dir, fn)
-        if not is_elf(p):
-            continue
-        bn = os.path.basename(p)
-        if bn in ("libzalos-glibc-compat.so", "libproxy.so.1") or bn.startswith("libicu"):
-            continue
+        if is_elf(p):
+            elfs.append((root_dir, fn, p))
 
-        rel_from_dir = os.path.relpath(usr_lib, root_dir)
-        rpath_usr = "$ORIGIN" if rel_from_dir == "." else "$ORIGIN/" + rel_from_dir
+def process_elf(item):
+    root_dir, bn, p = item
+    if bn in ("libzalos-glibc-compat.so", "libproxy.so.1") or bn.startswith("libicu"):
+        subprocess.run([strip_bin, "--strip-unneeded", "--remove-section=.comment", p], check=False)
+        und = subprocess.check_output([objdump_bin, "-T", p], text=True, stderr=subprocess.DEVNULL)
+        return [f"{p}: {l}" for l in und.splitlines() if bad_sym_re.search(l)]
 
-        if p.startswith(qt_fallback + "/") or p == os.path.join(app_dir, "usr", "bin", "zalos") or p.startswith(os.path.join(app_dir, "usr", "libexec", "zalos") + "/"):
-            rel_qt = os.path.relpath(qt_lib, root_dir)
-            rpath_qt = "$ORIGIN" if rel_qt == "." else "$ORIGIN/" + rel_qt
-            rpath = f"{rpath_qt}:{rpath_usr}"
-        else:
-            rpath = rpath_usr
+    rel_from_dir = os.path.relpath(usr_lib, root_dir)
+    rpath_usr = "$ORIGIN" if rel_from_dir == "." else "$ORIGIN/" + rel_from_dir
 
-        subprocess.check_call(["patchelf", "--set-rpath", rpath, p])
+    if p.startswith(qt_fallback + "/") or p == os.path.join(app_dir, "usr", "bin", "zalos") or p.startswith(os.path.join(app_dir, "usr", "libexec", "zalos") + "/"):
+        rel_qt = os.path.relpath(qt_lib, root_dir)
+        rpath_qt = "$ORIGIN" if rel_qt == "." else "$ORIGIN/" + rel_qt
+        rpath = f"{rpath_qt}:{rpath_usr}"
+    else:
+        rpath = rpath_usr
 
-        need_compat = (
-            p == os.path.join(app_dir, "usr", "bin", "zalos")
-            or p.startswith(os.path.join(app_dir, "usr", "libexec", "zalos") + "/")
-        )
-        if not need_compat:
-            und = subprocess.check_output(["objdump", "-T", p], text=True, stderr=subprocess.DEVNULL)
-            need_compat = bool(compat_sym_re.search(und))
-        if need_compat:
-            needed = subprocess.check_output(["patchelf", "--print-needed", p], text=True).splitlines()
-            if "libzalos-glibc-compat.so" not in needed:
-                subprocess.check_call(["patchelf", "--add-needed", "libzalos-glibc-compat.so", p])
+    subprocess.check_call(["patchelf", "--set-rpath", rpath, p])
 
-        subprocess.check_call([patcher, p])
+    need_compat = (
+        p == os.path.join(app_dir, "usr", "bin", "zalos")
+        or p.startswith(os.path.join(app_dir, "usr", "libexec", "zalos") + "/")
+    )
+    if not need_compat:
+        und = subprocess.check_output([objdump_bin, "-T", p], text=True, stderr=subprocess.DEVNULL)
+        need_compat = bool(compat_sym_re.search(und))
+    if need_compat:
+        needed = subprocess.check_output(["patchelf", "--print-needed", p], text=True).splitlines()
+        if "libzalos-glibc-compat.so" not in needed:
+            subprocess.check_call(["patchelf", "--add-needed", "libzalos-glibc-compat.so", p])
 
-        if ".so" in bn:
-            subprocess.run(["strip", "--strip-unneeded", "--remove-section=.comment", p], check=False)
+    subprocess.check_call([patcher, p])
+
+    if ".so" in bn:
+        subprocess.run([strip_bin, "--strip-unneeded", "--remove-section=.comment", p], check=False)
+
+    und_after = subprocess.check_output([objdump_bin, "-T", p], text=True, stderr=subprocess.DEVNULL)
+    return [f"{p}: {l}" for l in und_after.splitlines() if bad_sym_re.search(l)]
+
+bad_lines = []
+with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as ex:
+    for res in ex.map(process_elf, elfs):
+        bad_lines.extend(res)
+
+if bad_lines:
+    print("❌ Remaining newer glibc/GLIBCXX symbols in AppDir:", file=sys.stderr)
+    for line in bad_lines:
+        print(line, file=sys.stderr)
+    sys.exit(1)
 PY
-
-for _shim in "${APP_DIR}/usr/lib/libzalos-glibc-compat.so" "${QT_FALLBACK}/lib/libicu"*.so* "${QT_FALLBACK}/lib/libproxy.so.1"; do
-    [ -f "${_shim}" ] && strip --strip-unneeded --remove-section=.comment "${_shim}"
-done
-
-BAD_SYMS="$(find "${APP_DIR}" -type f -exec sh -c 'objdump -T "$1" 2>/dev/null | awk "/\*UND\*/ && /(GLIBC_2\.(3[6-9]|[4-9][0-9])|GLIBCXX_3\.4\.(3[1-9]|[4-9][0-9])|CXXABI_1\.3\.(1[4-9]|[2-9][0-9]))/ {print FILENAME \": \" \$0}"' _ {} \;)"
-if [ -n "${BAD_SYMS}" ]; then
-    echo "❌ Remaining newer glibc/GLIBCXX symbols in AppDir:"
-    echo "${BAD_SYMS}"
-    exit 1
-fi
 echo "✅ Zero GLIBC > 2.35 or GLIBCXX > 3.4.30 references in AppDir."
 
 echo "==> Preparing AppDir metadata..."
@@ -456,46 +492,63 @@ if command -v rsvg-convert &>/dev/null; then
     cp "${APP_DIR}/zalos.png" "${APP_DIR}/.DirIcon"
 fi
 
-mkdir -p /tmp/tools
-TOOL="/tmp/tools/appimagetool-${ARCH}"
-if [ ! -f "${TOOL}" ]; then
-    echo "==> Downloading appimagetool (${ARCH})..."
-    if ! curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${ARCH}.AppImage"; then
-        echo "==> appimagetool download failed (no network access to github.com from this environment)"
-        rm -f "${TOOL}"
-    fi
-    [ -f "${TOOL}" ] && chmod +x "${TOOL}" || true
-fi
-
 rm -f "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage.zsync" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}-AppDir.tar.gz"
 BUILT=0
 LOG="/tmp/tools/appimagetool-${ARCH}.log"
+mkdir -p /tmp/tools
 : > "${LOG}"
-if [ -f "${TOOL}" ] && [ -x "${TOOL}" ]; then
-    RUNTIME_FILE="/tmp/tools/runtime-${ARCH}"
-    if [ ! -f "${RUNTIME_FILE}" ]; then
-        OFFSET=$("${TOOL}" --appimage-offset 2>/dev/null || true)
-        if [ -n "${OFFSET}" ] && [ "${OFFSET}" -gt 0 ] 2>/dev/null; then
-            head -c "${OFFSET}" "${TOOL}" > "${RUNTIME_FILE}" || rm -f "${RUNTIME_FILE}"
+if [ "${ZALOS_EMULATED:-0}" = "1" ]; then
+    echo "==> Emulated arch detected: skipping appimagetool in QEMU; CI host will wrap AppDir..."
+else
+    UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${ARCH}.AppImage.zsync"
+    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M)
+
+    PREINSTALLED_APPRUN="/opt/appimagetool/squashfs-root/AppRun"
+    PREINSTALLED_RUNTIME="/opt/appimagetool/runtime-${ARCH}"
+    if [ -x "${PREINSTALLED_APPRUN}" ] && [ -s "${PREINSTALLED_RUNTIME}" ]; then
+        echo "==> Generating AppImage via pre-extracted appimagetool (zstd -22 + 1M blocks)..."
+        if ARCH="${ARCH}" "${PREINSTALLED_APPRUN}" "${RUNTIME_ARGS[@]}" --runtime-file "${PREINSTALLED_RUNTIME}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
+            BUILT=1
         fi
     fi
 
-    UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${ARCH}.AppImage.zsync"
-    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M)
-    [ -s "${RUNTIME_FILE}" ] && RUNTIME_ARGS+=(--runtime-file "${RUNTIME_FILE}")
+    if [ "${BUILT}" != "1" ]; then
+        TOOL="/tmp/tools/appimagetool-${HOST_ARCH}"
+        if [ ! -f "${TOOL}" ]; then
+            echo "==> Downloading appimagetool (${HOST_ARCH})..."
+            if ! curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${HOST_ARCH}.AppImage"; then
+                echo "==> appimagetool download failed (no network access to github.com from this environment)"
+                rm -f "${TOOL}"
+            fi
+            [ -f "${TOOL}" ] && chmod +x "${TOOL}" || true
+        fi
 
-    echo "==> Generating AppImage via appimagetool (zstd -22 + 1M blocks)..."
-    if ARCH="${ARCH}" "${TOOL}" --appimage-extract-and-run "${RUNTIME_ARGS[@]}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
-        BUILT=1
-    else
-        (
-            cd /tmp/tools
-            rm -rf "squashfs-root-${ARCH}"
-            "${TOOL}" --appimage-extract >/dev/null 2>&1 || true
-            [ -d squashfs-root ] && mv squashfs-root "squashfs-root-${ARCH}"
-        ) >>"${LOG}" 2>&1 || true
-        if [ -x "/tmp/tools/squashfs-root-${ARCH}/AppRun" ]; then
-            ARCH="${ARCH}" "/tmp/tools/squashfs-root-${ARCH}/AppRun" "${RUNTIME_ARGS[@]}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1 && BUILT=1 || echo "==> appimagetool execution failed in this environment."
+        if [ -f "${TOOL}" ] && [ -x "${TOOL}" ]; then
+            RUNTIME_FILE="/tmp/tools/runtime-${ARCH}"
+            if [ "${ARCH}" = "${HOST_ARCH}" ] && [ ! -f "${RUNTIME_FILE}" ]; then
+                OFFSET=$("${TOOL}" --appimage-offset 2>/dev/null || true)
+                if [ -n "${OFFSET}" ] && [ "${OFFSET}" -gt 0 ] 2>/dev/null; then
+                    head -c "${OFFSET}" "${TOOL}" > "${RUNTIME_FILE}" || rm -f "${RUNTIME_FILE}"
+                fi
+            elif [ -s "${PREINSTALLED_RUNTIME}" ]; then
+                RUNTIME_FILE="${PREINSTALLED_RUNTIME}"
+            fi
+            [ -s "${RUNTIME_FILE}" ] && RUNTIME_ARGS+=(--runtime-file "${RUNTIME_FILE}")
+
+            echo "==> Generating AppImage via appimagetool (zstd -22 + 1M blocks)..."
+            if ARCH="${ARCH}" "${TOOL}" --appimage-extract-and-run "${RUNTIME_ARGS[@]}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
+                BUILT=1
+            else
+                (
+                    cd /tmp/tools
+                    rm -rf "squashfs-root-${HOST_ARCH}"
+                    "${TOOL}" --appimage-extract >/dev/null 2>&1 || true
+                    [ -d squashfs-root ] && mv squashfs-root "squashfs-root-${HOST_ARCH}"
+                ) >>"${LOG}" 2>&1 || true
+                if [ -x "/tmp/tools/squashfs-root-${HOST_ARCH}/AppRun" ]; then
+                    ARCH="${ARCH}" "/tmp/tools/squashfs-root-${HOST_ARCH}/AppRun" "${RUNTIME_ARGS[@]}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1 && BUILT=1 || echo "==> appimagetool execution failed in this environment."
+                fi
+            fi
         fi
     fi
 fi
@@ -506,10 +559,12 @@ if [ "${BUILT}" = "1" ] && [ -f "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage
     ls -lh "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage"*
     echo "✅ Generated ${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage"
 else
-    echo "==> appimagetool could not produce an AppImage; last lines of ${LOG}:"
-    tail -n 15 "${LOG}" 2>/dev/null || true
+    if [ "${ZALOS_EMULATED:-0}" != "1" ]; then
+        echo "==> appimagetool could not produce an AppImage; last lines of ${LOG}:"
+        tail -n 15 "${LOG}" 2>/dev/null || true
+    fi
     echo "==> Packaging portable AppDir bundle (the CI host wraps it into .AppImage)..."
-    tar -czf "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}-AppDir.tar.gz" -C "${APP_DIR}" .
+    tar --use-compress-program="gzip -1" -cf "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}-AppDir.tar.gz" -C "${APP_DIR}" .
 fi
 
 echo "✅ AppImage build step completed. Artifacts saved in dist/"

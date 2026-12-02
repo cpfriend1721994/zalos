@@ -20,10 +20,10 @@ fi
 command -v rpmbuild >/dev/null || { echo "❌ rpmbuild not found (install the 'rpm' package)" >&2; exit 1; }
 
 VERSION=$(grep -m1 'project(zalos VERSION' "${WORKSPACE_DIR}/CMakeLists.txt" | sed -E 's/.*VERSION ([0-9.]+).*/\1/')
-case "$(uname -m)" in
-    x86_64) RPM_ARCH=x86_64 ;;
+case "${ZALOS_TARGET_ARCH:-$(uname -m)}" in
+    x86_64|amd64) RPM_ARCH=x86_64 ;;
     aarch64|arm64) RPM_ARCH=aarch64 ;;
-    *) echo "❌ unsupported architecture $(uname -m)" >&2; exit 1 ;;
+    *) echo "❌ unsupported architecture ${ZALOS_TARGET_ARCH:-$(uname -m)}" >&2; exit 1 ;;
 esac
 
 mkdir -p "${STAGE_DIR}" "${RPMBUILD_DIR}/"{BUILD,BUILDROOT,RPMS,SPECS} "${OUTPUT_DIR}"

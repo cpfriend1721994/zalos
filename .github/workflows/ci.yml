@@ -54,23 +54,27 @@ jobs:
           - target: ubuntu-x86_64
             base_path: zalos-ubuntu:24.04
             platform: linux/amd64
-            build: "bash packaging/deb/build-deb.sh && bash packaging/appimage/build-appimage.sh && bash packaging/rpm/build-rpm-prebuilt.sh"
+            build: "bash packaging/common/build-ubuntu-all.sh"
             wrap: 'yes'
+            need_binfmt: 'no'
           - target: ubuntu-aarch64
-            base_path: zalos-ubuntu:24.04
-            platform: linux/arm64
-            build: "bash packaging/deb/build-deb.sh && bash packaging/appimage/build-appimage.sh && bash packaging/rpm/build-rpm-prebuilt.sh"
+            base_path: zalos-ubuntu-cross:24.04
+            platform: linux/amd64
+            build: "bash packaging/common/build-ubuntu-all.sh"
             wrap: 'yes'
+            need_binfmt: 'no'
           - target: nix-x86_64
             base_path: zalos-nix:latest
             platform: linux/amd64
             build: packaging/nix/build-nix.sh
             wrap: 'no'
+            need_binfmt: 'no'
           - target: nix-aarch64
             base_path: zalos-nix:latest
-            platform: linux/arm64
-            build: packaging/nix/build-nix.sh
+            platform: linux/amd64
+            build: "ZALOS_NIX_SYSTEM=aarch64-linux ZALOS_EMULATED=1 bash packaging/nix/build-nix.sh"
             wrap: 'no'
+            need_binfmt: 'yes'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,7 +117,7 @@ jobs:
           fi
           docker tag "${base_image}" "zalos-base-${{ matrix.target }}"
       - name: Enable aarch64 emulation (binfmt)
-        if: matrix.platform == 'linux/arm64' && steps.cache.outputs.cache-hit != 'true'
+        if: matrix.need_binfmt == 'yes' && steps.cache.outputs.cache-hit != 'true'
         run: docker run --privileged --rm tonistiigi/binfmt --install arm64 || true
       - name: Build ${{ matrix.target }}
         if: steps.cache.outputs.cache-hit != 'true'
@@ -171,8 +175,14 @@ jobs:
           path: dist/
           if-no-files-found: error
           overwrite: true
-      - name: Reclaim disk (unused images + layer/build cache)
-        if: always()
+
+  cleanup:
+    name: Reclaim runner disk
+    needs: [package]
+    if: always() && (needs.package.result == 'success' || needs.package.result == 'failure' || needs.package.result == 'cancelled')
+    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+    steps:
+      - name: Prune unused images and builder cache
         run: |
           docker image prune -f || true
           docker builder prune -af || true

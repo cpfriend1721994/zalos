@@ -303,13 +303,11 @@ services:
     command: bash /workspace/packaging/rpm/build-rpm.sh
 
   package-appimage-arm64:
-    image: localhost/zalos-ubuntu-arm64:24.04
-    platform: linux/arm64
+    image: localhost/zalos-ubuntu-cross:24.04
+    platform: linux/amd64
     build:
       context: .
-      dockerfile: Dockerfile.ubuntu
-      platforms:
-        - linux/arm64
+      dockerfile: Dockerfile.ubuntu-cross
     volumes:
       - .:/workspace:z
     working_dir: /workspace
@@ -318,13 +316,11 @@ services:
     command: bash /workspace/packaging/appimage/build-appimage.sh
 
   package-deb-arm64:
-    image: localhost/zalos-ubuntu-arm64:24.04
-    platform: linux/arm64
+    image: localhost/zalos-ubuntu-cross:24.04
+    platform: linux/amd64
     build:
       context: .
-      dockerfile: Dockerfile.ubuntu
-      platforms:
-        - linux/arm64
+      dockerfile: Dockerfile.ubuntu-cross
     volumes:
       - .:/workspace:z
     working_dir: /workspace
@@ -334,11 +330,12 @@ services:
 
   package-nix-arm64:
     image: docker.io/nixos/nix:latest
-    platform: linux/arm64
+    platform: linux/amd64
     volumes:
       - .:/workspace:z
     working_dir: /workspace
     environment:
       - NIX_CONFIG=experimental-features = nix-command flakes
+      - ZALOS_NIX_SYSTEM=aarch64-linux
       - ZALOS_EMULATED=1
     command: bash /workspace/packaging/nix/build-nix.sh

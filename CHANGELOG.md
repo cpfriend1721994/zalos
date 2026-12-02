@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Menus Follow Zoom:** right-click and "More" menus scale their spacing and rounded corners with the interface size, like the rest of the window.
 - **Close Buttons Explained:** the close (X) buttons of dialogs, the reply bar, in-chat search and pinned messages show what they do on hover and are announced by screen readers.
 - **Smaller Packages:** the AppImage, .deb and .rpm no longer carry libraries and display plugins Zalos never loads.
+- **Faster Builds and Packaging:** precompiled QML headers, a shared core library, faster linking with `mold`, prebuilt bundled Opus (and system Opus on Nix), parallel multi-threaded .deb/AppImage/RPM packaging, Ninja for Snap builds and native x86_64-to-ARM64 cross-compilation cut build and packaging times across x86_64 and ARM64.
 
 ### Fixed
 
