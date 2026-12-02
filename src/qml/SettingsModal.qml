@@ -1908,7 +1908,16 @@ Item {
                                             id: newPasscode
                                             Layout.fillWidth: true
                                             echoMode: TextInput.Password
-                                            placeholderText: I18n.t("Mã mới (ít nhất 4 ký tự)", "New passcode (at least 4 characters)")
+                                            placeholderText: I18n.t("Mã mới", "New passcode")
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.WordWrap
+                                            text: I18n.t("Ít nhất 4 ký tự", "At least 4 characters")
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontCaption
+                                            color: ThemeManager.secondaryTextColor
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -2106,6 +2115,8 @@ Item {
                                             Layout.fillWidth: true
                                             Text {
                                                 Layout.fillWidth: true
+                                                Layout.minimumWidth: 0
+                                                wrapMode: Text.WordWrap
                                                 text: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontBody
