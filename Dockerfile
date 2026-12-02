@@ -116,6 +116,25 @@ RUN pip3 install --no-cache-dir aqtinstall==3.3.0 \
     && pip3 uninstall -y aqtinstall \
     && rm -rf /tmp/qt-src /tmp/qsql-build /tmp/sqlite-amalgamation.zip
 
+RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
+    --mount=type=cache,target=/var/cache/dnf,sharing=locked \
+    dnf install -y --setopt=install_weak_deps=False libjxl-devel \
+    && curl -fsSL https://download.kde.org/stable/frameworks/6.10/extra-cmake-modules-6.10.0.tar.xz -o /tmp/ecm.tar.xz \
+    && echo "506989a0d400913403e669c1912238db053cd6b38dff74b17e2e6f879c79cca0  /tmp/ecm.tar.xz" | sha256sum -c - \
+    && tar -xJf /tmp/ecm.tar.xz -C /tmp \
+    && cmake -G Ninja -S /tmp/extra-cmake-modules-6.10.0 -B /tmp/ecm-build -DCMAKE_INSTALL_PREFIX=/opt/kde6 -DBUILD_TESTING=OFF -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF -DBUILD_QTHELP_DOCS=OFF \
+    && cmake --install /tmp/ecm-build \
+    && curl -fsSL https://download.kde.org/stable/frameworks/6.10/kimageformats-6.10.0.tar.xz -o /tmp/kimageformats.tar.xz \
+    && echo "e16f32ee64393199a283942f6fe7b6f77b3746034f90e4244689c28faab1f9d3  /tmp/kimageformats.tar.xz" | sha256sum -c - \
+    && tar -xJf /tmp/kimageformats.tar.xz -C /tmp \
+    && cmake -G Ninja -S /tmp/kimageformats-6.10.0 -B /tmp/kif-build -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON \
+    && cmake --build /tmp/kif-build --target kimg_jxl --parallel "$(nproc)" \
+    && JXL_PLUGIN="$(find /tmp/kif-build -name kimg_jxl.so -type f | head -n 1)" \
+    && test -n "${JXL_PLUGIN}" \
+    && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${JXL_PLUGIN}" | grep -q 'not found' \
+    && install -m 0755 "${JXL_PLUGIN}" /opt/qt6/plugins/imageformats/kimg_jxl.so \
+    && rm -rf /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.10.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.10.0 /tmp/kif-build
+
 ENV QT_ROOT=/opt/qt6
 ENV Qt6_DIR=/opt/qt6/lib/cmake/Qt6
 ENV CMAKE_PREFIX_PATH=/opt/qt6

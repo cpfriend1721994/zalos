@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Long Labels Wrap:** at 125% and 150% interface size, long labels in Settings (theme options, chat background, storage, About and the update check), Contacts, Conversation info and the Kiki assistant view wrap onto a second line instead of being cut off with "...".
 - **Drop-downs Fit Their Text:** drop-down lists grow to fit their longest option.
+- **JPEG XL Photos Open:** the .deb, .rpm and AppImage packages include a JPEG XL decoder, so `.jxl` photos from Zalo display instead of showing a failure message.
 - **Menus Share One Style:** chat actions, sidebar menus, the navigation rail and the text menus use the same surface, padding and close behaviour, so they look and dismiss the same way.
 - **Tray Badge Follows Muting:** the unread badge on the tray icon is red for new messages and mentions, and grey when every unread chat is muted and nobody mentioned you, like Telegram.
 - **Sign-In Follows Zalo Web:** at sign-in Zalos reads the current Zalo Web API version, and QR sign-in uses Zalo's current flow, including the second scan some accounts are asked for.

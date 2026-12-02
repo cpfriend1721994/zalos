@@ -157,6 +157,9 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/))
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): giải nén dữ liệu đồng bộ lịch sử từ điện thoại
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): âm thanh cuộc gọi, đóng gói sẵn trong `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
+* libjxl 0.7 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): đọc ảnh JPEG XL (`.jxl`); sẽ đóng gói trong AppImage, `.deb` và `.rpm`
+* KDE kimageformats 6.10.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.8.3, do Qt nạp khi đọc ảnh; sẽ đóng gói cùng các gói trên
+* Thư viện phụ thuộc của libjxl: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), Little CMS 2 ([MIT](https://github.com/mm2/Little-CMS/blob/master/COPYING)); sẽ đóng gói cùng libjxl
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-7`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
