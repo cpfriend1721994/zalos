@@ -7394,6 +7394,39 @@ private slots:
         QTest::qWait(100);
         QVERIFY(!client.showConversationInfo());
         QCOMPARE(client.currentConversationId(), QString("u-new"));
+        {
+            // The back button also works over the composer.
+            auto* composerBox = window->findChild<QQuickItem*>(QStringLiteral("composerBox"));
+            QVERIFY(composerBox && composerBox->isVisible());
+            const QPoint overComposer = composerBox->mapToScene(QPointF(composerBox->width() / 2, composerBox->height() - 20)).toPoint();
+            QTest::mouseClick(window, Qt::BackButton, {}, overComposer);
+            QTest::qWait(100);
+            QVERIFY(client.currentConversationId().isEmpty());
+            client.selectConversation("u-new", "Fixture New", "");
+            QTest::qWait(100);
+            // A finger tap is not a back click.
+            static QPointingDevice* touch = QTest::createTouchDevice();
+            QTest::touchEvent(window, touch).press(0, overComposer);
+            QTest::touchEvent(window, touch).release(0, overComposer);
+            QTest::qWait(100);
+            QCOMPARE(client.currentConversationId(), QString("u-new"));
+            // A held back button still counts once released.
+            QTest::mousePress(window, Qt::BackButton, {}, overComposer);
+            QTest::qWait(1200);
+            QTest::mouseRelease(window, Qt::BackButton, {}, overComposer);
+            QTest::qWait(100);
+            QVERIFY(client.currentConversationId().isEmpty());
+            client.selectConversation("u-new", "Fixture New", "");
+            QTest::qWait(100);
+            // So does one where the pointer drifts before the release.
+            QTest::mousePress(window, Qt::BackButton, {}, overComposer);
+            QTest::mouseMove(window, overComposer - QPoint(0, 60));
+            QTest::mouseRelease(window, Qt::BackButton, {}, overComposer - QPoint(0, 60));
+            QTest::qWait(100);
+            QVERIFY(client.currentConversationId().isEmpty());
+            client.selectConversation("u-new", "Fixture New", "");
+            QTest::qWait(100);
+        }
         QTest::mouseClick(window, Qt::BackButton, {}, QPoint(240, 300));
         QTest::qWait(100);
         QVERIFY(client.currentConversationId().isEmpty());
@@ -8189,6 +8222,19 @@ private slots:
 
         auto* msgInput = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
         QVERIFY(msgInput != nullptr);
+        {
+            // The margin around the text area belongs to the composer too.
+            QQuickItem* composerField = msgInput->parentItem()->parentItem()->parentItem();
+            QVERIFY(composerField != nullptr);
+            const QPoint composerPad = composerField->mapToScene(QPointF(4, composerField->height() / 2)).toPoint();
+            QTest::mouseMove(window, composerPad);
+            QTest::qWait(50);
+            QCOMPARE(window->cursor().shape(), Qt::IBeamCursor);
+            window->contentItem()->forceActiveFocus();
+            QTest::mouseClick(window, Qt::LeftButton, {}, composerPad);
+            QTest::qWait(50);
+            QVERIFY(msgInput->hasActiveFocus());
+        }
         msgInput->forceActiveFocus();
         QTest::qWait(50);
 
@@ -11366,6 +11412,17 @@ private slots:
         QCOMPARE(sidebarSearch->property("text").toString(), QString());
         QVERIFY(!sidebarSearch->hasActiveFocus());
         QVERIFY(!findVisible(window->contentItem(), QStringLiteral("sidebarSearchClear")));
+
+        // The padding around the text line belongs to the field too.
+        QQuickItem* searchBox = sidebarSearch->parentItem()->parentItem();
+        QVERIFY(searchBox && searchBox->height() > sidebarSearch->height() + 4);
+        const QPoint searchPad = searchBox->mapToScene(QPointF(searchBox->width() / 2, 2)).toPoint();
+        QTest::mouseMove(window, searchPad);
+        QTest::qWait(50);
+        QCOMPARE(window->cursor().shape(), Qt::IBeamCursor);
+        QTest::mouseClick(window, Qt::LeftButton, {}, searchPad);
+        QTest::qWait(50);
+        QVERIFY(sidebarSearch->hasActiveFocus());
     }
 
     void testCustomWindowFrameIsOptIn() {

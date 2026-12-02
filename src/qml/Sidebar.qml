@@ -263,6 +263,13 @@ Rectangle {
                     border.color: searchInput.activeFocus ? Theme.zaloBlue : "transparent"
                     border.width: 1
 
+                    // Lets the padding around the text line act as part of the field.
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        onPressed: searchInput.forceActiveFocus()
+                    }
+
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 10

@@ -2524,6 +2524,13 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
+                    // Lets the margin around the text area act as part of the composer.
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        onPressed: msgInput.forceActiveFocus()
+                    }
+
                     Flickable {
                         id: flickArea
                         anchors.fill: parent
@@ -4469,11 +4476,19 @@ Rectangle {
         }
     }
 
-    MouseArea {
+    // A plain Item with a handler sees the back button above everything, but
+    // unlike a MouseArea it leaves the hover cursor to the items below.
+    Item {
         objectName: "compactBackArea"
         anchors.fill: parent
         z: 100
-        acceptedButtons: Qt.BackButton
-        onClicked: root.compactBack()
+        TapHandler {
+            acceptedButtons: Qt.BackButton
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            // Effectively no long press; 0 would block taps on Qt 6.4.
+            longPressThreshold: 3600
+            onTapped: root.compactBack()
+        }
     }
 }
