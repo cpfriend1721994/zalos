@@ -904,7 +904,7 @@ Rectangle {
                 objectName: "inChatSearchBar"
                 visible: root.showInChatSearch
                 Layout.fillWidth: true
-                height: Theme.dp(42)
+                Layout.preferredHeight: Theme.dp(42)
                 color: ThemeManager.surfaceColor
 
                 Rectangle {
@@ -4169,7 +4169,7 @@ Rectangle {
                                 id: schedPresetRow
                                 required property var modelData
                                 Layout.fillWidth: true
-                                height: Theme.dp(28)
+                                Layout.preferredHeight: Theme.dp(28)
                                 radius: Theme.dp(4)
                                 enabled: scheduleContentInput.text.trim().length > 0
                                 opacity: enabled ? 1 : 0.5

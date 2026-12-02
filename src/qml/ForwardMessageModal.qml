@@ -169,7 +169,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: Theme.dp(36)
+                Layout.preferredHeight: Theme.dp(36)
                 radius: Theme.dp(6)
                 color: ThemeManager.inputFillColor
                 border.color: filterInput.activeFocus ? ThemeManager.accentColor : ThemeManager.borderColor

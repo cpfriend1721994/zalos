@@ -64,7 +64,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: Theme.dp(56)
+            Layout.preferredHeight: Theme.dp(56)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
@@ -153,7 +153,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: Theme.dp(44)
+            Layout.preferredHeight: Theme.dp(44)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1

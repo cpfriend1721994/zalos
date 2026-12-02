@@ -1251,7 +1251,7 @@ Item {
                                 Rectangle {
                                     visible: bankCardBox.hasDetails
                                     Layout.fillWidth: true
-                                    height: Theme.dp(30)
+                                    Layout.preferredHeight: Theme.dp(30)
                                     radius: Theme.dp(6)
                                     color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
                                     RowLayout {

@@ -76,7 +76,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: Theme.dp(54)
+                Layout.preferredHeight: Theme.dp(54)
                 color: ThemeManager.surfaceColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
