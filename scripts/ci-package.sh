@@ -12,7 +12,7 @@ if [ -z "${BASE_IMAGE}" ] || [ -z "${PLATFORM}" ] || [ -z "${BUILD_SCRIPT}" ]; t
     exit 2
 fi
 
-SCRIPT_TAG=$(echo "${BUILD_SCRIPT}" | tr -cs 'a-zA-Z0-9' '-' | sed 's/^-//;s/-$//')
+SCRIPT_TAG=$(printf '%s' "${BUILD_SCRIPT}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//;s/-$//' | cut -c1-48 | sed 's/-$//')
 SLUG="zalos-package-${SCRIPT_TAG}-${PLATFORM//\//-}-$$"
 IMAGE="${SLUG}"
 CONTAINER="${SLUG}"
