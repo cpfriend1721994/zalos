@@ -1413,6 +1413,14 @@ void ZaloClient::setShowBusinessButton(bool val) {
     }
 }
 
+void ZaloClient::setShowBackupButton(bool val) {
+    if (m_showBackupButton != val) {
+        m_showBackupButton = val;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
 void ZaloClient::setShowKikiButton(bool val) {
     if (m_showKikiButton != val) {
         m_showKikiButton = val;

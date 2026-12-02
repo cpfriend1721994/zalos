@@ -364,6 +364,7 @@ ColumnLayout {
                     onClicked: exportBackupPicker.open()
                 }
                 ZButton {
+                    objectName: "importDataButton"
                     variant: "secondary"
                     text: I18n.t("Nhập dữ liệu…", "Import data…")
                     enabled: !ZaloClient.dataTransfer.busy

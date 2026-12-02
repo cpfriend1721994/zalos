@@ -3197,6 +3197,40 @@ private slots:
         client.setShowSettingsModal(false);
         QTest::qWait(100);
         {
+            client.setShowBackupButton(false);
+            auto* backupButton = window->findChild<QQuickItem*>("backupRailButton");
+            QVERIFY(backupButton != nullptr);
+            QTRY_VERIFY(!backupButton->isVisible());
+            client.setShowBackupButton(true);
+            QTRY_VERIFY(backupButton->isVisible());
+            QTest::qWait(100);
+            const QPointF center = backupButton->mapToScene(QPointF(backupButton->width() / 2, backupButton->height() / 2));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+            QTRY_VERIFY(client.showSettingsModal());
+            QCOMPARE(client.settingsInitialTab(), QStringLiteral("sync:backup"));
+            client.setShowSettingsModal(false);
+            QTest::qWait(100);
+            const QSize before = window->size();
+            window->resize(360, 420);
+            QTest::qWait(200);
+            client.openSettings(QStringLiteral("sync:backup"));
+            QTRY_VERIFY(client.showSettingsModal());
+            auto* scroll = window->findChild<QQuickItem*>("settingsScroll");
+            QVERIFY(scroll != nullptr);
+            QTRY_VERIFY(window->findChild<QQuickItem*>("importDataButton") != nullptr);
+            auto* importButton = window->findChild<QQuickItem*>("importDataButton");
+            auto importInView = [&] {
+                const qreal y = importButton->mapToItem(scroll, QPointF(0, 0)).y();
+                return y >= 0 && y + importButton->height() <= scroll->height();
+            };
+            QTest::qWait(500);
+            QVERIFY(importInView());
+            client.setShowSettingsModal(false);
+            client.setShowBackupButton(false);
+            window->resize(before);
+            QTest::qWait(200);
+        }
+        {
             auto* stickerBtn = window->findChild<QQuickItem*>("composerStickerButton");
             auto* emojiBtn = window->findChild<QQuickItem*>("composerEmojiButton");
             QVERIFY(stickerBtn != nullptr);
@@ -7930,11 +7964,13 @@ private slots:
         QSettings settings;
         settings.remove("settings/showBusinessButton");
         settings.remove("settings/showKikiButton");
+        settings.remove("settings/showBackupButton");
         settings.remove("render/hardwareAcceleration");
 
         Zalos::Core::Network::ZaloClient client;
         QCOMPARE(client.showBusinessButton(), true);
         QCOMPARE(client.showKikiButton(), true);
+        QCOMPARE(client.showBackupButton(), false);
         QCOMPARE(client.hardwareAcceleration(), false);
 
         client.setCurrentNavigationTab(QStringLiteral("kiki"));
@@ -8072,6 +8108,7 @@ private slots:
             Zalos::Core::Network::ZaloClient writer;
             writer.setShowBusinessButton(false);
             writer.setShowKikiButton(false);
+            writer.setShowBackupButton(true);
             writer.setShowLabelFolders(true);
             writer.setHardwareAcceleration(true);
         }
@@ -8080,10 +8117,12 @@ private slots:
             Zalos::Core::Network::ZaloClient reader;
             QCOMPARE(reader.showBusinessButton(), false);
             QCOMPARE(reader.showKikiButton(), false);
+            QCOMPARE(reader.showBackupButton(), true);
             QCOMPARE(reader.showLabelFolders(), true);
             QCOMPARE(reader.hardwareAcceleration(), true);
             reader.setShowBusinessButton(true);
             reader.setShowKikiButton(true);
+            reader.setShowBackupButton(false);
             reader.setShowLabelFolders(false);
             reader.setHardwareAcceleration(false);
 

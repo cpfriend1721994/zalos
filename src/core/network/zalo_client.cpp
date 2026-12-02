@@ -681,6 +681,7 @@ void ZaloClient::loadSession() {
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
     m_showBusinessButton = settings.value("settings/showBusinessButton", true).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", true).toBool();
+    m_showBackupButton = settings.value("settings/showBackupButton", false).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
     m_startupHardwareAcceleration = m_hardwareAcceleration;
     m_hardwareAccelerationFailed = !m_hardwareAcceleration && !Platform::RenderGuard::lastFailure().isEmpty();
@@ -738,6 +739,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/showLabelFolders", m_showLabelFolders);
     settings.setValue("settings/showBusinessButton", m_showBusinessButton);
     settings.setValue("settings/showKikiButton", m_showKikiButton);
+    settings.setValue("settings/showBackupButton", m_showBackupButton);
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
     settings.setValue("settings/closeToTray", m_closeToTray);
     settings.setValue("settings/language", m_appLanguage);

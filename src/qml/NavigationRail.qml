@@ -351,6 +351,14 @@ Rectangle {
         }
 
         RailButton {
+            objectName: "backupRailButton"
+            visible: ZaloClient.showBackupButton
+            icon: "backup_history"
+            tip: I18n.t("Sao lưu & chuyển máy", "Backup & transfer")
+            onClicked: ZaloClient.openSettings("sync:backup")
+        }
+
+        RailButton {
             id: bizButton
             visible: ZaloClient.showBusinessButton
             icon: "biz_tools"

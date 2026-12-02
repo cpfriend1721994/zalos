@@ -289,6 +289,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool showLabelFolders READ showLabelFolders WRITE setShowLabelFolders NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool showBackupButton READ showBackupButton WRITE setShowBackupButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationRestartRequired READ hardwareAccelerationRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationFailed READ hardwareAccelerationFailed NOTIFY settingsChanged FINAL)
@@ -618,6 +619,8 @@ public:
     void setShowBusinessButton(bool val);
     bool showKikiButton() const { return m_showKikiButton; }
     void setShowKikiButton(bool val);
+    bool showBackupButton() const { return m_showBackupButton; }
+    void setShowBackupButton(bool val);
     bool hardwareAcceleration() const { return m_hardwareAcceleration; }
     void setHardwareAcceleration(bool val);
     bool hardwareAccelerationRestartRequired() const {
@@ -1644,6 +1647,7 @@ private:
     bool m_showLabelFolders{false};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};
+    bool m_showBackupButton{false};
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};
     bool m_hardwareAccelerationFailed{false};
