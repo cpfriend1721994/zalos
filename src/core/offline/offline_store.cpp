@@ -13,6 +13,7 @@
 #include <QJsonArray>
 #include <QSaveFile>
 #include <QSet>
+#include <optional>
 #include <QStandardPaths>
 #include <QSqlQuery>
 #include <QSqlError>
@@ -985,11 +986,27 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
 
     if (!m_messageExistsQuery) {
         m_messageExistsQuery = std::make_unique<QSqlQuery>(m_db);
-        m_messageExistsQuery->prepare("SELECT 1 FROM messages WHERE id = :id;");
+        m_messageExistsQuery->prepare("SELECT media_url, href, file_size, is_recalled FROM messages WHERE id = :id;");
     }
     m_messageExistsQuery->bindValue(":id", item.id);
     const bool existed = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
+    std::optional<Models::MessageItem> kept;
+    static const QSet<QString> attachmentTypes{QStringLiteral("image"), QStringLiteral("video"),
+                                               QStringLiteral("file"), QStringLiteral("voice")};
+    if (existed && m_archived && !item.isRecalled && !m_messageExistsQuery->value(3).toBool()
+        && attachmentTypes.contains(item.messageType)) {
+        Models::MessageItem stored;
+        stored.mediaUrl = m_messageExistsQuery->value(0).toString();
+        stored.href = m_messageExistsQuery->value(1).toString();
+        stored.fileSize = m_messageExistsQuery->value(2).toLongLong();
+        if (stored.mediaUrl != item.mediaUrl || stored.href != item.href) {
+            Models::MessageItem rebuilt = item;
+            keepArchivedAttachment(stored, &rebuilt, m_archived);
+            if (rebuilt.mediaUrl != item.mediaUrl || rebuilt.href != item.href) kept = std::move(rebuilt);
+        }
+    }
     m_messageExistsQuery->finish();
+    const Models::MessageItem& out = kept ? *kept : item;
 
     if (!m_saveMessageQuery) {
         m_saveMessageQuery = std::make_unique<QSqlQuery>(m_db);
@@ -1034,7 +1051,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindValue(":is_e2ee", item.isE2EE ? 1 : 0);
     q.bindValue(":reaction", item.reaction);
     q.bindValue(":message_type", item.messageType);
-    q.bindValue(":media_url", item.mediaUrl);
+    q.bindValue(":media_url", out.mediaUrl);
     q.bindValue(":ts", item.ts);
     q.bindValue(":sender_id", item.senderId);
     q.bindValue(":sender_avatar", item.senderAvatar);
@@ -1045,10 +1062,10 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindValue(":quote_sender", item.quoteSender);
     q.bindValue(":quote_text", item.quoteText);
     q.bindValue(":is_group", isGroup ? 1 : 0);
-    const QByteArray encoded = encodeRaw(raw);
+    const QByteArray encoded = kept ? QByteArray() : encodeRaw(raw);
     q.bindValue(":raw", encoded.isEmpty() ? QVariant(QString()) : QVariant(encoded));
-    q.bindValue(":href", item.href);
-    q.bindValue(":file_size", item.fileSize);
+    q.bindValue(":href", out.href);
+    q.bindValue(":file_size", out.fileSize);
     q.bindValue(":expire_on", expiryOf(raw, item.ts));
     q.bindValue(":seen_uids", item.seenUids.join(QLatin1Char(',')));
     if (!q.exec()) {
@@ -1458,12 +1475,18 @@ void ZaloOfflineStore::startSyncRecovery() {
 
 bool ZaloOfflineStore::snapshotTo(const QString& destPath) {
     if (!m_db.isOpen() || destPath.isEmpty()) return false;
-    while (m_batchDepth > 0) endBatch();
+    const bool inBatch = m_batchDepth > 0;
+    if (inBatch && !m_db.commit()) return false;
     QFile::remove(destPath);
-    QSqlQuery q(m_db);
-    q.prepare(QStringLiteral("VACUUM INTO :path;"));
-    q.bindValue(QStringLiteral(":path"), destPath);
-    return q.exec();
+    bool ok = false;
+    {
+        QSqlQuery q(m_db);
+        q.prepare(QStringLiteral("VACUUM INTO :path;"));
+        q.bindValue(QStringLiteral(":path"), destPath);
+        ok = q.exec();
+    }
+    if (inBatch && !m_db.transaction()) m_batchDepth = 0;
+    return ok;
 }
 
 ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummary() const {
@@ -1495,10 +1518,7 @@ void ZaloOfflineStore::keepArchivedAttachment(const Models::MessageItem& stored,
 bool ZaloOfflineStore::restoreAttachment(const AttachmentCandidate& candidate) {
     const QString mediaUrl = Network::UrlPolicy::sanitizeRemoteReference(candidate.mediaUrl);
     const QString href = Network::UrlPolicy::sanitizeRemoteReference(candidate.href);
-    if (candidate.messageId.isEmpty() || (mediaUrl.isEmpty() && href.isEmpty())) return false;
-    while (m_batchDepth > 0) {
-        if (!endBatch()) return false;
-    }
+    if (candidate.messageId.isEmpty() || (mediaUrl.isEmpty() && href.isEmpty()) || m_batchDepth > 0) return false;
     QSqlQuery current(m_db);
     current.prepare(QStringLiteral("SELECT raw, media_url, href FROM messages WHERE id = :id AND is_recalled = 0 "
                                    "AND message_type IN ('image', 'video', 'file', 'voice');"));
@@ -1543,6 +1563,22 @@ bool ZaloOfflineStore::restoreAttachment(const AttachmentCandidate& candidate) {
         if (!mediaUrl.isEmpty() && content.contains(QStringLiteral("thumb"))) content.insert(QStringLiteral("thumb"), mediaUrl);
         raw.insert(QStringLiteral("content"), content);
     }
+    auto relink = [&](const QJsonValue& value) {
+        QJsonObject message = rewrite(value).toObject();
+        for (const char* key : {"oriUrl", "hdUrl", "normalUrl", "href"}) {
+            if (!href.isEmpty() && message.contains(QLatin1String(key))) message.insert(QLatin1String(key), href);
+        }
+        if (!mediaUrl.isEmpty() && message.contains(QStringLiteral("thumbUrl"))) message.insert(QStringLiteral("thumbUrl"), mediaUrl);
+        return message;
+    };
+    if (raw.value(QStringLiteral("message")).isObject())
+        raw.insert(QStringLiteral("message"), relink(raw.value(QStringLiteral("message"))));
+    if (raw.value(QStringLiteral("_zaloPcRecord")).isObject()) {
+        QJsonObject record = rewrite(raw.value(QStringLiteral("_zaloPcRecord"))).toObject();
+        if (record.value(QStringLiteral("message")).isObject())
+            record.insert(QStringLiteral("message"), relink(record.value(QStringLiteral("message"))));
+        raw.insert(QStringLiteral("_zaloPcRecord"), record);
+    }
     QSqlQuery update(m_db);
     update.prepare(QStringLiteral(
         "UPDATE messages SET media_url = CASE WHEN :media <> '' THEN :media ELSE media_url END, "
@@ -1575,11 +1611,10 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
         return result;
     }
     check.finish();
-    while (m_batchDepth > 0) {
-        if (!endBatch()) {
-            result.error = QStringLiteral("Cannot finish the pending local write.");
-            return result;
-        }
+    if (m_batchDepth > 0) {
+        result.error = QStringLiteral("Local data is still being written.");
+        result.busy = true;
+        return result;
     }
     resetCachedQueries();
     if (!m_db.transaction()) {
@@ -1721,7 +1756,11 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         res.error = QStringLiteral("snapshot missing");
         return res;
     }
-    while (m_batchDepth > 0) endBatch();
+    if (m_batchDepth > 0) {
+        res.error = QStringLiteral("Local data is still being written.");
+        res.busy = true;
+        return res;
+    }
     resetCachedQueries();
 
     QSqlQuery attach(m_db);

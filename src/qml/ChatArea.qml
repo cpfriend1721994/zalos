@@ -238,7 +238,10 @@ Rectangle {
     function jumpToMessage(msgId: string, cliMsgId: string): bool {
         ZaloClient.revealMessage(msgId);
         let row = ZaloClient.messageModel.rowOfMessage(msgId);
-        if (row < 0 && cliMsgId.length > 0) row = ZaloClient.messageModel.rowOfMessage(cliMsgId);
+        if (row < 0 && cliMsgId.length > 0) {
+            ZaloClient.revealMessage(cliMsgId);
+            row = ZaloClient.messageModel.rowOfMessage(cliMsgId);
+        }
         if (row < 0) {
             ZaloClient.showNotice(I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
                                          "This message is not in the history stored on this device."));

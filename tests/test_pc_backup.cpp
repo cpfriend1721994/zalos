@@ -34,6 +34,18 @@ private slots:
         QVERIFY(encoded.contains("https://example.test/video.mp4"));
         QVERIFY(encoded.contains("320"));
     }
+    void hdOnlyPhotoUsesHdLink() {
+        const QString hd = "https://example.test/photo-hd.jpg";
+        const auto photo = PcBackup::toWire({{"msgId", "1"}, {"fromUid", "42"}, {"toUid", "7"}, {"originMsgType", "chat.photo"},
+                                             {"message", QJsonObject{{"hdUrl", hd}}}});
+        QCOMPARE(photo.value("content").toObject().value("href").toString(), hd);
+        QCOMPARE(photo.value("content").toObject().value("thumb").toString(), hd);
+        const QString playback = "https://example.test/clip.mp4";
+        const auto video = PcBackup::toWire({{"msgId", "2"}, {"fromUid", "42"}, {"toUid", "7"}, {"originMsgType", "chat.video.msg"},
+                                             {"message", QJsonObject{{"normalUrl", playback}}}});
+        QCOMPARE(video.value("content").toObject().value("href").toString(), playback);
+        QVERIFY(!video.value("content").toObject().contains("thumb"));
+    }
     void recordMapping() {
         const QJsonObject pc{{"msgId", "9007199254740993"}, {"cliMsgId", "44"},
             {"fromUid", "42"}, {"toUid", "42"}, {"originMsgType", "webchat"},
@@ -167,14 +179,15 @@ for mode in ['traversal','symlink','hardlink','pax-traversal','invalid-json','du
         QVERIFY2(PcBackup::unpack(tmp.filePath("tarfs.zl.zip"), tmp.filePath("tarfs"), "7", testKey(key), cancel, &error), qPrintable(error));
         QVERIFY(!PcBackup::unpack(tmp.filePath("test.zl.zip"), tmp.filePath("wrong-account"), "8", testKey(key), cancel, &error));
         QVERIFY(!PcBackup::unpack(tmp.filePath("test.zl.zip"), tmp.filePath("wrong-key"), "7", testKey(QByteArray(32, 'f')), cancel, &error));
-        for (const QString& attack : {"traversal", "symlink", "hardlink", "pax-traversal", "invalid-json", "duplicate",
+        for (const QString& attack : {"traversal", "symlink", "hardlink", "pax-traversal", "duplicate",
                                      "truncated-tar", "bad-checksum", "trailer", "oversized-entry", "nested-compression"}) {
             QVERIFY2(!PcBackup::unpack(tmp.filePath(attack + ".zl.zip"), tmp.filePath(attack), "7", testKey(key), cancel, &error), qPrintable(attack));
         }
         QVERIFY(!QFile::exists(tmp.filePath("escape")));
         QVERIFY(!PcBackup::unpack(tmp.filePath("unknown-layout.zl.zip"), tmp.filePath("unknown-layout"), "7", testKey(key), cancel, &error));
         QVERIFY(QDir(tmp.filePath("unknown-layout")).entryList(QDir::Files).isEmpty());
-        QVERIFY(!PcBackup::unpack(tmp.filePath("sqlite.zl.zip"), tmp.filePath("sqlite"), "7", testKey(key), cancel, &error));
+        QVERIFY2(PcBackup::unpack(tmp.filePath("invalid-json.zl.zip"), tmp.filePath("invalid-json"), "7", testKey(key), cancel, &error), qPrintable(error));
+        QVERIFY2(PcBackup::unpack(tmp.filePath("sqlite.zl.zip"), tmp.filePath("sqlite"), "7", testKey(key), cancel, &error), qPrintable(error));
         const auto destination = tmp.filePath("existing.zl.zip");
         QFile existing(destination); QVERIFY(existing.open(QIODevice::WriteOnly)); existing.write("keep"); existing.close();
         cancel = true;

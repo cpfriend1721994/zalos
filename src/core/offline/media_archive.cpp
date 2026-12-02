@@ -1,4 +1,5 @@
 #include "media_archive.h"
+#include "core/fs/file_utils.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -1007,7 +1008,7 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
                     if (dstFull.isEmpty()) continue;
                     QDir().mkpath(QFileInfo(dstFull).absolutePath());
                     QFile::remove(dstFull);
-                    if (!QFile::copy(srcFile, dstFull)) continue;
+                    if (!Fs::FileUtils::linkOrCopy(srcFile, dstFull)) continue;
                     QFile::setPermissions(dstFull, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
                     const qint64 sz = QFileInfo(dstFull).size();
                     if (sz > 0 && insertMediaItem(uHash, url, msgId, cliId, convId, kind, dstRel, fileName, sz, msgTs)) {

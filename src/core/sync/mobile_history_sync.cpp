@@ -657,7 +657,7 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
     }
     m_keys = generateKeyPair();
     if (m_keys.publicKeyBase64.isEmpty() || m_keys.privateKeyPem.isEmpty()) {
-        fail(L("Không tạo được khoá mã hoá cho phiên đồng bộ.", "Couldn't create the encryption key for this sync."));
+        fail(L("Không tạo được khóa mã hóa cho phiên đồng bộ.", "Couldn't create the encryption key for this sync."));
         return;
     }
     const quint64 gen = ++m_generation;
@@ -1091,7 +1091,7 @@ void MobileHistorySync::onBackupReady(const QJsonObject& data) {
         return;
     }
     if (m_url.isEmpty() || m_encryptedKey.isEmpty()) {
-        fail(L("Bản sao lưu thiếu đường dẫn tải hoặc khoá.", "The backup has no download link or key."));
+        fail(L("Bản sao lưu thiếu đường dẫn tải hoặc khóa.", "The backup has no download link or key."));
         return;
     }
     m_downloadAttempt = 0;
@@ -1255,7 +1255,7 @@ void MobileHistorySync::decryptAndRead() {
     bool ok = false;
     const QByteArray plainKey = rsaDecrypt(m_keys.privateKeyPem, m_encryptedKey, &ok);
     if (!ok || plainKey.isEmpty()) {
-        fail(L("Không giải mã được khoá của bản sao lưu.", "Couldn't decrypt the backup key."));
+        fail(L("Không giải mã được khóa của bản sao lưu.", "Couldn't decrypt the backup key."));
         return;
     }
     const QString keyText = backupKeyText(plainKey, m_format);

@@ -956,6 +956,7 @@ public:
     Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
     Q_INVOKABLE QVariantList searchConversationHits(const QString& query);
     Q_INVOKABLE bool revealMessage(const QString& msgId);
+    Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     enum class RevealResult { Shown, Missing, TooFar };
     static constexpr int kMaxRevealGap = 1500;
     RevealResult revealMessageResult(const QString& msgId);
@@ -1002,6 +1003,7 @@ public:
     Q_INVOKABLE static bool isVideoFileName(const QString& nameOrUrl);
     Q_INVOKABLE QString suggestedMediaFileName(const QString& url) const;
     Q_INVOKABLE QString suggestedMediaSaveUrl(const QString& url) const;
+    Q_INVOKABLE QString downloadFileUrl(const QString& fileName) const;
     Q_INVOKABLE QString annotatedImageTempPath() const;
     Q_INVOKABLE void notifyTyping();
     Q_INVOKABLE void acceptFriendRequest(const QString& uid);

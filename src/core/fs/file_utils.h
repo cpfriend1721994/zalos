@@ -8,6 +8,7 @@ namespace Zalos::Core::Fs {
 class FileUtils {
 public:
     static bool openLocalPath(const QString& path);
+    static bool linkOrCopy(const QString& source, const QString& target);
 
     static bool sandboxed();
 

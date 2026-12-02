@@ -75,6 +75,7 @@ public:
     };
     struct MergeResult {
         bool ok{false};
+        bool busy{false};
         int messagesAdded{0};
         int conversationsAdded{0};
         QString error;
@@ -84,6 +85,7 @@ public:
     using ArchivedFn = std::function<bool(const QString& url)>;
     static void keepArchivedAttachment(const Models::MessageItem& stored, Models::MessageItem* rebuilt,
                                        const ArchivedFn& archived);
+    void setArchivedLookup(ArchivedFn archived) { m_archived = std::move(archived); }
     MergeResult mergeFromSnapshot(const QString& snapshotPath);
     MergeResult mergePcSnapshot(const QString& snapshotPath);
     QString connectionNameForTesting() const { return m_db.connectionName(); }
@@ -213,6 +215,7 @@ private:
     QSqlDatabase m_db;
     std::unique_ptr<QSqlQuery> m_saveMessageQuery;
     std::unique_ptr<QSqlQuery> m_messageExistsQuery;
+    ArchivedFn m_archived;
     SaveStats m_saveStats;
     std::unique_ptr<QSqlQuery> m_checkCliMsgQuery;
     std::unique_ptr<QSqlQuery> m_deleteMessageByIdQuery;

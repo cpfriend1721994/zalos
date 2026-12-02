@@ -3,6 +3,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QVariantMap>
 
@@ -40,12 +41,15 @@ public:
     int estimateRevision() const { return m_estimateRevision; }
 
     void setAppVersion(const QString& version) { m_appVersion = version; }
+    static void setLanguage(const QString& language);
     void setImportRefreshHook(std::function<void()> hook) { m_importRefreshHook = std::move(hook); }
     using AttachmentsRestoredHook = std::function<void(const QVector<ZaloOfflineStore::AttachmentCandidate>&)>;
     void setAttachmentsRestoredHook(AttachmentsRestoredHook hook) { m_attachmentsRestoredHook = std::move(hook); }
     using PcKeyResult = std::function<void(PcBackup::KeyPtr)>;
     using PcKeyProvider = std::function<void(const QString&, PcKeyResult)>;
     void setPcKeyProvider(PcKeyProvider provider) { m_pcKeyProvider = std::move(provider); }
+    using HiddenThreadsProvider = std::function<QSet<QString>()>;
+    void setHiddenThreadsProvider(HiddenThreadsProvider provider) { m_hiddenThreads = std::move(provider); }
 
     Q_INVOKABLE void refreshEstimateAsync();
     Q_INVOKABLE qint64 estimatedBytes(bool includeMessages, bool includePhotos, bool includeVideos,
@@ -83,6 +87,7 @@ private:
     std::function<void()> m_importRefreshHook;
     AttachmentsRestoredHook m_attachmentsRestoredHook;
     PcKeyProvider m_pcKeyProvider;
+    HiddenThreadsProvider m_hiddenThreads;
 
     bool m_busy{false};
     bool m_exporting{false};

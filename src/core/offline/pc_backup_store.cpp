@@ -2,6 +2,7 @@
 #include "offline_store.h"
 #include "media_archive.h"
 #include "core/network/url_policy.h"
+#include "core/fs/file_utils.h"
 #include <QDateTime>
 #include <algorithm>
 #include <QDir>
@@ -18,7 +19,17 @@ namespace Zalos::Core::Offline::PcBackup {
 namespace {
 QString id(const QJsonValue& v) { return v.toVariant().toString(); }
 bool fail(QString* error, const QString& message) { if (error) *error = message; return false; }
-bool lines(const QString& path, const Cancel& cancel, const std::function<bool(const QJsonObject&)>& visit) {
+bool hasId(const QJsonObject& row, const char* field) {
+    const auto value = row.value(QLatin1String(field));
+    return (value.isString() || value.isDouble()) && !value.toVariant().toString().isEmpty();
+}
+bool validMessage(const QJsonObject& row) {
+    const auto type = row.value("originMsgType");
+    return hasId(row, "msgId") && hasId(row, "fromUid") && hasId(row, "toUid") && row.contains("message")
+        && (type.isUndefined() || type.isNull() || type.isString());
+}
+bool lines(const QString& path, const Cancel& cancel, const std::function<bool(const QJsonObject&)>& valid,
+           const std::function<bool(const QJsonObject&)>& visit) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return false;
     int count = 0;
@@ -28,7 +39,7 @@ bool lines(const QString& path, const Cancel& cancel, const std::function<bool(c
         if (line.size() > (16 << 20)) return false;
         if (line.trimmed().isEmpty()) continue;
         const auto doc = QJsonDocument::fromJson(line);
-        if (!doc.isObject() || !visit(doc.object())) return false;
+        if (!doc.isObject() || !valid(doc.object()) || !visit(doc.object())) return false;
     }
     return !cancel.load();
 }
@@ -39,7 +50,7 @@ QString first(const QJsonObject& object, std::initializer_list<const char*> keys
 QJsonObject object(const QJsonValue& value) {
     return value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object() : value.toObject();
 }
-Models::MessageItem stored(const QJsonObject& wire, const QString& uid) {
+Models::MessageItem stored(const QJsonObject& wire, const QString& uid, bool english) {
     Models::MessageItem item;
     item.id = id(wire.value("msgId"));
     item.cliMsgId = id(wire.value("cliMsgId"));
@@ -74,7 +85,9 @@ Models::MessageItem stored(const QJsonObject& wire, const QString& uid) {
     const int pcType = wire.value("_zaloPcRecord").toObject().value("msgType").toInt();
     if (type == "chat.undo" || type == "chat.delete.everyone" || pcType == 20 || pcType == -27) {
         item.isRecalled = true;
-        item.text = QStringLiteral("Tin nhắn đã thu hồi");
+        const bool deleted = type == "chat.delete.everyone" || pcType == -27;
+        item.text = english ? QString::fromUtf8(deleted ? "Message deleted" : "Message recalled")
+                            : QString::fromUtf8(deleted ? "Tin nhắn đã bị xóa" : "Tin nhắn đã thu hồi");
         item.messageType = QStringLiteral("text");
         item.mediaUrl.clear(); item.href.clear(); item.fileSize = 0;
     }
@@ -105,14 +118,15 @@ void collectUrls(const QJsonValue& value, QSet<QString>& urls, int depth = 0) {
 }
 }
 
-bool stageImport(const QString& directory, const QString& uid, const Cancel& cancel, QString* error) {
+bool stageImport(const QString& directory, const QString& uid, const Cancel& cancel, QString* error, bool english) {
     ZaloOfflineStore staging;
     if (!staging.initializeDatabase(QDir(directory).filePath("offline.db")))
         return fail(error, QStringLiteral("Cannot create import database."));
     staging.bindOwner(uid);
     if (staging.ownerUid() != uid) return fail(error, QStringLiteral("Cannot bind import account."));
     QHash<QString, Models::ConversationItem> conversations;
-    if (!lines(extractedPath(directory, databasePath({}, uid, "zconversation")), cancel, [&](const QJsonObject& row) {
+    const auto validConversation = [](const QJsonObject& row) { return hasId(row, "userId"); };
+    if (!lines(extractedPath(directory, databasePath({}, uid, "zconversation")), cancel, validConversation, [&](const QJsonObject& row) {
         Models::ConversationItem c;
         c.id = id(row.value("userId"));
         c.isGroup = row.value("isGroup").toVariant().toBool() || c.id.startsWith('g');
@@ -133,10 +147,15 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
     if (!create.exec("CREATE TABLE media_items (url_hash TEXT PRIMARY KEY, url TEXT, msg_id TEXT, cli_msg_id TEXT, conv_id TEXT, kind TEXT, local_path TEXT, file_name TEXT, msg_ts INTEGER)"))
         return fail(error, create.lastError().text());
     if (!media.db.transaction()) return fail(error, QStringLiteral("Cannot begin media staging."));
+    QSqlQuery insert(media.db);
+    QSqlQuery known(media.db);
+    if (!insert.prepare("INSERT OR IGNORE INTO media_items VALUES (?,?,?,?,?,?,?,?,?)")
+        || !known.prepare("SELECT 1 FROM media_items WHERE url_hash = ? LIMIT 1"))
+        return fail(error, QStringLiteral("Cannot prepare media staging."));
     if (!staging.beginBatch()) return fail(error, QStringLiteral("Cannot begin import batch."));
     qint64 stagedMediaBytes = 0;
     int stagedMediaCount = 0;
-    const bool imported = lines(extractedPath(directory, databasePath({}, uid, "zmessage")), cancel, [&](const QJsonObject& source) {
+    const bool imported = lines(extractedPath(directory, databasePath({}, uid, "zmessage")), cancel, validMessage, [&](const QJsonObject& source) {
         auto wire = toWire(source);
         const auto row = wire.value("_zaloPcRecord").toObject();
         const QString recipient = id(row.value("toUid"));
@@ -146,7 +165,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (group && conv.startsWith('g')) conv.remove(0, 1);
         if (conv.isEmpty()) return false;
         wire["idTo"] = group ? conv : recipient;
-        auto item = stored(wire, uid);
+        auto item = stored(wire, uid, english);
         if (item.id.isEmpty()) return false;
         auto save = [&] { return staging.saveMessage(conv, item, wire, group); };
         const QString convKey = (group ? "g" : "") + conv;
@@ -212,13 +231,12 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
             if (!QFileInfo::exists(dst)) {
                 const auto size = QFileInfo(archiveFile).size();
                 if (++stagedMediaCount > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes
-                    || !QFile::copy(archiveFile, dst)) return false;
+                    || !Fs::FileUtils::linkOrCopy(archiveFile, dst)) return false;
                 stagedMediaBytes += size;
             }
             if (QFileInfo(dst).size() <= 0) continue;
-            QSqlQuery insert(media.db);
-            insert.prepare("INSERT OR IGNORE INTO media_items VALUES (?,?,?,?,?,?,?,?,?)");
-            for (const QVariant& v : QVariantList{hash, url, item.id, item.cliMsgId, conv, kind, rel, fileName, item.ts}) insert.addBindValue(v);
+            const QVariantList values{hash, url, item.id, item.cliMsgId, conv, kind, rel, fileName, item.ts};
+            for (int i = 0; i < values.size(); ++i) insert.bindValue(i, values.at(i));
             if (!insert.exec()) return false;
             archived.insert(url);
         }
@@ -227,10 +245,10 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
             const QString url = Network::UrlPolicy::sanitizeRemoteReference(value);
             if (url.isEmpty()) return false;
             if (archived.contains(url)) return true;
-            QSqlQuery known(media.db);
-            known.prepare("SELECT 1 FROM media_items WHERE url_hash = ? LIMIT 1");
-            known.addBindValue(MediaArchive::urlHashOf(url));
-            return known.exec() && known.next();
+            known.bindValue(0, MediaArchive::urlHashOf(url));
+            const bool found = known.exec() && known.next();
+            known.finish();
+            return found;
         };
         QString full;
         for (const auto& key : {"oriUrl", "hdUrl", "normalUrl"}) {
@@ -259,6 +277,8 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         else if (contentValue.isObject()) wire["content"] = contentObject;
         return save();
     });
+    insert.finish();
+    known.finish();
     if (!staging.endBatch() || !imported || !media.db.commit())
         return fail(error, cancel.load() ? QStringLiteral("Cancelled.") : QStringLiteral("Cannot convert Zalo PC messages."));
     for (const auto& c : conversations) if (!staging.saveConversation(c)) return fail(error, QStringLiteral("Cannot stage conversation."));
@@ -267,12 +287,10 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
 
 bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
                  const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
-                 int* localNoticesSkipped, ExportIssue* issue, int* missingMedia,
-                 int* unsupportedMedia) {
-    if (localNoticesSkipped) *localNoticesSkipped = 0;
-    if (issue) *issue = ExportIssue::None;
-    if (missingMedia) *missingMedia = 0;
-    if (unsupportedMedia) *unsupportedMedia = 0;
+                 ExportCounts* counts) {
+    ExportCounts local;
+    ExportCounts& tally = counts ? *counts : local;
+    tally = {};
     auto segment = [](const QString& value) {
         return !value.isEmpty() && value != "." && value != ".." && !value.contains('/')
             && !value.contains('\\') && !value.contains(':') && !value.contains(QChar(0));
@@ -302,12 +320,12 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
         if (wire.isEmpty()) {
             if (q.value(8).toString() == "system" && q.value(2).toString() == "system"
                 && q.value(0).toString().startsWith("sys-")) {
-                if (localNoticesSkipped) ++*localNoticesSkipped;
+                ++tally.localNotices;
                 continue;
             }
             if (q.value(8).toString() != "text") {
-                if (issue) *issue = ExportIssue::MissingOriginal;
-                return fail(error, QStringLiteral("A message has no original payload."));
+                ++tally.unsupportedMessages;
+                continue;
             }
             wire = {{"content", q.value(3).toString()}, {"msgType", "webchat"}};
         }
@@ -317,8 +335,8 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
         wire["ts"] = q.value(4).toLongLong();
         const auto pc = toPc(wire, uid, group);
         if (pc.isEmpty()) {
-            if (issue) *issue = ExportIssue::UnsupportedMessage;
-            return fail(error, QStringLiteral("Unsupported PC message type."));
+            ++tally.unsupportedMessages;
+            continue;
         }
         const auto type = wire.value("msgType").toString();
         const QString kind = type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" ? "photos"
@@ -383,14 +401,15 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
                 omitted.remove(relative);
                 QDir().mkpath(QFileInfo(dst).absolutePath());
                 const auto size = QFileInfo(src).size();
-                if (destinations.size() > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes || !QFile::copy(src, dst))
+                if (destinations.size() > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes
+                    || !Fs::FileUtils::linkOrCopy(src, dst))
                     return fail(error, QStringLiteral("Cannot stage media export."));
                 stagedMediaBytes += size;
             }
         }
         const auto held = int(std::count(omitted.cbegin(), omitted.cend(), true));
-        if (missingMedia) *missingMedia = int(omitted.size()) - held;
-        if (unsupportedMedia) *unsupportedMedia = held;
+        tally.missingMedia = int(omitted.size()) - held;
+        tally.unsupportedMedia = held;
     }
     return !cancel.load();
 }

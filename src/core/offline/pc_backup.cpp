@@ -77,9 +77,14 @@ QJsonObject toWire(const QJsonObject& input) {
     if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" || type == "chat.video.msg") {
         auto body = record.value("message").toObject();
         QString href = body.value("oriUrl").toString();
+        if (href.isEmpty()) href = body.value("hdUrl").toString();
         if (href.isEmpty()) href = body.value("normalUrl").toString();
         body["href"] = href;
-        body["thumb"] = body.value("thumbUrl");
+        QString thumb = body.value("thumbUrl").toString();
+        if (thumb.isEmpty() && type != "chat.video.msg") thumb = body.value("normalUrl").toString();
+        if (thumb.isEmpty() && type != "chat.video.msg") thumb = href;
+        if (thumb.isEmpty()) body.remove("thumb");
+        else body["thumb"] = thumb;
         wire["content"] = body;
     }
     qint64 ts = record.value("sendDttm").toVariant().toLongLong();
@@ -161,7 +166,6 @@ QString resourcePath(const QJsonObject& record, const QString& url, const QStrin
     return uid + "/ZaloDownloads/resource/" + conv + '/' + folder + '/' + name;
 }
 namespace {
-constexpr qint64 maxLine = 16 << 20;
 constexpr qint64 tarTrailerBytes = 1024;
 bool fail(QString* error, const QString& message) {
     if (error) *error = message;
@@ -199,7 +203,8 @@ bool knownMember(const QString& path, const QString& uid, bool directory) {
     if (!buckets.contains(section)) return false;
     return directory ? parts.size() <= 4 : parts.size() >= 4 && parts.size() <= 5;
 }
-bool copyBytes(QIODevice& source, QIODevice& target, qint64 count, const Cancel& cancel) {
+template <typename Source, typename Sink>
+bool copyBytes(Source& source, Sink& target, qint64 count, const Cancel& cancel) {
     while (count > 0 && !cancel.load()) {
         const QByteArray data = source.read(qMin<qint64>(count, 65536));
         if (data.isEmpty() || target.write(data) != data.size()) return false;
@@ -207,37 +212,116 @@ bool copyBytes(QIODevice& source, QIODevice& target, qint64 count, const Cancel&
     }
     return count == 0 && !cancel.load();
 }
-bool crypt(QIODevice& input, QIODevice& output, const QByteArray& key, bool encrypt,
-           const Cancel& cancel, QString* error) {
-    if (!validKey(key)) return fail(error, QStringLiteral("Invalid Zalo PC key (expected 32 hex characters)."));
-    QByteArray digest = QCryptographicHash::hash(key, QCryptographicHash::Sha256);
-    std::array<unsigned char, 16> iv{};
-    std::memcpy(iv.data(), "zie", 3);
-    std::memcpy(iv.data() + 3, key.constData(), 13);
-    std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)> ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
-    const bool initialized = ctx && EVP_CipherInit_ex(ctx.get(), EVP_aes_256_cbc(), nullptr,
-        reinterpret_cast<const unsigned char*>(digest.constData()),
-        iv.data(), encrypt ? 1 : 0) == 1;
-    OPENSSL_cleanse(digest.data(), size_t(digest.size()));
-    OPENSSL_cleanse(iv.data(), iv.size());
-    if (!initialized) return fail(error, QStringLiteral("Cannot initialize Zalo PC cipher."));
-    qint64 total = 0;
-    QByteArray buffer(65536 + EVP_MAX_BLOCK_LENGTH, Qt::Uninitialized);
-    while (!input.atEnd()) {
-        if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
-        const QByteArray data = input.read(65536);
-        int size = 0;
-        if (data.isEmpty() || EVP_CipherUpdate(ctx.get(), reinterpret_cast<unsigned char*>(buffer.data()), &size,
-                reinterpret_cast<const unsigned char*>(data.constData()), int(data.size())) != 1
-            || (total += size) > maxBackupBytes || output.write(buffer.constData(), size) != size)
-            return fail(error, QStringLiteral("Cannot process Zalo PC backup (limit: 32 GiB)."));
+class Cipher {
+public:
+    Cipher(const QByteArray& key, bool encrypt) {
+        if (!validKey(key)) return;
+        QByteArray digest = QCryptographicHash::hash(key, QCryptographicHash::Sha256);
+        std::array<unsigned char, 16> iv{};
+        std::memcpy(iv.data(), "zie", 3);
+        std::memcpy(iv.data() + 3, key.constData(), 13);
+        m_ok = m_ctx && EVP_CipherInit_ex(m_ctx.get(), EVP_aes_256_cbc(), nullptr,
+            reinterpret_cast<const unsigned char*>(digest.constData()), iv.data(), encrypt ? 1 : 0) == 1;
+        OPENSSL_cleanse(digest.data(), size_t(digest.size()));
+        OPENSSL_cleanse(iv.data(), iv.size());
     }
-    int size = 0;
-    if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
-    if (EVP_CipherFinal_ex(ctx.get(), reinterpret_cast<unsigned char*>(buffer.data()), &size) != 1)
-        return fail(error, QStringLiteral("Wrong Zalo PC key or damaged backup."));
-    return output.write(buffer.constData(), size) == size || fail(error, QStringLiteral("Cannot write backup."));
-}
+    bool ok() const { return m_ok; }
+    bool update(const QByteArray& input, QByteArray* output) {
+        output->resize(input.size() + EVP_MAX_BLOCK_LENGTH);
+        int size = 0;
+        m_ok = m_ok && EVP_CipherUpdate(m_ctx.get(), reinterpret_cast<unsigned char*>(output->data()), &size,
+            reinterpret_cast<const unsigned char*>(input.constData()), int(input.size())) == 1;
+        output->resize(m_ok ? size : 0);
+        return m_ok;
+    }
+    bool finish(QByteArray* output) {
+        output->resize(EVP_MAX_BLOCK_LENGTH);
+        int size = 0;
+        m_ok = m_ok && EVP_CipherFinal_ex(m_ctx.get(), reinterpret_cast<unsigned char*>(output->data()), &size) == 1;
+        output->resize(m_ok ? size : 0);
+        return m_ok;
+    }
+
+private:
+    std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)> m_ctx{EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free};
+    bool m_ok = false;
+};
+class PlainReader {
+public:
+    PlainReader(QIODevice& input, const QByteArray& key, const Cancel& cancel)
+        : m_input(input), m_cipher(key, false), m_cancel(cancel) {}
+    bool ok() const { return m_cipher.ok(); }
+    bool failed() const { return m_failed; }
+    bool finished() const { return m_done && !m_failed; }
+    qint64 remainingBound() const { return m_input.size() - m_input.pos() + available(); }
+    QByteArray read(qint64 count) {
+        while (available() < count && fill()) {}
+        const qint64 take = qMin(count, available());
+        const QByteArray out = m_buffer.mid(m_offset, take);
+        m_offset += take;
+        if (m_offset >= (1 << 20)) {
+            m_buffer.remove(0, m_offset);
+            m_offset = 0;
+        }
+        return out;
+    }
+    bool atEnd() {
+        while (available() == 0) if (!fill()) return true;
+        return false;
+    }
+
+private:
+    qint64 available() const { return m_buffer.size() - m_offset; }
+    bool fill() {
+        if (m_done) return false;
+        QByteArray chunk;
+        if (m_cancel.load()) {
+            m_done = m_failed = true;
+        } else if (!m_input.atEnd()) {
+            const QByteArray data = m_input.read(65536);
+            if (data.isEmpty() || !m_cipher.update(data, &chunk)) m_done = m_failed = true;
+        } else {
+            m_done = true;
+            m_failed = !m_cipher.finish(&chunk);
+        }
+        if (m_failed) return false;
+        m_buffer.append(chunk);
+        return true;
+    }
+    QIODevice& m_input;
+    Cipher m_cipher;
+    const Cancel& m_cancel;
+    QByteArray m_buffer;
+    qint64 m_offset = 0;
+    bool m_done = false;
+    bool m_failed = false;
+};
+class CipherWriter {
+public:
+    CipherWriter(QIODevice& output, const QByteArray& key) : m_output(output), m_cipher(key, true) {}
+    bool ok() const { return m_cipher.ok() && !m_failed; }
+    qint64 written() const { return m_written; }
+    qint64 write(const QByteArray& data) {
+        QByteArray out;
+        if (m_failed || !m_cipher.update(data, &out) || m_output.write(out) != out.size()) {
+            m_failed = true;
+            return -1;
+        }
+        m_written += data.size();
+        return data.size();
+    }
+    bool finish() {
+        QByteArray out;
+        m_failed = m_failed || !m_cipher.finish(&out) || m_output.write(out) != out.size();
+        return !m_failed;
+    }
+
+private:
+    QIODevice& m_output;
+    Cipher m_cipher;
+    qint64 m_written = 0;
+    bool m_failed = false;
+};
 QByteArray field(const QByteArray& header, int start, int size) {
     return header.mid(start, size).split('\0').first();
 }
@@ -248,31 +332,6 @@ bool number(const QByteArray& data, quint64* value) {
     bool ok = false;
     *value = text.toULongLong(&ok, 8);
     return ok;
-}
-bool validateLines(const QString& path, bool messages, const Cancel& cancel, QString* error) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) return fail(error, QStringLiteral("Missing Zalo PC database."));
-    while (!file.atEnd()) {
-        if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
-        QByteArray line = file.readLine(maxLine + 1);
-        if (line.size() > maxLine) return fail(error, QStringLiteral("Zalo PC JSON line is too large."));
-        if (line.trimmed().isEmpty()) continue;
-        QJsonParseError parseError;
-        const auto doc = QJsonDocument::fromJson(line, &parseError);
-        if (parseError.error != QJsonParseError::NoError || !doc.isObject())
-            return fail(error, QStringLiteral("Invalid JSON in Zalo PC database."));
-        const auto row = doc.object();
-        auto hasId = [&](const char* field) {
-            const auto value = row.value(QLatin1String(field));
-            return (value.isString() || value.isDouble()) && !value.toVariant().toString().isEmpty();
-        };
-        if ((!messages && !hasId("userId"))
-            || (messages && (!hasId("msgId") || !hasId("fromUid") || !hasId("toUid")
-                || !row.contains("message") || (!row.value("originMsgType").isUndefined()
-                    && !row.value("originMsgType").isNull() && !row.value("originMsgType").isString()))))
-            return fail(error, QStringLiteral("Invalid Zalo PC database record."));
-    }
-    return true;
 }
 }
 
@@ -309,16 +368,18 @@ bool unpack(const QString& source, const QString& directory, const QString& uid,
     if (!QRegularExpression(QStringLiteral("^[0-9]+$")).match(uid).hasMatch())
         return fail(error, QStringLiteral("Invalid account UID."));
     if (!QDir().mkpath(directory)) return fail(error, QStringLiteral("Cannot create staging directory."));
-    QTemporaryFile tar(QDir(directory).filePath(QStringLiteral("plain-XXXXXX")));
     QFile input(source);
-    if (!key || !QFileInfo(source).isFile() || !input.open(QIODevice::ReadOnly) || !tar.open() || input.size() > maxBackupBytes
+    if (!key || !QFileInfo(source).isFile() || !input.open(QIODevice::ReadOnly) || input.size() > maxBackupBytes
         || input.size() == 0 || input.size() % 16 != 0)
         return fail(error, QStringLiteral("Invalid or unreadable Zalo PC backup."));
-    const bool decrypted = crypt(input, tar, key->bytes(), false, cancel, error);
+    PlainReader tar(input, key->bytes(), cancel);
     key.reset();
-    if (!decrypted || !tar.seek(0)) return false;
-    struct Entry { QString member; qint64 offset; qint64 size; };
-    QList<Entry> files;
+    if (!tar.ok()) return fail(error, QStringLiteral("Cannot initialize Zalo PC cipher."));
+    QStringList written;
+    bool complete = false;
+    const auto discard = qScopeGuard([&] {
+        if (!complete) for (const auto& path : std::as_const(written)) QFile::remove(path);
+    });
     QSet<QString> seen;
     QString paxPath;
     bool ended = false;
@@ -342,7 +403,7 @@ bool unpack(const QString& source, const QString& directory, const QString& uid,
         for (int i = 0; i < 512; ++i) actual += (i >= 148 && i < 156) ? 32 : static_cast<unsigned char>(header[i]);
         if (!number(header.mid(148, 8), &checksum) || actual != checksum
             || !number(header.mid(124, 12), &size) || size > quint64(maxBackupBytes)
-            || size > quint64(tar.size() - tar.pos()) || ++entries > maxBackupEntries)
+            || size > quint64(tar.remainingBound()) || ++entries > maxBackupEntries)
             return fail(error, QStringLiteral("Invalid tar header or archive limit exceeded."));
         QString path = QString::fromUtf8(field(header, 0, 100));
         const QString prefix = QString::fromUtf8(field(header, 345, 155));
@@ -351,6 +412,7 @@ bool unpack(const QString& source, const QString& directory, const QString& uid,
         if (type == 'x') {
             if (size > 65536 || !paxPath.isEmpty()) return fail(error, QStringLiteral("Invalid PAX header."));
             const QByteArray pax = tar.read(qint64(size));
+            if (pax.size() != qint64(size)) return fail(error, QStringLiteral("Truncated PAX header."));
             int offset = 0;
             while (offset < pax.size()) {
                 const int space = pax.indexOf(' ', offset);
@@ -378,27 +440,27 @@ bool unpack(const QString& source, const QString& directory, const QString& uid,
                 return fail(error, QStringLiteral("Backup belongs to another account or contains an unsupported entry."));
             if (seen.contains(path)) return fail(error, QStringLiteral("Duplicate tar entry."));
             seen.insert(path);
-            if (!isDirectory) files.append({path, tar.pos(), qint64(size)});
-            if (!tar.seek(tar.pos() + qint64(size))) return fail(error, QStringLiteral("Invalid tar entry."));
+            if (!isDirectory) {
+                const QString target = extractedPath(directory, path);
+                QFile out(target);
+                if (!out.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+                    return fail(error, QStringLiteral("Cannot extract Zalo PC backup."));
+                written.append(target);
+                if (!out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+                    || !copyBytes(tar, out, qint64(size), cancel) || !out.flush())
+                    return fail(error, cancel.load() ? QStringLiteral("Cancelled.") : QStringLiteral("Cannot extract Zalo PC backup."));
+            }
         }
         const qint64 padding = (512 - qint64(size % 512)) % 512;
         if (tar.read(padding).size() != padding) return fail(error, QStringLiteral("Truncated tar entry."));
     }
+    if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+    if (!tar.finished()) return fail(error, QStringLiteral("Wrong Zalo PC key or damaged backup."));
     if (!ended || !paxPath.isEmpty()) return fail(error, QStringLiteral("Incomplete tar archive."));
-    const auto messages = databasePath({}, uid, "zmessage");
-    const auto conversations = databasePath({}, uid, "zconversation");
-    if (!seen.contains(messages) || !seen.contains(conversations))
+    if (!seen.contains(databasePath({}, uid, "zmessage")) || !seen.contains(databasePath({}, uid, "zconversation")))
         return fail(error, QStringLiteral("Missing Zalo PC database."));
-    for (const auto& file : files) {
-        if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
-        QFile out(extractedPath(directory, file.member));
-        if (!tar.seek(file.offset) || !out.open(QIODevice::WriteOnly | QIODevice::NewOnly)
-            || !out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
-            || !copyBytes(tar, out, file.size, cancel) || !out.flush())
-            return fail(error, QStringLiteral("Cannot extract Zalo PC backup."));
-    }
-    return validateLines(extractedPath(directory, messages), true, cancel, error)
-        && validateLines(extractedPath(directory, conversations), false, cancel, error);
+    complete = true;
+    return true;
 }
 
 bool pack(const QString& directory, const QString& destination, KeyPtr key,
@@ -407,13 +469,17 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
     if (!key || !destinationInfo.isAbsolute() || destinationInfo.isSymLink()
         || (destinationInfo.exists() && !destinationInfo.isFile()))
         return fail(error, QStringLiteral("Invalid backup destination."));
-    QTemporaryFile tar(QDir(directory).filePath(QStringLiteral("output-XXXXXX")));
-    if (!tar.open()) return fail(error, QStringLiteral("Cannot create tar staging file."));
+    QTemporaryFile out(QDir(destinationInfo.absolutePath()).filePath(QStringLiteral(".zalos-pc-backup-XXXXXX")));
+    if (!out.open() || !out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner))
+        return fail(error, QStringLiteral("Cannot open export destination."));
+    CipherWriter tar(out, key->bytes());
+    key.reset();
+    if (!tar.ok()) return fail(error, QStringLiteral("Cannot initialize Zalo PC cipher."));
     QDirIterator it(directory, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
     int entries = 0;
     while (it.hasNext()) {
+        if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
         const QString source = it.next();
-        if (source == tar.fileName()) continue;
         if (++entries > maxBackupEntries) return fail(error, QStringLiteral("Tar entry limit exceeded."));
         const QByteArray path = QDir(directory).relativeFilePath(source).toUtf8();
         QByteArray name = path, prefix;
@@ -427,7 +493,7 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
         if (!in.open(QIODevice::ReadOnly) || in.size() >= (qint64(1) << 33))
             return fail(error, QStringLiteral("Cannot read export entry."));
         const auto padding = (512 - in.size() % 512) % 512;
-        if (tar.size() + 512 + in.size() + padding + tarTrailerBytes + 16 > maxBackupBytes)
+        if (tar.written() + 512 + in.size() + padding + tarTrailerBytes + 16 > maxBackupBytes)
             return fail(error, QStringLiteral("Tar export limit exceeded."));
         QByteArray header(512, '\0');
         auto put = [&](int offset, const QByteArray& data) { std::memcpy(header.data() + offset, data.constData(), size_t(data.size())); };
@@ -442,14 +508,9 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
         const QByteArray pad(padding, '\0');
         if (tar.write(pad) != pad.size()) return fail(error, QStringLiteral("Cannot write tar padding."));
     }
-    if (tar.write(QByteArray(tarTrailerBytes, '\0')) != tarTrailerBytes || !tar.seek(0))
-        return fail(error, QStringLiteral("Cannot finish tar archive."));
-    QTemporaryFile out(QDir(destinationInfo.absolutePath()).filePath(QStringLiteral(".zalos-pc-backup-XXXXXX")));
-    if (!out.open() || !out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner))
-        return fail(error, QStringLiteral("Cannot open export destination."));
-    const bool encrypted = crypt(tar, out, key->bytes(), true, cancel, error);
-    key.reset();
-    if (!encrypted) return false;
+    if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+    if (tar.write(QByteArray(tarTrailerBytes, '\0')) != tarTrailerBytes || !tar.finish())
+        return fail(error, QStringLiteral("Cannot finish Zalo PC backup."));
     if (!out.flush()) return fail(error, QStringLiteral("Cannot flush Zalo PC backup."));
 #ifdef Q_OS_UNIX
     if (::fsync(out.handle()) != 0) return fail(error, QStringLiteral("Cannot sync Zalo PC backup."));

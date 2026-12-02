@@ -33,10 +33,14 @@ QString extractedPath(const QString& directory, const QString& member);
 QJsonObject toWire(const QJsonObject& record);
 QJsonObject toPc(const QJsonObject& wire, const QString& uid, bool group);
 QString resourcePath(const QJsonObject& record, const QString& url, const QString& kind, const QString& uid);
-bool stageImport(const QString& directory, const QString& uid, const Cancel& cancel, QString* error);
-enum class ExportIssue { None, MissingOriginal, UnsupportedMessage };
+bool stageImport(const QString& directory, const QString& uid, const Cancel& cancel, QString* error, bool english = false);
+struct ExportCounts {
+    int localNotices = 0;
+    int unsupportedMessages = 0;
+    int missingMedia = 0;
+    int unsupportedMedia = 0;
+};
 bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
                  const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
-                 int* localNoticesSkipped = nullptr, ExportIssue* issue = nullptr, int* missingMedia = nullptr,
-                 int* unsupportedMedia = nullptr);
+                 ExportCounts* counts = nullptr);
 }

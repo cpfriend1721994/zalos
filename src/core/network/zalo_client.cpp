@@ -253,6 +253,8 @@ ZaloClient::ZaloClient(QObject* parent)
         if (activeSession) activeSession->fetchPcBackupKey(owner, std::move(done));
         else done({});
     });
+    m_dataTransfer->setHiddenThreadsProvider([this]() { return m_hiddenThreads; });
+    m_offlineStore->setArchivedLookup(archivedUrl());
     m_dataTransfer->setAttachmentsRestoredHook([this](const QVector<Offline::ZaloOfflineStore::AttachmentCandidate>& restored) {
         for (const auto& item : restored)
             m_messageModel->setAttachment(item.convId, item.messageId, item.mediaUrl, item.href, item.fileSize);
@@ -623,6 +625,7 @@ ZaloClient::ZaloClient(QObject* parent)
     m_qrTimer->start(1000);
 
     m_apiClient->setLanguage(m_appLanguage);
+    Offline::DataTransfer::setLanguage(m_appLanguage);
     if (m_apiClient->restoreSavedSession(m_appLanguage)) {
         m_restoringSession = true;
         m_isLoggingIn = true;

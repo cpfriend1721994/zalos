@@ -356,6 +356,7 @@ ColumnLayout {
             }
 
             Flow {
+                objectName: "backupActionRow"
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
                 ZButton {
@@ -368,11 +369,7 @@ ColumnLayout {
                     variant: "secondary"
                     text: I18n.t("Xuất cho Zalo PC…", "Export for Zalo PC…")
                     enabled: !ZaloClient.dataTransfer.busy && expMessages.checked
-                    onClicked: {
-                        exportPcBackupPicker.currentFile = "file://" + ZaloClient.downloadDirectory + "/backup_zalo_"
-                            + Qt.formatDateTime(new Date(), "dd_MM_yyyy") + ".zl.zip"
-                        exportPcBackupPicker.open()
-                    }
+                    onClicked: pcKeyDialog.ask("export", "")
                 }
                 ZButton {
                     variant: "secondary"
@@ -391,8 +388,8 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.t("Tệp .zbak dùng mã kiểm tra toàn vẹn và không mã hóa. Tệp .zl.zip dùng mã hóa của Zalo PC và cần phiên đăng nhập trực tuyến để lấy khóa.",
-                             ".zbak uses an integrity check and is unencrypted. .zl.zip uses Zalo PC encryption and requires an online session to get the key.")
+                text: I18n.t("Tệp .zbak chỉ Zalos mở được và không được bảo vệ, hãy cất giữ cẩn thận. Tệp .zl.zip mở được bằng Zalo PC và cần đang đăng nhập. Trò chuyện ẩn không được xuất.",
+                             ".zbak opens only in Zalos and is not protected, so keep it somewhere safe. .zl.zip opens in Zalo PC and needs you to be signed in. Hidden chats are not exported.")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
@@ -429,7 +426,7 @@ ColumnLayout {
         fileMode: ZFilePicker.SaveFile
         title: I18n.t("Lưu tệp sao lưu Zalos", "Save Zalos backup")
         nameFilters: [I18n.t("Tệp sao lưu Zalos (*.zbak)", "Zalos backups (*.zbak)")]
-        currentFile: "file://" + ZaloClient.downloadDirectory + "/zalos-backup.zbak"
+        currentFile: ZaloClient.downloadFileUrl("zalos-backup.zbak")
         onAccepted: ZaloClient.dataTransfer.startExport(
             selectedFile.toString(), expMessages.checked, expPhotos.checked,
             expVideos.checked, expFiles.checked, expVoice.checked)
@@ -450,6 +447,51 @@ ColumnLayout {
         fileMode: ZFilePicker.OpenFile
         title: I18n.t("Chọn bản sao lưu Zalos hoặc Zalo PC", "Choose Zalos or Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu (*.zbak *.zl.zip)", "Backups (*.zbak *.zl.zip)")]
-        onAccepted: ZaloClient.dataTransfer.startImport(selectedFile.toString())
+        onAccepted: {
+            const file = selectedFile.toString()
+            if (file.toLowerCase().endsWith(".zl.zip")) pcKeyDialog.ask("import", file)
+            else ZaloClient.dataTransfer.startImport(file)
+        }
+    }
+
+    ZConfirmDialog {
+        id: pcKeyDialog
+        objectName: "pcBackupConsentDialog"
+        property string action: ""
+        property string file: ""
+        function ask(nextAction: string, nextFile: string): void {
+            pcKeyDialog.action = nextAction
+            pcKeyDialog.file = nextFile
+            pcKeyDialog.open()
+        }
+        maxWidth: Theme.dp(380)
+        title: I18n.t("Dùng bản sao lưu Zalo PC?", "Use a Zalo PC backup?")
+        okText: I18n.t("Tiếp tục", "Continue")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Để mở hoặc tạo tệp .zl.zip, Zalos cần lấy mã khóa sao lưu từ Zalo như Zalo PC. Zalo có thể ghi nhận đây là một lần đăng nhập Zalo PC trên tài khoản của bạn.",
+                         "To open or create a .zl.zip file, Zalos needs to get your backup key from Zalo the way Zalo PC does. Zalo may record this as a Zalo PC sign-in on your account.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+        onAccepted: {
+            const nextAction = pcKeyDialog.action
+            const nextFile = pcKeyDialog.file
+            pcKeyDialog.action = ""
+            pcKeyDialog.file = ""
+            if (nextAction === "import") {
+                ZaloClient.dataTransfer.startImport(nextFile)
+            } else if (nextAction === "export") {
+                exportPcBackupPicker.currentFile = ZaloClient.downloadFileUrl(
+                    "backup_zalo_" + Qt.formatDateTime(new Date(), "dd_MM_yyyy") + ".zl.zip")
+                exportPcBackupPicker.open()
+            }
+        }
+        onRejected: {
+            pcKeyDialog.action = ""
+            pcKeyDialog.file = ""
+        }
     }
 }

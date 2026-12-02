@@ -72,8 +72,107 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(file.readAll(), QByteArray("original backup"));
         const auto status = exported.first().at(2).toString();
-        QVERIFY(status.contains(".zbak"));
-        QVERIFY2(status.contains("loại tin nhắn") || status.contains("message type"), qPrintable(status));
+        QVERIFY2(status.contains("tên tệp khác") || status.contains("another file name"), qPrintable(status));
+        file.close();
+        const auto fresh = tmp.filePath("fresh.zl.zip");
+        transfer.startExport(fresh, true, false, false, false, false);
+        QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
+        QVERIFY(exported.at(1).at(0).toBool());
+        QVERIFY(QFileInfo::exists(fresh));
+        const auto skipped = exported.at(1).at(2).toString();
+        QVERIFY2(skipped.contains(".zbak"), qPrintable(skipped));
+    }
+    void hiddenThreadsStayOutOfPcExport() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner("7");
+        for (const QString& conv : {QStringLiteral("42"), QStringLiteral("43")}) {
+            Zalos::Core::Models::MessageItem message;
+            message.id = conv == QLatin1String("42") ? QStringLiteral("101") : QStringLiteral("102");
+            message.senderId = conv;
+            message.messageType = "text";
+            message.text = "fixture " + conv;
+            message.ts = QDateTime::currentMSecsSinceEpoch();
+            QVERIFY(store.saveMessage(conv, message, {{"msgType", "webchat"}, {"content", message.text}}, false));
+        }
+        const QByteArray key("0123456789abcdef0123456789abcdef");
+        DataTransfer transfer(&store, nullptr);
+        transfer.setPcKeyProvider([key](const QString&, DataTransfer::PcKeyResult callback) {
+            callback(std::make_shared<PcBackup::Key>(key));
+        });
+        transfer.setHiddenThreadsProvider([] { return QSet<QString>{QStringLiteral("43")}; });
+        QSignalSpy exported(&transfer, &DataTransfer::exportFinished);
+        const auto path = tmp.filePath("hidden.zl.zip");
+        transfer.startExport(path, true, false, false, false, false);
+        QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+        QVERIFY2(exported.first().at(0).toBool(), qPrintable(exported.first().at(2).toString()));
+        std::atomic<bool> cancel{false};
+        QString error;
+        QVERIFY2(PcBackup::unpack(path, tmp.filePath("out"), "7", testKey(key), cancel, &error), qPrintable(error));
+        QFile messages(PcBackup::extractedPath(tmp.filePath("out"), PcBackup::databasePath({}, "7", "zmessage")));
+        QVERIFY(messages.open(QIODevice::ReadOnly));
+        const auto body = messages.readAll();
+        QVERIFY(body.contains("fixture 42"));
+        QVERIFY(!body.contains("fixture 43"));
+    }
+    void rescuedAttachmentRelinksPcRecord() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner("7");
+        const QString oldUrl = "https://example.test/expired.jpg";
+        const QString oldThumb = "https://example.test/expired-thumb.jpg";
+        const QString newUrl = "https://example.test/rescued.jpg";
+        const QJsonObject record{{"msgId", "101"}, {"cliMsgId", "201"}, {"fromUid", "42"}, {"toUid", "42"},
+            {"originMsgType", "chat.photo"}, {"msgType", 2}, {"sendDttm", "1796100000000"},
+            {"message", QJsonObject{{"oriUrl", oldUrl}, {"hdUrl", oldUrl}, {"normalUrl", oldUrl}, {"thumbUrl", oldThumb}}}};
+        Zalos::Core::Models::MessageItem item;
+        item.id = "101";
+        item.cliMsgId = "201";
+        item.senderId = "42";
+        item.messageType = "image";
+        item.href = oldUrl;
+        item.mediaUrl = oldThumb;
+        item.ts = 1796100000000LL;
+        QVERIFY(store.saveMessage("42", item, PcBackup::toWire(record), false));
+        const ZaloOfflineStore::AttachmentCandidate candidate{"42", "image", "101", "pc-101", oldThumb, oldUrl, newUrl, newUrl, 10};
+        QVERIFY(store.restoreAttachment(candidate));
+        const auto message = PcBackup::toPc(store.rawMessage("101"), "7", false).value("message").toObject();
+        for (const char* key : {"oriUrl", "hdUrl", "normalUrl", "thumbUrl"})
+            QCOMPARE(message.value(QLatin1String(key)).toString(), newUrl);
+    }
+    void resaveKeepsArchivedAttachment() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner("7");
+        const QString rescued = "https://example.test/rescued.jpg";
+        const QString expired = "https://example.test/expired.jpg";
+        store.setArchivedLookup([rescued](const QString& url) { return url == rescued; });
+        Zalos::Core::Models::MessageItem item;
+        item.id = "101";
+        item.senderId = "42";
+        item.messageType = "image";
+        item.href = rescued;
+        item.mediaUrl = rescued;
+        item.ts = 1796100000000LL;
+        QVERIFY(store.saveMessage("42", item, {{"msgType", "chat.photo"}, {"content", QJsonObject{{"href", rescued}}}}, false));
+        item.href = expired;
+        item.mediaUrl = expired;
+        QVERIFY(store.saveMessage("42", item, {{"msgType", "chat.photo"}, {"content", QJsonObject{{"href", expired}}}}, false));
+        auto stored = store.loadMessages("42");
+        QCOMPARE(stored.size(), 1);
+        QCOMPARE(stored.first().href, rescued);
+        QCOMPARE(stored.first().mediaUrl, rescued);
+        QCOMPARE(store.rawMessage("101").value("content").toObject().value("href").toString(), rescued);
+        const QString fresh = "https://example.test/fresh.jpg";
+        store.setArchivedLookup([rescued, fresh](const QString& url) { return url == rescued || url == fresh; });
+        item.href = fresh;
+        item.mediaUrl = fresh;
+        QVERIFY(store.saveMessage("42", item, {{"msgType", "chat.photo"}, {"content", QJsonObject{{"href", fresh}}}}, false));
+        stored = store.loadMessages("42");
+        QCOMPARE(stored.first().href, fresh);
     }
     void pcExportDoesNotAppendExtensionToSelectedPath() {
         QTemporaryDir tmp;
@@ -121,6 +220,18 @@ private slots:
         }
         QSqlDatabase::removeDatabase(name);
     }
+    void malformedPcDatabasesAreRejected() {
+        const QList<QByteArray> payloads{QByteArray("bad"), QByteArray("SQLite format 3\0", 16) + QByteArray(64, '\1'),
+            QByteArray("{\"msgId\":\"1\",\"fromUid\":\"42\"}\n")};
+        for (const auto& payload : payloads) {
+            QTemporaryDir tmp;
+            QVERIFY(write(PcBackup::extractedPath(tmp.path(), PcBackup::databasePath({}, "7", "zmessage")), payload));
+            QVERIFY(write(PcBackup::extractedPath(tmp.path(), PcBackup::databasePath({}, "7", "zconversation")), "{\"userId\":\"42\"}\n"));
+            std::atomic<bool> cancel{false};
+            QString error;
+            QVERIFY(!PcBackup::stageImport(tmp.path(), "7", cancel, &error));
+        }
+    }
     void recalledPcRecord() {
         QTemporaryDir tmp;
         QJsonObject row{{"msgId", "101"}, {"cliMsgId", "201"}, {"fromUid", "42"}, {"toUid", "42"},
@@ -135,6 +246,14 @@ private slots:
         const auto messages = store.loadMessages("42"); QCOMPARE(messages.size(), 1);
         QVERIFY(messages.first().isRecalled);
         QVERIFY(messages.first().text != "recalled-content");
+        QTemporaryDir english;
+        QVERIFY(write(PcBackup::extractedPath(english.path(), PcBackup::databasePath({}, "7", "zmessage")),
+                      QJsonDocument(row).toJson(QJsonDocument::Compact) + '\n'));
+        QVERIFY(write(PcBackup::extractedPath(english.path(), PcBackup::databasePath({}, "7", "zconversation")),
+                      "{\"userId\":\"42\",\"isGroup\":false}\n"));
+        QVERIFY2(PcBackup::stageImport(english.path(), "7", cancel, &error, true), qPrintable(error));
+        ZaloOfflineStore englishStore; QVERIFY(englishStore.initializeDatabase(english.filePath("offline.db")));
+        QCOMPARE(englishStore.loadMessages("42").first().text, QStringLiteral("Message recalled"));
     }
     void pcImportRestoresAttachmentsWithinGuards() {
         QTemporaryDir tmp;
@@ -404,9 +523,9 @@ private slots:
         QVERIFY(store.saveMessage("99", serverNotice, {{"msgType", "chat.list.action"}, {"content", noticeBody}}, true));
         const auto snapshot = tmp.filePath("snapshot.db"); QVERIFY(store.snapshotTo(snapshot));
         const auto exported = tmp.filePath("output");
-        int localNoticesSkipped = 0;
-        QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"), exported, "7", cancel, &error, &localNoticesSkipped), qPrintable(error));
-        QCOMPARE(localNoticesSkipped, 1);
+        PcBackup::ExportCounts exportCounts;
+        QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"), exported, "7", cancel, &error, &exportCounts), qPrintable(error));
+        QCOMPARE(exportCounts.localNotices, 1);
         QFile output(PcBackup::databasePath(exported, "7", "zmessage")); QVERIFY(output.open(QIODevice::ReadOnly));
         const auto data = output.readAll();
         QVERIFY(!data.contains("9007199254740994")); QVERIFY(data.contains("9007199254740993"));
@@ -427,11 +546,11 @@ private slots:
                 index.close();
             }
             QSqlDatabase::removeDatabase("bad-media");
-            int missing = 0, unsupported = 0;
+            PcBackup::ExportCounts badIndexCounts;
             QVERIFY2(PcBackup::stageExport(snapshot, badIndex, QDir(extracted).filePath("media"), tmp.filePath("output-bad-index"), "7",
-                                           cancel, &error, nullptr, nullptr, &missing, &unsupported), qPrintable(error));
-            QCOMPARE(missing, 0);
-            QCOMPARE(unsupported, 2);
+                                           cancel, &error, &badIndexCounts), qPrintable(error));
+            QCOMPARE(badIndexCounts.missingMedia, 0);
+            QCOMPARE(badIndexCounts.unsupportedMedia, 2);
         }
         {
             QSqlDatabase index = QSqlDatabase::addDatabase("QSQLITE", "missing-media");
@@ -444,9 +563,9 @@ private slots:
         }
         QSqlDatabase::removeDatabase("missing-media");
         const auto withoutMedia = tmp.filePath("output-without-media");
-        int missingMedia = 0;
-        QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"), withoutMedia, "7", cancel, &error, nullptr, nullptr, &missingMedia), qPrintable(error));
-        QCOMPARE(missingMedia, 2);
+        PcBackup::ExportCounts withoutMediaCounts;
+        QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"), withoutMedia, "7", cancel, &error, &withoutMediaCounts), qPrintable(error));
+        QCOMPARE(withoutMediaCounts.missingMedia, 2);
         QFile withoutMediaOutput(PcBackup::databasePath(withoutMedia, "7", "zmessage")); QVERIFY(withoutMediaOutput.open(QIODevice::ReadOnly));
         QVERIFY(withoutMediaOutput.readAll().contains("9007199254740995"));
         QVERIFY(!QFileInfo::exists(QDir(withoutMedia).filePath(PcBackup::resourcePath(photo, url, "photos", "7"))));

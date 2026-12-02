@@ -2220,6 +2220,10 @@ QString ZaloClient::suggestedMediaSaveUrl(const QString& url) const {
     return QUrl::fromLocalFile(QDir(dir).filePath(suggestedMediaFileName(url))).toString();
 }
 
+QString ZaloClient::downloadFileUrl(const QString& fileName) const {
+    return QUrl::fromLocalFile(QDir(downloadDirectory()).filePath(fileName)).toString();
+}
+
 QString ZaloClient::annotatedImageTempPath() const {
     QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (base.isEmpty()) base = QDir::tempPath();

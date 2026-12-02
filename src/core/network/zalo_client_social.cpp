@@ -1059,6 +1059,15 @@ bool ZaloClient::revealMessage(const QString& msgId) {
     return result == RevealResult::Shown;
 }
 
+QString ZaloClient::quoteFallbackId(const QString& replyId, const QString& quoteId) const {
+    const QJsonObject quote = rawMessage(replyId).value(QStringLiteral("quote")).toObject();
+    for (const char* key : {"cliMsgId", "globalMsgId", "msgId"}) {
+        const QString id = idOf(quote.value(QLatin1String(key)));
+        if (!id.isEmpty() && id != QLatin1String("0") && id != quoteId) return id;
+    }
+    return {};
+}
+
 QString ZaloClient::revealTooFarText() const {
     return L("Tin nhắn này nằm quá xa trong lịch sử. Hãy cuộn lên để xem dần.",
              "This message is too far back in the history. Scroll up to reach it.");
@@ -1643,6 +1652,7 @@ void ZaloClient::setAppLanguage(const QString& lang) {
     if (m_appLanguage != lang && (lang == "vi" || lang == "en")) {
         m_appLanguage = lang;
         m_apiClient->setLanguage(lang);
+        Offline::DataTransfer::setLanguage(lang);
         saveSession();
         emit appLanguageChanged();
         emit updateCheckChanged();

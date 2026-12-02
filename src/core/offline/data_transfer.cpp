@@ -4,6 +4,7 @@
 #include "media_archive.h"
 #include "offline_store.h"
 #include "pc_backup.h"
+#include <QSqlDatabase>
 #include <QSqlQuery>
 
 #include <QCoreApplication>
@@ -15,7 +16,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QPointer>
+#include <QSet>
+#include <QStorageInfo>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <QThreadPool>
@@ -27,6 +31,7 @@
 #include <zlib.h>
 
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <memory>
 
@@ -39,8 +44,65 @@ constexpr char kFooterMagic[4] = {'Z', 'E', 'N', 'D'};
 constexpr quint32 kFormatVersion = 1;
 constexpr qint64 kChunkBytes = 64 * 1024;
 
+std::atomic<bool> s_english{false};
+
 QString trText(const char* vi, const char* en) {
-    return QCoreApplication::translate("ZaloClient", vi, en);
+    return QString::fromUtf8(s_english.load() ? en : vi);
+}
+
+constexpr qint64 kSpaceMargin = qint64(256) << 20;
+
+QString spaceShortfall(const QList<QPair<QString, qint64>>& needs) {
+    QHash<QString, qint64> perVolume;
+    QHash<QString, qint64> available;
+    for (const auto& need : needs) {
+        const QStorageInfo storage(need.first);
+        if (!storage.isValid() || storage.bytesAvailable() < 0) continue;
+        perVolume[storage.rootPath()] += need.second;
+        available[storage.rootPath()] = storage.bytesAvailable();
+    }
+    qint64 missing = 0;
+    for (auto it = perVolume.cbegin(); it != perVolume.cend(); ++it)
+        missing = qMax(missing, it.value() + kSpaceMargin - available.value(it.key()));
+    if (missing <= 0) return {};
+    return trText("Không đủ dung lượng trống, cần thêm khoảng %1. Hãy giải phóng ổ đĩa rồi thử lại.",
+                  "Not enough free space; about %1 more is needed. Free up disk space and try again.")
+        .arg(QLocale().formattedDataSize(missing, 1, QLocale::DataSizeTraditionalFormat));
+}
+
+bool dropThreads(const QString& dbPath, const QSet<QString>& ids, const QStringList& statements) {
+    if (ids.isEmpty() || dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return true;
+    static std::atomic<int> serial{0};
+    const QString name = QStringLiteral("drop_threads_") + QString::number(++serial);
+    bool ok = false;
+    {
+        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+        db.setDatabaseName(dbPath);
+        if (db.open()) {
+            QSqlQuery q(db);
+            ok = q.exec(QStringLiteral("CREATE TEMP TABLE dropped (id TEXT PRIMARY KEY)"))
+                && q.prepare(QStringLiteral("INSERT OR IGNORE INTO dropped VALUES (?)"));
+            for (auto it = ids.cbegin(); ok && it != ids.cend(); ++it) {
+                q.bindValue(0, *it);
+                ok = q.exec();
+            }
+            for (const auto& sql : statements) ok = ok && q.exec(sql);
+            ok = ok && q.exec(QStringLiteral("DROP TABLE dropped")) && q.exec(QStringLiteral("VACUUM"));
+        }
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(name);
+    return ok;
+}
+
+bool dropHiddenThreads(const QString& messagesDb, const QString& mediaIndex, const QSet<QString>& ids) {
+    return dropThreads(messagesDb, ids, {
+               QStringLiteral("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE conv_id IN (SELECT id FROM dropped))"),
+               QStringLiteral("DELETE FROM unread_reactions WHERE conv_id IN (SELECT id FROM dropped)"),
+               QStringLiteral("DELETE FROM read_points WHERE conv_id IN (SELECT id FROM dropped)"),
+               QStringLiteral("DELETE FROM messages WHERE conv_id IN (SELECT id FROM dropped)"),
+               QStringLiteral("DELETE FROM conversations WHERE id IN (SELECT id FROM dropped)")})
+        && dropThreads(mediaIndex, ids, {QStringLiteral("DELETE FROM media_items WHERE conv_id IN (SELECT id FROM dropped)")});
 }
 
 QByteArray u32be(quint32 v) {
@@ -418,6 +480,10 @@ void DataTransfer::setProgressValue(qreal value) {
     emit progressChanged();
 }
 
+void DataTransfer::setLanguage(const QString& language) {
+    s_english.store(language == QLatin1String("en"));
+}
+
 void DataTransfer::finishState(const QString& status) {
     m_busy = false;
     m_exporting = false;
@@ -426,7 +492,7 @@ void DataTransfer::finishState(const QString& status) {
 }
 
 void DataTransfer::resolvePcKey(const QString& owner, bool exporting, std::function<void(PcBackup::KeyPtr, QString)> done) {
-    const auto unavailable = trText("Không lấy được mã khoá Zalo PC. Kiểm tra kết nối và phiên đăng nhập rồi thử lại.",
+    const auto unavailable = trText("Không lấy được mã khóa Zalo PC. Kiểm tra kết nối và phiên đăng nhập rồi thử lại.",
                                     "Couldn't get the Zalo PC key. Check your connection and sign-in session, then retry.");
     if (!m_pcKeyProvider) {
         done({}, unavailable);
@@ -436,7 +502,7 @@ void DataTransfer::resolvePcKey(const QString& owner, bool exporting, std::funct
     m_busy = true;
     m_exporting = exporting;
     m_progress = 0;
-    m_statusText = trText("Đang lấy mã khoá sao lưu Zalo PC…", "Getting your Zalo PC backup key…");
+    m_statusText = trText("Đang lấy mã khóa sao lưu Zalo PC…", "Getting your Zalo PC backup key…");
     emit stateChanged();
     emit progressChanged();
     QPointer<DataTransfer> self(this);
@@ -519,6 +585,15 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
             emit exportFinished(false, resolved, trText("Hãy đăng nhập trước khi xuất dữ liệu.", "Please sign in before exporting."));
             return;
         }
+        const qint64 messagesBytes = m_estimate.value(QStringLiteral("messagesBytes")).toLongLong();
+        const QString shortfall = spaceShortfall({
+            {Platform::StorageManager::privateTempDir(), messagesBytes},
+            {QFileInfo(resolved).absolutePath(), estimatedBytes(includeMessages, includePhotos, includeVideos, includeFiles, includeVoice)}});
+        if (!shortfall.isEmpty()) {
+            finishState(shortfall);
+            emit exportFinished(false, resolved, shortfall);
+            return;
+        }
         resolvePcKey(owner, true, [this, resolved, includeMessages, includePhotos, includeVideos, includeFiles, includeVoice]
                      (PcBackup::KeyPtr key, const QString& error) {
             if (!key) {
@@ -575,6 +650,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
     if (includeFiles) kinds.insert(QStringLiteral("files"));
     if (includeVoice) kinds.insert(QStringLiteral("voice"));
 
+    const QSet<QString> hidden = m_hiddenThreads ? m_hiddenThreads() : QSet<QString>();
     int mediaCount = 0;
     if (!kinds.isEmpty() && m_mediaArchive && m_mediaArchive->isBound()) {
         const QString snapIdx = tempDir->filePath(QStringLiteral("media_index.db"));
@@ -586,7 +662,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
             const QString full = QFileInfo(entry.localPath).isAbsolute()
                                      ? entry.localPath
                                      : QDir(accDir).filePath(entry.localPath);
-            if (!QFileInfo::exists(full)) continue;
+            if (hidden.contains(entry.convId) || !QFileInfo::exists(full)) continue;
             if (!isSafeRelativePath(entry.localPath)) continue;
             items.append({QStringLiteral("media/") + entry.localPath, full});
             ++mediaCount;
@@ -613,7 +689,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
     QPointer<DataTransfer> self(this);
 
     QThreadPool::globalInstance()->start(
-        [self, cancelFlag, tempDir, items, resolved, accHash, appVer, msgCount, convCount, mediaCount]() {
+        [self, cancelFlag, tempDir, items, resolved, accHash, appVer, msgCount, convCount, mediaCount, hidden]() {
         const QString partPath = resolved + QStringLiteral(".part");
         QDir().mkpath(QFileInfo(resolved).absolutePath());
         QFile::remove(partPath);
@@ -622,7 +698,9 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
         bool ok = false;
 
         QFile out(partPath);
-        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (!dropHiddenThreads(tempDir->filePath(QStringLiteral("offline.db")), tempDir->filePath(QStringLiteral("media_index.db")), hidden)) {
+            failMsg = trText("Không chuẩn bị được dữ liệu để xuất.", "Couldn't prepare the data for export.");
+        } else if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             failMsg = trText("Không mở được tệp đích để ghi.", "Couldn't open destination file for writing.");
         } else {
             QFile::setPermissions(partPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
@@ -766,6 +844,12 @@ void DataTransfer::startImport(const QString& srcPath) {
             emit importFinished(false, 0, 0, trText("Hãy đăng nhập trước khi nhập dữ liệu.", "Please sign in before importing data."));
             return;
         }
+        const QString shortfall = spaceShortfall({{Platform::StorageManager::privateTempDir(), 2 * QFileInfo(resolved).size()}});
+        if (!shortfall.isEmpty()) {
+            finishState(shortfall);
+            emit importFinished(false, 0, 0, shortfall);
+            return;
+        }
         resolvePcKey(owner, false, [this, resolved, accHash](PcBackup::KeyPtr key, const QString& error) {
             if (!key) {
                 finishState(error);
@@ -806,8 +890,8 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
 
         if (pcKey) {
             ok = PcBackup::unpack(resolved, tempDir->path(), owner, std::move(pcKey), *cancelFlag, &failMsg);
-            ok = ok && PcBackup::stageImport(tempDir->path(), owner, *cancelFlag, &failMsg);
-            if (!ok) failMsg = trText("Không nhập được bản sao lưu Zalo PC. Kiểm tra tệp, tài khoản và mã khoá rồi thử lại.",
+            ok = ok && PcBackup::stageImport(tempDir->path(), owner, *cancelFlag, &failMsg, s_english.load());
+            if (!ok) failMsg = trText("Không nhập được bản sao lưu Zalo PC. Kiểm tra tệp, tài khoản và mã khóa rồi thử lại.",
                                       "Cannot import Zalo PC backup. Check the file, account and PC key, then try again.");
         } else {
         QFile in(resolved);
@@ -961,8 +1045,11 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                     const auto mr = pc ? self->m_offlineStore->mergePcSnapshot(snapDb)
                                        : self->m_offlineStore->mergeFromSnapshot(snapDb);
                     if (!mr.ok) {
-                        const QString err = trText("Không gộp được dữ liệu tin nhắn: ",
-                                                   "Couldn't merge messages: ") + mr.error;
+                        if (!mr.busy) qWarning("Import merge failed: %s", qPrintable(mr.error));
+                        const QString err = mr.busy
+                            ? trText("Zalos đang lưu tin nhắn mới. Hãy thử nhập lại sau ít phút.",
+                                     "Zalos is still saving new messages. Try importing again in a few minutes.")
+                            : trText("Không gộp được dữ liệu tin nhắn. Hãy thử lại.", "Couldn't merge messages. Please try again.");
                         self->setProgressValue(0.0);
                         self->finishState(err);
                         emit self->importFinished(false, 0, 0, err);
@@ -1041,7 +1128,8 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
     emit stateChanged(); emit progressChanged();
     QPointer<DataTransfer> self(this);
     const auto cancelled = m_cancelled;
-    QThreadPool::globalInstance()->start([self, temp, snapshot, index, mediaRoot, owner, key = std::move(key), path, cancelled, messages, photos, videos, files, voice]() mutable {
+    const QSet<QString> hidden = m_hiddenThreads ? m_hiddenThreads() : QSet<QString>();
+    QThreadPool::globalInstance()->start([self, temp, snapshot, index, mediaRoot, owner, key = std::move(key), path, cancelled, messages, photos, videos, files, voice, hidden]() mutable {
         QString error;
         auto filter = [&](const QString& dbPath, const QString& sql) {
             const QString name = "pc_filter_" + QString::number(quintptr(QThread::currentThreadId()));
@@ -1055,7 +1143,7 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
             QSqlDatabase::removeDatabase(name);
             return ok;
         };
-        bool ok = messages || filter(snapshot, "DELETE FROM messages");
+        bool ok = (messages || filter(snapshot, "DELETE FROM messages")) && dropHiddenThreads(snapshot, index, hidden);
         if (ok && !index.isEmpty()) {
             QStringList kinds;
             if (photos) kinds << "'photos'";
@@ -1065,50 +1153,45 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
             ok = filter(index, "DELETE FROM media_items WHERE kind NOT IN (" + kinds.join(',') + ')');
         }
         const QString content = temp->filePath("content");
-        int localNoticesSkipped = 0;
-        auto issue = PcBackup::ExportIssue::None;
-        int missingMedia = 0;
-        int unsupportedMedia = 0;
-        ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &localNoticesSkipped, &issue,
-                                         &missingMedia, &unsupportedMedia);
-        const bool keepExisting = ok && missingMedia + unsupportedMedia > 0 && QFileInfo::exists(path);
+        PcBackup::ExportCounts counts;
+        ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &counts);
+        const int skipped = counts.unsupportedMessages + counts.missingMedia + counts.unsupportedMedia;
+        const bool keepExisting = ok && skipped > 0 && QFileInfo::exists(path);
         ok = ok && !keepExisting && PcBackup::pack(content, path, std::move(key), *cancelled, &error);
         key.reset();
         if (!ok) {
             if (cancelled->load()) {
                 error = trText("Đã hủy xuất dữ liệu.", "Export cancelled.");
             } else if (keepExisting) {
-                error = trText("Bản xuất này thiếu %1 tệp đính kèm nên không ghi đè bản sao lưu đang có. Hãy chọn tên tệp khác.",
-                               "This export is missing %1 attachments, so it did not replace the existing backup. Choose another file name.")
-                            .arg(missingMedia + unsupportedMedia);
-            } else if (issue == PcBackup::ExportIssue::UnsupportedMessage) {
-                error = trText("Bản sao lưu Zalo PC chưa hỗ trợ một loại tin nhắn trong dữ liệu này. Hãy xuất định dạng .zbak.",
-                               "Zalo PC backup does not support a message type in this data. Export as .zbak.");
-            } else if (issue == PcBackup::ExportIssue::MissingOriginal) {
-                error = trText("Một tin nhắn thiếu dữ liệu gốc để xuất cho Zalo PC. Hãy xuất định dạng .zbak.",
-                               "A message is missing original data required by Zalo PC. Export as .zbak.");
+                error = trText("Bản xuất này thiếu %1 mục nên không ghi đè bản sao lưu đang có. Hãy chọn tên tệp khác.",
+                               "This export is missing %1 items, so it did not replace the existing backup. Choose another file name.")
+                            .arg(skipped);
             } else {
                 error = trText("Không xuất được bản sao lưu Zalo PC. Kiểm tra dung lượng và quyền ghi nơi lưu, hoặc xuất định dạng .zbak.",
                                "Cannot export Zalo PC backup. Check available space and write permissions, or export as .zbak.");
             }
         }
         if (auto* app = QCoreApplication::instance(); app && self) {
-            QMetaObject::invokeMethod(app, [self, ok, path, error, localNoticesSkipped, missingMedia, unsupportedMedia]() {
+            QMetaObject::invokeMethod(app, [self, ok, path, error, counts]() {
                 if (!self) return;
                 auto status = error;
                 if (ok) {
                     status = trText("Đã xuất dữ liệu Zalo PC.", "Zalo PC export complete.");
-                    if (localNoticesSkipped > 0) {
-                        status = trText("Đã xuất dữ liệu Zalo PC. Số thông báo riêng của Zalos đã bỏ qua: %1.",
-                                        "Zalo PC export complete. Zalos-only notices skipped: %1.").arg(localNoticesSkipped);
+                    if (counts.localNotices > 0) {
+                        status += QLatin1Char(' ') + trText("Bỏ qua %1 thông báo chỉ có trong Zalos.",
+                                                           "Skipped %1 Zalos-only notices.").arg(counts.localNotices);
                     }
-                    if (missingMedia > 0) {
+                    if (counts.unsupportedMessages > 0) {
+                        status += QLatin1Char(' ') + trText("Bỏ qua %1 tin nhắn Zalo PC chưa đọc được; định dạng .zbak vẫn giữ được các tin này.",
+                                                           "Skipped %1 messages Zalo PC cannot read; a .zbak export keeps them.").arg(counts.unsupportedMessages);
+                    }
+                    if (counts.missingMedia > 0) {
                         status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm không còn trên máy.",
-                                                           "Skipped %1 attachments no longer on this computer.").arg(missingMedia);
+                                                           "Skipped %1 attachments no longer on this computer.").arg(counts.missingMedia);
                     }
-                    if (unsupportedMedia > 0) {
+                    if (counts.unsupportedMedia > 0) {
                         status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm Zalo PC không nhận được; định dạng .zbak vẫn giữ được các tệp này.",
-                                                           "Skipped %1 attachments Zalo PC cannot hold; a .zbak export keeps them.").arg(unsupportedMedia);
+                                                           "Skipped %1 attachments Zalo PC cannot hold; a .zbak export keeps them.").arg(counts.unsupportedMedia);
                     }
                 }
                 self->setProgressValue(ok ? 1.0 : 0.0);
