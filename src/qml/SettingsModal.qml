@@ -42,7 +42,12 @@ Item {
         }
         const flick = settingsScroll.contentItem;
         const y = target.mapToItem(contentContainer, 0, 0).y - contentContainer.contentPadding;
-        flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height));
+        const maxY = flick.contentHeight - flick.height;
+        flick.contentY = Math.max(0, Math.min(y, maxY));
+        if (y > maxY && attempt < 8) {
+            Qt.callLater(() => root.scrollToPendingSection(attempt + 1));
+            return;
+        }
         pendingSection = "";
     }
 
