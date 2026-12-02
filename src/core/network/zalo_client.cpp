@@ -150,9 +150,6 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(m_historySync, &Sync::MobileHistorySync::stateChanged, this,
             [this](int state, const QString& status, int progress) {
                 setMobileSyncState(state, status, progress);
-                if (state == Sync::MobileHistorySync::Done && !m_myUid.isEmpty()) {
-                    QSettings().setValue(QStringLiteral("mobileSync/done/") + m_myUid, true);
-                }
                 if (state == Sync::MobileHistorySync::Idle) refreshPhoneImportedThreads();
                 if (state == Sync::MobileHistorySync::Done || state == Sync::MobileHistorySync::Failed) {
                     refreshPhoneImportedThreads();
@@ -1007,6 +1004,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_compositeRetries.clear();
     m_compositeLookupInFlight = false;
     if (m_compositeLookupTimer) m_compositeLookupTimer->stop();
+    m_syncPromptDismissedThisSession = false;
     if (m_showSyncPrompt) {
         m_showSyncPrompt = false;
         emit syncPromptChanged();

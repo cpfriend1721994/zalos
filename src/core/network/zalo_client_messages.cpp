@@ -3147,6 +3147,7 @@ void ZaloClient::preloadRecentThreads() {
         handleIncomingMessages(users, false, true);
         handleIncomingMessages(obj.value("groupMsgs").toArray(), true, true);
         applyReadPoints(obj.value("clearUnreads").toArray());
+        maybeOfferMobileSync();
     });
 }
 

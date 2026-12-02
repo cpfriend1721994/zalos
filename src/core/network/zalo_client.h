@@ -1570,6 +1570,7 @@ private:
     QVariantList m_businessAutoReplies;
     Models::RichComposer* m_composer{nullptr};
     bool m_showSyncPrompt{false};
+    bool m_syncPromptDismissedThisSession{false};
     QString m_voiceTarget;
     QTimer* m_restoreRetryTimer{nullptr};
     QTimer* m_reconnectProbeTimer{nullptr};

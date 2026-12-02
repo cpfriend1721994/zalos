@@ -124,6 +124,7 @@ public:
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
     bool hasAnyMessages() const;
+    int countMessagesUpTo(int limit) const;
     static QByteArray encodeRaw(const QJsonObject& raw);
     static QJsonObject decodeRaw(const QVariant& stored);
     void maintenance();

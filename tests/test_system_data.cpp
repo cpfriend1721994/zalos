@@ -2096,7 +2096,6 @@ private slots:
         emptyGroup.isGroup = true;
         client.conversationModel()->upsertConversation(emptyGroup);
         QSettings settings;
-        settings.remove("mobileSync/done/u-prompt-owner");
         settings.remove("mobileSync/neverAsk/u-prompt-owner");
         client.maybeOfferMobileSync();
         QVERIFY(!client.showSyncPrompt());
@@ -2106,15 +2105,11 @@ private slots:
         client.dismissSyncPrompt(false);
         QVERIFY(!client.showSyncPrompt());
         client.maybeOfferMobileSync();
-        QVERIFY(client.showSyncPrompt());
+        QVERIFY(!client.showSyncPrompt());
         client.dismissSyncPrompt(true);
         client.maybeOfferMobileSync();
         QVERIFY(!client.showSyncPrompt());
         settings.remove("mobileSync/neverAsk/u-prompt-owner");
-        settings.setValue("mobileSync/done/u-prompt-owner", true);
-        client.maybeOfferMobileSync();
-        QVERIFY(!client.showSyncPrompt());
-        settings.remove("mobileSync/done/u-prompt-owner");
         client.setLoggedInForTesting(false);
 
         const QVariantList reactions = client.reactionList();
@@ -2160,7 +2155,6 @@ private slots:
         if (client.offlineStore()) client.offlineStore()->bindOwner(QStringLiteral("u-smart-sync"));
         client.setLoggedInForTesting(true);
         QSettings settings;
-        settings.remove(QStringLiteral("mobileSync/done/u-smart-sync"));
         settings.remove(QStringLiteral("mobileSync/neverAsk/u-smart-sync"));
 
         QCOMPARE(client.shouldOfferMobileSync(), false);
@@ -2175,7 +2169,7 @@ private slots:
         emptyGroup.lastMessage = QStringLiteral("Hello");
         emptyGroup.lastTs = 1700000000000LL;
         client.conversationModel()->upsertConversation(emptyGroup);
-        QCOMPARE(client.shouldOfferMobileSync(), false);
+        QCOMPARE(client.shouldOfferMobileSync(), true);
     }
 
     void testTypingIndicatorGroupAndHistory() {

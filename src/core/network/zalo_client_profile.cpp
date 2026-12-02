@@ -1240,21 +1240,19 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
 bool ZaloClient::shouldOfferMobileSync() const {
     if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt) return false;
     QSettings settings;
-    if (settings.value(QStringLiteral("mobileSync/done/") + m_myUid).toBool()) return false;
+    if (m_syncPromptDismissedThisSession) return false;
     if (settings.value(QStringLiteral("mobileSync/neverAsk/") + m_myUid).toBool()) return false;
     if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return false;
-    if (m_messageModel && m_messageModel->hasAnyMessages()) return false;
-    if (m_offlineStore && m_offlineStore->isDatabaseOpen() && m_offlineStore->hasAnyMessages()) return false;
+    if (!m_offlineStore || !m_offlineStore->isDatabaseOpen()) return false;
 
-    bool hasNonCloudConversation = false;
     const QString cloudId = myCloudId();
-    const auto& convs = m_conversationModel->conversations();
-    for (const auto& conv : convs) {
+    int threads = 0;
+    for (const auto& conv : m_conversationModel->conversations()) {
         if (!cloudId.isEmpty() && conv.id == cloudId) continue;
-        hasNonCloudConversation = true;
-        if (!conv.lastMessage.trimmed().isEmpty() && conv.lastTs > 0) return false;
+        ++threads;
     }
-    return hasNonCloudConversation;
+    if (threads == 0) return false;
+    return m_offlineStore->countMessagesUpTo(threads + 1) <= threads;
 }
 
 void ZaloClient::maybeOfferMobileSync() {
@@ -1271,6 +1269,7 @@ void ZaloClient::acceptSyncPrompt() {
 }
 
 void ZaloClient::dismissSyncPrompt(bool permanently) {
+    m_syncPromptDismissedThisSession = true;
     if (permanently && !m_myUid.isEmpty()) QSettings().setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
     m_showSyncPrompt = false;
     emit syncPromptChanged();
@@ -1281,6 +1280,7 @@ void ZaloClient::requestMobileSync() {
         setMobileSyncState(5, L("Bạn cần đăng nhập trước khi đồng bộ.", "Sign in before syncing."), 0);
         return;
     }
+    if (!m_myUid.isEmpty()) QSettings().remove(QStringLiteral("mobileSync/neverAsk/") + m_myUid);
     const QString host = QHostInfo::localHostName();
     m_historySync->setLanguage(m_appLanguage);
     m_historySync->start(m_myUid, host.isEmpty() ? QStringLiteral("zalos") : host);
