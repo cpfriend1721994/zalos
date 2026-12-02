@@ -409,6 +409,7 @@ Item {
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: soundPicker.title
                 font.family: Theme.fontFamily
                 font.weight: Font.DemiBold
@@ -420,6 +421,7 @@ Item {
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 visible: soundPicker.subtitle.length > 0
                 text: soundPicker.subtitle
                 font.family: Theme.fontFamily
@@ -428,15 +430,16 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            RowLayout {
+            Flow {
+                id: soundRow
                 Layout.fillWidth: true
-                spacing: 8
+                Layout.minimumWidth: 0
+                spacing: Theme.dp(8)
 
                 ComboBox {
                     id: soundCombo
-                    Layout.minimumWidth: implicitWidth
-                    Layout.maximumWidth: Theme.dp(320)
-                    Layout.preferredHeight: Theme.dp(34)
+                    width: Math.min(soundRow.width, Theme.dp(320), implicitWidth)
+                    height: Math.max(Theme.dp(34), implicitHeight)
                     model: soundPicker.options
                     textRole: "label"
                     currentIndex: soundPicker.indexOfKey(soundPicker.selectedKey)
@@ -452,11 +455,12 @@ Item {
                     contentItem: Text {
                         leftPadding: Theme.dp(10)
                         rightPadding: Theme.dp(24)
+                        width: soundCombo.availableWidth
                         text: soundCombo.displayText
                         font: soundCombo.font
                         color: ThemeManager.textColor
                         verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                     }
                     indicator: ZIcon {
                         anchors.right: parent.right
@@ -503,13 +507,10 @@ Item {
                     }
                 }
 
-                Item { Layout.fillWidth: true }
-
                 Button {
                     id: previewBtn
-                    Layout.alignment: Qt.AlignRight
-                    Layout.preferredHeight: Theme.dp(34)
-                    Layout.preferredWidth: Theme.dp(90)
+                    height: Theme.dp(34)
+                    width: Theme.dp(90)
                     background: Rectangle {
                         radius: Theme.radiusSmall
                         color: soundPicker.previewing ? Theme.badgeRed
