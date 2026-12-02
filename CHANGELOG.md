@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Right-Click Search Results:** right-click a message in search results to open it, reply to it, forward it or copy it. Reply and forward work when the message is in the conversation you have open; open the message first for any other conversation. Right-click a person or group in search results for the same menu as in the conversation list.
-- **Right-Click Text Menus:** right-click a text box (search, composer, login and dialog fields) for a Telegram-style menu with Undo, Redo, Cut, Copy, Paste, Delete and Select All. Cut and Copy are hidden in password fields.
+- **Right-Click Text Menus:** right-click a text box (search, composer, login and dialog fields) for a Telegram-style menu with Undo, Redo, Cut, Copy, Paste, Delete and Select All, each showing its keyboard shortcut. Cut and Copy are hidden in password fields.
 - **Media Keys for Voice Messages:** a voice message that is playing can be paused, resumed, moved within and stopped from the keyboard media keys or the desktop's media widget. A paused voice message keeps its place and shows the play icon.
 - **Reply With Ctrl+Up / Ctrl+Down:** Ctrl+Up jumps to the previous message you can reply to and Ctrl+Down to the next one; past the newest message it cancels the reply. The shortcuts are listed in the keyboard shortcuts window.
 
@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Menus Share One Style:** chat actions, sidebar menus, the navigation rail and the text menus use the same surface, padding and close behaviour, so they look and dismiss the same way.
 - **Tray Badge Follows Muting:** the unread badge on the tray icon is red for new messages and mentions, and grey when every unread chat is muted and nobody mentioned you, like Telegram.
 - **Sign-In Follows Zalo Web:** at sign-in Zalos reads the current Zalo Web API version, and QR sign-in uses Zalo's current flow, including the second scan some accounts are asked for.
+- **Grouped Keyboard Shortcuts:** the keyboard shortcuts window sorts shortcuts into Conversations, Editing, Composer and Interface & app cards, in two columns on wide windows and one on narrow ones. The text editing shortcuts (Undo, Redo, Cut, Copy, Paste, Select All) are listed too.
+- **Menus Follow Zoom:** right-click and "More" menus scale their spacing and rounded corners with the interface size, like the rest of the window.
+- **Close Buttons Explained:** the close (X) buttons of dialogs, the reply bar, in-chat search and pinned messages show what they do on hover and are announced by screen readers.
+- **Smaller Packages:** the AppImage, .deb and .rpm no longer carry libraries and display plugins Zalos never loads.
 
 ### Fixed
 
@@ -31,8 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Header Follows Zoom:** the chat header and its avatar resize with the interface zoom, so the member count no longer spills below the header after zooming.
 - **Filter Menu Fits Its Text:** the conversation filter menu is sized to its longest row, so "Mark as read" is no longer cut off.
 - **Notification Sound Row Stays In Window:** on narrow windows the sound pickers wrap the "Preview" button and long sound names onto their own lines instead of running past the settings window.
-- **Downloads Never Saved Half-Written:** a file whose last write fails (for example when the disk is full) is retried instead of being kept as if it were complete; synced phone history batches get the same check.
 - **Labels Wrap With Wide System Fonts:** the passcode field hint, the "Hardware acceleration (GPU)" row in About and the QR sign-in heading wrap onto a second line instead of being cut off when the system font is wide.
+- **Downloads Never Saved Half-Written:** a file whose last write fails (for example when the disk is full) is retried instead of being kept as if it were complete; synced phone history batches get the same check.
 
 ---
 
