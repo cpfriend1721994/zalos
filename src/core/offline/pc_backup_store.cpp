@@ -3,6 +3,7 @@
 #include "media_archive.h"
 #include "core/network/url_policy.h"
 #include <QDateTime>
+#include <algorithm>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -227,9 +228,12 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
 
 bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
                  const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
-                 int* localNoticesSkipped, ExportIssue* issue) {
+                 int* localNoticesSkipped, ExportIssue* issue, int* missingMedia,
+                 int* unsupportedMedia) {
     if (localNoticesSkipped) *localNoticesSkipped = 0;
     if (issue) *issue = ExportIssue::None;
+    if (missingMedia) *missingMedia = 0;
+    if (unsupportedMedia) *unsupportedMedia = 0;
     auto segment = [](const QString& value) {
         return !value.isEmpty() && value != "." && value != ".." && !value.contains('/')
             && !value.contains('\\') && !value.contains(':') && !value.contains(QChar(0));
@@ -304,24 +308,41 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
         QSqlQuery mq(media.db);
         if (!mq.exec("SELECT url, conv_id, local_path, file_name, kind, msg_id FROM media_items")) return fail(error, mq.lastError().text());
         QSet<QString> destinations;
+        QHash<QString, bool> omitted;
+        auto omit = [&](const QString& key, bool present) {
+            if (!destinations.contains(key)) omitted[key] = omitted.value(key) || present;
+        };
         qint64 stagedMediaBytes = 0;
         while (mq.next()) {
             if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
-            if (!segment(mq.value(1).toString())) return fail(error, QStringLiteral("Invalid attachment conversation."));
             const auto references = resources.values(MediaArchive::lookupKey(mq.value(0).toString()));
             if (references.isEmpty()) continue;
             const QString src = QDir(mediaRoot).filePath(mq.value(2).toString());
             const QString root = QFileInfo(mediaRoot).canonicalFilePath() + '/';
-            if (!QFileInfo(src).canonicalFilePath().startsWith(root) || !QFileInfo(src).isFile())
-                return fail(error, QStringLiteral("Missing or unsafe media export source."));
+            const bool present = QFileInfo(src).canonicalFilePath().startsWith(root) && QFileInfo(src).isFile();
+            const bool available = present && segment(mq.value(1).toString());
+            const QString kind = mq.value(4).toString();
             for (const auto& ref : references) {
                 if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
-                if (ref.kind != mq.value(4).toString()) continue;
+                const QString reference = ref.row.value("msgId").toString() + '\n' + ref.url;
+                if (ref.kind != kind) {
+                    if (!present && ref.kind == QLatin1String("videos") && kind == QLatin1String("photos"))
+                        omit(reference + QStringLiteral("\nthumbnail"), false);
+                    continue;
+                }
                 const QString relative = resourcePath(ref.row, ref.url, ref.kind, uid);
-                if (relative.isEmpty()) return fail(error, QStringLiteral("Invalid attachment resource path."));
-                const QString dst = QDir(directory).filePath(relative);
+                if (relative.isEmpty()) {
+                    omit(reference, present);
+                    continue;
+                }
                 if (destinations.contains(relative)) continue;
+                if (!available) {
+                    omit(relative, present);
+                    continue;
+                }
+                const QString dst = QDir(directory).filePath(relative);
                 destinations.insert(relative);
+                omitted.remove(relative);
                 QDir().mkpath(QFileInfo(dst).absolutePath());
                 const auto size = QFileInfo(src).size();
                 if (destinations.size() > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes || !QFile::copy(src, dst))
@@ -329,6 +350,9 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
                 stagedMediaBytes += size;
             }
         }
+        const auto held = int(std::count(omitted.cbegin(), omitted.cend(), true));
+        if (missingMedia) *missingMedia = int(omitted.size()) - held;
+        if (unsupportedMedia) *unsupportedMedia = held;
     }
     return !cancel.load();
 }

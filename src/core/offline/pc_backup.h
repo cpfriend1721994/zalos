@@ -37,5 +37,6 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
 enum class ExportIssue { None, MissingOriginal, UnsupportedMessage };
 bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
                  const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
-                 int* localNoticesSkipped = nullptr, ExportIssue* issue = nullptr);
+                 int* localNoticesSkipped = nullptr, ExportIssue* issue = nullptr, int* missingMedia = nullptr,
+                 int* unsupportedMedia = nullptr);
 }

@@ -1043,12 +1043,20 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
         const QString content = temp->filePath("content");
         int localNoticesSkipped = 0;
         auto issue = PcBackup::ExportIssue::None;
-        ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &localNoticesSkipped, &issue)
-            && PcBackup::pack(content, path, std::move(key), *cancelled, &error);
+        int missingMedia = 0;
+        int unsupportedMedia = 0;
+        ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &localNoticesSkipped, &issue,
+                                         &missingMedia, &unsupportedMedia);
+        const bool keepExisting = ok && missingMedia + unsupportedMedia > 0 && QFileInfo::exists(path);
+        ok = ok && !keepExisting && PcBackup::pack(content, path, std::move(key), *cancelled, &error);
         key.reset();
         if (!ok) {
             if (cancelled->load()) {
                 error = trText("Đã hủy xuất dữ liệu.", "Export cancelled.");
+            } else if (keepExisting) {
+                error = trText("Bản xuất này thiếu %1 tệp đính kèm nên không ghi đè bản sao lưu đang có. Hãy chọn tên tệp khác.",
+                               "This export is missing %1 attachments, so it did not replace the existing backup. Choose another file name.")
+                            .arg(missingMedia + unsupportedMedia);
             } else if (issue == PcBackup::ExportIssue::UnsupportedMessage) {
                 error = trText("Bản sao lưu Zalo PC chưa hỗ trợ một loại tin nhắn trong dữ liệu này. Hãy xuất định dạng .zbak.",
                                "Zalo PC backup does not support a message type in this data. Export as .zbak.");
@@ -1061,7 +1069,7 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
             }
         }
         if (auto* app = QCoreApplication::instance(); app && self) {
-            QMetaObject::invokeMethod(app, [self, ok, path, error, localNoticesSkipped]() {
+            QMetaObject::invokeMethod(app, [self, ok, path, error, localNoticesSkipped, missingMedia, unsupportedMedia]() {
                 if (!self) return;
                 auto status = error;
                 if (ok) {
@@ -1069,6 +1077,14 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
                     if (localNoticesSkipped > 0) {
                         status = trText("Đã xuất dữ liệu Zalo PC. Số thông báo riêng của Zalos đã bỏ qua: %1.",
                                         "Zalo PC export complete. Zalos-only notices skipped: %1.").arg(localNoticesSkipped);
+                    }
+                    if (missingMedia > 0) {
+                        status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm không còn trên máy.",
+                                                           "Skipped %1 attachments no longer on this computer.").arg(missingMedia);
+                    }
+                    if (unsupportedMedia > 0) {
+                        status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm Zalo PC không nhận được; định dạng .zbak vẫn giữ được các tệp này.",
+                                                           "Skipped %1 attachments Zalo PC cannot hold; a .zbak export keeps them.").arg(unsupportedMedia);
                     }
                 }
                 self->setProgressValue(ok ? 1.0 : 0.0);

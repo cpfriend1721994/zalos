@@ -367,7 +367,11 @@ ColumnLayout {
                     variant: "secondary"
                     text: I18n.t("Xuất cho Zalo PC…", "Export for Zalo PC…")
                     enabled: !ZaloClient.dataTransfer.busy && expMessages.checked
-                    onClicked: exportPcBackupPicker.open()
+                    onClicked: {
+                        exportPcBackupPicker.currentFile = "file://" + ZaloClient.downloadDirectory + "/backup_zalo_"
+                            + Qt.formatDateTime(new Date(), "dd_MM_yyyy") + ".zl.zip"
+                        exportPcBackupPicker.open()
+                    }
                 }
                 ZButton {
                     variant: "secondary"
@@ -436,7 +440,6 @@ ColumnLayout {
         fileMode: ZFilePicker.SaveFile
         title: I18n.t("Lưu bản sao lưu Zalo PC", "Save Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu Zalo PC (*.zl.zip)", "Zalo PC backups (*.zl.zip)")]
-        currentFile: "file://" + ZaloClient.downloadDirectory + "/backup_zalo.zl.zip"
         onAccepted: ZaloClient.dataTransfer.startPcBackupExport(
             selectedFile.toString(),
             expMessages.checked, expPhotos.checked, expVideos.checked, expFiles.checked, expVoice.checked)

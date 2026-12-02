@@ -197,6 +197,41 @@ private slots:
         QVERIFY(QFileInfo::exists(QDir(exported).filePath(PcBackup::resourcePath(photo, url, "photos", "7"))));
         auto repeatedPc = photo; repeatedPc["toUid"] = "g100"; repeatedPc["msgId"] = repeated.id; repeatedPc["cliMsgId"] = repeated.cliMsgId;
         QVERIFY(QFileInfo::exists(QDir(exported).filePath(PcBackup::resourcePath(repeatedPc, url, "photos", "7"))));
+        {
+            const QString badIndex = tmp.filePath("bad_media_index.db");
+            QVERIFY(QFile::copy(QDir(extracted).filePath("media_index.db"), badIndex));
+            {
+                QSqlDatabase index = QSqlDatabase::addDatabase("QSQLITE", "bad-media");
+                index.setDatabaseName(badIndex);
+                QVERIFY(index.open());
+                QSqlQuery update(index);
+                QVERIFY(update.exec("UPDATE media_items SET conv_id = ''"));
+                index.close();
+            }
+            QSqlDatabase::removeDatabase("bad-media");
+            int missing = 0, unsupported = 0;
+            QVERIFY2(PcBackup::stageExport(snapshot, badIndex, QDir(extracted).filePath("media"), tmp.filePath("output-bad-index"), "7",
+                                           cancel, &error, nullptr, nullptr, &missing, &unsupported), qPrintable(error));
+            QCOMPARE(missing, 0);
+            QCOMPARE(unsupported, 2);
+        }
+        {
+            QSqlDatabase index = QSqlDatabase::addDatabase("QSQLITE", "missing-media");
+            index.setDatabaseName(QDir(extracted).filePath("media_index.db"));
+            QVERIFY(index.open());
+            QSqlQuery paths(index);
+            QVERIFY(paths.exec("SELECT local_path FROM media_items"));
+            while (paths.next()) QVERIFY(QFile::remove(QDir(extracted).filePath("media/" + paths.value(0).toString())));
+            index.close();
+        }
+        QSqlDatabase::removeDatabase("missing-media");
+        const auto withoutMedia = tmp.filePath("output-without-media");
+        int missingMedia = 0;
+        QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"), withoutMedia, "7", cancel, &error, nullptr, nullptr, &missingMedia), qPrintable(error));
+        QCOMPARE(missingMedia, 2);
+        QFile withoutMediaOutput(PcBackup::databasePath(withoutMedia, "7", "zmessage")); QVERIFY(withoutMediaOutput.open(QIODevice::ReadOnly));
+        QVERIFY(withoutMediaOutput.readAll().contains("9007199254740995"));
+        QVERIFY(!QFileInfo::exists(QDir(withoutMedia).filePath(PcBackup::resourcePath(photo, url, "photos", "7"))));
         QVERIFY2(PcBackup::pack(exported, tmp.filePath("out.zl.zip"), testKey(key), cancel, &error), qPrintable(error));
         QVERIFY2(PcBackup::unpack(tmp.filePath("out.zl.zip"), tmp.filePath("roundtrip"), "7", testKey(key), cancel, &error), qPrintable(error));
         const auto oldConfig = qgetenv("XDG_CONFIG_HOME");
