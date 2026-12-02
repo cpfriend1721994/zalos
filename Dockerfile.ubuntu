@@ -61,7 +61,11 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libzstd-dev \
     libopenh264-dev \
     xvfb \
-    xauth
+    xauth \
+    dbus-daemon \
+    dbus-bin \
+    cppcheck \
+    gcovr
 
 RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
     && ARCH_EFF="${TARGETARCH:-$(uname -m)}" \
