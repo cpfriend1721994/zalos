@@ -667,6 +667,17 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
     auto writeFailed = std::make_shared<bool>(false);
     QPointer<MediaArchive> self(this);
 
+    connect(reply, &QNetworkReply::metaDataChanged, reply, [reply, enforceCap, maxBytes, sizeExceeded]() {
+        if (!enforceCap || *sizeExceeded) return;
+        const QVariant redir = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
+        if (redir.isValid() && !redir.toUrl().isEmpty()) return;
+        const qint64 contentLen = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
+        if (contentLen > maxBytes) {
+            *sizeExceeded = true;
+            reply->abort();
+        }
+    });
+
     connect(reply, &QNetworkReply::readyRead, reply, [reply, outFile, enforceCap, maxBytes, writtenBytes, sizeExceeded, writeFailed]() {
         const QVariant redir = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
         if (redir.isValid() && !redir.toUrl().isEmpty()) return;

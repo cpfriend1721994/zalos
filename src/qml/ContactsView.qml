@@ -661,7 +661,7 @@ Rectangle {
                                     }
                                 }
 
-                                ZBoundLoader {
+                                Loader {
                                     active: contactRowHover.hovered && !contactRow.isInvite
                                     visible: active
                                     sourceComponent: Row {

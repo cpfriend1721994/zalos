@@ -606,11 +606,7 @@ int main(int argc, char* argv[]) {
         }
     }, Qt::QueuedConnection);
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     engine.loadFromModule("Zalos", "Main");
-#else
-    engine.load(QUrl(QStringLiteral("qrc:/Zalos/src/qml/Main.qml")));
-#endif
 
     QObject::connect(&app, &QCoreApplication::aboutToQuit, zaloClient, [zaloClient, trayController]() {
         Zalos::Core::Platform::RenderGuard::markFirstFrame();

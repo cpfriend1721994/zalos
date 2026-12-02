@@ -1605,11 +1605,7 @@ bool ZaloClient::multimediaAvailable() const {
 }
 
 bool ZaloClient::effectsAvailable() const {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     return true;
-#else
-    return false;
-#endif
 }
 
 QString ZaloClient::rendererBackend() const {

@@ -39,7 +39,6 @@
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "core/media/software_video_item.h"
-#include "core/platform/bound_loader.h"
 #include "core/call/portal_screen_cast.h"
 #include <QPainter>
 #include <QSvgRenderer>
@@ -116,11 +115,7 @@ using namespace Zalos::Core::Offline;
 
 namespace {
 void loadMainWindow(QQmlApplicationEngine& engine) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     engine.loadFromModule("Zalos", "Main");
-#else
-    engine.load(QUrl(QStringLiteral("qrc:/Zalos/src/qml/Main.qml")));
-#endif
 }
 }
 

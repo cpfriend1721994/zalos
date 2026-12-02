@@ -2769,8 +2769,13 @@ private slots:
                                  + QByteArray::number(png.size()) + "\r\nConnection: close\r\n\r\n" + png;
                     }
                     sock->write(status);
-                    sock->flush();
-                    sock->disconnectFromHost();
+                    if (sock->bytesToWrite() == 0) {
+                        sock->disconnectFromHost();
+                    } else {
+                        QObject::connect(sock, &QTcpSocket::bytesWritten, sock, [sock]() {
+                            if (sock->bytesToWrite() == 0) sock->disconnectFromHost();
+                        });
+                    }
                 });
                 QObject::connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
             }

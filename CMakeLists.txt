@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.3.6 LANGUAGES CXX)
+project(zalos VERSION 1.4.0 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
@@ -13,7 +13,7 @@ if(ZALOS_COVERAGE)
     add_link_options(--coverage)
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
@@ -47,7 +47,7 @@ if(NOT "$ENV{ZALOS_EMULATED}" STREQUAL "1"
     endif()
 endif()
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS
+find_package(Qt6 6.8 REQUIRED COMPONENTS
     Core
     Gui
     Qml
@@ -119,6 +119,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/media_controls.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
+    src/core/platform/app_settings.h
+    src/core/platform/app_settings.cpp
     src/core/platform/window_frame.h
     src/core/platform/window_frame.cpp
     src/core/network/error_catalog.h
@@ -200,8 +202,6 @@ set(ZALOS_SOURCES
     src/core/platform/desktop_notifications.cpp
     src/core/media/software_video_item.h
     src/core/media/software_video_item.cpp
-    src/core/platform/bound_loader.h
-    src/core/platform/bound_loader.cpp
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp
     src/core/network/label_manager.h
@@ -222,6 +222,8 @@ set(ZALOS_SOURCES
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_session.h
     src/core/network/zalo_session.cpp
+    src/core/network/zalo_session_api.cpp
+    src/core/network/zalo_session_realtime.cpp
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
@@ -269,6 +271,7 @@ qt_add_qml_module(zalos
         src/qml/SettingsModal.qml
         src/qml/SettingsStorageTab.qml
         src/qml/SettingsSyncTab.qml
+        src/qml/SettingsAboutTab.qml
         src/qml/UserProfileModal.qml
         src/qml/ZConfirmDialog.qml
         src/qml/AddFriendModal.qml
@@ -482,7 +485,6 @@ if(BUILD_TESTING)
         src/core/call/call_bridge.cpp
         src/core/platform/desktop_notifications.cpp
         src/core/media/software_video_item.cpp
-        src/core/platform/bound_loader.cpp
         src/core/network/error_catalog.h
         src/core/network/url_policy.h
         src/core/network/group_admin.cpp
@@ -495,6 +497,8 @@ if(BUILD_TESTING)
         src/core/offline/data_transfer.cpp
         src/core/offline/pc_backup_store.cpp
         src/core/network/zalo_session.cpp
+        src/core/network/zalo_session_api.cpp
+        src/core/network/zalo_session_realtime.cpp
         src/core/network/zalo_api_client.cpp
         src/core/network/zalo_client.cpp
         src/core/network/zalo_client_messages.cpp
@@ -546,11 +550,7 @@ if(BUILD_TESTING)
     target_link_libraries(test_e2e PRIVATE zalos_test_core)
     add_test(NAME test_e2e COMMAND test_e2e)
 
-    if(Qt6_VERSION VERSION_LESS 6.5)
-        set(ZALOS_QT_RCC_DIR ${CMAKE_CURRENT_BINARY_DIR}/.rcc)
-    else()
-        set(ZALOS_QT_RCC_DIR ${CMAKE_CURRENT_BINARY_DIR}/.qt/rcc)
-    endif()
+    set(ZALOS_QT_RCC_DIR ${CMAKE_CURRENT_BINARY_DIR}/.qt/rcc)
     add_executable(test_qr_login
         tests/test_qr_login.cpp
         $<TARGET_OBJECTS:zalos_test_core>
@@ -594,17 +594,19 @@ if(BUILD_TESTING)
     target_compile_definitions(test_system PRIVATE ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
     target_precompile_headers(test_system PRIVATE src/core/pch.h)
     target_link_libraries(test_system PRIVATE zalos_test_core)
-    add_test(NAME test_system COMMAND test_system)
+    add_test(NAME test_system_ui COMMAND test_system --suite=ui)
+    add_test(NAME test_system_chat COMMAND test_system --suite=chat)
+    add_test(NAME test_system_data COMMAND test_system --suite=data)
+    add_test(NAME test_system_call COMMAND test_system --suite=call)
+    add_test(NAME test_system_platform COMMAND test_system --suite=platform)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
     set_target_properties(test_qml_gates PROPERTIES AUTOMOC ON)
     target_link_libraries(test_qml_gates PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
     target_compile_definitions(test_qml_gates PRIVATE
         ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-        ZALOS_AOT_MIN=90)
-    if(Qt6_VERSION VERSION_GREATER_EQUAL 6.5)
-        target_compile_definitions(test_qml_gates PRIVATE ZALOS_AOT_GATE=1)
-    endif()
+        ZALOS_AOT_MIN=90
+        ZALOS_AOT_GATE=1)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)
@@ -612,7 +614,7 @@ if(BUILD_TESTING)
     add_test(NAME text_invariants COMMAND test_qml_gates textInvariants)
     find_program(ZALOS_CPPCHECK cppcheck)
     if(ZALOS_CPPCHECK)
-        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} --std=c++17 --library=qt --library=posix
+        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} --std=c++20 --library=qt --library=posix
             --enable=warning,portability --inline-suppr --suppress=missingIncludeSystem --suppress=unmatchedSuppression
             --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
             --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core

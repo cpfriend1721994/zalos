@@ -1267,10 +1267,8 @@ private slots:
         }
 
         rounded->setProperty("sourceSize", QSize(180, 180));
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
         QEvent dprEvent(QEvent::DevicePixelRatioChange);
         QCoreApplication::sendEvent(window, &dprEvent);
-#endif
 
         QCOMPARE(rounded->property("maskArmed").toBool(), true);
         if (gpu) {
@@ -1757,11 +1755,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
         engine.loadFromModule("Zalos", "ZVideoView");
-#else
-        engine.load(QUrl(QStringLiteral("qrc:/Zalos/src/qml/ZVideoView.qml")));
-#endif
         auto* rootItem = qobject_cast<QQuickItem*>(engine.rootObjects().value(0));
         QVERIFY(rootItem != nullptr);
         auto* swItem = qobject_cast<SoftwareVideoItem*>(rootItem->property("output").value<QObject*>());
@@ -1784,7 +1778,7 @@ private slots:
                 "    id: box\n"
                 "    property bool on: true\n"
                 "    property string outerTag: 'hello'\n"
-                "    ZBoundLoader {\n"
+                "    Loader {\n"
                 "        id: impLoader\n"
                 "        objectName: 'impLoader'\n"
                 "        active: box.on\n"
@@ -1794,7 +1788,7 @@ private slots:
                 "            readonly property string echoed: box.outerTag\n"
                 "        }\n"
                 "    }\n"
-                "    ZBoundLoader {\n"
+                "    Loader {\n"
                 "        id: expLoader\n"
                 "        objectName: 'expLoader'\n"
                 "        active: box.on\n"
@@ -1809,23 +1803,23 @@ private slots:
             QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
             std::unique_ptr<QObject> root(comp.create());
             QVERIFY(root != nullptr);
-            auto* impLoader = root->findChild<Zalos::Core::Platform::BoundLoader*>(QStringLiteral("impLoader"));
-            auto* expLoader = root->findChild<Zalos::Core::Platform::BoundLoader*>(QStringLiteral("expLoader"));
+            auto* impLoader = root->findChild<QQuickItem*>(QStringLiteral("impLoader"));
+            auto* expLoader = root->findChild<QQuickItem*>(QStringLiteral("expLoader"));
             QVERIFY(impLoader != nullptr && expLoader != nullptr);
-            QVERIFY(impLoader->item() != nullptr);
-            QVERIFY(expLoader->item() != nullptr);
-            QCOMPARE(impLoader->item()->property("echoed").toString(), QStringLiteral("hello"));
+            auto* impItem = impLoader->property("item").value<QQuickItem*>();
+            auto* expItem = expLoader->property("item").value<QQuickItem*>();
+            QVERIFY(impItem != nullptr);
+            QVERIFY(expItem != nullptr);
+            QCOMPARE(impItem->property("echoed").toString(), QStringLiteral("hello"));
             QCOMPARE(impLoader->implicitWidth(), 120.0);
             QCOMPARE(impLoader->implicitHeight(), 44.0);
-            QCOMPARE(expLoader->implicitWidth(), 96.0);
-            QCOMPARE(expLoader->implicitHeight(), 28.0);
+            QCOMPARE(expLoader->width(), 96.0);
+            QCOMPARE(expLoader->height(), 28.0);
 
             root->setProperty("on", false);
             QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-            QVERIFY(impLoader->item() == nullptr);
-            QVERIFY(expLoader->item() == nullptr);
-            QCOMPARE(impLoader->implicitWidth(), 0.0);
-            QCOMPARE(impLoader->implicitHeight(), 0.0);
+            QVERIFY(impLoader->property("item").value<QQuickItem*>() == nullptr);
+            QVERIFY(expLoader->property("item").value<QQuickItem*>() == nullptr);
         }
 
         ZaloClient client;

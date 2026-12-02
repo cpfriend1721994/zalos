@@ -105,6 +105,7 @@ cat > "${SHIM_TMP}/glibc_compat.c" <<'EOF'
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <unistd.h>
 
 extern long real_strtol(const char *, char **, int) __asm__("strtol");
@@ -177,6 +178,25 @@ void __attribute__((constructor(101))) _ZSt21ios_base_library_initv(void) {
     ctor_t ctor = (ctor_t)dlsym(RTLD_DEFAULT, "_ZNSt8ios_base4InitC1Ev");
     if (ctor) ctor(io_init);
 }
+
+void _ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE15_M_replace_coldEPcmPKcmm(
+    void *self, char *p, size_t len1, const char *s, size_t len2, size_t how_much) {
+    (void)self;
+    if (len2 && len2 <= len1) memmove(p, s, len2);
+    if (how_much && len1 != len2) memmove(p + len2, p + len1, how_much);
+    if (len2 > len1) {
+        if (s + len2 <= p + len1) {
+            memmove(p, s, len2);
+        } else if (s >= p + len1) {
+            size_t poff = (size_t)(s - p) + (len2 - len1);
+            memcpy(p, p + poff, len2);
+        } else {
+            size_t nleft = (size_t)((p + len1) - s);
+            memmove(p, s, nleft);
+            memcpy(p + nleft, p + len2, len2 - nleft);
+        }
+    }
+}
 EOF
 "${CC_BIN}" -O2 -shared -fPIC -Wall -Wextra "${SHIM_TMP}/glibc_compat.c" \
     -Wl,-soname,libzalos-glibc-compat.so -ldl -o "${APP_DIR}/usr/lib/libzalos-glibc-compat.so"
@@ -210,6 +230,7 @@ static int is_allowed_compat_sym(const char *name) {
     if (strncmp(name, "__isoc23_", 9) == 0) return 1;
     if (strncmp(name, "arc4random", 10) == 0) return 1;
     if (strcmp(name, "_ZSt21ios_base_library_initv") == 0) return 1;
+    if (strcmp(name, "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE15_M_replace_coldEPcmPKcmm") == 0) return 1;
     return 0;
 }
 

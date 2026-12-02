@@ -232,7 +232,7 @@ Item {
         width: parent.width
         spacing: 4
 
-        ZBoundLoader {
+        Loader {
             active: msgRow.dateSeparator
             visible: active
             Layout.fillWidth: true
@@ -258,7 +258,7 @@ Item {
             }
         }
 
-        ZBoundLoader {
+        Loader {
             active: msgRow.unreadMarker
             visible: active
             Layout.fillWidth: true
@@ -295,7 +295,7 @@ Item {
             }
         }
 
-        ZBoundLoader {
+        Loader {
             active: msgRow.isEcard
             visible: active
             Layout.alignment: Qt.AlignHCenter
@@ -406,7 +406,7 @@ Item {
             }
         }
 
-        ZBoundLoader {
+        Loader {
             active: msgRow.isPoll && !msgRow.isRecalled
             visible: active
             Layout.fillWidth: true
@@ -437,7 +437,7 @@ Item {
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: Theme.dp(32)
                 implicitHeight: Theme.dp(32)
-                ZBoundLoader {
+                Loader {
                     anchors.fill: parent
                     active: msgRow.firstInGroup
                     sourceComponent: Item {
@@ -513,7 +513,7 @@ Item {
                     }
                 }
 
-                ZBoundLoader {
+                Loader {
                     id: mediaLoader
                     active: msgRow.isPhoto && !msgRow.runHead
                             && (msgRow.mediaUrl.length > 0
@@ -621,7 +621,7 @@ Item {
                     }
                 }
 
-                ZBoundLoader {
+                Loader {
                     id: stickerLoader
                     active: msgRow.isSticker && !msgRow.runHead
                     visible: active
@@ -673,7 +673,7 @@ Item {
                     }
                 }
 
-                ZBoundLoader {
+                Loader {
                     id: runLoader
                     active: msgRow.runHead
                     visible: active
@@ -815,7 +815,7 @@ Item {
                         width: bubbleRect.width - (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24))
                         spacing: Theme.dp(4)
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.quoteMsgId.length > 0 || msgRow.quoteText.length > 0
                             visible: active
                             Layout.fillWidth: true
@@ -866,7 +866,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isFile
                             visible: active
                             sourceComponent: Item {
@@ -1012,7 +1012,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isContactCard && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(280, bubbleRect.innerMax)
@@ -1091,7 +1091,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isLink && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(320, bubbleRect.innerMax)
@@ -1157,7 +1157,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isBankCard && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
@@ -1291,7 +1291,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isLocation && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
@@ -1487,7 +1487,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isVoice && !msgRow.isRecalled
                             visible: active
                             sourceComponent: RowLayout {
@@ -1579,7 +1579,7 @@ Item {
                             }
                         }
 
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.isCall
                             visible: active
                             sourceComponent: RowLayout {
@@ -1700,7 +1700,7 @@ Item {
                         x: Math.max(0, reactionRow.contentEdge - width - 6)
                         y: -10
                         spacing: 4
-                        ZBoundLoader {
+                        Loader {
                             active: msgRow.reaction.length > 0
                             visible: active
                             sourceComponent: Rectangle {
@@ -1730,7 +1730,7 @@ Item {
                                 ToolTip.text: I18n.t("Xem ai đã thả cảm xúc", "See who reacted")
                             }
                         }
-                        ZBoundLoader {
+                        Loader {
                             active: reactionRow.canReact && (rowHover.hovered || msgRow.quickReactBarOpen)
                             visible: active
                             sourceComponent: Rectangle {
@@ -1830,7 +1830,7 @@ Item {
                     }
                 }
 
-                ZBoundLoader {
+                Loader {
                     active: msgRow.lastInGroup || msgRow.showStatus
                     visible: active
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
@@ -1948,7 +1948,7 @@ Item {
         }
     }
 
-    ZBoundLoader {
+    Loader {
         active: rowHover.hovered && msgRow.hasMenu && !msgRow.isLocal
         visible: active
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2

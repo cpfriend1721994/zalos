@@ -1,4 +1,6 @@
 #include "test_system_support.h"
+#include <cstring>
+#include <vector>
 
 int runUiTests(int argc, char** argv);
 int runChatTests(int argc, char** argv);
@@ -7,12 +9,47 @@ int runCallTests(int argc, char** argv);
 int runPlatformTests(int argc, char** argv);
 
 int main(int argc, char** argv) {
-    QGuiApplication app(argc, argv);
+    QString suite;
+    std::vector<char*> filteredArgv;
+    filteredArgv.reserve(argc);
+    for (int i = 0; i < argc; ++i) {
+        if (std::strncmp(argv[i], "--suite=", 8) == 0) {
+            suite = QString::fromUtf8(argv[i] + 8);
+        } else {
+            filteredArgv.push_back(argv[i]);
+        }
+    }
+    int filteredArgc = static_cast<int>(filteredArgv.size());
+
+    std::unique_ptr<QTemporaryDir> isolatedHome;
+    if (!suite.isEmpty()) {
+        isolatedHome = std::make_unique<QTemporaryDir>(
+            QDir::tempPath() + QStringLiteral("/zalos-test-%1-XXXXXX").arg(suite));
+        if (isolatedHome->isValid()) {
+            const QString base = isolatedHome->path();
+            const QString configDir = base + QStringLiteral("/config");
+            const QString dataDir = base + QStringLiteral("/data");
+            const QString cacheDir = base + QStringLiteral("/cache");
+            const QString runtimeDir = base + QStringLiteral("/runtime");
+            QDir().mkpath(configDir);
+            QDir().mkpath(dataDir);
+            QDir().mkpath(cacheDir);
+            QDir().mkpath(runtimeDir);
+            QFile::setPermissions(runtimeDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+            qputenv("HOME", base.toUtf8());
+            qputenv("XDG_CONFIG_HOME", configDir.toUtf8());
+            qputenv("XDG_DATA_HOME", dataDir.toUtf8());
+            qputenv("XDG_CACHE_HOME", cacheDir.toUtf8());
+            qputenv("XDG_RUNTIME_DIR", runtimeDir.toUtf8());
+        }
+    }
+
+    QGuiApplication app(filteredArgc, filteredArgv.data());
     int rc = 0;
-    rc |= runUiTests(argc, argv);
-    rc |= runChatTests(argc, argv);
-    rc |= runDataTests(argc, argv);
-    rc |= runCallTests(argc, argv);
-    rc |= runPlatformTests(argc, argv);
+    if (suite.isEmpty() || suite == QLatin1String("ui")) rc |= runUiTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("chat")) rc |= runChatTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("data")) rc |= runDataTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("call")) rc |= runCallTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("platform")) rc |= runPlatformTests(filteredArgc, filteredArgv.data());
     return rc;
 }

@@ -1,5 +1,5 @@
 name: zalos
-base: core24
+base: core26
 adopt-info: zalos
 summary: Lightweight native Qt6 desktop client for Zalo on Linux
 grade: stable
@@ -37,6 +37,7 @@ apps:
       - opengl
       - removable-media
       - password-manager-service
+      - gsettings
 
 parts:
   zalos:
@@ -95,10 +96,11 @@ parts:
       - qml6-module-qtquick-templates
       - qml6-module-qtquick-window
       - qml6-module-qtquick-shapes
+      - qml6-module-qtquick-effects
       - qml6-module-qtqml-workerscript
       - qml6-module-qtmultimedia
       - qml6-module-qtcore
-      - libopenh264-7
+      - libopenh264-8
       - libpulse0
       - libzstd1
     parse-info:
