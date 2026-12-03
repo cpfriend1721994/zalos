@@ -35,10 +35,10 @@ ls -la squashfs-root/usr/bin/zalos
 
 echo "==> Checking dynamic library linking & QML AOT symbols..."
 ldd_clean="$(env -u LD_LIBRARY_PATH ldd squashfs-root/usr/bin/zalos squashfs-root/usr/lib/qt6-fallback/plugins/wayland-decoration-client/*.so)"
-printf '%s\n' "${ldd_clean}" | grep -q "qt6-fallback/lib/libQt6Core.so.6" || { echo "❌ Missing bundled Qt 6.8.3 linking!"; exit 1; }
+printf '%s\n' "${ldd_clean}" | grep -q "qt6-fallback/lib/libQt6Core.so.6" || { echo "❌ Missing bundled Qt 6.11.3 linking!"; exit 1; }
 printf '%s\n' "${ldd_clean}" | grep -q "not found" && { echo "❌ Missing shared library in AppImage!"; exit 1; } || true
 grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" squashfs-root/usr/bin/zalos || { echo "❌ QML AOT compiled symbols missing!"; exit 1; }
-./squashfs-root/AppRun --check-deps | grep -Eq "^qt +6\.8\.3.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.8.3 in --check-deps!"; exit 1; }
+./squashfs-root/AppRun --check-deps | grep -Eq "^qt +6\.11\.3.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.11.3 in --check-deps!"; exit 1; }
 
 echo "==> Running Headless GUI sanity test via virtual display (Xvfb)..."
 Xvfb :99 -screen 0 1024x768x24 -nolisten tcp &

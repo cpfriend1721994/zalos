@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.3.6
+Version:        1.4.0
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -41,6 +41,7 @@ Requires:       openssl-libs
 Requires:       xz-libs
 Requires:       zlib
 Requires:       libzstd
+Requires:       libbrotli
 Requires:       libpng
 Requires:       libicu
 Requires:       pulseaudio-libs
@@ -90,6 +91,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Thu Dec 03 2026 Zalos Team <dev@zalos.local> - 1.4.0-1
+- Add a hover reaction bar on messages like Zalo PC.
+- Scrub recalled message content from local storage and backups, and discard stale in-flight media downloads.
+- Move source baseline to Qt 6.8 LTS and C++20, modularize session and settings code, and parallelize system tests.
+- Bundle Qt 6.11.3, FFmpeg 7.1.6 and a JPEG XL decoder built from libjxl 0.13.0.
 * Wed Dec 02 2026 Zalos Team <dev@zalos.local> - 1.3.6-1
 - Keep welcome buttons from overlapping at larger interface sizes.
 - Wrap long labels in Settings, Contacts and Conversation info instead of cutting them off.

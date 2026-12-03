@@ -18,6 +18,8 @@ set(QT_HOST_PATH_CMAKE_DIR "${QT_HOST_PATH}/lib/cmake" CACHE PATH "")
 set(CMAKE_PREFIX_PATH "/opt/qt6" CACHE PATH "")
 set(CMAKE_FIND_ROOT_PATH
     /opt/qt6
+    /opt/jxl-deps
+    /opt/jxl
     /usr/aarch64-linux-gnu
     /usr/lib/aarch64-linux-gnu
     /usr/include/aarch64-linux-gnu

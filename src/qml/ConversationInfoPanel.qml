@@ -922,6 +922,7 @@ Rectangle {
                                 anchors.rightMargin: Theme.dp(4)
                                 spacing: Theme.dp(8)
                                 Text {
+                                    font.family: Theme.fontFamily
                                     text: remRow.remEmoji.length > 0 ? remRow.remEmoji : "⏰"
                                     font.pixelSize: Theme.fontTitle
                                 }

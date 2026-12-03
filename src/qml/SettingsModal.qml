@@ -1313,6 +1313,62 @@ Item {
                                                  "Applied immediately without restarting (currently %1%).").arg(ThemeManager.effectiveInterfaceScale)
                                 }
 
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 1
+                                    color: ThemeManager.borderColor
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Phông chữ", "Font")
+                                    font.family: Theme.fontFamily
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: Theme.fontBodyLarge
+                                    color: ThemeManager.textColor
+                                }
+
+                                ZComboBox {
+                                    id: fontChoiceBox
+                                    objectName: "fontChoiceBox"
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: Theme.dp(360)
+                                    measureLabels: false
+                                    textRole: "label"
+                                    fontFamilyRole: "family"
+                                    model: {
+                                        const desktop = ThemeManager.desktopFontFamily;
+                                        const items = [
+                                            { label: I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily),
+                                              value: "", family: ThemeManager.defaultFontFamily },
+                                            { label: desktop.length > 0 ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
+                                                                        : I18n.t("Theo hệ thống", "Follow system"),
+                                              value: ":desktop", family: desktop }
+                                        ];
+                                        const families = ThemeManager.availableFontFamilies();
+                                        const choice = ThemeManager.fontChoice;
+                                        if (choice.length > 0 && choice !== ":desktop" && families.indexOf(choice) < 0)
+                                            items.push({ label: choice, value: choice, family: choice });
+                                        for (let i = 0; i < families.length; ++i)
+                                            items.push({ label: families[i], value: families[i], family: families[i] });
+                                        return items;
+                                    }
+                                    currentIndex: {
+                                        const choice = ThemeManager.fontChoice;
+                                        for (let i = 0; i < model.length; ++i) {
+                                            if (model[i].value === choice)
+                                                return i;
+                                        }
+                                        return 0;
+                                    }
+                                    onActivated: (index) => ThemeManager.fontChoice = fontChoiceBox.model[index].value
+                                }
+
+                                SectionHint {
+                                    text: I18n.t("Mặc định dùng phông có sẵn trong Zalos. Danh sách chỉ gồm các phông trên máy hiển thị được tiếng Việt có dấu.",
+                                                 "Zalos uses its built-in font by default. The list only shows fonts on this computer that can display Vietnamese.")
+                                }
+
 
                                 Rectangle {
                                     Layout.fillWidth: true
@@ -1567,8 +1623,9 @@ Item {
 
                                             Text {
                                                 objectName: "defaultReactionEmojiText"
-                                                anchors.centerIn: parent
-                                                anchors.verticalCenterOffset: -Math.max(1, Math.round(Theme.fontTitleLarge * 0.1))
+                                                anchors.fill: parent
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
                                                 text: reactionOption.reactionEmoji
                                                 textFormat: Text.PlainText
                                                 font.family: Theme.fontFamily

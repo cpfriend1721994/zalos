@@ -625,6 +625,7 @@ Item {
                             }
                         }
                         Text {
+                            font.family: Theme.fontFamily
                             textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: (partCol.modelData.name || "").split(" ").slice(-1)[0]

@@ -25,6 +25,9 @@ class ThemeManager : public QObject {
     Q_PROPERTY(bool isDarkMode READ isDarkMode WRITE setDarkMode NOTIFY darkModeChanged FINAL)
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
+    Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
+    Q_PROPERTY(QString defaultFontFamily READ defaultFontFamily CONSTANT FINAL)
+    Q_PROPERTY(QString desktopFontFamily READ desktopFontFamily NOTIFY desktopFontFamilyChanged FINAL)
     Q_PROPERTY(QColor systemAccentColor READ systemAccentColor NOTIFY systemAccentColorChanged FINAL)
     Q_PROPERTY(bool isWayland READ isWayland CONSTANT FINAL)
     Q_PROPERTY(bool isGtkEnvironment READ isGtkEnvironment CONSTANT FINAL)
@@ -116,6 +119,13 @@ public:
 
     QString systemFontFamily() const { return m_systemFontFamily; }
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
+    static QString desktopFontChoice() { return QStringLiteral(":desktop"); }
+    QString fontChoice() const { return m_fontChoice; }
+    void setFontChoice(const QString& choice);
+    QString defaultFontFamily() const { return fallbackUiFamily(); }
+    QString desktopFontFamily() const { return m_desktopFontFamily; }
+    Q_INVOKABLE QStringList availableFontFamilies();
+    static QString baseFontFamily(const QString& family, const QStringList& installed);
     static QString familyFromFontSpec(const QString& spec);
     static QString registerEmojiFallbackFont();
     static QString fallbackUiFamily();
@@ -237,6 +247,8 @@ signals:
     void themeModeChanged(int mode);
     void themeColorsChanged();
     void systemFontFamilyChanged(const QString& family);
+    void fontChoiceChanged();
+    void desktopFontFamilyChanged();
     void systemAccentColorChanged(const QColor& color);
     void uiScaleChanged();
     void windowButtonLayoutChanged();
@@ -258,6 +270,8 @@ private:
     void detectWindowButtonLayout();
     void applyWindowButtonLayout(const QString& spec, bool persist);
     void applyDetectedFont(const QString& family);
+    void applyFontChoice();
+    bool followsDesktopFont() const { return m_fontChoice == desktopFontChoice(); }
     void applySystemAccentColor(const QColor& detectedAccent);
     void applyPortalDarkMode(bool dark);
     bool fallbackLocalDarkMode();
@@ -286,6 +300,9 @@ private:
     QPalette m_systemPalette;
     GtkPaletteRoles m_gtkCssRoles;
     QString m_systemFontFamily;
+    QString m_fontChoice;
+    QString m_desktopFontFamily;
+    QStringList m_availableFontFamilies;
     QStringList m_titleBarLeftButtons;
     QStringList m_titleBarRightButtons{QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
     int m_configuredScale{100};

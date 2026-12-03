@@ -28,6 +28,7 @@ Requires:       openssl-libs
 Requires:       xz-libs
 Requires:       zlib
 Requires:       libzstd
+Requires:       libbrotli
 Requires:       libpng
 Requires:       libicu
 Requires:       pulseaudio-libs
@@ -37,7 +38,7 @@ Recommends:     openh264
 
 %description
 Zalos is an open-source native messaging client for Zalo on Linux built with
-Qt6 (C++ and QML). It bundles a private Qt 6.8 LTS runtime, supports Wayland
+Qt6 (C++ and QML). It bundles a private Qt 6.11 runtime, supports Wayland
 and Xorg, and runs calls on its own C++ call engine. OpenH264 is never bundled.
 
 %install

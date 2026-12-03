@@ -10,11 +10,11 @@ assignees: ''
 A clear and concise description of what the bug is.
 
 **Environment Information:**
-- OS & Version: [e.g. Ubuntu 24.04, Fedora 40, Arch Linux]
-- Desktop Environment: [e.g. GNOME 46, KDE Plasma 6.1, XFCE]
-- Display Server: [e.g. Wayland, Xorg / X11] (Run `echo $XDG_SESSION_TYPE`)
-- Package Type: [e.g. AppImage, deb, RPM, Nix, Built from source]
-- Zalos Version: [e.g. 1.3.6]
+- OS & Version: [e.g. 1.4.0]
+- Desktop Environment: [e.g. 1.4.0]
+- Display Server: [e.g. 1.4.0] (Run `echo $XDG_SESSION_TYPE`)
+- Package Type: [e.g. 1.4.0]
+- Zalos Version: [e.g. 1.4.0]
 
 **To Reproduce**
 Steps to reproduce the behavior:

@@ -199,6 +199,76 @@ private slots:
         else settings.remove("appearance/cachedDesktopFont");
     }
 
+    void testUserFontChoice() {
+        QSettings settings;
+        const QVariant saved = settings.value("appearance/fontFamily");
+        auto restore = qScopeGuard([&settings, saved]() {
+            if (saved.isValid()) settings.setValue("appearance/fontFamily", saved);
+            else settings.remove("appearance/fontFamily");
+        });
+        settings.remove("appearance/fontFamily");
+        const QString fallback = ThemeManager::fallbackUiFamily();
+
+        ThemeManager tm;
+        QVERIFY(tm.fontChoice().isEmpty());
+        QCOMPARE(tm.defaultFontFamily(), fallback);
+        QCOMPARE(tm.systemFontFamily(), fallback);
+
+        const QStringList families = tm.availableFontFamilies();
+        QVERIFY(!families.isEmpty());
+        QVERIFY(!families.contains(fallback, Qt::CaseInsensitive));
+        for (const char* alias : {"Sans Serif", "Serif", "Monospace", "Sans", "Mono"})
+            QVERIFY2(!families.contains(QString::fromLatin1(alias), Qt::CaseInsensitive), alias);
+        for (const QString& family : families) {
+            QVERIFY2(ThemeManager::isUsableUiFamily(family), qPrintable(family));
+            QVERIFY(!family.startsWith(QLatin1Char('.')));
+        }
+        for (int i = 1; i < families.size(); ++i)
+            QVERIFY(QString::compare(families[i - 1], families[i], Qt::CaseInsensitive) < 0);
+        QStringList withDefault = families;
+        withDefault << fallback;
+        for (const QString& family : families)
+            QCOMPARE(ThemeManager::baseFontFamily(family, withDefault), family);
+        const QStringList fixtureFamilies{QStringLiteral("Fixture Sans"), QStringLiteral("Fixture Sans Mono"),
+                                          QStringLiteral("Fixture Round")};
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans Mono Condensed Black"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans Mono"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans Extra Bold"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans SemiCondensed"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans Display"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans Display"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Round Light"), fixtureFamilies),
+                 QStringLiteral("Fixture Round"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Serif Light"), fixtureFamilies),
+                 QStringLiteral("Fixture Serif Light"));
+
+        QSignalSpy choiceSpy(&tm, &ThemeManager::fontChoiceChanged);
+        const QString custom = families.first();
+        tm.setFontChoice(custom);
+        QCOMPARE(choiceSpy.count(), 1);
+        QCOMPARE(tm.systemFontFamily(), custom);
+        QCOMPARE(QGuiApplication::font().family(), custom);
+        QCOMPARE(settings.value("appearance/fontFamily").toString(), custom);
+        {
+            ThemeManager reloaded;
+            QCOMPARE(reloaded.fontChoice(), custom);
+            QCOMPARE(reloaded.systemFontFamily(), custom);
+        }
+
+        tm.setFontChoice(QStringLiteral("Fixture Missing Sans"));
+        QCOMPARE(tm.systemFontFamily(), fallback);
+
+        tm.setFontChoice(ThemeManager::desktopFontChoice());
+        QVERIFY(!tm.desktopFontFamily().isEmpty());
+        QCOMPARE(tm.systemFontFamily(), tm.desktopFontFamily());
+
+        tm.setFontChoice(QString());
+        QCOMPARE(tm.systemFontFamily(), fallback);
+        QVERIFY(!settings.contains("appearance/fontFamily"));
+    }
+
     void testConversationSearchFeature() {
         ConversationModel model;
         model.addConversation({

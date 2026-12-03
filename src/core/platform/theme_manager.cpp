@@ -24,6 +24,7 @@
 #include <QStandardPaths>
 #include <QDebug>
 #include <QRegularExpression>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 
@@ -64,10 +65,11 @@ ThemeManager::ThemeManager(QObject* parent)
         }
     }
     settings.remove("appearance/cachedSystemFont");
+    m_fontChoice = settings.value("appearance/fontFamily").toString().trimmed();
+    connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, this, [this]() { m_availableFontFamilies.clear(); });
     const QString cachedFont = installedFamilyName(settings.value("appearance/cachedDesktopFont").toString());
-    if (isUsableUiFamily(cachedFont)) {
-        setSystemFontFamily(cachedFont);
-    }
+    if (isUsableUiFamily(cachedFont)) m_desktopFontFamily = cachedFont;
+    applyFontChoice();
 
     initSystemThemeDetection();
     detectSystemFont();
@@ -1522,10 +1524,6 @@ QString readGtkIniValue(const QString& key) {
     return {};
 }
 
-QString userFontChoice() {
-    return QSettings().value("appearance/fontFamily").toString();
-}
-
 QString pickUiFont(const QStringList& specs) {
     const QString chosen = ThemeManager::chooseUiFont(specs, &ThemeManager::isUsableUiFamily,
                                                       ThemeManager::fallbackUiFamily());
@@ -1778,19 +1776,92 @@ void ThemeManager::applyDetectedFont(const QString& family) {
     QSettings settings;
     if (isUsableUiFamily(family)) settings.setValue("appearance/cachedDesktopFont", family);
     else settings.remove("appearance/cachedDesktopFont");
+    if (m_desktopFontFamily != family) {
+        m_desktopFontFamily = family;
+        emit desktopFontFamilyChanged();
+    }
+    if (followsDesktopFont()) setSystemFontFamily(family);
+}
+
+void ThemeManager::applyFontChoice() {
+    QString family;
+    if (followsDesktopFont()) family = m_desktopFontFamily;
+    else if (!m_fontChoice.isEmpty() && isUsableUiFamily(m_fontChoice)) family = installedFamilyName(m_fontChoice);
+    if (family.isEmpty()) family = fallbackUiFamily();
     setSystemFontFamily(family);
 }
 
+void ThemeManager::setFontChoice(const QString& choice) {
+    const QString value = choice.trimmed();
+    if (value == m_fontChoice) return;
+    m_fontChoice = value;
+    QSettings settings;
+    if (value.isEmpty()) settings.remove("appearance/fontFamily");
+    else settings.setValue("appearance/fontFamily", value);
+    emit fontChoiceChanged();
+    applyFontChoice();
+}
+
+QString ThemeManager::baseFontFamily(const QString& family, const QStringList& installed) {
+    static const QSet<QString> kVariantWords{
+        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "demilight", "book", "regular",
+        "normal", "medium", "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black",
+        "extrablack", "ultrablack", "condensed", "semicondensed", "extracondensed", "ultracondensed", "narrow",
+        "expanded", "semiexpanded", "extraexpanded", "wide", "extra", "ultra", "semi", "demi"};
+    QStringList words = family.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QString base = family;
+    while (words.size() > 1 && kVariantWords.contains(words.last().toLower())) {
+        words.removeLast();
+        const QString candidate = words.join(QLatin1Char(' '));
+        if (installed.contains(candidate, Qt::CaseInsensitive)) base = candidate;
+    }
+    return base;
+}
+
+QStringList ThemeManager::availableFontFamilies() {
+    if (!m_availableFontFamilies.isEmpty()) return m_availableFontFamilies;
+    const QString defaultFamily = fallbackUiFamily();
+    QStringList installed;
+    for (const QString& entry : QFontDatabase::families()) {
+        if (QFontDatabase::isPrivateFamily(entry)) continue;
+        QString name = entry;
+        const int bracket = name.indexOf(QLatin1String(" ["));
+        if (bracket > 0) name.truncate(bracket);
+        if (!name.startsWith(QLatin1Char('.')) && !installed.contains(name, Qt::CaseInsensitive)) installed << name;
+    }
+    static const QSet<QString> kGenericAliases{"sans", "sans serif", "sans-serif", "serif", "monospace", "mono",
+                                               "system-ui", "cursive", "fantasy", "emoji", "math"};
+    QStringList out;
+    for (const QString& name : installed) {
+        if (name.compare(defaultFamily, Qt::CaseInsensitive) == 0 || kGenericAliases.contains(name.toLower())) continue;
+        if (baseFontFamily(name, installed).compare(name, Qt::CaseInsensitive) != 0) continue;
+        if (isEmojiOrSymbolFamily(name)) continue;
+        const QList<QFontDatabase::WritingSystem> systems = QFontDatabase::writingSystems(name);
+        if (!systems.contains(QFontDatabase::Vietnamese)) {
+            if (!systems.contains(QFontDatabase::Latin)) continue;
+            const bool cjk = systems.contains(QFontDatabase::SimplifiedChinese)
+                             || systems.contains(QFontDatabase::TraditionalChinese)
+                             || systems.contains(QFontDatabase::Japanese) || systems.contains(QFontDatabase::Korean);
+            if (cjk || !isUsableUiFamily(name)) continue;
+        }
+        out << name;
+    }
+    std::sort(out.begin(), out.end(), [](const QString& a, const QString& b) {
+        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
+    });
+    m_availableFontFamilies = out;
+    return m_availableFontFamilies;
+}
+
 void ThemeManager::detectSystemFont() {
-    const QString user = userFontChoice();
     const QString kdeSpec = readKdeFontSpec();
     if (isKdeSession()) {
-        applyDetectedFont(pickUiFont({user, kdeSpec}));
+        applyDetectedFont(pickUiFont({kdeSpec}));
         return;
     }
     const QString gtkSpec = readGtkIniValue(QStringLiteral("gtk-font-name"));
-    if (m_systemFontFamily.isEmpty() || !isUsableUiFamily(m_systemFontFamily)) {
-        applyDetectedFont(pickUiFont({user, gtkSpec, kdeSpec}));
+    if (m_desktopFontFamily.isEmpty() || !isUsableUiFamily(m_desktopFontFamily)) {
+        applyDetectedFont(pickUiFont({gtkSpec, kdeSpec}));
     }
 
     QDBusMessage msg = QDBusMessage::createMethodCall(
@@ -1804,13 +1875,13 @@ void ThemeManager::detectSystemFont() {
     QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
     auto* watcher = new QDBusPendingCallWatcher(pending, this);
     QPointer<ThemeManager> self(this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher, user, gtkSpec, kdeSpec]() {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher, gtkSpec, kdeSpec]() {
         watcher->deleteLater();
         if (!self) return;
         QString portalSpec;
         QDBusPendingReply<QDBusVariant> reply = *watcher;
         if (reply.isValid()) portalSpec = unwrapDbusVariant(reply.value().variant()).toString();
-        self->applyDetectedFont(pickUiFont({user, portalSpec, gtkSpec, kdeSpec}));
+        self->applyDetectedFont(pickUiFont({portalSpec, gtkSpec, kdeSpec}));
     });
 }
 
@@ -1843,7 +1914,7 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
     } else if (key == QLatin1String("font-name")) {
         if (raw.isValid() && !isKdeSession()) {
             const QString spec = unwrapDbusVariant(raw).toString();
-            applyDetectedFont(pickUiFont({userFontChoice(), spec, readGtkIniValue(QStringLiteral("gtk-font-name"))}));
+            applyDetectedFont(pickUiFont({spec, readGtkIniValue(QStringLiteral("gtk-font-name"))}));
             return;
         }
         detectSystemFont();

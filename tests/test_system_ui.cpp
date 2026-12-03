@@ -292,6 +292,133 @@ private slots:
         QCOMPARE(o->property("blue").value<QColor>(), themeMgr.accentColor());
     }
 
+    void testFontChoiceSwitchesBackAndForth() {
+        QSettings settings;
+        const QVariant saved = settings.value("appearance/fontFamily");
+        auto restore = qScopeGuard([&settings, saved]() {
+            if (saved.isValid()) settings.setValue("appearance/fontFamily", saved);
+            else settings.remove("appearance/fontFamily");
+        });
+        settings.remove("appearance/fontFamily");
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        QQmlComponent c(&engine);
+        c.setData("import QtQuick\nimport Zalos\nText {\n"
+                  "  text: 'Phông chữ tiếng Việt'\n"
+                  "  font.family: Theme.fontFamily\n"
+                  "  property string themeFamily: Theme.fontFamily\n}", QUrl());
+        std::unique_ptr<QObject> o(c.create());
+        QVERIFY2(o, qPrintable(c.errorString()));
+        const QString fallback = themeMgr.defaultFontFamily();
+        const QStringList families = themeMgr.availableFontFamilies();
+        QVERIFY(families.size() >= 2);
+        auto rendered = [&o]() { return QFontInfo(o->property("font").value<QFont>()).family(); };
+        QCOMPARE(o->property("themeFamily").toString(), fallback);
+        for (const QString& choice : {families.at(0), QString(), families.at(1), families.at(0),
+                                      ThemeManager::desktopFontChoice(), families.at(1), QString()}) {
+            themeMgr.setFontChoice(choice);
+            const QString expected = choice.isEmpty() ? fallback
+                : (choice == ThemeManager::desktopFontChoice() ? themeMgr.desktopFontFamily() : choice);
+            QCOMPARE(themeMgr.systemFontFamily(), expected);
+            QCOMPARE(o->property("themeFamily").toString(), expected);
+            QCOMPARE(o->property("font").value<QFont>().family(), expected);
+            QCOMPARE(rendered(), expected);
+        }
+    }
+
+    void testFontChoiceBoxSwitchesUiFont() {
+        QSettings settings;
+        const QVariant saved = settings.value("appearance/fontFamily");
+        auto restore = qScopeGuard([&settings, saved]() {
+            if (saved.isValid()) settings.setValue("appearance/fontFamily", saved);
+            else settings.remove("appearance/fontFamily");
+        });
+        settings.remove("appearance/fontFamily");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        client.openSettings(QStringLiteral("appearance"));
+        QQuickItem* box = nullptr;
+        QTRY_VERIFY((box = window->findChild<QQuickItem*>(QStringLiteral("fontChoiceBox"))) != nullptr);
+        const QVariantList model = box->property("model").toList();
+        QVERIFY(model.size() >= 4);
+        auto uiFamily = [window]() {
+            QQuickItem* label = nullptr;
+            const QList<QQuickItem*> texts = window->findChildren<QQuickItem*>();
+            for (QQuickItem* item : texts) {
+                if (item->inherits("QQuickText") && item->isVisible()
+                    && (item->property("text").toString() == QStringLiteral("Phông chữ")
+                        || item->property("text").toString() == QStringLiteral("Font"))) {
+                    label = item;
+                    break;
+                }
+            }
+            return label ? label->property("font").value<QFont>().family() : QString();
+        };
+        QCOMPARE(uiFamily(), themeMgr.defaultFontFamily());
+        for (const int index : {2, 0, 3, 2, 1, 3, 0}) {
+            const QVariantMap entry = model.at(index).toMap();
+            QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, index)));
+            QTRY_COMPARE(themeMgr.fontChoice(), entry.value("value").toString());
+            const QString expected = index == 0 ? themeMgr.defaultFontFamily()
+                : (index == 1 ? themeMgr.desktopFontFamily() : entry.value("family").toString());
+            QTRY_COMPARE(uiFamily(), expected);
+            QTRY_COMPARE(box->property("currentIndex").toInt(), index);
+        }
+        auto* popup = box->property("popup").value<QObject*>();
+        QVERIFY(popup != nullptr);
+        for (const int index : {3, 0, 2}) {
+            QVERIFY(QMetaObject::invokeMethod(popup, "open"));
+            QTRY_VERIFY(popup->property("opened").toBool());
+            QQuickItem* row = nullptr;
+            auto* list = popup->property("contentItem").value<QQuickItem*>();
+            QVERIFY(list != nullptr);
+            std::function<QQuickItem*(QQuickItem*)> findRow = [&](QQuickItem* item) -> QQuickItem* {
+                if (item->inherits("QQuickItemDelegate") && item->isVisible() && item->width() > 0
+                    && item->property("index").toInt() == index)
+                    return item;
+                for (QQuickItem* child : item->childItems())
+                    if (QQuickItem* hit = findRow(child)) return hit;
+                return nullptr;
+            };
+            QTRY_VERIFY((row = findRow(list)) != nullptr);
+            std::function<void(QQuickItem*)> checkPreview = [&](QQuickItem* item) {
+                if (item->inherits("QQuickItemDelegate") && item->isVisible()) {
+                    const int rowIndex = item->property("index").toInt();
+                    const bool preview = item->property("highlighted").toBool()
+                                         || rowIndex == box->property("currentIndex").toInt();
+                    auto* label = item->property("contentItem").value<QQuickItem*>();
+                    const QString family = label ? label->property("font").value<QFont>().family() : QString();
+                    if (!preview)
+                        QCOMPARE(family, themeMgr.systemFontFamily());
+                }
+                for (QQuickItem* child : item->childItems()) checkPreview(child);
+            };
+            checkPreview(list);
+            const QPointF center = row->mapToScene(QPointF(row->width() / 2, row->height() / 2));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+            const QVariantMap entry = model.at(index).toMap();
+            QTRY_COMPARE(themeMgr.fontChoice(), entry.value("value").toString());
+            const QString expected = index == 0 ? themeMgr.defaultFontFamily() : entry.value("family").toString();
+            QTRY_COMPARE(uiFamily(), expected);
+            QTRY_VERIFY(!popup->property("visible").toBool());
+        }
+        client.setShowSettingsModal(false);
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -2383,7 +2510,7 @@ private slots:
     }
 
     void testLayoutsStayInsideWithWideFont() {
-        const QString key = QStringLiteral("appearance/cachedDesktopFont");
+        const QString key = QStringLiteral("appearance/fontFamily");
         QSettings settings;
         const QVariant previous = settings.value(key);
         settings.setValue(key, QStringLiteral("DejaVu Sans"));
@@ -2496,7 +2623,7 @@ private slots:
         const QStringList englishTitles{QStringLiteral("All"), QStringLiteral("Unread"), QStringLiteral("Other"), QStringLiteral("Direct")};
 
         QStringList report;
-        for (const int pct : {80, 90, 100, 110, 125}) {
+        for (const int pct : {80, 90, 100, 110, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
             QTest::qWait(150);
             const QString where = QStringLiteral("scale=%1").arg(pct);
@@ -2541,8 +2668,11 @@ private slots:
             if (strip) {
                 const QPointF stripOrigin = strip->mapToItem(typeBtn->parentItem(), QPointF(0, 0));
                 const QRectF stripRect(stripOrigin, QSizeF(strip->width(), strip->height()));
-                const bool sameRow = labelRect.top() < stripRect.bottom() && labelRect.bottom() > stripRect.top();
-                if (sameRow && stripRect.right() > labelRect.left() + 0.5)
+                const bool sameRow = labelRect.top() < stripRect.bottom() && labelRect.bottom() > stripRect.top()
+                                     && typeRect.top() < stripRect.bottom() && typeRect.bottom() > stripRect.top();
+                if (!sameRow)
+                    report << QStringLiteral("%1 filter buttons wrapped below the tab strip").arg(where);
+                if (stripRect.right() > labelRect.left() + 0.5)
                     report << QStringLiteral("%1 tab strip right %2 overlaps label filter %3")
                                   .arg(where).arg(stripRect.right()).arg(labelRect.left());
             }
@@ -2763,6 +2893,33 @@ private slots:
                 client.setShowConversationInfo(false);
                 client.openWelcomeScreen();
                 audit(QStringLiteral("welcome"), pct, size);
+                if (QQuickItem* welcome = window->findChild<QQuickItem*>(QStringLiteral("welcomeArea"))) {
+                    const int savedSlide = welcome->property("currentSlide").toInt();
+                    for (int slide = 0; slide < welcome->property("totalSlides").toInt(); ++slide) {
+                        welcome->setProperty("currentSlide", slide);
+                        QTest::qWait(50);
+                        QQuickItem* art = window->findChild<QQuickItem*>(QStringLiteral("welcomeIllustration"));
+                        QVERIFY(art != nullptr);
+                        std::function<void(QQuickItem*)> fitCards = [&](QQuickItem* item) {
+                            if (!item->isVisible()) return;
+                            QQuickItem* card = item->parentItem();
+                            if (item->inherits("QQuickLayout") && card && card->inherits("QQuickRectangle")) {
+                                for (QQuickItem* cell : item->childItems()) {
+                                    if (!cell->isVisible() || cell->width() <= 0 || cell->height() <= 0) continue;
+                                    const QRectF r = cell->mapRectToItem(card, QRectF(0, 0, cell->width(), cell->height()));
+                                    if (r.left() < -0.5 || r.top() < -0.5 || r.right() > card->width() + 0.5
+                                        || r.bottom() > card->height() + 0.5)
+                                        report << QStringLiteral("welcome slide %1 @%2 %3x%4 [outside-card] %5")
+                                                      .arg(slide).arg(pct).arg(size.width()).arg(size.height())
+                                                      .arg(QString::fromLatin1(cell->metaObject()->className()));
+                                }
+                            }
+                            for (QQuickItem* child : item->childItems()) fitCards(child);
+                        };
+                        fitCards(art);
+                    }
+                    welcome->setProperty("currentSlide", savedSlide);
+                }
                 client.setCurrentNavigationTab(QStringLiteral("contacts"));
                 audit(QStringLiteral("contacts"), pct, size);
                 client.setCurrentNavigationTab(QStringLiteral("messages"));

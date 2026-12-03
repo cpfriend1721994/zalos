@@ -207,6 +207,7 @@ Popup {
             Layout.preferredHeight: 52
 
             TextInput {
+                font.family: Theme.fontFamily
                 id: pinInput
                 anchors.fill: parent
                 opacity: 0
@@ -233,6 +234,7 @@ Popup {
                                     : (pinInput.activeFocus && index === Math.min(pinInput.text.length, 3)) ? Theme.zaloBlue
                                     : ThemeManager.borderColor
                         Text {
+                            font.family: Theme.fontFamily
                             anchors.centerIn: parent
                             text: index < pinInput.text.length ? "●" : ""
                             font.pixelSize: Theme.fontTitleLarge

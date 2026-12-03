@@ -2,7 +2,7 @@
 FROM --platform=linux/amd64 docker.io/library/ubuntu:24.04
 
 LABEL maintainer="Zalos Developers"
-LABEL description="Ubuntu 24.04 x86_64->aarch64 cross-compile toolchain + Qt 6.8.3 LTS for Zalos"
+LABEL description="Ubuntu 24.04 x86_64->aarch64 cross-compile toolchain + Qt 6.11.3 for Zalos"
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV QT_QPA_PLATFORM=offscreen
@@ -76,18 +76,18 @@ RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=lo
 ENV PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
 
 RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
-    && aqt install-qt linux desktop 6.8.3 linux_gcc_64 -O /opt/qt-host \
+    && aqt install-qt linux desktop 6.11.3 linux_gcc_64 -O /opt/qt-host \
        -m qtshadertools \
-    && ln -sfn /opt/qt-host/6.8.3/gcc_64 /opt/qt6-host \
+    && ln -sfn /opt/qt-host/6.11.3/gcc_64 /opt/qt6-host \
     && rm -rf /opt/qt6-host/doc /opt/qt6-host/translations /opt/qt6-host/qml /opt/qt6-host/include /opt/qt6-host/plugins
 
-RUN aqt install-qt linux_arm64 desktop 6.8.3 linux_gcc_arm64 -O /opt/qt-arm64 \
+RUN aqt install-qt linux_arm64 desktop 6.11.3 linux_gcc_arm64 -O /opt/qt-arm64 \
        -m qtimageformats qtmultimedia qtshadertools qtwebsockets \
-    && ln -sfn /opt/qt-arm64/6.8.3/gcc_arm64 /opt/qt6 \
+    && ln -sfn /opt/qt-arm64/6.11.3/gcc_arm64 /opt/qt6 \
     && rm -rf /opt/qt6/doc /opt/qt6/translations
 
-RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.tar.xz \
-    && echo "de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
+RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o /tmp/ffmpeg.tar.xz \
+    && echo "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && mkdir -p /tmp/ff-src && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ff-src --strip-components=1 \
     && cd /tmp/ff-src \
     && ./configure --prefix=/tmp/ff-out \
@@ -114,12 +114,12 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.ta
 
 COPY packaging/common/toolchain-aarch64.cmake /opt/zalos/toolchain-aarch64.cmake
 
-RUN aqt install-src linux 6.8.3 --archives qtbase -O /tmp/qt-src \
+RUN aqt install-src linux 6.11.3 --archives qtbase -O /tmp/qt-src \
     && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip -o /tmp/sqlite-amalgamation.zip \
-    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.8.3/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
-    && sed -i '/SQLITE_OMIT_COMPLETE/d' /tmp/qt-src/6.8.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
+    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.11.3/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
+    && sed -i '/SQLITE_OMIT_COMPLETE/d' /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
     && cmake -G Ninja \
-        -S /tmp/qt-src/6.8.3/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
+        -S /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
         -DCMAKE_TOOLCHAIN_FILE=/opt/zalos/toolchain-aarch64.cmake \
         -DECM_DIR=/usr/share/ECM/cmake \
         -DQT_HOST_PATH=/opt/qt6-host \
@@ -162,25 +162,28 @@ RUN curl -fsSL https://github.com/fcitx/fcitx5-qt/archive/refs/tags/5.1.17.tar.g
     && install -m 0755 "${FCITX_PLUGIN}" /opt/qt6/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so \
     && rm -rf /tmp/fcitx5-qt.tar.gz /tmp/fcitx5-qt-5.1.17 /tmp/fcitx5-build
 
+COPY packaging/common/build-libjxl.sh /tmp/build-libjxl.sh
 RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=apt-lists-cross-amd64,target=/var/lib/apt/lists,sharing=locked \
     apt-get update \
-    && apt-get install -y --no-install-recommends libjxl-dev:arm64 \
-    && curl -fsSL https://download.kde.org/stable/frameworks/6.10/extra-cmake-modules-6.10.0.tar.xz -o /tmp/ecm.tar.xz \
-    && echo "506989a0d400913403e669c1912238db053cd6b38dff74b17e2e6f879c79cca0  /tmp/ecm.tar.xz" | sha256sum -c - \
+    && apt-get install -y --no-install-recommends liblcms2-dev:arm64 \
+    && bash /tmp/build-libjxl.sh /opt/qt6/lib /opt/zalos/toolchain-aarch64.cmake \
+    && curl -fsSL https://download.kde.org/stable/frameworks/6.24/extra-cmake-modules-6.24.0.tar.xz -o /tmp/ecm.tar.xz \
+    && echo "8ef3f7e176588e099c02559d20ddf4fed0590f92c168f0bcc60a7e638ba1e6a3  /tmp/ecm.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ecm.tar.xz -C /tmp \
-    && cmake -G Ninja -S /tmp/extra-cmake-modules-6.10.0 -B /tmp/ecm-build -DCMAKE_INSTALL_PREFIX=/opt/kde6 -DBUILD_TESTING=OFF -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF -DBUILD_QTHELP_DOCS=OFF \
+    && cmake -G Ninja -S /tmp/extra-cmake-modules-6.24.0 -B /tmp/ecm-build -DCMAKE_INSTALL_PREFIX=/opt/kde6 -DBUILD_TESTING=OFF -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF -DBUILD_QTHELP_DOCS=OFF \
     && cmake --install /tmp/ecm-build \
-    && curl -fsSL https://download.kde.org/stable/frameworks/6.10/kimageformats-6.10.0.tar.xz -o /tmp/kimageformats.tar.xz \
-    && echo "e16f32ee64393199a283942f6fe7b6f77b3746034f90e4244689c28faab1f9d3  /tmp/kimageformats.tar.xz" | sha256sum -c - \
+    && curl -fsSL https://download.kde.org/stable/frameworks/6.24/kimageformats-6.24.0.tar.xz -o /tmp/kimageformats.tar.xz \
+    && echo "7e9d35863e2227e37623f390f0e53a216931cd17920582cfc8282a42e04f16e2  /tmp/kimageformats.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/kimageformats.tar.xz -C /tmp \
-    && cmake -G Ninja -S /tmp/kimageformats-6.10.0 -B /tmp/kif-build -DCMAKE_TOOLCHAIN_FILE=/opt/zalos/toolchain-aarch64.cmake -DQT_HOST_PATH=/opt/qt6-host -DECM_DIR=/opt/kde6/share/ECM/cmake -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON \
+    && PKG_CONFIG_PATH=/opt/jxl/lib/pkgconfig:/opt/jxl-deps/lib/pkgconfig cmake -G Ninja -S /tmp/kimageformats-6.24.0 -B /tmp/kif-build -DCMAKE_TOOLCHAIN_FILE=/opt/zalos/toolchain-aarch64.cmake -DQT_HOST_PATH=/opt/qt6-host -DECM_DIR=/opt/kde6/share/ECM/cmake -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON \
     && cmake --build /tmp/kif-build --target kimg_jxl --parallel "$(nproc)" \
     && JXL_PLUGIN="$(find /tmp/kif-build -name kimg_jxl.so -type f | head -n 1)" \
     && test -n "${JXL_PLUGIN}" \
     && aarch64-linux-gnu-readelf -h "${JXL_PLUGIN}" | grep -q 'AArch64' \
+    && aarch64-linux-gnu-readelf -d "${JXL_PLUGIN}" | grep -q 'libjxl\.so\.0\.13' \
     && install -m 0755 "${JXL_PLUGIN}" /opt/qt6/plugins/imageformats/kimg_jxl.so \
-    && rm -rf /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.10.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.10.0 /tmp/kif-build
+    && rm -rf /tmp/build-libjxl.sh /opt/jxl /opt/jxl-deps /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.24.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.24.0 /tmp/kif-build
 
 COPY engines/zcall-cpp/third_party/opus /tmp/opus-src
 RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \

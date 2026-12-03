@@ -94,15 +94,16 @@ Rectangle {
 
             Item {
                 id: illustrationFrame
-                readonly property real scaleFactor: Math.min(1, mainCol.width / 320)
+                readonly property real scaleFactor: Math.min(1, mainCol.width / illustration.width)
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 320 * scaleFactor
-                Layout.preferredHeight: 180 * scaleFactor
+                Layout.preferredWidth: illustration.width * scaleFactor
+                Layout.preferredHeight: illustration.height * scaleFactor
 
                 Item {
                     id: illustration
-                    width: 320
-                    height: 180
+                    objectName: "welcomeIllustration"
+                    width: Theme.dp(320)
+                    height: Theme.dp(180)
                     scale: illustrationFrame.scaleFactor
                     transformOrigin: Item.TopLeft
 
@@ -112,10 +113,10 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            anchors.horizontalCenterOffset: -28
-                            width: 170
-                            height: 120
-                            radius: 12
+                            anchors.horizontalCenterOffset: -Theme.dp(28)
+                            width: Theme.dp(170)
+                            height: Theme.dp(120)
+                            radius: Theme.dp(12)
                             clip: true
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
@@ -123,66 +124,66 @@ Rectangle {
 
                             Rectangle {
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 8
+                                anchors.bottomMargin: Theme.dp(8)
                                 anchors.left: parent.left
-                                anchors.leftMargin: 12
-                                width: 70
-                                height: 50
-                                radius: 8
+                                anchors.leftMargin: Theme.dp(12)
+                                width: Theme.dp(70)
+                                height: Theme.dp(50)
+                                radius: Theme.dp(8)
                                 color: (ThemeManager.accentTonalColor)
                                 rotation: 45
                             }
                             Rectangle {
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 8
+                                anchors.bottomMargin: Theme.dp(8)
                                 anchors.right: parent.right
-                                anchors.rightMargin: 16
-                                width: 90
-                                height: 60
-                                radius: 8
+                                anchors.rightMargin: Theme.dp(16)
+                                width: Theme.dp(90)
+                                height: Theme.dp(60)
+                                radius: Theme.dp(8)
                                 color: (ThemeManager.accentTonalColor)
                                 rotation: 45
                             }
 
                             Rectangle {
-                                width: 20
-                                height: 20
-                                radius: 10
+                                width: Theme.dp(20)
+                                height: Theme.dp(20)
+                                radius: Theme.dp(10)
                                 color: "#FBBF24"
                                 anchors.top: parent.top
-                                anchors.topMargin: 16
+                                anchors.topMargin: Theme.dp(16)
                                 anchors.left: parent.left
-                                anchors.leftMargin: 20
+                                anchors.leftMargin: Theme.dp(20)
                             }
                         }
 
                         Rectangle {
                             anchors.centerIn: parent
-                            anchors.horizontalCenterOffset: -28
-                            width: 194
-                            height: 144
+                            anchors.horizontalCenterOffset: -Theme.dp(28)
+                            width: Theme.dp(194)
+                            height: Theme.dp(144)
                             color: "transparent"
                             border.color: Theme.zaloBlue
                             border.width: 2
-                            radius: 16
+                            radius: Theme.dp(16)
                         }
 
                         Rectangle {
                             anchors.right: parent.right
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: Theme.dp(12)
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: -10
-                            width: 110
-                            height: 130
-                            radius: 10
+                            anchors.verticalCenterOffset: -Theme.dp(10)
+                            width: Theme.dp(110)
+                            height: Theme.dp(130)
+                            radius: Theme.dp(10)
                             color: "#FFFFFF"
                             border.color: ThemeManager.borderColor
                             border.width: 1
 
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 6
+                                anchors.margins: Theme.dp(10)
+                                spacing: Theme.dp(6)
 
                                 Text {
                                     Layout.fillWidth: true
@@ -195,18 +196,18 @@ Rectangle {
                                     color: "#1E293B"
                                 }
 
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 3; radius: 1.5; color: "#93C5FD" }
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 3; radius: 1.5; color: "#93C5FD" }
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 3; radius: 1.5; color: "#93C5FD" }
-                                Rectangle { Layout.preferredWidth: 45; Layout.preferredHeight: 3; radius: 1.5; color: "#93C5FD" }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
+                                Rectangle { Layout.preferredWidth: Theme.dp(45); Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
 
                                 Item { Layout.fillHeight: true }
 
                                 Rectangle {
                                     Layout.alignment: Qt.AlignRight
-                                    Layout.preferredWidth: copyLabel.implicitWidth + 16
-                                    Layout.preferredHeight: 24
-                                    radius: 6
+                                    Layout.preferredWidth: copyLabel.implicitWidth + Theme.dp(16)
+                                    Layout.preferredHeight: Theme.dp(24)
+                                    radius: Theme.dp(6)
                                     color: Theme.zaloBlue
 
                                     Text {
@@ -247,12 +248,12 @@ Rectangle {
 
                         Rectangle {
                             anchors.top: parent.top
-                            anchors.topMargin: 10
+                            anchors.topMargin: Theme.dp(10)
                             anchors.right: parent.right
-                            anchors.rightMargin: 40
-                            width: 60
-                            height: 40
-                            radius: 8
+                            anchors.rightMargin: Theme.dp(40)
+                            width: Theme.dp(60)
+                            height: Theme.dp(40)
+                            radius: Theme.dp(8)
                             color: "#A855F7"
 
                             ZIcon {
@@ -265,21 +266,21 @@ Rectangle {
 
                         Rectangle {
                             anchors.top: parent.top
-                            anchors.topMargin: 20
+                            anchors.topMargin: Theme.dp(20)
                             anchors.right: parent.right
-                            anchors.rightMargin: 10
-                            width: 70
-                            height: 34
-                            radius: 8
+                            anchors.rightMargin: Theme.dp(10)
+                            width: Theme.dp(70)
+                            height: Theme.dp(34)
+                            radius: Theme.dp(8)
                             color: "#FCD34D"
                         }
 
                         Rectangle {
                             anchors.centerIn: parent
-                            anchors.horizontalCenterOffset: -30
-                            width: 140
-                            height: 90
-                            radius: 45
+                            anchors.horizontalCenterOffset: -Theme.dp(30)
+                            width: Theme.dp(140)
+                            height: Theme.dp(90)
+                            radius: Theme.dp(45)
                             color: Theme.zaloBlue
 
                             ZIcon {
@@ -292,27 +293,27 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            anchors.horizontalCenterOffset: 30
-                            anchors.verticalCenterOffset: 20
-                            width: 110
-                            height: 75
-                            radius: 8
+                            anchors.horizontalCenterOffset: Theme.dp(30)
+                            anchors.verticalCenterOffset: Theme.dp(20)
+                            width: Theme.dp(110)
+                            height: Theme.dp(75)
+                            radius: Theme.dp(8)
                             color: "#FBBF24"
 
                             Rectangle {
                                 anchors.top: parent.top
                                 anchors.left: parent.left
-                                width: 40
-                                height: 12
-                                radius: 4
+                                width: Theme.dp(40)
+                                height: Theme.dp(12)
+                                radius: Theme.dp(4)
                                 color: "#F59E0B"
                             }
 
                             Rectangle {
                                 anchors.centerIn: parent
-                                width: 90
-                                height: 50
-                                radius: 6
+                                width: Theme.dp(90)
+                                height: Theme.dp(50)
+                                radius: Theme.dp(6)
                                 color: "#FFFFFF"
                             }
                         }
@@ -324,16 +325,16 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 150
-                            height: 120
-                            radius: 16
+                            width: Theme.dp(150)
+                            height: Theme.dp(120)
+                            radius: Theme.dp(16)
                             color: (ThemeManager.warningBackgroundColor)
                             border.color: "#F59E0B"
                             border.width: 1.5
 
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                spacing: 8
+                                spacing: Theme.dp(8)
                                 ZIcon { Layout.alignment: Qt.AlignHCenter; name: "clip"; size: 36; color: "#F59E0B" }
                                 Text { Layout.alignment: Qt.AlignHCenter; text: "1 GB"; font.family: Theme.fontFamily; font.weight: Font.DemiBold; font.pixelSize: Theme.fontTitleLarge; color: "#D97706" }
                             }
@@ -346,9 +347,9 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 160
-                            height: 120
-                            radius: 16
+                            width: Theme.dp(160)
+                            height: Theme.dp(120)
+                            radius: Theme.dp(16)
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 1.5
@@ -356,7 +357,7 @@ Rectangle {
                             ColumnLayout {
                                 anchors.centerIn: parent
                                 width: parent.width - 16
-                                spacing: 8
+                                spacing: Theme.dp(8)
                                 ZIcon { Layout.alignment: Qt.AlignHCenter; name: "chat"; size: 36; color: Theme.zaloBlue }
                                 Text {
                                     Layout.fillWidth: true
@@ -378,16 +379,16 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 180
-                            height: 120
-                            radius: 16
+                            width: Theme.dp(180)
+                            height: Theme.dp(120)
+                            radius: Theme.dp(16)
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 1.5
 
                             RowLayout {
                                 anchors.centerIn: parent
-                                spacing: 18
+                                spacing: Theme.dp(18)
                                 ZIcon { name: "eye_off"; size: 34; color: Theme.zaloBlue }
                                 ZIcon { name: "lock"; size: 34; color: Theme.zaloBlue }
                                 ZIcon { name: "shield"; size: 34; color: Theme.zaloBlue }
@@ -401,16 +402,16 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 200
-                            height: 120
-                            radius: 16
+                            width: Theme.dp(200)
+                            height: Theme.dp(120)
+                            radius: Theme.dp(16)
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 1.5
 
                             Row {
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: Theme.dp(6)
 
                                 Repeater {
                                     model: root.keyParts("chat.search")

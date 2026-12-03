@@ -7,20 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [1.4.0] - 2026-12-03
 
 ### Added
 
 - **Reaction Bar on Hover:** hovering the quick-reaction button on a message for a moment shows a row of reactions above it, like Zalo PC; click one to react. Clicking the button itself still sends your default reaction ([#49](https://github.com/cpfriend1721994/zalos/issues/49)).
+- **Choose the Interface Font:** Settings › Appearance › Font keeps Zalos's built-in Noto Sans by default, and can follow the desktop font or use any installed font that displays Vietnamese; each font is listed once (bold, light and condensed variants fold into their family), previewed in its own typeface, and the change applies right away across every screen.
+
+### Changed & Improved
+
+- **Qt 6.8 LTS, C++20 & Snap `core26`:** raised the minimum Qt version to Qt 6.8 LTS and the C++ standard to C++20 across Zalos and `zcall-cpp`, removed legacy Qt 6.4 fallbacks (`ZBoundLoader`), and moved the Snap package to `core26` (Ubuntu 26.04) while preserving Ubuntu 22.04 AppImage compatibility.
+- **Bundled Qt 6.11.3:** the `.deb`, `.rpm` and AppImage now ship Qt 6.11.3 instead of Qt 6.8.3, which no longer receives open-source fixes, bringing a year and a half of security and bug fixes to image decoding, networking and the interface. Packages still run on the same distributions: the AppImage on Ubuntu 22.04, Debian 12 and newer, the `.deb` on Ubuntu 24.04 and newer. The Snap keeps Ubuntu 26.04's Qt 6.10.
+- **Newer Media Libraries:** FFmpeg 7.1.6, and a JPEG XL decoder built from libjxl 0.13.0 with Brotli 1.2.1 and Highway 1.4.0 inside it (KDE kimageformats 6.24) instead of Ubuntu 24.04's libjxl 0.7, so `.jxl` photos from chats go through an up-to-date decoder.
+- **Modular Core & Faster Parallel Tests:** split `ZaloSession` into core, REST API and realtime units, centralized shared `QSettings` access in `AppSettings`, extracted `SettingsAboutTab`, isolated the 5 system test suites to run in parallel, and added `scripts/bump-version.sh` with a release-gate version check.
 
 ### Fixed
 
+- **Snap Icons and Install:** the Snap bundles Qt's SVG plugins, so the app logo and SVG icons show up, and its Qt package list uses the Ubuntu 26.04 names, so the `core26` Snap builds again.
 - **Recalled Messages Leave No Trace:** when a message is recalled, Zalos keeps only what it needs to identify it and drops its text, photo and file links from this computer. Messages recalled before this update are cleaned once on the next start, and backups no longer carry words from recalled, deleted or expired messages in the search index ([#45](https://github.com/cpfriend1721994/zalos/issues/45)).
 - **Replies Don't Quote Recalled Messages:** if the message you are replying to is recalled, deleted or expires while you type, the reply bar closes and the reply is sent without the quote ([#46](https://github.com/cpfriend1721994/zalos/issues/46)).
 - **Auto-Saved Media Follows Removed Messages:** a photo or file that was still downloading when its message was recalled, deleted or expired is discarded instead of being saved, and is not downloaded again. Messages deleted from another device also remove their saved media ([#47](https://github.com/cpfriend1721994/zalos/issues/47)).
 - **Shared Media Saved Under the Right Chat:** when the same photo or file appears in two chats before it finishes downloading, it is saved under the chat it ends up belonging to, so deleting either chat removes the right files ([#48](https://github.com/cpfriend1721994/zalos/issues/48)).
+- **Oversized Media Downloads Stop Earlier:** auto-saved downloads that exceed the configured size limit abort as soon as the server reports `Content-Length` headers instead of reading up to the limit first.
 - **One-Line Chat Previews:** a last message with line breaks no longer spills over the chats below it in the chat list or the forward dialog, and Zalo PC imports store a one-line preview ([#50](https://github.com/cpfriend1721994/zalos/issues/50)).
 - **Text Cursor Over Input Boxes:** the search box and the message box show the text cursor across their whole area, and clicking anywhere in the search box puts the cursor in it ([#52](https://github.com/cpfriend1721994/zalos/issues/52)).
+- **Centered Quick Emoji:** the emoji in Settings' default quick emoji picker sit in the middle of their circles instead of riding high.
+- **Welcome Slides at Large Scale:** the illustrations on the welcome screen grow with the interface scale, so at 125% and 150% icons such as the privacy slide's eye, lock and shield stay inside their card.
+- **Dark Theme Radio Buttons:** selected radio buttons in Zalo Dark use the same blue as checkboxes and switches instead of a lighter blue.
+- **Chat List Tabs Stay on One Line:** with a wide font or a large interface scale, the All · Unread · Other · Direct tabs shrink to fit, so the label and type filters stay on the same line instead of dropping below.
 
 ## [1.3.6] - 2026-12-02
 

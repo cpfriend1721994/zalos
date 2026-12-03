@@ -98,6 +98,7 @@ Rectangle {
                 border.color: ThemeManager.borderColor
             }
             Text {
+                textFormat: Text.PlainText
                 id: lrowText
                 Layout.fillWidth: true
                 text: lrow.labelText
@@ -120,6 +121,7 @@ Rectangle {
         id: ctab
         property string categoryKey: ""
         property string title: ""
+        property int fontPx: Theme.fontBody
         readonly property bool selected: ZaloClient.conversationModel.viewMode === "normal"
                                          && ZaloClient.conversationModel.activeCategory === ctab.categoryKey
         height: parent ? parent.height : 36
@@ -132,7 +134,7 @@ Rectangle {
             text: ctab.title
             font.family: Theme.fontFamily
             font.weight: ctab.selected ? Font.DemiBold : Font.Normal
-            font.pixelSize: Theme.fontBody
+            font.pixelSize: ctab.fontPx
             color: ctab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
         }
 
@@ -199,6 +201,7 @@ Rectangle {
         id: vtab
         property string viewKey: ""
         property string title: ""
+        property int fontPx: Theme.fontBody
         readonly property bool selected: ZaloClient.conversationModel.viewMode === vtab.viewKey
         signal clicked()
         height: parent ? parent.height : 36
@@ -210,7 +213,7 @@ Rectangle {
             text: vtab.title
             font.family: Theme.fontFamily
             font.weight: vtab.selected ? Font.DemiBold : Font.Normal
-            font.pixelSize: Theme.fontBody
+            font.pixelSize: vtab.fontPx
             color: vtab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
         }
         Rectangle {
@@ -498,14 +501,37 @@ Rectangle {
             visible: !root.searching
             Layout.fillWidth: true
             readonly property real controlsWidth: labelFilterButton.width + Theme.dp(4) + typeFilterButton.width + Theme.dp(10)
-            readonly property bool controlsBelow: tabRow.implicitWidth > width - Theme.dp(14) - Theme.dp(6) - controlsWidth
-            Layout.preferredHeight: controlsBelow ? Theme.dp(66) : Theme.dp(36)
+            readonly property list<string> tabTitles: [I18n.t("Tất cả", "All"), I18n.t("Chưa đọc", "Unread"),
+                                                       I18n.t("Khác", "Other"), I18n.t("Nhắn tôi", "Direct")]
+            readonly property real tabsAvailable: Math.max(0, width - Theme.dp(14) - Theme.dp(6) - controlsWidth)
+            readonly property real tabsNaturalWidth: tabMeasure.implicitWidth + (tabTitles.length - 1) * (1 + Theme.dp(8))
+            readonly property real tabFit: tabsNaturalWidth > 0 ? Math.min(1, tabsAvailable / tabsNaturalWidth) : 1
+            readonly property int tabFontPx: Math.max(Theme.fontMicro, Math.floor(Theme.fontBody * tabFit))
+            readonly property int tabSpacing: Math.max(Theme.dp(3), Math.floor(Theme.dp(8) * tabFit))
+            Layout.preferredHeight: Theme.dp(36)
+
+            Row {
+                id: tabMeasure
+                visible: false
+                spacing: Theme.dp(8)
+                Repeater {
+                    model: tabBar.tabTitles
+                    Text {
+                        required property string modelData
+                        text: modelData
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.weight: Font.DemiBold
+                        font.pixelSize: Theme.fontBody
+                    }
+                }
+            }
 
             Flickable {
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.dp(14)
-                anchors.right: tabBar.controlsBelow ? parent.right : labelFilterButton.left
-                anchors.rightMargin: tabBar.controlsBelow ? Theme.dp(14) : Theme.dp(6)
+                anchors.right: labelFilterButton.left
+                anchors.rightMargin: Theme.dp(6)
                 anchors.top: parent.top
                 height: Theme.dp(36)
                 clip: true
@@ -518,33 +544,37 @@ Rectangle {
                 Row {
                     id: tabRow
                     height: parent.height
-                    spacing: 8
+                    spacing: tabBar.tabSpacing
 
-                ViewCategoryTab {
-                    categoryKey: ""
-                    title: I18n.t("Tất cả", "All")
-                }
+                    ViewCategoryTab {
+                        categoryKey: ""
+                        title: tabBar.tabTitles[0]
+                        fontPx: tabBar.tabFontPx
+                    }
 
-                TabDivider {}
+                    TabDivider {}
 
-                ViewCategoryTab {
-                    categoryKey: "unread"
-                    title: I18n.t("Chưa đọc", "Unread")
-                }
+                    ViewCategoryTab {
+                        categoryKey: "unread"
+                        title: tabBar.tabTitles[1]
+                        fontPx: tabBar.tabFontPx
+                    }
 
-                TabDivider {}
+                    TabDivider {}
 
-                ViewTab {
-                    viewKey: "archived"
-                    title: I18n.t("Khác", "Other")
-                    onClicked: ZaloClient.conversationModel.setViewMode("archived")
-                }
+                    ViewTab {
+                        viewKey: "archived"
+                        title: tabBar.tabTitles[2]
+                        fontPx: tabBar.tabFontPx
+                        onClicked: ZaloClient.conversationModel.setViewMode("archived")
+                    }
 
-                TabDivider {}
+                    TabDivider {}
 
                     ViewTab {
                         viewKey: "direct"
-                        title: I18n.t("Nhắn tôi", "Direct")
+                        title: tabBar.tabTitles[3]
+                        fontPx: tabBar.tabFontPx
                         onClicked: ZaloClient.conversationModel.setViewMode("direct")
                     }
                 }
@@ -555,7 +585,7 @@ Rectangle {
                 objectName: "labelFilterButton"
                 anchors.right: typeFilterButton.left
                 anchors.rightMargin: Theme.dp(4)
-                y: tabBar.controlsBelow ? Theme.dp(36) + Math.round((Theme.dp(30) - height) / 2) : Math.round((tabBar.height - height) / 2)
+                y: Math.round((tabBar.height - height) / 2)
                 readonly property bool hasCurrent: currentText.length > 0
                 readonly property string currentText: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "text")
                 readonly property string currentColor: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "color")
@@ -665,7 +695,7 @@ Rectangle {
                 objectName: "typeFilterButton"
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.dp(10)
-                y: tabBar.controlsBelow ? Theme.dp(36) + Math.round((Theme.dp(30) - height) / 2) : Math.round((tabBar.height - height) / 2)
+                y: Math.round((tabBar.height - height) / 2)
                 width: typeFilterRow.implicitWidth + Theme.dp(14)
                 height: Theme.dp(26)
                 radius: height / 2
@@ -780,6 +810,7 @@ Rectangle {
                                           : (ThemeManager.warningBackgroundColor)
 
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 24
                 horizontalAlignment: Text.AlignHCenter
@@ -1022,6 +1053,7 @@ Rectangle {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 visible: text.length > 0
                                 text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp)
                                 font.family: Theme.fontFamily
@@ -1154,6 +1186,7 @@ Rectangle {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     id: unreadBadgeText
                                     anchors.centerIn: parent
                                     text: itemDelegate.unreadCount > 99 ? "99+" : itemDelegate.unreadCount
@@ -1456,6 +1489,7 @@ Rectangle {
         title: I18n.t("Xóa hội thoại", "Delete conversation")
         okText: I18n.t("Xóa", "Delete")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
@@ -1473,6 +1507,7 @@ Rectangle {
         title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
         okText: I18n.t("Đánh dấu", "Mark")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",

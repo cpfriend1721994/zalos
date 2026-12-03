@@ -16,14 +16,14 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: 1.5
-        border.color: root.checked || (mouse.containsMouse && root.enabled) ? Theme.activeness : Theme.inactiveSubtle
+        border.color: root.checked || (mouse.containsMouse && root.enabled) ? Theme.accent : Theme.inactiveSubtle
         Rectangle {
             anchors.centerIn: parent
             visible: root.checked
             width: Theme.dp(10)
             height: Theme.dp(10)
             radius: width / 2
-            color: Theme.activeness
+            color: Theme.accent
         }
     }
     MouseArea {

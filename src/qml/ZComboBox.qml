@@ -6,11 +6,13 @@ import Zalos
 
 ComboBox {
     id: control
+    property bool measureLabels: true
+    property string fontFamilyRole: ""
     Item {
         visible: false
         Repeater {
             id: labelRepeater
-            model: control.model
+            model: control.measureLabels ? control.model : 0
             Text {
                 required property var modelData
                 font: control.font
@@ -82,7 +84,9 @@ ComboBox {
         contentItem: Text {
             text: control.textRole.length > 0 ? row.modelData[control.textRole] : row.modelData
             color: control.currentIndex === row.index ? Theme.zaloBlue : ThemeManager.textColor
-            font: control.font
+            font.family: control.fontFamilyRole.length > 0 && (row.highlighted || control.currentIndex === row.index)
+                         && row.modelData[control.fontFamilyRole] ? row.modelData[control.fontFamilyRole] : control.font.family
+            font.pixelSize: control.font.pixelSize
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }

@@ -82,12 +82,12 @@ for xkb_lib in libxkbcommon.so.0 libxkbcommon-x11.so.0; do
     cp -L "${xkb_src}" "${XKB_DIR}/${xkb_lib}"
 done
 
-echo "==> Bundling Qt 6.8.3 LTS runtime..."
+echo "==> Bundling Qt 6.11.3 runtime..."
 QT_FALLBACK="${APP_DIR}/usr/lib/qt6-fallback"
 DEB_QT_STAGE="${WORKSPACE_DIR}/build-deb/pkg/usr/lib/zalos/qt6"
 if [ -d "${DEB_QT_STAGE}" ] && [ -f "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ] \
    && [ ! "${CMAKE_BUILD_DIR}/zalos" -nt "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ]; then
-    echo "==> Reusing staged Qt 6.8.3 tree from build-deb..."
+    echo "==> Reusing staged Qt 6.11.3 tree from build-deb..."
     mkdir -p "$(dirname "${QT_FALLBACK}")"
     cp -a "${DEB_QT_STAGE}" "${QT_FALLBACK}"
 else

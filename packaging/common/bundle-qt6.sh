@@ -444,7 +444,7 @@ elif [ -f "${QT_ROOT}/../Licenses/LICENSE.LGPLv3" ]; then
 else
     cat > "${DEST_QT}/LICENSE.Qt-LGPLv3" <<'LIC'
 Qt 6 libraries bundled in this directory are licensed under the GNU Lesser General Public License v3 (LGPLv3).
-Source code and build instructions: https://download.qt.io/official_releases/qt/6.8/6.8.3/
+Source code and build instructions: https://download.qt.io/official_releases/qt/6.11/6.11.3/
 LIC
 fi
 

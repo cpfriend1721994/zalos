@@ -65,7 +65,8 @@ Rectangle {
     }
 
     function followEndIfSticky(): void {
-        if (messageList && messageList.stickToBottom) root.followEnd();
+        if (messageList && messageList.stickToBottom && typeof messageList.scrollToEnd === "function")
+            messageList.scrollToEnd();
     }
     readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(280), width)
     readonly property bool infoOverlay: ZaloClient.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
@@ -773,7 +774,7 @@ Rectangle {
                             id: helloBtnRow
                             anchors.centerIn: parent
                             spacing: Theme.dp(6)
-                            Text { text: "👋"; font.pixelSize: Theme.fontBodyLarge }
+                            Text { font.family: Theme.fontFamily; text: "👋"; font.pixelSize: Theme.fontBodyLarge }
                             Text {
                                 text: I18n.t("Gửi lời chào", "Say hello")
                                 font.family: Theme.fontFamily
@@ -2746,6 +2747,7 @@ Rectangle {
                                     onClicked: ZaloClient.removeMyReaction(root.reactionMsgId)
                                 }
                                 Text {
+                                    font.family: Theme.fontFamily
                                     text: root.reactionTab.length > 0
                                           ? root.reactionTab + " " + (personRow.modelData.perEmoji[root.reactionTab] || 0)
                                           : personRow.modelData.emojis + (personRow.modelData.count > 1 ? " " + personRow.modelData.count : "")

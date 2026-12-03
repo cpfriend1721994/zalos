@@ -457,6 +457,7 @@ Rectangle {
                                                         spacing: 8
 
                                                         Text {
+                                                            font.family: Theme.fontFamily
                                                             Layout.alignment: Qt.AlignHCenter
                                                             text: "⌛"
                                                             font.pixelSize: Theme.fontDisplay
@@ -830,6 +831,7 @@ Rectangle {
             spacing: 8
 
             Text {
+                font.family: Theme.fontFamily
                 Layout.alignment: Qt.AlignTop
                 text: ZaloClient.hasLoginError ? "⚠️" : "🔄"
                 font.pixelSize: Theme.fontBody
@@ -886,6 +888,7 @@ Rectangle {
                         color: qrCloseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                         Text {
+                            font.family: Theme.fontFamily
                             anchors.centerIn: parent
                             text: "✕"
                             font.pixelSize: Theme.fontBodyLarge

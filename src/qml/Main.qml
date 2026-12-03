@@ -120,8 +120,9 @@ ApplicationWindow {
     onHeightChanged: geomSaveTimer.restart()
     onVisibilityChanged: {
         recordGeometry()
-        if (visibility === Window.Windowed || visibility === Window.Maximized || visibility === Window.FullScreen)
-            lastShownVisibility = visibility
+        const shown = mainWindow.visibility
+        if (shown === Window.Windowed || shown === Window.Maximized || shown === Window.FullScreen)
+            lastShownVisibility = shown
         ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
     }
     onVisibleChanged: {
