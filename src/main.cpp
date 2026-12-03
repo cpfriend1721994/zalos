@@ -43,6 +43,7 @@
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/single_instance.h"
+#include "core/network/deep_link.h"
 
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
@@ -477,7 +478,12 @@ int main(int argc, char* argv[]) {
     parser.addOption(debugOption);
     QCommandLineOption forceSyncV2Option("force-sync-v2", "Debug: use phone history Sync v2 directly (same as ZALOS_FORCE_SYNC_V2=1).");
     parser.addOption(forceSyncV2Option);
+    parser.addPositionalArgument("url", "zalo:// or zalo.me link to open.", "[url...]");
     parser.process(app);
+    QStringList launchUrls;
+    for (const QString& arg : parser.positionalArguments()) {
+        if (Zalos::Core::Network::DeepLink::isLaunchUrl(arg)) launchUrls << arg;
+    }
 
     if (parser.isSet(testGuiOption)) {
         QTimer::singleShot(1000, &app, &QGuiApplication::quit);
@@ -486,7 +492,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Platform::SingleInstance singleInstance(Zalos::Core::Platform::SingleInstance::defaultId());
     const bool diagnosticRun = parser.isSet(testGuiOption) || parser.isSet(screenshotOption);
     if (!diagnosticRun && qEnvironmentVariable("ZALOS_ALLOW_MULTIPLE") != QLatin1String("1")
-        && !singleInstance.start()) {
+        && !singleInstance.start(launchUrls)) {
         std::cout << "Zalos đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
     }
@@ -605,11 +611,14 @@ int main(int argc, char* argv[]) {
                 QMetaObject::invokeMethod(obj, "showAndActivate");
             };
             QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::activationRequested, obj, activate);
+            QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::openRequested, zaloClient,
+                             [zaloClient](const QString& url) { zaloClient->openDeepLink(url); });
             QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::windowActivationRequested, obj, activate);
         }
     }, Qt::QueuedConnection);
 
     engine.loadFromModule("Zalos", "Main");
+    for (const QString& url : std::as_const(launchUrls)) zaloClient->openDeepLink(url);
 
     QObject::connect(&app, &QCoreApplication::aboutToQuit, zaloClient, [zaloClient, trayController]() {
         Zalos::Core::Platform::RenderGuard::markFirstFrame();
@@ -620,7 +629,9 @@ int main(int argc, char* argv[]) {
     auto restartArgs = []() {
         QStringList args;
         for (const QString& a : QCoreApplication::arguments().mid(1)) {
-            if (a != QLatin1String("--hidden") && a != QLatin1String("--autostart")) args << a;
+            if (a == QLatin1String("--hidden") || a == QLatin1String("--autostart")) continue;
+            if (Zalos::Core::Network::DeepLink::isLaunchUrl(a)) continue;
+            args << a;
         }
         return args;
     };

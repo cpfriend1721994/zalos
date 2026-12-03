@@ -46,6 +46,7 @@ class QNetworkAccessManager;
 #include "platform/storage_manager.h"
 #include "platform/ui_state.h"
 #include "network/business_tools.h"
+#include "network/deep_link.h"
 
 namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayController; class BackgroundPortal; }
 
@@ -894,6 +895,7 @@ public:
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
     Q_INVOKABLE void openLink(const QString& url, const QString& title = QString(), const QString& thumb = QString());
+    bool openDeepLink(const QString& url);
     Q_INVOKABLE bool openExternalUrl(const QString& url);
     Q_INVOKABLE QString linkifyText(const QString& text) const;
     static QUrl externalUrl(const QString& url);
@@ -1127,6 +1129,9 @@ private:
         bool skipUnchanged{false};
     };
 
+    void runDeepLink(const DeepLink& link);
+    void flushPendingDeepLink();
+    void openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone);
     void notifyIncomingCallDbus(const QString& callerName);
     void executeScreenshotCapture();
     void saveSession();
@@ -1452,6 +1457,7 @@ private:
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
+    QString m_pendingDeepLink;
     Platform::StorageManager* m_storage{nullptr};
     Offline::MediaArchive* m_mediaArchive{nullptr};
     Offline::DataTransfer* m_dataTransfer{nullptr};
