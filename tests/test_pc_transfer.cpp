@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <algorithm>
 #include <QTemporaryDir>
 #include <QFile>
 #include <QDir>
@@ -579,6 +580,27 @@ private slots:
         QVERIFY(withoutMediaOutput.readAll().contains("9007199254740995"));
         QVERIFY(!QFileInfo::exists(QDir(withoutMedia).filePath(PcBackup::resourcePath(photo, url, "photos", "7"))));
         QVERIFY2(PcBackup::pack(exported, tmp.filePath("out.zl.zip"), testKey(key), cancel, &error), qPrintable(error));
+        {
+            QList<qreal> staged, packed;
+            const auto tracked = tmp.filePath("output-progress");
+            PcBackup::ExportCounts trackedCounts;
+            QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"),
+                                           tracked, "7", cancel, &error, &trackedCounts,
+                                           [&](qreal value) { staged.append(value); }), qPrintable(error));
+            QCOMPARE(trackedCounts.missingMedia, withoutMediaCounts.missingMedia);
+            QFile first(PcBackup::databasePath(withoutMedia, "7", "zmessage")), second(PcBackup::databasePath(tracked, "7", "zmessage"));
+            QVERIFY(first.open(QIODevice::ReadOnly) && second.open(QIODevice::ReadOnly));
+            QCOMPARE(second.readAll(), first.readAll());
+            QVERIFY2(PcBackup::pack(exported, tmp.filePath("out-progress.zl.zip"), testKey(key), cancel, &error,
+                                    [&](qreal value) { packed.append(value); }), qPrintable(error));
+            for (const auto* values : {&staged, &packed}) {
+                QVERIFY(!values->isEmpty());
+                QCOMPARE(values->last(), 1.0);
+                QVERIFY(std::is_sorted(values->cbegin(), values->cend()));
+            }
+            QVERIFY2(PcBackup::unpack(tmp.filePath("out-progress.zl.zip"), tmp.filePath("roundtrip-progress"), "7", testKey(key),
+                                      cancel, &error), qPrintable(error));
+        }
         QVERIFY2(PcBackup::unpack(tmp.filePath("out.zl.zip"), tmp.filePath("roundtrip"), "7", testKey(key), cancel, &error), qPrintable(error));
         const auto oldConfig = qgetenv("XDG_CONFIG_HOME");
         auto restore = qScopeGuard([&] { if (oldConfig.isNull()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); });

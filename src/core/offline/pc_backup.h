@@ -23,11 +23,12 @@ private:
     QByteArray m_bytes;
 };
 using KeyPtr = std::shared_ptr<const Key>;
+using Progress = std::function<void(qreal)>;
 KeyPtr takeLoginKey(QByteArray& response, const QString& owner);
 bool unpack(const QString& source, const QString& directory, const QString& uid,
             KeyPtr key, const Cancel& cancel, QString* error);
 bool pack(const QString& directory, const QString& destination, KeyPtr key,
-          const Cancel& cancel, QString* error);
+          const Cancel& cancel, QString* error, const Progress& progress = {});
 QString databasePath(const QString& directory, const QString& uid, const QString& table);
 QString extractedPath(const QString& directory, const QString& member);
 QJsonObject toWire(const QJsonObject& record);
@@ -42,5 +43,5 @@ struct ExportCounts {
 };
 bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
                  const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
-                 ExportCounts* counts = nullptr);
+                 ExportCounts* counts = nullptr, const Progress& progress = {});
 }

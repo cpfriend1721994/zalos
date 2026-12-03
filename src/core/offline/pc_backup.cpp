@@ -204,11 +204,13 @@ bool knownMember(const QString& path, const QString& uid, bool directory) {
     return directory ? parts.size() <= 4 : parts.size() >= 4 && parts.size() <= 5;
 }
 template <typename Source, typename Sink>
-bool copyBytes(Source& source, Sink& target, qint64 count, const Cancel& cancel) {
+bool copyBytes(Source& source, Sink& target, qint64 count, const Cancel& cancel,
+               const std::function<bool()>& afterChunk = {}) {
     while (count > 0 && !cancel.load()) {
         const QByteArray data = source.read(qMin<qint64>(count, 65536));
         if (data.isEmpty() || target.write(data) != data.size()) return false;
         count -= data.size();
+        if (afterChunk && !afterChunk()) return false;
     }
     return count == 0 && !cancel.load();
 }
@@ -464,7 +466,7 @@ bool unpack(const QString& source, const QString& directory, const QString& uid,
 }
 
 bool pack(const QString& directory, const QString& destination, KeyPtr key,
-          const Cancel& cancel, QString* error) {
+          const Cancel& cancel, QString* error, const Progress& progress) {
     const QFileInfo destinationInfo(destination);
     if (!key || !destinationInfo.isAbsolute() || destinationInfo.isSymLink()
         || (destinationInfo.exists() && !destinationInfo.isFile()))
@@ -475,6 +477,28 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
     CipherWriter tar(out, key->bytes());
     key.reset();
     if (!tar.ok()) return fail(error, QStringLiteral("Cannot initialize Zalo PC cipher."));
+    qint64 totalBytes = 0;
+    for (QDirIterator sizes(directory, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories); sizes.hasNext();) {
+        sizes.next();
+        totalBytes += sizes.fileInfo().size() + 512;
+    }
+    constexpr qint64 syncEvery = qint64(256) * 1024 * 1024;
+    qint64 nextSync = syncEvery;
+    qint64 nextReport = 0;
+    const auto settle = [&]() {
+        if (tar.written() >= nextSync) {
+            if (!out.flush()) return false;
+#ifdef Q_OS_UNIX
+            if (::fsync(out.handle()) != 0) return false;
+#endif
+            nextSync = tar.written() + syncEvery;
+        }
+        if (progress && totalBytes > 0 && tar.written() >= nextReport) {
+            progress(qBound(0.0, qreal(tar.written()) / qreal(totalBytes), 0.99));
+            nextReport = tar.written() + qMax<qint64>(totalBytes / 200, 1 << 20);
+        }
+        return true;
+    };
     QDirIterator it(directory, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
     int entries = 0;
     while (it.hasNext()) {
@@ -504,9 +528,10 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
         quint64 checksum = 0;
         for (unsigned char c : header) checksum += c;
         put(148, QByteArray::number(checksum, 8).rightJustified(6, '0') + QByteArray("\0 ", 2));
-        if (tar.write(header) != 512 || !copyBytes(in, tar, in.size(), cancel)) return fail(error, QStringLiteral("Cannot write tar entry."));
+        if (tar.write(header) != 512 || !copyBytes(in, tar, in.size(), cancel, settle))
+            return fail(error, QStringLiteral("Cannot write tar entry."));
         const QByteArray pad(padding, '\0');
-        if (tar.write(pad) != pad.size()) return fail(error, QStringLiteral("Cannot write tar padding."));
+        if (tar.write(pad) != pad.size() || !settle()) return fail(error, QStringLiteral("Cannot write tar padding."));
     }
     if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
     if (tar.write(QByteArray(tarTrailerBytes, '\0')) != tarTrailerBytes || !tar.finish())
@@ -517,6 +542,7 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
 #endif
     out.close();
     if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+    if (progress) progress(1.0);
     const auto temporaryName = QFile::encodeName(out.fileName());
     const auto selectedName = QFile::encodeName(destination);
     return std::rename(temporaryName.constData(), selectedName.constData()) == 0

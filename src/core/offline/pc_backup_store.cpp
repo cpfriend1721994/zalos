@@ -293,7 +293,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
 
 bool stageExport(const QString& snapshot, const QString& mediaIndex, const QString& mediaRoot,
                  const QString& directory, const QString& uid, const Cancel& cancel, QString* error,
-                 ExportCounts* counts) {
+                 ExportCounts* counts, const Progress& progress) {
     ExportCounts local;
     ExportCounts& tally = counts ? *counts : local;
     tally = {};
@@ -310,16 +310,50 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
     QDir().mkpath(QFileInfo(messagePath).absolutePath());
     QFile messages(messagePath), conversations(databasePath(directory, uid, "zconversation"));
     if (!messages.open(QIODevice::WriteOnly) || !conversations.open(QIODevice::WriteOnly)) return fail(error, QStringLiteral("Cannot create PC databases."));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString visible = QStringLiteral(" FROM messages WHERE is_recalled = 0 AND (expire_on = 0 OR expire_on > ?)");
+    qint64 totalMessages = 0;
+    {
+        QSqlQuery count(source.db);
+        count.setForwardOnly(true);
+        count.prepare(QStringLiteral("SELECT COUNT(*)") + visible);
+        count.addBindValue(now);
+        if (count.exec() && count.next()) totalMessages = count.value(0).toLongLong();
+    }
+    Database media;
+    QSet<QByteArray> archivedUrls;
+    qint64 totalMedia = 0;
+    if (!mediaIndex.isEmpty()) {
+        media.db.setConnectOptions("QSQLITE_OPEN_READONLY");
+        media.db.setDatabaseName(mediaIndex);
+        if (!media.db.open()) return fail(error, QStringLiteral("Cannot open media export index."));
+        QSqlQuery urls(media.db);
+        urls.setForwardOnly(true);
+        if (!urls.exec("SELECT url FROM media_items")) return fail(error, urls.lastError().text());
+        while (urls.next()) {
+            archivedUrls.insert(MediaArchive::lookupKey(urls.value(0).toString()));
+            ++totalMedia;
+        }
+    }
+    const qreal messageShare = totalMedia > 0 ? 0.7 : 1.0;
+    auto report = [&](qreal value) {
+        if (progress) progress(qBound(0.0, value, 1.0));
+    };
     QSqlQuery q(source.db);
-    q.prepare("SELECT id, conv_id, sender_id, text, ts, cli_msg_id, is_group, raw, message_type, is_mine FROM messages WHERE is_recalled = 0 AND (expire_on = 0 OR expire_on > ?) ORDER BY ts, id");
-    q.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    q.setForwardOnly(true);
+    q.prepare(QStringLiteral("SELECT id, conv_id, sender_id, text, ts, cli_msg_id, is_group, raw, message_type, is_mine")
+              + visible + QStringLiteral(" ORDER BY ts, id"));
+    q.addBindValue(now);
     if (!q.exec())
         return fail(error, q.lastError().text());
     QHash<QString, QJsonObject> convs;
     struct ResourceReference { QJsonObject row; QString url; QString kind; };
     QMultiHash<QByteArray, ResourceReference> resources;
+    qint64 readMessages = 0;
     while (q.next()) {
         if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+        if (++readMessages % 2048 == 0 && totalMessages > 0)
+            report(messageShare * qreal(readMessages) / qreal(totalMessages));
         auto wire = ZaloOfflineStore::decodeRaw(q.value(7));
         const QString conv = q.value(1).toString();
         const bool group = q.value(6).toBool();
@@ -347,10 +381,17 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
         const auto type = wire.value("msgType").toString();
         const QString kind = type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" ? "photos"
             : type == "chat.video.msg" ? "videos" : type == "chat.voice" ? "voice" : type == "share.file" ? "files" : "";
-        if (!kind.isEmpty()) {
+        if (!kind.isEmpty() && !archivedUrls.isEmpty()) {
             QSet<QString> urls;
             collectUrls(pc.value("message"), urls);
-            for (const auto& url : urls) resources.insert(MediaArchive::lookupKey(url), {pc, url, kind});
+            QJsonObject slim;
+            for (const auto field : {"msgId", "cliMsgId", "fromUid", "toUid", "originMsgType"}) {
+                if (const auto value = pc.value(QLatin1String(field)); !value.isUndefined()) slim.insert(QLatin1String(field), value);
+            }
+            for (const auto& url : urls) {
+                const QByteArray key = MediaArchive::lookupKey(url);
+                if (archivedUrls.contains(key)) resources.insert(key, {slim, url, kind});
+            }
         }
         if (!writeLine(messages, pc)) return fail(error, QStringLiteral("Cannot write PC message."));
         const QString key = (group ? "g" : "") + conv;
@@ -362,12 +403,11 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
     for (const auto& c : convs) if (!writeLine(conversations, c)) return fail(error, QStringLiteral("Cannot write PC conversation."));
     if (!messages.flush() || !conversations.flush()) return fail(error, QStringLiteral("Cannot flush PC databases."));
     messages.close(); conversations.close();
+    archivedUrls.clear();
+    report(messageShare);
     if (!mediaIndex.isEmpty()) {
-        Database media;
-        media.db.setConnectOptions("QSQLITE_OPEN_READONLY");
-        media.db.setDatabaseName(mediaIndex);
-        if (!media.db.open()) return fail(error, QStringLiteral("Cannot open media export index."));
         QSqlQuery mq(media.db);
+        mq.setForwardOnly(true);
         if (!mq.exec("SELECT url, conv_id, local_path, file_name, kind, msg_id FROM media_items")) return fail(error, mq.lastError().text());
         QSet<QString> destinations;
         QHash<QString, bool> omitted;
@@ -375,8 +415,11 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
             if (!destinations.contains(key)) omitted[key] = omitted.value(key) || present;
         };
         qint64 stagedMediaBytes = 0;
+        qint64 readMedia = 0;
         while (mq.next()) {
             if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
+            if (++readMedia % 256 == 0)
+                report(messageShare + (1.0 - messageShare) * qreal(readMedia) / qreal(totalMedia));
             const auto references = resources.values(MediaArchive::lookupKey(mq.value(0).toString()));
             if (references.isEmpty()) continue;
             const QString src = QDir(mediaRoot).filePath(mq.value(2).toString());
@@ -417,6 +460,7 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
         tally.missingMedia = int(omitted.size()) - held;
         tally.unsupportedMedia = held;
     }
+    report(1.0);
     return !cancel.load();
 }
 }

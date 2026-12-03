@@ -1153,11 +1153,22 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
             ok = filter(index, "DELETE FROM media_items WHERE kind NOT IN (" + kinds.join(',') + ')');
         }
         const QString content = temp->filePath("content");
+        auto phase = [self](qreal from, qreal span) {
+            return [self, from, span](qreal value) {
+                const qreal p = from + span * value;
+                if (QObject* app = QCoreApplication::instance()) {
+                    QMetaObject::invokeMethod(app, [self, p]() {
+                        if (self && self->m_busy) self->setProgressValue(p);
+                    }, Qt::QueuedConnection);
+                }
+            };
+        };
         PcBackup::ExportCounts counts;
-        ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &counts);
+        ok = ok && PcBackup::stageExport(snapshot, index, mediaRoot, content, owner, *cancelled, &error, &counts,
+                                         phase(0.0, 0.4));
         const int skipped = counts.unsupportedMessages + counts.missingMedia + counts.unsupportedMedia;
         const bool keepExisting = ok && skipped > 0 && QFileInfo::exists(path);
-        ok = ok && !keepExisting && PcBackup::pack(content, path, std::move(key), *cancelled, &error);
+        ok = ok && !keepExisting && PcBackup::pack(content, path, std::move(key), *cancelled, &error, phase(0.4, 0.6));
         key.reset();
         if (!ok) {
             if (cancelled->load()) {
