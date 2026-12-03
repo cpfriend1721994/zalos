@@ -7,129 +7,7 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
-    component SectionTitle: Text {
-        Layout.fillWidth: true
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontSubtitle
-        color: ThemeManager.textColor
-        wrapMode: Text.WordWrap
-    }
-
-    component SettingRow: Rectangle {
-        id: settingRow
-        property string title: ""
-        property string subtitle: ""
-        property bool outlined: false
-        default property alias trailing: trailingSlot.data
-
-        Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
-        border.color: outlined ? ThemeManager.borderColor : "transparent"
-        border.width: outlined ? 1 : 0
-
-        Flow {
-            id: settingLayout
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(12)
-
-            ColumnLayout {
-                width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
-                spacing: Theme.dp(2)
-                Text {
-                    textFormat: Text.PlainText
-                    Layout.fillWidth: true
-                    text: settingRow.title
-                    font.family: Theme.fontFamily
-                    font.weight: (settingRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    wrapMode: Text.WordWrap
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    Layout.fillWidth: true
-                    visible: settingRow.subtitle.length > 0
-                    text: settingRow.subtitle
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideMiddle
-                }
-            }
-
-            RowLayout {
-                id: trailingSlot
-                spacing: 8
-            }
-        }
-    }
-
-    component ToggleRow: Rectangle {
-        id: toggleRow
-        property string title: ""
-        property string subtitle: ""
-        property bool checked: false
-        signal toggled(bool value)
-
-        Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp(48), toggleLayout.implicitHeight + Theme.dp(20))
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
-
-        RowLayout {
-            id: toggleLayout
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(12)
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(2)
-
-                Text {
-                    textFormat: Text.PlainText
-                    Layout.fillWidth: true
-                    text: toggleRow.title
-                    font.family: Theme.fontFamily
-                    font.weight: (toggleRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    wrapMode: Text.WordWrap
-                }
-
-                Text {
-                    textFormat: Text.PlainText
-                    Layout.fillWidth: true
-                    visible: toggleRow.subtitle.length > 0
-                    text: toggleRow.subtitle
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
-                    wrapMode: Text.WordWrap
-                }
-            }
-
-            ZSwitch {
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.leftMargin: 12
-                checked: toggleRow.checked
-                onToggled: function(value) { toggleRow.toggled(value); }
-            }
-        }
-    }
-
-    SectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
+    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
 
     Rectangle {
         Layout.fillWidth: true
@@ -285,7 +163,7 @@ ColumnLayout {
         }
     }
 
-    SettingRow {
+    SettingsRow {
         objectName: "updateCheckRow"
         title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
         subtitle: ZaloClient.lastUpdateCheckText
@@ -299,7 +177,7 @@ ColumnLayout {
         }
     }
 
-    ToggleRow {
+    SettingsToggleRow {
         objectName: "autoInstallRow"
         visible: ZaloClient.inAppUpdateSupported
         title: I18n.t("Tự động tải và cài bản mới", "Download and install updates automatically")

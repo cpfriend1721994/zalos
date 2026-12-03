@@ -65,7 +65,6 @@
 #include <QDBusVariant>
 #include <QJsonDocument>
 #include <QVariantMap>
-#include <QSettings>
 #include <QFile>
 #include <QTimer>
 #include <QDebug>

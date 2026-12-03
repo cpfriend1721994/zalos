@@ -108,7 +108,7 @@ Rectangle {
             visible: ZaloClient.currentConversationIsGroup && !bar.overflow
             iconName: "poll"
             tooltip: I18n.t("Tạo cuộc bình chọn", "Create poll")
-            onClicked: ZaloClient.openCreatePollModal()
+            onClicked: ZaloClient.ui.openCreatePollModal()
         }
 
         ComposerButton {

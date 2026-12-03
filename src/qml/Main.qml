@@ -22,31 +22,31 @@ ApplicationWindow {
                                           && ZaloClient.currentConversationId !== ""
     property bool shortcutsHelpOpen: false
     readonly property bool anyModalOpen: mainWindow.shortcutsHelpOpen
-                                      || ZaloClient.showUserProfileModal
+                                      || ZaloClient.ui.showUserProfileModal
                                       || ZaloClient.pollDialogId > 0
-                                      || ZaloClient.showSettingsModal
-                                      || ZaloClient.showAddFriendModal
-                                      || ZaloClient.showCreateGroupModal
-                                      || ZaloClient.showForwardModal
-                                      || ZaloClient.showCreatePollModal
+                                      || ZaloClient.ui.showSettingsModal
+                                      || ZaloClient.ui.showAddFriendModal
+                                      || ZaloClient.ui.showCreateGroupModal
+                                      || ZaloClient.ui.showForwardModal
+                                      || ZaloClient.ui.showCreatePollModal
                                       || ZaloClient.groupAdmin.manageOpen
                                       || ZaloClient.groupAdmin.joinOpen
                                       || ZaloClient.labels.manageOpen
-                                      || ZaloClient.showBusinessToolsModal
+                                      || ZaloClient.ui.showBusinessToolsModal
     readonly property real callBarInset: callOverlayLoader.item && !callOverlayLoader.item.minimized ? callOverlayLoader.item.controlBarHeight : 0
     function closeTopModal(): void {
         if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
-        else if (ZaloClient.showUserProfileModal) ZaloClient.closeUserProfile();
+        else if (ZaloClient.ui.showUserProfileModal) ZaloClient.closeUserProfile();
         else if (ZaloClient.pollDialogId > 0) ZaloClient.closePollDialog();
-        else if (ZaloClient.showSettingsModal) ZaloClient.closeSettings();
-        else if (ZaloClient.showAddFriendModal) ZaloClient.closeAddFriend();
-        else if (ZaloClient.showCreateGroupModal) ZaloClient.closeCreateGroup();
-        else if (ZaloClient.showForwardModal) ZaloClient.closeForwardModal();
-        else if (ZaloClient.showCreatePollModal) ZaloClient.closeCreatePollModal();
+        else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
+        else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
+        else if (ZaloClient.ui.showCreateGroupModal) ZaloClient.ui.closeCreateGroup();
+        else if (ZaloClient.ui.showForwardModal) ZaloClient.ui.closeForwardModal();
+        else if (ZaloClient.ui.showCreatePollModal) ZaloClient.ui.closeCreatePollModal();
         else if (ZaloClient.groupAdmin.manageOpen) ZaloClient.groupAdmin.closeManage();
         else if (ZaloClient.groupAdmin.joinOpen) ZaloClient.groupAdmin.closeJoin();
         else if (ZaloClient.labels.manageOpen) ZaloClient.labels.manageOpen = false;
-        else if (ZaloClient.showBusinessToolsModal) ZaloClient.closeBusinessTools();
+        else if (ZaloClient.ui.showBusinessToolsModal) ZaloClient.ui.closeBusinessTools();
     }
     readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked
     function showScaleNotice(pct: int): void {
@@ -605,17 +605,17 @@ ApplicationWindow {
         anchors.fill: parent
         z: 900
     }
-    LazyOverlay { active: ZaloClient.showSettingsModal; source: active ? Qt.resolvedUrl("SettingsModal.qml") : "" }
-    LazyOverlay { z: 920; active: ZaloClient.showUserProfileModal; source: active ? Qt.resolvedUrl("UserProfileModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.showAddFriendModal; source: active ? Qt.resolvedUrl("AddFriendModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.showCreateGroupModal; source: active ? Qt.resolvedUrl("CreateGroupModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.showForwardModal; source: active ? Qt.resolvedUrl("ForwardMessageModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.showCreatePollModal; source: active ? Qt.resolvedUrl("CreatePollModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showSettingsModal; source: active ? Qt.resolvedUrl("SettingsModal.qml") : "" }
+    LazyOverlay { z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("UserProfileModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showAddFriendModal; source: active ? Qt.resolvedUrl("AddFriendModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("CreateGroupModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("ForwardMessageModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("CreatePollModal.qml") : "" }
     LazyOverlay { z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("PollVoteDialog.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("GroupManageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("GroupJoinModal.qml") : "" }
     LazyOverlay { active: ZaloClient.labels.manageOpen; source: active ? Qt.resolvedUrl("LabelManageModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.showBusinessToolsModal; source: active ? Qt.resolvedUrl("BusinessToolsModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showBusinessToolsModal; source: active ? Qt.resolvedUrl("BusinessToolsModal.qml") : "" }
     LazyOverlay {
         id: shortcutsHelpLoader
         z: 930

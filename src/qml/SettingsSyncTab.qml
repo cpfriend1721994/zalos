@@ -17,103 +17,8 @@ ColumnLayout {
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: if (visible) refresh()
 
-    component SectionTitle: Text {
-        Layout.fillWidth: true
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontSubtitle
-        color: ThemeManager.textColor
-        wrapMode: Text.WordWrap
-    }
-
-    component SectionHint: Text {
-        Layout.fillWidth: true
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
-        wrapMode: Text.WordWrap
-    }
-
-    component SettingRow: Rectangle {
-        id: settingRow
-        property string title: ""
-        property bool outlined: false
-        default property alias trailing: trailingSlot.data
-
-        Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
-        border.color: outlined ? ThemeManager.borderColor : "transparent"
-        border.width: outlined ? 1 : 0
-
-        Flow {
-            id: settingLayout
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(12)
-
-            Text {
-                textFormat: Text.PlainText
-                width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
-                text: settingRow.title
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
-                wrapMode: Text.WordWrap
-            }
-
-            RowLayout {
-                id: trailingSlot
-                spacing: 8
-            }
-        }
-    }
-
-    component ToggleRow: Rectangle {
-        id: toggleRow
-        property string title: ""
-        property bool checked: false
-        signal toggled(bool value)
-
-        Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp(48), toggleLayout.implicitHeight + Theme.dp(20))
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
-
-        RowLayout {
-            id: toggleLayout
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(12)
-
-            Text {
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                text: toggleRow.title
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
-                wrapMode: Text.WordWrap
-            }
-
-            ZSwitch {
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.leftMargin: 12
-                checked: toggleRow.checked
-                onToggled: function(value) { toggleRow.toggled(value); }
-            }
-        }
-    }
-
-    SectionTitle { text: I18n.t("Đồng bộ từ điện thoại", "Sync from phone") }
-    SectionHint {
+    SettingsSectionTitle { text: I18n.t("Đồng bộ từ điện thoại", "Sync from phone") }
+    SettingsSectionHint {
         text: I18n.t("Chuyển lịch sử tin nhắn cũ từ Zalo trên điện thoại sang máy tính để xem lại cả khi mất mạng. Điện thoại sẽ hỏi xác nhận trước khi gửi.",
                      "Transfer older chat history from Zalo on your phone to this computer so it stays readable offline. Your phone asks for confirmation before sending.")
     }
@@ -265,33 +170,33 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SectionTitle { text: I18n.t("Tự lưu media về máy", "Auto-save media locally") }
-    SectionHint {
+    SettingsSectionTitle { text: I18n.t("Tự lưu media về máy", "Auto-save media locally") }
+    SettingsSectionHint {
         text: I18n.t("Tự tải ngầm ảnh, tin nhắn thoại, video và tệp vào kho riêng trên máy để xem lại ngay cả khi liên kết cũ đã hết hạn.",
                      "Automatically save photos, voice messages, videos and files into a local archive so they stay viewable even after links expire.")
     }
 
-    ToggleRow {
+    SettingsToggleRow {
         title: I18n.t("Tự lưu hình ảnh", "Auto-save photos")
         checked: ZaloClient.mediaArchive.autoSavePhotos
         onToggled: (v) => ZaloClient.mediaArchive.autoSavePhotos = v
     }
-    ToggleRow {
+    SettingsToggleRow {
         title: I18n.t("Tự lưu tin nhắn thoại", "Auto-save voice messages")
         checked: ZaloClient.mediaArchive.autoSaveVoice
         onToggled: (v) => ZaloClient.mediaArchive.autoSaveVoice = v
     }
-    ToggleRow {
+    SettingsToggleRow {
         title: I18n.t("Tự lưu video", "Auto-save videos")
         checked: ZaloClient.mediaArchive.autoSaveVideos
         onToggled: (v) => ZaloClient.mediaArchive.autoSaveVideos = v
     }
-    ToggleRow {
+    SettingsToggleRow {
         title: I18n.t("Tự lưu tệp tin", "Auto-save files")
         checked: ZaloClient.mediaArchive.autoSaveFiles
         onToggled: (v) => ZaloClient.mediaArchive.autoSaveFiles = v
     }
-    SettingRow {
+    SettingsRow {
         outlined: true
         title: I18n.t("Giới hạn kích thước tự tải video & tệp", "Max size per auto-saved video or file")
         ZComboBox {
@@ -309,12 +214,12 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SectionTitle {
+    SettingsSectionTitle {
         id: backupSectionTitle
         objectName: "backupSectionTitle"
         text: I18n.t("Sao lưu & chuyển máy", "Backup & transfer")
     }
-    SectionHint {
+    SettingsSectionHint {
         text: I18n.t("Xuất tin nhắn và media đã lưu thành một tệp dự phòng để chuyển sang máy khác, hoặc nhập lại vào đúng tài khoản này mà không ghi đè dữ liệu hiện có.",
                      "Export saved messages and media into a single backup file to move to another computer, or merge it back into this account without overwriting existing data.")
     }

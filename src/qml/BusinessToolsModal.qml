@@ -9,7 +9,7 @@ Item {
     anchors.fill: parent
 
     function close(): void {
-        ZaloClient.closeBusinessTools();
+        ZaloClient.ui.closeBusinessTools();
     }
 
     function strField(obj: var, key: string): string {
@@ -116,7 +116,7 @@ Item {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: ZaloClient.businessLoading
+                            text: ZaloClient.business.loading
                                   ? I18n.t("Đang đồng bộ dữ liệu zBusiness...", "Syncing zBusiness data...")
                                   : I18n.t("Hồ sơ kinh doanh, danh mục sản phẩm và tin nhắn tự động",
                                            "Business profile, product catalog and auto reply")
@@ -194,7 +194,7 @@ Item {
                                 readonly property string tabVi: root.strField(tabBtn.modelData, "vi")
                                 readonly property string tabEn: root.strField(tabBtn.modelData, "en")
                                 readonly property string tabIcon: root.strField(tabBtn.modelData, "icon")
-                                readonly property bool selected: ZaloClient.businessTab === tabBtn.tabKey
+                                readonly property bool selected: ZaloClient.business.tab === tabBtn.tabKey
 
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: Theme.dp(30)
@@ -229,7 +229,7 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.businessTab = tabBtn.tabKey
+                                    onClicked: ZaloClient.business.tab = tabBtn.tabKey
                                 }
                             }
                         }
@@ -240,9 +240,9 @@ Item {
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: ZaloClient.businessTab === "catalog" ? 1
-                              : ZaloClient.businessTab === "autoreply" ? 2
-                              : ZaloClient.businessTab === "package" ? 3 : 0
+                currentIndex: ZaloClient.business.tab === "catalog" ? 1
+                              : ZaloClient.business.tab === "autoreply" ? 2
+                              : ZaloClient.business.tab === "package" ? 3 : 0
 
                 Flickable {
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -273,8 +273,8 @@ Item {
                             ZButton {
                                 variant: "secondary"
                                 text: I18n.t("Làm mới", "Refresh")
-                                enabled: !ZaloClient.businessLoading
-                                onClicked: ZaloClient.loadBusinessProfile()
+                                enabled: !ZaloClient.business.loading
+                                onClicked: ZaloClient.business.loadProfile()
                             }
                         }
 
@@ -324,23 +324,23 @@ Item {
 
                         InfoBox {
                             label: I18n.t("Ngành hàng kinh doanh", "Business Category")
-                            value: ZaloClient.businessProfile
-                                   ? root.categoryName(Math.round(root.numField(ZaloClient.businessProfile, "cate")))
+                            value: ZaloClient.business.profile
+                                   ? root.categoryName(Math.round(root.numField(ZaloClient.business.profile, "cate")))
                                    : ""
                         }
                         InfoBox {
                             label: I18n.t("Địa chỉ kinh doanh", "Business Address")
-                            value: root.strField(ZaloClient.businessProfile, "addr")
+                            value: root.strField(ZaloClient.business.profile, "addr")
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 10
                             InfoBox {
                                 label: I18n.t("Email liên hệ", "Contact Email")
-                                value: root.strField(ZaloClient.businessProfile, "email")
+                                value: root.strField(ZaloClient.business.profile, "email")
                             }
                             InfoBox {
-                                readonly property string webUrl: root.strField(ZaloClient.businessProfile, "website")
+                                readonly property string webUrl: root.strField(ZaloClient.business.profile, "website")
                                 label: I18n.t("Website / Gian hàng", "Website / Store URL")
                                 value: webUrl
                                 linkUrl: webUrl
@@ -348,10 +348,10 @@ Item {
                         }
                         InfoBox {
                             label: I18n.t("Mô tả kinh doanh", "Business Description")
-                            value: root.strField(ZaloClient.businessProfile, "desc")
+                            value: root.strField(ZaloClient.business.profile, "desc")
                         }
                         InfoBox {
-                            readonly property string slug: root.strField(ZaloClient.businessProfile, "ctaCatalog")
+                            readonly property string slug: root.strField(ZaloClient.business.profile, "ctaCatalog")
                             visible: slug.length > 0
                             label: I18n.t("Đường dẫn danh mục công khai", "Public Catalog URL")
                             value: slug.length > 0 ? ("https://catalog.zalo.me/" + slug) : ""
@@ -416,8 +416,8 @@ Item {
                             ZButton {
                                 variant: "secondary"
                                 text: I18n.t("Làm mới", "Refresh")
-                                enabled: !ZaloClient.businessLoading
-                                onClicked: ZaloClient.loadBusinessCatalogs()
+                                enabled: !ZaloClient.business.loading
+                                onClicked: ZaloClient.business.loadCatalogs()
                             }
                             ZButton {
                                 variant: "secondary"
@@ -429,7 +429,7 @@ Item {
                             }
                             ZButton {
                                 text: "+ " + I18n.t("Sản phẩm", "Product")
-                                enabled: ZaloClient.selectedCatalogId.length > 0
+                                enabled: ZaloClient.business.selectedCatalogId.length > 0
                                 onClicked: {
                                     if (catalogTab.productFormOpen && catalogTab.editingProductId === "") {
                                         catalogTab.productFormOpen = false;
@@ -441,7 +441,7 @@ Item {
                         }
 
                         Flickable {
-                            visible: ZaloClient.businessCatalogs.length > 0
+                            visible: ZaloClient.business.catalogs.length > 0
                             Layout.fillWidth: true
                             Layout.preferredHeight: 34
                             contentWidth: catStrip.width
@@ -455,13 +455,13 @@ Item {
                                 height: parent.height
                                 spacing: 6
                                 Repeater {
-                                    model: ZaloClient.businessCatalogs
+                                    model: ZaloClient.business.catalogs
                                     Rectangle {
                                         id: catChip
                                         required property var modelData
                                         readonly property string cid: root.strField(catChip.modelData, "id")
                                         readonly property string cname: root.strField(catChip.modelData, "name")
-                                        readonly property bool active: cid === ZaloClient.selectedCatalogId
+                                        readonly property bool active: cid === ZaloClient.business.selectedCatalogId
                                         readonly property bool isDefault: root.boolField(catChip.modelData, "isDefault")
                                         anchors.verticalCenter: parent.verticalCenter
                                         height: Theme.dp(28)
@@ -498,7 +498,7 @@ Item {
                                                     anchors.fill: parent
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.deleteBusinessCatalog(catChip.cid)
+                                                    onClicked: ZaloClient.business.deleteCatalog(catChip.cid)
                                                 }
                                             }
                                         }
@@ -506,7 +506,7 @@ Item {
                                             z: -1
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: ZaloClient.selectBusinessCatalog(catChip.cid)
+                                            onClicked: ZaloClient.business.selectCatalog(catChip.cid)
                                         }
                                     }
                                 }
@@ -534,7 +534,7 @@ Item {
                                     text: I18n.t("Tạo", "Create")
                                     enabled: catalogNameField.text.trim().length > 0
                                     onClicked: {
-                                        ZaloClient.createBusinessCatalog(catalogNameField.text);
+                                        ZaloClient.business.createCatalog(catalogNameField.text);
                                         catalogNameField.text = "";
                                         catalogTab.catalogFormOpen = false;
                                     }
@@ -590,16 +590,16 @@ Item {
                                         enabled: prodName.text.trim().length > 0 && prodPrice.text.trim().length > 0
                                         onClicked: {
                                             if (catalogTab.editingProductId.length > 0) {
-                                                ZaloClient.updateBusinessProduct(
-                                                    ZaloClient.selectedCatalogId,
+                                                ZaloClient.business.updateProduct(
+                                                    ZaloClient.business.selectedCatalogId,
                                                     catalogTab.editingProductId,
                                                     prodName.text,
                                                     prodPrice.text,
                                                     prodDesc.text,
                                                     catalogTab.editingCreateTime);
                                             } else {
-                                                ZaloClient.createBusinessProduct(
-                                                    ZaloClient.selectedCatalogId,
+                                                ZaloClient.business.createProduct(
+                                                    ZaloClient.business.selectedCatalogId,
                                                     prodName.text,
                                                     prodPrice.text,
                                                     prodDesc.text);
@@ -621,7 +621,7 @@ Item {
                                 anchors.fill: parent
                                 clip: true
                                 spacing: 8
-                                model: ZaloClient.businessProducts
+                                model: ZaloClient.business.products
 
                                 delegate: Rectangle {
                                     id: prodRow
@@ -636,7 +636,7 @@ Item {
                                     }
                                     readonly property string pCatId: {
                                         const c = root.strField(prodRow.modelData, "catalogId");
-                                        return c.length > 0 ? c : ZaloClient.selectedCatalogId;
+                                        return c.length > 0 ? c : ZaloClient.business.selectedCatalogId;
                                     }
                                     readonly property string pId: root.strField(prodRow.modelData, "productId")
                                     width: prodList.width
@@ -728,7 +728,7 @@ Item {
                                         ZButton {
                                             variant: "danger"
                                             text: I18n.t("Xóa", "Delete")
-                                            onClicked: ZaloClient.deleteBusinessProduct(prodRow.pCatId, prodRow.pId)
+                                            onClicked: ZaloClient.business.deleteProduct(prodRow.pCatId, prodRow.pId)
                                         }
                                     }
                                 }
@@ -738,7 +738,7 @@ Item {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width - 40, 380)
                                 spacing: 8
-                                visible: !ZaloClient.businessLoading && ZaloClient.businessProducts.length === 0
+                                visible: !ZaloClient.business.loading && ZaloClient.business.products.length === 0
 
                                 Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
@@ -758,7 +758,7 @@ Item {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
-                                    text: ZaloClient.businessCatalogs.length === 0
+                                    text: ZaloClient.business.catalogs.length === 0
                                           ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
                                           : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog")
                                     font.family: Theme.fontFamily
@@ -771,7 +771,7 @@ Item {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
-                                    text: ZaloClient.businessCatalogs.length === 0
+                                    text: ZaloClient.business.catalogs.length === 0
                                           ? I18n.t("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.",
                                                    "Click \"+ Catalog\" above to create your first catalog.")
                                           : I18n.t("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
@@ -833,8 +833,8 @@ Item {
                             ZButton {
                                 variant: "secondary"
                                 text: I18n.t("Làm mới", "Refresh")
-                                enabled: !ZaloClient.businessLoading
-                                onClicked: ZaloClient.loadBusinessAutoReplies()
+                                enabled: !ZaloClient.business.loading
+                                onClicked: ZaloClient.business.loadAutoReplies()
                             }
                             ZButton {
                                 text: "+ " + I18n.t("Thêm quy tắc", "Add Rule")
@@ -917,7 +917,7 @@ Item {
                                         enabled: ruleContent.text.trim().length > 0
                                         onClicked: {
                                             if (autoReplyTab.editingId > 0) {
-                                                ZaloClient.updateBusinessAutoReply(
+                                                ZaloClient.business.updateAutoReply(
                                                     autoReplyTab.editingId,
                                                     ruleContent.text,
                                                     ruleSwitch.checked,
@@ -925,7 +925,7 @@ Item {
                                                     autoReplyTab.editingStartTime,
                                                     autoReplyTab.editingEndTime);
                                             } else {
-                                                ZaloClient.createBusinessAutoReply(
+                                                ZaloClient.business.createAutoReply(
                                                     ruleContent.text,
                                                     ruleSwitch.checked,
                                                     ruleScopeCombo.currentIndex,
@@ -948,7 +948,7 @@ Item {
                                 anchors.fill: parent
                                 clip: true
                                 spacing: 8
-                                model: ZaloClient.businessAutoReplies
+                                model: ZaloClient.business.autoReplies
 
                                 delegate: Rectangle {
                                     id: ruleRow
@@ -974,7 +974,7 @@ Item {
                                         ZSwitch {
                                             checked: ruleRow.rEnable
                                             onToggled: function(val) {
-                                                ZaloClient.updateBusinessAutoReply(
+                                                ZaloClient.business.updateAutoReply(
                                                     ruleRow.rId,
                                                     ruleRow.rContent,
                                                     val,
@@ -1021,7 +1021,7 @@ Item {
                                         ZButton {
                                             variant: "danger"
                                             text: I18n.t("Xóa", "Delete")
-                                            onClicked: ZaloClient.deleteBusinessAutoReply(ruleRow.rId)
+                                            onClicked: ZaloClient.business.deleteAutoReply(ruleRow.rId)
                                         }
                                     }
                                 }
@@ -1031,7 +1031,7 @@ Item {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width - 40, 380)
                                 spacing: 8
-                                visible: !ZaloClient.businessLoading && ZaloClient.businessAutoReplies.length === 0
+                                visible: !ZaloClient.business.loading && ZaloClient.business.autoReplies.length === 0
 
                                 Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
@@ -1080,8 +1080,8 @@ Item {
                     contentHeight: pkgCol.implicitHeight + 40
                     boundsBehavior: Flickable.StopAtBounds
 
-                    readonly property bool pkgActive: ZaloClient.hasBusinessPackage
-                                                   || Math.round(root.numField(ZaloClient.businessProfile, "pkgId")) > 0
+                    readonly property bool pkgActive: ZaloClient.business.hasPackage
+                                                   || Math.round(root.numField(ZaloClient.business.profile, "pkgId")) > 0
 
                     ColumnLayout {
                         id: pkgCol
@@ -1123,7 +1123,7 @@ Item {
                                     spacing: 4
                                     Text {
                                         text: pkgTab.pkgActive
-                                              ? (ZaloClient.businessPackageName.length > 0 ? ZaloClient.businessPackageName : I18n.t("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account"))
+                                              ? (ZaloClient.business.packageName.length > 0 ? ZaloClient.business.packageName : I18n.t("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account"))
                                               : I18n.t("Tài khoản Zalo Cá nhân (Tiêu chuẩn)", "Standard Zalo Account")
                                         textFormat: Text.PlainText
                                         font.family: Theme.fontFamily

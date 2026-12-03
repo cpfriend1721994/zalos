@@ -1162,7 +1162,6 @@ void CallBridge::applyScreenShareTarget(const QString& targetId) {
     applyScreenShare(true);
 }
 
-#ifdef ZALOS_TESTING
 void CallBridge::openScreenPickerForTesting(const QVariantList& sources) {
     m_screenSources = sources;
     emit screenSourcesChanged();
@@ -1171,7 +1170,6 @@ void CallBridge::openScreenPickerForTesting(const QVariantList& sources) {
         emit screenPickerChanged();
     }
 }
-#endif
 
 void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
     QJsonObject content = rawContent;

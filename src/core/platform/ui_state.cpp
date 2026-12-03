@@ -1,0 +1,106 @@
+#include "ui_state.h"
+
+#include <utility>
+
+namespace Zalos::Core::Platform {
+
+UiState::UiState(QObject* parent) : QObject(parent) {}
+
+void UiState::setShowSettingsModal(bool show) {
+    if (m_showSettingsModal == show) return;
+    m_showSettingsModal = show;
+    emit settingsModalChanged();
+}
+
+void UiState::showSettings(const QString& initialTab) {
+    m_settingsInitialTab = initialTab.isEmpty() ? QStringLiteral("appearance") : initialTab;
+    m_showSettingsModal = true;
+    setShowUserProfileModal(false);
+    emit settingsModalChanged();
+}
+
+void UiState::closeSettings() { setShowSettingsModal(false); }
+
+void UiState::setShowUserProfileModal(bool show) {
+    if (m_showUserProfileModal == show) return;
+    m_showUserProfileModal = show;
+    emit userProfileModalChanged();
+}
+
+void UiState::setShowAddFriendModal(bool show) {
+    if (m_showAddFriendModal == show) return;
+    m_showAddFriendModal = show;
+    emit addFriendModalChanged();
+}
+
+void UiState::openAddFriend() {
+    setShowCreateGroupModal(false);
+    setShowAddFriendModal(true);
+}
+
+void UiState::closeAddFriend() { setShowAddFriendModal(false); }
+
+void UiState::setShowCreateGroupModal(bool show) {
+    if (m_showCreateGroupModal == show) return;
+    m_showCreateGroupModal = show;
+    emit createGroupModalChanged();
+}
+
+void UiState::openCreateGroup() {
+    setShowAddFriendModal(false);
+    setShowCreateGroupModal(true);
+}
+
+void UiState::closeCreateGroup() { setShowCreateGroupModal(false); }
+
+void UiState::setShowConversationInfo(bool show) {
+    if (m_showConversationInfo == show) return;
+    m_showConversationInfo = show;
+    emit conversationInfoChanged();
+}
+
+void UiState::toggleConversationInfo() { setShowConversationInfo(!m_showConversationInfo); }
+
+void UiState::setShowForwardModal(bool show) {
+    if (m_showForwardModal == show) return;
+    m_showForwardModal = show;
+    emit forwardModalChanged();
+}
+
+void UiState::openForward(ForwardRequest request) {
+    m_forward = std::move(request);
+    m_showForwardModal = true;
+    emit forwardModalChanged();
+}
+
+void UiState::closeForwardModal() {
+    m_showForwardModal = false;
+    m_forward = ForwardRequest{QStringLiteral("message"), {}, {}, {}, {}};
+    emit forwardModalChanged();
+}
+
+void UiState::setShowCreatePollModal(bool show) {
+    if (m_showCreatePollModal == show) return;
+    m_showCreatePollModal = show;
+    emit createPollModalChanged();
+}
+
+void UiState::openCreatePollModal() { setShowCreatePollModal(true); }
+
+void UiState::closeCreatePollModal() { setShowCreatePollModal(false); }
+
+void UiState::setShowBusinessToolsModal(bool show) {
+    if (m_showBusinessToolsModal == show) return;
+    m_showBusinessToolsModal = show;
+    emit businessToolsModalChanged();
+}
+
+void UiState::closeBusinessTools() { setShowBusinessToolsModal(false); }
+
+void UiState::reset() {
+    setShowSettingsModal(false);
+    setShowUserProfileModal(false);
+    m_forward.sourceMsgIds.clear();
+}
+
+}

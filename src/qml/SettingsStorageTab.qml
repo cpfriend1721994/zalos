@@ -39,64 +39,8 @@ ColumnLayout {
         }
     }
 
-    component SectionTitle: Text {
-        Layout.fillWidth: true
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontSubtitle
-        color: ThemeManager.textColor
-        wrapMode: Text.WordWrap
-    }
-
-    component SectionHint: Text {
-        Layout.fillWidth: true
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
-        wrapMode: Text.WordWrap
-    }
-
-    component SettingRow: Rectangle {
-        id: settingRow
-        property string title: ""
-        property bool outlined: false
-        default property alias trailing: trailingSlot.data
-
-        Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
-        border.color: outlined ? ThemeManager.borderColor : "transparent"
-        border.width: outlined ? 1 : 0
-
-        Flow {
-            id: settingLayout
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(12)
-            spacing: Theme.dp(12)
-
-            Text {
-                textFormat: Text.PlainText
-                width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
-                text: settingRow.title
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
-                wrapMode: Text.WordWrap
-            }
-
-            RowLayout {
-                id: trailingSlot
-                spacing: 8
-            }
-        }
-    }
-
-    SectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
-    SectionHint {
+    SettingsSectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
+    SettingsSectionHint {
         text: I18n.t("Quản lý dung lượng Zalos sử dụng trên máy tính này.",
                      "Manage the space Zalos uses on this computer.")
     }
@@ -149,7 +93,7 @@ ColumnLayout {
             }
         }
     }
-    SectionHint {
+    SettingsSectionHint {
         text: I18n.t("Ảnh, video, tệp và tin nhắn thoại lưu lâu dài để không mất khi hết hạn. Không bị xóa khi dọn bộ nhớ tạm.",
                      "Photos, videos, files and voice messages kept long-term so expired links stay viewable. Not affected when clearing temporary cache.")
     }
@@ -256,7 +200,7 @@ ColumnLayout {
             }
         }
     }
-    SectionHint {
+    SettingsSectionHint {
         text: I18n.t("Dữ liệu tạm giúp mở ảnh, video nhanh hơn và tự dọn định kỳ. Xóa bộ nhớ tạm không xóa tin nhắn hay kho media đã lưu.",
                      "Temporary files speed up loading and are pruned automatically. Clearing them never deletes messages or your saved media archive.")
     }
@@ -319,7 +263,7 @@ ColumnLayout {
                 }
             }
         }
-        SettingRow {
+        SettingsRow {
             outlined: true
             title: I18n.t("Giới hạn bộ nhớ đệm ảnh đại diện", "Avatar cache limit")
             ZComboBox {
@@ -330,7 +274,7 @@ ColumnLayout {
                 onActivated: (index) => ZaloClient.storage.avatarLimitMb = avatarLimitBox.sizes[index]
             }
         }
-        SettingRow {
+        SettingsRow {
             outlined: true
             title: I18n.t("Xóa bộ nhớ tạm không dùng sau", "Remove unused cache after")
             ZComboBox {

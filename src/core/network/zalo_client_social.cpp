@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "platform/app_settings.h"
 
 namespace Zalos::Core::Network {
 
@@ -873,17 +874,11 @@ void ZaloClient::openForwardModalMulti(const QStringList& msgIds) {
     }
     if (skipped > 0)
         emit notice(L("Bỏ qua %1 tin nhắn không thể chuyển tiếp", "Skipped %1 messages that can't be forwarded").arg(skipped));
-    m_forwardMode = QStringLiteral("messages");
-    m_forwardCardUid.clear();
-    m_forwardSourceMsgIds = ordered;
-    m_forwardSourceMsgId = ordered.first();
-    m_forwardSourcePreview = L("%1 tin nhắn", "%1 messages").arg(ordered.size());
-    m_showForwardModal = true;
-    emit forwardModalChanged();
+    m_ui->openForward({QStringLiteral("messages"), ordered.first(), ordered, L("%1 tin nhắn", "%1 messages").arg(ordered.size()), {}});
 }
 
 void ZaloClient::forwardMessagesTo(const QString& targetThreadId) {
-    const QStringList ids = m_forwardSourceMsgIds;
+    const QStringList ids = m_ui->forwardSourceMsgIds();
     if (targetThreadId.isEmpty() || ids.isEmpty()) return;
     auto index = std::make_shared<int>(0);
     auto step = std::make_shared<std::function<void()>>();
@@ -1286,7 +1281,7 @@ void ZaloClient::markHiddenUnread(qint64 ts) {
 
 void ZaloClient::dismissHiddenUnread() {
     m_hiddenDismissedAt = QDateTime::currentMSecsSinceEpoch();
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     settings.setValue("settings/hiddenUnreadDismissedAt", m_hiddenDismissedAt);
     if (!m_hiddenUnread) return;
     m_hiddenUnread = false;

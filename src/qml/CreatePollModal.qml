@@ -6,7 +6,7 @@ import Zalos
 
 Item {
     id: root
-    visible: ZaloClient.showCreatePollModal
+    visible: ZaloClient.ui.showCreatePollModal
     anchors.fill: parent
     z: 220
 
@@ -78,7 +78,7 @@ Item {
     }
     function closeModal(): void {
         root.submitting = false;
-        ZaloClient.closeCreatePollModal();
+        ZaloClient.ui.closeCreatePollModal();
         root.reset();
     }
     function create(): void {

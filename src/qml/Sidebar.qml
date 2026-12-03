@@ -403,7 +403,7 @@ Rectangle {
                         hoverEnabled: true
                         ToolTip.visible: containsMouse
                         ToolTip.text: I18n.t("Thêm bạn", "Add friend")
-                        onClicked: ZaloClient.openAddFriend()
+                        onClicked: ZaloClient.ui.openAddFriend()
                     }
                 }
 
@@ -443,7 +443,7 @@ Rectangle {
                             ZMenuRow {
                                 icon: "group_add"
                                 label: I18n.t("Tạo nhóm", "Create group")
-                                onTriggered: { groupMenu.close(); ZaloClient.openCreateGroup(); }
+                                onTriggered: { groupMenu.close(); ZaloClient.ui.openCreateGroup(); }
                             }
                             ZMenuRow {
                                 icon: "link"

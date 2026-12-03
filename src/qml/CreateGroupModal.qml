@@ -6,7 +6,7 @@ import Zalos
 
 Item {
     id: root
-    visible: ZaloClient.showCreateGroupModal
+    visible: ZaloClient.ui.showCreateGroupModal
     anchors.fill: parent
     z: 200
 
@@ -56,7 +56,7 @@ Item {
 
     function closeModal(): void {
         root.resetState();
-        ZaloClient.closeCreateGroup();
+        ZaloClient.ui.closeCreateGroup();
     }
 
     function submit(): void {

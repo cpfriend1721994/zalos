@@ -69,7 +69,7 @@ Rectangle {
             messageList.scrollToEnd();
     }
     readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(280), width)
-    readonly property bool infoOverlay: ZaloClient.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
+    readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
     readonly property bool headerOverflow: root.compactWindow
     readonly property bool headerSearchOverflow: width < Theme.dp(420)
     readonly property bool composerOverflow: width < Theme.dp(480)
@@ -116,8 +116,8 @@ Rectangle {
 
     function compactBack(): bool {
         if (!mainWindow.isChatFocused || mainWindow.anyModalOpen || ZaloClient.appLock.locked || ImageViewerState.open) return false;
-        if (ZaloClient.showConversationInfo) {
-            ZaloClient.showConversationInfo = false;
+        if (ZaloClient.ui.showConversationInfo) {
+            ZaloClient.ui.showConversationInfo = false;
             return true;
         }
         ZaloClient.openWelcomeScreen();
@@ -144,7 +144,7 @@ Rectangle {
 
     function openHeaderTarget(): void {
         if (!ZaloClient.currentConversationIsGroup) ZaloClient.viewProfile(ZaloClient.currentConversationId);
-        else ZaloClient.toggleConversationInfo();
+        else ZaloClient.ui.toggleConversationInfo();
     }
 
     property string deleteEveryoneMsgId: ""
@@ -2155,7 +2155,7 @@ Rectangle {
 
     Item {
         objectName: "conversationInfoSlot"
-        visible: ZaloClient.showConversationInfo && !root.infoOverlay
+        visible: ZaloClient.ui.showConversationInfo && !root.infoOverlay
         Layout.fillHeight: true
         Layout.preferredWidth: visible ? root.infoPanelWidth : 0
     }
@@ -2168,14 +2168,14 @@ Rectangle {
         z: 40
         MouseArea {
             anchors.fill: parent
-            onClicked: ZaloClient.showConversationInfo = false
+            onClicked: ZaloClient.ui.showConversationInfo = false
         }
     }
 
     Loader {
         id: conversationInfoLoader
         objectName: "conversationInfoLoader"
-        active: ZaloClient.showConversationInfo
+        active: ZaloClient.ui.showConversationInfo
         visible: active
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -2518,7 +2518,7 @@ Rectangle {
                     onTriggered: {
                         headerMoreMenu.close();
                         if (ZaloClient.currentConversationIsGroup) ZaloClient.openAddMemberModal();
-                        else ZaloClient.openCreateGroup();
+                        else ZaloClient.ui.openCreateGroup();
                     }
                 }
                 ZMenuRow {
@@ -2526,7 +2526,7 @@ Rectangle {
                     label: I18n.t("Thông tin hội thoại", "Conversation info")
                     onTriggered: {
                         headerMoreMenu.close();
-                        ZaloClient.toggleConversationInfo();
+                        ZaloClient.ui.toggleConversationInfo();
                     }
                 }
             }
@@ -2575,7 +2575,7 @@ Rectangle {
                     label: I18n.t("Tạo cuộc bình chọn", "Create poll")
                     onTriggered: {
                         composerMoreMenu.close();
-                        ZaloClient.openCreatePollModal();
+                        ZaloClient.ui.openCreatePollModal();
                     }
                 }
                 ZMenuRow {
@@ -2977,580 +2977,35 @@ Rectangle {
         }
     }
 
-            Popup {
-                id: quickMsgPopup
-                objectName: "quickMsgPopup"
-                property bool formOpen: false
-                property real editId: 0
-                function openQuickForm(id: real, keyword: string, content: string): void {
-                    quickMsgPopup.editId = id;
-                    qmKeywordField.text = keyword;
-                    qmTextField.text = content;
-                    quickMsgPopup.formOpen = true;
-                }
-                function closeQuickForm(): void {
-                    quickMsgPopup.formOpen = false;
-                    quickMsgPopup.editId = 0;
-                    qmKeywordField.text = "";
-                    qmTextField.text = "";
-                }
-                onClosed: quickMsgPopup.closeQuickForm()
-                margins: 8
-                width: Math.min(320, root.width - 24)
-                height: Math.min(quickMsgCol.implicitHeight + 16, Math.max(160, root.height - 40))
-                padding: 8
-                modal: true
-                focus: true
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                anchors.centerIn: parent
-                background: Rectangle {
-                    color: ThemeManager.surfaceColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-                    radius: 8
-                }
+    ChatQuickMessagePopup {
+        id: quickMsgPopup
+        host: root
+        input: msgInput
+    }
 
-                contentItem: Flickable {
-                    clip: true
-                    contentWidth: width
-                    contentHeight: quickMsgCol.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
+    ChatReminderPopup {
+        id: reminderPopup
+        host: root
+        input: msgInput
+    }
 
-                    ColumnLayout {
-                        id: quickMsgCol
-                        width: parent.width
-                        spacing: 6
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 4
-                        Layout.topMargin: 2
-                        spacing: 6
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.t("Tin nhắn nhanh", "Quick messages")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
-                        }
-                        Rectangle {
-                            width: Theme.dp(26)
-                            height: Theme.dp(26)
-                            radius: width / 2
-                            color: qmAddMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            ZIcon { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.zaloBlue }
-                            MouseArea {
-                                id: qmAddMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                ToolTip.visible: containsMouse
-                                ToolTip.text: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
-                                onClicked: {
-                                    if (quickMsgPopup.formOpen && quickMsgPopup.editId === 0)
-                                        quickMsgPopup.closeQuickForm();
-                                    else
-                                        quickMsgPopup.openQuickForm(0, "", "");
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 1
-                        color: ThemeManager.borderColor
-                    }
-
-                    ColumnLayout {
-                        visible: quickMsgPopup.formOpen
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 4
-                        Layout.rightMargin: 4
-                        spacing: 6
-                        ZTextField {
-                            id: qmKeywordField
-                            objectName: "qmKeywordField"
-                            Layout.fillWidth: true
-                            placeholderText: I18n.t("Từ khóa (vd: chao)", "Keyword (e.g. hi)")
-                        }
-                        ZTextField {
-                            id: qmTextField
-                            objectName: "qmTextField"
-                            Layout.fillWidth: true
-                            placeholderText: I18n.t("Nội dung tin nhắn", "Message content")
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Item { Layout.fillWidth: true }
-                            ZButton {
-                                variant: "secondary"
-                                text: I18n.t("Hủy", "Cancel")
-                                onClicked: quickMsgPopup.closeQuickForm()
-                            }
-                            ZButton {
-                                enabled: qmKeywordField.text.trim().length > 0 && qmTextField.text.trim().length > 0
-                                text: quickMsgPopup.editId > 0 ? I18n.t("Lưu", "Save") : I18n.t("Tạo", "Create")
-                                onClicked: {
-                                    if (quickMsgPopup.editId > 0)
-                                        ZaloClient.updateQuickMessage(quickMsgPopup.editId, qmKeywordField.text, qmTextField.text);
-                                    else
-                                        ZaloClient.createQuickMessage(qmKeywordField.text, qmTextField.text);
-                                    quickMsgPopup.closeQuickForm();
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        visible: ZaloClient.quickMessages.length === 0 && !quickMsgPopup.formOpen
-                        Layout.fillWidth: true
-                        Layout.margins: 4
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có tin nhắn nhanh. Nhấn + để tạo, rồi gõ \"/\" + từ khóa trong ô soạn tin.",
-                                     "No quick messages yet. Tap + to create one, then type \"/\" + keyword in the composer.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    Repeater {
-                        model: ZaloClient.quickMessages
-                        delegate: Rectangle {
-                            id: qmRow
-                            required property var modelData
-                            Layout.fillWidth: true
-                            height: Math.max(Theme.dp(40), qmRowLayout.implicitHeight + Theme.dp(8))
-                            radius: Theme.dp(4)
-                            color: qmMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                            MouseArea {
-                                id: qmMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    msgInput.text = qmRow.modelData.text;
-                                    msgInput.cursorPosition = msgInput.text.length;
-                                    quickMsgPopup.close();
-                                    msgInput.forceActiveFocus();
-                                }
-                            }
-
-                            RowLayout {
-                                id: qmRowLayout
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(8)
-                                anchors.rightMargin: Theme.dp(4)
-                                spacing: Theme.dp(4)
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 0
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "/" + qmRow.modelData.keyword
-                                        textFormat: Text.PlainText
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSmall
-                                        font.weight: Font.DemiBold
-                                        color: Theme.zaloBlue
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: qmRow.modelData.text + (qmRow.modelData.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
-                                        textFormat: Text.PlainText
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSmall
-                                        color: ThemeManager.textColor
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(26)
-                                    Layout.preferredHeight: Theme.dp(26)
-                                    radius: width / 2
-                                    color: qmEditMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "edit"; size: 14; color: ThemeManager.secondaryTextColor }
-                                    MouseArea {
-                                        id: qmEditMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: quickMsgPopup.openQuickForm(qmRow.modelData.id, qmRow.modelData.keyword, qmRow.modelData.text)
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(26)
-                                    Layout.preferredHeight: Theme.dp(26)
-                                    radius: width / 2
-                                    color: qmDelMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
-                                    MouseArea {
-                                        id: qmDelMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.deleteQuickMessage(qmRow.modelData.id)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    }
-                }
-            }
-
-            Popup {
-                id: reminderPopup
-                onAboutToShow: scheduleContentInput.text = msgInput.text
-                margins: 8
-                width: Math.min(320, root.width - 24)
-                height: Math.min(reminderCol.implicitHeight + 24, Math.max(180, root.height - 40))
-                padding: 12
-                modal: true
-                focus: true
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                anchors.centerIn: parent
-                background: Rectangle {
-                    color: ThemeManager.surfaceColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-                    radius: 8
-                }
-
-                function nextAt(hour: int): real {
-                    var d = new Date();
-                    d.setHours(hour, 0, 0, 0);
-                    if (d.getTime() <= Date.now() + 60000) d.setDate(d.getDate() + 1);
-                    return d.getTime();
-                }
-
-                function schedule(atMs: real): void {
-                    if (ZaloClient.scheduleMessage(scheduleContentInput.text, atMs)) {
-                        if (scheduleContentInput.text.trim() === msgInput.text.trim()) msgInput.text = "";
-                        scheduleContentInput.text = "";
-                        reminderPopup.close();
-                    }
-                }
-
-                contentItem: Flickable {
-                    clip: true
-                    contentWidth: width
-                    contentHeight: reminderCol.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    ColumnLayout {
-                        id: reminderCol
-                        width: parent.width
-                        spacing: 8
-
-                    Text {
-                        text: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
-                    }
-
-                    ZTextField {
-                        id: scheduleContentInput
-                        Layout.fillWidth: true
-                        placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.textColor
-                        placeholderTextColor: ThemeManager.secondaryTextColor
-                        background: Rectangle {
-                            color: ThemeManager.inputFillColor
-                            border.color: scheduleContentInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                            border.width: 1
-                            radius: 4
-                        }
-                    }
-
-                    Text {
-                        text: I18n.t("Gửi lúc:", "Send at:")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: 2
-                        columnSpacing: 6
-                        rowSpacing: 6
-
-                        Repeater {
-                            model: [
-                                { vi: "Sau 15 phút", en: "In 15 minutes", offset: 15 * 60000, hour: -1 },
-                                { vi: "Sau 1 giờ", en: "In 1 hour", offset: 3600000, hour: -1 },
-                                { vi: "18:00", en: "6:00 PM", offset: 0, hour: 18 },
-                                { vi: "08:00 sáng", en: "8:00 AM", offset: 0, hour: 8 }
-                            ]
-                            delegate: Rectangle {
-                                id: schedPresetRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Theme.dp(28)
-                                radius: Theme.dp(4)
-                                enabled: scheduleContentInput.text.trim().length > 0
-                                opacity: enabled ? 1 : 0.5
-                                color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                                border.color: ThemeManager.borderColor
-                                border.width: 1
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: I18n.t(schedPresetRow.modelData.vi, schedPresetRow.modelData.en)
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                    color: ThemeManager.textColor
-                                }
-
-                                MouseArea {
-                                    id: schedMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: reminderPopup.schedule(schedPresetRow.modelData.hour >= 0 ? reminderPopup.nextAt(schedPresetRow.modelData.hour)
-                                                                                          : Date.now() + schedPresetRow.modelData.offset)
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Tin nhắn được gửi từ máy này, nên Zalos cần đang mở và đăng nhập vào thời điểm đó.",
-                                     "The message is sent from this computer, so Zalos must be running and signed in at that time.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    }
-                }
-            }
-
-            ZPopupMenu {
-                id: messageMenu
-                property bool canModerate: false
-                property bool canReact: false
-                property bool canReply: false
-                property bool canForward: false
-                property bool canCopy: false
-                margins: 8
-                width: Math.max(230, implicitContentWidth + leftPadding + rightPadding)
-
-                readonly property string msgId: root.menuMessageId || ""
-                readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)
-
-                contentItem: ColumnLayout {
-                    spacing: 2
-
-                    RowLayout {
-                        objectName: "menuReactionStrip"
-                        visible: messageMenu.canReact
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: 4
-                        spacing: 0
-
-                        Rectangle {
-                            id: reactPrev
-                            readonly property bool usable: !reactList.atXBeginning
-                            Layout.preferredWidth: Theme.dp(20)
-                            Layout.preferredHeight: Theme.dp(32)
-                            radius: Theme.dp(10)
-                            color: reactPrevMouse.containsMouse && usable ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            opacity: usable ? 1.0 : 0.3
-                            ZIcon { anchors.centerIn: parent; name: "chevron_left"; size: 16; color: ThemeManager.secondaryTextColor }
-                            MouseArea {
-                                id: reactPrevMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: reactPrev.usable
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: reactList.scrollBy(-3)
-                            }
-                        }
-
-                        ListView {
-                            id: reactList
-                            Layout.preferredWidth: 6 * Theme.dp(34)
-                            Layout.preferredHeight: Theme.dp(32)
-                            orientation: ListView.Horizontal
-                            clip: true
-                            spacing: Theme.dp(2)
-                            boundsBehavior: Flickable.StopAtBounds
-                            model: ZaloClient.reactionList()
-                            function scrollBy(items: int): void {
-                                const target = Math.max(0, Math.min(reactList.contentWidth - reactList.width,
-                                                                    reactList.contentX + items * Theme.dp(34)));
-                                reactScroll.to = target;
-                                reactScroll.restart();
-                            }
-                            NumberAnimation { id: reactScroll; target: reactList; property: "contentX"; duration: 180; easing.type: Easing.OutCubic }
-                            delegate: Rectangle {
-                                id: reactItem
-                                required property var modelData
-                                width: Theme.dp(32)
-                                height: Theme.dp(32)
-                                radius: width / 2
-                                color: reactMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                Text { anchors.centerIn: parent; text: reactItem.modelData.emoji; font.family: Theme.fontFamily; font.pixelSize: Theme.fontTitle }
-                                MouseArea {
-                                    id: reactMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { ZaloClient.reactToMessage(messageMenu.msgId, reactItem.modelData.key); messageMenu.close(); }
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            id: reactNext
-                            readonly property bool usable: !reactList.atXEnd
-                            Layout.preferredWidth: Theme.dp(20)
-                            Layout.preferredHeight: Theme.dp(32)
-                            radius: Theme.dp(10)
-                            color: reactNextMouse.containsMouse && usable ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            opacity: usable ? 1.0 : 0.3
-                            ZIcon { anchors.centerIn: parent; name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
-                            MouseArea {
-                                id: reactNextMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: reactNext.usable
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: reactList.scrollBy(3)
-                            }
-                        }
-                    }
-
-                    ZMenuRow {
-                        visible: root.menuMessageType === "image" && (root.menuMessageUrl || "").length > 0
-                        icon: "zoom_in"
-                        label: I18n.t("Xem ảnh", "View picture")
-                        onTriggered: { root.openViewer(messageMenu.msgId); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        visible: (root.menuMessageType === "video"
-                                  || (root.menuMessageType === "file"
-                                      && ZaloClient.isVideoFileName(root.menuMessageText || root.menuMessageUrl || "")))
-                                 && (root.menuMessageUrl || "").length > 0
-                        icon: "play"
-                        label: I18n.t("Xem video", "Watch video")
-                        onTriggered: { root.openViewer(messageMenu.msgId); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        visible: root.menuMessageType === "image" && (root.menuMessageUrl || "").length > 0
-                        icon: "copy"
-                        label: I18n.t("Sao chép ảnh", "Copy picture")
-                        onTriggered: { ZaloClient.copyImage(root.menuMessageUrl); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        visible: root.menuMessageType === "image" && (root.menuMessageUrl || "").length > 0
-                        icon: "download"
-                        label: I18n.t("Lưu ảnh về máy", "Save picture")
-                        onTriggered: { saveImageDialog.open(); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        objectName: "selectMessagesRow"
-                        visible: messageMenu.isServerMessage
-                        icon: "check"
-                        label: I18n.t("Chọn nhiều tin nhắn", "Select messages")
-                        onTriggered: { root.enterSelection(messageMenu.msgId); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        objectName: "saveFileAsRow"
-                        visible: (root.menuMessageType === "file" || root.menuMessageType === "video")
-                                 && (root.menuMessageUrl || "").length > 0
-                        icon: "download"
-                        label: I18n.t("Lưu thành…", "Save as…")
-                        onTriggered: { saveFileDialog.open(); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        objectName: "menuReplyRow"
-                        visible: messageMenu.canReply
-                        icon: "reply"
-                        label: I18n.t("Trả lời", "Reply")
-                        onTriggered: { ZaloClient.setReplyTarget(messageMenu.msgId); messageMenu.close(); msgInput.forceActiveFocus(); }
-                    }
-                    ZMenuRow {
-                        visible: messageMenu.canCopy && (root.menuMessageText || "").length > 0
-                        icon: "copy"
-                        label: I18n.t("Sao chép", "Copy")
-                        onTriggered: { ZaloClient.copyText(root.menuMessageText); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        objectName: "menuForwardRow"
-                        visible: messageMenu.canForward
-                        icon: "forward"
-                        label: I18n.t("Chuyển tiếp", "Forward")
-                        onTriggered: { ZaloClient.openForwardModal(messageMenu.msgId, root.menuMessageText || ""); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        id: pinMenuRow
-                        readonly property bool pinned: ZaloClient.pins.pins.length >= 0 && ZaloClient.pins.isPinned(messageMenu.msgId)
-                        visible: messageMenu.canReply || pinMenuRow.pinned
-                        icon: "pin"
-                        label: pinMenuRow.pinned ? I18n.t("Bỏ ghim tin nhắn", "Unpin message") : I18n.t("Ghim tin nhắn", "Pin message")
-                        onTriggered: {
-                            if (pinMenuRow.pinned) ZaloClient.pins.unpinMessage(messageMenu.msgId);
-                            else ZaloClient.pins.pinMessage(messageMenu.msgId);
-                            messageMenu.close();
-                        }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 1
-                        Layout.topMargin: 3
-                        Layout.bottomMargin: 3
-                        color: ThemeManager.borderColor
-                        visible: messageMenu.isServerMessage
-                    }
-                    ZMenuRow {
-                        visible: messageMenu.isServerMessage && root.menuMessageIsMine === true
-                                 && ZaloClient.canRecall(messageMenu.msgId)
-                        icon: "undo"
-                        danger: true
-                        label: I18n.t("Thu hồi", "Recall")
-                        onTriggered: { ZaloClient.recallMessage(messageMenu.msgId); messageMenu.close(); }
-                    }
-                    ZMenuRow {
-                        visible: messageMenu.isServerMessage && root.menuMessageIsMine !== true
-                        icon: "shield"
-                        danger: true
-                        label: I18n.t("Báo cáo vi phạm", "Report abuse")
-                        onTriggered: {
-                            ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, root.menuMessageText || "");
-                            messageMenu.close();
-                        }
-                    }
-                    ZMenuRow {
-                        objectName: "deleteForEveryoneRow"
-                        visible: messageMenu.isServerMessage && messageMenu.canModerate && root.menuMessageIsMine !== true
-                        icon: "trash"
-                        danger: true
-                        label: I18n.t("Xóa với mọi người", "Delete for everyone")
-                        onTriggered: { root.deleteEveryoneMsgId = messageMenu.msgId; messageMenu.close(); root.deleteEveryonePopup().open(); }
-                    }
-                    ZMenuRow {
-                        visible: messageMenu.isServerMessage
-                        icon: "trash"
-                        danger: true
-                        label: I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
-                        onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
-                    }
-                }
-            }
+    ChatMessageMenu {
+        id: messageMenu
+        input: msgInput
+        messageId: root.menuMessageId
+        messageText: root.menuMessageText
+        messageIsMine: root.menuMessageIsMine
+        messageType: root.menuMessageType
+        messageUrl: root.menuMessageUrl
+        onViewerRequested: msgId => root.openViewer(msgId)
+        onSelectionRequested: msgId => root.enterSelection(msgId)
+        onSaveImageRequested: saveImageDialog.open()
+        onSaveFileRequested: saveFileDialog.open()
+        onDeleteForEveryoneRequested: msgId => {
+            root.deleteEveryoneMsgId = msgId;
+            root.deleteEveryonePopup().open();
+        }
+    }
 
     ZFilePicker {
         id: saveImageDialog

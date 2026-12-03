@@ -217,7 +217,6 @@ public:
     static bool portalColorSchemeFromVariant(const QVariant& raw, bool* known);
     static QColor portalAccentFromVariant(const QVariant& raw);
     static bool paletteIsDark(const QPalette& pal);
-#ifdef ZALOS_TESTING
     static QString resolveFontSpecForTesting(const QString& spec);
     void setSystemPaletteForTesting(const QPalette& pal) {
         m_systemPalette = pal;
@@ -240,7 +239,6 @@ public:
     }
     void setGtkCssForTesting(const QByteArray& css);
     void setWindowButtonLayoutForTesting(const QString& spec);
-#endif
 
 signals:
     void darkModeChanged(bool isDark);

@@ -44,6 +44,8 @@ class QNetworkAccessManager;
 #include "platform/app_lock.h"
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
+#include "platform/ui_state.h"
+#include "network/business_tools.h"
 
 namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayController; class BackgroundPortal; }
 
@@ -141,6 +143,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Offline::DataTransfer* dataTransfer READ dataTransfer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::GroupAdmin* groupAdmin READ groupAdmin CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Platform::UiState* ui READ ui CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::BusinessTools* business READ business CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::EmojiCatalog* emojis READ emojis CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PinBoard* pins READ pins CONSTANT FINAL)
@@ -215,32 +219,10 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::ContactModel* contactModel READ contactModel CONSTANT FINAL)
     Q_PROPERTY(QString appLanguage READ appLanguage WRITE setAppLanguage NOTIFY appLanguageChanged FINAL)
 
-    Q_PROPERTY(bool showSettingsModal READ showSettingsModal WRITE setShowSettingsModal NOTIFY settingsModalChanged FINAL)
-    Q_PROPERTY(QString settingsInitialTab READ settingsInitialTab NOTIFY settingsModalChanged FINAL)
-    Q_PROPERTY(bool showUserProfileModal READ showUserProfileModal WRITE setShowUserProfileModal NOTIFY userProfileModalChanged FINAL)
-    Q_PROPERTY(bool showAddFriendModal READ showAddFriendModal WRITE setShowAddFriendModal NOTIFY addFriendModalChanged FINAL)
-    Q_PROPERTY(bool showCreateGroupModal READ showCreateGroupModal WRITE setShowCreateGroupModal NOTIFY createGroupModalChanged FINAL)
-    Q_PROPERTY(bool showConversationInfo READ showConversationInfo WRITE setShowConversationInfo NOTIFY conversationInfoChanged FINAL)
-    Q_PROPERTY(bool showForwardModal READ showForwardModal WRITE setShowForwardModal NOTIFY forwardModalChanged FINAL)
-    Q_PROPERTY(QString forwardSourceMsgId READ forwardSourceMsgId NOTIFY forwardModalChanged FINAL)
-    Q_PROPERTY(QString forwardSourcePreview READ forwardSourcePreview NOTIFY forwardModalChanged FINAL)
-    Q_PROPERTY(QString forwardMode READ forwardMode NOTIFY forwardModalChanged FINAL)
-    Q_PROPERTY(QString forwardCardUid READ forwardCardUid NOTIFY forwardModalChanged FINAL)
-    Q_PROPERTY(bool showCreatePollModal READ showCreatePollModal WRITE setShowCreatePollModal NOTIFY createPollModalChanged FINAL)
     Q_PROPERTY(qint64 pollDialogId READ pollDialogId NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(QString pollDialogGroupId READ pollDialogGroupId NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(bool pollDialogVoters READ pollDialogVoters NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(int pollRevision READ pollRevision NOTIFY pollRevisionChanged FINAL)
-    Q_PROPERTY(bool showBusinessToolsModal READ showBusinessToolsModal WRITE setShowBusinessToolsModal NOTIFY businessToolsModalChanged FINAL)
-    Q_PROPERTY(QString businessTab READ businessTab WRITE setBusinessTab NOTIFY businessTabChanged FINAL)
-    Q_PROPERTY(bool hasBusinessPackage READ hasBusinessPackage NOTIFY userProfileChanged FINAL)
-    Q_PROPERTY(QString businessPackageName READ businessPackageName NOTIFY userProfileChanged FINAL)
-    Q_PROPERTY(bool businessLoading READ businessLoading NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantMap businessProfile READ businessProfile NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantList businessCatalogs READ businessCatalogs NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QString selectedCatalogId READ selectedCatalogId NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantList businessProducts READ businessProducts NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantList businessAutoReplies READ businessAutoReplies NOTIFY businessDataChanged FINAL)
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
     Q_PROPERTY(bool hasPinnedMessage READ hasPinnedMessage NOTIFY pinnedMessageChanged FINAL)
@@ -438,6 +420,8 @@ public:
     Offline::DataTransfer* dataTransfer() const { return m_dataTransfer; }
     GroupAdmin* groupAdmin() const { return m_groupAdmin; }
     LabelManager* labels() const { return m_labelManager; }
+    Platform::UiState* ui() const { return m_ui; }
+    BusinessTools* business() const { return m_business; }
     StickerStore* stickers() const { return m_stickerStore; }
     Models::EmojiCatalog* emojis() const { return m_emojiCatalog; }
     PinBoard* pins() const { return m_pinBoard; }
@@ -482,12 +466,7 @@ public:
     static constexpr int kCacheParseVersion = 7;
     ZaloApiClient* apiClient() const { return m_apiClient; }
 
-    bool showSettingsModal() const { return m_showSettingsModal; }
-    void setShowSettingsModal(bool show);
-    QString settingsInitialTab() const { return m_settingsInitialTab; }
 
-    bool showUserProfileModal() const { return m_showUserProfileModal; }
-    void setShowUserProfileModal(bool show);
 
     QString profileUserId() const;
     bool profileIsSelf() const;
@@ -516,33 +495,16 @@ public:
     void setWindowVisible(bool visible);
     bool profileLoading() const;
 
-    bool showAddFriendModal() const { return m_showAddFriendModal; }
-    void setShowAddFriendModal(bool show);
 
-    bool showCreateGroupModal() const { return m_showCreateGroupModal; }
-    void setShowCreateGroupModal(bool show);
 
-    bool showConversationInfo() const { return m_showConversationInfo; }
-    void setShowConversationInfo(bool show);
 
-    bool showForwardModal() const { return m_showForwardModal; }
-    void setShowForwardModal(bool show);
-    QString forwardSourceMsgId() const { return m_forwardSourceMsgId; }
-    QString forwardSourcePreview() const { return m_forwardSourcePreview; }
     Q_INVOKABLE void openForwardModal(const QString& msgId, const QString& previewText = QString());
-    Q_INVOKABLE void closeForwardModal();
-    QString forwardMode() const { return m_forwardMode; }
-    QString forwardCardUid() const { return m_forwardCardUid; }
     Q_INVOKABLE void openShareCard(const QString& userId, const QString& name);
     Q_INVOKABLE void openSendCardPicker();
     Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString()) const;
     Q_INVOKABLE QVariantList conversationsForForward(const QString& query = QString()) const;
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
-    bool showCreatePollModal() const { return m_showCreatePollModal; }
-    void setShowCreatePollModal(bool show);
-    Q_INVOKABLE void openCreatePollModal();
-    Q_INVOKABLE void closeCreatePollModal();
     Q_INVOKABLE void createPoll(const QString& groupId, const QString& question, const QStringList& options,
                                 const QVariantMap& settings);
     Q_INVOKABLE QString pollDraftError(const QString& question, const QStringList& options) const;
@@ -634,6 +596,7 @@ public:
     void setRenderBackendChoice(const QString& choice);
     int vulkanSupport() const { return m_vulkanSupport; }
     Q_INVOKABLE void probeVulkanSupport();
+    static void disableVulkanProbeForTesting();
     void showRendererFallbackNotice(const QString& kind);
     Q_INVOKABLE void restartApp();
     QString defaultReaction() const { return m_defaultReaction; }
@@ -736,7 +699,6 @@ public:
 
     int applyCorrectedSenders(const QHash<QString, QString>& senders);
     QJsonArray withoutServerCopies(const QJsonArray& messages, bool isGroup, int* dropped);
-#ifdef ZALOS_TESTING
     void setVulkanSupportForTesting(int state) {
         m_vulkanProbeStarted = true;
         m_vulkanSupport = state;
@@ -798,7 +760,6 @@ public:
         emit conversationStatusChanged();
     }
     void applyServerSettingsForTesting(const QJsonValue& data) { applyServerSettings(data); }
-#endif
 
     Q_INVOKABLE QVariantList groupMembers(const QString& groupId);
     Q_INVOKABLE QString myGroupRole(const QString& groupId) const;
@@ -859,7 +820,6 @@ public:
     Q_INVOKABLE bool testE2EEDecryption();
 
     Q_INVOKABLE void openSettings(const QString& initialTab = "appearance");
-    Q_INVOKABLE void closeSettings();
     Q_INVOKABLE void openUserProfile();
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE void closeUserProfile();
@@ -869,47 +829,7 @@ public:
     Q_INVOKABLE void unblockUser(const QString& userId);
     Q_INVOKABLE void removeFriend(const QString& userId);
 
-    Q_INVOKABLE void openAddFriend();
-    Q_INVOKABLE void closeAddFriend();
-    Q_INVOKABLE void openCreateGroup();
-    Q_INVOKABLE void closeCreateGroup();
-    Q_INVOKABLE void openBusinessTools();
-    Q_INVOKABLE void closeBusinessTools();
-    Q_INVOKABLE void openBusinessCatalog();
-    Q_INVOKABLE void openBusinessAutoReply();
-    Q_INVOKABLE void openBusinessPackage();
-    Q_INVOKABLE void loadBusinessProfile();
-    Q_INVOKABLE void loadBusinessCatalogs();
-    Q_INVOKABLE void selectBusinessCatalog(const QString& catalogId);
-    Q_INVOKABLE void createBusinessCatalog(const QString& name);
-    Q_INVOKABLE void updateBusinessCatalog(const QString& catalogId, const QString& name);
-    Q_INVOKABLE void deleteBusinessCatalog(const QString& catalogId);
-    Q_INVOKABLE void createBusinessProduct(const QString& catalogId, const QString& name,
-                                             const QString& price, const QString& description);
-    Q_INVOKABLE void updateBusinessProduct(const QString& catalogId, const QString& productId,
-                                             const QString& name, const QString& price,
-                                             const QString& description, qint64 createTime);
-    Q_INVOKABLE void deleteBusinessProduct(const QString& catalogId, const QString& productId);
-    Q_INVOKABLE void loadBusinessAutoReplies();
-    Q_INVOKABLE void createBusinessAutoReply(const QString& content, bool enable, int scope,
-                                               qint64 startTime, qint64 endTime);
-    Q_INVOKABLE void updateBusinessAutoReply(qint64 id, const QString& content, bool enable, int scope,
-                                               qint64 startTime, qint64 endTime);
-    Q_INVOKABLE void deleteBusinessAutoReply(qint64 id);
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
-    bool showBusinessToolsModal() const { return m_showBusinessToolsModal; }
-    QString businessTab() const { return m_businessTab; }
-    bool hasBusinessPackage() const { return m_hasBusinessPackage; }
-    QString businessPackageName() const { return m_businessPackageName; }
-    bool businessLoading() const { return m_businessLoading; }
-    QVariantMap businessProfile() const { return m_businessProfile; }
-    QVariantList businessCatalogs() const { return m_businessCatalogs; }
-    QString selectedCatalogId() const { return m_selectedCatalogId; }
-    QVariantList businessProducts() const { return m_businessProducts; }
-    QVariantList businessAutoReplies() const { return m_businessAutoReplies; }
-    void setBusinessTab(const QString& tab);
-    void setShowBusinessToolsModal(bool show);
-    Q_INVOKABLE void toggleConversationInfo();
     Q_INVOKABLE void findUserByPhone(const QString& phone);
     Q_INVOKABLE void findUserByUsername(const QString& username);
     Q_INVOKABLE void sendFriendRequest(const QString& uid, const QString& message);
@@ -1052,10 +972,8 @@ public:
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
 
-#ifdef ZALOS_TESTING
     void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit settingsChanged(); }
-#endif
     Q_INVOKABLE void answerCall(bool withCamera = true);
     Q_INVOKABLE void declineCall();
     Q_INVOKABLE void requestScreenshot(bool hideWindow = false);
@@ -1151,19 +1069,9 @@ signals:
     void clipboardAttachmentsReady(const QVariantList& items);
     void systemSoundsChanged();
 
-    void settingsModalChanged();
-    void userProfileModalChanged();
     void currentProfileChanged();
-    void addFriendModalChanged();
-    void createGroupModalChanged();
-    void conversationInfoChanged();
-    void forwardModalChanged();
-    void createPollModalChanged();
     void pollDialogChanged();
     void pollRevisionChanged();
-    void businessToolsModalChanged();
-    void businessTabChanged();
-    void businessDataChanged();
     void pinnedMessageChanged();
     void mobileSyncStateChanged();
     void mobileSyncProgressChanged();
@@ -1273,11 +1181,6 @@ private:
     void loadUnreadMarks();
     void resyncAfterReconnect();
     bool loadOfflineCache();
-    void fetchBusinessCatalogPage(int page, QVariantList collected, quint64 gen);
-    void applyBusinessCatalogs(const QVariantList& cats);
-    static constexpr int kCatalogPageLimit = 20;
-    static constexpr int kMaxCatalogPages = 25;
-    quint64 m_catalogLoadGen = 0;
     void mergeCachedThread(const QString& convId);
     void mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows, const QHash<QString, QJsonObject>& raws);
     bool loadOlderFromCache(const QString& convId);
@@ -1532,7 +1435,6 @@ private:
     QVariantList m_gifResults;
     bool m_gifLoading{false};
     quint64 m_gifSeq{0};
-    QStringList m_forwardSourceMsgIds;
     QHash<QString, QString> m_scrollAnchors;
     QHash<QString, double> m_downloadProgress;
     mutable QHash<QString, QString> m_downloadIndex;
@@ -1555,6 +1457,8 @@ private:
     Offline::DataTransfer* m_dataTransfer{nullptr};
     GroupAdmin* m_groupAdmin{nullptr};
     LabelManager* m_labelManager{nullptr};
+    Platform::UiState* m_ui{nullptr};
+    BusinessTools* m_business{nullptr};
     StickerStore* m_stickerStore{nullptr};
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
     PinBoard* m_pinBoard{nullptr};
@@ -1563,16 +1467,6 @@ private:
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
     QString m_screenshotRequest;
     QString m_screenshotTarget;
-    bool m_showBusinessToolsModal{false};
-    QString m_businessTab{QStringLiteral("profile")};
-    bool m_hasBusinessPackage{false};
-    QString m_businessPackageName;
-    bool m_businessLoading{false};
-    QVariantMap m_businessProfile;
-    QVariantList m_businessCatalogs;
-    QString m_selectedCatalogId;
-    QVariantList m_businessProducts;
-    QVariantList m_businessAutoReplies;
     Models::RichComposer* m_composer{nullptr};
     bool m_showSyncPrompt{false};
     bool m_syncPromptDismissedThisSession{false};
@@ -1614,9 +1508,6 @@ private:
     bool m_incomingCallActive{false};
     QString m_incomingCallerName;
 
-    bool m_showSettingsModal{false};
-    QString m_settingsInitialTab{"appearance"};
-    bool m_showUserProfileModal{false};
     struct UserProfileData {
         QString userId;
         QString displayName;
@@ -1634,15 +1525,6 @@ private:
     UserProfileData m_myProfile;
     UserProfileData m_activeProfile;
     bool m_profileLoading{false};
-    bool m_showAddFriendModal{false};
-    bool m_showCreateGroupModal{false};
-    bool m_showConversationInfo{false};
-    bool m_showForwardModal{false};
-    bool m_showCreatePollModal{false};
-    QString m_forwardSourceMsgId;
-    QString m_forwardSourcePreview;
-    QString m_forwardMode{"message"};
-    QString m_forwardCardUid;
     QString m_currentNavigationTab{"messages"};
 
     int m_mobileSyncState{0};
@@ -1669,6 +1551,7 @@ private:
     QString m_renderBackendChoice{QStringLiteral("auto")};
     QString m_startupRenderBackendChoice{QStringLiteral("auto")};
     int m_vulkanSupport{0};
+    static bool s_vulkanProbeDisabled;
     bool m_vulkanProbeStarted{false};
     QString m_defaultReaction{QStringLiteral("like")};
     int m_interfaceScale{100};

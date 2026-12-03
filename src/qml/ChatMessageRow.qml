@@ -292,7 +292,7 @@ Item {
                 enabled: msgRow.isSystem && !!msgRow.extra.reminderEventId
                 hoverEnabled: true
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: ZaloClient.showConversationInfo = true
+                onClicked: ZaloClient.ui.showConversationInfo = true
             }
         }
 
@@ -1023,78 +1023,10 @@ Item {
                             active: msgRow.isContactCard && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(280, bubbleRect.innerMax)
-                            sourceComponent: ColumnLayout {
-                                id: contactCard
-                                readonly property string uid: msgRow.extra.uid || ""
-                                readonly property string phone: msgRow.extra.phone || ""
-                                spacing: 8
-                                Item {
-                                    Layout.fillWidth: true
-                                    implicitHeight: contactHeaderRow.implicitHeight
-                                    RowLayout {
-                                        id: contactHeaderRow
-                                        anchors.fill: parent
-                                        spacing: 10
-                                        ZAvatar {
-                                            size: 48
-                                            avatarUrl: msgRow.mediaUrl
-                                            name: msgRow.text
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: msgRow.text
-                                                textFormat: Text.PlainText
-                                                elide: Text.ElideRight
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontSubtitle
-                                                font.weight: Font.DemiBold
-                                                color: contactHeaderMouse.containsMouse && contactCard.uid.length > 0
-                                                       ? Theme.zaloBlue : ThemeManager.textColor
-                                            }
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: contactCard.phone.length > 0 ? contactCard.phone
-                                                      : (msgRow.extra.official ? I18n.t("Official Account", "Official Account")
-                                                                              : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
-                                                textFormat: Text.PlainText
-                                                elide: Text.ElideRight
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontSmall
-                                                color: ThemeManager.secondaryTextColor
-                                            }
-                                        }
-                                    }
-                                    MouseArea {
-                                        id: contactHeaderMouse
-                                        anchors.fill: parent
-                                        enabled: contactCard.uid.length > 0
-                                        hoverEnabled: true
-                                        cursorShape: contactCard.uid.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onClicked: if (contactCard.uid.length > 0) ZaloClient.viewProfile(contactCard.uid)
-                                    }
-                                }
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-                                    ZButton {
-                                        Layout.fillWidth: true
-                                        variant: "tonal"
-                                        enabled: contactCard.uid.length > 0 && contactCard.uid !== ZaloClient.myUid
-                                        text: I18n.t("Nhắn tin", "Message")
-                                        onClicked: ZaloClient.openConversationWithContact(contactCard.uid, msgRow.text, msgRow.mediaUrl)
-                                    }
-                                    ZButton {
-                                        Layout.fillWidth: true
-                                        variant: "secondary"
-                                        enabled: contactCard.uid.length > 0
-                                        text: I18n.t("Xem hồ sơ", "View profile")
-                                        onClicked: ZaloClient.viewProfile(contactCard.uid)
-                                    }
-                                }
+                            sourceComponent: ChatContactCard {
+                                extra: msgRow.extra
+                                mediaUrl: msgRow.mediaUrl
+                                text: msgRow.text
                             }
                         }
 
@@ -1102,65 +1034,12 @@ Item {
                             active: msgRow.isLink && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(320, bubbleRect.innerMax)
-                            sourceComponent: ColumnLayout {
-                                spacing: 4
-                                Image {
-                                    visible: msgRow.mediaUrl.length > 0 && status !== Image.Error
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: visible ? 150 : 0
-                                    source: msgRow.isLink ? MediaSource.toSource(msgRow.mediaUrl) : ""
-                                    asynchronous: true
-                                    fillMode: Image.PreserveAspectCrop
-                                    sourceSize.width: 320
-                                    clip: true
-                                }
-                                Text {
-                                    id: linkCardTitle
-                                    Layout.fillWidth: true
-                                    text: msgRow.href.length > 0 ? msgRow.text : ZaloClient.linkifyText(msgRow.text)
-                                    textFormat: msgRow.href.length > 0 ? Text.PlainText : Text.StyledText
-                                    linkColor: Theme.linkColor
-                                    onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                                    HoverHandler { cursorShape: linkCardTitle.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBodyLarge
-                                    font.weight: Font.DemiBold
-                                    color: ThemeManager.textColor
-                                }
-                                Text {
-                                    id: linkCardDesc
-                                    visible: msgRow.isLink && (msgRow.extra.desc || "").length > 0
-                                    Layout.fillWidth: true
-                                    text: !msgRow.isLink ? "" : (msgRow.href.length > 0 ? (msgRow.extra.desc || "") : ZaloClient.linkifyText(msgRow.extra.desc || ""))
-                                    textFormat: msgRow.href.length > 0 ? Text.PlainText : Text.StyledText
-                                    linkColor: Theme.linkColor
-                                    onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                                    HoverHandler { cursorShape: linkCardDesc.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: msgRow.href.length > 0 ? 2 : 8
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                                Text {
-                                    visible: msgRow.href.length > 0
-                                    Layout.fillWidth: true
-                                    text: msgRow.isLink ? (msgRow.extra.domain || msgRow.href) : ""
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSmall
-                                    color: Theme.linkColor
-                                }
-                                TapHandler {
-                                    enabled: msgRow.href.length > 0
-                                    onTapped: ZaloClient.openLink(msgRow.href, msgRow.text, msgRow.mediaUrl)
-                                }
-                                HoverHandler { cursorShape: msgRow.href.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            sourceComponent: ChatLinkCard {
+                                extra: msgRow.extra
+                                href: msgRow.href
+                                isLink: msgRow.isLink
+                                mediaUrl: msgRow.mediaUrl
+                                text: msgRow.text
                             }
                         }
 
@@ -1168,138 +1047,10 @@ Item {
                             active: msgRow.isBankCard && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
-                            sourceComponent: ColumnLayout {
-                                id: bankCardBox
-                                spacing: 8
-                                readonly property string bankName: (msgRow.isBankCard && msgRow.extra.bankName) ? String(msgRow.extra.bankName) : ""
-                                readonly property int binBank: (msgRow.isBankCard && msgRow.extra.binBank) ? Number(msgRow.extra.binBank) : 0
-                                readonly property string accNum: (msgRow.isBankCard && msgRow.extra.accountNumber) ? String(msgRow.extra.accountNumber) : ""
-                                readonly property string accHolder: (msgRow.isBankCard && msgRow.extra.accountHolder) ? String(msgRow.extra.accountHolder) : ""
-                                readonly property bool hasDetails: accNum.length > 0
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.dp(10)
-                                    Rectangle {
-                                        Layout.preferredWidth: Theme.dp(40)
-                                        Layout.preferredHeight: Theme.dp(40)
-                                        radius: width / 2
-                                        color: Theme.zaloBlueLight
-                                        ZIcon { anchors.centerIn: parent; name: "bank"; size: 20; color: Theme.zaloBlueTonalText }
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            Text {
-                                                textFormat: Text.PlainText
-                                                Layout.fillWidth: true
-                                                text: bankCardBox.bankName.length > 0 ? bankCardBox.bankName
-                                                                                      : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
-                                                elide: Text.ElideRight
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontBodyLarge
-                                                font.weight: Font.DemiBold
-                                                color: ThemeManager.textColor
-                                            }
-                                            Rectangle {
-                                                visible: bankCardBox.binBank > 0
-                                                radius: 4
-                                                color: ThemeManager.hoverColor
-                                                implicitWidth: binLbl.implicitWidth + 8
-                                                implicitHeight: binLbl.implicitHeight + 4
-                                                Text {
-                                                    textFormat: Text.PlainText
-                                                    id: binLbl
-                                                    anchors.centerIn: parent
-                                                    text: "BIN " + bankCardBox.binBank
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontTiny
-                                                    color: ThemeManager.secondaryTextColor
-                                                }
-                                            }
-                                        }
-                                        Text {
-                                            textFormat: Text.PlainText
-                                            visible: bankCardBox.accHolder.length > 0
-                                            Layout.fillWidth: true
-                                            text: bankCardBox.accHolder
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSmall
-                                            color: ThemeManager.secondaryTextColor
-                                        }
-                                        Text {
-                                            textFormat: Text.PlainText
-                                            visible: bankCardBox.hasDetails
-                                            Layout.fillWidth: true
-                                            text: bankCardBox.accNum
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSubtitle
-                                            font.weight: Font.Bold
-                                            color: Theme.zaloBlueTonalText
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            textFormat: Text.PlainText
-                                            visible: !bankCardBox.hasDetails && msgRow.text !== I18n.t("Thông tin chuyển khoản", "Bank transfer details")
-                                            Layout.fillWidth: true
-                                            text: msgRow.text
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontBody
-                                            color: ThemeManager.textColor
-                                        }
-                                        Text {
-                                            textFormat: Text.PlainText
-                                            visible: !bankCardBox.hasDetails
-                                            Layout.fillWidth: true
-                                            text: msgRow.isBankCard ? (msgRow.extra.desc || "") : ""
-                                            wrapMode: Text.Wrap
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSmall
-                                            color: ThemeManager.secondaryTextColor
-                                        }
-                                    }
-                                }
-
-                                Rectangle {
-                                    visible: bankCardBox.hasDetails
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: Theme.dp(30)
-                                    radius: Theme.dp(6)
-                                    color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
-                                    RowLayout {
-                                        anchors.centerIn: parent
-                                        spacing: 6
-                                        ZIcon {
-                                            name: "copy"
-                                            size: 14
-                                            color: copyBankMouse.containsMouse ? "#FFFFFF" : Theme.zaloBlueTonalText
-                                        }
-                                        Text {
-                                            text: I18n.t("Sao chép số tài khoản", "Copy account number")
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSmall
-                                            font.weight: Font.DemiBold
-                                            color: copyBankMouse.containsMouse ? "#FFFFFF" : Theme.zaloBlueTonalText
-                                        }
-                                    }
-                                    MouseArea {
-                                        id: copyBankMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            ZaloClient.copyText(bankCardBox.accNum);
-                                            ZaloClient.showNotice(I18n.t("Đã sao chép số tài khoản", "Account number copied"));
-                                        }
-                                    }
-                                }
+                            sourceComponent: ChatBankCard {
+                                extra: msgRow.extra
+                                isBankCard: msgRow.isBankCard
+                                text: msgRow.text
                             }
                         }
 
@@ -1307,354 +1058,36 @@ Item {
                             active: msgRow.isLocation && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
-                            sourceComponent: ColumnLayout {
-                                id: locCard
-                                spacing: 8
-                                readonly property bool hasCoords: !!(msgRow.extra && msgRow.extra.hasCoords)
-                                readonly property real lat: locCard.hasCoords ? Number(msgRow.extra.lat || 0) : 0
-                                readonly property real lng: locCard.hasCoords ? Number(msgRow.extra.lng || 0) : 0
-                                readonly property bool hasThumb: msgRow.mediaUrl.length > 0
-                                property bool thumbFailed: false
-                                readonly property string thumbKey: msgRow.mediaUrl
-                                onThumbKeyChanged: locCard.thumbFailed = false
-                                readonly property bool thumbOk: locCard.hasThumb && !(locCard.thumbFailed && locCard.hasCoords)
-                                readonly property bool hasMap: locCard.hasThumb || locCard.hasCoords
-                                readonly property string markerAvatar: (msgRow.senderAvatar && msgRow.senderAvatar.length > 0)
-                                                                       ? msgRow.senderAvatar
-                                                                       : (msgRow.mine ? ZaloClient.currentUserAvatar
-                                                                                      : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
-                                readonly property string markerName: (msgRow.senderName && msgRow.senderName.length > 0)
-                                                                     ? msgRow.senderName
-                                                                     : (msgRow.mine ? ZaloClient.currentUserName
-                                                                                    : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
-                                function osmTileXf(lon: real): real {
-                                    return (lon + 180.0) / 360.0 * 32768.0;
-                                }
-                                function osmTileYf(latitude: real): real {
-                                    const clamped = Math.max(-85.0511, Math.min(85.0511, latitude));
-                                    const rad = clamped * Math.PI / 180.0;
-                                    return (1.0 - Math.log(Math.tan(rad) + 1.0 / Math.cos(rad)) / Math.PI) / 2.0 * 32768.0;
-                                }
-
-                                Rectangle {
-                                    id: mapBox
-                                    visible: locCard.hasMap
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 156
-                                    radius: 8
-                                    clip: true
-                                    color: ThemeManager.cardBackgroundColor
-                                    border.color: ThemeManager.borderColor
-                                    border.width: 1
-
-                                    ZRoundedImage {
-                                        visible: locCard.thumbOk
-                                        anchors.fill: parent
-                                        radius: 8
-                                        source: locCard.thumbOk ? msgRow.mediaUrl : ""
-                                        onStatusChanged: if (status === Image.Error) locCard.thumbFailed = true
-                                    }
-
-                                    Item {
-                                        id: osmGrid
-                                        visible: !locCard.thumbOk && locCard.hasCoords
-                                        anchors.fill: parent
-                                        readonly property real xf: locCard.osmTileXf(locCard.lng)
-                                        readonly property real yf: locCard.osmTileYf(locCard.lat)
-                                        readonly property int tx: Math.floor(osmGrid.xf)
-                                        readonly property int ty: Math.floor(osmGrid.yf)
-                                        readonly property real fx: osmGrid.xf - osmGrid.tx
-                                        readonly property real fy: osmGrid.yf - osmGrid.ty
-                                        Repeater {
-                                            model: !locCard.thumbOk && locCard.hasCoords ? 9 : 0
-                                            Image {
-                                                required property int index
-                                                readonly property int dx: (index % 3) - 1
-                                                readonly property int dy: Math.floor(index / 3) - 1
-                                                readonly property int tileX: (osmGrid.tx + dx + 32768) % 32768
-                                                readonly property int tileY: Math.max(0, Math.min(32767, osmGrid.ty + dy))
-                                                x: Math.round(mapBox.width / 2 - osmGrid.fx * 256 + dx * 256)
-                                                y: Math.round(mapBox.height / 2 - osmGrid.fy * 256 + dy * 256)
-                                                width: 256
-                                                height: 256
-                                                asynchronous: true
-                                                cache: true
-                                                source: "image://media/" + encodeURIComponent(
-                                                    "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png")
-                                            }
-                                        }
-                                    }
-
-                                    Column {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.bottom: parent.verticalCenter
-                                        anchors.bottomMargin: -4
-                                        spacing: 0
-                                        Rectangle {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            width: Theme.dp(36)
-                                            height: Theme.dp(36)
-                                            radius: width / 2
-                                            color: Theme.zaloBlue
-                                            border.color: "#FFFFFF"
-                                            border.width: 2
-                                            ZAvatar {
-                                                visible: locCard.markerAvatar.length > 0 || locCard.markerName.length > 0
-                                                anchors.centerIn: parent
-                                                size: 30
-                                                avatarUrl: locCard.markerAvatar
-                                                name: locCard.markerName
-                                            }
-                                            ZIcon {
-                                                visible: locCard.markerAvatar.length === 0 && locCard.markerName.length === 0
-                                                anchors.centerIn: parent
-                                                name: "location"
-                                                size: 18
-                                                color: "#FFFFFF"
-                                            }
-                                        }
-                                        Rectangle {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            width: 8
-                                            height: 8
-                                            radius: 4
-                                            color: Theme.zaloBlue
-                                            border.color: "#FFFFFF"
-                                            border.width: 1.5
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        visible: !locCard.thumbOk && locCard.hasCoords
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        anchors.margins: 4
-                                        width: osmAttrText.implicitWidth + 8
-                                        height: osmAttrText.implicitHeight + 4
-                                        radius: 4
-                                        color: Qt.rgba(0, 0, 0, 0.55)
-                                        Text {
-                                            id: osmAttrText
-                                            anchors.centerIn: parent
-                                            text: "© OSM"
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontMicro
-                                            color: "#FFFFFF"
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.dp(10)
-                                    Rectangle {
-                                        visible: !locCard.hasMap
-                                        Layout.preferredWidth: Theme.dp(40)
-                                        Layout.preferredHeight: Theme.dp(40)
-                                        radius: width / 2
-                                        color: Theme.zaloBlueLight
-                                        ZIcon { anchors.centerIn: parent; name: "location"; size: 20; color: Theme.zaloBlueTonalText }
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: msgRow.text
-                                            textFormat: Text.PlainText
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontBodyLarge
-                                            font.weight: Font.DemiBold
-                                            color: ThemeManager.textColor
-                                        }
-                                        Text {
-                                            visible: text.length > 0
-                                            Layout.fillWidth: true
-                                            text: msgRow.isLocation ? (msgRow.extra.desc || msgRow.extra.coords || "") : ""
-                                            textFormat: Text.PlainText
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSmall
-                                            color: ThemeManager.secondaryTextColor
-                                        }
-                                        Text {
-                                            visible: msgRow.href.length > 0
-                                            text: I18n.t("Mở bản đồ", "Open map")
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSmall
-                                            color: Theme.linkColor
-                                        }
-                                    }
-                                }
-
-                                TapHandler {
-                                    onTapped: if (msgRow.href.length > 0) ZaloClient.openLink(msgRow.href)
-                                }
-                                HoverHandler { cursorShape: msgRow.href.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            sourceComponent: ChatLocationCard {
+                                extra: msgRow.extra
+                                href: msgRow.href
+                                isLocation: msgRow.isLocation
+                                mediaUrl: msgRow.mediaUrl
+                                mine: msgRow.mine
+                                senderAvatar: msgRow.senderAvatar
+                                senderName: msgRow.senderName
+                                text: msgRow.text
                             }
                         }
 
                         Loader {
                             active: msgRow.isVoice && !msgRow.isRecalled
                             visible: active
-                            sourceComponent: RowLayout {
-                                id: voiceRow
-                                spacing: 10
-                                readonly property bool playing: ZaloClient.playingVoiceId === msgRow.msgId
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(32)
-                                    Layout.preferredHeight: Theme.dp(32)
-                                    radius: width / 2
-                                    color: Theme.zaloBlue
-                                    ZIcon { anchors.centerIn: parent; name: voiceRow.playing && !ZaloClient.voicePaused ? "pause" : "play"; size: 18; color: "#FFFFFF" }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        ToolTip.visible: containsMouse
-                                        ToolTip.delay: 500
-                                        ToolTip.text: I18n.t("Phát / dừng tin nhắn thoại", "Play / stop voice message")
-                                        onClicked: ZaloClient.toggleVoice(msgRow.msgId, msgRow.href)
-                                    }
-                                }
-                                Item {
-                                    objectName: "voiceSeekBar"
-                                    Layout.preferredWidth: Theme.dp(140)
-                                    Layout.preferredHeight: Theme.dp(24)
-                                    readonly property real progress: voiceRow.playing && ZaloClient.voiceDuration > 0
-                                        ? Math.min(1, ZaloClient.voicePosition / ZaloClient.voiceDuration) : 0
-                                    Rectangle {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width
-                                        height: 4
-                                        radius: 2
-                                        color: ThemeManager.dividerColor
-                                        Rectangle {
-                                            width: parent.width * parent.parent.progress
-                                            height: parent.height
-                                            radius: 2
-                                            color: Theme.zaloBlue
-                                        }
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: voiceRow.playing && ZaloClient.voiceDuration > 0
-                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onClicked: (mouse) => ZaloClient.seekVoice(Math.round(mouse.x / width * ZaloClient.voiceDuration))
-                                    }
-                                }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    readonly property int secs: voiceRow.playing && ZaloClient.voiceDuration > 0
-                                        ? Math.round(ZaloClient.voicePosition / 1000)
-                                        : (msgRow.isVoice ? Math.round((msgRow.extra.durationMs || 0) / 1000) : 0)
-                                    visible: secs > 0 || voiceRow.playing
-                                    text: Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                                Rectangle {
-                                    objectName: "voiceSpeedChip"
-                                    visible: voiceRow.playing
-                                    Layout.preferredHeight: 20
-                                    Layout.preferredWidth: speedLabel.implicitWidth + 14
-                                    radius: 10
-                                    color: speedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        id: speedLabel
-                                        anchors.centerIn: parent
-                                        text: ZaloClient.voicePlaybackRate + "×"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontCaption
-                                        font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
-                                    }
-                                    MouseArea {
-                                        id: speedMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        ToolTip.visible: containsMouse
-                                        ToolTip.delay: 500
-                                        ToolTip.text: I18n.t("Đổi tốc độ phát", "Change playback speed")
-                                        onClicked: {
-                                            const r = ZaloClient.voicePlaybackRate;
-                                            ZaloClient.setVoicePlaybackRate(r < 1.25 ? 1.5 : (r < 1.75 ? 2 : 1));
-                                        }
-                                    }
-                                }
+                            sourceComponent: ChatVoiceCard {
+                                extra: msgRow.extra
+                                href: msgRow.href
+                                isVoice: msgRow.isVoice
+                                msgId: msgRow.msgId
                             }
                         }
 
                         Loader {
                             active: msgRow.isCall
                             visible: active
-                            sourceComponent: RowLayout {
-                                spacing: 10
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(32)
-                                    Layout.preferredHeight: Theme.dp(32)
-                                    radius: width / 2
-                                    color: msgRow.isCall && msgRow.extra.missed ? Theme.badgeRed : ThemeManager.hoverColor
-                                    ZIcon {
-                                        anchors.centerIn: parent
-                                        name: msgRow.isCall && msgRow.extra.video ? "video" : "phone"
-                                        size: 16
-                                        color: msgRow.isCall && msgRow.extra.missed ? "#FFFFFF" : ThemeManager.textColor
-                                    }
-                                }
-                                ColumnLayout {
-                                    spacing: 0
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        text: msgRow.text
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBodyLarge
-                                        font.weight: Font.DemiBold
-                                        color: msgRow.isCall && msgRow.extra.missed ? Theme.badgeRed : ThemeManager.textColor
-                                    }
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        visible: text.length > 0
-                                        text: msgRow.isCall ? (msgRow.extra.duration || "") : ""
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSmall
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                Rectangle {
-                                    visible: !ZaloClient.currentConversationIsGroup
-                                    Layout.leftMargin: 6
-                                    Layout.preferredHeight: 28
-                                    Layout.preferredWidth: callBackText.implicitWidth + 20
-                                    radius: 14
-                                    color: callBackMouse.containsMouse ? Theme.zaloBlueLight : ThemeManager.hoverColor
-                                    Text {
-                                        id: callBackText
-                                        anchors.centerIn: parent
-                                        text: I18n.t("Gọi lại", "Call back")
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSmall
-                                        color: Theme.zaloBlueTonalText
-                                    }
-                                    MouseArea {
-                                        id: callBackMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (msgRow.extra.video) ZaloClient.startVideoCall();
-                                            else ZaloClient.startVoiceCall();
-                                        }
-                                    }
-                                }
+                            sourceComponent: ChatCallCard {
+                                extra: msgRow.extra
+                                isCall: msgRow.isCall
+                                text: msgRow.text
                             }
                         }
 

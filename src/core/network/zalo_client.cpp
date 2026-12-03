@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "platform/app_settings.h"
 #include "platform/media_controls.h"
 #include <QCollator>
 
@@ -17,6 +18,7 @@ QString ZaloClient::backgroundOf(const QJsonObject& obj) {
 ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
+    m_ui = new Platform::UiState(this);
     initMediaControls();
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) {
@@ -332,6 +334,16 @@ ZaloClient::ZaloClient(QObject* parent)
             }
         };
         m_labelManager = new LabelManager(std::move(hooks), this);
+    }
+    {
+        BusinessTools::Hooks hooks;
+        hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
+        hooks.myUid = [this]() { return m_myUid; };
+        hooks.language = [this]() { return m_appLanguage; };
+        hooks.notice = [this](const QString& text) { emit notice(text); };
+        hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
+        hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
+        m_business = new BusinessTools(std::move(hooks), m_ui, this);
     }
     {
         StickerStore::Hooks hooks;
@@ -658,7 +670,7 @@ void ZaloClient::setSyncing(bool syncing) {
 }
 
 void ZaloClient::loadSession() {
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     m_userName = settings.value("auth/userName", "").toString();
     m_userPhone = settings.value("auth/userPhone", "").toString();
     m_userAvatar = settings.value("auth/userAvatar", "").toString();
@@ -729,7 +741,7 @@ void ZaloClient::loadSession() {
 }
 
 void ZaloClient::saveSession() {
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     settings.setValue("auth/isLoggedIn", m_isLoggedIn);
     settings.setValue("auth/userName", m_userName);
     settings.setValue("auth/userPhone", m_userPhone);
@@ -1006,7 +1018,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_gifLoading = false;
     m_gifSeq++;
     m_currentMentionIds.clear();
-    m_forwardSourceMsgIds.clear();
     m_composerUrgency = 0;
     m_pendingUrgency.clear();
     m_voiceStartedId.clear();
@@ -1061,17 +1072,9 @@ void ZaloClient::logout(bool clearMedia) {
     m_myProfile = {};
     m_activeProfile = {};
     m_profileLoading = false;
-    m_hasBusinessPackage = false;
-    m_businessPackageName.clear();
-    m_businessLoading = false;
-    m_businessProfile.clear();
-    m_businessCatalogs.clear();
-    m_selectedCatalogId.clear();
-    m_businessProducts.clear();
-    m_businessAutoReplies.clear();
+    m_business->reset();
     m_loginStatusMessage.clear();
-    m_showSettingsModal = false;
-    m_showUserProfileModal = false;
+    m_ui->reset();
     m_currentConvId.clear();
     m_lastChatId.clear();
     m_currentConvName.clear();
@@ -1171,8 +1174,6 @@ void ZaloClient::logout(bool clearMedia) {
     emit userProfileChanged();
     emit currentConversationChanged();
     emit connectionStateChanged(false);
-    emit settingsModalChanged();
-    emit userProfileModalChanged();
 }
 
 void ZaloClient::loadAccountData() {
@@ -1229,11 +1230,9 @@ void ZaloClient::loadAccountData() {
             if (bizVal.isObject()) {
                 const QJsonObject bizObj = bizVal.toObject();
                 const int pkgId = bizObj.value("pkgId").toVariant().toInt();
-                m_hasBusinessPackage = (pkgId > 0);
-                m_businessPackageName = bizObj.value("label").toString(bizObj.value("name").toString());
+                m_business->setPackage(pkgId > 0, bizObj.value("label").toString(bizObj.value("name").toString()));
             } else {
-                m_hasBusinessPackage = false;
-                m_businessPackageName.clear();
+                m_business->setPackage(false, QString());
             }
 
             if ((m_userName.isEmpty() || m_userAvatar.isEmpty()) && !m_myUid.isEmpty()) {
@@ -1844,235 +1843,6 @@ QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
     out.reserve(rows.size());
     for (const Row& row : std::as_const(rows)) out.append(row.map);
     return out;
-}
-
-void ZaloClient::refreshPoll(qint64 pollId, bool force) {
-    if (!m_isLoggedIn || pollId <= 0) return;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (!force && now - m_pollFetchedAt.value(pollId) < 30000) {
-        if (m_pollDetails.contains(pollId)) m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
-        return;
-    }
-    if (!m_pollFetchedAt.contains(pollId)) dropOldestIfFull(m_pollFetchedAt);
-    m_pollFetchedAt.insert(pollId, now);
-    m_apiClient->session()->fetchPollDetail(pollId, [this, pollId](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) {
-            if (m_pollDialogId == pollId)
-                emit notice(L("Có lỗi xảy ra khi lấy thông tin bình chọn", "Couldn't load the poll"));
-            return;
-        }
-        storePollDetail(pollId, data.toObject());
-    });
-}
-
-void ZaloClient::storePollDetail(qint64 pollId, const QJsonObject& detail) {
-    if (pollId <= 0 || detail.isEmpty()) return;
-    if (!m_pollDetails.contains(pollId)) dropOldestIfFull(m_pollDetails);
-    m_pollDetails.insert(pollId, detail);
-    m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
-    ++m_pollRevision;
-    emit pollRevisionChanged();
-}
-
-bool ZaloClient::canManagePoll(qint64 pollId, const QJsonObject& detail) const {
-    if (m_myUid.isEmpty()) return false;
-    if (idOf(detail.value("creator")) == m_myUid) return true;
-    const QString gid = m_pollGroups.value(pollId, m_pollDialogGroupId);
-    const auto roster = m_groupRosters.constFind(gid);
-    return roster != m_groupRosters.cend() && (roster->creator == m_myUid || roster->admins.contains(m_myUid));
-}
-
-bool ZaloClient::pollCanPick(qint64 pollId) const {
-    const QVariantMap view = pollView(pollId);
-    return view.value("can_vote").toBool() && view.value("lock_reason").toString().isEmpty();
-}
-
-bool ZaloClient::pollJoined(qint64 pollId) const {
-    return pollView(pollId).value("joined").toBool();
-}
-
-bool ZaloClient::pollMultiChoice(qint64 pollId) const {
-    return pollView(pollId).value("allow_multi_choices").toBool();
-}
-
-QVariantMap ZaloClient::pollView(qint64 pollId) const {
-    const auto it = m_pollDetails.constFind(pollId);
-    if (it == m_pollDetails.cend()) return {{"poll_id", pollId}, {"loaded", false}};
-    return buildPollView(it.value(), m_myUid, canManagePoll(pollId, it.value()), QDateTime::currentMSecsSinceEpoch(),
-                         [this](const QString& uid) {
-                             if (uid == m_myUid) return qMakePair(m_userName, m_userAvatar);
-                             return qMakePair(displayNameOf(uid), avatarOf(uid));
-                         });
-}
-
-QVariantMap ZaloClient::buildPollView(const QJsonObject& d, const QString& myUid, bool canManage, qint64 nowMs,
-                                      const PersonLookup& person) {
-    const bool closed = d.value("closed").toBool();
-    const bool joined = d.value("joined").toBool();
-    const bool hidePreview = d.value("is_hide_vote_preview").toBool();
-    const bool anonymous = d.value("is_anonymous").toBool();
-    const qint64 expiredTime = d.value("expired_time").toVariant().toLongLong();
-    const bool expired = expiredTime > 0 && expiredTime <= nowMs;
-    const QString creator = idOf(d.value("creator"));
-    const QJsonArray rawOptions = d.value("options").toArray();
-    int totalVotes = 0;
-    QSet<QString> distinctVoters;
-    for (const QJsonValue& v : rawOptions) {
-        const QJsonObject o = v.toObject();
-        totalVotes += o.value("votes").toInt();
-        for (const QJsonValue& u : o.value("voters").toArray()) distinctVoters.insert(idOf(u));
-    }
-    int voterCount = d.value("num_vote").toInt();
-    if (voterCount <= 0) voterCount = int(distinctVoters.size());
-    const bool hideResults = hidePreview && !joined;
-    const bool afterVoteLock = joined && hidePreview;
-    const bool canVote = !closed && !expired && !afterVoteLock;
-
-    QVariantList options;
-    for (const QJsonValue& v : rawOptions) {
-        const QJsonObject o = v.toObject();
-        const int votes = o.value("votes").toInt();
-        QVariantList voters;
-        for (const QJsonValue& u : o.value("voters").toArray()) {
-            const QString uid = idOf(u);
-            if (uid.isEmpty()) continue;
-            const auto who = person ? person(uid) : qMakePair(QString(), QString());
-            voters.append(QVariantMap{{"uid", uid}, {"name", who.first.isEmpty() ? uid : who.first},
-                                      {"avatar", who.second}, {"isMe", uid == myUid}});
-        }
-        const double weight = totalVotes > 0 ? double(votes) / totalVotes : 0.0;
-        const int optionId = [&o] {
-            for (const char* key : {"option_id", "optionId", "id"}) {
-                if (const int v = o.value(QLatin1String(key)).toVariant().toInt(); v > 0) return v;
-            }
-            return 0;
-        }();
-        options.append(QVariantMap{{"option_id", optionId},
-                                   {"content", o.value("content").toString()},
-                                   {"votes", votes},
-                                   {"voted", o.value("voted").toBool()},
-                                   {"weight", weight},
-                                   {"percent", qRound(weight * 100)},
-                                   {"voters", voters},
-                                   {"preview", voters.mid(0, 2)}});
-    }
-    const QString lockReason = closed ? QStringLiteral("closed")
-                             : expired ? QStringLiteral("expired")
-                             : afterVoteLock ? QStringLiteral("after_vote") : QString();
-    const QString action = !canVote ? QStringLiteral("view") : joined ? QStringLiteral("change") : QStringLiteral("vote");
-    const auto creatorInfo = (person && !creator.isEmpty()) ? person(creator) : qMakePair(QString(), QString());
-    QStringList cardVi, cardEn, fullVi, fullEn;
-    if (expiredTime > 0) {
-        const QString at = QDateTime::fromMSecsSinceEpoch(expiredTime).toString(QStringLiteral("HH:mm dd/MM/yyyy"));
-        cardVi << QStringLiteral("Kết thúc lúc ") + at;
-        cardEn << QStringLiteral("Ends at ") + at;
-    }
-    fullVi = cardVi;
-    fullEn = cardEn;
-    const bool multi = d.value("allow_multi_choices").toBool();
-    if (multi) {
-        cardVi << QStringLiteral("Chọn nhiều phương án");
-        cardEn << QStringLiteral("Multiple choices");
-    }
-    fullVi << (multi ? QStringLiteral("Chọn nhiều phương án") : QStringLiteral("Chỉ chọn một phương án"));
-    fullEn << (multi ? QStringLiteral("Multiple choices") : QStringLiteral("Single choice"));
-    if (d.value("allow_add_new_option").toBool()) {
-        fullVi << QStringLiteral("Có thể thêm phương án");
-        fullEn << QStringLiteral("Options can be added");
-    }
-    if (anonymous) {
-        cardVi << QStringLiteral("Ẩn người bình chọn");
-        cardEn << QStringLiteral("Voters hidden");
-        fullVi << QStringLiteral("Ẩn người bình chọn");
-        fullEn << QStringLiteral("Voters hidden");
-    }
-    if (hidePreview) {
-        cardVi << QStringLiteral("Ẩn kết quả khi chưa bình chọn");
-        cardEn << QStringLiteral("Results hidden until you vote");
-        fullVi << QStringLiteral("Ẩn kết quả khi chưa bình chọn");
-        fullEn << QStringLiteral("Results hidden until you vote");
-    }
-    const QString sep = QStringLiteral(" · ");
-    return {
-        {"poll_id", d.value("poll_id").toVariant().toLongLong()},
-        {"loaded", true},
-        {"question", d.value("question").toString()},
-        {"closed", closed},
-        {"joined", joined},
-        {"expired", expired},
-        {"expired_time", expiredTime},
-        {"created_time", d.value("created_time").toVariant().toLongLong()},
-        {"creator", creator},
-        {"creator_name", creatorInfo.first},
-        {"creator_is_me", !creator.isEmpty() && creator == myUid},
-        {"allow_multi_choices", d.value("allow_multi_choices").toBool()},
-        {"allow_add_new_option", d.value("allow_add_new_option").toBool()},
-        {"is_anonymous", anonymous},
-        {"is_hide_vote_preview", hidePreview},
-        {"total_votes", totalVotes},
-        {"voter_count", voterCount},
-        {"hide_results", hideResults},
-        {"can_vote", canVote},
-        {"can_add_option", canVote && d.value("allow_add_new_option").toBool() && rawOptions.size() < 30},
-        {"can_manage", canManage},
-        {"can_view_voters", !anonymous && !hideResults && voterCount > 0},
-        {"lock_reason", lockReason},
-        {"action", action},
-        {"settings_card_vi", cardVi.join(sep)},
-        {"settings_card_en", cardEn.join(sep)},
-        {"settings_full_vi", fullVi.join(sep)},
-        {"settings_full_en", fullEn.join(sep)},
-        {"options", options},
-    };
-}
-
-QString ZaloClient::pollDraftCode(const QString& question, const QStringList& options) {
-    const QString q = question.trimmed();
-    if (q.isEmpty()) return QStringLiteral("question");
-    if (q.size() > 200) return QStringLiteral("question_length");
-    QStringList clean;
-    QSet<QString> seen;
-    for (const QString& o : options) {
-        const QString t = o.trimmed();
-        if (t.isEmpty()) continue;
-        if (t.size() > 120) return QStringLiteral("option_length");
-        const QString key = t.simplified().toCaseFolded();
-        if (seen.contains(key)) return QStringLiteral("duplicate");
-        seen.insert(key);
-        clean.append(t);
-    }
-    if (clean.size() < 2) return QStringLiteral("min_options");
-    if (clean.size() > 30) return QStringLiteral("max_options");
-    return {};
-}
-
-QString ZaloClient::pollDraftError(const QString& question, const QStringList& options) const {
-    const QString code = pollDraftCode(question, options);
-    if (code == QLatin1String("question")) return L("Vui lòng đặt câu hỏi cho bình chọn.", "Please enter a poll question.");
-    if (code == QLatin1String("question_length"))
-        return L("Câu hỏi bình chọn tối đa 200 ký tự.", "The poll question can be at most 200 characters.");
-    if (code == QLatin1String("option_length"))
-        return L("Mỗi phương án tối đa 120 ký tự.", "Each option can be at most 120 characters.");
-    if (code == QLatin1String("duplicate")) return L("Bạn đã tạo trùng phương án.", "You entered the same option twice.");
-    if (code == QLatin1String("min_options"))
-        return L("Bạn không thể tạo bình chọn ít hơn 2 phương án.", "A poll needs at least 2 options.");
-    if (code == QLatin1String("max_options"))
-        return L("Bạn đã tạo quá số lựa chọn cho phép (30).", "A poll can have at most 30 options.");
-    return {};
-}
-
-QString ZaloClient::pollTemplateText(const QString& raw) {
-    QString t = raw;
-    t.remove(QStringLiteral("%1$s"));
-    t.remove(QStringLiteral("%2$s"));
-    t.remove(QStringLiteral("\"\""));
-    t.remove(QStringLiteral("“”"));
-    return t.simplified();
-}
-
-QString ZaloClient::pollErrorText(const QString& prefix, const QString& err, int code) const {
-    if (code == 166) return L("Bình chọn đã bị khóa nên không thể thay đổi.", "The poll is closed, so it can't be changed.");
-    return prefix + friendlyError(err, code);
 }
 
 qint64 ZaloClient::voicePosition() const {

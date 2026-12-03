@@ -207,15 +207,15 @@ private slots:
         ZaloClient client;
 
         client.openSettings("appearance");
-        QCOMPARE(client.showSettingsModal(), true);
-        QCOMPARE(client.settingsInitialTab(), QString("appearance"));
-        client.closeSettings();
-        QCOMPARE(client.showSettingsModal(), false);
+        QCOMPARE(client.ui()->showSettingsModal(), true);
+        QCOMPARE(client.ui()->settingsInitialTab(), QString("appearance"));
+        client.ui()->closeSettings();
+        QCOMPARE(client.ui()->showSettingsModal(), false);
 
         client.openUserProfile();
-        QCOMPARE(client.showUserProfileModal(), true);
+        QCOMPARE(client.ui()->showUserProfileModal(), true);
         client.closeUserProfile();
-        QCOMPARE(client.showUserProfileModal(), false);
+        QCOMPARE(client.ui()->showUserProfileModal(), false);
 
         client.triggerSimulatedIncomingCall("Người gọi Zalo");
         QCOMPARE(client.isIncomingCallActive(), true);

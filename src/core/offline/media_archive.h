@@ -109,11 +109,9 @@ public:
     void beginBatch();
     void endBatch();
 
-#ifdef ZALOS_TESTING
     void setBaseDirectoryForTesting(const QString& dir) { m_baseDirOverride = dir; }
     void setAllowLoopbackForTesting(bool allow) { m_allowLoopbackForTesting = allow; }
     void setCacheDirectoryForTesting(const QString& dir) { m_cacheDirOverride = dir; }
-#endif
 
 signals:
     void settingsChanged();

@@ -1,4 +1,5 @@
 #include "theme_manager.h"
+#include "app_settings.h"
 
 #include <QJSEngine>
 #include <QGuiApplication>
@@ -15,7 +16,6 @@
 #include <QDBusArgument>
 #include <QPointer>
 #include <QPalette>
-#include <QSettings>
 #include <QFile>
 #include <QDir>
 #include <QFileSystemWatcher>
@@ -40,7 +40,7 @@ ThemeManager::ThemeManager(QObject* parent)
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
-    QSettings settings;
+    AppSettings::Scope settings;
     m_themeMode = settings.value("appearance/themeMode", 2).toInt();
     m_configuredScale = normalizeScalePercent(settings.value("appearance/interfaceScale", 100).toInt());
     recomputeUiScale();
@@ -87,7 +87,7 @@ ThemeManager::ThemeManager(QObject* parent)
 
 void ThemeManager::setThemeMode(int mode) {
     m_themeMode = mode;
-    QSettings settings;
+    AppSettings::Scope settings;
     settings.setValue("appearance/themeMode", m_themeMode);
     emit themeModeChanged(m_themeMode);
 
@@ -1353,7 +1353,7 @@ void ThemeManager::detectSystemAccentColor() {
             detectedAccent = portalAccentFromVariant(reply.value().variant());
         }
         if (detectedAccent.isValid()) {
-            QSettings().setValue("appearance/cachedAccentColor", detectedAccent.name());
+            AppSettings::setValue("appearance/cachedAccentColor", detectedAccent.name());
             self->applySystemAccentColor(detectedAccent);
         } else {
             self->applySystemAccentColor(QColor());
@@ -1382,7 +1382,7 @@ void ThemeManager::detectKdeTheme() {
     }
     if (known) {
         m_systemIsDark = dark;
-        QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
+        AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
         if (m_themeMode == 2) setDarkMode(m_systemIsDark);
     }
     if (m_themeMode == 2) {
@@ -1393,7 +1393,7 @@ void ThemeManager::detectKdeTheme() {
 
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
-    QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
+    AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
     if (m_themeMode == 2) setDarkMode(m_systemIsDark);
 }
 
@@ -1714,7 +1714,7 @@ void ThemeManager::watchGtkConfigs() {
 void ThemeManager::applyWindowButtonLayout(const QString& spec, bool persist) {
     const WindowButtonLayout layout = parseWindowButtonLayout(spec);
     if (persist && !spec.trimmed().isEmpty()) {
-        QSettings().setValue(QStringLiteral("appearance/cachedButtonLayout"), spec.trimmed());
+        AppSettings::setValue(QStringLiteral("appearance/cachedButtonLayout"), spec.trimmed());
     }
     if (m_titleBarLeftButtons != layout.left || m_titleBarRightButtons != layout.right) {
         m_titleBarLeftButtons = layout.left;
@@ -1750,13 +1750,12 @@ void ThemeManager::detectWindowButtonLayout() {
         if (!spec.isEmpty()) {
             self->applyWindowButtonLayout(spec, true);
         } else {
-            QSettings().remove(QStringLiteral("appearance/cachedButtonLayout"));
+            AppSettings::removeKey(QStringLiteral("appearance/cachedButtonLayout"));
             self->applyWindowButtonLayout(QString(), false);
         }
     });
 }
 
-#ifdef ZALOS_TESTING
 QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
     return pickUiFont({spec});
 }
@@ -1769,11 +1768,10 @@ void ThemeManager::setGtkCssForTesting(const QByteArray& css) {
 void ThemeManager::setWindowButtonLayoutForTesting(const QString& spec) {
     applyWindowButtonLayout(spec, false);
 }
-#endif
 
 void ThemeManager::applyDetectedFont(const QString& family) {
     if (family.isEmpty()) return;
-    QSettings settings;
+    AppSettings::Scope settings;
     if (isUsableUiFamily(family)) settings.setValue("appearance/cachedDesktopFont", family);
     else settings.remove("appearance/cachedDesktopFont");
     if (m_desktopFontFamily != family) {
@@ -1795,7 +1793,7 @@ void ThemeManager::setFontChoice(const QString& choice) {
     const QString value = choice.trimmed();
     if (value == m_fontChoice) return;
     m_fontChoice = value;
-    QSettings settings;
+    AppSettings::Scope settings;
     if (value.isEmpty()) settings.remove("appearance/fontFamily");
     else settings.setValue("appearance/fontFamily", value);
     emit fontChoiceChanged();
@@ -1905,7 +1903,7 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
         if (raw.isValid()) {
             const QColor detectedAccent = portalAccentFromVariant(raw);
             if (detectedAccent.isValid()) {
-                QSettings().setValue("appearance/cachedAccentColor", detectedAccent.name());
+                AppSettings::setValue("appearance/cachedAccentColor", detectedAccent.name());
                 applySystemAccentColor(detectedAccent);
                 return;
             }

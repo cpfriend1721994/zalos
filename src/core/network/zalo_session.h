@@ -378,7 +378,6 @@ private:
 public:
     void forgetQueueCursors();
 private:
-#ifdef ZALOS_TESTING
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
     void handleControlsForTesting(const QJsonArray& controls) { handleControls(controls); }
@@ -390,7 +389,6 @@ public:
         enqueuePendingWsFrame(cmd, subCmd, std::move(data), reqIdKey);
     }
 private:
-#endif
     struct PendingWsFrame {
         int cmd{0};
         int subCmd{0};

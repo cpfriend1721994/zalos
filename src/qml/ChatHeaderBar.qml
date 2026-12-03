@@ -135,7 +135,7 @@ Rectangle {
                         enabled: ZaloClient.currentConversationIsGroup
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: ZaloClient.showConversationInfo = true
+                        onClicked: ZaloClient.ui.showConversationInfo = true
                     }
                 }
             }
@@ -152,7 +152,7 @@ Rectangle {
                 tooltip: ZaloClient.currentConversationIsGroup
                     ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
                     : I18n.t("Tạo nhóm với người này", "Create group with this person")
-                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.openCreateGroup()
+                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.ui.openCreateGroup()
             }
 
             ZIconButton {
@@ -196,11 +196,11 @@ Rectangle {
                 id: btnInfo
                 visible: !bar.headerOverflow
                 iconName: "sidebar_panel"
-                iconColor: ZaloClient.showConversationInfo ? Theme.zaloBlue : ThemeManager.textColor
-                highlighted: ZaloClient.showConversationInfo
+                iconColor: ZaloClient.ui.showConversationInfo ? Theme.zaloBlue : ThemeManager.textColor
+                highlighted: ZaloClient.ui.showConversationInfo
                 pressTint: false
                 tooltip: I18n.t("Thông tin hội thoại", "Conversation info")
-                onClicked: ZaloClient.toggleConversationInfo()
+                onClicked: ZaloClient.ui.toggleConversationInfo()
             }
 
             ZIconButton {

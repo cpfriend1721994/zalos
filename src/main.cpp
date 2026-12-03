@@ -3,6 +3,7 @@
 #include <QSettings>
 #include <QImageReader>
 #include <QQmlApplicationEngine>
+#include <QtQml/QQmlExtensionPlugin>
 #include <QQmlContext>
 #include <QIcon>
 #include <QQuickStyle>
@@ -42,6 +43,8 @@
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/single_instance.h"
+
+Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
 #ifdef __GLIBC__
 #include <malloc.h>

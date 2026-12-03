@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "platform/app_settings.h"
 #include "platform/background_portal.h"
 #include "platform/theme_manager.h"
 #include "platform/vulkan_probe.h"
@@ -10,31 +11,9 @@ namespace Zalos::Core::Network {
 
 using namespace Detail;
 
-void ZaloClient::setShowSettingsModal(bool show) {
-    if (m_showSettingsModal != show) {
-        m_showSettingsModal = show;
-        emit settingsModalChanged();
-    }
-}
-
 void ZaloClient::openSettings(const QString& initialTab) {
-    m_settingsInitialTab = initialTab.isEmpty() ? "appearance" : initialTab;
-    m_showSettingsModal = true;
-    m_showUserProfileModal = false;
     loadServerSettings();
-    emit settingsModalChanged();
-}
-
-void ZaloClient::closeSettings() {
-    m_showSettingsModal = false;
-    emit settingsModalChanged();
-}
-
-void ZaloClient::setShowUserProfileModal(bool show) {
-    if (m_showUserProfileModal != show) {
-        m_showUserProfileModal = show;
-        emit userProfileModalChanged();
-    }
+    m_ui->showSettings(initialTab);
 }
 
 QString ZaloClient::profileUserId() const { return m_activeProfile.userId; }
@@ -98,9 +77,8 @@ void ZaloClient::viewProfile(const QString& userId) {
         }
         m_activeProfile = m_myProfile;
         m_profileLoading = false;
-        m_showUserProfileModal = true;
         emit currentProfileChanged();
-        emit userProfileModalChanged();
+        m_ui->setShowUserProfileModal(true);
         return;
     }
 
@@ -113,14 +91,13 @@ void ZaloClient::viewProfile(const QString& userId) {
     }
     m_activeProfile.isFriend = m_friendIds.contains(userId);
     m_activeProfile.isBlocked = false;
-    m_showUserProfileModal = true;
     emit currentProfileChanged();
-    emit userProfileModalChanged();
+    m_ui->setShowUserProfileModal(true);
 
     if (m_isLoggedIn && m_apiClient->session()) {
         if (userId != myCloudId()) {
             m_apiClient->session()->fetchRelatedFriendGroups({userId}, [this, userId](bool ok, const QJsonValue& data, const QString&, int) {
-                if (!ok || !m_showUserProfileModal || m_activeProfile.userId != userId) return;
+                if (!ok || !m_ui->showUserProfileModal() || m_activeProfile.userId != userId) return;
                 const QJsonObject relMap = data.toObject().value("groupRelateds").toObject();
                 const QJsonArray arr = relMap.value(userId).toArray();
                 QVariantList groups;
@@ -140,7 +117,7 @@ void ZaloClient::viewProfile(const QString& userId) {
             });
         }
         auto applyProfileJson = [this, userId](const QJsonObject& p) {
-            if (p.isEmpty() || !m_showUserProfileModal || m_activeProfile.userId != userId) return;
+            if (p.isEmpty() || !m_ui->showUserProfileModal() || m_activeProfile.userId != userId) return;
             const QString name = pickName(p);
             if (!name.isEmpty()) m_activeProfile.displayName = name;
             m_activeProfile.zaloName = p.value("zaloName").toString(m_activeProfile.displayName);
@@ -204,10 +181,7 @@ void ZaloClient::viewProfile(const QString& userId) {
     }
 }
 
-void ZaloClient::closeUserProfile() {
-    m_showUserProfileModal = false;
-    emit userProfileModalChanged();
-}
+void ZaloClient::closeUserProfile() { m_ui->setShowUserProfileModal(false); }
 
 void ZaloClient::updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio) {
     if (name.trimmed().isEmpty()) {
@@ -412,79 +386,14 @@ void ZaloClient::removeFriend(const QString& userId) {
     });
 }
 
-void ZaloClient::setShowAddFriendModal(bool show) {
-    if (m_showAddFriendModal != show) {
-        m_showAddFriendModal = show;
-        emit addFriendModalChanged();
-    }
-}
-
-void ZaloClient::openAddFriend() {
-    m_showAddFriendModal = true;
-    m_showCreateGroupModal = false;
-    emit addFriendModalChanged();
-}
-
-void ZaloClient::closeAddFriend() {
-    m_showAddFriendModal = false;
-    emit addFriendModalChanged();
-}
-
-void ZaloClient::setShowCreateGroupModal(bool show) {
-    if (m_showCreateGroupModal != show) {
-        m_showCreateGroupModal = show;
-        emit createGroupModalChanged();
-    }
-}
-
-void ZaloClient::openCreateGroup() {
-    m_showCreateGroupModal = true;
-    m_showAddFriendModal = false;
-    emit createGroupModalChanged();
-}
-
-void ZaloClient::closeCreateGroup() {
-    m_showCreateGroupModal = false;
-    emit createGroupModalChanged();
-}
-
-void ZaloClient::setShowConversationInfo(bool show) {
-    if (m_showConversationInfo != show) {
-        m_showConversationInfo = show;
-        emit conversationInfoChanged();
-    }
-}
-
-void ZaloClient::toggleConversationInfo() {
-    m_showConversationInfo = !m_showConversationInfo;
-    emit conversationInfoChanged();
-}
-
-void ZaloClient::setShowForwardModal(bool show) {
-    if (m_showForwardModal != show) {
-        m_showForwardModal = show;
-        emit forwardModalChanged();
-    }
-}
-
 void ZaloClient::openShareCard(const QString& userId, const QString& name) {
     if (userId.isEmpty()) return;
-    m_forwardMode = QStringLiteral("card");
-    m_forwardCardUid = userId;
-    m_forwardSourceMsgId.clear();
-    m_forwardSourcePreview = name.isEmpty() ? displayNameOf(userId) : name;
-    m_showForwardModal = true;
-    emit forwardModalChanged();
+    m_ui->openForward({QStringLiteral("card"), {}, {}, name.isEmpty() ? displayNameOf(userId) : name, userId});
 }
 
 void ZaloClient::openSendCardPicker() {
     if (m_currentConvId.isEmpty()) return;
-    m_forwardMode = QStringLiteral("pickContact");
-    m_forwardCardUid.clear();
-    m_forwardSourceMsgId.clear();
-    m_forwardSourcePreview = L("Gửi danh thiếp tới ", "Send a contact card to ") + m_currentConvName;
-    m_showForwardModal = true;
-    emit forwardModalChanged();
+    m_ui->openForward({QStringLiteral("pickContact"), {}, {}, L("Gửi danh thiếp tới ", "Send a contact card to ") + m_currentConvName, {}});
 }
 
 QVariantList ZaloClient::friendsForCard(const QString& query) const {
@@ -549,199 +458,7 @@ void ZaloClient::openForwardModal(const QString& msgId, const QString& previewTe
         emit notice(L("Không thể chuyển tiếp tin nhắn này", "This message can't be forwarded"));
         return;
     }
-    m_forwardMode = QStringLiteral("message");
-    m_forwardCardUid.clear();
-    m_forwardSourceMsgId = msgId;
-    m_forwardSourcePreview = previewText;
-    m_showForwardModal = true;
-    emit forwardModalChanged();
-}
-
-void ZaloClient::closeForwardModal() {
-    m_showForwardModal = false;
-    m_forwardSourceMsgIds.clear();
-    m_forwardSourceMsgId.clear();
-    m_forwardSourcePreview.clear();
-    m_forwardCardUid.clear();
-    m_forwardMode = QStringLiteral("message");
-    emit forwardModalChanged();
-}
-
-void ZaloClient::setShowCreatePollModal(bool show) {
-    if (m_showCreatePollModal != show) {
-        m_showCreatePollModal = show;
-        emit createPollModalChanged();
-    }
-}
-
-void ZaloClient::openCreatePollModal() {
-    m_showCreatePollModal = true;
-    emit createPollModalChanged();
-}
-
-void ZaloClient::closeCreatePollModal() {
-    m_showCreatePollModal = false;
-    emit createPollModalChanged();
-}
-
-void ZaloClient::createPoll(const QString& groupId, const QString& question, const QStringList& options,
-                            const QVariantMap& settings) {
-    if (groupId.isEmpty()) return;
-    const QString problem = pollDraftError(question, options);
-    if (!problem.isEmpty()) {
-        emit notice(problem);
-        return;
-    }
-    if (!m_isLoggedIn) {
-        emit notice(L("Cần kết nối để tạo bình chọn", "Creating a poll needs a connection"));
-        return;
-    }
-    QStringList clean;
-    for (const QString& o : options) {
-        if (!o.trimmed().isEmpty()) clean.append(o.trimmed());
-    }
-    m_apiClient->session()->createPoll(groupId, question.trimmed(), clean, settings,
-        [this, groupId](bool ok, const QJsonValue& data, const QString& err, int code) {
-            if (!ok) {
-                emit notice(pollErrorText(L("Tạo bình chọn thất bại: ", "Couldn't create the poll: "), err, code));
-                return;
-            }
-            const QJsonObject detail = data.toObject();
-            const qint64 pollId = detail.value("poll_id").toVariant().toLongLong();
-            if (pollId > 0) {
-                m_pollGroups.insert(pollId, groupId);
-                storePollDetail(pollId, detail);
-            }
-            closeCreatePollModal();
-        });
-}
-
-void ZaloClient::openPollDialog(qint64 pollId, const QString& groupId, bool voters) {
-    if (pollId <= 0) return;
-    if (!groupId.isEmpty()) m_pollGroups.insert(pollId, groupId);
-    m_pollDialogId = pollId;
-    m_pollDialogGroupId = groupId.isEmpty() ? m_pollGroups.value(pollId) : groupId;
-    m_pollDialogVoters = voters;
-    emit pollDialogChanged();
-    refreshPoll(pollId, true);
-}
-
-void ZaloClient::closePollDialog() {
-    if (m_pollDialogId == 0) return;
-    m_pollDialogId = 0;
-    m_pollDialogVoters = false;
-    emit pollDialogChanged();
-}
-
-void ZaloClient::submitPollChoices(qint64 pollId, const QVariantList& selectedIds, const QStringList& newOptions,
-                                   const QVariantList& newVoted) {
-    if (pollId <= 0) return;
-    if (!m_isLoggedIn) {
-        emit notice(L("Cần kết nối để bình chọn", "Voting needs a connection"));
-        return;
-    }
-    const QJsonObject detail = m_pollDetails.value(pollId);
-    const bool multi = detail.value("allow_multi_choices").toBool();
-    QList<int> ids;
-    for (const QVariant& v : selectedIds) {
-        const int id = v.toInt();
-        if (id > 0 && !ids.contains(id)) ids.append(id);
-    }
-    QSet<QString> existing;
-    const QJsonArray currentOptions = detail.value("options").toArray();
-    for (const QJsonValue& v : currentOptions)
-        existing.insert(v.toObject().value("content").toString().simplified().toCaseFolded());
-    QJsonArray added;
-    int newVotedCount = 0;
-    for (int i = 0; i < newOptions.size(); ++i) {
-        const QString text = newOptions.at(i).trimmed();
-        if (text.isEmpty()) continue;
-        const QString key = text.simplified().toCaseFolded();
-        if (text.size() > 120) {
-            emit notice(L("Mỗi phương án tối đa 120 ký tự.", "Each option can be at most 120 characters."));
-            return;
-        }
-        if (existing.contains(key)) {
-            emit notice(L("Phương án được thêm đã tồn tại", "That option already exists"));
-            return;
-        }
-        existing.insert(key);
-        const bool voted = i < newVoted.size() && newVoted.at(i).toBool();
-        if (voted) ++newVotedCount;
-        added.append(QJsonObject{{"voted", voted}, {"content", text}});
-    }
-    if (currentOptions.size() + added.size() > 30) {
-        emit notice(L("Bạn đã tạo quá số lựa chọn cho phép (30).", "A poll can have at most 30 options."));
-        return;
-    }
-    if (!multi && ids.size() + newVotedCount > 1) {
-        emit notice(L("Bình chọn này chỉ cho chọn một phương án.", "This poll allows only one choice."));
-        return;
-    }
-    const bool wasJoined = detail.value("joined").toBool();
-    if (ids.isEmpty() && added.isEmpty() && !wasJoined) {
-        emit notice(selectedIds.isEmpty()
-                        ? L("Hãy chọn một phương án trước khi bình chọn", "Choose an option before voting")
-                        : L("Không xác định được phương án đã chọn, vui lòng thử lại", "Couldn't identify the selected option, please try again"));
-        return;
-    }
-    auto done = [this, pollId, ids](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!ok) {
-            emit notice(pollErrorText(L("Bình chọn thất bại: ", "Vote failed: "), err, code));
-            refreshPoll(pollId, true);
-            return;
-        }
-        const QJsonArray options = data.toObject().value("options").toArray();
-        if (m_pollDetails.contains(pollId)) {
-            QJsonObject merged = m_pollDetails.value(pollId);
-            if (!options.isEmpty()) {
-                merged["options"] = options;
-            } else {
-                QJsonArray marked;
-                for (const QJsonValue& v : merged.value("options").toArray()) {
-                    QJsonObject o = v.toObject();
-                    o["voted"] = ids.contains(o.value("option_id").toInt());
-                    marked.append(o);
-                }
-                merged["options"] = marked;
-            }
-            bool joined = false;
-            for (const QJsonValue& v : merged.value("options").toArray()) joined = joined || v.toObject().value("voted").toBool();
-            merged["joined"] = joined;
-            storePollDetail(pollId, merged);
-        }
-        refreshPoll(pollId, true);
-        QTimer::singleShot(2000, this, [this, pollId]() { refreshPoll(pollId, true); });
-    };
-    if (!added.isEmpty()) m_apiClient->session()->addPollOptions(pollId, added, ids, done);
-    else m_apiClient->session()->votePoll(pollId, ids, done);
-}
-
-void ZaloClient::sharePoll(qint64 pollId) {
-    if (pollId <= 0 || !m_isLoggedIn) return;
-    m_apiClient->session()->sharePoll(pollId, [this](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!ok) {
-            emit notice(L("Không chia sẻ được bình chọn: ", "Failed to share poll: ") + friendlyError(err, code));
-            return;
-        }
-        emit notice(L("Đã chia sẻ bình chọn vào nhóm", "Poll shared to the group"));
-    });
-}
-
-void ZaloClient::lockPoll(qint64 pollId) {
-    if (pollId <= 0 || !m_isLoggedIn) return;
-    if (m_pollDetails.contains(pollId) && !canManagePoll(pollId, m_pollDetails.value(pollId))) {
-        emit notice(L("Bạn không có quyền khóa bình chọn này", "You can't close this poll"));
-        return;
-    }
-    m_apiClient->session()->lockPoll(pollId, [this, pollId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!ok) {
-            emit notice(pollErrorText(L("Không khóa được bình chọn: ", "Couldn't close the poll: "), err, code));
-            return;
-        }
-        refreshPoll(pollId, true);
-        emit notice(L("Đã khóa bình chọn", "Poll closed"));
-    });
+    m_ui->openForward({QStringLiteral("message"), msgId, {}, previewText, {}});
 }
 
 void ZaloClient::changeGroupName(const QString& groupId, const QString& newName) {
@@ -1139,7 +856,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     m_messageModel->mergeMessages(targetThreadId, {local});
     m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), now, false);
 
-    closeForwardModal();
+    m_ui->closeForwardModal();
 
     if (!m_isLoggedIn || !m_apiClient->session()) {
         m_messageModel->setStatus(targetThreadId, local.id, QStringLiteral("failed"));
@@ -1239,7 +956,7 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
 
 bool ZaloClient::shouldOfferMobileSync() const {
     if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt) return false;
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     if (m_syncPromptDismissedThisSession) return false;
     if (settings.value(QStringLiteral("mobileSync/neverAsk/") + m_myUid).toBool()) return false;
     if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return false;
@@ -1270,7 +987,7 @@ void ZaloClient::acceptSyncPrompt() {
 
 void ZaloClient::dismissSyncPrompt(bool permanently) {
     m_syncPromptDismissedThisSession = true;
-    if (permanently && !m_myUid.isEmpty()) QSettings().setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
+    if (permanently && !m_myUid.isEmpty()) Platform::AppSettings::setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
     m_showSyncPrompt = false;
     emit syncPromptChanged();
 }
@@ -1280,7 +997,7 @@ void ZaloClient::requestMobileSync() {
         setMobileSyncState(5, L("Bạn cần đăng nhập trước khi đồng bộ.", "Sign in before syncing."), 0);
         return;
     }
-    if (!m_myUid.isEmpty()) QSettings().remove(QStringLiteral("mobileSync/neverAsk/") + m_myUid);
+    if (!m_myUid.isEmpty()) Platform::AppSettings::removeKey(QStringLiteral("mobileSync/neverAsk/") + m_myUid);
     const QString host = QHostInfo::localHostName();
     m_historySync->setLanguage(m_appLanguage);
     m_historySync->start(m_myUid, host.isEmpty() ? QStringLiteral("zalos") : host);
@@ -1405,9 +1122,7 @@ void ZaloClient::setShowLabelFolders(bool val) {
 void ZaloClient::setShowBusinessButton(bool val) {
     if (m_showBusinessButton != val) {
         m_showBusinessButton = val;
-        if (!val && m_showBusinessToolsModal) {
-            setShowBusinessToolsModal(false);
-        }
+        if (!val) m_ui->closeBusinessTools();
         saveSession();
         emit settingsChanged();
     }
@@ -1441,6 +1156,12 @@ void ZaloClient::setRenderBackendChoice(const QString& choice) {
     emit settingsChanged();
 }
 
+bool ZaloClient::s_vulkanProbeDisabled = false;
+
+void ZaloClient::disableVulkanProbeForTesting() {
+    s_vulkanProbeDisabled = true;
+}
+
 void ZaloClient::probeVulkanSupport() {
     if (m_vulkanProbeStarted) return;
     m_vulkanProbeStarted = true;
@@ -1449,9 +1170,13 @@ void ZaloClient::probeVulkanSupport() {
         m_vulkanSupport = state;
         emit vulkanSupportChanged();
     };
-#if !QT_CONFIG(vulkan) || defined(ZALOS_TESTING)
+#if !QT_CONFIG(vulkan)
     finish(-1);
 #else
+    if (s_vulkanProbeDisabled) {
+        finish(-1);
+        return;
+    }
     const QString platform = QGuiApplication::platformName();
     if (const int cached = Platform::VulkanProbe::cachedVerdict(platform)) {
         finish(cached);
@@ -1545,7 +1270,7 @@ void ZaloClient::setInterfaceScale(int pct) {
     const int normalized = normalizeInterfaceScale(pct);
     if (m_interfaceScale == normalized) return;
     m_interfaceScale = normalized;
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     settings.setValue("appearance/interfaceScale", m_interfaceScale);
     if (Platform::ThemeManager::s_instance) {
         Platform::ThemeManager::s_instance->setInterfaceScalePercent(m_interfaceScale);
@@ -1760,7 +1485,7 @@ void ZaloClient::checkForUpdates() {
             emit guard->updateCheckChanged();
             return;
         }
-        QSettings().setValue(QStringLiteral("settings/updateLastCheck"), QDateTime::currentSecsSinceEpoch());
+        Platform::AppSettings::setValue(QStringLiteral("settings/updateLastCheck"), QDateTime::currentSecsSinceEpoch());
 
         const QJsonObject obj = QJsonDocument::fromJson(body).object();
         const QString tag = obj.value(QStringLiteral("tag_name")).toString().trimmed();
@@ -1802,30 +1527,30 @@ bool ZaloClient::updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, bool a
 }
 
 int ZaloClient::updateCheckHours() const {
-    return QSettings().value(QStringLiteral("settings/updateCheckHours"), 24).toInt();
+    return Platform::AppSettings::value(QStringLiteral("settings/updateCheckHours"), 24).toInt();
 }
 
 void ZaloClient::setUpdateCheckHours(int hours) {
     if (hours != 0 && hours != 1 && hours != 24 && hours != 168) return;
     if (hours == updateCheckHours()) return;
-    QSettings().setValue(QStringLiteral("settings/updateCheckHours"), hours);
+    Platform::AppSettings::setValue(QStringLiteral("settings/updateCheckHours"), hours);
     emit settingsChanged();
     maybeAutoCheckUpdates(false);
 }
 
 bool ZaloClient::autoInstallUpdates() const {
-    return QSettings().value(QStringLiteral("settings/autoInstallUpdates"), false).toBool();
+    return Platform::AppSettings::value(QStringLiteral("settings/autoInstallUpdates"), false).toBool();
 }
 
 void ZaloClient::setAutoInstallUpdates(bool on) {
     if (on == autoInstallUpdates()) return;
-    QSettings().setValue(QStringLiteral("settings/autoInstallUpdates"), on);
+    Platform::AppSettings::setValue(QStringLiteral("settings/autoInstallUpdates"), on);
     emit settingsChanged();
     if (on) handleUpdateFound();
 }
 
 QString ZaloClient::lastUpdateCheckText() const {
-    const qint64 last = QSettings().value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
+    const qint64 last = Platform::AppSettings::value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
     if (last <= 0) return QString();
     return L("Lần kiểm tra gần nhất: ", "Last checked: ")
            + QDateTime::fromSecsSinceEpoch(last).toString(QStringLiteral("HH:mm dd/MM/yyyy"));
@@ -1839,7 +1564,7 @@ void ZaloClient::startUpdateSchedule() {
 
 void ZaloClient::maybeAutoCheckUpdates(bool atStartup) {
     if (!m_updateTimer || !m_updateTimer->isActive()) return;
-    const qint64 last = QSettings().value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
+    const qint64 last = Platform::AppSettings::value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong();
     if (updateCheckDue(QDateTime::currentSecsSinceEpoch(), last, updateCheckHours(), atStartup)) checkForUpdates();
 }
 
@@ -1869,7 +1594,7 @@ bool ZaloClient::updateBannerDue(bool available, bool busy, bool storeManaged, c
 }
 
 bool ZaloClient::updateBannerVisible() const {
-    const QSettings settings;
+    const Platform::AppSettings::Scope settings;
     return updateBannerDue(m_updateAvailable, m_updatingApp || m_updateInstalledRestartRequired, updateManagedByStore(),
                            m_latestVersion, settings.value(QStringLiteral("settings/updateDismissedVersion")).toString(),
                            settings.value(QStringLiteral("settings/updateDismissedAt"), 0).toLongLong(),
@@ -1878,7 +1603,7 @@ bool ZaloClient::updateBannerVisible() const {
 
 void ZaloClient::dismissUpdateBanner() {
     if (m_latestVersion.isEmpty()) return;
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     settings.setValue(QStringLiteral("settings/updateDismissedVersion"), m_latestVersion);
     settings.setValue(QStringLiteral("settings/updateDismissedAt"), QDateTime::currentSecsSinceEpoch());
     emit updateCheckChanged();
@@ -2216,7 +1941,7 @@ QString ZaloClient::autostartFilePath() {
 }
 
 bool ZaloClient::startWithSystem() const {
-    if (Platform::BackgroundPortal::inFlatpak()) return QSettings().value("settings/flatpakAutostart", false).toBool();
+    if (Platform::BackgroundPortal::inFlatpak()) return Platform::AppSettings::value("settings/flatpakAutostart", false).toBool();
     return QFile::exists(autostartFilePath());
 }
 
@@ -2225,8 +1950,8 @@ void ZaloClient::setStartWithSystem(bool val) {
         if (!m_backgroundPortal) {
             m_backgroundPortal = new Platform::BackgroundPortal(this);
             connect(m_backgroundPortal, &Platform::BackgroundPortal::finished, this, [this](bool ok, bool autostart) {
-                const bool wanted = QSettings().value("settings/flatpakAutostartWanted", false).toBool();
-                QSettings().setValue("settings/flatpakAutostart", ok && autostart);
+                const bool wanted = Platform::AppSettings::value("settings/flatpakAutostartWanted", false).toBool();
+                Platform::AppSettings::setValue("settings/flatpakAutostart", ok && autostart);
                 if (wanted && !(ok && autostart)) {
                     emit notice(ok ? L("Hệ thống chưa cho phép Zalos khởi động cùng máy.", "The system didn't allow Zalos to start at login.")
                                    : L("Máy này chưa hỗ trợ cho Zalos khởi động cùng hệ thống.", "Starting Zalos at login isn't available on this computer."));
@@ -2234,7 +1959,7 @@ void ZaloClient::setStartWithSystem(bool val) {
                 emit settingsChanged();
             });
         }
-        QSettings().setValue("settings/flatpakAutostartWanted", val);
+        Platform::AppSettings::setValue("settings/flatpakAutostartWanted", val);
         m_backgroundPortal->requestAutostart(val, L("Mở Zalos khi đăng nhập để nhận tin nhắn", "Open Zalos at login to receive messages"));
         return;
     }
@@ -2304,7 +2029,6 @@ void ZaloClient::stopSoundPreview() {
     emit previewPlayingChanged();
 }
 
-#ifdef ZALOS_TESTING
 void ZaloClient::triggerSimulatedIncomingCall(const QString& callerName) {
     m_incomingCallerName = callerName.isEmpty() ? L("Người gọi Zalo", "Zalo caller") : callerName;
     m_incomingCallActive = true;
@@ -2312,7 +2036,6 @@ void ZaloClient::triggerSimulatedIncomingCall(const QString& callerName) {
 
     notifyIncomingCallDbus(m_incomingCallerName);
 }
-#endif
 
 void ZaloClient::answerCall(bool withCamera) {
     m_incomingCallActive = false;
@@ -2605,421 +2328,6 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
     sendFile(uri);
 }
 
-namespace {
-
-void loadBusinessForTab(ZaloClient* self, const QString& tab) {
-    if (tab == QLatin1String("catalog")) self->loadBusinessCatalogs();
-    else if (tab == QLatin1String("autoreply")) self->loadBusinessAutoReplies();
-    else self->loadBusinessProfile();
-}
-
-}
-
-void ZaloClient::openBusinessTools() {
-    m_businessTab = QStringLiteral("profile");
-    m_showBusinessToolsModal = true;
-    emit businessTabChanged();
-    emit businessToolsModalChanged();
-    loadBusinessProfile();
-}
-
-void ZaloClient::closeBusinessTools() {
-    m_showBusinessToolsModal = false;
-    emit businessToolsModalChanged();
-}
-
-void ZaloClient::openBusinessCatalog() {
-    m_businessTab = QStringLiteral("catalog");
-    m_showBusinessToolsModal = true;
-    emit businessTabChanged();
-    emit businessToolsModalChanged();
-    loadBusinessCatalogs();
-}
-
-void ZaloClient::openBusinessAutoReply() {
-    m_businessTab = QStringLiteral("autoreply");
-    m_showBusinessToolsModal = true;
-    emit businessTabChanged();
-    emit businessToolsModalChanged();
-    loadBusinessAutoReplies();
-}
-
-void ZaloClient::openBusinessPackage() {
-    m_businessTab = QStringLiteral("package");
-    m_showBusinessToolsModal = true;
-    emit businessTabChanged();
-    emit businessToolsModalChanged();
-    loadBusinessProfile();
-}
-
-void ZaloClient::setBusinessTab(const QString& tab) {
-    if (tab == m_businessTab) return;
-    m_businessTab = tab;
-    emit businessTabChanged();
-    if (m_showBusinessToolsModal) loadBusinessForTab(this, m_businessTab);
-}
-
-void ZaloClient::setShowBusinessToolsModal(bool show) {
-    if (show == m_showBusinessToolsModal) return;
-    m_showBusinessToolsModal = show;
-    emit businessToolsModalChanged();
-    if (show) loadBusinessForTab(this, m_businessTab);
-}
-
-void ZaloClient::loadBusinessProfile() {
-    if (!m_isLoggedIn || m_myUid.isEmpty() || !m_apiClient || !m_apiClient->session()) return;
-    m_businessLoading = true;
-    emit businessDataChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchBizAccount(m_myUid, [self](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self) return;
-        self->m_businessLoading = false;
-        if (!ok) {
-            if (code != 0) emit self->notice(self->friendlyError(err, code));
-            emit self->businessDataChanged();
-            return;
-        }
-        const QJsonObject obj = data.toObject();
-        const QJsonObject biz = obj.value(QLatin1String("biz")).toObject();
-        const QJsonObject startPage = obj.value(QLatin1String("setting_start_page")).toObject();
-        const int pkgId = obj.value(QLatin1String("pkgId")).toVariant().toInt();
-        self->m_businessProfile = QVariantMap{
-            {"pkgId", pkgId},
-            {"cate", biz.value(QLatin1String("cate")).toVariant().toInt()},
-            {"addr", biz.value(QLatin1String("addr")).toString()},
-            {"website", biz.value(QLatin1String("website")).toString()},
-            {"email", biz.value(QLatin1String("email")).toString()},
-            {"desc", biz.value(QLatin1String("desc")).toString()},
-            {"ctaCatalog", startPage.value(QLatin1String("cta_catalog")).toString()}
-        };
-        if (pkgId > 0 && !self->m_hasBusinessPackage) {
-            self->m_hasBusinessPackage = true;
-            emit self->userProfileChanged();
-        }
-        emit self->businessDataChanged();
-    });
-}
-
-void ZaloClient::loadBusinessCatalogs() {
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    m_businessLoading = true;
-    emit businessDataChanged();
-    fetchBusinessCatalogPage(0, {}, ++m_catalogLoadGen);
-}
-
-void ZaloClient::fetchBusinessCatalogPage(int page, QVariantList collected, quint64 gen) {
-    if (!m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchCatalogList(page, kCatalogPageLimit,
-        [self, page, collected, gen](bool ok, const QJsonValue& data, const QString& err, int code) mutable {
-        if (!self || gen != self->m_catalogLoadGen) return;
-        if (!ok) {
-            if (page > 0 && !collected.isEmpty()) {
-                self->applyBusinessCatalogs(collected);
-                return;
-            }
-            self->m_businessLoading = false;
-            emit self->notice(self->friendlyError(err, code));
-            emit self->businessDataChanged();
-            return;
-        }
-        const QJsonObject obj = data.toObject();
-        QSet<QString> seen;
-        for (const QVariant& c : std::as_const(collected)) seen.insert(c.toMap().value(QStringLiteral("id")).toString());
-        const QJsonArray items = obj.value(QLatin1String("items")).toArray();
-        for (const QJsonValue& v : items) {
-            const QJsonObject c = v.toObject();
-            const QString id = idOf(c.value(QLatin1String("id")));
-            if (id.isEmpty() || seen.contains(id)) continue;
-            seen.insert(id);
-            collected.append(QVariantMap{
-                {"id", id},
-                {"name", c.value(QLatin1String("name")).toString()},
-                {"isDefault", c.value(QLatin1String("isDefault")).toBool()},
-                {"totalProduct", c.value(QLatin1String("totalProduct")).toVariant().toInt()},
-                {"path", c.value(QLatin1String("path")).toString()}
-            });
-        }
-        const bool hasMore = obj.value(QLatin1String("has_more")).toVariant().toInt() != 0;
-        if (hasMore && !items.isEmpty() && page + 1 < kMaxCatalogPages) {
-            self->fetchBusinessCatalogPage(page + 1, std::move(collected), gen);
-            return;
-        }
-        self->applyBusinessCatalogs(collected);
-    });
-}
-
-void ZaloClient::applyBusinessCatalogs(const QVariantList& cats) {
-    m_businessCatalogs = cats;
-    QString nextSelected = m_selectedCatalogId;
-    bool selectedFound = false;
-    for (const QVariant& c : cats) {
-        if (c.toMap().value(QStringLiteral("id")).toString() == nextSelected) {
-            selectedFound = true;
-            break;
-        }
-    }
-    if (!selectedFound) nextSelected = cats.isEmpty() ? QString() : cats.first().toMap().value(QStringLiteral("id")).toString();
-    m_selectedCatalogId = nextSelected;
-    if (nextSelected.isEmpty()) {
-        m_businessProducts.clear();
-        m_businessLoading = false;
-        emit businessDataChanged();
-        return;
-    }
-    selectBusinessCatalog(nextSelected);
-}
-
-void ZaloClient::selectBusinessCatalog(const QString& catalogId) {
-    m_selectedCatalogId = catalogId;
-    if (catalogId.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) {
-        m_businessProducts.clear();
-        m_businessLoading = false;
-        emit businessDataChanged();
-        return;
-    }
-    m_businessLoading = true;
-    emit businessDataChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchProductCatalogList(catalogId, 0, 100, [self, catalogId](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self || self->m_selectedCatalogId != catalogId) return;
-        self->m_businessLoading = false;
-        if (!ok) {
-            emit self->notice(self->friendlyError(err, code));
-            emit self->businessDataChanged();
-            return;
-        }
-        QVariantList prods;
-        const QJsonArray items = data.toObject().value(QLatin1String("items")).toArray();
-        for (const QJsonValue& v : items) {
-            const QJsonObject p = v.toObject();
-            const QString pid = idOf(p.value(QLatin1String("product_id")));
-            if (pid.isEmpty()) continue;
-            QStringList photos;
-            for (const QJsonValue& ph : p.value(QLatin1String("product_photos")).toArray()) {
-                const QString u = ph.toString();
-                if (!u.isEmpty()) photos.append(u);
-            }
-            const QString currency = p.value(QLatin1String("currency_unit")).toString(QStringLiteral("₫"));
-            const QString price = p.value(QLatin1String("price")).toVariant().toString();
-            prods.append(QVariantMap{
-                {"productId", pid},
-                {"catalogId", idOf(p.value(QLatin1String("catalog_id")))},
-                {"name", p.value(QLatin1String("product_name")).toString()},
-                {"price", price},
-                {"currency", currency},
-                {"description", p.value(QLatin1String("description")).toString()},
-                {"path", p.value(QLatin1String("path")).toString()},
-                {"photos", photos},
-                {"image", photos.isEmpty() ? QString() : photos.first()},
-                {"createTime", p.value(QLatin1String("create_time")).toVariant().toLongLong()}
-            });
-        }
-        self->m_businessProducts = prods;
-        emit self->businessDataChanged();
-    });
-}
-
-void ZaloClient::createBusinessCatalog(const QString& name) {
-    const QString trimmed = name.trimmed();
-    if (trimmed.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->createCatalog(trimmed, [self](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self) return;
-        if (!ok) {
-            emit self->notice(self->friendlyError(err, code));
-            return;
-        }
-        const QString createdId = idOf(data.toObject().value(QLatin1String("item")).toObject().value(QLatin1String("id")));
-        if (!createdId.isEmpty()) self->m_selectedCatalogId = createdId;
-        emit self->notice(self->L("Đã tạo danh mục sản phẩm", "Catalog created"));
-        self->loadBusinessCatalogs();
-    });
-}
-
-void ZaloClient::updateBusinessCatalog(const QString& catalogId, const QString& name) {
-    const QString trimmed = name.trimmed();
-    if (catalogId.isEmpty() || trimmed.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->updateCatalog(catalogId, trimmed, [self](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self) return;
-        if (!ok) {
-            emit self->notice(self->friendlyError(err, code));
-            return;
-        }
-        emit self->notice(self->L("Đã cập nhật danh mục", "Catalog updated"));
-        self->loadBusinessCatalogs();
-    });
-}
-
-void ZaloClient::deleteBusinessCatalog(const QString& catalogId) {
-    if (catalogId.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->deleteCatalog(catalogId, [self, catalogId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self) return;
-        if (!ok) {
-            emit self->notice(self->friendlyError(err, code));
-            return;
-        }
-        if (self->m_selectedCatalogId == catalogId) self->m_selectedCatalogId.clear();
-        emit self->notice(self->L("Đã xóa danh mục", "Catalog deleted"));
-        self->loadBusinessCatalogs();
-    });
-}
-
-void ZaloClient::createBusinessProduct(const QString& catalogId, const QString& name,
-                                         const QString& price, const QString& description) {
-    const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
-    if (cid.isEmpty() || name.trimmed().isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->createProductCatalog(
-        cid, name.trimmed(), price.trimmed(), description.trimmed(), {},
-        [self, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                emit self->notice(self->friendlyError(err, code));
-                return;
-            }
-            emit self->notice(self->L("Đã thêm sản phẩm vào danh mục", "Product added to catalog"));
-            self->selectBusinessCatalog(cid);
-        });
-}
-
-void ZaloClient::updateBusinessProduct(const QString& catalogId, const QString& productId,
-                                         const QString& name, const QString& price,
-                                         const QString& description, qint64 createTime) {
-    const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
-    if (cid.isEmpty() || productId.isEmpty() || name.trimmed().isEmpty()
-        || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QStringList photos;
-    for (const QVariant& item : std::as_const(m_businessProducts)) {
-        const QVariantMap m = item.toMap();
-        if (m.value(QLatin1String("productId")).toString() == productId) {
-            photos = m.value(QLatin1String("photos")).toStringList();
-            break;
-        }
-    }
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->updateProductCatalog(
-        cid, productId, name.trimmed(), price.trimmed(), description.trimmed(), photos, createTime,
-        [self, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                emit self->notice(self->friendlyError(err, code));
-                return;
-            }
-            emit self->notice(self->L("Đã cập nhật sản phẩm", "Product updated"));
-            self->selectBusinessCatalog(cid);
-        });
-}
-
-void ZaloClient::deleteBusinessProduct(const QString& catalogId, const QString& productId) {
-    const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
-    if (cid.isEmpty() || productId.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->deleteProductCatalog(
-        cid, {productId},
-        [self, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                emit self->notice(self->friendlyError(err, code));
-                return;
-            }
-            emit self->notice(self->L("Đã xóa sản phẩm", "Product deleted"));
-            self->selectBusinessCatalog(cid);
-        });
-}
-
-void ZaloClient::loadBusinessAutoReplies() {
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    m_businessLoading = true;
-    emit businessDataChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->fetchAutoReplyList(m_appLanguage, [self](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self) return;
-        self->m_businessLoading = false;
-        if (!ok) {
-            emit self->notice(self->friendlyError(err, code));
-            emit self->businessDataChanged();
-            return;
-        }
-        QVariantList rules;
-        const QJsonArray items = data.toObject().value(QLatin1String("item")).toArray();
-        for (const QJsonValue& v : items) {
-            const QJsonObject r = v.toObject();
-            rules.append(QVariantMap{
-                {"id", r.value(QLatin1String("id")).toVariant().toLongLong()},
-                {"content", r.value(QLatin1String("content")).toString()},
-                {"enable", r.value(QLatin1String("enable")).toBool()},
-                {"scope", r.value(QLatin1String("scope")).toInt()},
-                {"startTime", r.value(QLatin1String("startTime")).toVariant().toLongLong()},
-                {"endTime", r.value(QLatin1String("endTime")).toVariant().toLongLong()},
-                {"uids", r.value(QLatin1String("uids")).toVariant().toStringList()}
-            });
-        }
-        self->m_businessAutoReplies = rules;
-        emit self->businessDataChanged();
-    });
-}
-
-void ZaloClient::createBusinessAutoReply(const QString& content, bool enable, int scope,
-                                           qint64 startTime, qint64 endTime) {
-    const QString trimmed = content.trimmed();
-    if (trimmed.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->createAutoReply(
-        m_appLanguage, trimmed, enable, startTime, endTime, scope, {},
-        [self](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                emit self->notice(self->friendlyError(err, code));
-                return;
-            }
-            emit self->notice(self->L("Đã tạo cấu hình trả lời tự động", "Auto reply created"));
-            self->loadBusinessAutoReplies();
-        });
-}
-
-void ZaloClient::updateBusinessAutoReply(qint64 id, const QString& content, bool enable, int scope,
-                                           qint64 startTime, qint64 endTime) {
-    const QString trimmed = content.trimmed();
-    if (id <= 0 || trimmed.isEmpty() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QStringList uids;
-    for (const QVariant& v : std::as_const(m_businessAutoReplies)) {
-        const QVariantMap m = v.toMap();
-        if (m.value(QLatin1String("id")).toLongLong() == id) {
-            uids = m.value(QLatin1String("uids")).toStringList();
-            break;
-        }
-    }
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->updateAutoReply(
-        m_appLanguage, id, trimmed, enable, startTime, endTime, scope, uids,
-        [self](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                emit self->notice(self->friendlyError(err, code));
-                return;
-            }
-            emit self->notice(self->L("Đã cập nhật cấu hình trả lời tự động", "Auto reply updated"));
-            self->loadBusinessAutoReplies();
-        });
-}
-
-void ZaloClient::deleteBusinessAutoReply(qint64 id) {
-    if (id <= 0 || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->deleteAutoReply(m_appLanguage, id, [self](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self) return;
-        if (!ok) {
-            emit self->notice(self->friendlyError(err, code));
-            return;
-        }
-        emit self->notice(self->L("Đã xóa cấu hình trả lời tự động", "Auto reply deleted"));
-        self->loadBusinessAutoReplies();
-    });
-}
-
 void ZaloClient::sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl) {
     if (m_currentConvId.isEmpty()) {
         emit notice(L("Vui lòng mở một cuộc trò chuyện để gửi sản phẩm", "Please open a conversation to send product"));
@@ -3031,7 +2339,7 @@ void ZaloClient::sendProductToCurrentChat(const QString& name, const QString& pr
     if (!imageUrl.trimmed().isEmpty()) {
         sendFile(imageUrl);
     }
-    closeBusinessTools();
+    m_ui->closeBusinessTools();
     emit notice(L("Đã gửi thông tin sản phẩm vào hội thoại", "Product sent to conversation"));
 }
 
@@ -3060,7 +2368,7 @@ void ZaloClient::printMedia(const QString& url) {
 }
 
 QVariantMap ZaloClient::windowGeometry() const {
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     const bool hasPos = settings.contains(QStringLiteral("window/x"))
                         && settings.contains(QStringLiteral("window/y"));
     int x = settings.value(QStringLiteral("window/x"), -1).toInt();
@@ -3107,7 +2415,7 @@ QVariantMap ZaloClient::windowGeometry() const {
 }
 
 void ZaloClient::saveWindowGeometry(int x, int y, int width, int height, bool maximized) {
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     if (!maximized && width > 0 && height > 0) {
         settings.setValue(QStringLiteral("window/x"), x);
         settings.setValue(QStringLiteral("window/y"), y);

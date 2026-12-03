@@ -194,8 +194,7 @@ target_link_libraries(zalos_core_common PRIVATE
     ${CMAKE_DL_LIBS}
 )
 
-set(ZALOS_SOURCES
-    src/main.cpp
+set(ZALOS_APP_SOURCES
     src/core/call/call_bridge.h
     src/core/call/call_bridge.cpp
     src/core/platform/desktop_notifications.h
@@ -206,6 +205,10 @@ set(ZALOS_SOURCES
     src/core/network/group_admin.cpp
     src/core/network/label_manager.h
     src/core/network/label_manager.cpp
+    src/core/network/business_tools.h
+    src/core/network/business_tools.cpp
+    src/core/platform/ui_state.h
+    src/core/platform/ui_state.cpp
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
     src/core/network/pin_board.h
@@ -229,6 +232,7 @@ set(ZALOS_SOURCES
     src/core/network/zalo_client_messages.cpp
     src/core/network/zalo_client_profile.cpp
     src/core/network/zalo_client_social.cpp
+    src/core/network/zalo_client_polls.cpp
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
     src/core/platform/icon_image_provider.h
@@ -239,10 +243,10 @@ set(ZALOS_SOURCES
     src/core/platform/qml_singletons.h
 )
 
-qt_add_executable(zalos ${ZALOS_SOURCES})
-set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+qt_add_library(zalos_app STATIC ${ZALOS_APP_SOURCES})
+set_target_properties(zalos_app PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
+    target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
 set_source_files_properties(src/qml/Theme.qml src/qml/I18n.qml src/qml/ImageViewerState.qml src/qml/UiWindow.qml
@@ -255,9 +259,10 @@ if(NOT BUILD_TESTING AND Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
     list(APPEND ZALOS_QML_MODULE_OPTIONS DISCARD_QML_CONTENTS)
 endif()
 
-qt_add_qml_module(zalos
+qt_add_qml_module(zalos_app
     URI Zalos
     VERSION 1.0
+    CLASS_NAME ZalosPlugin
     DEPENDENCIES QtQuick
     ${ZALOS_QML_MODULE_OPTIONS}
     QML_FILES
@@ -271,6 +276,15 @@ qt_add_qml_module(zalos
         src/qml/ChatPinOverlay.qml
         src/qml/ChatSearchBar.qml
         src/qml/ChatMessageRow.qml
+        src/qml/ChatQuickMessagePopup.qml
+        src/qml/ChatReminderPopup.qml
+        src/qml/ChatMessageMenu.qml
+        src/qml/ChatContactCard.qml
+        src/qml/ChatLinkCard.qml
+        src/qml/ChatBankCard.qml
+        src/qml/ChatLocationCard.qml
+        src/qml/ChatVoiceCard.qml
+        src/qml/ChatCallCard.qml
         src/qml/Theme.qml
         src/qml/UiWindow.qml
         src/qml/LoginView.qml
@@ -278,6 +292,21 @@ qt_add_qml_module(zalos
         src/qml/SettingsStorageTab.qml
         src/qml/SettingsSyncTab.qml
         src/qml/SettingsAboutTab.qml
+        src/qml/SettingsGeneralTab.qml
+        src/qml/SettingsLanguageTab.qml
+        src/qml/SettingsAppearanceTab.qml
+        src/qml/SettingsChatTab.qml
+        src/qml/SettingsNotificationsTab.qml
+        src/qml/SettingsPrivacyTab.qml
+        src/qml/SettingsSecurityTab.qml
+        src/qml/SettingsSectionTitle.qml
+        src/qml/SettingsSectionHint.qml
+        src/qml/SettingsRow.qml
+        src/qml/SettingsToggleRow.qml
+        src/qml/SettingsSegmentedOption.qml
+        src/qml/SettingsPreviewOption.qml
+        src/qml/SettingsLanguageOption.qml
+        src/qml/SettingsSoundPicker.qml
         src/qml/UserProfileModal.qml
         src/qml/ZConfirmDialog.qml
         src/qml/AddFriendModal.qml
@@ -341,27 +370,27 @@ qt_add_qml_module(zalos
         assets/icons/pacman.svg
 )
 
-target_include_directories(zalos PRIVATE
+target_include_directories(zalos_app PUBLIC
     src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
     src
     src/core
     ${LZMA_INCLUDE_DIRS}
 )
-target_compile_definitions(zalos PRIVATE ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+target_compile_definitions(zalos_app PUBLIC ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     ZALOS_APP_VERSION="${PROJECT_VERSION}")
 if(BUILD_TESTING)
-    target_compile_definitions(zalos PRIVATE ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
+    target_compile_definitions(zalos_app PUBLIC ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
 endif()
-target_precompile_headers(zalos PRIVATE src/core/pch.h)
+target_precompile_headers(zalos_app PRIVATE src/core/pch.h)
 
 option(ZALOS_QML_AOT "Compile QML bindings to C++ (ties the binary to the build's Qt minor version)" ON)
 if(ZALOS_QML_AOT)
-    set_property(TARGET zalos PROPERTY QT_QMLCACHEGEN_ARGUMENTS)
+    set_property(TARGET zalos_app PROPERTY QT_QMLCACHEGEN_ARGUMENTS)
 else()
-    set_target_properties(zalos PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
+    set_target_properties(zalos_app PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
 endif()
 
-target_link_libraries(zalos PRIVATE
+target_link_libraries(zalos_app PUBLIC
     zalos_core_common
     Qt6::Core
     Qt6::Gui
@@ -380,6 +409,13 @@ target_link_libraries(zalos PRIVATE
     PkgConfig::ZSTD
     ${CMAKE_DL_LIBS}
 )
+
+qt_add_executable(zalos src/main.cpp)
+set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
+endif()
+target_link_libraries(zalos PRIVATE zalos_app zalos_appplugin)
 
 if(UNIX AND NOT APPLE)
     target_link_options(zalos PRIVATE -Wl,--as-needed -Wl,-z,relro,-z,now)
@@ -487,122 +523,38 @@ if(BUILD_TESTING)
     )
     add_test(NAME test_sync_v2 COMMAND test_sync_v2)
 
-    add_library(zalos_test_core OBJECT
-        src/core/call/call_bridge.cpp
-        src/core/platform/desktop_notifications.cpp
-        src/core/media/software_video_item.cpp
-        src/core/network/error_catalog.h
-        src/core/network/url_policy.h
-        src/core/network/group_admin.cpp
-        src/core/network/label_manager.cpp
-        src/core/network/sticker_store.cpp
-        src/core/network/pin_board.cpp
-        src/core/sync/mobile_history_sync.cpp
-        src/core/offline/offline_store.cpp
-        src/core/offline/media_archive.cpp
-        src/core/offline/data_transfer.cpp
-        src/core/offline/pc_backup_store.cpp
-        src/core/network/zalo_session.cpp
-        src/core/network/zalo_session_api.cpp
-        src/core/network/zalo_session_realtime.cpp
-        src/core/network/zalo_api_client.cpp
-        src/core/network/zalo_client.cpp
-        src/core/network/zalo_client_messages.cpp
-        src/core/network/zalo_client_profile.cpp
-        src/core/network/zalo_client_social.cpp
-        src/core/platform/theme_manager.cpp
-        src/core/platform/dependency_report.cpp
-        src/core/platform/file_picker.cpp
-    )
-    target_compile_definitions(zalos_test_core PUBLIC ZALOS_TESTING ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
-        ZALOS_APP_VERSION="${PROJECT_VERSION}"
-        ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
-    target_precompile_headers(zalos_test_core PRIVATE src/core/pch.h)
-    target_include_directories(zalos_test_core PUBLIC . src src/core src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media ${LZMA_INCLUDE_DIRS})
-    target_link_libraries(zalos_test_core PUBLIC
-        zalos_core_common
-        Qt6::Core
-        Qt6::Gui
-        Qt6::Qml
-        Qt6::Quick
-        Qt6::QuickControls2
-        Qt6::Network
-        Qt6::DBus
-        Qt6::Sql
-        Qt6::Test
-        Qt6::WebSockets
-        Qt6::Multimedia
-        Qt6::Svg
-        OpenSSL::Crypto
-        ZLIB::ZLIB
-        ${LZMA_LIBRARIES}
-        PkgConfig::ZSTD
-        ${CMAKE_DL_LIBS}
-    )
+    add_library(zalos_test_pch OBJECT tests/test_pch.cpp)
+    target_compile_definitions(zalos_test_pch PUBLIC ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+    target_include_directories(zalos_test_pch PUBLIC .)
+    target_link_libraries(zalos_test_pch PUBLIC zalos_app Qt6::Test)
+    target_precompile_headers(zalos_test_pch PRIVATE src/core/pch.h)
 
-    add_executable(test_pc_transfer
-        tests/test_pc_transfer.cpp
-        $<TARGET_OBJECTS:zalos_test_core>
-    )
-    target_precompile_headers(test_pc_transfer REUSE_FROM zalos_test_core)
-    target_link_libraries(test_pc_transfer PRIVATE zalos_test_core)
+    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz)
+        add_executable(${zalos_test} tests/${zalos_test}.cpp)
+        target_link_libraries(${zalos_test} PRIVATE zalos_test_pch)
+        target_precompile_headers(${zalos_test} REUSE_FROM zalos_test_pch)
+    endforeach()
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
-
-    add_executable(test_e2e
-        tests/test_e2e.cpp
-        $<TARGET_OBJECTS:zalos_test_core>
-    )
-    target_precompile_headers(test_e2e REUSE_FROM zalos_test_core)
-    target_link_libraries(test_e2e PRIVATE zalos_test_core)
     add_test(NAME test_e2e COMMAND test_e2e)
-
-    set(ZALOS_QT_RCC_DIR ${CMAKE_CURRENT_BINARY_DIR}/.qt/rcc)
-    add_executable(test_qr_login
-        tests/test_qr_login.cpp
-        $<TARGET_OBJECTS:zalos_test_core>
-    )
-    target_precompile_headers(test_qr_login REUSE_FROM zalos_test_core)
-    target_link_libraries(test_qr_login PRIVATE zalos_test_core)
     add_test(NAME test_qr_login COMMAND test_qr_login)
-
-    add_executable(test_mpris_bus
-        tests/test_mpris_bus.cpp
-        $<TARGET_OBJECTS:zalos_test_core>
-    )
-    target_precompile_headers(test_mpris_bus REUSE_FROM zalos_test_core)
-    target_link_libraries(test_mpris_bus PRIVATE zalos_test_core)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
-
-    add_executable(test_fuzz
-        tests/test_fuzz.cpp
-        $<TARGET_OBJECTS:zalos_test_core>
-    )
-    target_precompile_headers(test_fuzz REUSE_FROM zalos_test_core)
-    target_link_libraries(test_fuzz PRIVATE zalos_test_core)
     add_test(NAME test_fuzz COMMAND test_fuzz)
 
     add_executable(test_system
         tests/test_system.cpp
         tests/test_system_ui.cpp
         tests/test_system_chat.cpp
+        tests/test_system_social.cpp
         tests/test_system_data.cpp
         tests/test_system_call.cpp
         tests/test_system_platform.cpp
-        $<TARGET_OBJECTS:zalos_test_core>
-        src/core/platform/icon_image_provider.cpp
-        src/core/platform/qml_singletons.h
-        ${ZALOS_QT_RCC_DIR}/qrc_zalos_raw_qml_0.cpp
-        ${ZALOS_QT_RCC_DIR}/qrc_qmake_Zalos.cpp
-        ${CMAKE_CURRENT_BINARY_DIR}/zalos_qmltyperegistrations.cpp
     )
-    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/zalos_qmltyperegistrations.cpp PROPERTIES GENERATED TRUE)
     add_dependencies(test_system zalos)
-    target_compile_definitions(test_system PRIVATE ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
-    target_precompile_headers(test_system PRIVATE src/core/pch.h)
-    target_link_libraries(test_system PRIVATE zalos_test_core)
-    qt_add_resources(test_system "zalos_test_assets" PREFIX "/Zalos" FILES assets/icons/zalos.svg assets/icons/pacman.svg)
+    target_precompile_headers(test_system REUSE_FROM zalos_test_pch)
+    target_link_libraries(test_system PRIVATE zalos_test_pch zalos_appplugin)
     add_test(NAME test_system_ui COMMAND test_system --suite=ui)
     add_test(NAME test_system_chat COMMAND test_system --suite=chat)
+    add_test(NAME test_system_social COMMAND test_system --suite=social)
     add_test(NAME test_system_data COMMAND test_system --suite=data)
     add_test(NAME test_system_call COMMAND test_system --suite=call)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)

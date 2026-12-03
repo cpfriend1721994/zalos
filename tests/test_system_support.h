@@ -120,6 +120,7 @@ void loadMainWindow(QQmlApplicationEngine& engine) {
 }
 
 inline void systemTestSetup() {
+    Zalos::Core::Network::ZaloClient::disableVulkanProbeForTesting();
     QCoreApplication::setOrganizationName("Zalos");
     QCoreApplication::setApplicationName("ZalosApp");
     QSettings settings;

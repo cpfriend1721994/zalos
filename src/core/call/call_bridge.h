@@ -160,13 +160,11 @@ public:
     Q_INVOKABLE void setMuted(bool muted);
     Q_INVOKABLE void setSpeakerOff(bool off);
 
-#ifdef ZALOS_TESTING
     void injectUiLineForTesting(const QByteArray& line) { onUiLine(line); }
     void injectUiBytesForTesting(const QByteArray& bytes) { m_uiBuffer += bytes; drainUiBuffer(); }
     void callSendSignalForTesting(int command, const QJsonObject& data) { onSendSignal(command, data); }
     int pendingEngineFrameCountForTesting() const { return m_pending.size(); }
     void openScreenPickerForTesting(const QVariantList& sources);
-#endif
 
     void handleVoipControl(const QJsonObject& content);
     void shutdown();

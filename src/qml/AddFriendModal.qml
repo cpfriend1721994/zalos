@@ -7,7 +7,7 @@ import Zalos
 Item {
     id: root
     readonly property bool windowShowing: UiWindow.showing
-    visible: ZaloClient.showAddFriendModal
+    visible: ZaloClient.ui.showAddFriendModal
     anchors.fill: parent
     z: 200
 
@@ -37,7 +37,7 @@ Item {
 
     function closeModal(): void {
         root.resetState();
-        ZaloClient.closeAddFriend();
+        ZaloClient.ui.closeAddFriend();
     }
 
     function defaultGreeting(): string {

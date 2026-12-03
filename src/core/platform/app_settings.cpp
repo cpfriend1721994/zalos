@@ -10,6 +10,44 @@ QString queueCursorsKey(const QString& uid) {
 }
 }
 
+Scope::Scope() : m_settings(std::make_unique<QSettings>()) {}
+
+Scope::Scope(const QString& group) : m_settings(std::make_unique<QSettings>()) {
+    m_settings->beginGroup(group);
+}
+
+Scope::~Scope() = default;
+
+QVariant Scope::value(const QString& key, const QVariant& fallback) const {
+    return m_settings->value(key, fallback);
+}
+
+void Scope::setValue(const QString& key, const QVariant& value) {
+    m_settings->setValue(key, value);
+}
+
+bool Scope::contains(const QString& key) const {
+    return m_settings->contains(key);
+}
+
+void Scope::remove(const QString& key) {
+    m_settings->remove(key);
+}
+
+QStringList Scope::childKeys() const {
+    return m_settings->childKeys();
+}
+
+QVariant value(const QString& key, const QVariant& fallback) {
+    QSettings settings;
+    return settings.value(key, fallback);
+}
+
+void setValue(const QString& key, const QVariant& value) {
+    QSettings settings;
+    settings.setValue(key, value);
+}
+
 QString readString(const QString& key, const QString& fallback) {
     QSettings settings;
     return settings.value(key, fallback).toString();

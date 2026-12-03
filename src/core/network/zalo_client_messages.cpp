@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "platform/app_settings.h"
 #include "json_view.h"
 
 namespace Zalos::Core::Network {
@@ -2445,8 +2446,7 @@ QVariantMap ZaloClient::fileState(const QString& url) const {
 void ZaloClient::ensureDownloadIndex() const {
     if (m_downloadIndexLoaded) return;
     m_downloadIndexLoaded = true;
-    QSettings settings;
-    settings.beginGroup(QStringLiteral("downloadIndex"));
+    Platform::AppSettings::Scope settings(QStringLiteral("downloadIndex"));
     for (const QString& name : settings.childKeys()) {
         const QString path = settings.value(name).toString();
         if (!path.isEmpty() && QFileInfo::exists(path)) m_downloadIndex.insert(QStringLiteral("downloadIndex/") + name, path);
@@ -2462,11 +2462,11 @@ QString ZaloClient::knownDownloadPath(const QString& key) const {
 void ZaloClient::rememberDownload(const QString& key, const QString& path) {
     ensureDownloadIndex();
     m_downloadIndex.insert(key, path);
-    QSettings().setValue(key, path);
+    Platform::AppSettings::setValue(key, path);
 }
 
 QString ZaloClient::downloadDirectory() const {
-    const QString chosen = QSettings().value(QStringLiteral("settings/downloadDir")).toString();
+    const QString chosen = Platform::AppSettings::value(QStringLiteral("settings/downloadDir")).toString();
     if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
     return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
 }
@@ -2474,7 +2474,7 @@ QString ZaloClient::downloadDirectory() const {
 void ZaloClient::setDownloadDirectory(const QString& urlOrPath) {
     const QUrl u(urlOrPath);
     const QString path = u.isLocalFile() ? u.toLocalFile() : urlOrPath;
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     if (path.isEmpty()) settings.remove(QStringLiteral("settings/downloadDir"));
     else if (QFileInfo(path).isDir()) settings.setValue(QStringLiteral("settings/downloadDir"), path);
     else return;
@@ -2909,7 +2909,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
 void ZaloClient::loadReadOnlyThreads() {
     m_readOnlyThreads.clear();
     if (m_myUid.isEmpty()) return;
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     const QVariantMap map = settings.value(QStringLiteral("readonlyThreads/") + m_myUid).toMap();
     for (auto it = map.cbegin(); it != map.cend(); ++it) m_readOnlyThreads.insert(it.key(), it.value().toString());
     m_strangerLocks.clear();
@@ -2923,7 +2923,7 @@ void ZaloClient::saveReadOnlyThreads() const {
     if (m_myUid.isEmpty()) return;
     QVariantMap map;
     for (auto it = m_readOnlyThreads.cbegin(); it != m_readOnlyThreads.cend(); ++it) map.insert(it.key(), it.value());
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     settings.setValue(QStringLiteral("readonlyThreads/") + m_myUid, map);
 }
 
@@ -2948,7 +2948,7 @@ void ZaloClient::saveStrangerLocks() const {
     if (m_myUid.isEmpty()) return;
     QVariantMap map;
     for (auto it = m_strangerLocks.cbegin(); it != m_strangerLocks.cend(); ++it) map.insert(it.key(), it.value());
-    QSettings settings;
+    Platform::AppSettings::Scope settings;
     settings.setValue(QStringLiteral("strangerLocks/") + m_myUid, map);
 }
 
@@ -3012,11 +3012,9 @@ void ZaloClient::applyStrangerRank(const QString& id, const QJsonObject& data) {
     if (id == m_currentConvId) emit composerStateChanged();
 }
 
-#ifdef ZALOS_TESTING
 void ZaloClient::setStrangerRankForTesting(const QString& id, const QJsonObject& data) {
     applyStrangerRank(id, data);
 }
-#endif
 
 void ZaloClient::refreshStrangerRank(const QString& convId) {
     if (!m_isLoggedIn || m_strangerRanks.contains(convId) || !m_conversationModel->isStranger(convId)) return;
@@ -3382,8 +3380,7 @@ void ZaloClient::setDraft(const QString& convId, const QString& text) {
     if (m_conversationModel->draft(convId) == clean) return;
     m_conversationModel->setDraft(convId, clean);
     if (m_myUid.isEmpty()) return;
-    QSettings settings;
-    settings.beginGroup(QStringLiteral("drafts/") + m_myUid);
+    Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     if (clean.isEmpty()) settings.remove(convId);
     else settings.setValue(convId, clean);
 }
@@ -3395,8 +3392,7 @@ QString ZaloClient::draftFor(const QString& convId) const {
 void ZaloClient::loadDrafts() {
     m_conversationModel->clearDrafts();
     if (m_myUid.isEmpty()) return;
-    QSettings settings;
-    settings.beginGroup(QStringLiteral("drafts/") + m_myUid);
+    Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     for (const QString& convId : settings.childKeys()) {
         m_conversationModel->setDraft(convId, settings.value(convId).toString());
     }

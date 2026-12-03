@@ -1,0 +1,177 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import Zalos
+
+ColumnLayout {
+    id: notificationsTab
+    property var systemSounds: []
+    spacing: 18
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 4
+        SettingsSectionTitle { text: I18n.t("Thông báo", "Notifications") }
+        SettingsSectionHint {
+            text: I18n.t("Nhận thông báo mỗi khi có tin nhắn mới",
+                         "Get notified whenever a new message arrives")
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 12
+
+        SettingsPreviewOption {
+            label: I18n.t("Bật", "On")
+            selected: ZaloClient.notifyNewMessage
+            previewColor: ThemeManager.cardBackgroundColor
+            onChosen: ZaloClient.notifyNewMessage = true
+
+            Item {
+                anchors.centerIn: parent
+                width: Math.min(96, parent.width - 8)
+                height: 60
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width * 0.84
+                    height: 50
+                    radius: 4
+                    color: (ThemeManager.cardBackgroundColor)
+                    border.color: ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
+                    border.width: 1.5
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.topMargin: 4
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        width: Math.min(38, parent.width - 8)
+                        height: 16
+                        radius: 3
+                        color: "#FFFFFF"
+                        border.color: Theme.zaloBlue
+                        border.width: 1
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 2
+                            spacing: 2
+                            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 4; radius: 2; color: Theme.zaloBlue }
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: "#94A3B8" }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width
+                    height: 6
+                    radius: 3
+                    color: ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
+                }
+            }
+        }
+
+        SettingsPreviewOption {
+            label: I18n.t("Tắt", "Off")
+            selected: !ZaloClient.notifyNewMessage
+            previewColor: ThemeManager.cardBackgroundColor
+            onChosen: ZaloClient.notifyNewMessage = false
+
+            Item {
+                anchors.centerIn: parent
+                width: Math.min(96, parent.width - 8)
+                height: 60
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width * 0.84
+                    height: 50
+                    radius: 4
+                    color: (ThemeManager.cardBackgroundColor)
+                    border.color: !ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
+                    border.width: 1.5
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width
+                    height: 6
+                    radius: 3
+                    color: !ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
+                }
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+    }
+
+    SettingsToggleRow {
+        title: I18n.t("Thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn",
+                      "Notify me when someone reacts to my messages")
+        checked: ZaloClient.notifyReactions
+        onToggled: function(value) { ZaloClient.setNotifyReactions(value); }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    Text {
+        Layout.fillWidth: true
+        text: I18n.t("Âm thanh", "Sounds")
+        font.family: Theme.fontFamily
+        font.weight: Font.DemiBold
+        font.pixelSize: Theme.fontBodyLarge
+        color: ThemeManager.textColor
+    }
+
+    SettingsToggleRow {
+        title: I18n.t("Phát âm thanh khi có tin nhắn và thông báo mới",
+                      "Play a sound for new messages and notifications")
+        checked: ZaloClient.notifySound
+        onToggled: (value) => ZaloClient.notifySound = value
+    }
+
+    SettingsSoundPicker {
+        title: I18n.t("Âm báo tin nhắn", "Message sound")
+        subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
+                         "Sound played when a new message arrives")
+        soundType: "noti"
+        selectedKey: ZaloClient.selectedNotiSound
+        onPicked: (key) => ZaloClient.selectedNotiSound = key
+        options: [
+            { key: "pop", label: I18n.t("Bong bóng pop", "Pop") },
+            { key: "bubble", label: I18n.t("Bọt nước", "Bubble") },
+            { key: "chime", label: I18n.t("Chuông thanh", "Chime") },
+            { key: "bell", label: I18n.t("Chuông ngân", "Bell") },
+            { key: "digital", label: I18n.t("Kỹ thuật số", "Digital") },
+            { key: "positive", label: I18n.t("Tích cực", "Positive") },
+            { key: "confirm", label: I18n.t("Xác nhận", "Confirm") },
+            { key: "magic", label: I18n.t("Phép thuật", "Magic") }
+        ].concat(notificationsTab.systemSounds)
+    }
+
+    SettingsSoundPicker {
+        title: I18n.t("Nhạc chuông cuộc gọi đến", "Incoming call ringtone")
+        subtitle: I18n.t("Giai điệu phát khi có người gọi tới",
+                         "Tune played when someone calls you")
+        soundType: "ringtone"
+        selectedKey: ZaloClient.selectedRingtone
+        onPicked: (key) => ZaloClient.selectedRingtone = key
+        options: [
+            { key: "classic", label: I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)") },
+            { key: "marimba", label: I18n.t("Marimba du dương", "Marimba") },
+            { key: "digital_ring", label: I18n.t("Chuông kỹ thuật số", "Digital Ring") },
+            { key: "soft", label: I18n.t("Giai điệu nhẹ nhàng", "Soft") }
+        ].concat(notificationsTab.systemSounds)
+    }
+}

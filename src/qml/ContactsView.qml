@@ -161,7 +161,7 @@ Rectangle {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.openAddFriend()
+                            onClicked: ZaloClient.ui.openAddFriend()
                         }
                         ToolTip.visible: addMouse.containsMouse
                         ToolTip.delay: 400

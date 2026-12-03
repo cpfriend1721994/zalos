@@ -554,7 +554,7 @@ Rectangle {
                     label: I18n.t("Hồ sơ & Công cụ kinh doanh", "Business Profile & Tools")
                     onTriggered: {
                         bizMenu.close();
-                        ZaloClient.openBusinessTools();
+                        ZaloClient.business.open();
                     }
                 }
 
@@ -563,7 +563,7 @@ Rectangle {
                     label: I18n.t("Danh mục sản phẩm", "Product Catalog")
                     onTriggered: {
                         bizMenu.close();
-                        ZaloClient.openBusinessCatalog();
+                        ZaloClient.business.openCatalog();
                     }
                 }
 
@@ -572,7 +572,7 @@ Rectangle {
                     label: I18n.t("Trả lời tự động", "Auto reply")
                     onTriggered: {
                         bizMenu.close();
-                        ZaloClient.openBusinessAutoReply();
+                        ZaloClient.business.openAutoReply();
                     }
                 }
 
@@ -581,7 +581,7 @@ Rectangle {
                     label: I18n.t("Quản lý gói zBusiness", "Manage zBusiness Package")
                     onTriggered: {
                         bizMenu.close();
-                        ZaloClient.openBusinessPackage();
+                        ZaloClient.business.openPackage();
                     }
                 }
         }

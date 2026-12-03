@@ -7,7 +7,7 @@ import Zalos
 Item {
     id: root
     anchors.fill: parent
-    visible: ZaloClient.showUserProfileModal
+    visible: ZaloClient.ui.showUserProfileModal
     z: 999
 
     property bool isEditing: false

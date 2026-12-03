@@ -1,9 +1,13 @@
 #include "test_system_support.h"
 #include <cstring>
 #include <vector>
+#include <QtQml/QQmlExtensionPlugin>
+
+Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
 int runUiTests(int argc, char** argv);
 int runChatTests(int argc, char** argv);
+int runSocialTests(int argc, char** argv);
 int runDataTests(int argc, char** argv);
 int runCallTests(int argc, char** argv);
 int runPlatformTests(int argc, char** argv);
@@ -48,6 +52,7 @@ int main(int argc, char** argv) {
     int rc = 0;
     if (suite.isEmpty() || suite == QLatin1String("ui")) rc |= runUiTests(filteredArgc, filteredArgv.data());
     if (suite.isEmpty() || suite == QLatin1String("chat")) rc |= runChatTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("social")) rc |= runSocialTests(filteredArgc, filteredArgv.data());
     if (suite.isEmpty() || suite == QLatin1String("data")) rc |= runDataTests(filteredArgc, filteredArgv.data());
     if (suite.isEmpty() || suite == QLatin1String("call")) rc |= runCallTests(filteredArgc, filteredArgv.data());
     if (suite.isEmpty() || suite == QLatin1String("platform")) rc |= runPlatformTests(filteredArgc, filteredArgv.data());

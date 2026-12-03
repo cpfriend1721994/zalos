@@ -604,7 +604,7 @@ private slots:
         const QString localId = client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString();
         QVERIFY(localId.startsWith("local-"));
         client.openForwardModal(localId, "Tin nhắn gốc");
-        QCOMPARE(client.showForwardModal(), false);
+        QCOMPARE(client.ui()->showForwardModal(), false);
         MessageItem source;
         source.id = "fwd-src-1";
         source.messageType = "text";
@@ -614,11 +614,11 @@ private slots:
         const QString msgId = source.id;
 
         client.openForwardModal(msgId, "Tin nhắn gốc");
-        QCOMPARE(client.showForwardModal(), true);
-        QCOMPARE(client.forwardSourceMsgId(), msgId);
+        QCOMPARE(client.ui()->showForwardModal(), true);
+        QCOMPARE(client.ui()->forwardSourceMsgId(), msgId);
 
         client.forwardMessage("conv-2", msgId);
-        QCOMPARE(client.showForwardModal(), false);
+        QCOMPARE(client.ui()->showForwardModal(), false);
         QCOMPARE(client.messageModel()->threadSize("conv-2"), 1);
 
         auto* session = client.apiClient()->session();

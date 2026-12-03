@@ -326,7 +326,7 @@ Rectangle {
                     iconName: "arrow_left"
                     iconSize: 16
                     tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
-                    onClicked: ZaloClient.toggleConversationInfo()
+                    onClicked: ZaloClient.ui.toggleConversationInfo()
                 }
 
                 Text {
@@ -348,7 +348,7 @@ Rectangle {
                     iconSize: 16
                     iconColor: ThemeManager.secondaryTextColor
                     tooltip: I18n.t("Đóng", "Close")
-                    onClicked: ZaloClient.toggleConversationInfo()
+                    onClicked: ZaloClient.ui.toggleConversationInfo()
                 }
             }
 
@@ -586,7 +586,7 @@ Rectangle {
                         actionEnabled: root.hasConversation
                         iconName: "poll"
                         caption: I18n.t("Bình chọn", "Poll")
-                        onTriggered: ZaloClient.openCreatePollModal()
+                        onTriggered: ZaloClient.ui.openCreatePollModal()
                     }
 
                     QuickAction {
@@ -604,7 +604,7 @@ Rectangle {
                         actionEnabled: root.hasConversation
                         iconName: "group_add"
                         caption: ZaloClient.currentConversationIsGroup ? I18n.t("Thêm thành viên", "Add member") : I18n.t("Tạo nhóm", "Create group")
-                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.openCreateGroup()
+                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.ui.openCreateGroup()
                     }
                 }
 

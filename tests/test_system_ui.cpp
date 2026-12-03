@@ -232,23 +232,23 @@ private slots:
         client.setCurrentNavigationTab("messages");
         QCOMPARE(client.currentNavigationTab(), QString("messages"));
 
-        QCOMPARE(client.hasBusinessPackage(), false);
-        QCOMPARE(client.businessPackageName(), QString());
+        QCOMPARE(client.business()->hasPackage(), false);
+        QCOMPARE(client.business()->packageName(), QString());
         QCOMPARE(client.cloudSharedItems().isEmpty(), true);
 
-        QCOMPARE(client.showAddFriendModal(), false);
-        client.openAddFriend();
-        QCOMPARE(client.showAddFriendModal(), true);
+        QCOMPARE(client.ui()->showAddFriendModal(), false);
+        client.ui()->openAddFriend();
+        QCOMPARE(client.ui()->showAddFriendModal(), true);
         QSignalSpy searchSpy(&client, &ZaloClient::userSearchFinished);
         client.findUserByPhone("0900000012");
         QCOMPARE(searchSpy.count(), 1);
         QCOMPARE(searchSpy.first().at(0).toBool(), false);
-        client.closeAddFriend();
-        QCOMPARE(client.showAddFriendModal(), false);
+        client.ui()->closeAddFriend();
+        QCOMPARE(client.ui()->showAddFriendModal(), false);
 
-        QCOMPARE(client.showCreateGroupModal(), false);
-        client.openCreateGroup();
-        QCOMPARE(client.showCreateGroupModal(), true);
+        QCOMPARE(client.ui()->showCreateGroupModal(), false);
+        client.ui()->openCreateGroup();
+        QCOMPARE(client.ui()->showCreateGroupModal(), true);
         QSignalSpy groupSpy(&client, &ZaloClient::groupCreateFinished);
         client.createGroup("Nhom Test", QStringList{"111"});
         QCOMPARE(groupSpy.count(), 1);
@@ -256,14 +256,14 @@ private slots:
         client.createGroup("Nhom Test", QStringList{"111", "222"});
         QCOMPARE(groupSpy.count(), 2);
         QCOMPARE(groupSpy.last().at(0).toBool(), false);
-        client.closeCreateGroup();
-        QCOMPARE(client.showCreateGroupModal(), false);
+        client.ui()->closeCreateGroup();
+        QCOMPARE(client.ui()->showCreateGroupModal(), false);
 
-        QCOMPARE(client.showConversationInfo(), false);
-        client.toggleConversationInfo();
-        QCOMPARE(client.showConversationInfo(), true);
-        client.toggleConversationInfo();
-        QCOMPARE(client.showConversationInfo(), false);
+        QCOMPARE(client.ui()->showConversationInfo(), false);
+        client.ui()->toggleConversationInfo();
+        QCOMPARE(client.ui()->showConversationInfo(), true);
+        client.ui()->toggleConversationInfo();
+        QCOMPARE(client.ui()->showConversationInfo(), false);
     }
 
     void testSoundEngineIsLazy() {
@@ -416,7 +416,7 @@ private slots:
             QTRY_COMPARE(uiFamily(), expected);
             QTRY_VERIFY(!popup->property("visible").toBool());
         }
-        client.setShowSettingsModal(false);
+        client.ui()->setShowSettingsModal(false);
     }
 
     void testUiGalleryScreenshots() {
@@ -588,11 +588,11 @@ private slots:
             for (const char* tab : {"general", "language", "appearance", "notifications", "privacy", "security", "storage", "sync"}) {
                 client.openSettings(tab);
                 shot(QString("settings_%1_%2").arg(tab, suffix));
-                client.setShowSettingsModal(false);
+                client.ui()->setShowSettingsModal(false);
             }
-            client.openCreateGroup();
+            client.ui()->openCreateGroup();
             shot("create_group_" + suffix);
-            client.closeCreateGroup();
+            client.ui()->closeCreateGroup();
             client.setCurrentNavigationTab("contacts");
             shot("contacts_" + suffix);
             client.setCurrentNavigationTab("messages");
@@ -600,9 +600,9 @@ private slots:
             shot("profile_" + suffix);
             client.closeUserProfile();
             client.selectConversation("g-gallery", "Fixture Team", "");
-            client.setShowConversationInfo(true);
+            client.ui()->setShowConversationInfo(true);
             shot("group_composite_" + suffix);
-            client.setShowConversationInfo(false);
+            client.ui()->setShowConversationInfo(false);
             client.selectConversation("u-gallery", "Fixture Gallery", "");
             client.groupAdmin()->openManage("g-gallery");
             QTest::qWait(100);
@@ -644,7 +644,7 @@ private slots:
             client.selectConversation("u-gallery", "Fixture Gallery", "");
             client.openShareCard("u-gallery", "Fixture Gallery");
             shot("share_card_" + suffix);
-            client.closeForwardModal();
+            client.ui()->closeForwardModal();
             client.appLock()->setPasscode("", "9753");
             client.appLock()->lock();
             shot("lock_" + suffix);
@@ -664,18 +664,18 @@ private slots:
         themeMgr.setThemeMode(1);
         client.setCurrentNavigationTab("messages");
         client.selectConversation("u-gallery", "Fixture Gallery", "");
-        client.setShowConversationInfo(false);
+        client.ui()->setShowConversationInfo(false);
         for (const QSize& s : {QSize(1920, 1080), QSize(1280, 800), QSize(960, 1080), QSize(683, 768),
                                QSize(520, 480), QSize(380, 420)}) {
             window->resize(s);
             shot(QString("responsive_%1x%2").arg(s.width()).arg(s.height()));
         }
-        client.setShowConversationInfo(true);
+        client.ui()->setShowConversationInfo(true);
         for (const QSize& s : {QSize(1280, 800), QSize(760, 700), QSize(560, 600)}) {
             window->resize(s);
             shot(QString("responsive_info_%1x%2").arg(s.width()).arg(s.height()));
         }
-        client.setShowConversationInfo(false);
+        client.ui()->setShowConversationInfo(false);
         window->resize(1280, 800);
 
         if (window->findChild<QObject*>("sidebar")) {
@@ -1101,26 +1101,26 @@ private slots:
 
     void testBusinessToolsNavigation() {
         ZaloClient client;
-        QCOMPARE(client.showBusinessToolsModal(), false);
+        QCOMPARE(client.ui()->showBusinessToolsModal(), false);
 
-        client.openBusinessTools();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("profile"));
+        client.business()->open();
+        QCOMPARE(client.ui()->showBusinessToolsModal(), true);
+        QCOMPARE(client.business()->tab(), QStringLiteral("profile"));
 
-        client.openBusinessCatalog();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("catalog"));
+        client.business()->openCatalog();
+        QCOMPARE(client.ui()->showBusinessToolsModal(), true);
+        QCOMPARE(client.business()->tab(), QStringLiteral("catalog"));
 
-        client.openBusinessAutoReply();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("autoreply"));
+        client.business()->openAutoReply();
+        QCOMPARE(client.ui()->showBusinessToolsModal(), true);
+        QCOMPARE(client.business()->tab(), QStringLiteral("autoreply"));
 
-        client.openBusinessPackage();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("package"));
+        client.business()->openPackage();
+        QCOMPARE(client.ui()->showBusinessToolsModal(), true);
+        QCOMPARE(client.business()->tab(), QStringLiteral("package"));
 
-        client.closeBusinessTools();
-        QCOMPARE(client.showBusinessToolsModal(), false);
+        client.ui()->closeBusinessTools();
+        QCOMPARE(client.ui()->showBusinessToolsModal(), false);
     }
 
     void testUiFeatureSettingsAndKikiFallback() {
@@ -1140,11 +1140,11 @@ private slots:
         QCOMPARE(client.showKikiButton(), false);
         QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
 
-        client.setShowBusinessToolsModal(true);
-        QVERIFY(client.showBusinessToolsModal());
+        client.ui()->setShowBusinessToolsModal(true);
+        QVERIFY(client.ui()->showBusinessToolsModal());
         client.setShowBusinessButton(false);
         QCOMPARE(client.showBusinessButton(), false);
-        QCOMPARE(client.showBusinessToolsModal(), false);
+        QCOMPARE(client.ui()->showBusinessToolsModal(), false);
 
         client.setHardwareAcceleration(true);
         QCOMPARE(client.hardwareAcceleration(), true);
@@ -1965,9 +1965,9 @@ private slots:
         QTest::qWait(150);
 
         client.setLoggedInForTesting(true);
-        client.setProperty("showSettingsModal", true);
+        client.ui()->setProperty("showSettingsModal", true);
         QTest::qWait(250);
-        client.setProperty("showSettingsModal", false);
+        client.ui()->setProperty("showSettingsModal", false);
         QTest::qWait(50);
     }
 
@@ -2889,8 +2889,8 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(window->height(), size.height(), 1000);
             for (const int pct : {100, 125, 150}) {
                 themeMgr.setInterfaceScalePercent(pct);
-                client.setShowSettingsModal(false);
-                client.setShowConversationInfo(false);
+                client.ui()->setShowSettingsModal(false);
+                client.ui()->setShowConversationInfo(false);
                 client.openWelcomeScreen();
                 audit(QStringLiteral("welcome"), pct, size);
                 if (QQuickItem* welcome = window->findChild<QQuickItem*>(QStringLiteral("welcomeArea"))) {
@@ -2932,22 +2932,22 @@ private slots:
                 }
                 client.selectConversation("g-fit", QString::fromUtf8("Nhóm thử nghiệm có tên rất dài để kiểm tra cách hiển thị trên mọi cỡ màn hình"), "");
                 audit(QStringLiteral("group-chat"), pct, size);
-                client.setShowConversationInfo(true);
+                client.ui()->setShowConversationInfo(true);
                 audit(QStringLiteral("group-info"), pct, size);
-                client.setShowConversationInfo(false);
+                client.ui()->setShowConversationInfo(false);
                 client.setCurrentNavigationTab(QStringLiteral("kiki"));
                 audit(QStringLiteral("kiki"), pct, size);
                 client.setCurrentNavigationTab(QStringLiteral("messages"));
                 client.selectConversation("u-fit", "Fixture Fit", "");
-                client.setShowConversationInfo(true);
+                client.ui()->setShowConversationInfo(true);
                 audit(QStringLiteral("chat-info"), pct, size);
-                client.setShowConversationInfo(false);
+                client.ui()->setShowConversationInfo(false);
                 for (const char* tab : {"general", "language", "appearance", "chat", "notifications", "privacy",
                                         "security", "storage", "sync", "about"}) {
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);
                 }
-                client.setShowSettingsModal(false);
+                client.ui()->setShowSettingsModal(false);
             }
         }
         client.setLoggedInForTesting(false);

@@ -6,12 +6,12 @@ import Zalos
 
 Item {
     id: root
-    visible: ZaloClient.showForwardModal
+    visible: ZaloClient.ui.showForwardModal
     anchors.fill: parent
     z: 220
 
     property string filterText: ""
-    readonly property string mode: ZaloClient.forwardMode
+    readonly property string mode: ZaloClient.ui.forwardMode
     property var sentIds: ({})
 
     Timer {
@@ -21,17 +21,17 @@ Item {
     }
 
     function closeModal(): void {
-        ZaloClient.closeForwardModal()
+        ZaloClient.ui.closeForwardModal()
         filterInput.text = ""
     }
 
 
     function sendTo(id: string, name: string): void {
         if (id.length === 0 || root.sentIds[id]) return;
-        if (root.mode === "card") ZaloClient.sendContactCard(id, ZaloClient.forwardCardUid, "");
+        if (root.mode === "card") ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
         else if (root.mode === "pickContact") ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
         else if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
-        else ZaloClient.forwardMessage(id, ZaloClient.forwardSourceMsgId);
+        else ZaloClient.forwardMessage(id, ZaloClient.ui.forwardSourceMsgId);
         const next = Object.assign({}, root.sentIds);
         next[id] = true;
         root.sentIds = next;
@@ -143,8 +143,8 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: ZaloClient.forwardSourcePreview.length > 0
-                              ? ZaloClient.forwardSourcePreview
+                        text: ZaloClient.ui.forwardSourcePreview.length > 0
+                              ? ZaloClient.ui.forwardSourcePreview
                               : I18n.t("[Tin nhắn / Tệp đính kèm]", "[Message / Attachment]")
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
