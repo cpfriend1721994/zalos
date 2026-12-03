@@ -925,6 +925,15 @@ void ZaloClient::watchConnectivity() {
             });
         }
     }
+    if (qGuiApp) {
+        connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+            if (state != Qt::ApplicationActive || !m_isLoggedIn || !m_apiClient) return;
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - m_lastPreconnectMs < 90000) return;
+            m_lastPreconnectMs = now;
+            m_apiClient->session()->preconnect();
+        });
+    }
     QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
                                          QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("PrepareForSleep"),
                                          this, SLOT(onPrepareForSleep(bool)));
@@ -2175,6 +2184,12 @@ void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     if (!m_voicePlayer) {
         m_voicePlayer = new QMediaPlayer(this);
         m_voicePlayer->setAudioOutput(new QAudioOutput(m_voicePlayer));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        QPlaybackOptions options;
+        options.setProbeSize(64 * 1024);
+        options.setNetworkTimeout(std::chrono::seconds(20));
+        m_voicePlayer->setPlaybackOptions(options);
+#endif
         connect(m_voicePlayer, &QMediaPlayer::positionChanged, this, [this](qint64) {
             emit voicePlaybackChanged();
         });

@@ -37,6 +37,9 @@
 #include <QProcess>
 #include <QAudioOutput>
 #include <QMediaPlayer>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QPlaybackOptions>
+#endif
 #include <QPointer>
 #include <QDir>
 #include <QNetworkAccessManager>

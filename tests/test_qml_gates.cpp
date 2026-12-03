@@ -80,6 +80,9 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression hoverEnd(QStringLiteral(R"re(hoverColor|containsMouse|hovered)re"));
     const QRegularExpression colorBinding(QStringLiteral(R"re((?<![\w.])color:)re"));
     const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
+    const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(Text|TextEdit)\s*\{\s*$)re"));
+    const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
+    const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
 
     QStringList errors;
     for (const QString& name : qmlFiles(qmlDir)) {
@@ -149,6 +152,19 @@ void TestQmlGates::qmlStyle() {
 
             if (QRegularExpression(QStringLiteral(R"re(\.atYEnd\b)re")).match(line).hasMatch())
                 errors << QStringLiteral("%1: R7 ListView.atYEnd (use distanceToEnd)").arg(where);
+
+            if (textOpen.match(line).hasMatch()) {
+                const QStringList blk = blockFrom(lines, i);
+                const QString body = blk.mid(1).join(QLatin1Char('\n'));
+                QString binding;
+                for (int k = 1; k < blk.size() && binding.isEmpty(); ++k) {
+                    const QRegularExpressionMatch m = textBinding.match(blk[k]);
+                    if (m.hasMatch()) binding = m.captured(1).trimmed();
+                }
+                if (!binding.isEmpty() && !body.contains(QStringLiteral("textFormat"))
+                    && !staticText.match(binding).hasMatch())
+                    errors << QStringLiteral("%1: R12 dynamic text without textFormat (use Text.PlainText)").arg(where);
+            }
 
             if (name != QLatin1String("Theme.qml") && fontLiteral.match(line).hasMatch())
                 errors << QStringLiteral("%1: R11 literal font.pixelSize (use a Theme.font* token)").arg(where);

@@ -60,6 +60,7 @@ Rectangle {
         radius: Theme.dp(9)
         color: Theme.badgeRed
         Text {
+            textFormat: Text.PlainText
             id: countText
             anchors.centerIn: parent
             text: root.count > 99 ? "99+" : String(root.count)

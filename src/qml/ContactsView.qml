@@ -47,6 +47,7 @@ Rectangle {
                 color: cat.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: cat.label
                 wrapMode: Text.WordWrap
@@ -56,6 +57,7 @@ Rectangle {
                 color: cat.selected ? Theme.zaloBlue : ThemeManager.textColor
             }
             Text {
+                textFormat: Text.PlainText
                 text: cat.count
                 visible: cat.count > 0
                 font.family: Theme.fontFamily
@@ -233,6 +235,7 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
                                   : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
@@ -290,6 +293,7 @@ Rectangle {
                     spacing: Theme.dp(12)
 
                     Text {
+                        textFormat: Text.PlainText
                         text: (root.activeCategory === "groups" ? I18n.t("Nhóm", "Groups")
                                : root.activeCategory === "invites" ? (root.showingSentRequests ? I18n.t("Đã gửi", "Sent")
                                                                                                : I18n.t("Lời mời đã nhận", "Received"))
@@ -617,6 +621,7 @@ Rectangle {
                                         color: ThemeManager.secondaryTextColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         visible: contactRow.isGroup && contactRow.memberCount > 0
                                         text: contactRow.memberCount + I18n.t(" thành viên", " members")
@@ -641,6 +646,7 @@ Rectangle {
                                             color: inviteBtn.accept ? (inviteMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue)
                                                                               : (inviteMouse.containsMouse ? root.hoverColor() : (ThemeManager.hoverColor))
                                             Text {
+                                                textFormat: Text.PlainText
                                                 id: inviteLabel
                                                 anchors.centerIn: parent
                                                 text: inviteBtn.accept ? I18n.t("Đồng ý", "Accept") : I18n.t("Từ chối", "Decline")

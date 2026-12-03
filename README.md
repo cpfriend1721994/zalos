@@ -154,7 +154,7 @@ follow [Building from source](#️-building-from-source).
 * FFmpeg 7.1.6, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html))
 * zlib ([zlib License](https://zlib.net/zlib_license.html))
-* SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): local message database, built into Qt's `QSQLITE` driver with FTS5 search
+* SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): local message database, built into Qt's `QSQLITE` driver with FTS5 search (FTS3/FTS4, R*Tree and Geopoly left out)
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/))
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): decompresses phone history sync batches
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): call audio, bundled in `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)

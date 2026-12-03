@@ -1214,6 +1214,16 @@ private slots:
         QVERIFY(ZaloSession::sendsSessionCookies(QUrl("https://trans-bin.zaloapp.com/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("http://trans-bin.zaloapp.com/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://zalo.me.invalid/x")));
+        QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://evilzalo.me/x")));
+        QVERIFY(ZaloSession::sendsSessionCookies(QUrl("https://chat.zalo.me/x")));
+        QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://f21-zpc.zdn.vn/x")));
+        QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://s1.dlmd.me/x")));
+        QNetworkReply* replyCdn = session->getWithCookies(QUrl("http://f21-zpc.zdn.vn/fixture.jpg"));
+        QVERIFY(replyCdn != nullptr);
+        QCOMPARE(replyCdn->request().url().scheme(), QStringLiteral("https"));
+        QVERIFY(!replyCdn->request().hasRawHeader("Cookie"));
+        replyCdn->abort();
+        replyCdn->deleteLater();
         QNetworkReply* replyPlain = session->getWithCookies(QUrl("http://trans-bin.zaloapp.com/download/test_batch"));
         QVERIFY(replyPlain != nullptr);
         QCOMPARE(replyPlain->request().url().scheme(), QStringLiteral("https"));

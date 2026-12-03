@@ -172,6 +172,7 @@ public:
     void encryptToGlobalIds(const QStringList& ids, Callback cb);
     QNetworkReply* getWithCookies(const QUrl& url);
     static bool sendsSessionCookies(const QUrl& url);
+    void preconnect();
 
     void createPoll(const QString& groupId, const QString& question, const QStringList& options,
                     const QVariantMap& settings, Callback cb);

@@ -98,18 +98,23 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o /tmp/ffmpeg.ta
 RUN aqt install-src linux 6.11.3 --archives qtbase -O /tmp/qt-src \
     && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip -o /tmp/sqlite-amalgamation.zip \
     && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.11.3/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
-    && sed -i '/SQLITE_OMIT_COMPLETE/d' /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
+    && sed -i -e '/SQLITE_OMIT_COMPLETE/d' -e '/SQLITE_ENABLE_FTS3/d' -e '/SQLITE_ENABLE_FTS4/d' \
+        -e '/SQLITE_ENABLE_GEOPOLY/d' -e '/SQLITE_ENABLE_RTREE/d' \
+        /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
     && LD_LIBRARY_PATH=/opt/qt6/lib /opt/qt6/bin/qt-cmake -G Ninja \
         -S /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
         -DCMAKE_BUILD_TYPE=Release -DFEATURE_system_sqlite=OFF \
         -DFEATURE_sql_odbc=OFF -DFEATURE_sql_psql=OFF -DFEATURE_sql_mysql=OFF -DFEATURE_sql_ibase=OFF \
         -DFEATURE_sql_oci=OFF -DFEATURE_sql_db2=OFF -DFEATURE_sql_mimer=OFF \
+        "-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_MAX_EXPR_DEPTH=0 -DSQLITE_OMIT_DEPRECATED" \
+        "-DCMAKE_MODULE_LINKER_FLAGS=-Wl,--gc-sections -Wl,-z,defs" \
     && LD_LIBRARY_PATH=/opt/qt6/lib cmake --build /tmp/qsql-build --parallel "$(nproc)" \
     && SQLITE_PLUGIN="$(find /tmp/qsql-build -name libqsqlite.so -type f | head -n 1)" \
     && test -n "${SQLITE_PLUGIN}" \
     && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${SQLITE_PLUGIN}" | grep -q 'libsqlite3\.so' \
     && strings "${SQLITE_PLUGIN}" | grep -qx '3\.54\.1' \
     && strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_FTS5' \
+    && ! strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_RTREE' \
     && strip --strip-unneeded "${SQLITE_PLUGIN}" \
     && install -m 0755 "${SQLITE_PLUGIN}" /opt/qt6/plugins/sqldrivers/libqsqlite.so \
     && pip3 uninstall -y aqtinstall \

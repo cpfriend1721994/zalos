@@ -1,6 +1,7 @@
 #include "zalo_session.h"
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
+#include "json_view.h"
 #include "zalo_crypto.h"
 
 #include <QDateTime>
@@ -556,11 +557,11 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     if (cmd == 602) {
         for (const QJsonValue& v : data.value("actions").toArray()) {
             const QJsonObject action = v.toObject();
-            if (action.value("act_type").toString() != "typing") continue;
+            if (!jsonStringIs(action.value("act_type"), QLatin1StringView("typing"))) continue;
             QString rawData = action.value("data").toString().trimmed();
             if (!rawData.startsWith('{') && !rawData.isEmpty()) rawData = "{" + rawData + "}";
             const QJsonObject t = QJsonDocument::fromJson(rawData.toUtf8()).object();
-            const bool isGroup = action.value("act").toString() == "gtyping";
+            const bool isGroup = jsonStringIs(action.value("act"), QLatin1StringView("gtyping"));
             const QString uid = t.value("uid").toVariant().toString();
             emit typingReceived(isGroup ? t.value("gid").toVariant().toString() : uid, uid, isGroup);
         }
@@ -625,7 +626,7 @@ QJsonArray ZaloSession::splitReactionMessages(const QJsonArray& msgs, bool isGro
     QJsonArray kept, reactions;
     for (const QJsonValue& v : msgs) {
         const QJsonObject m = v.toObject();
-        if (m.value("msgType").toString() != QLatin1String("chat.reaction")) {
+        if (!jsonStringIs(m.value("msgType"), QLatin1StringView("chat.reaction"))) {
             kept.append(v);
             continue;
         }

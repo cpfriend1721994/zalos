@@ -250,10 +250,16 @@ set_source_files_properties(src/qml/Theme.qml src/qml/I18n.qml src/qml/ImageView
         QT_QML_SINGLETON_TYPE TRUE
 )
 
+set(ZALOS_QML_MODULE_OPTIONS)
+if(NOT BUILD_TESTING AND Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
+    list(APPEND ZALOS_QML_MODULE_OPTIONS DISCARD_QML_CONTENTS)
+endif()
+
 qt_add_qml_module(zalos
     URI Zalos
     VERSION 1.0
     DEPENDENCIES QtQuick
+    ${ZALOS_QML_MODULE_OPTIONS}
     QML_FILES
         src/qml/Main.qml
         src/qml/NavigationRail.qml

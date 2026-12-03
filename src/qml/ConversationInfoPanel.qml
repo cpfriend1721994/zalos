@@ -826,6 +826,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "eye_off"; size: 16; color: ThemeManager.secondaryTextColor }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: hideRow.hiddenNow ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
                                                     : I18n.t("Ẩn trò chuyện", "Hide conversation")
@@ -889,6 +890,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: ZaloClient.reminders.length === 0
                         Layout.fillWidth: true
                         text: ZaloClient.isLoadingReminders ? I18n.t("Đang tải…", "Loading…")
@@ -922,6 +924,7 @@ Rectangle {
                                 anchors.rightMargin: Theme.dp(4)
                                 spacing: Theme.dp(8)
                                 Text {
+                                    textFormat: Text.PlainText
                                     font.family: Theme.fontFamily
                                     text: remRow.remEmoji.length > 0 ? remRow.remEmoji : "⏰"
                                     font.pixelSize: Theme.fontTitle
@@ -943,6 +946,7 @@ Rectangle {
                                         color: ThemeManager.textColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         visible: text.length > 0
                                         text: root.dueLabel(remRow.remStartTime)
@@ -997,6 +1001,7 @@ Rectangle {
                             color: ThemeManager.textColor
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: root.members.length > root.memberLimit
                             text: root.showAllMembers ? I18n.t("Thu gọn", "Collapse") : I18n.t("Xem tất cả", "Show all")
                             font.family: Theme.fontFamily
@@ -1011,6 +1016,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.members.length === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -1076,6 +1082,7 @@ Rectangle {
                                         color: memberRow.memberName.length > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         visible: memberRow.memberRole !== "member"
                                         text: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
                                         font.family: Theme.fontFamily

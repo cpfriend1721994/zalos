@@ -201,6 +201,7 @@ Item {
                         color: ThemeManager.inputFillColor
                         border.color: ThemeManager.borderColor
                         Text {
+                            textFormat: Text.PlainText
                             id: linkText
                             anchors.fill: parent
                             anchors.margins: 8

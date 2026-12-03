@@ -59,6 +59,7 @@ Rectangle {
             onAccepted: root.submit()
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -94,6 +95,7 @@ Rectangle {
         title: I18n.t("Đăng xuất để đặt lại mã khóa?", "Sign out to reset the passcode?")
         okText: I18n.t("Đăng xuất", "Sign out")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Zalos sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",

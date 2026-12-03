@@ -1579,6 +1579,7 @@ private:
     QString m_voiceTarget;
     QTimer* m_restoreRetryTimer{nullptr};
     QTimer* m_reconnectProbeTimer{nullptr};
+    qint64 m_lastPreconnectMs{0};
     QSet<QString> m_downloadsInFlight;
     bool m_loadingHistory{false};
     bool m_syncing{false};

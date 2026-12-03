@@ -311,6 +311,7 @@ ApplicationWindow {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     text: ZaloClient.loginStatusMessage.length > 0 ? ZaloClient.loginStatusMessage
                                                                  : I18n.t("Đang kết nối tới máy chủ...", "Connecting to server...")
                     font.family: Theme.fontFamily
@@ -703,6 +704,7 @@ ApplicationWindow {
         title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
         okText: I18n.t("Đăng xuất", "Log out")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",

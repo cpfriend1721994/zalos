@@ -46,6 +46,7 @@ Button {
                 color: label.color
             }
             Text {
+                textFormat: Text.PlainText
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: control.text

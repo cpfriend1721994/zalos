@@ -160,6 +160,7 @@ ColumnLayout {
                 spacing: 3
 
                 Text {
+                    textFormat: Text.PlainText
                     text: "Zalos v" + ZaloClient.appVersion
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
@@ -168,6 +169,7 @@ ColumnLayout {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT).",
@@ -208,6 +210,7 @@ ColumnLayout {
                     color: ThemeManager.secondaryTextColor
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: ZaloClient.hardwareAcceleration
                           ? I18n.t("Đang bật", "Enabled")
                           : I18n.t("Đang tắt", "Disabled")
@@ -228,6 +231,7 @@ ColumnLayout {
                     color: ThemeManager.secondaryTextColor
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: ZaloClient.rendererBackend
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBody
@@ -266,6 +270,7 @@ ColumnLayout {
                     color: ThemeManager.secondaryTextColor
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: ThemeManager.themeMode === 1
                           ? I18n.t("Tối", "Dark")
                           : (ThemeManager.themeMode === 2
@@ -362,6 +367,7 @@ ColumnLayout {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: ZaloClient.updateStatus.length > 0
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
@@ -373,6 +379,7 @@ ColumnLayout {
         }
 
         Text {
+            textFormat: Text.PlainText
             objectName: "updateStoreNote"
             visible: ZaloClient.updateManagedByStore
             Layout.fillWidth: true
@@ -385,6 +392,7 @@ ColumnLayout {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: ZaloClient.updateAvailable && ZaloClient.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
@@ -445,6 +453,7 @@ ColumnLayout {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: ZaloClient.linkedDevices.length === 0
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
@@ -470,6 +479,7 @@ ColumnLayout {
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: devRow.modelData.id || I18n.t("Thiết bị Zalo", "Zalo device")
                         elide: Text.ElideRight
@@ -478,6 +488,7 @@ ColumnLayout {
                         color: ThemeManager.textColor
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: devRow.modelData.timeText || ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption

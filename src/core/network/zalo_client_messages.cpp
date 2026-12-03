@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "json_view.h"
 
 namespace Zalos::Core::Network {
 
@@ -180,7 +181,7 @@ void ZaloClient::callLogItem(const QJsonObject& obj, bool missed, Models::Messag
     const bool hasCallerFlag = params.contains("isCaller") || params.contains("is_caller");
     const bool outgoing = hasCallerFlag
         ? (params.value("isCaller").toInt() == 1 || params.value("is_caller").toBool())
-        : (obj.value("action").toString() == QLatin1String("recommened.calling"));
+        : (jsonStringIs(obj.value("action"), QLatin1StringView("recommened.calling")));
     const int seconds = params.contains("duration") ? params.value("duration").toInt()
                                                     : obj.value("duration").toInt();
     item->messageType = QStringLiteral("call");
@@ -466,8 +467,8 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         const int webType = params.value("type").toVariant().toInt();
         const bool birthday = webType == 11 || templateId == QLatin1String("templateId=14030");
         const bool bankCard = templateId == QLatin1String("templateId=11845")
-                              || obj.value("action").toString() == QLatin1String("zinstant.bankcard")
-                              || params.value("action").toString() == QLatin1String("zinstant.bankcard");
+                              || jsonStringIs(obj.value("action"), QLatin1StringView("zinstant.bankcard"))
+                              || jsonStringIs(params.value("action"), QLatin1StringView("zinstant.bankcard"));
         if (bankCard) {
             item.messageType = QStringLiteral("bankcard");
             item.text = !localized.isEmpty() ? localized : (!title.isEmpty() ? title : L("Thông tin chuyển khoản", "Bank transfer details"));
@@ -527,7 +528,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             item.text = localized;
             for (const QJsonValue& a : params.value("actions").toArray()) {
                 const QJsonObject act = a.toObject();
-                if (act.value("actionType").toString() != QLatin1String("action.open.calendar.event")) continue;
+                if (!jsonStringIs(act.value("actionType"), QLatin1StringView("action.open.calendar.event"))) continue;
                 const QJsonObject data = parseNestedJsonObject(act.value(QLatin1String("actionData")));
                 const QString eventId = idOf(data.value("eventId"));
                 if (!eventId.isEmpty()) item.extra.insert("reminderEventId", eventId);
@@ -582,16 +583,16 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         if (!topicId.isEmpty()) item.extra.insert("reminderEventId", topicId);
         label = item.text;
     } else if ((type == "chat.recommended" || type == "chat.link")
-               && obj.value("action").toString() == QLatin1String("recommened.misscall")) {
+               && jsonStringIs(obj.value("action"), QLatin1StringView("recommened.misscall"))) {
         callLogItem(obj, true, &item, &label);
     } else if ((type == "chat.recommended" || type == "chat.link")
-               && (obj.value("action").toString() == QLatin1String("recommened.calltime")
-                   || obj.value("action").toString() == QLatin1String("recommened.calling")
-                   || obj.value("action").toString() == QLatin1String("recommened.receivecall"))) {
+               && (jsonStringIs(obj.value("action"), QLatin1StringView("recommened.calltime"))
+                   || jsonStringIs(obj.value("action"), QLatin1StringView("recommened.calling"))
+                   || jsonStringIs(obj.value("action"), QLatin1StringView("recommened.receivecall")))) {
         callLogItem(obj, false, &item, &label);
     } else if ((type == "chat.recommended" || type == "chat.link")
-               && (obj.value("action").toString() == QLatin1String("recommened.user")
-                   || obj.value("action").toString() == QLatin1String("recommened.vip"))) {
+               && (jsonStringIs(obj.value("action"), QLatin1StringView("recommened.user"))
+                   || jsonStringIs(obj.value("action"), QLatin1StringView("recommened.vip")))) {
         item.messageType = QStringLiteral("card");
         item.text = obj.value("title").toString();
         item.mediaUrl = obj.value("thumb").toString();
@@ -602,7 +603,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         item.href = obj.value("href").toString();
         item.extra = {{"uid", uid}, {"phone", desc.value("phone").toVariant().toString()},
                       {"qrCodeUrl", desc.value("qrCodeUrl").toString()},
-                      {"official", obj.value("action").toString() == QLatin1String("recommened.vip")}};
+                      {"official", jsonStringIs(obj.value("action"), QLatin1StringView("recommened.vip"))}};
         if (item.text.isEmpty()) item.text = L("Danh thiếp", "Contact card");
         label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
     } else if (type == "chat.recommended" || type == "chat.link") {
@@ -750,7 +751,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const QString uidFrom = idOf(msg.value("uidFrom"));
         const QString thread = isGroup ? idOf(msg.value("idTo"))
                                        : ((uidFrom == "0" || uidFrom == m_myUid) ? idOf(msg.value("idTo")) : uidFrom);
-        recalls.insert(target, qMakePair(thread, msg.value("msgType").toString() == QLatin1String("chat.delete.everyone")
+        recalls.insert(target, qMakePair(thread, jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete.everyone"))
                                                      ? L("Tin nhắn đã bị xóa", "Message deleted")
                                                      : L("Tin nhắn đã được thu hồi", "Message recalled")));
     }
@@ -759,7 +760,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const QJsonObject msg = v.toObject();
         const QJsonValue content = msg.value("content");
 
-        if (msg.value("msgType").toString() == QLatin1String("chat.delete")) {
+        if (jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete"))) {
             handleRemoteDeletes(content.isArray() ? content.toArray() : QJsonArray{content}, isGroup);
             ++m_ingestDrops[QStringLiteral("remote_delete")];
             continue;
@@ -1873,7 +1874,7 @@ QJsonArray ZaloClient::withoutServerCopies(const QJsonArray& messages, bool isGr
                 continue;
             }
         }
-        if (msg.value("msgType").toString() == QLatin1String("chat.undo")) {
+        if (jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.undo"))) {
             QJsonObject content = msg.value("content").toObject();
             const QString serverId = serverIds.value(content.value("globalMsgId").toString());
             if (!serverId.isEmpty()) {
@@ -3304,8 +3305,9 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
 }
 
 void ZaloClient::onNotificationAction(const QString& key, const QString& action, const QString& activationToken) {
+    const bool locked = m_appLock && m_appLock->locked();
     if (key == QLatin1String("call")) {
-        if (action == QLatin1String("answer")) m_calls->accept();
+        if (action == QLatin1String("answer") && !locked) m_calls->accept();
         else if (action == QLatin1String("decline")) m_calls->reject();
         if (action != QLatin1String("decline")) emit windowActivationRequested(activationToken);
         return;
@@ -3328,6 +3330,7 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
     if (!key.startsWith(QLatin1String("thread:"))) return;
     const QString convId = key.mid(7);
     if (action == QLatin1String("mark-read")) {
+        if (locked) return;
         markThreadRead(convId);
         m_notifications->close(key);
         return;

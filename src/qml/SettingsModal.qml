@@ -214,6 +214,7 @@ Item {
                         : (segmentMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
 
         Text {
+            textFormat: Text.PlainText
             id: segmentLabel
             anchors.centerIn: parent
             width: Math.max(0, parent.width - Theme.dp(8))
@@ -313,6 +314,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: previewOption.label
                 font.family: Theme.fontFamily
@@ -353,6 +355,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: langOption.label
                 font.family: Theme.fontFamily
@@ -753,6 +756,7 @@ Item {
                                     }
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         objectName: "settingsNavLabel"
                                         visible: !root.compact
                                         anchors.left: tabIcon.right
@@ -911,6 +915,7 @@ Item {
                                     border.width: 1
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: gpuFailedText
                                         anchors.left: parent.left
                                         anchors.right: parent.right
@@ -943,6 +948,7 @@ Item {
                                         spacing: 10
 
                                         Text {
+                                            textFormat: Text.PlainText
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
                                             text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa.",
@@ -961,6 +967,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: !ZaloClient.trayAvailable
                                     Layout.fillWidth: true
                                     wrapMode: Text.Wrap
@@ -1184,6 +1191,7 @@ Item {
                                     }
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: ThemeManager.themeMode === 2
                                             ? I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
@@ -1232,6 +1240,7 @@ Item {
                                             spacing: 10
 
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 wrapMode: Text.WordWrap
                                                 text: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ.",
@@ -1473,6 +1482,7 @@ Item {
                                         }
                                         Item { Layout.fillWidth: true }
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: Math.round(ZaloClient.chatBackgroundOpacity * 100) + "%"
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontBody
@@ -1591,6 +1601,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Dùng cho nút gửi nhanh cạnh ô nhập và nút thả nhanh trên mỗi tin nhắn",
                                                  "Used for the composer quick-send button and quick-react button on each message")
@@ -2012,6 +2023,7 @@ Item {
                                             Item { Layout.fillWidth: true }
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: lockCard.feedback.length > 0
                                             text: lockCard.feedback
                                             color: lockCard.feedbackOk ? Theme.onlineGreen : Theme.badgeRed

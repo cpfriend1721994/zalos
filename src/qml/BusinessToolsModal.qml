@@ -113,6 +113,7 @@ Item {
                             color: ThemeManager.textColor
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: ZaloClient.businessLoading
@@ -293,6 +294,7 @@ Item {
                                 anchors.margins: 10
                                 spacing: 3
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: infoBox.label
                                     font.family: Theme.fontFamily
@@ -357,6 +359,7 @@ Item {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: I18n.t("Chỉnh sửa thông tin hồ sơ kinh doanh hiện chỉ thực hiện trên Zalo điện thoại/web (Zalo chưa cho phép cập nhật hồ sơ từ máy tính).",
@@ -751,6 +754,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
@@ -763,6 +767,7 @@ Item {
                                     color: ThemeManager.textColor
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
@@ -999,6 +1004,7 @@ Item {
                                                 color: ThemeManager.textColor
                                             }
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 text: root.autoReplyScopeLabel(ruleRow.rScope)
                                                 font.family: Theme.fontFamily
@@ -1051,6 +1057,7 @@ Item {
                                     color: ThemeManager.textColor
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
@@ -1125,6 +1132,7 @@ Item {
                                         color: "#FFFFFF"
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         text: pkgTab.pkgActive
                                               ? I18n.t("Đang hoạt động • Bộ công cụ bán hàng & chăm sóc khách hàng tối ưu", "Active • Full sales and CRM toolkit")
                                               : I18n.t("Chưa đăng ký gói zBusiness • Nâng cấp để mở rộng tính năng kinh doanh", "No active zBusiness package • Upgrade for business tools")
@@ -1164,6 +1172,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: label
                                     font.family: Theme.fontFamily

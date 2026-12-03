@@ -127,6 +127,7 @@ ColumnLayout {
                     font.pixelSize: Theme.fontBody
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: ZaloClient.storage.formatBytes(ZaloClient.mediaArchive.totalBytes) + " · "
@@ -178,6 +179,7 @@ ColumnLayout {
                     font.pixelSize: Theme.fontBody
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: storageTab.usageLoading
@@ -227,6 +229,7 @@ ColumnLayout {
                     font.pixelSize: Theme.fontBody
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: storageTab.usageLoading
@@ -287,6 +290,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 0
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: storageTab.labelFor(usageRow.itemKey)
@@ -295,6 +299,7 @@ ColumnLayout {
                             font.pixelSize: Theme.fontBody
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: ZaloClient.storage.formatBytes(usageRow.itemBytes) + " · " + usageRow.itemFiles
@@ -345,6 +350,7 @@ ColumnLayout {
         title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
         okText: I18n.t("Xóa kho", "Clear")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Thao tác này chỉ xóa các tệp trong kho tự lưu, không xóa tin nhắn hoặc tệp bạn đã chủ động tải về thư mục Tải xuống.",

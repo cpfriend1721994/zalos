@@ -247,6 +247,7 @@ Item {
                     radius: 10
                     color: Theme.timestampPill
                     Text {
+                        textFormat: Text.PlainText
                         id: dateText
                         anchors.centerIn: parent
                         text: msgRow.dateLabel(msgRow.ts)
@@ -483,6 +484,7 @@ Item {
                     radius: 9
                     color: urgency === 2 ? Theme.badgeRed : "#F59E0B"
                     Text {
+                        textFormat: Text.PlainText
                         id: urgencyText
                         anchors.centerIn: parent
                         text: parent.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
@@ -575,6 +577,7 @@ Item {
                                 color: ThemeManager.secondaryTextColor
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.alignment: Qt.AlignHCenter
                                 text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
                                       ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
@@ -647,6 +650,7 @@ Item {
                                 spacing: 6
                                 ZIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "sticker"; size: 32; color: ThemeManager.secondaryTextColor }
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
                                           : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
@@ -724,6 +728,7 @@ Item {
                                         color: ThemeManager.secondaryTextColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.alignment: Qt.AlignHCenter
                                         text: tile.modelData.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
                                                                                      : I18n.t("Không mở được ảnh", "Couldn't open this photo")
@@ -909,6 +914,7 @@ Item {
                                     radius: 6
                                     color: msgRow.fileColor(fileCard.ext)
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         width: parent.width - 4
                                         horizontalAlignment: Text.AlignHCenter
@@ -935,6 +941,7 @@ Item {
                                         color: ThemeManager.textColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: fileCard.fileState.downloading
                                               ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round((fileCard.fileState.progress || 0) * 100))
@@ -1204,6 +1211,7 @@ Item {
                                                 implicitWidth: binLbl.implicitWidth + 8
                                                 implicitHeight: binLbl.implicitHeight + 4
                                                 Text {
+                                                    textFormat: Text.PlainText
                                                     id: binLbl
                                                     anchors.centerIn: parent
                                                     text: "BIN " + bankCardBox.binBank
@@ -1214,6 +1222,7 @@ Item {
                                             }
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: bankCardBox.accHolder.length > 0
                                             Layout.fillWidth: true
                                             text: bankCardBox.accHolder
@@ -1223,6 +1232,7 @@ Item {
                                             color: ThemeManager.secondaryTextColor
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: bankCardBox.hasDetails
                                             Layout.fillWidth: true
                                             text: bankCardBox.accNum
@@ -1233,6 +1243,7 @@ Item {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: !bankCardBox.hasDetails && msgRow.text !== I18n.t("Thông tin chuyển khoản", "Bank transfer details")
                                             Layout.fillWidth: true
                                             text: msgRow.text
@@ -1244,6 +1255,7 @@ Item {
                                             color: ThemeManager.textColor
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: !bankCardBox.hasDetails
                                             Layout.fillWidth: true
                                             text: msgRow.isBankCard ? (msgRow.extra.desc || "") : ""
@@ -1537,6 +1549,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     readonly property int secs: voiceRow.playing && ZaloClient.voiceDuration > 0
                                         ? Math.round(ZaloClient.voicePosition / 1000)
                                         : (msgRow.isVoice ? Math.round((msgRow.extra.durationMs || 0) / 1000) : 0)
@@ -1554,6 +1567,7 @@ Item {
                                     radius: 10
                                     color: speedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: speedLabel
                                         anchors.centerIn: parent
                                         text: ZaloClient.voicePlaybackRate + "×"
@@ -1599,6 +1613,7 @@ Item {
                                 ColumnLayout {
                                     spacing: 0
                                     Text {
+                                        textFormat: Text.PlainText
                                         text: msgRow.text
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBodyLarge
@@ -1606,6 +1621,7 @@ Item {
                                         color: msgRow.isCall && msgRow.extra.missed ? Theme.badgeRed : ThemeManager.textColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         visible: text.length > 0
                                         text: msgRow.isCall ? (msgRow.extra.duration || "") : ""
                                         font.family: Theme.fontFamily
@@ -1669,6 +1685,7 @@ Item {
                             HoverHandler { cursorShape: msgText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: msgRow.isRecalled
                             text: msgRow.text
                             font.family: Theme.fontFamily
@@ -1711,6 +1728,7 @@ Item {
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     id: reactionText
                                     anchors.centerIn: parent
                                     text: msgRow.reaction
@@ -1742,6 +1760,7 @@ Item {
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     objectName: "quickReactEmoji"
                                     anchors.centerIn: parent
                                     visible: !quickLikeIcon.visible
@@ -1804,6 +1823,7 @@ Item {
                                                 radius: width / 2
                                                 color: quickReactItemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                                 Text {
+                                                    textFormat: Text.PlainText
                                                     anchors.centerIn: parent
                                                     text: quickReactItem.modelData.emoji
                                                     font.family: Theme.fontFamily
@@ -1838,6 +1858,7 @@ Item {
                     sourceComponent: RowLayout {
                         spacing: 6
                         Text {
+                            textFormat: Text.PlainText
                             id: messageTimeLabel
                             visible: msgRow.lastInGroup
                             text: msgRow.time
@@ -1910,6 +1931,7 @@ Item {
                                 border.color: ThemeManager.surfaceColor
                                 border.width: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     font.family: Theme.fontFamily
                                     anchors.centerIn: parent
                                     text: "+" + Math.max(0, groupSeenRow.uids.length - 4)
@@ -1933,6 +1955,7 @@ Item {
                             ToolTip.text: groupSeenHover.hovered ? msgRow.seenTooltipText(groupSeenRow.uids) : ""
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: msgRow.showStatus && (!ZaloClient.currentConversationIsGroup || !msgRow.seenUids || msgRow.seenUids.length === 0)
                             text: msgRow.statusLabel(msgRow.status)
                             font.family: Theme.fontFamily

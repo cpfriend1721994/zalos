@@ -34,6 +34,7 @@ Rectangle {
             color: row.danger ? Theme.badgeRed : ThemeManager.iconColor
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: row.label
             elide: Text.ElideRight
@@ -42,6 +43,7 @@ Rectangle {
             color: row.danger ? Theme.badgeRed : ThemeManager.textColor
         }
         Text {
+            textFormat: Text.PlainText
             visible: row.shortcut.length > 0
             text: row.shortcut
             font.family: Theme.fontFamily

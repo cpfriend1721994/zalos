@@ -124,6 +124,7 @@ Rectangle {
             Timer { id: searchDebounce; interval: 200; onTriggered: bar.runSearch() }
 
             Text {
+                textFormat: Text.PlainText
                 text: I18n.t("Tìm tin nhắn trong cuộc trò chuyện (không cần dấu)...",
                              "Search messages in this conversation...")
                 color: ThemeManager.secondaryTextColor
@@ -135,6 +136,7 @@ Rectangle {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: inChatSearchInput.text.trim().length > 0 || inChatSearchInput.preeditText.trim().length > 0
             text: bar.hits.length === 0
                   ? I18n.t("Không có kết quả trong tin đã tải", "No results in loaded messages")

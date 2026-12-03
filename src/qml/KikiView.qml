@@ -116,6 +116,7 @@ Rectangle {
                             implicitWidth: statusText.implicitWidth + Theme.dp(12)
                             color: ZaloClient.kikiAvailable ? ThemeManager.accentTonalColor : ThemeManager.hoverColor
                             Text {
+                                textFormat: Text.PlainText
                                 id: statusText
                                 anchors.centerIn: parent
                                 text: ZaloClient.kikiAvailable ? I18n.t("Máy chủ: Sẵn sàng", "Server: Ready")
@@ -204,6 +205,7 @@ Rectangle {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             Layout.maximumWidth: 520
@@ -273,6 +275,7 @@ Rectangle {
                                         color: ThemeManager.textColor
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
                                         Layout.minimumWidth: 0

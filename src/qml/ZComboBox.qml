@@ -14,6 +14,7 @@ ComboBox {
             id: labelRepeater
             model: control.measureLabels ? control.model : 0
             Text {
+                textFormat: Text.PlainText
                 required property var modelData
                 font: control.font
                 text: String(control.textRole.length > 0 ? modelData[control.textRole] : modelData)

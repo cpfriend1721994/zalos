@@ -62,6 +62,7 @@ Rectangle {
             border.width: 1.5
 
             Text {
+                textFormat: Text.PlainText
                 id: badgeText
                 anchors.centerIn: parent
                 text: btn.badge > 99 ? "99+" : btn.badge
@@ -181,6 +182,7 @@ Rectangle {
                 color: row.danger ? Theme.badgeRed : ThemeManager.textColor
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: row.label
                 elide: Text.ElideRight
@@ -416,6 +418,7 @@ Rectangle {
                                 color: ThemeManager.textColor
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: ZaloClient.currentUserPhone.length > 0 ? ZaloClient.currentUserPhone
                                                                              : I18n.t("Xem hồ sơ", "View profile")

@@ -190,6 +190,7 @@ Popup {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: text.length > 0
             Layout.fillWidth: true
             text: root.stepBody()
@@ -234,6 +235,7 @@ Popup {
                                     : (pinInput.activeFocus && index === Math.min(pinInput.text.length, 3)) ? Theme.zaloBlue
                                     : ThemeManager.borderColor
                         Text {
+                            textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             anchors.centerIn: parent
                             text: index < pinInput.text.length ? "●" : ""
@@ -252,6 +254,7 @@ Popup {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: root.error.length > 0
             Layout.fillWidth: true
             text: root.error

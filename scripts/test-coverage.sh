@@ -14,8 +14,8 @@ exec "${ENGINE}" run --rm --init \
         cmake -B build-cov -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DZALOS_COVERAGE=ON >/dev/null
         cmake --build build-cov --parallel \"\$(nproc)\"
         cd build-cov
-        xvfb-run -a dbus-run-session -- ctest --output-on-failure -R '^(test_system|test_e2e|test_models)\$'
-        xvfb-run -a dbus-run-session -- ctest --output-on-failure -j\"\$(nproc)\" -E '^(test_system|test_e2e|test_models|ui_visual_diff)\$'
+        xvfb-run -a dbus-run-session -- ctest --output-on-failure -R '^(test_e2e|test_models|test_pc_transfer)\$'
+        xvfb-run -a dbus-run-session -- ctest --output-on-failure -j\"\$(nproc)\" -E '^(test_e2e|test_models|test_pc_transfer|ui_visual_diff)\$'
         cd /workspace
         gcovr --root /workspace --object-directory /workspace/build-cov --filter 'src/core/' --exclude 'src/core/network/qrcodegen.*' \
             --print-summary --fail-under-line ${MIN_LINE} --json-summary build-cov/coverage-summary.json

@@ -130,6 +130,7 @@ Popup {
         }
 
         TextEdit {
+            textFormat: TextEdit.PlainText
             Layout.fillWidth: true
             readOnly: true
             selectByMouse: true

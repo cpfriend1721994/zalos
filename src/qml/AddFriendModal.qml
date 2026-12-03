@@ -313,6 +313,7 @@ Item {
                             color: btnSearchMouse.containsMouse && !root.searching ? Theme.zaloBlueHover : Theme.zaloBlue
 
                             Text {
+                                textFormat: Text.PlainText
                                 id: searchLabel
                                 anchors.centerIn: parent
                                 text: root.searching ? I18n.t("Đang tìm...", "Searching...")
@@ -365,6 +366,7 @@ Item {
                         border.width: 1
 
                         Text {
+                            textFormat: Text.PlainText
                             id: errorText
                             anchors.fill: parent
                             anchors.margins: 8
@@ -470,6 +472,7 @@ Item {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 visible: root.requestMessage.length > 0
                                 Layout.fillWidth: true
                                 text: root.requestMessage
@@ -522,6 +525,7 @@ Item {
                                     color: btnAddMouse.containsMouse && btnAddMouse.enabled ? Theme.zaloBlueHover : Theme.zaloBlue
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: addLabel
                                         anchors.centerIn: parent
                                         text: root.requestPending ? I18n.t("Đang gửi...", "Sending...")

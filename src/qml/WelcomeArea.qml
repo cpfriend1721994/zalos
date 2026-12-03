@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import QtQuick.Shapes
 import QtQuick.Window
 import Zalos
 
@@ -80,6 +79,7 @@ Rectangle {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     Layout.maximumWidth: 520
                     Layout.alignment: Qt.AlignHCenter
@@ -426,6 +426,7 @@ Rectangle {
                                         border.width: 1.5
 
                                         Text {
+                                            textFormat: Text.PlainText
                                             id: keyCapText
                                             anchors.fill: parent
                                             horizontalAlignment: Text.AlignHCenter
@@ -446,6 +447,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -467,6 +469,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.maximumWidth: 420
                 Layout.alignment: Qt.AlignHCenter

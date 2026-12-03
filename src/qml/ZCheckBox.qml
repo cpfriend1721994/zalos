@@ -42,6 +42,7 @@ Item {
         }
     }
     Text {
+        textFormat: Text.PlainText
         id: label
         visible: root.text.length > 0
         anchors.left: box.right

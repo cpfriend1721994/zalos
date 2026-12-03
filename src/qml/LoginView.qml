@@ -523,6 +523,7 @@ Rectangle {
                                     }
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         horizontalAlignment: Text.AlignHCenter
                                         wrapMode: Text.WordWrap
@@ -796,6 +797,7 @@ Rectangle {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
@@ -831,6 +833,7 @@ Rectangle {
             spacing: 8
 
             Text {
+                textFormat: Text.PlainText
                 font.family: Theme.fontFamily
                 Layout.alignment: Qt.AlignTop
                 text: ZaloClient.hasLoginError ? "⚠️" : "🔄"
@@ -838,6 +841,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: ZaloClient.loginStatusMessage.length > 0
@@ -947,6 +951,7 @@ Rectangle {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: ZaloClient.qrSecondsRemaining > 0

@@ -16,7 +16,12 @@ DEPS="/opt/jxl-deps"
 PREFIX="/opt/jxl"
 trap 'rm -rf "${WORK}"' EXIT
 
-COMMON=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF)
+COMMON=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF
+    -DCMAKE_PROJECT_INCLUDE="${WORK}/slim.cmake")
+cat > "${WORK}/slim.cmake" <<'CMAKE'
+add_compile_options(-ffunction-sections -fdata-sections)
+add_link_options(LINKER:--gc-sections LINKER:--as-needed)
+CMAKE
 if [ -n "${TOOLCHAIN}" ]; then
     COMMON+=(-DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN}")
 fi
@@ -50,9 +55,10 @@ cmake "${COMMON[@]}" -S "${WORK}/libjxl-${JXL_VERSION}" -B "${WORK}/jxl-build" \
     -DJPEGXL_ENABLE_FUZZERS=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
     -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF -DJPEGXL_ENABLE_JNI=OFF \
     -DJPEGXL_ENABLE_SJPEG=OFF -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
-    -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_BUNDLE_LIBPNG=OFF
+    -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_BUNDLE_LIBPNG=OFF \
+    -DJPEGXL_ENABLE_HWY_AVX3_DL=OFF
 cmake --build "${WORK}/jxl-build" --parallel "$(nproc)"
-cmake --install "${WORK}/jxl-build"
+cmake --install "${WORK}/jxl-build" --strip
 
 READELF="readelf"
 if [ -n "${TOOLCHAIN}" ] && command -v aarch64-linux-gnu-readelf >/dev/null 2>&1; then

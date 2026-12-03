@@ -1736,7 +1736,8 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
                             result.attachments.append({rows.value(1).toString(), type, known.value(0).toString(),
                                                        rows.value(0).toString(),
                                                        known.value(3).toString(), known.value(4).toString(),
-                                                       rows.value(9).toString(), rows.value(21).toString(),
+                                                       Network::UrlPolicy::sanitizeRemoteReference(rows.value(9).toString()),
+                                                       Network::UrlPolicy::sanitizeRemoteReference(rows.value(21).toString()),
                                                        rows.value(22).toLongLong()});
                         }
                         known.finish();
@@ -1747,6 +1748,8 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
             }
             for (qsizetype column = 0; column < names.size(); ++column) insert.bindValue(int(column), rows.value(int(column)));
             if (table == "messages") {
+                insert.bindValue(9, Network::UrlPolicy::sanitizeRemoteReference(rows.value(9).toString()));
+                insert.bindValue(21, Network::UrlPolicy::sanitizeRemoteReference(rows.value(21).toString()));
                 QJsonObject raw = decodeRaw(rows.value(20));
                 QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
                 auto idText = [](const QJsonValue& value) {
@@ -1876,6 +1879,35 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         return res;
     }
     res.messagesAdded = qMax(0, q.numRowsAffected());
+
+    if (res.messagesAdded > 0) {
+        QSqlQuery refs(m_db);
+        QSqlQuery scrub(m_db);
+        refs.prepare(QStringLiteral(
+            "SELECT rowid, media_url, href FROM messages WHERE rowid > :r AND (media_url <> '' OR href <> '');"));
+        refs.bindValue(QStringLiteral(":r"), maxRowBefore);
+        scrub.prepare(QStringLiteral("UPDATE messages SET media_url = :m, href = :h WHERE rowid = :r;"));
+        if (!refs.exec()) {
+            res.error = refs.lastError().text();
+            m_db.rollback();
+            return res;
+        }
+        while (refs.next()) {
+            const QString media = refs.value(1).toString();
+            const QString href = refs.value(2).toString();
+            const QString safeMedia = Network::UrlPolicy::sanitizeRemoteReference(media);
+            const QString safeHref = Network::UrlPolicy::sanitizeRemoteReference(href);
+            if (safeMedia == media && safeHref == href) continue;
+            scrub.bindValue(QStringLiteral(":m"), safeMedia);
+            scrub.bindValue(QStringLiteral(":h"), safeHref);
+            scrub.bindValue(QStringLiteral(":r"), refs.value(0));
+            if (!scrub.exec()) {
+                res.error = scrub.lastError().text();
+                m_db.rollback();
+                return res;
+            }
+        }
+    }
 
     q.exec(QStringLiteral(
         "INSERT OR IGNORE INTO reactions (msg_id, uid, icon, ts) "

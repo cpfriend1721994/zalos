@@ -7,6 +7,11 @@ import sys
 from fontTools.ttLib import TTFont
 from PIL import Image
 
+try:
+    import zopfli.png as zopfli_png
+except ImportError:
+    zopfli_png = None
+
 
 def shrink_png_strike(font: TTFont, target_ppem: int = 48) -> None:
     if "CBLC" not in font or "CBDT" not in font:
@@ -80,13 +85,15 @@ def shrink_png_strike(font: TTFont, target_ppem: int = 48) -> None:
             nh = max(1, scale_val(im.height))
             if nw != im.width or nh != im.height:
                 im = im.resize((nw, nh), Image.Resampling.LANCZOS)
-            # Indexed RGBA palette drastically cuts CBDT PNG size while preserving crisp transparency.
             q = im.quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
             buf = io.BytesIO()
             q.save(buf, format="PNG", optimize=True)
             new_bytes = buf.getvalue()
+            if zopfli_png is not None:
+                packed = zopfli_png.optimize(new_bytes)
+                if len(packed) < len(new_bytes):
+                    new_bytes = packed
             if hasattr(glyph, "metrics") and glyph.metrics is not None:
-                # Re-sync width/height to resized PNG dimensions
                 glyph.metrics.width = nw
                 glyph.metrics.height = nh
             glyph.imageData = new_bytes

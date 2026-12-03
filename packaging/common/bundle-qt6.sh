@@ -59,11 +59,12 @@ fi
 for mod in QtCore QtQml QtMultimedia; do
     [ -d "${QT_QML_SRC}/${mod}" ] && cp -a "${QT_QML_SRC}/${mod}" "${DEST_QT}/qml/"
 done
+rm -rf "${DEST_QT}/qml/QtQml/XmlListModel"
 mkdir -p "${DEST_QT}/qml/QtQuick/Controls"
 for f in qmldir libqtquick2plugin.so; do
     [ -f "${QT_QML_SRC}/QtQuick/${f}" ] && cp -L "${QT_QML_SRC}/QtQuick/${f}" "${DEST_QT}/qml/QtQuick/"
 done
-for sub in Layouts Window Templates Shapes Effects; do
+for sub in Layouts Window Templates Effects; do
     [ -d "${QT_QML_SRC}/QtQuick/${sub}" ] && cp -a "${QT_QML_SRC}/QtQuick/${sub}" "${DEST_QT}/qml/QtQuick/"
 done
 for f in qmldir libqtquickcontrols2plugin.so; do

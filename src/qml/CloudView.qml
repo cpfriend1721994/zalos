@@ -179,6 +179,7 @@ Rectangle {
                                : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
 
                         Text {
+                            textFormat: Text.PlainText
                             id: tabChipText
                             anchors.centerIn: parent
                             text: tabChip.modelData
@@ -252,6 +253,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.t("Hiển thị tệp, ảnh và liên kết từ các tin nhắn Cloud đã tải về máy.",
                                      "Shows files, photos, and links from loaded Cloud messages.")
@@ -269,6 +271,7 @@ Rectangle {
                     color: ThemeManager.hoverColor
 
                     Text {
+                        textFormat: Text.PlainText
                         id: countBadgeText
                         anchors.centerIn: parent
                         text: root.cloudItems.length + " " + I18n.t("mục", "items")
@@ -381,12 +384,14 @@ Rectangle {
                             RowLayout {
                                 spacing: 8
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: root.formatItemTime(itemCard.modelData.ts, itemCard.modelData.timeStr)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: itemCard.modelData.fileSize > 0
                                     text: "• " + root.formatFileSize(itemCard.modelData.fileSize)
                                     font.family: Theme.fontFamily
@@ -476,6 +481,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.alignment: Qt.AlignHCenter
                         text: I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào My Documents để lưu trữ và truy cập mọi lúc.",
                                      "Send photos, files, or links to My Documents to access them anytime.")

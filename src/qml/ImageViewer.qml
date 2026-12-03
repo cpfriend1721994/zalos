@@ -405,6 +405,7 @@ Rectangle {
             visible: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && root.videoFailed)
             spacing: 10
             Text {
+                textFormat: Text.PlainText
                 Layout.alignment: Qt.AlignHCenter
                 text: root.isVideo ? (ZaloClient.multimediaAvailable
                                       ? I18n.t("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
@@ -486,6 +487,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.formatDuration(root.videoPosition) + " / " + root.formatDuration(root.videoDuration)
                 color: "#E5E7EB"
                 font.family: Theme.fontFamily
@@ -579,6 +581,7 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: root.timeText(ImageViewerState.currentTs)
                     color: "#AEB4BC"
                     font.family: Theme.fontFamily
@@ -589,6 +592,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.count > 1
                 text: (ImageViewerState.index + 1) + " / " + root.count
                 color: "#CFD3D8"
@@ -614,6 +618,7 @@ Rectangle {
                 color: active ? Theme.zaloBlue : (tbMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
                 ZIcon { visible: tb.icon.length > 0; anchors.centerIn: parent; name: tb.icon; size: 20; color: "#FFFFFF" }
                 Text {
+                    textFormat: Text.PlainText
                     id: labelText
                     visible: tb.label.length > 0
                     anchors.centerIn: parent

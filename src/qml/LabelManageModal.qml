@@ -118,6 +118,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Gắn thẻ phân loại cho hội thoại bằng chuột phải trong danh sách tin nhắn. Thẻ phân loại được đồng bộ với Zalo trên các thiết bị khác.",
@@ -128,6 +129,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: !ZaloClient.labels.loaded
                 text: ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
                                             : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
@@ -167,6 +169,7 @@ Item {
                         spacing: 10
                         Rectangle { Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: 7; color: labelRow.labelRowColor }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: labelRow.labelRowText
                             elide: Text.ElideRight
@@ -283,6 +286,7 @@ Item {
                 onPicked: (c) => root.newColor = c
             }
             Text {
+                textFormat: Text.PlainText
                 visible: root.error.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

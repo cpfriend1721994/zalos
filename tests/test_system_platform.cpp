@@ -537,6 +537,10 @@ private slots:
         notifications->registerForTesting("thread:u-notif", 10);
         notifications->replyForTesting(10, "blocked");
         QCOMPARE(client.messageModel()->threadSize("u-notif"), before + 1);
+        convs->setUnreadCount("u-notif", 2);
+        notifications->registerForTesting("thread:u-notif", 11);
+        notifications->invokeForTesting(11, "mark-read");
+        QCOMPARE(convs->conversation("u-notif").unreadCount, 2);
         QVERIFY(client.appLock()->unlock("4321"));
         QVERIFY(client.appLock()->removePasscode("4321"));
     }

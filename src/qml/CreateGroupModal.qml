@@ -376,6 +376,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: root.resultMessage.length > 0
                 Layout.fillWidth: true
                 text: root.resultMessage
@@ -396,6 +397,7 @@ Item {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: root.selectedCount >= root.minMembers
                           ? I18n.t("Đã chọn " + root.selectedCount + " bạn", root.selectedCount + " friends selected")
@@ -440,6 +442,7 @@ Item {
                                           : (ThemeManager.dividerColor)
 
                     Text {
+                        textFormat: Text.PlainText
                         id: submitLabel
                         anchors.centerIn: parent
                         text: root.creating ? I18n.t("Đang tạo...", "Creating...") : I18n.t("Tạo nhóm", "Create group")

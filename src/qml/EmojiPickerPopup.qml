@@ -48,6 +48,7 @@ Rectangle {
                     implicitHeight: 28
 
                     Text {
+                        textFormat: Text.PlainText
                         id: tabLabel
                         anchors.centerIn: parent
                         text: tabItem.modelData
@@ -169,6 +170,7 @@ Rectangle {
                                 color: emojiMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: emojiCell.glyph
                                     font.family: Theme.fontFamily
@@ -271,6 +273,7 @@ Rectangle {
                 running: visible && root.windowShowing
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 24
                 visible: !ZaloClient.gifLoading && ZaloClient.gifResults.length === 0
@@ -373,6 +376,7 @@ Rectangle {
                 running: visible && root.windowShowing
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 24
                 visible: !ZaloClient.stickers.loading && ZaloClient.stickers.stickers.length === 0

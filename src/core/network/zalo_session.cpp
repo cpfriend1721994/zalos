@@ -21,6 +21,7 @@
 #include <QCoreApplication>
 #include <QPointer>
 #include <QScopeGuard>
+#include <QSslConfiguration>
 #include <QSaveFile>
 #include <QRegularExpression>
 #include <QThreadPool>
@@ -503,6 +504,19 @@ QStringList ZaloSession::serviceUrls(const QString& service) const {
         if (!url.isEmpty() && !out.contains(url)) out << url;
     }
     return out;
+}
+
+void ZaloSession::preconnect() {
+    if (!m_nam) return;
+    QSet<QString> hosts;
+    for (const QString& service : {QStringLiteral("chat"), QStringLiteral("group"), QStringLiteral("file")}) {
+        const QUrl url(serviceUrl(service));
+        if (url.scheme() == QLatin1String("https") && !url.host().isEmpty()) hosts.insert(url.host());
+    }
+    if (hosts.isEmpty()) return;
+    QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+    ssl.setAllowedNextProtocols({QSslConfiguration::NextProtocolHttp1_1});
+    for (const QString& host : std::as_const(hosts)) m_nam->connectToHostEncrypted(host, 443, ssl);
 }
 
 QString ZaloSession::serviceUrl(const QString& service) const {

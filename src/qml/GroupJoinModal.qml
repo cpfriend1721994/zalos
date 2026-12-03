@@ -106,6 +106,7 @@ Item {
                 color: ThemeManager.secondaryTextColor
             }
             Text {
+                textFormat: Text.PlainText
                 visible: root.previewError.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -180,6 +181,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.previewNeedsApproval && !root.previewIsMember
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter

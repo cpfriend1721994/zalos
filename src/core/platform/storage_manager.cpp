@@ -15,6 +15,8 @@
 
 #include <algorithm>
 
+#include <unistd.h>
+
 namespace Zalos::Core::Platform {
 
 namespace {
@@ -262,25 +264,24 @@ QString StorageManager::privateTempDir() {
 }
 
 void StorageManager::cleanTemporaryFiles() {
-    for (const QString& tempDir : {privateTempDir(), QStandardPaths::writableLocation(QStandardPaths::TempLocation)}) {
-    if (tempDir.isEmpty()) continue;
-    QDir dir(tempDir);
-    const QStringList filters = {"zalos_paste_*", "zalos_annotated_*", "zalos_print_*", "zalos_shot_*"};
-    const QFileInfoList list = dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks);
+    const uint selfUid = uint(::getuid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
-    for (const QFileInfo& fi : list) {
-        if (now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs) {
-            QFile::remove(fi.absoluteFilePath());
+    auto stale = [&](const QFileInfo& fi) {
+        return fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs;
+    };
+    for (const QString& tempDir : {privateTempDir(), QStandardPaths::writableLocation(QStandardPaths::TempLocation)}) {
+        if (tempDir.isEmpty()) continue;
+        QDir dir(tempDir);
+        const QStringList filters = {"zalos_paste_*", "zalos_annotated_*", "zalos_print_*", "zalos_shot_*"};
+        for (const QFileInfo& fi : dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks)) {
+            if (stale(fi)) QFile::remove(fi.absoluteFilePath());
         }
-    }
-    const QFileInfoList dirs = dir.entryInfoList({QStringLiteral("zalos_fwd_*")},
-                                                 QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
-    for (const QFileInfo& fi : dirs) {
-        if (now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs) {
-            QDir(fi.absoluteFilePath()).removeRecursively();
+        const QFileInfoList dirs = dir.entryInfoList({QStringLiteral("zalos_fwd_*")},
+                                                     QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+        for (const QFileInfo& fi : dirs) {
+            if (stale(fi)) QDir(fi.absoluteFilePath()).removeRecursively();
         }
-    }
     }
 }
 

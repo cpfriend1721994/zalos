@@ -119,6 +119,7 @@ Item {
         border.width: 1
 
         Text {
+            textFormat: Text.PlainText
             id: chipText
             anchors.centerIn: parent
             text: chip.label
@@ -152,6 +153,7 @@ Item {
         spacing: 12
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: shortcutRow.label
             elide: Text.ElideRight
@@ -188,6 +190,7 @@ Item {
             spacing: 6
 
             Text {
+                textFormat: Text.PlainText
                 text: group.modelData.title
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
@@ -257,6 +260,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos.",

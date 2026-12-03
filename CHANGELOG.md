@@ -16,10 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed & Improved
 
-- **Qt 6.8 LTS, C++20 & Snap `core26`:** raised the minimum Qt version to Qt 6.8 LTS and the C++ standard to C++20 across Zalos and `zcall-cpp`, removed legacy Qt 6.4 fallbacks (`ZBoundLoader`), and moved the Snap package to `core26` (Ubuntu 26.04) while preserving Ubuntu 22.04 AppImage compatibility.
+- **Qt 6.11.3, C++20 & Snap `core26`:** raised the minimum Qt version to Qt 6.11.3 and the C++ standard to C++20 across Zalos and `zcall-cpp`, removed legacy Qt 6.4 fallbacks (`ZBoundLoader`), and moved the Snap package to `core26` (Ubuntu 26.04) while preserving Ubuntu 22.04 AppImage compatibility.
 - **Bundled Qt 6.11.3:** the `.deb`, `.rpm` and AppImage now ship Qt 6.11.3 instead of Qt 6.8.3, which no longer receives open-source fixes, bringing a year and a half of security and bug fixes to image decoding, networking and the interface. Packages still run on the same distributions: the AppImage on Ubuntu 22.04, Debian 12 and newer, the `.deb` on Ubuntu 24.04 and newer. The Snap keeps Ubuntu 26.04's Qt 6.10.
 - **Newer Media Libraries:** FFmpeg 7.1.6, and a JPEG XL decoder built from libjxl 0.13.0 with Brotli 1.2.1 and Highway 1.4.0 inside it (KDE kimageformats 6.24) instead of Ubuntu 24.04's libjxl 0.7, so `.jxl` photos from chats go through an up-to-date decoder.
 - **Modular Core & Faster Parallel Tests:** split `ZaloSession` into core, REST API and realtime units, centralized shared `QSettings` access in `AppSettings`, extracted `SettingsAboutTab`, isolated the 5 system test suites to run in parallel, and added `scripts/bump-version.sh` with a release-gate version check.
+- **Faster Chat List Updates:** a new message, opening a chat or a renamed contact now moves or refreshes only that chat's row instead of filtering and re-sorting the whole chat list.
+- **Lighter Chat Screen:** the chat's "more" menus, the text size and color pickers and the delete confirmations are created the first time you open them instead of with every chat screen.
+- **Voice Messages Start Sooner:** Zalos reads only the start of a voice message to recognize it before playing.
+- **Quicker First Action After a Break:** when you return to Zalos after a while, it reconnects to Zalo in the background so your next message or action doesn't wait for the connection.
+- **Smaller Packages:** the JPEG XL decoder is about 1.1 MB smaller, the local database driver is 0.2 MB smaller and keeps only the full-text search Zalos uses, the emoji font is 124 KB smaller with pixel-identical emoji, two unused Qt modules (Shapes, XmlListModel) are no longer shipped, and packages built with Qt 6.10 or newer carry only the compiled interface instead of its source text.
+- **Faster Media Bookkeeping:** matching downloaded photos and files to the messages you send now uses indexed lookups.
 
 ### Fixed
 
@@ -35,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Welcome Slides at Large Scale:** the illustrations on the welcome screen grow with the interface scale, so at 125% and 150% icons such as the privacy slide's eye, lock and shield stay inside their card.
 - **Dark Theme Radio Buttons:** selected radio buttons in Zalo Dark use the same blue as checkboxes and switches instead of a lighter blue.
 - **Chat List Tabs Stay on One Line:** with a wide font or a large interface scale, the All · Unread · Other · Direct tabs shrink to fit, so the label and type filters stay on the same line instead of dropping below.
+- **Safer Backup Import:** links to files on this computer inside an imported backup are dropped, so forwarding an imported message can never upload an unrelated file from your computer.
+- **Text From Others Shown as Typed:** names, poll options, bank card details, profile fields and other text from other people are always shown as plain text and never interpreted as formatting.
+- **Notification Buttons Respect the Lock:** buttons on Zalos notifications only react to the desktop's notification service; while Zalos is locked, "Answer" brings up the lock screen instead of picking up the call, and "Mark as read" waits until you unlock.
+- **Login Cookies Stay on Zalo:** your session cookies are sent only to Zalo's own servers, not to the image and file servers that host media.
+- **Temporary Files:** cleaning up temporary files only touches files that belong to you.
+- **Large Pictures Don't Spike Memory:** very large PNG, WebP or GIF pictures are decoded one at a time, since Qt 6.11 decodes them at full size before shrinking them.
 
 ## [1.3.6] - 2026-12-02
 

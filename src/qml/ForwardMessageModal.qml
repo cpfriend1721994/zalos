@@ -83,6 +83,7 @@ Item {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
                           : root.mode === "pickContact" ? I18n.t("Gửi danh thiếp", "Send a contact card")
@@ -132,6 +133,7 @@ Item {
                     spacing: 2
 
                     Text {
+                        textFormat: Text.PlainText
                         text: root.mode === "message" ? I18n.t("Nội dung tin nhắn:", "Message content:")
                                                       : I18n.t("Danh thiếp:", "Contact card:")
                         font.family: Theme.fontFamily
@@ -202,6 +204,7 @@ Item {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.fill: parent
                             text: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
                                                               : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
@@ -226,6 +229,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall

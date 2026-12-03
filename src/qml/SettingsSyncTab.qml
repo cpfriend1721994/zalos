@@ -157,6 +157,7 @@ ColumnLayout {
                     spacing: 4
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: ZaloClient.mobileSyncState === 0
                               ? I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from phone")
@@ -173,6 +174,7 @@ ColumnLayout {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: ZaloClient.mobileSyncStatus.length > 0
                               ? ZaloClient.mobileSyncStatus
@@ -232,6 +234,7 @@ ColumnLayout {
                     color: syncBtnHover.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
                     Text {
+                        textFormat: Text.PlainText
                         id: syncBtnText
                         anchors.centerIn: parent
                         text: ZaloClient.mobileSyncState === 4
@@ -386,6 +389,7 @@ ColumnLayout {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Tệp .zbak chỉ Zalos mở được và không được bảo vệ, hãy cất giữ cẩn thận. Tệp .zl.zip mở được bằng Zalo PC và cần đang đăng nhập. Trò chuyện ẩn không được xuất.",
@@ -410,6 +414,7 @@ ColumnLayout {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: ZaloClient.dataTransfer.statusText.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -468,6 +473,7 @@ ColumnLayout {
         title: I18n.t("Dùng bản sao lưu Zalo PC?", "Use a Zalo PC backup?")
         okText: I18n.t("Tiếp tục", "Continue")
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Để mở hoặc tạo tệp .zl.zip, Zalos cần lấy mã khóa sao lưu từ Zalo như Zalo PC. Zalo có thể ghi nhận đây là một lần đăng nhập Zalo PC trên tài khoản của bạn.",

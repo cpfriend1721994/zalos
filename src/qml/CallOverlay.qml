@@ -268,6 +268,7 @@ Item {
             anchors.rightMargin: 10
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: devRow.labelText
                 elide: Text.ElideRight
@@ -418,6 +419,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: !ZaloClient.multimediaAvailable && !!ZaloClient.calls && ZaloClient.calls.peerVideoActive && !root.minimized
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -433,6 +435,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.leftMargin: 17
@@ -470,6 +473,7 @@ Item {
                         font.weight: Font.DemiBold
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: root.phase === "connected" ? root.durationText() : root.phaseText()
                         elide: Text.ElideRight
@@ -521,6 +525,7 @@ Item {
                 font.weight: Font.DemiBold
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 horizontalAlignment: Text.AlignHCenter
@@ -542,6 +547,7 @@ Item {
                 radius: 10
                 color: "#D9D93333"
                 Text {
+                    textFormat: Text.PlainText
                     id: noticeText
                     anchors.fill: parent
                     anchors.margins: 6
@@ -726,6 +732,7 @@ Item {
                     spacing: Theme.dp(6)
                     ZIcon { name: "sidebar_panel"; size: 16; color: "#FFFFFF" }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.splitView ? I18n.t("Khung chuẩn", "Standard") : I18n.t("Chia đôi", "Split")
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
@@ -757,6 +764,7 @@ Item {
                     spacing: Theme.dp(6)
                     ZIcon { name: "arrow_down"; size: 16; color: "#FFFFFF" }
                     Text {
+                        textFormat: Text.PlainText
                         text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
                                                        : I18n.t("Ẩn xuống tác vụ", "Minimize")
                         color: "#FFFFFF"
@@ -819,6 +827,7 @@ Item {
                         && root.phase !== "ended" && videoNote.text.length > 0)
 
             Text {
+                textFormat: Text.PlainText
                 id: videoNote
                 anchors.centerIn: parent
                 width: parent.width - 20
@@ -1038,6 +1047,7 @@ Item {
                                 color: micModeToggle.autoGain ? "#4CD964" : "#9DB2CE"
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: micModeToggle.autoGain
                                       ? I18n.t("Tự động", "Auto")
                                       : I18n.t("Thủ công", "Manual")
@@ -1054,6 +1064,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: String(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
@@ -1434,6 +1445,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: srcCard.isAll
                                           ? I18n.t("Tất cả màn hình", "All monitors")

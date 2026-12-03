@@ -149,6 +149,7 @@ Item {
                 color: footerBtn.iconColor
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: footerBtn.label
                 font.family: Theme.fontFamily
@@ -388,6 +389,7 @@ Item {
                         spacing: 8
 
                         TextEdit {
+                            textFormat: TextEdit.PlainText
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
@@ -411,6 +413,7 @@ Item {
                                    : ThemeManager.hoverColor
 
                             Text {
+                                textFormat: Text.PlainText
                                 id: badgeTxt
                                 anchors.centerIn: parent
                                 text: ZaloClient.profileIsSelf
@@ -427,6 +430,7 @@ Item {
                     }
 
                     TextEdit {
+                        textFormat: TextEdit.PlainText
                         visible: ZaloClient.profileZaloName.length > 0 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
                         Layout.fillWidth: true
                         readOnly: true
@@ -726,6 +730,7 @@ Item {
                         }
 
                         TextEdit {
+                            textFormat: TextEdit.PlainText
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
@@ -755,6 +760,7 @@ Item {
                         }
 
                         TextEdit {
+                            textFormat: TextEdit.PlainText
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
@@ -784,6 +790,7 @@ Item {
                         }
 
                         TextEdit {
+                            textFormat: TextEdit.PlainText
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
@@ -892,6 +899,7 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Nhóm chung", "Mutual groups") + " (" + mutualGroupsBox.totalCount + ")"
                                     font.family: Theme.fontFamily
@@ -900,6 +908,7 @@ Item {
                                     color: ThemeManager.secondaryTextColor
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: mutualGroupsBox.totalCount > 3
                                     text: mutualGroupsBox.mutualExpanded
                                           ? I18n.t("Thu gọn", "Collapse")
@@ -1395,6 +1404,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     visible: groupList.count === 0
                     text: groupPicker.groups.length === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")

@@ -604,22 +604,29 @@ void ZaloSession::encryptToGlobalIds(const QStringList& ids, Callback cb) {
     apiGet("profile", "/api/gid/encrypt", {{"noiseUids", QJsonArray::fromStringList(ids)}}, cb);
 }
 
-static bool isZaloCookieHost(const QString& rawHost) {
+static bool hostWithin(const QString& host, QLatin1String domain) {
+    return host == domain || (host.endsWith(domain) && host.size() > domain.size()
+                              && host.at(host.size() - domain.size() - 1) == QLatin1Char('.'));
+}
+
+static bool isZaloHost(const QString& rawHost) {
     const QString host = rawHost.toLower();
-    return host == QLatin1String("zalo.me") || host.endsWith(QLatin1String(".zalo.me"))
-        || host == QLatin1String("zaloapp.com") || host.endsWith(QLatin1String(".zaloapp.com"))
-        || host == QLatin1String("zdn.vn") || host.endsWith(QLatin1String(".zdn.vn"))
-        || host == QLatin1String("zadn.vn") || host.endsWith(QLatin1String(".zadn.vn"))
-        || host == QLatin1String("zalo.vn") || host.endsWith(QLatin1String(".zalo.vn"))
-        || host == QLatin1String("dlmd.me") || host.endsWith(QLatin1String(".dlmd.me"));
+    return hostWithin(host, QLatin1String("zalo.me")) || hostWithin(host, QLatin1String("zaloapp.com"))
+        || hostWithin(host, QLatin1String("zdn.vn")) || hostWithin(host, QLatin1String("zadn.vn"))
+        || hostWithin(host, QLatin1String("zalo.vn")) || hostWithin(host, QLatin1String("dlmd.me"));
+}
+
+static bool isSessionCookieHost(const QString& rawHost) {
+    const QString host = rawHost.toLower();
+    return hostWithin(host, QLatin1String("zalo.me")) || hostWithin(host, QLatin1String("zaloapp.com"));
 }
 
 bool ZaloSession::sendsSessionCookies(const QUrl& url) {
-    return url.scheme() == QLatin1String("https") && isZaloCookieHost(url.host());
+    return url.scheme() == QLatin1String("https") && isSessionCookieHost(url.host());
 }
 
 QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested) {
-    const QUrl url = isZaloCookieHost(requested.host()) ? UrlPolicy::upgradeToHttps(requested) : requested;
+    const QUrl url = isZaloHost(requested.host()) ? UrlPolicy::upgradeToHttps(requested) : requested;
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
     req.setRawHeader("Accept", "*/*");

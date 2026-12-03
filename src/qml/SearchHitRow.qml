@@ -42,6 +42,7 @@ RowLayout {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.dateText
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption

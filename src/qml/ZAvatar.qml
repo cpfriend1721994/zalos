@@ -225,6 +225,7 @@ Item {
             border.color: ThemeManager.surfaceColor
             border.width: 1
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: root.memberCount > 99 ? "99+" : root.memberCount
                 font.family: Theme.fontFamily

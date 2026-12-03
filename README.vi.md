@@ -153,7 +153,7 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 * FFmpeg 7.1.6 bản rút gọn ([LGPL](https://ffmpeg.org/legal.html)): phát đa phương tiện, đi cùng Qt Multimedia
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html))
 * zlib ([zlib License](https://zlib.net/zlib_license.html))
-* SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): cơ sở dữ liệu tin nhắn cục bộ, nhúng trong driver `QSQLITE` của Qt, có FTS5 để tìm kiếm
+* SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): cơ sở dữ liệu tin nhắn cục bộ, nhúng trong driver `QSQLITE` của Qt, có FTS5 để tìm kiếm (bỏ FTS3/FTS4, R*Tree và Geopoly)
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/))
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): giải nén dữ liệu đồng bộ lịch sử từ điện thoại
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): âm thanh cuộc gọi, đóng gói sẵn trong `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)

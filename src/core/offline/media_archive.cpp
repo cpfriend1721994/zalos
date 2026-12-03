@@ -279,6 +279,7 @@ bool MediaArchive::openIndexDatabase() {
                           "state TEXT NOT NULL DEFAULT 'pending');"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_due ON media_queue(state, next_retry_ms, msg_ts);"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_msg ON media_queue(msg_id);"));
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_cli ON media_queue(cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_conv ON media_queue(conv_id);"));
     return true;
 }
@@ -345,16 +346,17 @@ QString MediaArchive::resolveLocalUrl(const QString& url) const {
 void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId) {
     if (!m_db.isOpen() || convId.isEmpty() || cliMsgId.isEmpty() || newMsgId.isEmpty() || cliMsgId == newMsgId) return;
     QSqlQuery q(m_db);
-    q.prepare(QStringLiteral("UPDATE media_items SET msg_id = :new_id WHERE conv_id = :conv AND (cli_msg_id = :cli OR msg_id = :cli);"));
-    q.bindValue(QStringLiteral(":new_id"), newMsgId);
-    q.bindValue(QStringLiteral(":conv"), convId);
-    q.bindValue(QStringLiteral(":cli"), cliMsgId);
-    q.exec();
-    q.prepare(QStringLiteral("UPDATE media_queue SET msg_id = :new_id WHERE conv_id = :conv AND (cli_msg_id = :cli OR msg_id = :cli);"));
-    q.bindValue(QStringLiteral(":new_id"), newMsgId);
-    q.bindValue(QStringLiteral(":conv"), convId);
-    q.bindValue(QStringLiteral(":cli"), cliMsgId);
-    q.exec();
+    for (const QLatin1String table : {QLatin1String("media_items"), QLatin1String("media_queue")}) {
+        for (const QLatin1String match : {QLatin1String("cli_msg_id = :cli AND cli_msg_id <> ''"),
+                                          QLatin1String("msg_id = :cli")}) {
+            q.prepare(QStringLiteral("UPDATE %1 SET msg_id = :new_id WHERE %2 AND conv_id = :conv AND msg_id <> :new_id;")
+                          .arg(table, match));
+            q.bindValue(QStringLiteral(":new_id"), newMsgId);
+            q.bindValue(QStringLiteral(":conv"), convId);
+            q.bindValue(QStringLiteral(":cli"), cliMsgId);
+            q.exec();
+        }
+    }
 }
 
 void MediaArchive::enqueueMessage(const QString& convId, const Models::MessageItem& item) {

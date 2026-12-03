@@ -220,6 +220,7 @@ Item {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: root.votersPage
                           ? I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
@@ -345,6 +346,7 @@ Item {
                             radius: 8
                             color: ThemeManager.inputFillColor
                             Text {
+                                textFormat: Text.PlainText
                                 id: reasonLbl
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -428,6 +430,7 @@ Item {
                                         }
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         visible: !root.hideResults
                                         text: optRow.modelData.votes + " · " + optRow.modelData.percent + "%"
                                         font.family: Theme.fontFamily
@@ -476,6 +479,7 @@ Item {
                                         onClicked: root.toggleAdded(addedRow.index)
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
                                         elide: Text.ElideRight
@@ -527,6 +531,7 @@ Item {
                     id: votersPagePane
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: !root.canViewVoters
                         anchors.top: parent.top
                         anchors.left: parent.left
@@ -588,6 +593,7 @@ Item {
                                 color: ThemeManager.textColor
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 visible: voterEntry.kind === "empty"
                                 anchors.left: parent.left
                                 anchors.right: parent.right

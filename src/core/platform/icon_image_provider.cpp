@@ -3,7 +3,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QGuiApplication>
-#include <QHash>
+#include <QCache>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPainter>
@@ -31,13 +31,13 @@ QMutex& cacheMutex() {
     return mutex;
 }
 
-QHash<quint64, QImage>& pacmanCache() {
-    static QHash<quint64, QImage> cache;
+QCache<quint64, QImage>& pacmanCache() {
+    static QCache<quint64, QImage> cache(16);
     return cache;
 }
 
-QHash<QString, QImage>& dotCache() {
-    static QHash<QString, QImage> cache;
+QCache<QString, QImage>& dotCache() {
+    static QCache<QString, QImage> cache(64);
     return cache;
 }
 
@@ -67,8 +67,7 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
         const quint64 key = (quint64(target.width()) << 16) | quint64(target.height());
         {
             QMutexLocker lock(&cacheMutex());
-            const auto it = pacmanCache().constFind(key);
-            if (it != pacmanCache().cend()) return it.value();
+            if (const QImage* cached = pacmanCache().object(key)) return *cached;
         }
         QImage image(target, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
@@ -80,8 +79,7 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
             renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
         }
         QMutexLocker lock(&cacheMutex());
-        if (pacmanCache().size() >= 16) pacmanCache().clear();
-        pacmanCache().insert(key, image);
+        pacmanCache().insert(key, new QImage(image));
         return image;
     }
 
@@ -99,8 +97,7 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
                                  + QString::number(target.height());
         {
             QMutexLocker lock(&cacheMutex());
-            const auto it = dotCache().constFind(cacheKey);
-            if (it != dotCache().cend()) return it.value();
+            if (const QImage* cached = dotCache().object(cacheKey)) return *cached;
         }
         QImage image(target, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
@@ -117,8 +114,7 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
         const qreal innerR = outerR * ratio;
         painter.drawEllipse(center, innerR, innerR);
         QMutexLocker lock(&cacheMutex());
-        if (dotCache().size() >= 32) dotCache().clear();
-        dotCache().insert(cacheKey, image);
+        dotCache().insert(cacheKey, new QImage(image));
         return image;
     }
 
