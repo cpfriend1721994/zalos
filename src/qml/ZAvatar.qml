@@ -163,7 +163,7 @@ Item {
         }
 
         Repeater {
-            model: root.composite ? root.memberAvatars.slice(0, root.shownMembers) : []
+            model: root.composite ? root.memberAvatars.slice(0, root.shownMembers) : 0
             delegate: Rectangle {
                 id: memberCell
                 required property var modelData

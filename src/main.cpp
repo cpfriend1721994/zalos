@@ -9,6 +9,7 @@
 #include <QQuickStyle>
 #include <QProcessEnvironment>
 #include <QCommandLineParser>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <QFile>
 #include <QDir>
@@ -356,6 +357,8 @@ void migrateLegacySettings() {
 }
 
 int main(int argc, char* argv[]) {
+    QElapsedTimer startupClock;
+    startupClock.start();
     ::umask(077);
 #ifdef __GLIBC__
     mallopt(M_ARENA_MAX, 2);
@@ -676,7 +679,7 @@ int main(int argc, char* argv[]) {
         QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window,
                          []() { Zalos::Core::Platform::RenderGuard::setRenderThread(); }, Qt::DirectConnection);
         auto firstFrame = std::make_shared<QMetaObject::Connection>();
-        *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped, window]() {
+        *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped, window, startupClock]() {
             *firstFrameSwapped = true;
             Zalos::Core::Platform::RenderGuard::markFirstFrame();
             QObject::disconnect(*firstFrame);
@@ -685,7 +688,7 @@ int main(int argc, char* argv[]) {
             const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
                              : api == QSGRendererInterface::OpenGL ? "opengl"
                              : api == QSGRendererInterface::Software ? "software" : "other";
-            std::cerr << "[zalos] renderer active: " << name << std::endl;
+            std::cerr << "[zalos] renderer active: " << name << " (first frame " << startupClock.elapsed() << " ms)" << std::endl;
         });
         auto* bgTrimTimer = new QTimer(window);
         bgTrimTimer->setSingleShot(true);

@@ -239,7 +239,7 @@ Rectangle {
                 cacheBuffer: 200
                 cellWidth: Math.floor(width / 2)
                 cellHeight: Math.floor(cellWidth * 0.75)
-                model: root.tab === 2 ? ZaloClient.gifResults : []
+                model: root.tab === 2 ? ZaloClient.gifResults : 0
                 delegate: Rectangle {
                     id: gifCell
                     required property var modelData

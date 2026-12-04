@@ -267,7 +267,7 @@ ColumnLayout {
             }
 
             Repeater {
-                model: root.loaded ? root.options.slice(0, 3) : []
+                model: root.loaded ? root.options.slice(0, 3) : 0
                 delegate: Rectangle {
                     id: optRow
                     required property var modelData

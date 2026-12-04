@@ -666,7 +666,7 @@ Rectangle {
                             onTriggered: { ZaloClient.conversationModel.setLabelFilter(0); labelFilterMenu.close(); }
                         }
                         Repeater {
-                            model: labelFilterMenu.opened ? ZaloClient.labels.labels : []
+                            model: labelFilterMenu.opened ? ZaloClient.labels.labels : 0
                             LabelMenuRow {
                                 id: labelRow
                                 required property var modelData
@@ -1423,7 +1423,7 @@ Rectangle {
                 color: ThemeManager.secondaryTextColor
             }
             Repeater {
-                model: (convMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labels.labels : []
+                model: (convMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labels.labels : 0
                 LabelMenuRow {
                     required property var modelData
                     dotColor: modelData.color

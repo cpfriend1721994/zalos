@@ -1246,7 +1246,7 @@ Item {
                                         spacing: Theme.dp(2)
                                         HoverHandler { id: quickReactBarHover }
                                         Repeater {
-                                            model: quickReactBar.visible ? ZaloClient.defaultReactionOptions().slice(0, 6) : []
+                                            model: quickReactBar.visible ? ZaloClient.defaultReactionOptions().slice(0, 6) : 0
                                             delegate: Rectangle {
                                                 id: quickReactItem
                                                 required property var modelData

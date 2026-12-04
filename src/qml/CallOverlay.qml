@@ -604,7 +604,7 @@ Item {
                 visible: !!(ZaloClient.calls && ZaloClient.calls.isGroup && ZaloClient.calls.groupMembers && ZaloClient.calls.groupMembers.length > 0)
 
                 Repeater {
-                    model: ZaloClient.calls && ZaloClient.calls.groupMembers ? ZaloClient.calls.groupMembers.slice(0, 6) : []
+                    model: ZaloClient.calls && ZaloClient.calls.groupMembers ? ZaloClient.calls.groupMembers.slice(0, 6) : 0
                     delegate: Column {
                         id: partCol
                         required property var modelData
@@ -1004,7 +1004,7 @@ Item {
                 }
 
                 Repeater {
-                    model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : []
+                    model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : 0
                     delegate: DeviceOptionRow {
                         id: micOpt
                         required property var modelData
@@ -1168,7 +1168,7 @@ Item {
                 }
 
                 Repeater {
-                    model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : []
+                    model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : 0
                     delegate: DeviceOptionRow {
                         id: spkOpt
                         required property var modelData
@@ -1375,7 +1375,7 @@ Item {
                     spacing: 12
 
                     Repeater {
-                        model: root.screenPickerOpen && ZaloClient.calls ? ZaloClient.calls.screenSources : []
+                        model: root.screenPickerOpen && ZaloClient.calls ? ZaloClient.calls.screenSources : 0
                         delegate: Rectangle {
                             id: srcCard
                             required property var modelData

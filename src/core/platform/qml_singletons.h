@@ -52,4 +52,64 @@ public:
     }
 };
 
+struct VoiceRecorderForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Media::VoiceRecorder)
+    QML_ANONYMOUS
+};
+
+struct ContactModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::ContactModel)
+    QML_ANONYMOUS
+};
+
+struct ConversationModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::ConversationModel)
+    QML_ANONYMOUS
+};
+
+struct EmojiCatalogForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::EmojiCatalog)
+    QML_ANONYMOUS
+};
+
+struct MessageModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::MessageModel)
+    QML_ANONYMOUS
+};
+
+struct MessageSearchModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::MessageSearchModel)
+    QML_ANONYMOUS
+};
+
+struct RichComposerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::RichComposer)
+    QML_ANONYMOUS
+};
+
+struct AppLockForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::AppLock)
+    QML_ANONYMOUS
+};
+
+struct ShortcutMapForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::ShortcutMap)
+    QML_ANONYMOUS
+};
+
+struct StorageManagerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::StorageManager)
+    QML_ANONYMOUS
+};
+
 }

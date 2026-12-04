@@ -502,7 +502,7 @@ public:
     Q_INVOKABLE void openForwardModal(const QString& msgId, const QString& previewText = QString());
     Q_INVOKABLE void openShareCard(const QString& userId, const QString& name);
     Q_INVOKABLE void openSendCardPicker();
-    Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString()) const;
+    Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString(), const QString& excludeGroupId = QString()) const;
     Q_INVOKABLE QVariantList conversationsForForward(const QString& query = QString()) const;
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
@@ -528,6 +528,7 @@ public:
 
     Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
     Q_INVOKABLE void addMemberToGroup(const QString& groupId, const QString& memberId);
+    Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
     Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false);
 
@@ -1092,6 +1093,7 @@ signals:
     void userSearchFinished(bool ok, const QVariantMap& profile, const QString& message);
     void friendRequestFinished(bool ok, const QString& message);
     void groupCreateFinished(bool ok, const QString& message);
+    void groupMembersAddFinished(bool ok, const QString& message);
     void notice(const QString& message);
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();

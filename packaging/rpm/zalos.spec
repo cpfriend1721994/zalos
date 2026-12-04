@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.4.0
+Version:        1.4.1
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -91,6 +91,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Fri Dec 04 2026 Zalos Team <dev@zalos.local> - 1.4.1-1
+- Open zalo:// and zalo.me links in Zalos.
+- Fix the Add member button in group chats.
+- Compile more of the interface ahead of time and drop the unused QtCore QML module.
 * Thu Dec 03 2026 Zalos Team <dev@zalos.local> - 1.4.0-1
 - Add a hover reaction bar on messages like Zalo PC.
 - Scrub recalled message content from local storage and backups, and discard stale in-flight media downloads.

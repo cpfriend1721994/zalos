@@ -211,7 +211,7 @@ ColumnLayout {
         spacing: Theme.dp(8)
 
         Repeater {
-            model: storageTab.usageLoading ? [] : ZaloClient.storage.cacheItems
+            model: storageTab.usageLoading ? 0 : ZaloClient.storage.cacheItems
             delegate: Rectangle {
                 id: usageRow
                 required property var modelData

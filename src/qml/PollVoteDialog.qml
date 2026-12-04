@@ -17,6 +17,7 @@ Item {
     readonly property bool canVote: root.poll.can_vote === true
     readonly property bool hideResults: root.poll.hide_results === true
     readonly property var options: root.loaded ? root.poll.options : []
+    readonly property int optionCount: root.options.length
     readonly property bool canViewVoters: root.poll.can_view_voters === true
     readonly property bool canAddOption: root.poll.can_add_option === true
     readonly property bool canManage: root.poll.can_manage === true
@@ -556,7 +557,7 @@ Item {
                         model: {
                             if (!root.canViewVoters || !root.options) return null;
                             const rows = [];
-                            for (let i = 0; i < root.options.length; ++i) {
+                            for (let i = 0; i < root.optionCount; ++i) {
                                 const opt = root.options[i];
                                 rows.push({ kind: "header", label: String(opt.content || "") + " · " + Number(opt.votes || 0), avatar: "", isMe: false });
                                 const voters = opt.voters || [];

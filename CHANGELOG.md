@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.1] - 2026-12-04
+
+### Added
+
+- **Open Zalo Links in Zalos:** `zalo://` links and `zalo.me` links for a phone number, a username, a conversation, a group invite or "create group" now open the matching chat, profile or group in Zalos, including when Zalos is already running or still signing in. `zalo.me/<phone number>` links in chats open the profile instead of the browser.
+
+### Changed & Improved
+
+- **More of the Interface Compiled Ahead of Time:** about 93% of the interface logic now runs as compiled code instead of being interpreted (up from about 91.6%), so chat, contacts and settings respond faster; the build now fails below 93%.
+- **Startup Time in the Log:** the log records how long Zalos took to show its first frame, to compare startup speed between versions.
+- **Smaller Bundled Qt:** the AppImage, .deb and .rpm no longer ship the unused QtCore QML module.
+
+### Fixed
+
+- **Add Members to a Group:** the "Add member" button in a group chat, its header and Conversation info did nothing; it now opens a friend picker that hides people already in the group.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added

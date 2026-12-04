@@ -31,13 +31,17 @@ Rectangle {
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
 
     property var members: []
+    readonly property int membersCount: root.members.length
     property string myRole: ""
     property bool showAllMembers: false
     property string trackedConvId: ""
     readonly property int memberLimit: 5
     property var sharedMedia: []
+    readonly property int sharedMediaCount: root.sharedMedia.length
     property var sharedFiles: []
+    readonly property int sharedFilesCount: root.sharedFiles.length
     property var sharedLinks: []
+    readonly property int sharedLinksCount: root.sharedLinks.length
 
     function refreshMembers(): void {
         if (!root.visible || !ZaloClient.currentConversationIsGroup) {
@@ -73,10 +77,10 @@ Rectangle {
             return;
         }
         let sharedIdx = -1;
-        for (let i = 0; i < root.sharedMedia.length; ++i) {
+        for (let i = 0; i < root.sharedMediaCount; ++i) {
             if (root.sharedMedia[i].msgId === msgId) { sharedIdx = i; break; }
         }
-        if (root.sharedMedia.length > 0) {
+        if (root.sharedMediaCount > 0) {
             ImageViewerState.show(root.sharedMedia, Math.max(0, sharedIdx));
         }
     }
@@ -604,7 +608,7 @@ Rectangle {
                         actionEnabled: root.hasConversation
                         iconName: "group_add"
                         caption: ZaloClient.currentConversationIsGroup ? I18n.t("Thêm thành viên", "Add member") : I18n.t("Tạo nhóm", "Create group")
-                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.ui.openCreateGroup()
+                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId) : ZaloClient.ui.openCreateGroup()
                     }
                 }
 
@@ -994,7 +998,7 @@ Rectangle {
                         Text {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            text: I18n.t("Thành viên", "Members") + " (" + Math.max(ZaloClient.currentConversationMemberCount, root.members.length) + ")"
+                            text: I18n.t("Thành viên", "Members") + " (" + Math.max(ZaloClient.currentConversationMemberCount, root.membersCount) + ")"
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -1002,7 +1006,7 @@ Rectangle {
                         }
                         Text {
                             textFormat: Text.PlainText
-                            visible: root.members.length > root.memberLimit
+                            visible: root.membersCount > root.memberLimit
                             text: root.showAllMembers ? I18n.t("Thu gọn", "Collapse") : I18n.t("Xem tất cả", "Show all")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -1017,7 +1021,7 @@ Rectangle {
 
                     Text {
                         textFormat: Text.PlainText
-                        visible: root.members.length === 0
+                        visible: root.membersCount === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: ZaloClient.isLoggedIn ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
@@ -1162,7 +1166,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "image"; size: 16; color: Theme.zaloBlue }
                         Text {
-                            text: I18n.t("Ảnh/Video", "Photos/Videos") + (root.sharedMedia.length > 0 ? " (" + root.sharedMedia.length + ")" : "")
+                            text: I18n.t("Ảnh/Video", "Photos/Videos") + (root.sharedMediaCount > 0 ? " (" + root.sharedMediaCount + ")" : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -1170,13 +1174,13 @@ Rectangle {
                         }
                     }
                     GridLayout {
-                        visible: root.sharedMedia.length > 0
+                        visible: root.sharedMediaCount > 0
                         Layout.fillWidth: true
                         columns: 4
                         columnSpacing: 4
                         rowSpacing: 4
                         Repeater {
-                            model: Math.min(12, root.sharedMedia.length)
+                            model: Math.min(12, root.sharedMediaCount)
                             delegate: Item {
                                 id: mediaCell
                                 required property int index
@@ -1222,7 +1226,7 @@ Rectangle {
                         }
                     }
                     Text {
-                        visible: root.sharedMedia.length === 0
+                        visible: root.sharedMediaCount === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
@@ -1236,7 +1240,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
                         Text {
-                            text: I18n.t("File", "Files") + (root.sharedFiles.length > 0 ? " (" + root.sharedFiles.length + ")" : "")
+                            text: I18n.t("File", "Files") + (root.sharedFilesCount > 0 ? " (" + root.sharedFilesCount + ")" : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -1244,7 +1248,7 @@ Rectangle {
                         }
                     }
                     Repeater {
-                        model: Math.min(5, root.sharedFiles.length)
+                        model: Math.min(5, root.sharedFilesCount)
                         delegate: Text {
                             id: fileLine
                             required property int index
@@ -1263,7 +1267,7 @@ Rectangle {
                         }
                     }
                     Text {
-                        visible: root.sharedFiles.length === 0
+                        visible: root.sharedFilesCount === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
@@ -1277,7 +1281,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
                         Text {
-                            text: I18n.t("Link", "Links") + (root.sharedLinks.length > 0 ? " (" + root.sharedLinks.length + ")" : "")
+                            text: I18n.t("Link", "Links") + (root.sharedLinksCount > 0 ? " (" + root.sharedLinksCount + ")" : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -1285,7 +1289,7 @@ Rectangle {
                         }
                     }
                     Repeater {
-                        model: Math.min(5, root.sharedLinks.length)
+                        model: Math.min(5, root.sharedLinksCount)
                         delegate: Text {
                             id: linkLine
                             required property int index
@@ -1304,7 +1308,7 @@ Rectangle {
                         }
                     }
                     Text {
-                        visible: root.sharedLinks.length === 0
+                        visible: root.sharedLinksCount === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")

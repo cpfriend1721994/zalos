@@ -404,7 +404,7 @@ Rectangle {
     }
 
     function handleComposerSubmit(): void {
-        if (root.suggestItems.length > 0) {
+        if (root.suggestCount > 0) {
             root.acceptSuggestion(root.suggestIndex);
             return;
         }
@@ -457,6 +457,7 @@ Rectangle {
     property string suggestMode: ""
     property int suggestStart: -1
     property var suggestItems: []
+    readonly property int suggestCount: root.suggestItems.length
     property int suggestIndex: 0
     property string lastSuggestText: ""
     property int lastSuggestCursor: -1
@@ -466,7 +467,7 @@ Rectangle {
     }
 
     function closeSuggestions(): void {
-        if (root.suggestMode === "" && root.suggestItems.length === 0 && root.suggestStart < 0) return;
+        if (root.suggestMode === "" && root.suggestCount === 0 && root.suggestStart < 0) return;
         root.suggestMode = "";
         root.suggestItems = [];
         root.suggestStart = -1;
@@ -523,7 +524,7 @@ Rectangle {
     }
 
     function acceptSuggestion(index: int): void {
-        if (index < 0 || index >= root.suggestItems.length) return;
+        if (index < 0 || index >= root.suggestCount) return;
         const item = root.suggestItems[index];
         const t = root.composerComposedText();
         const cursor = msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
@@ -1936,15 +1937,15 @@ Rectangle {
                                 if (root.suggestMode !== "") root.updateSuggestions();
                             }
                             Keys.onUpPressed: function(event) {
-                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
-                                root.suggestIndex = (root.suggestIndex + root.suggestItems.length - 1) % root.suggestItems.length;
+                                if (root.suggestCount === 0) { event.accepted = false; return; }
+                                root.suggestIndex = (root.suggestIndex + root.suggestCount - 1) % root.suggestCount;
                             }
                             Keys.onDownPressed: function(event) {
-                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
-                                root.suggestIndex = (root.suggestIndex + 1) % root.suggestItems.length;
+                                if (root.suggestCount === 0) { event.accepted = false; return; }
+                                root.suggestIndex = (root.suggestIndex + 1) % root.suggestCount;
                             }
                             Keys.onTabPressed: function(event) {
-                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
+                                if (root.suggestCount === 0) { event.accepted = false; return; }
                                 root.acceptSuggestion(root.suggestIndex);
                             }
 
@@ -1955,7 +1956,7 @@ Rectangle {
                                 root.handleComposerReturn(event);
                             }
                             Keys.onEscapePressed: function(event) {
-                                if (root.suggestItems.length > 0) {
+                                if (root.suggestCount > 0) {
                                     event.accepted = true;
                                     root.closeSuggestions();
                                     return;
@@ -1968,7 +1969,7 @@ Rectangle {
                     Popup {
                         id: suggestPopup
                         margins: Theme.dp(8)
-                        visible: root.suggestItems.length > 0 && msgInput.activeFocus
+                        visible: root.suggestCount > 0 && msgInput.activeFocus
                         x: Theme.dp(12)
                         y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
                         width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
@@ -2517,7 +2518,7 @@ Rectangle {
                         : I18n.t("Tạo nhóm với người này", "Create group with this person")
                     onTriggered: {
                         headerMoreMenu.close();
-                        if (ZaloClient.currentConversationIsGroup) ZaloClient.openAddMemberModal();
+                        if (ZaloClient.currentConversationIsGroup) ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId);
                         else ZaloClient.ui.openCreateGroup();
                     }
                 }

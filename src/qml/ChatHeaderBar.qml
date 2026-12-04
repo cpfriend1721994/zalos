@@ -152,7 +152,7 @@ Rectangle {
                 tooltip: ZaloClient.currentConversationIsGroup
                     ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
                     : I18n.t("Tạo nhóm với người này", "Create group with this person")
-                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.ui.openCreateGroup()
+                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId) : ZaloClient.ui.openCreateGroup()
             }
 
             ZIconButton {

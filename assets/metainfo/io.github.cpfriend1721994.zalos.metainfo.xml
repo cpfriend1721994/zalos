@@ -39,6 +39,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.4.1" date="2026-12-04">
+      <description>
+        <p>Opens zalo:// and zalo.me links in Zalos, fixes the Add member button in group chats, compiles more of the interface ahead of time for faster responses, and drops an unused Qt module from the packages.</p>
+      </description>
+    </release>
     <release version="1.4.0" date="2026-12-03">
       <description>
         <p>Adds a hover reaction bar on messages, scrubs recalled message text and attachments from local storage and backups, drops recalled or expired reply targets before sending, discards aborted media downloads and isolates shared download ownership, folds multi-line chat previews, moves the codebase to Qt 6.8 LTS, C++20 and Snap core26, and bundles Qt 6.11.3, FFmpeg 7.1.6 and libjxl 0.13.0.</p>

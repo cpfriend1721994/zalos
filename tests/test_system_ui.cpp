@@ -258,6 +258,17 @@ private slots:
         QCOMPARE(groupSpy.last().at(0).toBool(), false);
         client.ui()->closeCreateGroup();
         QCOMPARE(client.ui()->showCreateGroupModal(), false);
+        client.ui()->openAddMembers(QString());
+        QCOMPARE(client.ui()->showCreateGroupModal(), false);
+        client.ui()->openAddMembers(QStringLiteral("g-fixture"));
+        QCOMPARE(client.ui()->showCreateGroupModal(), true);
+        QCOMPARE(client.ui()->addMembersGroupId(), QStringLiteral("g-fixture"));
+        client.ui()->openCreateGroup();
+        QVERIFY(client.ui()->addMembersGroupId().isEmpty());
+        client.ui()->openAddMembers(QStringLiteral("g-fixture"));
+        client.ui()->closeCreateGroup();
+        QCOMPARE(client.ui()->showCreateGroupModal(), false);
+        QVERIFY(client.ui()->addMembersGroupId().isEmpty());
 
         QCOMPARE(client.ui()->showConversationInfo(), false);
         client.ui()->toggleConversationInfo();

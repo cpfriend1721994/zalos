@@ -16,6 +16,7 @@ class UiState : public QObject {
     Q_PROPERTY(bool showUserProfileModal READ showUserProfileModal WRITE setShowUserProfileModal NOTIFY userProfileModalChanged FINAL)
     Q_PROPERTY(bool showAddFriendModal READ showAddFriendModal WRITE setShowAddFriendModal NOTIFY addFriendModalChanged FINAL)
     Q_PROPERTY(bool showCreateGroupModal READ showCreateGroupModal WRITE setShowCreateGroupModal NOTIFY createGroupModalChanged FINAL)
+    Q_PROPERTY(QString addMembersGroupId READ addMembersGroupId NOTIFY createGroupModalChanged FINAL)
     Q_PROPERTY(bool showConversationInfo READ showConversationInfo WRITE setShowConversationInfo NOTIFY conversationInfoChanged FINAL)
     Q_PROPERTY(bool showForwardModal READ showForwardModal WRITE setShowForwardModal NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(QString forwardSourceMsgId READ forwardSourceMsgId NOTIFY forwardModalChanged FINAL)
@@ -53,6 +54,8 @@ public:
     bool showCreateGroupModal() const { return m_showCreateGroupModal; }
     void setShowCreateGroupModal(bool show);
     Q_INVOKABLE void openCreateGroup();
+    QString addMembersGroupId() const { return m_addMembersGroupId; }
+    Q_INVOKABLE void openAddMembers(const QString& groupId);
     Q_INVOKABLE void closeCreateGroup();
 
     bool showConversationInfo() const { return m_showConversationInfo; }
@@ -96,6 +99,7 @@ private:
     bool m_showUserProfileModal{false};
     bool m_showAddFriendModal{false};
     bool m_showCreateGroupModal{false};
+    QString m_addMembersGroupId;
     bool m_showConversationInfo{false};
     bool m_showForwardModal{false};
     ForwardRequest m_forward{QStringLiteral("message"), {}, {}, {}, {}};

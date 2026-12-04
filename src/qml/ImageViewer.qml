@@ -26,10 +26,11 @@ Rectangle {
     property string currentDrawTool: "pen"
     property color drawColor: "#FF3B30"
     property var strokes: []
+    readonly property int strokeCount: root.strokes.length
     property var currentStroke: null
 
     function copyCurrentImage(): void {
-        if (root.strokes.length > 0 && !root.isVideo) {
+        if (root.strokeCount > 0 && !root.isVideo) {
             photo.grabToImage(function(result) {
                 const tempPath = ZaloClient.annotatedImageTempPath()
                 if (result.saveToFile(tempPath)) ZaloClient.copyImage("file://" + tempPath)
@@ -147,7 +148,7 @@ Rectangle {
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { ZaloClient.printMedia(root.currentUrl); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { saveDialog.open(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
-            if (root.strokes.length > 0) {
+            if (root.strokeCount > 0) {
                 root.strokes = root.strokes.slice(0, -1);
                 root.requestCanvasRepaint();
             }
@@ -258,7 +259,7 @@ Rectangle {
                 onPaint: {
                         var ctx = getContext("2d")
                         ctx.clearRect(0, 0, width, height)
-                        for (var i = 0; i < root.strokes.length; i++) {
+                        for (var i = 0; i < root.strokeCount; i++) {
                             var s = root.strokes[i]
                             ctx.strokeStyle = s.color
                             ctx.fillStyle = s.color
@@ -674,7 +675,7 @@ Rectangle {
                     ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "copy"
-                        tip: root.strokes.length > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (Ctrl+C)", "Copy picture with notes (Ctrl+C)") : I18n.t("Sao chép ảnh (Ctrl+C)", "Copy picture (Ctrl+C)")
+                        tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (Ctrl+C)", "Copy picture with notes (Ctrl+C)") : I18n.t("Sao chép ảnh (Ctrl+C)", "Copy picture (Ctrl+C)")
                         onClicked: root.copyCurrentImage()
                     }
                     ToolButtonIcon {
@@ -767,7 +768,7 @@ Rectangle {
                I18n.t("Tất cả tệp (*)", "All files (*)")]
         onAccepted: {
             const dest = selectedFile.toString()
-            if (root.strokes.length > 0 && !root.isVideo) {
+            if (root.strokeCount > 0 && !root.isVideo) {
                 photo.grabToImage(function(result) {
                     const tempPath = ZaloClient.annotatedImageTempPath()
                     if (result.saveToFile(tempPath)) ZaloClient.saveMediaTo("file://" + tempPath, dest)
@@ -872,12 +873,12 @@ Rectangle {
                     height: Theme.dp(32)
                     radius: width / 2
                     color: undoMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "undo"; size: 18; color: root.strokes.length > 0 ? "#FFFFFF" : "#777777" }
+                    ZIcon { anchors.centerIn: parent; name: "undo"; size: 18; color: root.strokeCount > 0 ? "#FFFFFF" : "#777777" }
                     MouseArea {
                         id: undoMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: root.strokes.length > 0
+                        enabled: root.strokeCount > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         ToolTip.visible: containsMouse
                         ToolTip.delay: 300
@@ -895,12 +896,12 @@ Rectangle {
                     height: Theme.dp(32)
                     radius: width / 2
                     color: clearMouse.containsMouse ? "#26FFFFFF" : ThemeManager.hoverClearColor
-                    ZIcon { anchors.centerIn: parent; name: "trash"; size: 18; color: root.strokes.length > 0 ? "#FFFFFF" : "#777777" }
+                    ZIcon { anchors.centerIn: parent; name: "trash"; size: 18; color: root.strokeCount > 0 ? "#FFFFFF" : "#777777" }
                     MouseArea {
                         id: clearMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: root.strokes.length > 0
+                        enabled: root.strokeCount > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         ToolTip.visible: containsMouse
                         ToolTip.delay: 300

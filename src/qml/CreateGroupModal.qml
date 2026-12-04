@@ -18,12 +18,14 @@ Item {
     property bool creating: false
     property string resultMessage: ""
     property bool resultOk: false
-    readonly property int minMembers: 2
+    readonly property string addGroupId: ZaloClient.ui.addMembersGroupId
+    readonly property bool addMode: root.addGroupId.length > 0
+    readonly property int minMembers: root.addMode ? 1 : 2
     readonly property bool canCreate: root.selectedCount >= root.minMembers && !root.creating
 
     function updateFilteredFriends(): void {
         var q = root.filterText.trim();
-        root.filteredFriends = q.length === 0 ? (root.friendList || []) : ZaloClient.friendsForCard(q);
+        root.filteredFriends = q.length === 0 ? (root.friendList || []) : ZaloClient.friendsForCard(q, root.addGroupId);
     }
 
     function isMemberSelected(id: string): bool {
@@ -50,7 +52,7 @@ Item {
         root.resultOk = false;
         groupNameInput.text = "";
         memberSearchInput.text = "";
-        root.friendList = ZaloClient.friendsForCard();
+        root.friendList = ZaloClient.friendsForCard("", root.addGroupId);
         root.updateFilteredFriends();
     }
 
@@ -64,11 +66,18 @@ Item {
             return;
         root.creating = true;
         root.resultMessage = "";
-        ZaloClient.createGroup(groupNameInput.text.trim(), Object.keys(root.selectedMembers));
+        if (root.addMode)
+            ZaloClient.addMembersToGroup(root.addGroupId, Object.keys(root.selectedMembers));
+        else
+            ZaloClient.createGroup(groupNameInput.text.trim(), Object.keys(root.selectedMembers));
     }
 
     Component.onCompleted: visibleChanged()
     onVisibleChanged: {
+        if (visible)
+            root.resetState();
+    }
+    onAddGroupIdChanged: {
         if (visible)
             root.resetState();
     }
@@ -87,6 +96,18 @@ Item {
                         ? message
                         : I18n.t("Không thể tạo nhóm. Vui lòng thử lại.",
                                  "Could not create the group. Please try again.");
+            }
+        }
+        function onGroupMembersAddFinished(ok: bool, message: string): void {
+            if (!root.creating)
+                return;
+            root.creating = false;
+            root.resultOk = ok;
+            if (ok) {
+                ZaloClient.showNotice(message);
+                root.closeModal();
+            } else {
+                root.resultMessage = message;
             }
         }
     }
@@ -124,7 +145,8 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: I18n.t("Tạo nhóm", "Create group")
+                    text: root.addMode ? I18n.t("Thêm thành viên", "Add members") : I18n.t("Tạo nhóm", "Create group")
+                    textFormat: Text.PlainText
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
@@ -153,6 +175,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
+                visible: !root.addMode
 
                 Rectangle {
                     Layout.preferredWidth: Theme.dp(40)
@@ -445,7 +468,8 @@ Item {
                         textFormat: Text.PlainText
                         id: submitLabel
                         anchors.centerIn: parent
-                        text: root.creating ? I18n.t("Đang tạo...", "Creating...") : I18n.t("Tạo nhóm", "Create group")
+                        text: root.creating ? (root.addMode ? I18n.t("Đang thêm...", "Adding...") : I18n.t("Đang tạo...", "Creating..."))
+                                             : (root.addMode ? I18n.t("Thêm", "Add") : I18n.t("Tạo nhóm", "Create group"))
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold

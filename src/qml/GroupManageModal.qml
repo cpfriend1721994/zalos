@@ -286,7 +286,7 @@ Item {
                                        "Turn on “Approve new members” to review people before they join.")
                     }
                     Repeater {
-                        model: root.canEdit ? ZaloClient.groupAdmin.pending : []
+                        model: root.canEdit ? ZaloClient.groupAdmin.pending : 0
                         delegate: PersonRow {
                             id: pendingRow
                             ZButton {
@@ -314,7 +314,7 @@ Item {
                                        "Nobody is blocked. Blocked people cannot join the group again.")
                     }
                     Repeater {
-                        model: root.canEdit ? ZaloClient.groupAdmin.blocked : []
+                        model: root.canEdit ? ZaloClient.groupAdmin.blocked : 0
                         delegate: PersonRow {
                             id: blockedRow
                             ZButton {

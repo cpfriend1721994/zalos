@@ -56,7 +56,7 @@ elif [ -f "${QT_PLUG_SRC}/multimedia/libffmpegmediaplugin.so" ]; then
     copy_plugin multimedia libffmpegmediaplugin.so
 fi
 
-for mod in QtCore QtQml QtMultimedia; do
+for mod in QtQml QtMultimedia; do
     [ -d "${QT_QML_SRC}/${mod}" ] && cp -a "${QT_QML_SRC}/${mod}" "${DEST_QT}/qml/"
 done
 rm -rf "${DEST_QT}/qml/QtQml/XmlListModel"

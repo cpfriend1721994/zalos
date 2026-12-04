@@ -660,6 +660,28 @@ private slots:
         QVERIFY(isSuccessNotice(notices.first()));
     }
 
+    void testAddMembersSkipsCurrentMembers() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-in"), QStringLiteral("Fixture Inside"), QString());
+        client.setUserForTesting(QStringLiteral("u-out"), QStringLiteral("Fixture Outside"), QString());
+        client.setFriendsForTesting({QStringLiteral("u-in"), QStringLiteral("u-out")});
+        client.applyGroupInfoForTesting(QJsonObject{{"g-add-1", QJsonObject{{"name", "Fixture Group"},
+                                                                            {"memVerList", QJsonArray{"u-me_0", "u-in_0"}}}}});
+        auto ids = [](const QVariantList& rows) {
+            QStringList out;
+            for (const QVariant& v : rows) out << v.toMap().value("id").toString();
+            return out;
+        };
+        QCOMPARE(ids(client.friendsForCard()), QStringList({"u-in", "u-out"}));
+        QCOMPARE(ids(client.friendsForCard(QString(), QStringLiteral("g-add-1"))), QStringList({"u-out"}));
+        QCOMPARE(ids(client.friendsForCard(QStringLiteral("inside"), QStringLiteral("g-add-1"))), QStringList());
+        QSignalSpy finished(&client, &ZaloClient::groupMembersAddFinished);
+        client.addMembersToGroup(QStringLiteral("g-add-1"), {QStringLiteral("u-out")});
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(finished.first().at(0).toBool(), false);
+    }
+
     void testFriendAndGroupWritesWaitForServer() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
         ZaloClient client;

@@ -347,7 +347,7 @@ Item {
                     visible: root.mode === "pickContact"
                     anchors.fill: parent
                     clip: true
-                    model: (root.visible && root.mode === "pickContact") ? ZaloClient.friendsForCard(root.filterText) : []
+                    model: (root.visible && root.mode === "pickContact") ? ZaloClient.friendsForCard(root.filterText) : 0
                     spacing: 4
                     ScrollBar.vertical: ScrollBar { active: true; width: 6 }
                     delegate: TargetRow {

@@ -396,8 +396,11 @@ void ZaloClient::openSendCardPicker() {
     m_ui->openForward({QStringLiteral("pickContact"), {}, {}, L("Gửi danh thiếp tới ", "Send a contact card to ") + m_currentConvName, {}});
 }
 
-QVariantList ZaloClient::friendsForCard(const QString& query) const {
+QVariantList ZaloClient::friendsForCard(const QString& query, const QString& excludeGroupId) const {
     const QStringList terms = Models::foldTerms(query.trimmed());
+    QSet<QString> exclude;
+    if (const auto roster = m_groupRosters.constFind(excludeGroupId); !excludeGroupId.isEmpty() && roster != m_groupRosters.cend())
+        exclude = QSet<QString>(roster->members.cbegin(), roster->members.cend());
     struct Row {
         QCollatorSortKey key;
         QVariantMap map;
@@ -408,6 +411,7 @@ QVariantList ZaloClient::friendsForCard(const QString& query) const {
     for (const QString& id : m_friendIds) {
         const QString name = displayNameOf(id);
         if (name.isEmpty()) continue;
+        if (exclude.contains(id)) continue;
         if (!terms.isEmpty() && !Models::containsAllTerms(Models::foldForSearch(name), terms)) continue;
         rows.append(Row{collator.sortKey(name), QVariantMap{{"id", id}, {"name", name}, {"avatar", m_users.value(id).avatar}}});
     }
@@ -499,6 +503,23 @@ void ZaloClient::addMemberToGroup(const QString& groupId, const QString& memberI
             }
         });
     }
+}
+
+void ZaloClient::addMembersToGroup(const QString& groupId, const QStringList& memberIds) {
+    if (groupId.isEmpty() || memberIds.isEmpty()) return;
+    if (!m_isLoggedIn || !m_apiClient->session()) {
+        emit groupMembersAddFinished(false, L("Bạn cần đăng nhập trước.", "Please sign in first."));
+        return;
+    }
+    m_apiClient->session()->addUserToGroup(groupId, memberIds,
+        [this, groupId, count = memberIds.size()](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!ok) {
+                emit groupMembersAddFinished(false, L("Thêm thành viên thất bại: ", "Failed to add members: ") + friendlyError(err, code));
+                return;
+            }
+            loadGroupInfo({groupId});
+            emit groupMembersAddFinished(true, L("Đã thêm %1 thành viên vào nhóm", "Added %1 member(s) to the group").arg(count));
+        });
 }
 
 void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& memberId) {
