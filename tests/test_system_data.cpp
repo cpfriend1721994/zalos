@@ -920,6 +920,20 @@ private slots:
         QVERIFY2(status.contains("details needed to read"), qPrintable(status));
     }
 
+    void testPhoneSyncFirstConfirmationWaitsLonger() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        using W = MHS::Wait;
+        constexpr int kConfirmedAtMinuteFour = 4 * 60 * 1000 + 22 * 1000;
+        QVERIFY(MHS::waitMs(W::FirstConfirm) > kConfirmedAtMinuteFour);
+        QCOMPARE(MHS::waitMs(W::FirstConfirm), 10 * 60 * 1000);
+        QCOMPARE(MHS::v2RequestWait("conversation"), W::FirstConfirm);
+        QCOMPARE(MHS::v2RequestWait("message"), W::Confirm);
+        QCOMPARE(MHS::waitMs(W::Confirm), 3 * 60 * 1000);
+        QCOMPARE(MHS::confirmWaitAfterV2SignalMs(0), 3 * 60 * 1000);
+        QCOMPARE(MHS::confirmWaitAfterV2SignalMs(60 * 1000), 2 * 60 * 1000);
+        QCOMPARE(MHS::confirmWaitAfterV2SignalMs(5 * 60 * 1000), 0);
+    }
+
     void testPhoneSyncV2ImportingStateIsNotFlipped() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         QVERIFY(MHS::holdsImportingState(MHS::Importing, MHS::PhonePreparing, true, true));

@@ -46,6 +46,7 @@ namespace Zalos::Core::Sync {
 namespace {
 
 constexpr int kConfirmTimeoutMs = 3 * 60 * 1000;
+constexpr int kFirstConfirmTimeoutMs = 10 * 60 * 1000;
 constexpr int kBackupTimeoutMs = 30 * 60 * 1000;
 constexpr int kNoiseBatch = 100;
 constexpr int kDownloadStallMs = 2 * 60 * 1000;
@@ -143,6 +144,7 @@ void MobileHistorySync::armTimeout(Wait wait) {
 
 int MobileHistorySync::waitMs(Wait wait) {
     switch (wait) {
+    case Wait::FirstConfirm: return kFirstConfirmTimeoutMs;
     case Wait::Confirm: return kConfirmTimeoutMs;
     case Wait::PhoneBackup: return kBackupTimeoutMs;
     case Wait::Download: return kDownloadStallMs;
@@ -152,6 +154,14 @@ int MobileHistorySync::waitMs(Wait wait) {
     case Wait::None: break;
     }
     return 0;
+}
+
+MobileHistorySync::Wait MobileHistorySync::v2RequestWait(const QString& type) {
+    return type == QLatin1String("conversation") ? Wait::FirstConfirm : Wait::Confirm;
+}
+
+int MobileHistorySync::confirmWaitAfterV2SignalMs(int elapsedMs) {
+    return qMax(0, kConfirmTimeoutMs - qMax(0, elapsedMs));
 }
 
 void MobileHistorySync::onTimeout() {
@@ -188,6 +198,7 @@ void MobileHistorySync::onTimeout() {
             return;
         }
         break;
+    case Wait::FirstConfirm:
     case Wait::Confirm:
         if (m_state == WaitingConfirm && !m_v2Active
             && V2::decideFallback(0, true, m_sawSyncV2) == V2::FallbackTrigger::ConfirmTimeoutAfterV2) {
@@ -740,7 +751,7 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
     const quint64 gen = ++m_generation;
     setState(WaitingConfirm, L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn sang máy tính.",
                                "Request sent. Open Zalo on your phone and tap Allow to transfer messages."), 5);
-    armTimeout(Wait::Confirm);
+    armTimeout(Wait::FirstConfirm);
     m_session->pullMobileMessages(m_pcName, m_keys.publicKeyBase64, 0, 0, false,
         [this, gen](bool ok, const QJsonValue&, const QString& error, int code) {
             log(QStringLiteral("pull_mobile_msg ok=%1 code=%2").arg(ok).arg(code));
@@ -941,7 +952,7 @@ void MobileHistorySync::sendV2SessionRequest(const QString& type, int priority, 
     };
 
     ++m_generation;
-    armTimeout(Wait::Confirm);
+    armTimeout(v2RequestWait(type));
     m_v2OpenSyncIds.append(m_v2SyncId);
     if (type == QLatin1String("conversation")) m_v2ConversationSyncId = m_v2SyncId;
     m_v2AwaitingAck = true;
@@ -1074,7 +1085,12 @@ void MobileHistorySync::handleControl(const QJsonObject& content) {
                 handleV2Control(act, data);
                 return;
             }
-            if (active) m_sawSyncV2 = true;
+            if (active && !m_sawSyncV2) {
+                m_sawSyncV2 = true;
+                if (m_wait == Wait::FirstConfirm && m_timeout.isActive()) {
+                    m_timeout.start(confirmWaitAfterV2SignalMs(m_timeout.interval() - m_timeout.remainingTime()));
+                }
+            }
         }
         if (active) {
             Network::ErrorCatalog::trace("phone-sync", QStringLiteral("unhandled event act_type=%1 act=%2 status=%3 while waiting")

@@ -107,8 +107,10 @@ public:
                                  const QString& myPlainUid, const QString& myNoisedUid, int* skipped = nullptr,
                                  int startRow = 0, int maxRows = -1, QHash<QString, int>* reasons = nullptr,
                                  bool v2Rows = false);
-    enum class Wait { None, Confirm, PhoneBackup, Download, FirstBatch, BatchIdle, SessionInfo };
+    enum class Wait { None, FirstConfirm, Confirm, PhoneBackup, Download, FirstBatch, BatchIdle, SessionInfo };
     static int waitMs(Wait wait);
+    static Wait v2RequestWait(const QString& type);
+    static int confirmWaitAfterV2SignalMs(int elapsedMs);
     enum class TransferErrorKind { Ignore, PhoneIdle, PhoneActive, Failed };
     static TransferErrorKind classifyTransferError(const QJsonObject& data);
     static int downloadRetryDelayMs(int httpStatus, int networkError, int attempt, const QByteArray& retryAfter,
