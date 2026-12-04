@@ -177,7 +177,9 @@ void MobileHistorySync::onTimeout() {
         onV2SessionInfoMissing();
         return;
     }
-    const Wait wait = std::exchange(m_wait, Wait::None);
+    const Wait expired = std::exchange(m_wait, Wait::None);
+    const bool askingUser = m_state == WaitingConfirm && expired != Wait::Download && expired != Wait::FirstConfirm;
+    const Wait wait = askingUser ? Wait::Confirm : expired;
     switch (wait) {
     case Wait::FirstBatch:
         if (m_v2Active && !v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))) {
@@ -205,14 +207,12 @@ void MobileHistorySync::onTimeout() {
             return;
         }
         break;
-    case Wait::PhoneBackup:
-        if (m_state != WaitingConfirm) {
-            const QString reason = L("Điện thoại chưa gửi bản sao lưu sau 30 phút.", "The phone did not send a backup within 30 minutes.");
-            if (m_v2Active) endV2OnStall(reason);
-            else fail(reason);
-            return;
-        }
-        [[fallthrough]];
+    case Wait::PhoneBackup: {
+        const QString reason = L("Điện thoại chưa gửi bản sao lưu sau 30 phút.", "The phone did not send a backup within 30 minutes.");
+        if (m_v2Active) endV2OnStall(reason);
+        else fail(reason);
+        return;
+    }
     case Wait::FirstConfirm:
     case Wait::Confirm:
         if (m_state == WaitingConfirm && !m_v2Active
@@ -1669,6 +1669,8 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
     if (act == QLatin1String("transfer_status")) {
         const int status = data.value("status").toVariant().toInt();
         if (status == 3) {
+            const bool confirmWaitRunning = m_timeout.isActive() && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm);
+            if (!confirmWaitRunning) armTimeout(m_v2Phase == V2Phase::Conversation ? Wait::FirstConfirm : Wait::Confirm);
             setState(WaitingConfirm,
                      L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn.",
                        "Request sent. Open Zalo on your phone and tap Allow to transfer messages."),
