@@ -138,13 +138,16 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
 }
 
 void MobileHistorySync::armTimeout(Wait wait) {
+    const bool confirmWait = wait == Wait::FirstConfirm || wait == Wait::Confirm;
+    const bool dialogDeadlineRunning = m_v2Active && m_state == WaitingConfirm && m_timeout.isActive()
+        && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm);
+    if (dialogDeadlineRunning && !confirmWait) return;
     m_wait = wait;
     m_timeout.start(waitMs(wait));
 }
 
 void MobileHistorySync::armSessionInfoWait(bool keepPause) {
     if (m_timeout.isActive() && m_wait == Wait::SessionInfo) return;
-    if (m_timeout.isActive() && m_state == WaitingConfirm && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm)) return;
     if (keepPause && m_timeout.isActive() && m_wait == Wait::PhoneBackup) return;
     armTimeout(Wait::SessionInfo);
 }

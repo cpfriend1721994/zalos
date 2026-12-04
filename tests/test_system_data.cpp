@@ -1040,6 +1040,10 @@ private slots:
                                  {"msgUrl", "https://example.invalid/batch-0"}});
         QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::Confirm);
         QVERIFY(sync.pendingWaitRemainingMsForTesting() > 60 * 1000);
+        for (const auto wait : {MHS::Wait::BatchIdle, MHS::Wait::FirstBatch, MHS::Wait::Download, MHS::Wait::PhoneBackup}) {
+            sync.armTimeoutForTesting(wait);
+            QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::Confirm);
+        }
     }
 
     void testPhoneSyncFirstConfirmationWaitsLonger() {

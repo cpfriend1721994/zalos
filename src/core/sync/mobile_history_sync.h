@@ -151,6 +151,7 @@ public:
     int queuedV2BatchesForTesting() const { return int(m_v2DownloadQueue.size()); }
     int v2SessionRetriesForTesting() const { return m_v2SessionRetries; }
     Wait pendingWaitForTesting() const { return m_wait; }
+    void armTimeoutForTesting(Wait wait) { armTimeout(wait); }
     int pendingWaitRemainingMsForTesting() const { return m_timeout.remainingTime(); }
     static QStringList v2IdsToResolve(const QVector<BackupConversation>& convs, const QHash<QString, QString>& known,
                                       const QSet<QString>& unresolved, const QString& ownGlobalId);
