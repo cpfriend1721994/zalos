@@ -139,9 +139,10 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
 
 void MobileHistorySync::armTimeout(Wait wait) {
     const bool confirmWait = wait == Wait::FirstConfirm || wait == Wait::Confirm;
-    const bool dialogDeadlineRunning = m_v2Active && m_state == WaitingConfirm && m_timeout.isActive()
-        && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm);
-    if (dialogDeadlineRunning && !confirmWait) return;
+    if (m_v2Active && m_state == WaitingConfirm && !confirmWait && wait != Wait::Download) {
+        if (m_timeout.isActive() && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm)) return;
+        wait = m_v2Phase == V2Phase::Conversation ? Wait::FirstConfirm : Wait::Confirm;
+    }
     m_wait = wait;
     m_timeout.start(waitMs(wait));
 }
@@ -1674,7 +1675,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         const int status = data.value("status").toVariant().toInt();
         if (status == 3) {
             const bool confirmWaitRunning = m_timeout.isActive() && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm);
-            if (!confirmWaitRunning) armTimeout(m_v2Phase == V2Phase::Conversation ? Wait::FirstConfirm : Wait::Confirm);
+            if (!confirmWaitRunning && !m_v2InFlightDownload) armTimeout(m_v2Phase == V2Phase::Conversation ? Wait::FirstConfirm : Wait::Confirm);
             setState(WaitingConfirm,
                      L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn.",
                        "Request sent. Open Zalo on your phone and tap Allow to transfer messages."),
