@@ -1,0 +1,217 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import Zalos
+
+Rectangle {
+    id: bar
+    objectName: "chatHeaderBar"
+    property bool compactWindow: false
+    property bool headerOverflow: false
+    property bool headerSearchOverflow: false
+    property bool searchOpen: false
+    signal headerTargetRequested()
+    signal searchToggled()
+    signal moreRequested(Item anchor)
+    color: ThemeManager.surfaceColor
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        color: ThemeManager.borderColor
+        z: 2
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: Theme.dp(12)
+        anchors.rightMargin: Theme.dp(16)
+        spacing: Theme.dp(10)
+
+        ZIconButton {
+            id: btnBack
+            visible: bar.compactWindow
+            iconName: "arrow_left"
+            iconSize: 16
+            tooltip: I18n.t("Quay lại danh sách hội thoại", "Back to conversations")
+            tooltipDelay: 0
+            onClicked: ZaloClient.openWelcomeScreen()
+        }
+
+        ZAvatar {
+            id: headerAvatar
+            objectName: "chatHeaderAvatar"
+            size: 40
+            avatarUrl: ZaloClient.currentConversationAvatar
+            name: ZaloClient.currentConversationName
+            isOnline: ZaloClient.currentConversationIsOnline
+            isGroup: ZaloClient.currentConversationIsGroup
+            isVerified: ZaloClient.currentConversationIsOfficial || ZaloClient.currentConversationIsCloud
+            memberCount: ZaloClient.currentConversationMemberCount
+            memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : []
+            showStatusDot: !ZaloClient.currentConversationIsGroup && !ZaloClient.currentConversationIsOfficial && !ZaloClient.currentConversationIsCloud
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                hoverEnabled: true
+                onClicked: bar.headerTargetRequested()
+                ZTip {
+                    shown: parent.containsMouse
+                    delay: 350
+                    text: I18n.t("Xem thông tin hội thoại", "View conversation info")
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Number.POSITIVE_INFINITY
+            spacing: 2
+
+            Text {
+                text: ZaloClient.currentConversationName.length > 0
+                      ? ZaloClient.currentConversationName
+                      : I18n.t("Người dùng Zalo", "Zalo user")
+                textFormat: Text.PlainText
+                font.family: Theme.fontFamily
+                font.weight: Font.DemiBold
+                font.pixelSize: Theme.fontSubtitle
+                color: ThemeManager.textColor
+                font.underline: headerNameMouse.containsMouse
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
+
+                MouseArea {
+                    id: headerNameMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: bar.headerTargetRequested()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 5
+                visible: !ZaloClient.currentConversationIsCloud && (ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationIsOnline
+                         || ZaloClient.currentConversationStatus.length > 0 || ZaloClient.currentConversationHasPresence)
+
+                ZIcon {
+                    visible: !ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline
+                    name: "dot"
+                    size: 7
+                    color: Theme.onlineGreen
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: {
+                        if (ZaloClient.currentConversationIsCloud) return "";
+                        if (ZaloClient.currentConversationIsGroup) {
+                            return ZaloClient.currentConversationMemberCount > 0
+                                   ? (ZaloClient.currentConversationMemberCount + I18n.t(" thành viên", " members"))
+                                   : I18n.t("Nhóm", "Group");
+                        }
+                        if (ZaloClient.currentConversationIsOnline) {
+                            return I18n.t("Đang hoạt động", "Active now");
+                        }
+                        if (ZaloClient.currentConversationStatus.length > 0) return ZaloClient.currentConversationStatus;
+                        return ZaloClient.currentConversationHasPresence ? I18n.t("Truy cập gần đây", "Recently active") : "";
+                    }
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
+                    color: (!ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline)
+                           ? Theme.onlineGreen
+                           : ThemeManager.secondaryTextColor
+                    font.underline: ZaloClient.currentConversationIsGroup && memberCountMouse.containsMouse
+                    MouseArea {
+                        id: memberCountMouse
+                        anchors.fill: parent
+                        enabled: ZaloClient.currentConversationIsGroup
+                        hoverEnabled: true
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: ZaloClient.ui.showConversationInfo = true
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            spacing: 4
+
+            ZIconButton {
+                id: btnAddMember
+                visible: ZaloClient.currentConversationCanCreateGroup && !bar.headerOverflow
+                iconName: "user_add"
+                iconSize: 20
+                tooltip: ZaloClient.currentConversationIsGroup
+                    ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
+                    : I18n.t("Tạo nhóm với người này", "Create group with this person")
+                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId) : ZaloClient.ui.openCreateGroup()
+            }
+
+            ZIconButton {
+                id: btnSearch
+                visible: !bar.headerSearchOverflow
+                iconName: "search"
+                iconColor: bar.searchOpen ? Theme.zaloBlue : ThemeManager.textColor
+                highlighted: bar.searchOpen
+                pressTint: false
+                tooltip: I18n.t("Tìm kiếm trong tin nhắn", "Search messages")
+                onClicked: bar.searchToggled()
+            }
+
+            ZIconButton {
+                id: btnVoiceCall
+                visible: ZaloClient.currentConversationCanCall
+                iconName: "phone"
+                tooltip: ZaloClient.currentConversationIsGroup
+                    ? I18n.t("Cuộc gọi thoại nhóm", "Group voice call")
+                    : I18n.t("Cuộc gọi thoại", "Voice call")
+                onClicked: {
+                    if (ZaloClient.currentConversationIsGroup) ZaloClient.startGroupCall(false);
+                    else ZaloClient.startVoiceCall();
+                }
+            }
+
+            ZIconButton {
+                id: btnVideoCall
+                visible: ZaloClient.currentConversationCanCall
+                iconName: "video"
+                tooltip: ZaloClient.currentConversationIsGroup
+                    ? I18n.t("Cuộc gọi video nhóm", "Group video call")
+                    : I18n.t("Cuộc gọi video", "Video call")
+                onClicked: {
+                    if (ZaloClient.currentConversationIsGroup) ZaloClient.startGroupCall(true);
+                    else ZaloClient.startVideoCall();
+                }
+            }
+
+            ZIconButton {
+                id: btnInfo
+                visible: !bar.headerOverflow
+                iconName: "sidebar_panel"
+                iconColor: ZaloClient.ui.showConversationInfo ? Theme.zaloBlue : ThemeManager.textColor
+                highlighted: ZaloClient.ui.showConversationInfo
+                pressTint: false
+                tooltip: I18n.t("Thông tin hội thoại", "Conversation info")
+                onClicked: ZaloClient.ui.toggleConversationInfo()
+            }
+
+            ZIconButton {
+                id: btnHeaderMore
+                objectName: "headerMoreButton"
+                visible: bar.headerOverflow
+                iconName: "more_horiz"
+                tooltip: I18n.t("Thêm", "More")
+                onClicked: bar.moreRequested(btnHeaderMore)
+            }
+        }
+    }
+}

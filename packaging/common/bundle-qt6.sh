@@ -60,18 +60,12 @@ for mod in QtQml QtMultimedia; do
     [ -d "${QT_QML_SRC}/${mod}" ] && cp -a "${QT_QML_SRC}/${mod}" "${DEST_QT}/qml/"
 done
 rm -rf "${DEST_QT}/qml/QtQml/XmlListModel"
-mkdir -p "${DEST_QT}/qml/QtQuick/Controls"
+mkdir -p "${DEST_QT}/qml/QtQuick"
 for f in qmldir libqtquick2plugin.so; do
     [ -f "${QT_QML_SRC}/QtQuick/${f}" ] && cp -L "${QT_QML_SRC}/QtQuick/${f}" "${DEST_QT}/qml/QtQuick/"
 done
 for sub in Layouts Window Templates Effects; do
     [ -d "${QT_QML_SRC}/QtQuick/${sub}" ] && cp -a "${QT_QML_SRC}/QtQuick/${sub}" "${DEST_QT}/qml/QtQuick/"
-done
-for f in qmldir libqtquickcontrols2plugin.so; do
-    [ -f "${QT_QML_SRC}/QtQuick/Controls/${f}" ] && cp -L "${QT_QML_SRC}/QtQuick/Controls/${f}" "${DEST_QT}/qml/QtQuick/Controls/"
-done
-for sub in Basic impl; do
-    [ -d "${QT_QML_SRC}/QtQuick/Controls/${sub}" ] && cp -a "${QT_QML_SRC}/QtQuick/Controls/${sub}" "${DEST_QT}/qml/QtQuick/Controls/"
 done
 find "${DEST_QT}/qml" -type d -name designer -prune -exec rm -rf {} +
 find "${DEST_QT}/qml" -type f \( -name '*.qmltypes' -o -name '*.a' -o -name '*.prl' \) -delete

@@ -40,7 +40,11 @@ QStringList blockFrom(const QStringList& lines, int start) {
 }
 
 QStringList qmlFiles(const QString& dir) {
-    return QDir(dir).entryList({QStringLiteral("*.qml")}, QDir::Files, QDir::Name);
+    QStringList out;
+    QDirIterator it(dir, {QStringLiteral("*.qml")}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) out << it.next().mid(dir.size() + 1);
+    out.sort();
+    return out;
 }
 
 }
@@ -58,7 +62,7 @@ private slots:
 
 void TestQmlGates::qmlStyle() {
     const QString qmlDir = QStringLiteral(ZALOS_SOURCE_DIR) + QStringLiteral("/src/qml");
-    const QStringList iconLines = readLines(qmlDir + QStringLiteral("/ZIcon.qml"));
+    const QStringList iconLines = readLines(qmlDir + QStringLiteral("/common/ZIcon.qml"));
     QVERIFY2(!iconLines.isEmpty(), "src/qml/ZIcon.qml not readable");
 
     QSet<QString> icons;
@@ -88,12 +92,15 @@ void TestQmlGates::qmlStyle() {
     QStringList errors;
     for (const QString& name : qmlFiles(qmlDir)) {
         const QStringList lines = readLines(qmlDir + QLatin1Char('/') + name);
+        const QString base = name.mid(name.lastIndexOf(QLatin1Char('/')) + 1);
         for (int i = 0; i < lines.size(); ++i) {
             const QString& line = lines[i];
             const QString where = QStringLiteral("%1:%2").arg(name).arg(i + 1);
 
+            if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Controls")))
+                errors << QStringLiteral("%1: R14 QtQuick.Controls import (Z-kit is built on QtQuick.Templates)").arg(where);
             const QRegularExpressionMatch control = bareControl.match(line);
-            if (control.hasMatch() && !name.startsWith(QLatin1Char('Z'))) {
+            if (control.hasMatch() && !base.startsWith(QLatin1Char('Z'))) {
                 bool hasBackground = false;
                 for (const QString& l : blockFrom(lines, i)) hasBackground |= l.contains(QStringLiteral("background:"));
                 if (!hasBackground)
@@ -170,7 +177,7 @@ void TestQmlGates::qmlStyle() {
                     errors << QStringLiteral("%1: R12 dynamic text without textFormat (use Text.PlainText)").arg(where);
             }
 
-            if (name != QLatin1String("Theme.qml") && fontLiteral.match(line).hasMatch())
+            if (base != QLatin1String("Theme.qml") && fontLiteral.match(line).hasMatch())
                 errors << QStringLiteral("%1: R11 literal font.pixelSize (use a Theme.font* token)").arg(where);
         }
     }
@@ -196,7 +203,7 @@ void TestQmlGates::qmlStyle() {
             errors << QStringLiteral("CMakeLists.txt: R9 missing src/qml/%1 in qt_add_qml_module").arg(name);
     }
 
-    const QString settingsText = readLines(qmlDir + QStringLiteral("/SettingsModal.qml")).join(QLatin1Char('\n'));
+    const QString settingsText = readLines(qmlDir + QStringLiteral("/settings/SettingsModal.qml")).join(QLatin1Char('\n'));
     const QRegularExpression tabKeysRe(QStringLiteral(R"re(tabKeys:\s*\[([^\]]+)\])re"));
     const QRegularExpressionMatch tkMatch = tabKeysRe.match(settingsText);
     if (tkMatch.hasMatch()) {

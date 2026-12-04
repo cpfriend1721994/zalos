@@ -1,0 +1,102 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import Zalos
+
+RowLayout {
+    id: voiceRow
+    property var extra
+    property string href
+    property bool isVoice
+    property string msgId
+    spacing: 10
+    readonly property bool playing: ZaloClient.playingVoiceId === voiceRow.msgId
+    Rectangle {
+        Layout.preferredWidth: Theme.dp(32)
+        Layout.preferredHeight: Theme.dp(32)
+        radius: width / 2
+        color: Theme.zaloBlue
+        ZIcon { anchors.centerIn: parent; name: voiceRow.playing && !ZaloClient.voicePaused ? "pause" : "play"; size: 18; color: "#FFFFFF" }
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: ZaloClient.toggleVoice(voiceRow.msgId, voiceRow.href)
+            ZTip {
+                shown: parent.containsMouse
+                delay: 500
+                text: I18n.t("Phát / dừng tin nhắn thoại", "Play / stop voice message")
+            }
+        }
+    }
+    Item {
+        objectName: "voiceSeekBar"
+        Layout.preferredWidth: Theme.dp(140)
+        Layout.preferredHeight: Theme.dp(24)
+        readonly property real progress: voiceRow.playing && ZaloClient.voiceDuration > 0
+            ? Math.min(1, ZaloClient.voicePosition / ZaloClient.voiceDuration) : 0
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            height: 4
+            radius: 2
+            color: ThemeManager.dividerColor
+            Rectangle {
+                width: parent.width * parent.parent.progress
+                height: parent.height
+                radius: 2
+                color: Theme.zaloBlue
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: voiceRow.playing && ZaloClient.voiceDuration > 0
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: (mouse) => ZaloClient.seekVoice(Math.round(mouse.x / width * ZaloClient.voiceDuration))
+        }
+    }
+    Text {
+        textFormat: Text.PlainText
+        readonly property int secs: voiceRow.playing && ZaloClient.voiceDuration > 0
+            ? Math.round(ZaloClient.voicePosition / 1000)
+            : (voiceRow.isVoice ? Math.round((voiceRow.extra.durationMs || 0) / 1000) : 0)
+        visible: secs > 0 || voiceRow.playing
+        text: Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSmall
+        color: ThemeManager.secondaryTextColor
+    }
+    Rectangle {
+        objectName: "voiceSpeedChip"
+        visible: voiceRow.playing
+        Layout.preferredHeight: 20
+        Layout.preferredWidth: speedLabel.implicitWidth + 14
+        radius: 10
+        color: speedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
+        Text {
+            textFormat: Text.PlainText
+            id: speedLabel
+            anchors.centerIn: parent
+            text: ZaloClient.voicePlaybackRate + "×"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontCaption
+            font.weight: Font.DemiBold
+            color: ThemeManager.textColor
+        }
+        MouseArea {
+            id: speedMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                const r = ZaloClient.voicePlaybackRate;
+                ZaloClient.setVoicePlaybackRate(r < 1.25 ? 1.5 : (r < 1.75 ? 2 : 1));
+            }
+            ZTip {
+                shown: parent.containsMouse
+                delay: 500
+                text: I18n.t("Đổi tốc độ phát", "Change playback speed")
+            }
+        }
+    }
+}

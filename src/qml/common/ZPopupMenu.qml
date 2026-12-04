@@ -1,0 +1,20 @@
+import QtQuick.Templates as T
+import QtQuick
+import Zalos
+
+ZPopup {
+    id: menu
+    property real cornerRadius: Theme.dp(8)
+    property real minMenuWidth: Theme.dp(200)
+    property real maxMenuWidth: Theme.dp(360)
+    width: Math.min(maxMenuWidth, Math.max(minMenuWidth, Math.ceil(implicitContentWidth) + leftPadding + rightPadding))
+    padding: Theme.dp(6)
+    margins: Theme.dp(8)
+    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    background: Rectangle {
+        color: ThemeManager.surfaceColor
+        radius: menu.cornerRadius
+        border.color: ThemeManager.borderColor
+        border.width: 1
+    }
+}

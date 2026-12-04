@@ -1,11 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
-ApplicationWindow {
+T.ApplicationWindow {
     id: mainWindow
     visible: !ZaloClient.launchHidden
     width: 1040
@@ -75,7 +74,7 @@ ApplicationWindow {
     }
 
     WindowResizeFrame {
-        parent: Overlay.overlay
+        parent: T.Overlay.overlay
         window: mainWindow
         visible: ZaloClient.customWindowFrameActive
     }
@@ -343,7 +342,7 @@ ApplicationWindow {
         id: loginLoader
         active: !ZaloClient.isLoggedIn && !ZaloClient.isRestoringSession && !ZaloClient.isOfflineMode
         anchors.fill: parent
-        source: active ? Qt.resolvedUrl("LoginView.qml") : ""
+        source: active ? Qt.resolvedUrl("auth/LoginView.qml") : ""
         onLoaded: mainWindow.ensureLoginWindowHeight()
     }
 
@@ -392,7 +391,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: Theme.dp(260)
-                source: active ? Qt.resolvedUrl("WelcomeArea.qml") : ""
+                source: active ? Qt.resolvedUrl("auth/WelcomeArea.qml") : ""
             }
 
             Loader {
@@ -401,7 +400,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: Theme.dp(260)
-                source: active ? Qt.resolvedUrl("ChatArea.qml") : ""
+                source: active ? Qt.resolvedUrl("chat/ChatArea.qml") : ""
             }
         }
 
@@ -410,7 +409,7 @@ ApplicationWindow {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
-            source: active ? Qt.resolvedUrl("ContactsView.qml") : ""
+            source: active ? Qt.resolvedUrl("sidebar/ContactsView.qml") : ""
         }
 
         Loader {
@@ -418,7 +417,7 @@ ApplicationWindow {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
-            source: active ? Qt.resolvedUrl("CloudView.qml") : ""
+            source: active ? Qt.resolvedUrl("sidebar/CloudView.qml") : ""
         }
 
         Loader {
@@ -427,7 +426,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
-            source: active ? Qt.resolvedUrl("KikiView.qml") : ""
+            source: active ? Qt.resolvedUrl("modals/KikiView.qml") : ""
         }
     }
 
@@ -605,22 +604,22 @@ ApplicationWindow {
         anchors.fill: parent
         z: 900
     }
-    LazyOverlay { active: ZaloClient.ui.showSettingsModal; source: active ? Qt.resolvedUrl("SettingsModal.qml") : "" }
-    LazyOverlay { z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("UserProfileModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.ui.showAddFriendModal; source: active ? Qt.resolvedUrl("AddFriendModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("CreateGroupModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("ForwardMessageModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("CreatePollModal.qml") : "" }
-    LazyOverlay { z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("PollVoteDialog.qml") : "" }
-    LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("GroupManageModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("GroupJoinModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.labels.manageOpen; source: active ? Qt.resolvedUrl("LabelManageModal.qml") : "" }
-    LazyOverlay { active: ZaloClient.ui.showBusinessToolsModal; source: active ? Qt.resolvedUrl("BusinessToolsModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showSettingsModal; source: active ? Qt.resolvedUrl("settings/SettingsModal.qml") : "" }
+    LazyOverlay { z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("modals/UserProfileModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showAddFriendModal; source: active ? Qt.resolvedUrl("modals/AddFriendModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("modals/CreateGroupModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("modals/CreatePollModal.qml") : "" }
+    LazyOverlay { z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
+    LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("modals/GroupManageModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("modals/GroupJoinModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.labels.manageOpen; source: active ? Qt.resolvedUrl("modals/LabelManageModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showBusinessToolsModal; source: active ? Qt.resolvedUrl("modals/BusinessToolsModal.qml") : "" }
     LazyOverlay {
         id: shortcutsHelpLoader
         z: 930
         active: mainWindow.shortcutsHelpOpen
-        source: active ? Qt.resolvedUrl("ShortcutsDialog.qml") : ""
+        source: active ? Qt.resolvedUrl("settings/ShortcutsDialog.qml") : ""
     }
     Connections {
         target: UiWindow
@@ -635,12 +634,12 @@ ApplicationWindow {
     Loader {
         id: appLinkPopupLoader
         active: false
-        source: Qt.resolvedUrl("AppLinkPopup.qml")
+        source: Qt.resolvedUrl("modals/AppLinkPopup.qml")
     }
     Loader {
         id: hiddenPinPopupLoader
         active: false
-        source: Qt.resolvedUrl("HiddenPinPopup.qml")
+        source: Qt.resolvedUrl("chat/HiddenPinPopup.qml")
     }
     Connections {
         target: ZaloClient
@@ -657,7 +656,7 @@ ApplicationWindow {
     LazyOverlay {
         z: 1500
         active: ImageViewerState.open
-        source: active ? Qt.resolvedUrl("ImageViewer.qml") : ""
+        source: active ? Qt.resolvedUrl("chat/ImageViewer.qml") : ""
         onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
     }
 
@@ -665,13 +664,13 @@ ApplicationWindow {
         id: callOverlayLoader
         z: 2000
         active: !!(ZaloClient.calls && ZaloClient.calls.phase.length > 0)
-        source: active ? Qt.resolvedUrl("CallOverlay.qml") : ""
+        source: active ? Qt.resolvedUrl("call/CallOverlay.qml") : ""
     }
 
     LazyOverlay {
         z: 950
         active: ZaloClient.showSyncPrompt && !ZaloClient.appLock.locked
-        source: active ? Qt.resolvedUrl("SyncPromptDialog.qml") : ""
+        source: active ? Qt.resolvedUrl("modals/SyncPromptDialog.qml") : ""
     }
 
     Connections {
@@ -693,7 +692,7 @@ ApplicationWindow {
     LazyOverlay {
         z: 3000
         active: ZaloClient.appLock.locked
-        source: active ? Qt.resolvedUrl("LockScreen.qml") : ""
+        source: active ? Qt.resolvedUrl("auth/LockScreen.qml") : ""
     }
 
     ZConfirmDialog {

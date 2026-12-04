@@ -1996,9 +1996,9 @@ private slots:
 
         const QByteArray qml =
             "import QtQuick\n"
-            "import QtQuick.Controls.Basic\n"
+            "import QtQuick.Templates as T\n"
             "import Zalos\n"
-            "ApplicationWindow {\n"
+            "T.ApplicationWindow {\n"
             "    id: win\n"
             "    width: 300\n"
             "    height: 420\n"

@@ -6,7 +6,6 @@
 #include <QtQml/QQmlExtensionPlugin>
 #include <QQmlContext>
 #include <QIcon>
-#include <QQuickStyle>
 #include <QProcessEnvironment>
 #include <QCommandLineParser>
 #include <QElapsedTimer>
@@ -498,10 +497,6 @@ int main(int argc, char* argv[]) {
         && !singleInstance.start(launchUrls)) {
         std::cout << "Zalos đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
-    }
-
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-        QQuickStyle::setStyle("Basic");
     }
 
     Zalos::Core::Platform::ThemeManager::registerEmojiFallbackFont();

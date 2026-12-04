@@ -1,0 +1,58 @@
+import QtQuick
+import Zalos
+
+Rectangle {
+    id: root
+
+    property string iconName: ""
+    property int iconSize: 18
+    property color iconColor: ThemeManager.textColor
+    property string tooltip: ""
+    property int tooltipDelay: 350
+    property bool highlighted: false
+    property bool pressTint: true
+    property real pressedScale: 0.92
+    readonly property bool pressed: mouse.pressed
+    readonly property bool hovered: mouse.containsMouse
+
+    signal clicked()
+    signal pressStarted()
+
+    width: Theme.dp(32)
+    height: Theme.dp(32)
+    implicitWidth: Theme.dp(32)
+    implicitHeight: Theme.dp(32)
+    radius: width / 2
+    color: {
+        if (root.pressTint && mouse.pressed) return ThemeManager.selectedColor;
+        return root.highlighted || mouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor;
+    }
+    scale: mouse.pressed ? root.pressedScale : 1.0
+    Behavior on scale { NumberAnimation { duration: 100 } }
+
+    Accessible.role: Accessible.Button
+    Accessible.name: root.tooltip.length > 0 ? root.tooltip : root.iconName
+    Accessible.focusable: true
+    Accessible.onPressAction: root.clicked()
+
+    ZIcon {
+        anchors.centerIn: parent
+        name: root.iconName
+        size: root.iconSize
+        color: root.iconColor
+    }
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onPressed: root.pressStarted()
+        onClicked: root.clicked()
+        ZTip {
+            shown: parent.containsMouse && root.tooltip.length > 0
+            delay: root.tooltipDelay
+            text: root.tooltip
+        }
+    }
+}

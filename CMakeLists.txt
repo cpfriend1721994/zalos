@@ -52,7 +52,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Gui
     Qml
     Quick
-    QuickControls2
+    QuickTemplates2
     Network
     DBus
     Svg
@@ -185,7 +185,7 @@ target_link_libraries(zalos_core_common PRIVATE
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
-    Qt6::QuickControls2
+    Qt6::QuickTemplates2
     Qt6::Network
     Qt6::DBus
     Qt6::Svg
@@ -254,7 +254,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
-set_source_files_properties(src/qml/Theme.qml src/qml/I18n.qml src/qml/ImageViewerState.qml src/qml/UiWindow.qml
+set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/ImageViewerState.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -272,105 +272,113 @@ qt_add_qml_module(zalos_app
     ${ZALOS_QML_MODULE_OPTIONS}
     QML_FILES
         src/qml/Main.qml
-        src/qml/NavigationRail.qml
-        src/qml/Sidebar.qml
-        src/qml/WelcomeArea.qml
-        src/qml/ChatArea.qml
-        src/qml/ChatComposerToolbar.qml
-        src/qml/ChatHeaderBar.qml
-        src/qml/ChatPinOverlay.qml
-        src/qml/ChatSearchBar.qml
-        src/qml/ChatMessageRow.qml
-        src/qml/ChatQuickMessagePopup.qml
-        src/qml/ChatReminderPopup.qml
-        src/qml/ChatMessageMenu.qml
-        src/qml/ChatContactCard.qml
-        src/qml/ChatLinkCard.qml
-        src/qml/ChatBankCard.qml
-        src/qml/ChatLocationCard.qml
-        src/qml/ChatVoiceCard.qml
-        src/qml/ChatCallCard.qml
-        src/qml/Theme.qml
-        src/qml/UiWindow.qml
-        src/qml/LoginView.qml
-        src/qml/SettingsModal.qml
-        src/qml/SettingsStorageTab.qml
-        src/qml/SettingsSyncTab.qml
-        src/qml/SettingsAboutTab.qml
-        src/qml/SettingsGeneralTab.qml
-        src/qml/SettingsLanguageTab.qml
-        src/qml/SettingsAppearanceTab.qml
-        src/qml/SettingsChatTab.qml
-        src/qml/SettingsNotificationsTab.qml
-        src/qml/SettingsPrivacyTab.qml
-        src/qml/SettingsSecurityTab.qml
-        src/qml/SettingsSectionTitle.qml
-        src/qml/SettingsSectionHint.qml
-        src/qml/SettingsRow.qml
-        src/qml/SettingsToggleRow.qml
-        src/qml/SettingsSegmentedOption.qml
-        src/qml/SettingsPreviewOption.qml
-        src/qml/SettingsSoundPicker.qml
-        src/qml/UserProfileModal.qml
-        src/qml/ZConfirmDialog.qml
-        src/qml/AddFriendModal.qml
-        src/qml/CreateGroupModal.qml
-        src/qml/ConversationInfoPanel.qml
-        src/qml/EmojiPickerPopup.qml
-        src/qml/ContactsView.qml
-        src/qml/ZIcon.qml
-        src/qml/ZAvatar.qml
-        src/qml/CallOverlay.qml
-        src/qml/ZMaskEffect.qml
-        src/qml/ZBlurEffect.qml
-        src/qml/ChatJumpDownButton.qml
-        src/qml/ChatReactionJumpButton.qml
-        src/qml/ChatUnreadBar.qml
-        src/qml/ChatPollBlock.qml
-        src/qml/LockScreen.qml
-        src/qml/ZButton.qml
-        src/qml/ZIconButton.qml
-        src/qml/SearchHitRow.qml
-        src/qml/ZModalScrim.qml
-        src/qml/ZEmptyState.qml
-        src/qml/ShortcutsDialog.qml
-        src/qml/ZTextField.qml
-        src/qml/ZEditMenu.qml
-        src/qml/ZComboBox.qml
-        src/qml/SyncPromptDialog.qml
-        src/qml/ForwardMessageModal.qml
-        src/qml/CreatePollModal.qml
-        src/qml/PollVoteDialog.qml
-        src/qml/ZVideoView.qml
-        src/qml/GroupManageModal.qml
-        src/qml/GroupJoinModal.qml
-        src/qml/LabelManageModal.qml
-        src/qml/UpdateBanner.qml
-        src/qml/WindowTitleBar.qml
-        src/qml/WindowResizeFrame.qml
-        src/qml/I18n.qml
-        src/qml/ZMenuRow.qml
-        src/qml/ZMenuDivider.qml
-        src/qml/ZMenuHeader.qml
-        src/qml/ZPopupMenu.qml
-        src/qml/ImageViewer.qml
-        src/qml/ImageViewerState.qml
-        src/qml/ZSwitch.qml
-        src/qml/ZCheckBox.qml
-        src/qml/ZRadio.qml
-        src/qml/ZRoundedImage.qml
-        src/qml/MediaSource.js
-        src/qml/ZSticker.qml
-        src/qml/PopupHost.qml
-        src/qml/PinDetailHost.qml
-        src/qml/AppLinkPopup.qml
-        src/qml/HiddenPinPopup.qml
-        src/qml/PinMenuHost.qml
-        src/qml/PinTopicRow.qml
-        src/qml/PinMoreButton.qml
-        src/qml/CloudView.qml
-        src/qml/KikiView.qml
-        src/qml/BusinessToolsModal.qml
+        src/qml/sidebar/NavigationRail.qml
+        src/qml/sidebar/Sidebar.qml
+        src/qml/auth/WelcomeArea.qml
+        src/qml/chat/ChatArea.qml
+        src/qml/chat/ChatComposerToolbar.qml
+        src/qml/chat/ChatHeaderBar.qml
+        src/qml/chat/ChatPinOverlay.qml
+        src/qml/chat/ChatSearchBar.qml
+        src/qml/chat/ChatMessageRow.qml
+        src/qml/chat/ChatQuickMessagePopup.qml
+        src/qml/chat/ChatReminderPopup.qml
+        src/qml/chat/ChatMessageMenu.qml
+        src/qml/chat/ChatContactCard.qml
+        src/qml/chat/ChatLinkCard.qml
+        src/qml/chat/ChatBankCard.qml
+        src/qml/chat/ChatLocationCard.qml
+        src/qml/chat/ChatVoiceCard.qml
+        src/qml/chat/ChatCallCard.qml
+        src/qml/common/Theme.qml
+        src/qml/common/UiWindow.qml
+        src/qml/auth/LoginView.qml
+        src/qml/settings/SettingsModal.qml
+        src/qml/settings/SettingsStorageTab.qml
+        src/qml/settings/SettingsSyncTab.qml
+        src/qml/settings/SettingsAboutTab.qml
+        src/qml/settings/SettingsGeneralTab.qml
+        src/qml/settings/SettingsLanguageTab.qml
+        src/qml/settings/SettingsAppearanceTab.qml
+        src/qml/settings/SettingsChatTab.qml
+        src/qml/settings/SettingsNotificationsTab.qml
+        src/qml/settings/SettingsPrivacyTab.qml
+        src/qml/settings/SettingsSecurityTab.qml
+        src/qml/settings/SettingsSectionTitle.qml
+        src/qml/settings/SettingsSectionHint.qml
+        src/qml/settings/SettingsRow.qml
+        src/qml/settings/SettingsToggleRow.qml
+        src/qml/settings/SettingsSegmentedOption.qml
+        src/qml/settings/SettingsPreviewOption.qml
+        src/qml/settings/SettingsSoundPicker.qml
+        src/qml/modals/UserProfileModal.qml
+        src/qml/common/ZConfirmDialog.qml
+        src/qml/modals/AddFriendModal.qml
+        src/qml/modals/CreateGroupModal.qml
+        src/qml/chat/ConversationInfoPanel.qml
+        src/qml/chat/EmojiPickerPopup.qml
+        src/qml/sidebar/ContactsView.qml
+        src/qml/common/ZIcon.qml
+        src/qml/common/ZAvatar.qml
+        src/qml/call/CallOverlay.qml
+        src/qml/common/ZMaskEffect.qml
+        src/qml/common/ZBlurEffect.qml
+        src/qml/chat/ChatJumpDownButton.qml
+        src/qml/chat/ChatReactionJumpButton.qml
+        src/qml/chat/ChatUnreadBar.qml
+        src/qml/chat/ChatPollBlock.qml
+        src/qml/auth/LockScreen.qml
+        src/qml/common/ZButton.qml
+        src/qml/common/ZIconButton.qml
+        src/qml/sidebar/SearchHitRow.qml
+        src/qml/common/ZModalScrim.qml
+        src/qml/common/ZEmptyState.qml
+        src/qml/settings/ShortcutsDialog.qml
+        src/qml/common/ZTextField.qml
+        src/qml/common/ZEditMenu.qml
+        src/qml/common/ZComboBox.qml
+        src/qml/modals/SyncPromptDialog.qml
+        src/qml/modals/ForwardMessageModal.qml
+        src/qml/modals/CreatePollModal.qml
+        src/qml/modals/PollVoteDialog.qml
+        src/qml/common/ZVideoView.qml
+        src/qml/modals/GroupManageModal.qml
+        src/qml/modals/GroupJoinModal.qml
+        src/qml/modals/LabelManageModal.qml
+        src/qml/common/UpdateBanner.qml
+        src/qml/common/WindowTitleBar.qml
+        src/qml/common/WindowResizeFrame.qml
+        src/qml/common/I18n.qml
+        src/qml/common/ZMenuRow.qml
+        src/qml/common/ZMenuDivider.qml
+        src/qml/common/ZMenuHeader.qml
+        src/qml/common/ZPopupMenu.qml
+        src/qml/common/ZPopup.qml
+        src/qml/common/ZScrollBar.qml
+        src/qml/common/ZScrollView.qml
+        src/qml/common/ZBusyIndicator.qml
+        src/qml/common/ZSlider.qml
+        src/qml/common/ZProgressBar.qml
+        src/qml/common/ZTextArea.qml
+        src/qml/common/ZTip.qml
+        src/qml/chat/ImageViewer.qml
+        src/qml/common/ImageViewerState.qml
+        src/qml/common/ZSwitch.qml
+        src/qml/common/ZCheckBox.qml
+        src/qml/common/ZRadio.qml
+        src/qml/common/ZRoundedImage.qml
+        src/qml/common/MediaSource.qml
+        src/qml/common/ZSticker.qml
+        src/qml/common/PopupHost.qml
+        src/qml/chat/PinDetailHost.qml
+        src/qml/modals/AppLinkPopup.qml
+        src/qml/chat/HiddenPinPopup.qml
+        src/qml/chat/PinMenuHost.qml
+        src/qml/chat/PinTopicRow.qml
+        src/qml/chat/PinMoreButton.qml
+        src/qml/sidebar/CloudView.qml
+        src/qml/modals/KikiView.qml
+        src/qml/modals/BusinessToolsModal.qml
     RESOURCES
         assets/icons/zalos.svg
         assets/icons/pacman.svg
@@ -402,7 +410,7 @@ target_link_libraries(zalos_app PUBLIC
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
-    Qt6::QuickControls2
+    Qt6::QuickTemplates2
     Qt6::Network
     Qt6::DBus
     Qt6::Svg
