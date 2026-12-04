@@ -875,9 +875,13 @@ private slots:
         QCOMPARE(sync.queuedV2BatchesForTesting(), 4);
 
         QSignalSpy states(&sync, &MHS::stateChanged);
+        int queuedWhenRetrySent = -1;
+        connect(&sync, &MHS::stateChanged, this, [&](int state, const QString& status) {
+            if (state == MHS::PhonePreparing && status.contains("(6/6)")) queuedWhenRetrySent = sync.queuedV2BatchesForTesting();
+        });
         sync.expireTimeoutForTesting();
         QCOMPARE(sync.v2SessionRetriesForTesting(), 1);
-        QCOMPARE(sync.queuedV2BatchesForTesting(), 0);
+        QCOMPARE(queuedWhenRetrySent, 0);
         QVERIFY(!states.isEmpty());
         QCOMPARE(states.first().at(0).toInt(), int(MHS::PhonePreparing));
         QVERIFY(states.first().at(1).toString().contains("(6/6)"));
@@ -976,13 +980,18 @@ private slots:
                                 {"data", QJsonObject{{"status", value}}}});
         };
         status(2);
+        sync.handleControl({{"act_type", "transfer_sync2"}, {"act", "upload_batch"},
+                            {"data", QJsonObject{{"batchType", 1}, {"idx", 0}, {"isLast", true},
+                                                 {"msgUrl", "https://example.invalid/batch-0"}}}});
         status(3);
         QCOMPARE(sync.state(), int(MHS::WaitingConfirm));
+        QCOMPARE(sync.queuedV2BatchesForTesting(), 1);
         QSignalSpy states(&sync, &MHS::stateChanged);
         sync.expireTimeoutForTesting();
         QCOMPARE(sync.state(), int(MHS::Failed));
         const QString text = states.last().at(1).toString();
         QVERIFY2(text.contains("did not confirm"), qPrintable(text));
+        QCOMPARE(sync.v2SessionRetriesForTesting(), 0);
     }
 
     void testPhoneSyncFirstConfirmationWaitsLonger() {

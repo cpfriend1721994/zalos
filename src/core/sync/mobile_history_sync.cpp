@@ -172,7 +172,8 @@ int MobileHistorySync::confirmWaitAfterV2SignalMs(int elapsedMs) {
 
 void MobileHistorySync::onTimeout() {
     if (m_v2Active && (m_v2Importing || m_v2Parsing) && !m_v2InFlightDownload) return;
-    if (m_v2Active && !m_v2HasSession && !m_v2InFlightDownload && !m_v2DownloadQueue.isEmpty()) {
+    if (m_v2Active && m_state != WaitingConfirm && !m_v2HasSession && !m_v2InFlightDownload
+        && !m_v2DownloadQueue.isEmpty()) {
         onV2SessionInfoMissing();
         return;
     }
@@ -259,13 +260,13 @@ void MobileHistorySync::onTimeout() {
 void MobileHistorySync::onV2SessionInfoMissing() {
     log(QStringLiteral("v2 session info missing: queued=%1 seen=%2 retries=%3")
             .arg(m_v2DownloadQueue.size()).arg(m_v2SeenBatchIdxs.size()).arg(m_v2SessionRetries));
+    m_v2DownloadQueue.clear();
     if (m_v2Phase == V2Phase::Message && v2CanRetrySession(m_v2SessionRetries)) {
         ++m_v2SessionRetries;
         m_v2ConvCursor = m_v2SessionStart;
         sendNextV2MessageSession();
         return;
     }
-    m_v2DownloadQueue.clear();
     endV2OnStall(L("Điện thoại không gửi thông tin cần để đọc tin nhắn. Hãy mở Zalo trên điện thoại rồi bấm Đồng bộ lại.",
                    "The phone did not send the details needed to read the messages. Open Zalo on your phone and choose Sync again."));
 }
