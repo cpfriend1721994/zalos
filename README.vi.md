@@ -80,13 +80,13 @@ trước khi phát hành.
 
 | Cách cài đặt | Hệ điều hành hỗ trợ | Kiến trúc | Tự cập nhật | Gọi thoại | Gọi video (Camera) |
 |---|---|---|---|---|---|
-| [**Kho APT**](#ubuntu--debian--kho-apt-khuyên-dùng) *(khuyên dùng)* | Ubuntu 24.04+, Mint, Pop!_OS, Zorin | `amd64` / `arm64` | ✅ `apt upgrade` | ✅ Dùng luôn | ✅ đề xuất sẵn (`libopenh264-7`) |
+| [**Kho APT**](#ubuntu--debian--kho-apt-khuyên-dùng) *(khuyên dùng)* | Ubuntu 24.04+, Mint 22+, Pop!_OS 24.04+, Zorin OS 18+ | `amd64` / `arm64` | ✅ `apt upgrade` | ✅ Dùng luôn | ✅ đề xuất sẵn (`libopenh264-7` / `-8`) |
 | [**Kho DNF**](#fedora--kho-dnf-khuyên-dùng) *(khuyên dùng)* | Fedora 43+ | `x86_64` / `aarch64` | ✅ `dnf upgrade` | ✅ Dùng luôn | ✅ đề xuất sẵn (`openh264`) |
-| [File `.deb` lẻ](#ubuntu-2404-file-deb-lẻ) | Ubuntu 24.04+, Debian & phái sinh | `amd64` / `arm64` | 🔄 Báo trong app | ✅ Dùng luôn | ✅ đề xuất sẵn (`libopenh264-7`) |
+| [File `.deb` lẻ](#ubuntu-2404-file-deb-lẻ) | Ubuntu 24.04+ và phái sinh (Mint 22+, Pop!_OS 24.04+, Zorin OS 18+) | `amd64` / `arm64` | 🔄 Báo trong app | ✅ Dùng luôn | ✅ đề xuất sẵn (`libopenh264-7` / `-8`) |
 | [File `.rpm` lẻ](#fedora-43-file-rpm-lẻ) | Fedora 43+ | `x86_64` / `aarch64` | 🔄 Báo trong app | ✅ Dùng luôn | ✅ đề xuất sẵn (`openh264`) |
 | [**Snap**](#snap) | Ubuntu & distro có `snapd` | `amd64` / `arm64` / `armhf` / `riscv64` | ✅ Snap Store | ✅ Dùng luôn | ✅ Đóng gói sẵn (`libopenh264-8`); cấp quyền camera |
 | [**Nix Flake**](#nixos--nix) | NixOS / Nix | `x86_64` / `aarch64` | 🔄 `nix profile upgrade` | ✅ Dùng luôn | ✅ Đóng gói sẵn |
-| [**AppImage**](#appimage-di-động-glibc--235) | Mọi distro hiện đại (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE) | `x86_64` / `aarch64` | ✅ `zsync` / trong app | ✅ Dùng luôn *(desktop)* | ➕ `libopenh264-7` / `openh264` |
+| [**AppImage**](#appimage-di-động-glibc--235) | Mọi distro hiện đại (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE Tumbleweed) | `x86_64` / `aarch64` | ✅ `zsync` / trong app | ✅ Dùng luôn *(desktop)* | ➕ `libopenh264-6` / `-7` / `-8` hoặc `openh264` |
 
 ### Ubuntu / Debian — Kho APT (khuyên dùng)
 ```bash
