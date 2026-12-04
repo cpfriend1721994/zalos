@@ -204,6 +204,14 @@ void MobileHistorySync::onTimeout() {
             return;
         }
         break;
+    case Wait::PhoneBackup:
+        if (m_state != WaitingConfirm) {
+            const QString reason = L("Điện thoại chưa gửi bản sao lưu sau 30 phút.", "The phone did not send a backup within 30 minutes.");
+            if (m_v2Active) endV2OnStall(reason);
+            else fail(reason);
+            return;
+        }
+        [[fallthrough]];
     case Wait::FirstConfirm:
     case Wait::Confirm:
         if (m_state == WaitingConfirm && !m_v2Active
@@ -231,12 +239,6 @@ void MobileHistorySync::onTimeout() {
             return;
         }
         break;
-    case Wait::PhoneBackup: {
-        const QString reason = L("Điện thoại chưa gửi bản sao lưu sau 30 phút.", "The phone did not send a backup within 30 minutes.");
-        if (m_v2Active) endV2OnStall(reason);
-        else fail(reason);
-        return;
-    }
     case Wait::Download:
         fail(L("Tải bản sao lưu bị gián đoạn do mất kết nối mạng quá lâu.",
                "Backup download timed out due to network inactivity."));

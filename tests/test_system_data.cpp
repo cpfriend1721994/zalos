@@ -963,6 +963,28 @@ private slots:
         QVERIFY(sync.pendingWaitRemainingMsForTesting() < firstDeadline);
     }
 
+    void testPhoneSyncV2UnansweredDialogAfterPauseIsReportedAsUnconfirmed() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.setLanguage("en");
+        sync.beginV2MessageSessionForTesting(6, 0, 0);
+        const auto status = [&sync](int value) {
+            sync.handleControl({{"act_type", "transfer_sync2"}, {"act", "transfer_status"},
+                                {"data", QJsonObject{{"status", value}}}});
+        };
+        status(2);
+        status(3);
+        QCOMPARE(sync.state(), int(MHS::WaitingConfirm));
+        QSignalSpy states(&sync, &MHS::stateChanged);
+        sync.expireTimeoutForTesting();
+        QCOMPARE(sync.state(), int(MHS::Failed));
+        const QString text = states.last().at(1).toString();
+        QVERIFY2(text.contains("did not confirm"), qPrintable(text));
+    }
+
     void testPhoneSyncFirstConfirmationWaitsLonger() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         using W = MHS::Wait;
