@@ -36,13 +36,11 @@ Requires:       libxkbcommon-x11
 Requires:       libwayland-client
 Requires:       libwayland-cursor
 Requires:       libwayland-egl
-Requires:       xcb-util-cursor
 Requires:       openssl-libs
 Requires:       xz-libs
 Requires:       zlib
 Requires:       libzstd
 Requires:       libbrotli
-Requires:       libpng
 Requires:       libicu
 Requires:       pulseaudio-libs
 Requires:       libXrandr
