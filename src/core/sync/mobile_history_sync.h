@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -111,6 +112,7 @@ public:
     static int waitMs(Wait wait);
     static Wait v2RequestWait(const QString& type);
     static int confirmWaitAfterV2SignalMs(int elapsedMs);
+    static int sessionInfoWaitMs(qint64 elapsedMs);
     enum class TransferErrorKind { Ignore, PhoneIdle, PhoneActive, Failed };
     static TransferErrorKind classifyTransferError(const QJsonObject& data);
     static int downloadRetryDelayMs(int httpStatus, int networkError, int attempt, const QByteArray& retryAfter,
@@ -153,6 +155,7 @@ public:
     Wait pendingWaitForTesting() const { return m_wait; }
     void armTimeoutForTesting(Wait wait) { armTimeout(wait); }
     int pendingWaitRemainingMsForTesting() const { return m_timeout.remainingTime(); }
+    void ageSessionInfoWaitForTesting(qint64 ms) { m_sessionInfoSince -= ms; }
     static QStringList v2IdsToResolve(const QVector<BackupConversation>& convs, const QHash<QString, QString>& known,
                                       const QSet<QString>& unresolved, const QString& ownGlobalId);
 
@@ -168,6 +171,7 @@ private:
     void onTimeout();
     void armTimeout(Wait wait);
     void armSessionInfoWait(bool keepPause);
+    void extendSessionInfoWait();
     void onV2SessionInfoMissing();
     void startV2Fallback(const QString& why);
     void sendV2SessionRequest(const QString& type, int priority, const QJsonArray& queries, int ussidx,
@@ -206,6 +210,8 @@ private:
     KeyPair m_keys;
     QTimer m_timeout;
     Wait m_wait{Wait::None};
+    QElapsedTimer m_clock;
+    qint64 m_sessionInfoSince{0};
     QPointer<QNetworkReply> m_download;
     QString m_workDir;
 

@@ -924,6 +924,70 @@ private slots:
         QVERIFY2(status.contains("details needed to read"), qPrintable(status));
     }
 
+    void testPhoneSyncV2NewBatchesExtendSessionInfoWaitUpToCap() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QCOMPARE(MHS::sessionInfoWaitMs(-5), 60 * 1000);
+        QCOMPARE(MHS::sessionInfoWaitMs(0), 60 * 1000);
+        QCOMPARE(MHS::sessionInfoWaitMs(150 * 1000), 30 * 1000);
+        QCOMPARE(MHS::sessionInfoWaitMs(200 * 1000), 0);
+
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.beginV2MessageSessionForTesting(6, 0, 0);
+        const auto control = [&sync](const QString& act, const QJsonObject& data) {
+            sync.handleControl({{"act_type", "transfer_sync2"}, {"act", act}, {"data", data}});
+        };
+        const auto batch = [&control](int idx) {
+            control("upload_batch", {{"batchType", 1}, {"idx", idx}, {"isLast", false},
+                                     {"msgUrl", QStringLiteral("https://example.invalid/batch-%1").arg(idx)}});
+        };
+        control("transfer_status", {{"status", 5}});
+        batch(0);
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::SessionInfo);
+
+        sync.ageSessionInfoWaitForTesting(50 * 1000);
+        batch(1);
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::SessionInfo);
+        QVERIFY(sync.pendingWaitRemainingMsForTesting() > 50 * 1000);
+
+        sync.ageSessionInfoWaitForTesting(100 * 1000);
+        batch(2);
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::SessionInfo);
+        QVERIFY(sync.pendingWaitRemainingMsForTesting() <= 32 * 1000);
+        QVERIFY(sync.pendingWaitRemainingMsForTesting() > 20 * 1000);
+
+        control("transfer_status", {{"status", 5}});
+        QVERIFY(sync.pendingWaitRemainingMsForTesting() <= 32 * 1000);
+        QCOMPARE(sync.queuedV2BatchesForTesting(), 3);
+    }
+
+    void testPhoneSyncV2DownloadStallEndsPartially() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        for (const int done : {2, 0}) {
+            MHS sync(&session);
+            sync.setLanguage("en");
+            sync.beginV2MessageSessionForTesting(6, done, 0);
+            sync.armTimeoutForTesting(MHS::Wait::Download);
+            QSignalSpy states(&sync, &MHS::stateChanged);
+            sync.expireTimeoutForTesting();
+            QVERIFY(!states.isEmpty());
+            const QString status = states.last().at(1).toString();
+            if (done > 0) {
+                QCOMPARE(sync.state(), int(MHS::Done));
+                QVERIFY2(status.contains("2 of 6 conversations"), qPrintable(status));
+            } else {
+                QCOMPARE(sync.state(), int(MHS::Failed));
+                QVERIFY2(status.contains("network was down"), qPrintable(status));
+            }
+            QVERIFY2(!status.contains("Backup"), qPrintable(status));
+        }
+    }
+
     void testPhoneSyncV2BatchNoticeWithoutUrlIsNotSuccess() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         QNetworkAccessManager network;

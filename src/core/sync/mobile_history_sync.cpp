@@ -54,6 +54,7 @@ constexpr qint64 kMaxBackupDownloadBytes = qint64(16) << 30;
 constexpr int kReleaseAckMs = 2000;
 constexpr int kBatchIdleMs = 20 * 1000;
 constexpr int kFirstBatchMs = 60 * 1000;
+constexpr int kSessionInfoMaxMs = 3 * 60 * 1000;
 constexpr int kMaxSessionRetries = 1;
 const QString kMetaPhoneSynced = QStringLiteral("phone_history_synced");
 const QString kMetaIncrementalFailed = QStringLiteral("phone_incremental_failed");
@@ -133,6 +134,7 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
     : QObject(parent), m_session(session) {
     QDir(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("sync")))
         .removeRecursively();
+    m_clock.start();
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, &MobileHistorySync::onTimeout);
 }
@@ -151,6 +153,16 @@ void MobileHistorySync::armSessionInfoWait(bool keepPause) {
     if (m_timeout.isActive() && m_wait == Wait::SessionInfo) return;
     if (keepPause && m_timeout.isActive() && m_wait == Wait::PhoneBackup) return;
     armTimeout(Wait::SessionInfo);
+    if (m_wait == Wait::SessionInfo) m_sessionInfoSince = m_clock.elapsed();
+}
+
+void MobileHistorySync::extendSessionInfoWait() {
+    if (!m_timeout.isActive() || m_wait != Wait::SessionInfo) return;
+    m_timeout.start(sessionInfoWaitMs(m_clock.elapsed() - m_sessionInfoSince));
+}
+
+int MobileHistorySync::sessionInfoWaitMs(qint64 elapsedMs) {
+    return int(qBound(qint64(0), qint64(kSessionInfoMaxMs) - qMax(qint64(0), elapsedMs), qint64(kFirstBatchMs)));
 }
 
 int MobileHistorySync::waitMs(Wait wait) {
@@ -246,8 +258,18 @@ void MobileHistorySync::onTimeout() {
         }
         break;
     case Wait::Download:
-        fail(L("Tải bản sao lưu bị gián đoạn do mất kết nối mạng quá lâu.",
-               "Backup download timed out due to network inactivity."));
+        if (!m_v2Active) {
+            fail(L("Tải bản sao lưu bị gián đoạn do mất kết nối mạng quá lâu.",
+                   "Backup download timed out due to network inactivity."));
+            return;
+        }
+        log(QStringLiteral("v2 batch download stalled: queued=%1").arg(m_v2DownloadQueue.size()));
+        ++m_generation;
+        m_v2InFlightDownload = false;
+        m_v2DownloadQueue.clear();
+        if (m_download) m_download->abort();
+        endV2OnStall(L("Mạng bị gián đoạn quá lâu khi nhận tin nhắn từ điện thoại. Hãy kiểm tra kết nối rồi bấm Đồng bộ lại.",
+                       "The network was down too long while receiving messages from the phone. Check your connection and choose Sync again."));
         return;
     case Wait::SessionInfo:
     case Wait::None:
@@ -1763,6 +1785,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
 
         if (batchType == 2) m_v2DownloadQueue.prepend({batchType, msgUrl});
         else m_v2DownloadQueue.append({batchType, msgUrl});
+        if (batchType != 2 && !m_v2HasSession) extendSessionInfoWait();
         processNextV2Download();
     }
 }
