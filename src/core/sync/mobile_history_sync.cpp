@@ -133,20 +133,37 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
     QDir(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("sync")))
         .removeRecursively();
     m_timeout.setSingleShot(true);
-    connect(&m_timeout, &QTimer::timeout, this, [this]() {
-        if (m_v2Active && (m_v2Importing || m_v2Parsing) && !m_v2InFlightDownload) return;
-        if (m_v2Active && m_timeout.interval() == kBatchIdleMs && !m_v2InFlightDownload
-            && m_v2DownloadQueue.isEmpty()) {
-            log(QStringLiteral("v2 session idle: seen=%1 expected=%2 last=%3")
-                    .arg(m_v2SeenBatchIdxs.size()).arg(m_v2ExpectedBatches).arg(m_v2SawLastBatch));
-            ++m_v2PartialSessions;
-            m_v2SessionPartial = true;
-            m_v2SawLastBatch = true;
-            m_v2ExpectedBatches = -1;
-            maybeFinishV2();
-            return;
-        }
-        if (m_v2Active && m_timeout.interval() == kFirstBatchMs && !v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))) {
+    connect(&m_timeout, &QTimer::timeout, this, &MobileHistorySync::onTimeout);
+}
+
+void MobileHistorySync::armTimeout(Wait wait) {
+    m_wait = wait;
+    m_timeout.start(waitMs(wait));
+}
+
+int MobileHistorySync::waitMs(Wait wait) {
+    switch (wait) {
+    case Wait::Confirm: return kConfirmTimeoutMs;
+    case Wait::PhoneBackup: return kBackupTimeoutMs;
+    case Wait::Download: return kDownloadStallMs;
+    case Wait::FirstBatch:
+    case Wait::SessionInfo: return kFirstBatchMs;
+    case Wait::BatchIdle: return kBatchIdleMs;
+    case Wait::None: break;
+    }
+    return 0;
+}
+
+void MobileHistorySync::onTimeout() {
+    if (m_v2Active && (m_v2Importing || m_v2Parsing) && !m_v2InFlightDownload) return;
+    if (m_v2Active && !m_v2HasSession && !m_v2InFlightDownload && !m_v2DownloadQueue.isEmpty()) {
+        onV2SessionInfoMissing();
+        return;
+    }
+    const Wait wait = std::exchange(m_wait, Wait::None);
+    switch (wait) {
+    case Wait::FirstBatch:
+        if (m_v2Active && !v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))) {
             if (m_v2Phase == V2Phase::Message && v2CanRetrySession(m_v2SessionRetries)) {
                 log(QStringLiteral("v2 session retry %1: no batch after the phone confirmed").arg(m_v2SessionRetries + 1));
                 ++m_v2SessionRetries;
@@ -158,30 +175,90 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
             }
             return;
         }
+        [[fallthrough]];
+    case Wait::BatchIdle:
+        if (m_v2Active && !m_v2InFlightDownload && m_v2DownloadQueue.isEmpty()) {
+            log(QStringLiteral("v2 session idle: seen=%1 expected=%2 last=%3")
+                    .arg(m_v2SeenBatchIdxs.size()).arg(m_v2ExpectedBatches).arg(m_v2SawLastBatch));
+            ++m_v2PartialSessions;
+            m_v2SessionPartial = true;
+            m_v2SawLastBatch = true;
+            m_v2ExpectedBatches = -1;
+            maybeFinishV2();
+            return;
+        }
+        break;
+    case Wait::Confirm:
         if (m_state == WaitingConfirm && !m_v2Active
             && V2::decideFallback(0, true, m_sawSyncV2) == V2::FallbackTrigger::ConfirmTimeoutAfterV2) {
             startV2Fallback(QStringLiteral("confirm timeout after transfer_sync2"));
             return;
-        } else if (m_state == WaitingConfirm) {
+        }
+        if (m_state == WaitingConfirm) {
             fail(L("Điện thoại chưa xác nhận yêu cầu đồng bộ. Lưu ý: đồng bộ tin nhắn từ điện thoại (nhất là iPhone) vẫn đang thử nghiệm.",
                    "The phone did not confirm the sync request. Note: syncing messages from the phone (especially iPhone) is still experimental."));
-        } else if (m_state == PhonePreparing && m_v2Active && m_timeout.interval() == kConfirmTimeoutMs
-                   && m_v2Phase == V2Phase::Message && v2CanRetrySession(m_v2SessionRetries)) {
+            return;
+        }
+        if (m_v2Active && m_v2Phase == V2Phase::Message && v2CanRetrySession(m_v2SessionRetries)) {
             log(QStringLiteral("v2 session retry %1: no answer, waking the phone").arg(m_v2SessionRetries + 1));
             if (m_session) m_session->sendSyncV2WakeUp(m_v2SyncId);
             ++m_v2SessionRetries;
             m_v2ConvCursor = m_v2SessionStart;
             sendNextV2MessageSession();
-        } else if (m_state == PhonePreparing && m_v2Active && m_timeout.interval() == kConfirmTimeoutMs) {
-            endV2OnStall(L("Điện thoại không phản hồi yêu cầu đồng bộ sau 3 phút. Hãy mở Zalo trên điện thoại rồi thử lại.",
-                           "The phone did not answer the sync request within 3 minutes. Open Zalo on your phone and try again."));
-        } else if (m_state == PhonePreparing) {
-            fail(L("Điện thoại chưa gửi bản sao lưu sau 30 phút.", "The phone did not send a backup within 30 minutes."));
-        } else if (m_state == Importing && m_download) {
-            fail(L("Tải bản sao lưu bị gián đoạn do mất kết nối mạng quá lâu.",
-                   "Backup download timed out due to network inactivity."));
+            return;
         }
-    });
+        if (m_v2Active) {
+            endV2OnStall(L("Điện thoại không phản hồi yêu cầu đồng bộ sau %1 phút. Hãy mở Zalo trên điện thoại rồi thử lại.",
+                           "The phone did not answer the sync request within %1 minutes. Open Zalo on your phone and try again.")
+                             .arg(waitMs(wait) / 60000));
+            return;
+        }
+        break;
+    case Wait::PhoneBackup: {
+        const QString reason = L("Điện thoại chưa gửi bản sao lưu sau 30 phút.", "The phone did not send a backup within 30 minutes.");
+        if (m_v2Active) endV2OnStall(reason);
+        else fail(reason);
+        return;
+    }
+    case Wait::Download:
+        fail(L("Tải bản sao lưu bị gián đoạn do mất kết nối mạng quá lâu.",
+               "Backup download timed out due to network inactivity."));
+        return;
+    case Wait::SessionInfo:
+    case Wait::None:
+        break;
+    }
+    if (m_v2Active) {
+        endV2OnStall(L("Điện thoại ngừng gửi tin nhắn. Hãy mở Zalo trên điện thoại rồi bấm Đồng bộ lại.",
+                       "The phone stopped sending messages. Open Zalo on your phone and choose Sync again."));
+    } else if (m_state == WaitingConfirm || m_state == PhonePreparing || m_state == Importing) {
+        fail(L("Điện thoại ngừng phản hồi. Hãy mở Zalo trên điện thoại rồi thử lại.",
+               "The phone stopped answering. Open Zalo on your phone and try again."));
+    }
+}
+
+void MobileHistorySync::onV2SessionInfoMissing() {
+    log(QStringLiteral("v2 session info missing: queued=%1 seen=%2 retries=%3")
+            .arg(m_v2DownloadQueue.size()).arg(m_v2SeenBatchIdxs.size()).arg(m_v2SessionRetries));
+    if (m_v2Phase == V2Phase::Message && v2CanRetrySession(m_v2SessionRetries)) {
+        ++m_v2SessionRetries;
+        m_v2ConvCursor = m_v2SessionStart;
+        sendNextV2MessageSession();
+        return;
+    }
+    m_v2DownloadQueue.clear();
+    endV2OnStall(L("Điện thoại không gửi thông tin cần để đọc tin nhắn. Hãy mở Zalo trên điện thoại rồi bấm Đồng bộ lại.",
+                   "The phone did not send the details needed to read the messages. Open Zalo on your phone and choose Sync again."));
+}
+
+void MobileHistorySync::beginV2MessageSessionForTesting(int conversations, int sessionStart, int retries) {
+    m_v2Active = true;
+    m_v2Phase = V2Phase::Message;
+    m_v2PendingConvs.resize(conversations);
+    m_v2SessionStart = sessionStart;
+    m_v2ConvCursor = qMin(conversations, sessionStart + 30);
+    m_v2SessionRetries = retries;
+    m_state = PhonePreparing;
 }
 
 MobileHistorySync::~MobileHistorySync() {
@@ -663,7 +740,7 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
     const quint64 gen = ++m_generation;
     setState(WaitingConfirm, L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn sang máy tính.",
                                "Request sent. Open Zalo on your phone and tap Allow to transfer messages."), 5);
-    m_timeout.start(kConfirmTimeoutMs);
+    armTimeout(Wait::Confirm);
     m_session->pullMobileMessages(m_pcName, m_keys.publicKeyBase64, 0, 0, false,
         [this, gen](bool ok, const QJsonValue&, const QString& error, int code) {
             log(QStringLiteral("pull_mobile_msg ok=%1 code=%2").arg(ok).arg(code));
@@ -864,7 +941,7 @@ void MobileHistorySync::sendV2SessionRequest(const QString& type, int priority, 
     };
 
     ++m_generation;
-    m_timeout.start(kConfirmTimeoutMs);
+    armTimeout(Wait::Confirm);
     m_v2OpenSyncIds.append(m_v2SyncId);
     if (type == QLatin1String("conversation")) m_v2ConversationSyncId = m_v2SyncId;
     m_v2AwaitingAck = true;
@@ -1016,7 +1093,7 @@ void MobileHistorySync::handleControl(const QJsonObject& content) {
         if (action == 1 || action == 3) {
             setState(PhonePreparing, L("Điện thoại đã đồng ý. Đang chờ điện thoại đóng gói và gửi tin nhắn...",
                                        "The phone agreed. Waiting for it to pack and send the messages..."), 15);
-            m_timeout.start(kBackupTimeoutMs);
+            armTimeout(Wait::PhoneBackup);
         } else if (action == 0) {
             fail(L("Yêu cầu đồng bộ đã bị từ chối trên điện thoại.", "The sync request was declined on the phone."));
         } else if (action == 2) {
@@ -1031,7 +1108,7 @@ void MobileHistorySync::handleControl(const QJsonObject& content) {
             break;
         case TransferErrorKind::PhoneActive:
             setState(PhonePreparing, L("Điện thoại đang sao lưu tin nhắn...", "The phone is backing up messages..."), 20);
-            m_timeout.start(kBackupTimeoutMs);
+            armTimeout(Wait::PhoneBackup);
             break;
         case TransferErrorKind::Failed: {
             const int phoneCode = data.value("error_code").toInt();
@@ -1119,7 +1196,7 @@ void MobileHistorySync::download() {
     const quint64 gen = m_generation;
     m_writeFailed = false;
     auto md5Hasher = std::make_shared<QCryptographicHash>(QCryptographicHash::Md5);
-    m_timeout.start(kDownloadStallMs);
+    armTimeout(Wait::Download);
     QPointer<QNetworkReply> reply = m_session->getWithCookies(url);
     m_download = reply;
     if (!reply) {
@@ -1128,7 +1205,7 @@ void MobileHistorySync::download() {
     }
     connect(reply, &QNetworkReply::readyRead, this, [this, reply, file, md5Hasher, gen]() {
         if (!reply || gen != m_generation) return;
-        m_timeout.start(kDownloadStallMs);
+        armTimeout(Wait::Download);
         const QByteArray chunk = reply->readAll();
         if (!m_writeFailed && !chunk.isEmpty()) {
             if (file->write(chunk) != chunk.size()) {
@@ -1146,7 +1223,7 @@ void MobileHistorySync::download() {
             return;
         }
         if (total <= 0) return;
-        m_timeout.start(kDownloadStallMs);
+        armTimeout(Wait::Download);
         setState(Importing, L("Đang tải bản sao lưu từ máy chủ Zalo...", "Downloading the backup from Zalo..."),
                  20 + int(30.0 * double(got) / double(total)));
     });
@@ -1578,7 +1655,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
                        "The phone agreed. Waiting for it to pack and send messages..."),
                      20);
             const bool drained = !m_v2InFlightDownload && m_v2DownloadQueue.isEmpty() && !m_v2Importing;
-            if (drained) m_timeout.start(v2StatusTimeoutMs(status, v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))));
+            if (drained) armTimeout(v2StatusWait(status, v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))));
         } else if (status == 6 || status == 7) {
             releaseV2Sessions(0);
             m_v2Active = false;
@@ -1597,7 +1674,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
                 m_v2WakeUpSent = true;
                 m_session->sendSyncV2WakeUp(m_v2SyncId);
             }
-            if (!m_v2Importing) m_timeout.start(v2StatusTimeoutMs(status, v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))));
+            if (!m_v2Importing) armTimeout(v2StatusWait(status, v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))));
         } else if (status == 9 || status == 10) {
             releaseV2Sessions(2);
             m_v2Active = false;
@@ -1815,10 +1892,10 @@ QStringList MobileHistorySync::v2IdsToResolve(const QVector<BackupConversation>&
     return QStringList(ids.cbegin(), ids.cend());
 }
 
-int MobileHistorySync::drainedQueueTimeoutMs(bool v2Active, bool fulfilled, bool startedNextSession,
-                                             bool seenAnyBatch) {
-    if (!v2Active || fulfilled || startedNextSession) return 0;
-    return seenAnyBatch ? kBatchIdleMs : kBackupTimeoutMs;
+MobileHistorySync::Wait MobileHistorySync::drainedQueueWait(bool v2Active, bool fulfilled, bool startedNextSession,
+                                                          bool seenAnyBatch) {
+    if (!v2Active || fulfilled || startedNextSession) return Wait::None;
+    return seenAnyBatch ? Wait::BatchIdle : Wait::PhoneBackup;
 }
 
 bool MobileHistorySync::spoolV2Batch(const QString& path, const QByteArray& bytes) {
@@ -1883,9 +1960,9 @@ QHash<QString, qint64> MobileHistorySync::v2SessionCheckpoints(const QVector<V2:
     return out;
 }
 
-int MobileHistorySync::v2StatusTimeoutMs(int status, bool seenAnyBatch) {
-    if (status == 2) return kBackupTimeoutMs;
-    return seenAnyBatch ? kBatchIdleMs : kFirstBatchMs;
+MobileHistorySync::Wait MobileHistorySync::v2StatusWait(int status, bool seenAnyBatch) {
+    if (status == 2) return Wait::PhoneBackup;
+    return seenAnyBatch ? Wait::BatchIdle : Wait::FirstBatch;
 }
 
 bool MobileHistorySync::v2BatchSeen(int indexedBatches, int batchUrls) {
@@ -2001,10 +2078,10 @@ void MobileHistorySync::processNextV2Download() {
         if (!v2SessionDrained(true, false, int(m_v2Spooled.size()), m_v2Parsing, m_v2Importing)) return;
         const quint64 generationBefore = m_generation;
         maybeFinishV2();
-        const int ms = drainedQueueTimeoutMs(
+        const Wait wait = drainedQueueWait(
             m_v2Active, v2SessionFulfilled(m_v2SawLastBatch, m_v2ExpectedBatches, int(m_v2SeenBatchIdxs.size())),
             m_generation != generationBefore, v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size())));
-        if (ms > 0) m_timeout.start(ms);
+        if (wait != Wait::None) armTimeout(wait);
         return;
     }
     int nextIdx = -1;
@@ -2014,7 +2091,10 @@ void MobileHistorySync::processNextV2Download() {
             break;
         }
     }
-    if (nextIdx < 0) return;
+    if (nextIdx < 0) {
+        if (m_wait != Wait::SessionInfo || !m_timeout.isActive()) armTimeout(Wait::SessionInfo);
+        return;
+    }
 
     const V2BatchTask task = m_v2DownloadQueue.takeAt(nextIdx);
     m_v2InFlightDownload = true;
@@ -2023,7 +2103,7 @@ void MobileHistorySync::processNextV2Download() {
                  ? L("Đang nhận thông tin đồng bộ từ điện thoại...", "Receiving sync details from the phone...")
                  : L("Đang nhận tin nhắn từ điện thoại...", "Receiving messages from the phone..."),
              v2DownloadProgress(m_v2Active, task.batchType, m_lastProgress));
-    m_timeout.start(kDownloadStallMs);
+    armTimeout(Wait::Download);
 
     const quint64 gen = m_generation;
     QNetworkReply* reply = m_session->getWithCookies(QUrl(task.url));
@@ -2056,7 +2136,7 @@ void MobileHistorySync::processNextV2Download() {
     }
     connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, gen, tooLarge](qint64 got, qint64 total) {
         if (gen != m_generation || !m_v2Active) return;
-        m_timeout.start(kDownloadStallMs);
+        armTimeout(Wait::Download);
         if (got > kMaxV2BatchBytes || total > kMaxV2BatchBytes) {
             *tooLarge = true;
             reply->abort();

@@ -1,5 +1,18 @@
 #include "test_system_support.h"
 
+namespace {
+void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync) {
+    const auto control = [&sync](const QString& act, const QJsonObject& data) {
+        sync.handleControl({{"act_type", "transfer_sync2"}, {"act", act}, {"data", data}});
+    };
+    control("transfer_status", {{"status", 5}});
+    for (int idx : {4, 3, 1, 2}) {
+        control("upload_batch", {{"batchType", 1}, {"idx", idx}, {"isLast", idx == 4},
+                                 {"msgUrl", QStringLiteral("https://example.invalid/batch-%1").arg(idx)}});
+    }
+}
+}
+
 class TestSystemData : public QObject {
     Q_OBJECT
 
@@ -258,13 +271,14 @@ private slots:
 
     void testPhoneSyncDrainedQueueKeepsNextSessionTimer() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
-        constexpr int kBackup = 30 * 60 * 1000;
-        constexpr int kIdle = 20 * 1000;
-        QCOMPARE(MHS::drainedQueueTimeoutMs(true, false, false, false), kBackup);
-        QCOMPARE(MHS::drainedQueueTimeoutMs(true, false, false, true), kIdle);
-        QCOMPARE(MHS::drainedQueueTimeoutMs(true, false, true, true), 0);
-        QCOMPARE(MHS::drainedQueueTimeoutMs(true, true, false, true), 0);
-        QCOMPARE(MHS::drainedQueueTimeoutMs(false, false, false, true), 0);
+        using W = MHS::Wait;
+        QCOMPARE(MHS::drainedQueueWait(true, false, false, false), W::PhoneBackup);
+        QCOMPARE(MHS::drainedQueueWait(true, false, false, true), W::BatchIdle);
+        QCOMPARE(MHS::drainedQueueWait(true, false, true, true), W::None);
+        QCOMPARE(MHS::drainedQueueWait(true, true, false, true), W::None);
+        QCOMPARE(MHS::drainedQueueWait(false, false, false, true), W::None);
+        QCOMPARE(MHS::waitMs(W::PhoneBackup), 30 * 60 * 1000);
+        QCOMPARE(MHS::waitMs(W::BatchIdle), 20 * 1000);
         QVERIFY(MHS::v2SessionFulfilled(true, 3, 3));
         QVERIFY(MHS::v2SessionFulfilled(true, -1, 0));
         QVERIFY(!MHS::v2SessionFulfilled(true, 3, 2));
@@ -800,16 +814,16 @@ private slots:
 
     void testPhoneSyncV2StatusTimers() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
-        constexpr int kPause = 30 * 60 * 1000;
-        constexpr int kFirstBatch = 60 * 1000;
-        constexpr int kIdle = 20 * 1000;
-        QCOMPARE(MHS::v2StatusTimeoutMs(2, false), kPause);
-        QCOMPARE(MHS::v2StatusTimeoutMs(2, true), kPause);
-        QCOMPARE(MHS::v2StatusTimeoutMs(1, false), kFirstBatch);
-        QCOMPARE(MHS::v2StatusTimeoutMs(5, false), kFirstBatch);
-        QCOMPARE(MHS::v2StatusTimeoutMs(4, false), kFirstBatch);
-        QCOMPARE(MHS::v2StatusTimeoutMs(1, true), kIdle);
-        QCOMPARE(MHS::v2StatusTimeoutMs(4, true), kIdle);
+        using W = MHS::Wait;
+        QCOMPARE(MHS::v2StatusWait(2, false), W::PhoneBackup);
+        QCOMPARE(MHS::v2StatusWait(2, true), W::PhoneBackup);
+        QCOMPARE(MHS::v2StatusWait(1, false), W::FirstBatch);
+        QCOMPARE(MHS::v2StatusWait(5, false), W::FirstBatch);
+        QCOMPARE(MHS::v2StatusWait(4, false), W::FirstBatch);
+        QCOMPARE(MHS::v2StatusWait(1, true), W::BatchIdle);
+        QCOMPARE(MHS::v2StatusWait(4, true), W::BatchIdle);
+        QCOMPARE(MHS::waitMs(W::FirstBatch), 60 * 1000);
+        QCOMPARE(MHS::waitMs(W::SessionInfo), 60 * 1000);
         QVERIFY(MHS::v2CanRetrySession(0));
         QVERIFY(!MHS::v2CanRetrySession(1));
         QCOMPARE(MHS::v2AckTimeoutMs(), 10 * 1000);
@@ -847,6 +861,63 @@ private slots:
         QVERIFY(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 9500}}, &upToDate).isEmpty());
         QCOMPARE(upToDate, 1);
         QCOMPARE(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 8000}}, &upToDate).size(), 1);
+    }
+
+    void testPhoneSyncV2RetriesSessionWithoutInfoBatch() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.setLanguage("en");
+        sync.beginV2MessageSessionForTesting(6, 2, 0);
+        feedV2BatchesWithoutSessionInfo(sync);
+        QCOMPARE(sync.queuedV2BatchesForTesting(), 4);
+
+        QSignalSpy states(&sync, &MHS::stateChanged);
+        sync.expireTimeoutForTesting();
+        QCOMPARE(sync.v2SessionRetriesForTesting(), 1);
+        QCOMPARE(sync.queuedV2BatchesForTesting(), 0);
+        QVERIFY(!states.isEmpty());
+        QCOMPARE(states.first().at(0).toInt(), int(MHS::PhonePreparing));
+        QVERIFY(states.first().at(1).toString().contains("(6/6)"));
+    }
+
+    void testPhoneSyncV2EndsPartiallyWhenSessionInfoNeverArrives() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.setLanguage("en");
+        sync.beginV2MessageSessionForTesting(6, 2, 1);
+        feedV2BatchesWithoutSessionInfo(sync);
+
+        QSignalSpy states(&sync, &MHS::stateChanged);
+        sync.expireTimeoutForTesting();
+        QCOMPARE(sync.state(), int(MHS::Done));
+        QVERIFY(!states.isEmpty());
+        const QString status = states.last().at(1).toString();
+        QVERIFY2(status.contains("2 of 6 conversations"), qPrintable(status));
+        QVERIFY2(!status.contains("30 minutes"), qPrintable(status));
+    }
+
+    void testPhoneSyncV2FailsClearlyWhenFirstSessionInfoNeverArrives() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.setLanguage("en");
+        sync.beginV2MessageSessionForTesting(6, 0, 1);
+        feedV2BatchesWithoutSessionInfo(sync);
+
+        QSignalSpy states(&sync, &MHS::stateChanged);
+        sync.expireTimeoutForTesting();
+        QCOMPARE(sync.state(), int(MHS::Failed));
+        const QString status = states.last().at(1).toString();
+        QVERIFY2(!status.contains("30 minutes"), qPrintable(status));
+        QVERIFY2(status.contains("details needed to read"), qPrintable(status));
     }
 
     void testPhoneSyncV2ImportingStateIsNotFlipped() {

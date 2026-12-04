@@ -107,11 +107,13 @@ public:
                                  const QString& myPlainUid, const QString& myNoisedUid, int* skipped = nullptr,
                                  int startRow = 0, int maxRows = -1, QHash<QString, int>* reasons = nullptr,
                                  bool v2Rows = false);
+    enum class Wait { None, Confirm, PhoneBackup, Download, FirstBatch, BatchIdle, SessionInfo };
+    static int waitMs(Wait wait);
     enum class TransferErrorKind { Ignore, PhoneIdle, PhoneActive, Failed };
     static TransferErrorKind classifyTransferError(const QJsonObject& data);
     static int downloadRetryDelayMs(int httpStatus, int networkError, int attempt, const QByteArray& retryAfter,
                                     const QDateTime& now);
-    static int drainedQueueTimeoutMs(bool v2Active, bool fulfilled, bool startedNextSession, bool seenAnyBatch);
+    static Wait drainedQueueWait(bool v2Active, bool fulfilled, bool startedNextSession, bool seenAnyBatch);
     static bool v2SessionFulfilled(bool sawLastBatch, int expectedBatches, int seenBatches);
     static bool spoolV2Batch(const QString& path, const QByteArray& bytes);
     static QByteArray takeV2Batch(const QString& path);
@@ -126,7 +128,7 @@ public:
     static QHash<QString, qint64> v2SessionCheckpoints(const QVector<V2::ParsedSyncV2Conversation>& convs, int begin,
                                                        int end, bool partial, const QSet<QString>& unresolved,
                                                        int storeFailures = 0);
-    static int v2StatusTimeoutMs(int status, bool seenAnyBatch);
+    static Wait v2StatusWait(int status, bool seenAnyBatch);
     static bool v2CanRetrySession(int retries);
     static bool v2StallEndsPartially(int conversationsDone);
     static bool holdsImportingState(int current, int next, bool v2Active, bool importing);
@@ -142,6 +144,10 @@ public:
     static bool v2BatchSeen(int indexedBatches, int batchUrls);
     void onV2RequestAcked(int err);
     void onV2RequestSent();
+    void beginV2MessageSessionForTesting(int conversations, int sessionStart, int retries);
+    void expireTimeoutForTesting() { onTimeout(); }
+    int queuedV2BatchesForTesting() const { return int(m_v2DownloadQueue.size()); }
+    int v2SessionRetriesForTesting() const { return m_v2SessionRetries; }
     static QStringList v2IdsToResolve(const QVector<BackupConversation>& convs, const QHash<QString, QString>& known,
                                       const QSet<QString>& unresolved, const QString& ownGlobalId);
 
@@ -154,6 +160,9 @@ private:
     void setState(int state, const QString& status, int progress);
     void log(const QString& line) const;
     void fail(const QString& reason);
+    void onTimeout();
+    void armTimeout(Wait wait);
+    void onV2SessionInfoMissing();
     void startV2Fallback(const QString& why);
     void sendV2SessionRequest(const QString& type, int priority, const QJsonArray& queries, int ussidx,
                               bool firstOfPhase);
@@ -190,6 +199,7 @@ private:
     QString m_myNoisedUid;
     KeyPair m_keys;
     QTimer m_timeout;
+    Wait m_wait{Wait::None};
     QPointer<QNetworkReply> m_download;
     QString m_workDir;
 
