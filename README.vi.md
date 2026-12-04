@@ -163,7 +163,7 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-7`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
-* Bộ tạo mã QR của Project Nayuki ([MIT](https://github.com/nayuki/QR-Code-generator)): `src/core/network/qrcodegen.*`
+* Mã QR đăng nhập: bộ mã hóa do chính repository viết (`src/core/network/qr_encoder.*`), không có mã bên thứ ba
 
 ---
 

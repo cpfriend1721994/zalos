@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed & Improved
 
+- **Login QR Code Without a Bundled Generator:** the QR code on the login screen and the link preview are now drawn by an encoder written in this project instead of a bundled third-party library. It produces medium error-correction byte-mode codes, which is what login needs.
 - **More of the Interface Compiled Ahead of Time:** about 93% of the interface logic now runs as compiled code instead of being interpreted (up from about 91.6%), so chat, contacts and settings respond faster; the build now fails below 93%.
 - **Startup Time in the Log:** the log records how long Zalos took to show its first frame, to compare startup speed between versions.
 - **Smaller Bundled Qt:** the AppImage, .deb and .rpm no longer ship the unused QtCore QML module.

@@ -291,7 +291,6 @@ void TestQmlGates::textInvariants() {
         QDirIterator it(dir, exts, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QString path = it.next();
-            if (path.contains(QStringLiteral("/qrcodegen."))) continue;
             const QString rel = path.mid(root.size() + 1);
             const QStringList lines = readLines(path);
             for (int i = 0; i < lines.size(); ++i) {

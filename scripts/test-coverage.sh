@@ -17,6 +17,6 @@ exec "${ENGINE}" run --rm --init \
         xvfb-run -a dbus-run-session -- ctest --output-on-failure -R '^(test_e2e|test_models|test_pc_transfer)\$'
         xvfb-run -a dbus-run-session -- ctest --output-on-failure -j\"\$(nproc)\" -E '^(test_e2e|test_models|test_pc_transfer|ui_visual_diff)\$'
         cd /workspace
-        gcovr --root /workspace --object-directory /workspace/build-cov --filter 'src/core/' --exclude 'src/core/network/qrcodegen.*' \
+        gcovr --root /workspace --object-directory /workspace/build-cov --filter 'src/core/' \
             --print-summary --fail-under-line ${MIN_LINE} --json-summary build-cov/coverage-summary.json
     "

@@ -28,7 +28,7 @@
 #include "platform/multimedia_support.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/app_updater.h"
-#include "qrcodegen.hpp"
+#include "qr_encoder.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QQuickWindow>

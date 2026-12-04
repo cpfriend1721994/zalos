@@ -141,8 +141,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/sync/v2/sync_v2_frames.cpp
     src/core/network/zalo_crypto.h
     src/core/network/zalo_crypto.cpp
-    src/core/network/qrcodegen.hpp
-    src/core/network/qrcodegen.cpp
+    src/core/network/qr_encoder.h
+    src/core/network/qr_encoder.cpp
     src/core/models/list_diff.h
     src/core/models/conversation_model.h
     src/core/models/conversation_model.cpp
@@ -486,6 +486,11 @@ if(BUILD_TESTING)
         ${CMAKE_DL_LIBS}
     )
     add_test(NAME test_crypto COMMAND test_crypto)
+
+    add_executable(test_qr_encoder tests/test_qr_encoder.cpp)
+    target_include_directories(test_qr_encoder PRIVATE src src/core)
+    target_link_libraries(test_qr_encoder PRIVATE zalos_core_common Qt6::Core Qt6::Test)
+    add_test(NAME test_qr_encoder COMMAND test_qr_encoder)
 
     add_executable(test_models
         tests/test_models.cpp

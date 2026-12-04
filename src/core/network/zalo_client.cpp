@@ -828,19 +828,11 @@ void ZaloClient::generateQrMatrix() {
     m_qrSize = 0;
     m_qrMatrix.clear();
     if (!m_qrCodeData.isEmpty()) {
-        try {
-            using namespace qrcodegen;
-            QrCode qr = QrCode::encodeText(m_qrCodeData.toUtf8().constData(), QrCode::Ecc::MEDIUM);
-            m_qrSize = qr.getSize();
-            m_qrMatrix.reserve(m_qrSize * m_qrSize);
-            for (int y = 0; y < m_qrSize; ++y) {
-                for (int x = 0; x < m_qrSize; ++x) {
-                    m_qrMatrix.append(qr.getModule(x, y));
-                }
-            }
-        } catch (...) {
-            m_qrSize = 0;
-            m_qrMatrix.clear();
+        if (const auto qr = QrEncoder::encodeBytes(m_qrCodeData.toUtf8())) {
+            m_qrSize = qr->size;
+            m_qrMatrix.reserve(static_cast<qsizetype>(qr->modules.size()));
+            for (uint8_t module : qr->modules)
+                m_qrMatrix.append(module != 0);
         }
     }
     emit qrMatrixChanged();
@@ -1901,18 +1893,14 @@ bool ZaloClient::isAppOnlyLink(const QString& url) {
 QVariantMap ZaloClient::qrModules(const QString& text) const {
     QVariantMap out{{"size", 0}, {"modules", QVariantList{}}};
     if (text.isEmpty()) return out;
-    try {
-        using namespace qrcodegen;
-        const QrCode qr = QrCode::encodeText(text.toUtf8().constData(), QrCode::Ecc::MEDIUM);
-        const int size = qr.getSize();
-        QVariantList modules;
-        modules.reserve(size * size);
-        for (int y = 0; y < size; ++y)
-            for (int x = 0; x < size; ++x) modules.append(qr.getModule(x, y));
-        out["size"] = size;
-        out["modules"] = modules;
-    } catch (...) {
-    }
+    const auto qr = QrEncoder::encodeBytes(text.toUtf8());
+    if (!qr) return out;
+    QVariantList modules;
+    modules.reserve(static_cast<qsizetype>(qr->modules.size()));
+    for (uint8_t module : qr->modules)
+        modules.append(module != 0);
+    out["size"] = qr->size;
+    out["modules"] = modules;
     return out;
 }
 
