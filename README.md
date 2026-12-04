@@ -158,9 +158,9 @@ follow [Building from source](#️-building-from-source).
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/))
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): decompresses phone history sync batches
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): call audio, bundled in `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
-* libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): decodes JPEG XL (`.jxl`) images; bundled in the AppImage, `.deb` and `.rpm`
-* KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.11.3, loaded by Qt's image reader; bundled with the same packages
-* libjxl dependencies: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), Little CMS 2 ([MIT](https://github.com/mm2/Little-CMS/blob/master/COPYING)); Highway 1.4.0 and Brotli 1.2.1 are built into libjxl, Little CMS 2 is bundled next to it
+* libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): decodes JPEG XL (`.jxl`) images; linked statically into the `kimg_jxl` plugin
+* KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.11.3, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb` and `.rpm`
+* libjxl dependencies: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 and skcms are built into the plugin
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm` or AppImage (the system copy is used), while the Snap ships `libopenh264-7`
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`

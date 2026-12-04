@@ -1,8 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-DEST_LIB="${1:?usage: build-libjxl.sh <qt-lib-dir> [toolchain-file]}"
-TOOLCHAIN="${2:-}"
+TOOLCHAIN="${1:-}"
 
 BROTLI_VERSION="1.2.1"
 BROTLI_SHA256="98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f"
@@ -10,6 +9,8 @@ HWY_VERSION="1.4.0"
 HWY_SHA256="e72241ac9524bb653ae52ced768b508045d4438726a303f10181a38f764a453c"
 JXL_VERSION="0.13.0"
 JXL_SHA256="24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2"
+SKCMS_COMMIT="96d9171c94b937a1b5f0293de7309ac16311b722"
+SKCMS_SHA256="9bb4b5bba0b7c04f6c2bce9ff713d61e23c9a20c4945161ae16290498ad74627"
 
 WORK="$(mktemp -d)"
 DEPS="/opt/jxl-deps"
@@ -35,6 +36,13 @@ fetch() {
 fetch "https://github.com/google/brotli/archive/refs/tags/v${BROTLI_VERSION}.tar.gz" brotli.tar.gz "${BROTLI_SHA256}"
 fetch "https://github.com/google/highway/archive/refs/tags/${HWY_VERSION}.tar.gz" highway.tar.gz "${HWY_SHA256}"
 fetch "https://github.com/libjxl/libjxl/archive/refs/tags/v${JXL_VERSION}.tar.gz" libjxl.tar.gz "${JXL_SHA256}"
+fetch "https://github.com/google/skcms/archive/${SKCMS_COMMIT}.tar.gz" skcms.tar.gz "${SKCMS_SHA256}"
+
+rm -rf "${WORK}/libjxl-${JXL_VERSION}/third_party/skcms"
+mv "${WORK}/skcms-${SKCMS_COMMIT}" "${WORK}/libjxl-${JXL_VERSION}/third_party/skcms"
+
+grep -q '"libhwy libbrotlienc libbrotlidec libjxl_cms"' "${WORK}/libjxl-${JXL_VERSION}/lib/jxl.cmake"
+sed -i 's/"libhwy libbrotlienc libbrotlidec libjxl_cms"/"libhwy libbrotlienc libbrotlidec libbrotlicommon libjxl_cms"/' "${WORK}/libjxl-${JXL_VERSION}/lib/jxl.cmake"
 
 cmake "${COMMON[@]}" -S "${WORK}/brotli-${BROTLI_VERSION}" -B "${WORK}/brotli-build" \
     -DCMAKE_INSTALL_PREFIX="${DEPS}" -DBUILD_SHARED_LIBS=OFF -DBROTLI_DISABLE_TESTS=ON -DBROTLI_BUILD_TOOLS=OFF
@@ -49,9 +57,9 @@ cmake --install "${WORK}/hwy-build"
 
 PKG_CONFIG_PATH="${DEPS}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}" \
 cmake "${COMMON[@]}" -S "${WORK}/libjxl-${JXL_VERSION}" -B "${WORK}/jxl-build" \
-    -DCMAKE_INSTALL_PREFIX="${PREFIX}" -DCMAKE_PREFIX_PATH="${DEPS}" -DBUILD_SHARED_LIBS=ON \
-    -DJPEGXL_FORCE_SYSTEM_BROTLI=ON -DJPEGXL_FORCE_SYSTEM_HWY=ON -DJPEGXL_FORCE_SYSTEM_LCMS2=ON \
-    -DJPEGXL_ENABLE_SKCMS=OFF -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+    -DCMAKE_INSTALL_PREFIX="${PREFIX}" -DCMAKE_PREFIX_PATH="${DEPS}" -DBUILD_SHARED_LIBS=OFF \
+    -DJPEGXL_FORCE_SYSTEM_BROTLI=ON -DJPEGXL_FORCE_SYSTEM_HWY=ON -DJPEGXL_ENABLE_SKCMS=ON \
+    -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
     -DJPEGXL_ENABLE_FUZZERS=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
     -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF -DJPEGXL_ENABLE_JNI=OFF \
     -DJPEGXL_ENABLE_SJPEG=OFF -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
@@ -60,15 +68,6 @@ cmake "${COMMON[@]}" -S "${WORK}/libjxl-${JXL_VERSION}" -B "${WORK}/jxl-build" \
 cmake --build "${WORK}/jxl-build" --parallel "$(nproc)"
 cmake --install "${WORK}/jxl-build" --strip
 
-READELF="readelf"
-if [ -n "${TOOLCHAIN}" ] && command -v aarch64-linux-gnu-readelf >/dev/null 2>&1; then
-    READELF="aarch64-linux-gnu-readelf"
-fi
-for lib in "${PREFIX}"/lib/libjxl*.so.*.*.*; do
-    if "${READELF}" -d "${lib}" | grep -E 'NEEDED.*lib(brotli|hwy)'; then
-        echo "${lib} must link brotli and highway statically" >&2
-        exit 1
-    fi
-done
-cp -a "${PREFIX}"/lib/libjxl*.so* "${DEST_LIB}/"
-echo "libjxl ${JXL_VERSION} (brotli ${BROTLI_VERSION}, highway ${HWY_VERSION}) installed into ${DEST_LIB}"
+test -f "${PREFIX}/lib/libjxl.a"
+PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${DEPS}/lib/pkgconfig" pkg-config --libs libjxl | grep -q -- '-lbrotlicommon'
+echo "libjxl ${JXL_VERSION} (static; brotli ${BROTLI_VERSION}, highway ${HWY_VERSION}, skcms ${SKCMS_COMMIT}) installed into ${PREFIX}"

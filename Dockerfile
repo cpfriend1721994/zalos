@@ -136,10 +136,7 @@ RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \
     && rm -rf /tmp/opus-src /tmp/opus-build
 
 COPY packaging/common/build-libjxl.sh /tmp/build-libjxl.sh
-RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
-    --mount=type=cache,target=/var/cache/dnf,sharing=locked \
-    dnf install -y --setopt=install_weak_deps=False lcms2-devel \
-    && bash /tmp/build-libjxl.sh /opt/qt6/lib \
+RUN bash /tmp/build-libjxl.sh \
     && curl -fsSL https://download.kde.org/stable/frameworks/6.24/extra-cmake-modules-6.24.0.tar.xz -o /tmp/ecm.tar.xz \
     && echo "8ef3f7e176588e099c02559d20ddf4fed0590f92c168f0bcc60a7e638ba1e6a3  /tmp/ecm.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ecm.tar.xz -C /tmp \
@@ -154,7 +151,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     && test -n "${JXL_PLUGIN}" \
     && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${JXL_PLUGIN}" | grep -q 'not found' \
     && install -m 0755 "${JXL_PLUGIN}" /opt/qt6/plugins/imageformats/kimg_jxl.so \
-    && LD_LIBRARY_PATH=/opt/qt6/lib ldd "${JXL_PLUGIN}" | grep -q "/opt/qt6/lib/libjxl\.so\.0\.13" \
+    && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${JXL_PLUGIN}" | grep -q 'libjxl\|lcms' \
     && rm -rf /tmp/build-libjxl.sh /opt/jxl /opt/jxl-deps /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.24.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.24.0 /tmp/kif-build
 
 ENV QT_ROOT=/opt/qt6

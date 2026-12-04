@@ -168,11 +168,7 @@ RUN curl -fsSL https://github.com/fcitx/fcitx5-qt/archive/refs/tags/5.1.17.tar.g
     && rm -rf /tmp/fcitx5-qt.tar.gz /tmp/fcitx5-qt-5.1.17 /tmp/fcitx5-build
 
 COPY packaging/common/build-libjxl.sh /tmp/build-libjxl.sh
-RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,id=apt-lists-cross-amd64,target=/var/lib/apt/lists,sharing=locked \
-    apt-get update \
-    && apt-get install -y --no-install-recommends liblcms2-dev:arm64 \
-    && bash /tmp/build-libjxl.sh /opt/qt6/lib /opt/zalos/toolchain-aarch64.cmake \
+RUN bash /tmp/build-libjxl.sh /opt/zalos/toolchain-aarch64.cmake \
     && curl -fsSL https://download.kde.org/stable/frameworks/6.24/extra-cmake-modules-6.24.0.tar.xz -o /tmp/ecm.tar.xz \
     && echo "8ef3f7e176588e099c02559d20ddf4fed0590f92c168f0bcc60a7e638ba1e6a3  /tmp/ecm.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ecm.tar.xz -C /tmp \
@@ -186,7 +182,7 @@ RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=lo
     && JXL_PLUGIN="$(find /tmp/kif-build -name kimg_jxl.so -type f | head -n 1)" \
     && test -n "${JXL_PLUGIN}" \
     && aarch64-linux-gnu-readelf -h "${JXL_PLUGIN}" | grep -q 'AArch64' \
-    && aarch64-linux-gnu-readelf -d "${JXL_PLUGIN}" | grep -q 'libjxl\.so\.0\.13' \
+    && ! aarch64-linux-gnu-readelf -d "${JXL_PLUGIN}" | grep -q 'libjxl\|lcms' \
     && install -m 0755 "${JXL_PLUGIN}" /opt/qt6/plugins/imageformats/kimg_jxl.so \
     && rm -rf /tmp/build-libjxl.sh /opt/jxl /opt/jxl-deps /tmp/ecm.tar.xz /tmp/extra-cmake-modules-6.24.0 /tmp/ecm-build /tmp/kimageformats.tar.xz /tmp/kimageformats-6.24.0 /tmp/kif-build
 
