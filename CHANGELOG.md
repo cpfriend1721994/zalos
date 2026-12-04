@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Open Zalo Links in Zalos:** `zalo://` links and `zalo.me` links for a phone number, a username, a conversation, a group invite or "create group" now open the matching chat, profile or group in Zalos, including when Zalos is already running or still signing in. `zalo.me/<phone number>` links in chats open the profile instead of the browser.
+- **Zalo Light & Zalo Dark Styles:** Settings › Appearance now offers a style under the Zalo Light and Zalo Dark themes. Zalo Light has Standard, Soft (warm ivory background, gentler on the eyes) and High contrast; Zalo Dark has Standard, Pitch black (true black background for night use) and High contrast. Standard keeps the original colors, each theme remembers its own style, and the theme previews show the chosen style. The choice is hidden under System Theme, which keeps following the desktop.
 
 ### Changed & Improved
 

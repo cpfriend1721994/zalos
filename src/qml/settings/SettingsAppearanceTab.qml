@@ -23,7 +23,8 @@ ColumnLayout {
             SettingsPreviewOption {
                 label: I18n.t("Zalo Sáng", "Zalo Light")
                 selected: ThemeManager.themeMode === 0
-                previewColor: "#FFFFFF"
+                objectName: "lightThemeOption"
+                previewColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "surface")
                 onChosen: ThemeManager.setThemeMode(0)
 
                 Rectangle {
@@ -31,7 +32,7 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    color: "#005AE0"
+                    color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "rail")
 
                     Rectangle {
                         width: 10; height: 10; radius: 5
@@ -47,11 +48,11 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    color: "#EBECF0"
+                    color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "chat")
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        color: "#E5F1FF"
+                        color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "bubbleMine")
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
                         anchors.right: parent.right
@@ -63,7 +64,8 @@ ColumnLayout {
             SettingsPreviewOption {
                 label: I18n.t("Zalo Tối", "Zalo Dark")
                 selected: ThemeManager.themeMode === 1
-                previewColor: "#22262B"
+                objectName: "darkThemeOption"
+                previewColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "surface")
                 onChosen: ThemeManager.setThemeMode(1)
 
                 Rectangle {
@@ -71,7 +73,7 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    color: "#121416"
+                    color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "rail")
 
                     Rectangle {
                         width: 10; height: 10; radius: 5
@@ -87,11 +89,11 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    color: "#16191D"
+                    color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "chat")
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        color: "#1F344D"
+                        color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "bubbleMine")
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
                         anchors.right: parent.right
@@ -184,18 +186,84 @@ ColumnLayout {
         Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            text: ThemeManager.themeMode === 2
-                ? I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
+            visible: ThemeManager.themeMode === 2
+            text: I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
                          "Applying system theme (inheriting window colors, accent color, and dark/light preference from Linux Desktop).")
-                : (ThemeManager.themeMode === 1
-                   ? I18n.t("Đang áp dụng giao diện Zalo Tối chuẩn mực (độc lập với theme hệ thống).",
-                            "Applying standard Zalo Dark theme (independent of system theme).")
-                   : I18n.t("Đang áp dụng giao diện Zalo Sáng chuẩn mực (độc lập với theme hệ thống).",
-                            "Applying standard Zalo Light theme (independent of system theme)."))
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
             wrapMode: Text.WordWrap
+        }
+
+        ColumnLayout {
+            id: variantSection
+            objectName: "themeVariantSection"
+            readonly property bool dark: ThemeManager.themeMode === 1
+            readonly property int current: dark ? ThemeManager.darkVariant : ThemeManager.lightVariant
+            function choose(variant: int) {
+                if (variantSection.dark) ThemeManager.setDarkVariant(variant)
+                else ThemeManager.setLightVariant(variant)
+            }
+            visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.dp(4)
+            spacing: Theme.dp(8)
+
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
+                                          : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
+                font.family: Theme.fontFamily
+                font.weight: Font.DemiBold
+                font.pixelSize: Theme.fontBody
+                color: ThemeManager.textColor
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: appearanceTab.compact ? 1 : 3
+                columnSpacing: Theme.dp(6)
+                rowSpacing: Theme.dp(6)
+
+                SettingsSegmentedOption {
+                    objectName: "themeVariantStandard"
+                    label: I18n.t("Chuẩn", "Standard")
+                    selected: variantSection.current === 0
+                    onChosen: variantSection.choose(0)
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "themeVariantAlternate"
+                    label: variantSection.dark ? I18n.t("Siêu tối", "Pitch black")
+                                               : I18n.t("Dịu mắt", "Soft")
+                    selected: variantSection.current === 1
+                    onChosen: variantSection.choose(1)
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "themeVariantHighContrast"
+                    label: I18n.t("Tương phản cao", "High contrast")
+                    selected: variantSection.current === 2
+                    onChosen: variantSection.choose(2)
+                }
+            }
+
+            SettingsSectionHint {
+                textFormat: Text.PlainText
+                text: variantSection.current === 2
+                      ? I18n.t("Chữ và đường viền đậm hơn để dễ đọc hơn.",
+                               "Bolder text and outlines for easier reading.")
+                      : (variantSection.current === 1
+                         ? (variantSection.dark
+                            ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm và tiết kiệm pin trên một số màn hình.",
+                                     "True black background, easy on the eyes at night and saves battery on some screens.")
+                            : I18n.t("Nền trắng ngà, tông màu ấm, đỡ chói khi dùng lâu.",
+                                     "Warm ivory background that is gentler on the eyes over long sessions."))
+                         : (variantSection.dark
+                            ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
+                            : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors.")))
+            }
         }
     }
 

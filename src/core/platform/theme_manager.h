@@ -19,11 +19,15 @@ class QJSEngine;
 
 namespace Zalos::Core::Platform {
 
+struct ZaloPalette;
+
 class ThemeManager : public QObject {
     Q_OBJECT
 
     Q_PROPERTY(bool isDarkMode READ isDarkMode WRITE setDarkMode NOTIFY darkModeChanged FINAL)
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
+    Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
+    Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
     Q_PROPERTY(QString defaultFontFamily READ defaultFontFamily CONSTANT FINAL)
@@ -108,6 +112,18 @@ public:
         SystemTheme = 2
     };
     Q_ENUM(ThemeMode)
+    enum LightVariant {
+        LightStandard = 0,
+        LightSoft = 1,
+        LightHighContrast = 2
+    };
+    Q_ENUM(LightVariant)
+    enum DarkVariant {
+        DarkStandard = 0,
+        DarkBlack = 1,
+        DarkHighContrast = 2
+    };
+    Q_ENUM(DarkVariant)
 
     explicit ThemeManager(QObject* parent = nullptr);
 
@@ -116,6 +132,13 @@ public:
 
     int themeMode() const { return m_themeMode; }
     Q_INVOKABLE void setThemeMode(int mode);
+
+    int lightVariant() const { return m_lightVariant; }
+    int darkVariant() const { return m_darkVariant; }
+    Q_INVOKABLE void setLightVariant(int variant);
+    Q_INVOKABLE void setDarkVariant(int variant);
+    static int normalizeVariant(int variant);
+    Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
 
     QString systemFontFamily() const { return m_systemFontFamily; }
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
@@ -243,6 +266,7 @@ public:
 signals:
     void darkModeChanged(bool isDark);
     void themeModeChanged(int mode);
+    void themeVariantChanged();
     void themeColorsChanged();
     void systemFontFamilyChanged(const QString& family);
     void fontChoiceChanged();
@@ -276,7 +300,7 @@ private:
     void syncApplicationPalette();
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
-    QColor resolveColor(const QString& lightZalo, const QString& darkZalo, const QColor& systemColor = QColor()) const;
+    const ZaloPalette* zaloPalette() const;
 
     struct GtkPaletteRoles {
         QColor window;
@@ -288,6 +312,8 @@ private:
     };
 
     int m_themeMode{2};
+    int m_lightVariant{LightStandard};
+    int m_darkVariant{DarkStandard};
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
     bool m_isGtkEnv{false};

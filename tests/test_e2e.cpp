@@ -64,6 +64,83 @@ private slots:
         QVERIFY(theme.railBackgroundColor().isValid());
     }
 
+    void testThemeVariantsPersistAndStayOutOfSystemTheme() {
+        QSettings settings;
+        const QVariant savedMode = settings.value("appearance/themeMode");
+        const QVariant savedLight = settings.value("appearance/lightVariant");
+        const QVariant savedDark = settings.value("appearance/darkVariant");
+        settings.remove("appearance/lightVariant");
+        settings.setValue("appearance/darkVariant", 9);
+        {
+            ThemeManager theme;
+            QCOMPARE(theme.lightVariant(), int(ThemeManager::LightStandard));
+            QCOMPARE(theme.darkVariant(), int(ThemeManager::DarkStandard));
+
+            theme.setThemeMode(ThemeManager::ZaloDark);
+            QSignalSpy colors(&theme, &ThemeManager::themeColorsChanged);
+            QSignalSpy variants(&theme, &ThemeManager::themeVariantChanged);
+            theme.setDarkVariant(ThemeManager::DarkBlack);
+            QCOMPARE(variants.count(), 1);
+            QCOMPARE(colors.count(), 1);
+            QCOMPARE(theme.isDarkMode(), true);
+            QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
+            QCOMPARE(theme.railBackgroundColor(), QColor("#000000"));
+            QCOMPARE(QGuiApplication::palette().color(QPalette::Window), theme.backgroundColor());
+
+            theme.setDarkVariant(7);
+            theme.setDarkVariant(-1);
+            QCOMPARE(theme.darkVariant(), int(ThemeManager::DarkBlack));
+            QCOMPARE(variants.count(), 1);
+
+            theme.setLightVariant(ThemeManager::LightSoft);
+            QCOMPARE(variants.count(), 2);
+            QCOMPARE(colors.count(), 1);
+            QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
+
+            theme.toggleTheme();
+            QCOMPARE(theme.isDarkMode(), false);
+            QCOMPARE(theme.backgroundColor(), QColor("#FAF7F1"));
+            theme.toggleTheme();
+            QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
+
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloLight, ThemeManager::LightStandard, "surface"), QColor("#FFFFFF"));
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkStandard, "chat"), QColor("#16191D"));
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkBlack, "rail"), QColor("#000000"));
+            QVERIFY(!theme.previewColor(ThemeManager::SystemTheme, 0, "chat").isValid());
+            QVERIFY(!theme.previewColor(ThemeManager::ZaloDark, 0, "unknown").isValid());
+
+            QPalette light;
+            light.setColor(QPalette::Window, QColor("#FFFFFF"));
+            light.setColor(QPalette::Base, QColor("#FFFFFF"));
+            light.setColor(QPalette::WindowText, QColor("#111111"));
+            light.setColor(QPalette::Text, QColor("#111111"));
+            theme.setThemeMode(ThemeManager::SystemTheme);
+            theme.setSystemPaletteForTesting(light);
+            const QColor chatWithVariants = theme.chatBackgroundColor();
+            const QColor textWithVariants = theme.textColor();
+            const QColor bubbleWithVariants = theme.chatBubbleMine();
+            theme.setLightVariant(ThemeManager::LightStandard);
+            theme.setDarkVariant(ThemeManager::DarkStandard);
+            QCOMPARE(theme.chatBackgroundColor(), chatWithVariants);
+            QCOMPARE(theme.textColor(), textWithVariants);
+            QCOMPARE(theme.chatBubbleMine(), bubbleWithVariants);
+            theme.setLightVariant(ThemeManager::LightHighContrast);
+            theme.setDarkVariant(ThemeManager::DarkBlack);
+        }
+        {
+            ThemeManager reloaded;
+            QCOMPARE(reloaded.lightVariant(), int(ThemeManager::LightHighContrast));
+            QCOMPARE(reloaded.darkVariant(), int(ThemeManager::DarkBlack));
+        }
+        const auto put = [&settings](const char* key, const QVariant& v) {
+            if (v.isValid()) settings.setValue(key, v);
+            else settings.remove(key);
+        };
+        put("appearance/themeMode", savedMode);
+        put("appearance/lightVariant", savedLight);
+        put("appearance/darkVariant", savedDark);
+    }
+
     void testSystemFontInheritance() {
         ThemeManager theme;
         QSignalSpy spy(&theme, &ThemeManager::systemFontFamilyChanged);

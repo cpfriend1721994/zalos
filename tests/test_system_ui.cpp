@@ -430,6 +430,84 @@ private slots:
         client.ui()->setShowSettingsModal(false);
     }
 
+    void testThemeVariantPickerFollowsThemeMode() {
+        QSettings settings;
+        const QVariant savedMode = settings.value("appearance/themeMode");
+        const QVariant savedLight = settings.value("appearance/lightVariant");
+        const QVariant savedDark = settings.value("appearance/darkVariant");
+        auto restore = qScopeGuard([&settings, savedMode, savedLight, savedDark]() {
+            const auto put = [&settings](const char* key, const QVariant& v) {
+                if (v.isValid()) settings.setValue(key, v);
+                else settings.remove(key);
+            };
+            put("appearance/themeMode", savedMode);
+            put("appearance/lightVariant", savedLight);
+            put("appearance/darkVariant", savedDark);
+        });
+        settings.remove("appearance/lightVariant");
+        settings.remove("appearance/darkVariant");
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 760);
+        themeMgr.setThemeMode(ThemeManager::SystemTheme);
+        client.openSettings(QStringLiteral("appearance"));
+        QQuickItem* section = nullptr;
+        QTRY_VERIFY((section = window->findChild<QQuickItem*>(QStringLiteral("themeVariantSection"))) != nullptr);
+        QVERIFY(!section->isVisible());
+
+        const auto click = [window](const char* name) {
+            QQuickItem* item = window->findChild<QQuickItem*>(QLatin1String(name));
+            QVERIFY2(item && item->isVisible(), name);
+            const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+        };
+        const auto frameColor = [window](const char* option) {
+            auto* card = window->findChild<QQuickItem*>(QLatin1String(option));
+            auto* frame = card ? card->findChild<QQuickItem*>(QStringLiteral("themePreviewFrame")) : nullptr;
+            return frame ? frame->property("color").value<QColor>() : QColor();
+        };
+
+        themeMgr.setThemeMode(ThemeManager::ZaloDark);
+        QTRY_VERIFY(section->isVisible());
+        QCOMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkStandard));
+        QCOMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#22262B")));
+        click("themeVariantAlternate");
+        QTRY_COMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkBlack));
+        QCOMPARE(themeMgr.chatBackgroundColor(), QColor(QStringLiteral("#000000")));
+        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#0C0D0F")));
+        QCOMPARE(settings.value("appearance/darkVariant").toInt(), int(ThemeManager::DarkBlack));
+        QTest::qWait(150);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_dark.png"));
+
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        QTRY_VERIFY(section->isVisible());
+        QCOMPARE(themeMgr.lightVariant(), int(ThemeManager::LightStandard));
+        click("themeVariantHighContrast");
+        QTRY_COMPARE(themeMgr.lightVariant(), int(ThemeManager::LightHighContrast));
+        QCOMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkBlack));
+        click("themeVariantAlternate");
+        QTRY_COMPARE(themeMgr.lightVariant(), int(ThemeManager::LightSoft));
+        QTRY_COMPARE(frameColor("lightThemeOption"), QColor(QStringLiteral("#FAF7F1")));
+        QTest::qWait(150);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_light.png"));
+
+        themeMgr.setThemeMode(ThemeManager::SystemTheme);
+        QTRY_VERIFY(!section->isVisible());
+        client.ui()->setShowSettingsModal(false);
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -1619,9 +1697,23 @@ private slots:
         const QColor adjustedLight = ThemeManager::ensureContrast(QColor(QStringLiteral("#999999")), lightBg, 4.5, false);
         QVERIFY(ThemeManager::contrastRatio(adjustedLight, lightBg) >= 4.5);
 
+        QSettings variantSettings;
+        const QVariant savedLight = variantSettings.value("appearance/lightVariant");
+        const QVariant savedDark = variantSettings.value("appearance/darkVariant");
+        auto restoreVariants = qScopeGuard([&variantSettings, savedLight, savedDark]() {
+            if (savedLight.isValid()) variantSettings.setValue("appearance/lightVariant", savedLight);
+            else variantSettings.remove("appearance/lightVariant");
+            if (savedDark.isValid()) variantSettings.setValue("appearance/darkVariant", savedDark);
+            else variantSettings.remove("appearance/darkVariant");
+        });
+        variantSettings.remove("appearance/lightVariant");
+        variantSettings.remove("appearance/darkVariant");
         ThemeManager tm;
-        for (const int mode : {0, 1}) {
+        for (const int combo : {0, 1, 2, 3, 4, 5}) {
+            const int mode = combo / 3;
             tm.setThemeMode(mode);
+            if (mode == 0) tm.setLightVariant(combo % 3);
+            else tm.setDarkVariant(combo % 3);
             QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
@@ -1635,7 +1727,21 @@ private slots:
             QVERIFY(apart(tm.mediaPlaceholderColor(), tm.chatBackgroundColor()));
             QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.mediaPlaceholderColor()) >= 7.0);
             QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.controlFillColor()) >= 7.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.chatBubbleMine()) >= 7.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.chatBubbleTheir()) >= 7.0);
+            QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), tm.accentColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), tm.railBackgroundColor()) >= 4.5);
+            QVERIFY(apart(tm.surfaceColor(), tm.chatBackgroundColor()));
+            QVERIFY(apart(tm.chatBubbleTheir(), tm.chatBackgroundColor()));
+            if (combo % 3 == 2) {
+                QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 12.0);
+                QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 7.0);
+                QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 7.0);
+                QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 4.5);
+            }
         }
+        tm.setLightVariant(ThemeManager::LightStandard);
+        tm.setDarkVariant(ThemeManager::DarkStandard);
         tm.setThemeMode(0);
         QCOMPARE(tm.pinnedColor().alpha(), 255);
 
