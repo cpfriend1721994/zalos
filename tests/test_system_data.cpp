@@ -740,7 +740,7 @@ private slots:
 
         int upToDate = -1;
         const auto fetch = MHS::v2ConversationsToFetch({group, direct, unknown},
-                                                       {{"group/g-a", 5000}, {"oneone/u-b", 100}}, {}, &upToDate);
+                                                       {{"group/g-a", 5000}, {"oneone/u-b", 100}}, &upToDate);
         QCOMPARE(upToDate, 1);
         QCOMPARE(fetch.size(), 2);
         QCOMPARE(fetch.at(0).convId, QStringLiteral("u-b"));
@@ -749,19 +749,12 @@ private slots:
         older.convId = "u-d";
         older.convType = 1;
         older.lastTs = 100;
-        const auto ordered = MHS::v2ConversationsToFetch({unknown, older, direct}, {}, {}, &upToDate);
+        const auto ordered = MHS::v2ConversationsToFetch({unknown, older, direct}, {}, &upToDate);
         QCOMPARE(upToDate, 0);
         QCOMPARE(ordered.size(), 3);
         QCOMPARE(ordered.at(0).convId, QStringLiteral("u-b"));
         QCOMPARE(ordered.at(1).convId, QStringLiteral("u-d"));
         QCOMPARE(ordered.at(2).convId, QStringLiteral("u-c"));
-        direct.lastGlobalId = 777;
-        older.lastGlobalId = 0;
-        const auto stored = MHS::v2ConversationsToFetch({direct, older}, {}, {"777", "0"}, &upToDate);
-        QCOMPARE(upToDate, 1);
-        QCOMPARE(stored.size(), 1);
-        QCOMPARE(stored.at(0).convId, QStringLiteral("u-d"));
-
         const auto marks = MHS::v2SessionCheckpoints({group, direct, unknown}, 0, 3, false, {});
         QCOMPARE(marks.size(), 2);
         QCOMPARE(marks.value("group/g-a"), qint64(5000));
@@ -833,6 +826,27 @@ private slots:
                  QStringLiteral("The phone stopped answering after 270 of 2707 conversations. Sync again to continue."));
         QCOMPARE(MHS::v2PartialStatus(false, 270, 2707),
                  QStringLiteral("Điện thoại ngừng phản hồi sau 270/2707 hội thoại. Bấm Đồng bộ lại để lấy tiếp."));
+    }
+
+    void testPhoneSyncV2FetchesStoredConversationWithoutCheckpoint() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        Zalos::Core::Sync::V2::ParsedSyncV2Conversation conv;
+        conv.convId = "u-stored";
+        conv.convType = 1;
+        conv.lastTs = 9000;
+        conv.lastGlobalId = 777;
+
+        int upToDate = -1;
+        const auto noCheckpoint = MHS::v2ConversationsToFetch({conv}, {}, &upToDate);
+        QCOMPARE(upToDate, 0);
+        QCOMPARE(noCheckpoint.size(), 1);
+        QCOMPARE(noCheckpoint.at(0).convId, QStringLiteral("u-stored"));
+
+        QVERIFY(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 9000}}, &upToDate).isEmpty());
+        QCOMPARE(upToDate, 1);
+        QVERIFY(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 9500}}, &upToDate).isEmpty());
+        QCOMPARE(upToDate, 1);
+        QCOMPARE(MHS::v2ConversationsToFetch({conv}, {{"oneone/u-stored", 8000}}, &upToDate).size(), 1);
     }
 
     void testPhoneSyncV2ImportingStateIsNotFlipped() {

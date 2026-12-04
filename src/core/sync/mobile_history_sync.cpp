@@ -1858,13 +1858,12 @@ bool MobileHistorySync::v2QueryRange(quint64 phoneLastTs, qint64 checkpoint, qin
 
 QVector<V2::ParsedSyncV2Conversation> MobileHistorySync::v2ConversationsToFetch(
     const QVector<V2::ParsedSyncV2Conversation>& convs, const QHash<QString, qint64>& checkpoints,
-    const QSet<QString>& storedLastIds, int* upToDate) {
+    int* upToDate) {
     QVector<V2::ParsedSyncV2Conversation> out;
     out.reserve(convs.size());
     int skipped = 0;
     for (const auto& conv : convs) {
-        const bool lastStored = conv.lastGlobalId > 0 && storedLastIds.contains(QString::number(conv.lastGlobalId));
-        if (!lastStored && v2QueryRange(conv.lastTs, checkpoints.value(v2PartitionOf(conv)), nullptr, nullptr)) out.append(conv);
+        if (v2QueryRange(conv.lastTs, checkpoints.value(v2PartitionOf(conv)), nullptr, nullptr)) out.append(conv);
         else ++skipped;
     }
     if (upToDate) *upToDate = skipped;
@@ -2312,14 +2311,9 @@ void MobileHistorySync::maybeFinishV2() {
     }
     if (m_v2Phase == V2Phase::Conversation && !m_v2PendingConvs.isEmpty()) {
         m_v2Checkpoints = m_loadCheckpoints ? m_loadCheckpoints() : QHash<QString, qint64>{};
-        QStringList lastIds;
-        for (const auto& conv : std::as_const(m_v2PendingConvs)) {
-            if (conv.lastGlobalId > 0) lastIds.append(QString::number(conv.lastGlobalId));
-        }
-        const QSet<QString> storedLastIds = m_storedIds ? m_storedIds(lastIds) : QSet<QString>{};
         int upToDate = 0;
         const int listed = int(m_v2PendingConvs.size());
-        m_v2PendingConvs = v2ConversationsToFetch(m_v2PendingConvs, m_v2Checkpoints, storedLastIds, &upToDate);
+        m_v2PendingConvs = v2ConversationsToFetch(m_v2PendingConvs, m_v2Checkpoints, &upToDate);
         log(QStringLiteral("v2 conversations: listed=%1 to_fetch=%2 up_to_date=%3")
                 .arg(listed).arg(m_v2PendingConvs.size()).arg(upToDate));
         m_v2Phase = V2Phase::Message;

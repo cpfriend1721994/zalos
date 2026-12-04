@@ -71,10 +71,8 @@ public:
     ~MobileHistorySync() override;
 
     void setLanguage(const QString& lang) { m_lang = lang; }
-    void setStoreHooks(std::function<QSet<QString>(const QStringList&)> storedIds,
-                       std::function<QString(const QString&)> metaGet,
+    void setStoreHooks(std::function<QString(const QString&)> metaGet,
                        std::function<void(const QString&, const QString&)> metaSet) {
-        m_storedIds = std::move(storedIds);
         m_metaGet = std::move(metaGet);
         m_metaSet = std::move(metaSet);
     }
@@ -122,7 +120,7 @@ public:
     static bool v2QueryRange(quint64 phoneLastTs, qint64 checkpoint, qint64* from, qint64* to);
     static QVector<V2::ParsedSyncV2Conversation> v2ConversationsToFetch(
         const QVector<V2::ParsedSyncV2Conversation>& convs, const QHash<QString, qint64>& checkpoints,
-        const QSet<QString>& storedLastIds, int* upToDate);
+        int* upToDate);
     static bool v2PreferIncremental(const QString& syncedMarker, const QString& failedMarker);
     static bool v2IncrementalUnsupported(bool conversationListReceived);
     static QHash<QString, qint64> v2SessionCheckpoints(const QVector<V2::ParsedSyncV2Conversation>& convs, int begin,
@@ -273,7 +271,6 @@ private:
     QString m_v2StopNote;
     std::function<QHash<QString, qint64>()> m_loadCheckpoints;
     std::function<void(const QHash<QString, qint64>&)> m_saveCheckpoints;
-    std::function<QSet<QString>(const QStringList&)> m_storedIds;
     std::function<QString(const QString&)> m_metaGet;
     std::function<void(const QString&, const QString&)> m_metaSet;
     bool m_v2Incremental{false};
