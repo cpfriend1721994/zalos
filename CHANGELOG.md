@@ -20,9 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Smaller Bundled Qt:** the AppImage, .deb and .rpm no longer ship the unused QtCore QML module.
 - **One Look for Every Menu:** all menus — chat list, filters and labels, messages, chat header, composer, pinned messages, account, screenshot, zBusiness, text editing, drop-down lists and the group member menu in Conversation info — now share the same frame, rows, icons and dividers, and widen to fit their longest item so labels are no longer cut off. "Xem trong đoạn chat" is now "Xem trong chat".
 - **Language Setting Matches Interface Scale:** Settings › Language now picks Tiếng Việt or English with the same pill buttons as Interface scale.
+- **Interface Controls Drawn by Zalos:** scroll bars, pop-up panels, tooltips, sliders, progress and busy indicators are now drawn by Zalos in the app theme instead of Qt's default style, so they look the same on every desktop; the AppImage is about 0.5 MB smaller.
 
 ### Fixed
 
+- **Link Card Preview:** link cards in chat no longer fail with a script error when loading their preview image.
 - **Add Members to a Group:** the "Add member" button in a group chat, its header and Conversation info did nothing; it now opens a friend picker that hides people already in the group.
 - **Clearer GIF Icon:** the GIF button in the message composer looked broken at its small size; it is now a solid GIF badge with thicker letters.
 - **Photo & Video Viewer Toolbar Follows Interface Scale:** above 100% interface scale, the viewer's top toolbar and drawing toolbar no longer cut off their buttons, and the video seek bar grows with the scale.
