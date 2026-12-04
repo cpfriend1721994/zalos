@@ -12,6 +12,11 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: Math.max(Theme.dp(34), segmentLabel.implicitHeight + Theme.dp(10))
     radius: Theme.radiusRound
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: segmentedOption.label
+    Accessible.checkable: true
+    Accessible.checked: segmentedOption.selected
+    Accessible.onPressAction: segmentedOption.chosen()
     color: selected ? Theme.zaloBlueLight
                     : (segmentMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
 

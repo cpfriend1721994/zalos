@@ -39,6 +39,16 @@ Rectangle {
             ZaloClient.copyImage(root.currentUrl)
         }
     }
+    function printCurrentImage(): void {
+        if (root.strokeCount > 0 && !root.isVideo) {
+            photo.grabToImage(function(result) {
+                const tempPath = ZaloClient.annotatedImageTempPath()
+                if (result.saveToFile(tempPath)) ZaloClient.printMedia("file://" + tempPath)
+            })
+        } else {
+            ZaloClient.printMedia(root.currentUrl)
+        }
+    }
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
     property bool videoFetchError: false
@@ -145,7 +155,7 @@ Rectangle {
         else if (event.key === Qt.Key_0) { resetView(); event.accepted = true; }
         else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { ZaloClient.printMedia(root.currentUrl); event.accepted = true; }
+        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { root.printCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { saveDialog.open(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
             if (root.strokeCount > 0) {
@@ -507,25 +517,25 @@ Rectangle {
                 background: Rectangle {
                     x: seekSlider.leftPadding
                     y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
-                    implicitWidth: 200
-                    implicitHeight: 4
+                    implicitWidth: Theme.dp(200)
+                    implicitHeight: Theme.dp(4)
                     width: seekSlider.availableWidth
                     height: implicitHeight
-                    radius: 2
+                    radius: height / 2
                     color: "#40FFFFFF"
                     Rectangle {
                         width: seekSlider.visualPosition * parent.width
                         height: parent.height
                         color: Theme.zaloBlue
-                        radius: 2
+                        radius: height / 2
                     }
                 }
                 handle: Rectangle {
                     x: seekSlider.leftPadding + seekSlider.visualPosition * (seekSlider.availableWidth - width)
                     y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
-                    implicitWidth: 12
-                    implicitHeight: 12
-                    radius: 6
+                    implicitWidth: Theme.dp(12)
+                    implicitHeight: Theme.dp(12)
+                    radius: width / 2
                     color: "#FFFFFF"
                 }
             }
@@ -563,14 +573,14 @@ Rectangle {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 20
-            anchors.rightMargin: 12
-            spacing: 6
+            anchors.leftMargin: Theme.dp(20)
+            anchors.rightMargin: Theme.dp(12)
+            spacing: Theme.dp(6)
 
             ColumnLayout {
                 spacing: 0
                 Layout.fillWidth: true
-                Layout.minimumWidth: 60
+                Layout.minimumWidth: Theme.dp(60)
                 Text {
                     textFormat: Text.PlainText
                     text: ImageViewerState.currentIsMine ? I18n.t("Bạn", "You") : ImageViewerState.currentSenderName
@@ -599,7 +609,7 @@ Rectangle {
                 color: "#CFD3D8"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
-                Layout.rightMargin: 12
+                Layout.rightMargin: Theme.dp(12)
             }
 
             component ToolButtonIcon: Rectangle {
@@ -646,11 +656,11 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredWidth: toolsStrip.implicitWidth
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: 36
+                Layout.preferredHeight: Theme.dp(36)
                 Layout.maximumWidth: toolsStrip.implicitWidth
                 clip: true
                 contentWidth: toolsStrip.implicitWidth
-                contentHeight: 36
+                contentHeight: Theme.dp(36)
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: contentWidth > width
@@ -658,8 +668,8 @@ Rectangle {
                 Row {
                     id: toolsStrip
                     objectName: "imageViewerToolsStrip"
-                    height: 36
-                    spacing: 4
+                    height: Theme.dp(36)
+                    spacing: Theme.dp(4)
 
                     ToolButtonIcon { visible: !root.isVideo; icon: "zoom_out"; tip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
                     ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.resetView() }
@@ -680,9 +690,9 @@ Rectangle {
                     }
                     ToolButtonIcon {
                         visible: !root.isVideo
-                        icon: "send"
+                        icon: "print"
                         tip: I18n.t("In ảnh (Ctrl+P)", "Print picture (Ctrl+P)")
-                        onClicked: ZaloClient.printMedia(root.currentUrl)
+                        onClicked: root.printCurrentImage()
                     }
                     ToolButtonIcon {
                         icon: "download"
@@ -783,13 +793,13 @@ Rectangle {
     Rectangle {
         id: annotationBar
         anchors.top: topBar.bottom
-        anchors.topMargin: 12
+        anchors.topMargin: Theme.dp(12)
         anchors.horizontalCenter: parent.horizontalCenter
         z: 10
         visible: root.annotating && !root.isVideo
-        height: 44
-        width: Math.min(parent.width - 24, annotateRow.implicitWidth + 28)
-        radius: 22
+        height: Theme.dp(44)
+        width: Math.min(parent.width - Theme.dp(24), annotateRow.implicitWidth + Theme.dp(28))
+        radius: height / 2
         clip: true
         color: "#E0141414"
         border.color: "#26FFFFFF"
@@ -798,8 +808,8 @@ Rectangle {
 
         Flickable {
             anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
+            anchors.leftMargin: Theme.dp(14)
+            anchors.rightMargin: Theme.dp(14)
             contentWidth: annotateRow.implicitWidth
             contentHeight: height
             clip: true
@@ -811,8 +821,8 @@ Rectangle {
                 id: annotateRow
                 objectName: "imageViewerAnnotateRow"
                 anchors.verticalCenter: parent.verticalCenter
-                height: 32
-                spacing: 8
+                height: Theme.dp(32)
+                spacing: Theme.dp(8)
 
                 component AnnotateToolBtn: Rectangle {
                     id: atb

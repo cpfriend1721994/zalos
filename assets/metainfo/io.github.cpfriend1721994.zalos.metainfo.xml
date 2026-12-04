@@ -41,7 +41,7 @@
   <releases>
     <release version="1.4.1" date="2026-12-04">
       <description>
-        <p>Opens zalo:// and zalo.me links in Zalos, fixes the Add member button in group chats, compiles more of the interface ahead of time for faster responses, and drops an unused Qt module from the packages.</p>
+        <p>Opens zalo:// and zalo.me links in Zalos, gives every menu the same look and sizes it to its longest item, prints pictures through the system print dialog with a clear message when no printer is set up, and fixes the Add member button in group chats, the blurry GIF icon and the photo viewer toolbars at larger interface sizes. The Language setting now uses the same buttons as Interface scale, more of the interface is compiled ahead of time for faster responses, and an unused Qt module is dropped from the packages.</p>
       </description>
     </release>
     <release version="1.4.0" date="2026-12-03">

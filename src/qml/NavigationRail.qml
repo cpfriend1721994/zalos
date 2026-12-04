@@ -155,66 +155,6 @@ Rectangle {
         ToolTip.text: folder.labelName
     }
 
-    component MenuRow: Rectangle {
-        id: row
-        property string icon: ""
-        property string label: ""
-        property bool danger: false
-        property bool hasSubmenu: false
-        signal triggered()
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(38)
-        radius: Theme.dp(6)
-        color: rowMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-        Behavior on color { ColorAnimation { duration: 140 } }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.dp(12)
-            anchors.rightMargin: Theme.dp(8)
-            spacing: Theme.dp(10)
-
-            ZIcon {
-                visible: row.icon.length > 0
-                name: row.icon
-                size: 16
-                color: row.danger ? Theme.badgeRed : ThemeManager.textColor
-            }
-            Text {
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                text: row.label
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: row.danger ? Theme.badgeRed : ThemeManager.textColor
-            }
-            ZIcon {
-                visible: row.hasSubmenu
-                name: "chevron_right_small"
-                size: 16
-                color: ThemeManager.secondaryTextColor
-            }
-        }
-
-        MouseArea {
-            id: rowMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: row.triggered()
-        }
-    }
-
-    component MenuDivider: Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
-        color: ThemeManager.borderColor
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.topMargin: Theme.dp(20)
@@ -293,7 +233,7 @@ Rectangle {
             }
         }
 
-        MenuDivider { visible: root.foldersShown; Layout.leftMargin: 10; Layout.rightMargin: 10 }
+        ZMenuDivider { visible: root.foldersShown; Layout.leftMargin: Theme.dp(10); Layout.rightMargin: Theme.dp(10); Layout.topMargin: Theme.dp(4); Layout.bottomMargin: Theme.dp(4) }
 
         Flickable {
             id: folderFlick
@@ -370,9 +310,6 @@ Rectangle {
         objectName: "accountMenu"
         x: root.width + Theme.dp(6)
         y: Theme.dp(12)
-        width: Theme.dp(260)
-        padding: Theme.dp(8)
-        cornerRadius: Theme.dp(10)
 
         contentItem: ColumnLayout {
             spacing: Theme.dp(2)
@@ -382,16 +319,18 @@ Rectangle {
                     objectName: "accountMenuHeader"
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(60)
-                    radius: Theme.dp(8)
+                    implicitWidth: Math.ceil(accountHeaderRow.implicitWidth) + Theme.dp(20)
+                    radius: Theme.radiusSmall
                     color: accountHeaderMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     Accessible.role: Accessible.Button
                     Accessible.name: I18n.t("Hồ sơ của bạn", "Profile")
                     Accessible.onPressAction: { accountMenu.close(); ZaloClient.openUserProfile(); }
 
                     RowLayout {
+                        id: accountHeaderRow
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(8)
-                        anchors.rightMargin: Theme.dp(8)
+                        anchors.leftMargin: Theme.dp(10)
+                        anchors.rightMargin: Theme.dp(10)
                         spacing: Theme.dp(10)
 
                         ZAvatar {
@@ -439,33 +378,33 @@ Rectangle {
                     }
                 }
 
-                MenuDivider {}
+                ZMenuDivider {}
 
-                MenuRow {
+                ZMenuRow {
                     icon: "user"
                     label: I18n.t("Hồ sơ của bạn", "Profile")
                     onTriggered: { accountMenu.close(); ZaloClient.openUserProfile(); }
                 }
-                MenuRow {
+                ZMenuRow {
                     icon: "settings"
                     label: I18n.t("Cài đặt", "Settings")
                     onTriggered: { accountMenu.close(); ZaloClient.openSettings("general"); }
                 }
-                MenuRow {
+                ZMenuRow {
                     icon: "help"
                     label: I18n.t("Hỗ trợ", "Help")
                     onTriggered: { accountMenu.close(); ZaloClient.openExternalUrl("https://help.zalo.me/"); }
                 }
-                MenuRow {
+                ZMenuRow {
                     objectName: "accountMenuShortcuts"
                     icon: "info"
                     label: I18n.t("Phím tắt", "Keyboard shortcuts")
                     onTriggered: { accountMenu.close(); root.shortcutsRequested(); }
                 }
 
-                MenuDivider {}
+                ZMenuDivider {}
 
-                MenuRow {
+                ZMenuRow {
                     objectName: "accountMenuLogout"
                     icon: "logout"
                     label: I18n.t("Đăng xuất", "Log out")
@@ -480,29 +419,17 @@ Rectangle {
         objectName: "snipMenu"
         x: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
-        width: Theme.dp(250)
-        padding: Theme.dp(8)
-        cornerRadius: Theme.dp(10)
 
         contentItem: ColumnLayout {
-            spacing: 2
+            spacing: Theme.dp(2)
 
-                Text {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.topMargin: 4
-                    Layout.bottomMargin: 4
+                ZMenuHeader {
                     text: I18n.t("Chụp màn hình", "Capture Screenshot")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
-                MenuDivider {}
+                ZMenuDivider {}
 
-                MenuRow {
+                ZMenuRow {
                     icon: "snip"
                     label: I18n.t("Chụp kèm cửa sổ Zalo", "Capture with Zalo window")
                     onTriggered: {
@@ -511,7 +438,7 @@ Rectangle {
                     }
                 }
 
-                MenuRow {
+                ZMenuRow {
                     icon: "snip"
                     label: I18n.t("Chụp không kèm Zalo (ẩn app)", "Capture without Zalo (hide app)")
                     onTriggered: {
@@ -527,29 +454,17 @@ Rectangle {
         objectName: "bizMenu"
         x: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
-        width: Theme.dp(250)
-        padding: Theme.dp(8)
-        cornerRadius: Theme.dp(10)
 
         contentItem: ColumnLayout {
-            spacing: 2
+            spacing: Theme.dp(2)
 
-                Text {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.topMargin: 4
-                    Layout.bottomMargin: 4
+                ZMenuHeader {
                     text: I18n.t("Công cụ zBusiness", "zBusiness Tools")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
-                MenuDivider {}
+                ZMenuDivider {}
 
-                MenuRow {
+                ZMenuRow {
                     icon: "biz_tools"
                     label: I18n.t("Hồ sơ & Công cụ kinh doanh", "Business Profile & Tools")
                     onTriggered: {
@@ -558,7 +473,7 @@ Rectangle {
                     }
                 }
 
-                MenuRow {
+                ZMenuRow {
                     icon: "catalog"
                     label: I18n.t("Danh mục sản phẩm", "Product Catalog")
                     onTriggered: {
@@ -567,7 +482,7 @@ Rectangle {
                     }
                 }
 
-                MenuRow {
+                ZMenuRow {
                     icon: "autoreply"
                     label: I18n.t("Trả lời tự động", "Auto reply")
                     onTriggered: {
@@ -576,7 +491,7 @@ Rectangle {
                     }
                 }
 
-                MenuRow {
+                ZMenuRow {
                     icon: "briefcase"
                     label: I18n.t("Quản lý gói zBusiness", "Manage zBusiness Package")
                     onTriggered: {

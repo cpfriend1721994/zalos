@@ -22,14 +22,12 @@ ZPopupMenu {
     property bool canReply: false
     property bool canForward: false
     property bool canCopy: false
-    margins: 8
-    width: Math.max(230, implicitContentWidth + leftPadding + rightPadding)
 
     readonly property string msgId: messageMenu.messageId
     readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)
 
     contentItem: ColumnLayout {
-        spacing: 2
+        spacing: Theme.dp(2)
 
         RowLayout {
             objectName: "menuReactionStrip"
@@ -185,12 +183,7 @@ ZPopupMenu {
                 messageMenu.close();
             }
         }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            Layout.topMargin: 3
-            Layout.bottomMargin: 3
-            color: ThemeManager.borderColor
+        ZMenuDivider {
             visible: messageMenu.isServerMessage
         }
         ZMenuRow {

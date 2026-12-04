@@ -57,30 +57,26 @@ ComboBox {
         size: 14
         color: ThemeManager.secondaryTextColor
     }
-    popup: Popup {
+    popup: ZPopupMenu {
         y: control.height + Theme.dp(4)
-        width: control.width
-        padding: Theme.dp(4)
+        minMenuWidth: control.width
+        maxMenuWidth: Math.max(control.width, Theme.dp(360))
         contentItem: ListView {
             clip: true
+            implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp(20)
             implicitHeight: Math.min(Theme.dp(240), contentHeight)
+            spacing: Theme.dp(2)
             model: control.popup.visible ? control.delegateModel : null
             currentIndex: control.highlightedIndex
             ScrollIndicator.vertical: ScrollIndicator { }
-        }
-        background: Rectangle {
-            radius: Theme.radiusSmall
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
         }
     }
     delegate: ItemDelegate {
         id: row
         required property var modelData
         required property int index
-        width: control.width - Theme.dp(8)
-        height: Theme.dp(32)
+        width: ListView.view ? ListView.view.width : control.width
+        height: Theme.dp(34)
         highlighted: control.highlightedIndex === row.index
         contentItem: Text {
             text: control.textRole.length > 0 ? row.modelData[control.textRole] : row.modelData
@@ -91,8 +87,10 @@ ComboBox {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
+        leftPadding: Theme.dp(10)
+        rightPadding: Theme.dp(10)
         background: Rectangle {
-            radius: 4
+            radius: Theme.radiusSmall
             color: row.highlighted ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
         }
     }

@@ -12,9 +12,6 @@ ZPopupMenu {
     readonly property bool hasText: target !== null && (target.text || "").length > 0
 
     parent: Overlay.overlay
-    margins: Theme.dp(8)
-    width: Theme.dp(200)
-    height: menuCol.implicitHeight + topPadding + bottomPadding
 
     function openAt(p: point): void {
         if (!menu.target) return;
@@ -33,35 +30,26 @@ ZPopupMenu {
 
     contentItem: ColumnLayout {
         id: menuCol
-        spacing: 2
+        spacing: Theme.dp(2)
 
         ZMenuRow {
             label: I18n.t("Hoàn tác", "Undo")
             shortcut: ZaloClient.shortcuts.primaryText("edit.undo")
             enabled: menu.editable && menu.target.canUndo
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.undo())
         }
         ZMenuRow {
             label: I18n.t("Làm lại", "Redo")
             shortcut: ZaloClient.shortcuts.primaryText("edit.redo")
             enabled: menu.editable && menu.target.canRedo
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.redo())
         }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
-            height: 1
-            color: ThemeManager.borderColor
-        }
+        ZMenuDivider {}
         ZMenuRow {
             visible: !menu.secret
             label: I18n.t("Cắt", "Cut")
             shortcut: ZaloClient.shortcuts.primaryText("edit.cut")
             enabled: menu.editable && menu.hasSelection
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.cut())
         }
         ZMenuRow {
@@ -69,34 +57,24 @@ ZPopupMenu {
             label: I18n.t("Sao chép", "Copy")
             shortcut: ZaloClient.shortcuts.primaryText("edit.copy")
             enabled: menu.hasSelection
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.copy())
         }
         ZMenuRow {
             label: I18n.t("Dán", "Paste")
             shortcut: ZaloClient.shortcuts.primaryText("edit.paste")
             enabled: menu.editable
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.paste())
         }
         ZMenuRow {
             label: I18n.t("Xóa", "Delete")
             enabled: menu.editable && menu.hasSelection
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.remove(menu.target.selectionStart, menu.target.selectionEnd))
         }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
-            height: 1
-            color: ThemeManager.borderColor
-        }
+        ZMenuDivider {}
         ZMenuRow {
             label: I18n.t("Chọn tất cả", "Select all")
             shortcut: ZaloClient.shortcuts.primaryText("edit.selectAll")
             enabled: menu.hasText
-            opacity: enabled ? 1 : 0.4
             onTriggered: menu.act(() => menu.target.selectAll())
         }
     }

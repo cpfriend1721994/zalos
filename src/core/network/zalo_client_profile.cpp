@@ -1,6 +1,7 @@
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
+#include "platform/print_portal.h"
 #include "platform/theme_manager.h"
 #include "platform/vulkan_probe.h"
 
@@ -2366,25 +2367,38 @@ void ZaloClient::sendProductToCurrentChat(const QString& name, const QString& pr
 
 void ZaloClient::printMedia(const QString& url) {
     if (url.isEmpty()) return;
+    if (m_printPortal && m_printPortal->busy()) {
+        emit notice(L("Đang chuẩn bị in, vui lòng đợi.", "Printing is already being prepared."));
+        return;
+    }
     fetchBytes(url, [this](const QByteArray& data, const QString& error) {
-        if (!error.isEmpty() || data.isEmpty()) {
+        const QImage image = error.isEmpty() ? QImage::fromData(data) : QImage();
+        if (image.isNull()) {
             emit notice(L("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
             return;
         }
-        const QString tempPath = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_print_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
-        QFile f(tempPath);
-        if (f.open(QIODevice::WriteOnly)) {
-            f.write(data);
-            f.close();
-            QProcess lpr;
-            lpr.setProgram(QStringLiteral("lpr"));
-            lpr.setArguments({tempPath});
-            lpr.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
-            if (!lpr.startDetached()) {
-                Fs::FileUtils::openLocalPath(tempPath);
-            }
-            emit notice(L("Đã gửi lệnh in.", "Sent to printer."));
+        if (!m_printPortal) {
+            m_printPortal = new Platform::PrintPortal(this);
+            connect(m_printPortal, &Platform::PrintPortal::finished, this, [this](Platform::PrintPortal::Result result) {
+                switch (result) {
+                case Platform::PrintPortal::Result::Sent:
+                    emit notice(L("Đã gửi ảnh tới máy in.", "Picture sent to the printer."));
+                    break;
+                case Platform::PrintPortal::Result::Cancelled:
+                    break;
+                case Platform::PrintPortal::Result::NoPrinter:
+                    emit notice(L("Chưa có máy in nào trên máy tính này. Hãy thêm máy in trong cài đặt hệ thống rồi thử lại.",
+                                  "No printer is set up on this computer. Add one in your system settings and try again."));
+                    break;
+                case Platform::PrintPortal::Result::Failed:
+                    emit notice(L("Không gửi được lệnh in. Hãy kiểm tra máy in rồi thử lại.",
+                                  "Couldn't send the picture to the printer. Check the printer and try again."));
+                    break;
+                }
+            });
         }
+        if (m_printPortal->busy()) return;
+        m_printPortal->print(image, L("Ảnh từ Zalos", "Picture from Zalos"));
     });
 }
 

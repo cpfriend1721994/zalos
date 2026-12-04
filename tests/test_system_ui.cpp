@@ -1297,6 +1297,7 @@ private slots:
         for (QQuickItem* child : toolsStrip->childItems()) {
             if (child->isVisible()) {
                 QVERIFY2(child->width() >= 32 && child->height() >= 36, "Top toolbar button collapsed");
+                QVERIFY2(child->height() <= toolsFlick->height() + 0.5, "Top toolbar button clipped");
             }
         }
 

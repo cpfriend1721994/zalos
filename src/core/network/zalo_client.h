@@ -48,7 +48,7 @@ class QNetworkAccessManager;
 #include "network/business_tools.h"
 #include "network/deep_link.h"
 
-namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayController; class BackgroundPortal; }
+namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; }
 
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 
@@ -1456,6 +1456,7 @@ private:
     QHash<QString, Models::ConversationItem> m_deleteRestore;
     QTimer* m_pendingDeleteTimer{nullptr};
     Platform::BackgroundPortal* m_backgroundPortal{nullptr};
+    Platform::PrintPortal* m_printPortal{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};

@@ -115,6 +115,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/app_lock.cpp
     src/core/platform/background_portal.h
     src/core/platform/background_portal.cpp
+    src/core/platform/print_portal.h
+    src/core/platform/print_portal.cpp
     src/core/platform/media_controls.h
     src/core/platform/media_controls.cpp
     src/core/platform/storage_manager.h
@@ -308,7 +310,6 @@ qt_add_qml_module(zalos_app
         src/qml/SettingsToggleRow.qml
         src/qml/SettingsSegmentedOption.qml
         src/qml/SettingsPreviewOption.qml
-        src/qml/SettingsLanguageOption.qml
         src/qml/SettingsSoundPicker.qml
         src/qml/UserProfileModal.qml
         src/qml/ZConfirmDialog.qml
@@ -349,6 +350,8 @@ qt_add_qml_module(zalos_app
         src/qml/WindowResizeFrame.qml
         src/qml/I18n.qml
         src/qml/ZMenuRow.qml
+        src/qml/ZMenuDivider.qml
+        src/qml/ZMenuHeader.qml
         src/qml/ZPopupMenu.qml
         src/qml/ImageViewer.qml
         src/qml/ImageViewerState.qml

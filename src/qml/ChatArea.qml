@@ -187,7 +187,7 @@ Rectangle {
     }
 
     function placePopup(menu: Popup, px: real, py: real): void {
-        const w = Math.max(menu.width, menu.implicitWidth);
+        const w = menu.width;
         const h = Math.max(menu.height, menu.implicitHeight);
         const x = px + w > root.width - 8 ? px - w : px;
         const y = py + h > root.height - 8 ? py - h : py;
@@ -703,7 +703,7 @@ Rectangle {
                 onMoreRequested: (anchor) => {
                     const p = root.mapFromItem(anchor, anchor.width, anchor.height);
                     const menu = root.headerMorePopup();
-                    root.placePopup(menu, p.x - Math.max(menu.width, menu.implicitWidth), p.y + 4);
+                    root.placePopup(menu, p.x - menu.width, p.y + 4);
                     menu.open();
                 }
             }
@@ -2459,7 +2459,7 @@ Rectangle {
                         ZButton {
                             visible: pinDetailPopup.detail.local === true
                             variant: "secondary"
-                            text: I18n.t("Xem trong đoạn chat", "Show in chat")
+                            text: I18n.t("Xem trong chat", "Show in chat")
                             onClicked: {
                                 if (root.jumpToMessage(pinDetailPopup.detail.msgId || "", pinDetailPopup.detail.cliMsgId || "")) {
                                     pinDetailPopup.close();
@@ -2497,10 +2497,8 @@ Rectangle {
         ZPopupMenu {
             id: headerMoreMenu
             objectName: "headerMoreMenu"
-            margins: 8
-            width: 220
             contentItem: ColumnLayout {
-                spacing: 2
+                spacing: Theme.dp(2)
                 ZMenuRow {
                     visible: root.headerSearchOverflow
                     icon: "search"
@@ -2539,10 +2537,8 @@ Rectangle {
         ZPopupMenu {
             id: composerMoreMenu
             objectName: "composerMoreMenu"
-            margins: 8
-            width: 240
             contentItem: ColumnLayout {
-                spacing: 2
+                spacing: Theme.dp(2)
                 ZMenuRow {
                     icon: "snip"
                     label: I18n.t("Chụp ảnh màn hình", "Capture screenshot")
@@ -2632,16 +2628,14 @@ Rectangle {
             popup: pinItemMenu
             ZPopupMenu {
                 id: pinItemMenu
-                margins: 8
                 readonly property var topic: pinMenuHost.topic
                 readonly property int topicIndex: pinMenuHost.topicIndex
-                width: 200
                 contentItem: ColumnLayout {
-                    spacing: 2
+                    spacing: Theme.dp(2)
                     ZMenuRow {
                         visible: (pinItemMenu.topic.msgId || "").length > 0
                         icon: "forward"
-                        label: I18n.t("Xem trong đoạn chat", "Show in chat")
+                        label: I18n.t("Xem trong chat", "Show in chat")
                         onTriggered: {
                             pinItemMenu.close();
                             if (root.jumpToMessage(pinItemMenu.topic.msgId || "", pinItemMenu.topic.cliMsgId || ""))
@@ -2677,7 +2671,7 @@ Rectangle {
         pinMenuHost.topic = topic;
         pinMenuHost.topicIndex = index;
         const p = root.mapFromItem(anchorItem, anchorItem.width, anchorItem.height);
-        root.placePopup(pinItemMenu, p.x - Math.max(pinItemMenu.width, pinItemMenu.implicitWidth), p.y + 4);
+        root.placePopup(pinItemMenu, p.x - pinItemMenu.width, p.y + 4);
         pinItemMenu.open();
     }
 
@@ -2911,7 +2905,6 @@ Rectangle {
             }
 
     component FormatPopup: ZPopupMenu {
-        margins: 8
         modal: false
         focus: false
     }
@@ -2920,9 +2913,9 @@ Rectangle {
         id: fontSizePopupComponent
         FormatPopup {
             id: fontSizePopup
-            width: 170
+            minMenuWidth: Theme.dp(160)
             contentItem: ColumnLayout {
-                spacing: 2
+                spacing: Theme.dp(2)
                 Repeater {
                     model: [
                         { label: I18n.t("Chữ nhỏ", "Small text"), st: "f_13", px: 12 },
@@ -2932,7 +2925,9 @@ Rectangle {
                     ZMenuRow {
                         required property var modelData
                         readonly property bool current: (ZaloClient.composer.active.size || "f_") === modelData.st
-                        label: modelData.label + (current ? "  ✓" : "")
+                        checkable: true
+                        checked: current
+                        label: modelData.label
                         onTriggered: { root.applyStyle(modelData.st); fontSizePopup.close(); }
                     }
                 }
@@ -2944,7 +2939,7 @@ Rectangle {
         id: textColorPopupComponent
         FormatPopup {
             id: textColorPopup
-            width: Theme.dp(196)
+            minMenuWidth: 0
             contentItem: RowLayout {
                 spacing: Theme.dp(8)
                 Repeater {

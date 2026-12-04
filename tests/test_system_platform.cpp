@@ -1,4 +1,7 @@
 #include "test_system_support.h"
+#include "platform/print_portal.h"
+
+#include <QTemporaryDir>
 
 class TestSystemPlatform : public QObject {
     Q_OBJECT
@@ -199,6 +202,30 @@ private slots:
         const QProcessEnvironment debOut = Zalos::Core::Fs::FileUtils::launchEnvironment(deb);
         QVERIFY(!debOut.contains("LD_LIBRARY_PATH"));
         QVERIFY(!debOut.value("PATH").isEmpty());
+    }
+
+    void testPrintPortalPdfAndLpErrors() {
+        using Zalos::Core::Platform::PrintPortal;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QImage wide(400, 200, QImage::Format_RGB32);
+        wide.fill(Qt::darkCyan);
+        const QString autoPath = dir.filePath(QStringLiteral("auto.pdf"));
+        QVERIFY(PrintPortal::writePdf(wide, autoPath, QStringLiteral("Fixture"), {}));
+        QFile autoPdf(autoPath);
+        QVERIFY(autoPdf.open(QIODevice::ReadOnly));
+        QVERIFY(autoPdf.read(5) == QByteArrayLiteral("%PDF-"));
+        QVERIFY(autoPdf.size() > 1000);
+
+        const QVariantMap setup{{QStringLiteral("Width"), 148.0}, {QStringLiteral("Height"), 210.0},
+                                {QStringLiteral("Orientation"), QStringLiteral("portrait")},
+                                {QStringLiteral("MarginTop"), 5.0}, {QStringLiteral("MarginLeft"), 5.0}};
+        QVERIFY(PrintPortal::writePdf(wide, dir.filePath(QStringLiteral("a5.pdf")), QStringLiteral("Fixture"), setup));
+        QVERIFY(!PrintPortal::writePdf(QImage(), dir.filePath(QStringLiteral("none.pdf")), QStringLiteral("Fixture"), {}));
+
+        QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: Error - No default destination.")), PrintPortal::Result::NoPrinter);
+        QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: The printer or class does not exist.")), PrintPortal::Result::Failed);
+        QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: Scheduler not responding.")), PrintPortal::Result::NoPrinter);
     }
 
     void testExpiredMediaRunKeepsHoverActions() {

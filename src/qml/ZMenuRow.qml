@@ -8,27 +8,51 @@ Rectangle {
     property string label: ""
     property bool danger: false
     property string shortcut: ""
+    property bool showDot: false
+    property color dotColor: "transparent"
+    property bool checkable: false
+    property bool checked: false
+    property bool hasSubmenu: false
     signal triggered()
 
     Layout.fillWidth: true
     Layout.preferredHeight: Theme.dp(34)
-    implicitWidth: Theme.dp(200)
+    implicitHeight: Theme.dp(34)
+    implicitWidth: Math.ceil(rowContent.implicitWidth) + rowContent.anchors.leftMargin + rowContent.anchors.rightMargin
     radius: Theme.radiusSmall
+    opacity: enabled ? 1.0 : 0.45
     color: rowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
     Behavior on color { ColorAnimation { duration: 120 } }
 
-    Accessible.role: Accessible.MenuItem
+    Accessible.role: row.checkable ? Accessible.CheckBox : Accessible.MenuItem
     Accessible.name: row.label
+    Accessible.checkable: row.checkable
+    Accessible.checked: row.checked
     Accessible.onPressAction: row.triggered()
 
     RowLayout {
+        id: rowContent
         anchors.fill: parent
         anchors.leftMargin: Theme.dp(10)
         anchors.rightMargin: Theme.dp(10)
         spacing: Theme.dp(10)
 
+        Item {
+            visible: row.showDot
+            Layout.preferredWidth: Theme.dp(16)
+            Layout.preferredHeight: Theme.dp(16)
+            Rectangle {
+                anchors.centerIn: parent
+                width: Theme.dp(12)
+                height: Theme.dp(12)
+                radius: width / 2
+                color: row.dotColor
+                border.width: row.dotColor.a === 0 ? 1 : 0
+                border.color: ThemeManager.borderColor
+            }
+        }
         ZIcon {
-            visible: row.icon.length > 0
+            visible: !row.showDot && row.icon.length > 0
             name: row.icon
             size: 16
             color: row.danger ? Theme.badgeRed : ThemeManager.iconColor
@@ -48,6 +72,19 @@ Rectangle {
             text: row.shortcut
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
+            color: ThemeManager.secondaryTextColor
+        }
+        ZIcon {
+            visible: row.checkable
+            opacity: row.checked ? 1.0 : 0.0
+            name: "check"
+            size: 14
+            color: Theme.zaloBlue
+        }
+        ZIcon {
+            visible: row.hasSubmenu
+            name: "chevron_right_small"
+            size: 16
             color: ThemeManager.secondaryTextColor
         }
     }

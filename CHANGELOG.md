@@ -18,10 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **More of the Interface Compiled Ahead of Time:** about 93% of the interface logic now runs as compiled code instead of being interpreted (up from about 91.6%), so chat, contacts and settings respond faster; the build now fails below 93%.
 - **Startup Time in the Log:** the log records how long Zalos took to show its first frame, to compare startup speed between versions.
 - **Smaller Bundled Qt:** the AppImage, .deb and .rpm no longer ship the unused QtCore QML module.
+- **One Look for Every Menu:** all menus — chat list, filters and labels, messages, chat header, composer, pinned messages, account, screenshot, zBusiness, text editing, drop-down lists and the group member menu in Conversation info — now share the same frame, rows, icons and dividers, and widen to fit their longest item so labels are no longer cut off. "Xem trong đoạn chat" is now "Xem trong chat".
+- **Language Setting Matches Interface Scale:** Settings › Language now picks Tiếng Việt or English with the same pill buttons as Interface scale.
 
 ### Fixed
 
 - **Add Members to a Group:** the "Add member" button in a group chat, its header and Conversation info did nothing; it now opens a friend picker that hides people already in the group.
+- **Clearer GIF Icon:** the GIF button in the message composer looked broken at its small size; it is now a solid GIF badge with thicker letters.
+- **Photo & Video Viewer Toolbar Follows Interface Scale:** above 100% interface scale, the viewer's top toolbar and drawing toolbar no longer cut off their buttons, and the video seek bar grows with the scale.
+- **Printing Pictures:** "Print picture" (Ctrl+P) in the photo viewer claimed it had sent the picture even when nothing reached a printer. It now opens the system print dialog so you can choose a printer, prints the picture fitted to the page (with your drawings and notes), and tells you when no printer is set up or printing fails. Its button now shows a printer icon.
 
 ## [1.4.0] - 2026-12-03
 

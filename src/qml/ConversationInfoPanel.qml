@@ -1111,7 +1111,10 @@ Rectangle {
                                             memberMenu.targetMemberId = memberRow.memberId
                                             memberMenu.targetMemberName = memberRow.memberName
                                             memberMenu.targetMemberRole = memberRow.memberRole
-                                            memberMenu.popup(moreBtn, 0, moreBtn.height)
+                                            const p = moreBtn.mapToItem(T.Overlay.overlay, moreBtn.width, moreBtn.height)
+                                            memberMenu.x = p.x - memberMenu.width
+                                            memberMenu.y = p.y + Theme.dp(4)
+                                            memberMenu.open()
                                         }
                                     }
                                 }
@@ -1125,32 +1128,56 @@ Rectangle {
                         }
                     }
 
-                    Menu {
+                    ZPopupMenu {
                         id: memberMenu
+                        objectName: "memberMenu"
+                        parent: T.Overlay.overlay
                         property string targetMemberId: ""
                         property string targetMemberName: ""
                         property string targetMemberRole: "member"
-                        MenuItem {
-                            visible: root.myRole === "owner"
-                            height: visible ? implicitHeight : 0
-                            text: memberMenu.targetMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
-                                                                          : I18n.t("Thêm làm phó nhóm", "Make deputy")
-                            onTriggered: ZaloClient.setGroupDeputy(ZaloClient.currentConversationId, memberMenu.targetMemberId,
-                                                                   memberMenu.targetMemberRole !== "admin")
-                        }
-                        MenuItem {
-                            visible: root.myRole === "owner"
-                            height: visible ? implicitHeight : 0
-                            text: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
-                            onTriggered: root.askConfirm("owner", memberMenu.targetMemberId, memberMenu.targetMemberName)
-                        }
-                        MenuItem {
-                            text: I18n.t("Xóa khỏi nhóm", "Remove from group")
-                            onTriggered: root.askConfirm("kick", memberMenu.targetMemberId, memberMenu.targetMemberName)
-                        }
-                        MenuItem {
-                            text: I18n.t("Chặn khỏi nhóm", "Block from group")
-                            onTriggered: root.askConfirm("block", memberMenu.targetMemberId, memberMenu.targetMemberName)
+                        contentItem: ColumnLayout {
+                            spacing: Theme.dp(2)
+                            ZMenuRow {
+                                visible: root.myRole === "owner"
+                                icon: memberMenu.targetMemberRole === "admin" ? "group_remove" : "user_check"
+                                label: memberMenu.targetMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
+                                                                               : I18n.t("Thêm làm phó nhóm", "Make deputy")
+                                onTriggered: {
+                                    memberMenu.close();
+                                    ZaloClient.setGroupDeputy(ZaloClient.currentConversationId, memberMenu.targetMemberId,
+                                                              memberMenu.targetMemberRole !== "admin");
+                                }
+                            }
+                            ZMenuRow {
+                                visible: root.myRole === "owner"
+                                icon: "shield"
+                                label: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
+                                onTriggered: {
+                                    memberMenu.close();
+                                    root.askConfirm("owner", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                                }
+                            }
+                            ZMenuDivider {
+                                visible: root.myRole === "owner"
+                            }
+                            ZMenuRow {
+                                icon: "leave"
+                                danger: true
+                                label: I18n.t("Xóa khỏi nhóm", "Remove from group")
+                                onTriggered: {
+                                    memberMenu.close();
+                                    root.askConfirm("kick", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                                }
+                            }
+                            ZMenuRow {
+                                icon: "block"
+                                danger: true
+                                label: I18n.t("Chặn khỏi nhóm", "Block from group")
+                                onTriggered: {
+                                    memberMenu.close();
+                                    root.askConfirm("block", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                                }
+                            }
                         }
                     }
                 }

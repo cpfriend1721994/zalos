@@ -82,6 +82,7 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
     const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(Text|TextEdit)\s*\{\s*$)re"));
     const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
+    const QRegularExpression bareMenu(QStringLiteral(R"re(^\s*(Menu|MenuItem|MenuSeparator)\s*\{)re"));
     const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
 
     QStringList errors;
@@ -152,6 +153,9 @@ void TestQmlGates::qmlStyle() {
 
             if (QRegularExpression(QStringLiteral(R"re(\.atYEnd\b)re")).match(line).hasMatch())
                 errors << QStringLiteral("%1: R7 ListView.atYEnd (use distanceToEnd)").arg(where);
+
+            if (const QRegularExpressionMatch m = bareMenu.match(line); m.hasMatch())
+                errors << QStringLiteral("%1: R13 bare %2 (use ZPopupMenu/ZMenuRow/ZMenuDivider)").arg(where, m.captured(1));
 
             if (textOpen.match(line).hasMatch()) {
                 const QStringList blk = blockFrom(lines, i);
