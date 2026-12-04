@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Smaller Bundled Qt:** the AppImage, .deb and .rpm no longer ship the unused QtCore QML module.
 - **One Look for Every Menu:** all menus — chat list, filters and labels, messages, chat header, composer, pinned messages, account, screenshot, zBusiness, text editing, drop-down lists and the group member menu in Conversation info — now share the same frame, rows, icons and dividers, and widen to fit their longest item so labels are no longer cut off. "Xem trong đoạn chat" is now "Xem trong chat".
 - **Language Setting Matches Interface Scale:** Settings › Language now picks Tiếng Việt or English with the same pill buttons as Interface scale.
-- **Interface Controls Drawn by Zalos:** scroll bars, pop-up panels, tooltips, sliders, progress and busy indicators are now drawn by Zalos in the app theme instead of Qt's default style, so they look the same on every desktop; the AppImage is about 0.5 MB smaller.
+- **Interface Controls Drawn by Zalos:** scroll bars, pop-up panels, tooltips, sliders, progress and busy indicators are now drawn by Zalos in the app theme instead of Qt's default style, so they look the same on every desktop; scroll bars appear only while you scroll and only when there is something to scroll; the AppImage is about 0.5 MB smaller.
 
 ### Fixed
 
