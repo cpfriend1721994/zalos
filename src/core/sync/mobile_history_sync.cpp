@@ -144,6 +144,7 @@ void MobileHistorySync::armTimeout(Wait wait) {
 
 void MobileHistorySync::armSessionInfoWait(bool keepPause) {
     if (m_timeout.isActive() && m_wait == Wait::SessionInfo) return;
+    if (m_timeout.isActive() && m_state == WaitingConfirm && (m_wait == Wait::FirstConfirm || m_wait == Wait::Confirm)) return;
     if (keepPause && m_timeout.isActive() && m_wait == Wait::PhoneBackup) return;
     armTimeout(Wait::SessionInfo);
 }

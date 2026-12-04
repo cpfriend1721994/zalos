@@ -1024,6 +1024,24 @@ private slots:
         QVERIFY2(text.contains("did not confirm"), qPrintable(text));
     }
 
+    void testPhoneSyncV2QueuedBatchKeepsOpenDialogDeadline() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.beginV2MessageSessionForTesting(6, 2, 0);
+        const auto control = [&sync](const QString& act, const QJsonObject& data) {
+            sync.handleControl({{"act_type", "transfer_sync2"}, {"act", act}, {"data", data}});
+        };
+        control("transfer_status", {{"status", 3}});
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::Confirm);
+        control("upload_batch", {{"batchType", 1}, {"idx", 0}, {"isLast", true},
+                                 {"msgUrl", "https://example.invalid/batch-0"}});
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::Confirm);
+        QVERIFY(sync.pendingWaitRemainingMsForTesting() > 60 * 1000);
+    }
+
     void testPhoneSyncFirstConfirmationWaitsLonger() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         using W = MHS::Wait;
