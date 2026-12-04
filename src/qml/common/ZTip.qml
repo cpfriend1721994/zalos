@@ -2,18 +2,34 @@ import QtQuick
 import QtQuick.Templates as T
 import Zalos
 
-Item {
-    id: tip
-    property string text: ""
+T.ToolTip {
+    id: pop
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
     property bool shown: false
-    property int delay: 0
+    property int openDelay: 0
 
-    visible: false
-    width: 0
-    height: 0
+    x: Math.round(((parent ? parent.width : 0) - width) / 2)
+    y: -height - Theme.dp(6)
+    closePolicy: T.Popup.NoAutoClose
+    padding: Theme.dp(8)
+    background: Rectangle {
+        color: ThemeManager.surfaceColor
+        radius: Theme.dp(6)
+        border.color: ThemeManager.borderColor
+        border.width: 1
+    }
+    contentItem: Text {
+        textFormat: Text.PlainText
+        text: pop.text
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontCaption
+        color: ThemeManager.textColor
+        wrapMode: Text.Wrap
+    }
 
     function show(ms: int): void {
-        pop.open();
+        open();
         hideTimer.interval = ms;
         hideTimer.restart();
     }
@@ -21,41 +37,17 @@ Item {
     onShownChanged: {
         openTimer.stop();
         if (shown && text.length > 0) openTimer.restart();
-        else pop.close();
+        else close();
     }
 
     Timer {
         id: openTimer
-        interval: tip.delay
-        onTriggered: if (tip.shown && tip.text.length > 0) pop.open()
+        interval: pop.openDelay
+        onTriggered: if (pop.shown && pop.text.length > 0) pop.open()
     }
 
     Timer {
         id: hideTimer
         onTriggered: pop.close()
-    }
-
-    T.ToolTip {
-        id: pop
-        parent: tip.parent
-        x: Math.round(((tip.parent ? tip.parent.width : 0) - width) / 2)
-        y: -height - Theme.dp(6)
-        text: tip.text
-        closePolicy: T.Popup.NoAutoClose
-        padding: Theme.dp(8)
-        background: Rectangle {
-            color: ThemeManager.surfaceColor
-            radius: Theme.dp(6)
-            border.color: ThemeManager.borderColor
-            border.width: 1
-        }
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: pop.text
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.textColor
-            wrapMode: Text.Wrap
-        }
     }
 }

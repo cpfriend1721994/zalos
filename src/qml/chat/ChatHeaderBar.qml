@@ -54,13 +54,14 @@ Rectangle {
             showStatusDot: !ZaloClient.currentConversationIsGroup && !ZaloClient.currentConversationIsOfficial && !ZaloClient.currentConversationIsCloud
 
             MouseArea {
+                id: mouseAreaTip1
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
                 onClicked: bar.headerTargetRequested()
                 ZTip {
-                    shown: parent.containsMouse
-                    delay: 350
+                    shown: mouseAreaTip1.containsMouse
+                    openDelay: 350
                     text: I18n.t("Xem thông tin hội thoại", "View conversation info")
                 }
             }

@@ -50,8 +50,8 @@ Rectangle {
         onPressed: root.pressStarted()
         onClicked: root.clicked()
         ZTip {
-            shown: parent.containsMouse && root.tooltip.length > 0
-            delay: root.tooltipDelay
+            shown: mouse.containsMouse && root.tooltip.length > 0
+            openDelay: root.tooltipDelay
             text: root.tooltip
         }
     }

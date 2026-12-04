@@ -165,7 +165,7 @@ Rectangle {
                         }
                         ZTip {
                             shown: addMouse.containsMouse
-                            delay: 400
+                            openDelay: 400
                             text: I18n.t("Thêm bạn", "Add friend")
                         }
                     }
@@ -583,6 +583,7 @@ Rectangle {
                                     }
 
                                     MouseArea {
+                                        id: mouseAreaTip1
                                         anchors.fill: parent
                                         cursorShape: !contactRow.isGroup ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: {
@@ -593,7 +594,7 @@ Rectangle {
                                             }
                                         }
                                         ZTip {
-                                            shown: parent.containsMouse && !contactRow.isGroup
+                                            shown: mouseAreaTip1.containsMouse && !contactRow.isGroup
                                             text: I18n.t("Xem thông tin", "View profile")
                                         }
                                     }
@@ -705,8 +706,8 @@ Rectangle {
                                                     else ZaloClient.startVoiceCall();
                                                 }
                                                 ZTip {
-                                                    shown: parent.containsMouse
-                                                    delay: 350
+                                                    shown: actVoiceMouse.containsMouse
+                                                    openDelay: 350
                                                     text: contactRow.isGroup
                                                               ? I18n.t("Cuộc gọi thoại nhóm", "Group voice call")
                                                               : I18n.t("Cuộc gọi thoại", "Voice call")
@@ -742,8 +743,8 @@ Rectangle {
                                                     else ZaloClient.startVideoCall();
                                                 }
                                                 ZTip {
-                                                    shown: parent.containsMouse
-                                                    delay: 350
+                                                    shown: actVideoMouse.containsMouse
+                                                    openDelay: 350
                                                     text: contactRow.isGroup
                                                               ? I18n.t("Cuộc gọi video nhóm", "Group video call")
                                                               : I18n.t("Cuộc gọi video", "Video call")
@@ -774,8 +775,8 @@ Rectangle {
                                                 hoverEnabled: true
                                                 onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                                                 ZTip {
-                                                    shown: parent.containsMouse
-                                                    delay: 350
+                                                    shown: actChatMouse.containsMouse
+                                                    openDelay: 350
                                                     text: I18n.t("Nhắn tin", "Chat")
                                                 }
                                             }

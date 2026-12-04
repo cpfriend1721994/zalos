@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Templates as T
+import Zalos
 
 Item {
-    property Popup popup
+    property T.Popup popup
 }

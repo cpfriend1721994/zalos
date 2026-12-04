@@ -18,13 +18,14 @@ RowLayout {
         color: Theme.zaloBlue
         ZIcon { anchors.centerIn: parent; name: voiceRow.playing && !ZaloClient.voicePaused ? "pause" : "play"; size: 18; color: "#FFFFFF" }
         MouseArea {
+            id: mouseAreaTip1
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: ZaloClient.toggleVoice(voiceRow.msgId, voiceRow.href)
             ZTip {
-                shown: parent.containsMouse
-                delay: 500
+                shown: mouseAreaTip1.containsMouse
+                openDelay: 500
                 text: I18n.t("Phát / dừng tin nhắn thoại", "Play / stop voice message")
             }
         }
@@ -93,8 +94,8 @@ RowLayout {
                 ZaloClient.setVoicePlaybackRate(r < 1.25 ? 1.5 : (r < 1.75 ? 2 : 1));
             }
             ZTip {
-                shown: parent.containsMouse
-                delay: 500
+                shown: speedMouse.containsMouse
+                openDelay: 500
                 text: I18n.t("Đổi tốc độ phát", "Change playback speed")
             }
         }

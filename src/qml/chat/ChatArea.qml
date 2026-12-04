@@ -184,7 +184,7 @@ Rectangle {
         popup.open();
     }
 
-    function placePopup(menu: Popup, px: real, py: real): void {
+    function placePopup(menu: T.Popup, px: real, py: real): void {
         const w = menu.width;
         const h = Math.max(menu.height, menu.implicitHeight);
         const x = px + w > root.width - 8 ? px - w : px;
@@ -1818,8 +1818,8 @@ Rectangle {
                                         else root.applyStyle(st);
                                     }
                                     ZTip {
-                                        shown: parent.containsMouse
-                                        delay: 300
+                                        shown: fmtMouse.containsMouse
+                                        openDelay: 300
                                         text: I18n.t(fmtButton.modelData.vi, fmtButton.modelData.en)
                                     }
                                 }
@@ -2116,8 +2116,8 @@ Rectangle {
                                 hoverEnabled: true
                                 onClicked: ZaloClient.sendMessage(ZaloClient.defaultReactionEmoji)
                                 ZTip {
-                                    shown: parent.containsMouse
-                                    delay: 350
+                                    shown: likeBtnMouse.containsMouse
+                                    openDelay: 350
                                     text: I18n.t("Gửi nhanh", "Quick send") + " " + ZaloClient.defaultReactionEmoji
                                 }
                             }
@@ -2146,8 +2146,8 @@ Rectangle {
                                 hoverEnabled: true
                                 onClicked: root.sendComposer()
                                 ZTip {
-                                    shown: parent.containsMouse
-                                    delay: 350
+                                    shown: sendBtnMouse.containsMouse
+                                    openDelay: 350
                                     text: I18n.t("Gửi tin nhắn", "Send message")
                                 }
                             }

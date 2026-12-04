@@ -1,4 +1,5 @@
 import QtQuick
+import Zalos
 
 Rectangle {
     id: root

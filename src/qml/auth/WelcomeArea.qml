@@ -590,7 +590,7 @@ Rectangle {
             cursorShape: Qt.PointingHandCursor
             onClicked: root.prevSlide()
             ZTip {
-                shown: parent.containsMouse
+                shown: prevMouse.containsMouse
                 text: I18n.t("Trước", "Previous")
             }
         }
@@ -624,7 +624,7 @@ Rectangle {
             cursorShape: Qt.PointingHandCursor
             onClicked: root.nextSlide()
             ZTip {
-                shown: parent.containsMouse
+                shown: nextMouse.containsMouse
                 text: I18n.t("Tiếp", "Next")
             }
         }

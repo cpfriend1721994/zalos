@@ -83,7 +83,7 @@ Rectangle {
 
         ZTip {
             shown: btnMouse.containsMouse && btn.tip.length > 0
-            delay: 400
+            openDelay: 400
             text: btn.tip
         }
     }
@@ -154,7 +154,7 @@ Rectangle {
 
         ZTip {
             shown: folderMouse.containsMouse
-            delay: 400
+            openDelay: 400
             text: folder.labelName
         }
     }
@@ -189,7 +189,7 @@ Rectangle {
             }
             ZTip {
                 shown: avatarMouse.containsMouse && !accountMenu.opened && ZaloClient.currentUserName.length > 0
-                delay: 400
+                openDelay: 400
                 text: ZaloClient.currentUserName
             }
         }

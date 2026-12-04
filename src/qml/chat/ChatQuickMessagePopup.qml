@@ -7,7 +7,7 @@ import Zalos
 ZPopup {
     id: quickMsgPopup
     required property Item host
-    required property TextArea input
+    required property ZTextArea input
     objectName: "quickMsgPopup"
     property bool formOpen: false
     property real editId: 0
@@ -81,7 +81,7 @@ ZPopup {
                             quickMsgPopup.openQuickForm(0, "", "");
                     }
                     ZTip {
-                        shown: parent.containsMouse
+                        shown: qmAddMouse.containsMouse
                         text: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
                     }
                 }

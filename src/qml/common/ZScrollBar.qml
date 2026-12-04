@@ -4,17 +4,30 @@ import Zalos
 
 T.ScrollBar {
     id: control
-    implicitWidth: Theme.dp(10)
-    implicitHeight: Theme.dp(10)
+    implicitWidth: Theme.dp(8)
+    implicitHeight: Theme.dp(8)
     minimumSize: 0.04
-    padding: Theme.dp(2)
+    padding: Theme.dp(1)
 
     contentItem: Rectangle {
         implicitWidth: Theme.dp(6)
         implicitHeight: Theme.dp(6)
         radius: Math.min(width, height) / 2
         color: control.pressed ? ThemeManager.secondaryTextColor : ThemeManager.controlBorderColor
-        opacity: control.policy === T.ScrollBar.AlwaysOn || control.active || control.hovered ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 150 } }
+        opacity: 0.0
+
+        states: State {
+            name: "shown"
+            when: control.size < 1.0 && (control.pressed || control.active || control.policy === T.ScrollBar.AlwaysOn)
+            PropertyChanges { control.contentItem.opacity: 0.75 }
+        }
+
+        transitions: Transition {
+            from: "shown"
+            SequentialAnimation {
+                PauseAnimation { duration: 450 }
+                NumberAnimation { target: control.contentItem; duration: 200; property: "opacity"; to: 0.0 }
+            }
+        }
     }
 }

@@ -117,7 +117,7 @@ Item {
 
         ZTip {
             shown: iconBtnMouse.containsMouse && iconBtn.tooltipText.length > 0
-            delay: 300
+            openDelay: 300
             text: iconBtn.tooltipText
         }
     }
@@ -171,7 +171,7 @@ Item {
 
         ZTip {
             shown: footerBtnMouse.containsMouse && footerBtn.tooltipText.length > 0
-            delay: 400
+            openDelay: 400
             text: footerBtn.tooltipText
         }
     }
@@ -222,6 +222,7 @@ Item {
             }
 
             MouseArea {
+                id: mouseAreaTip1
                 anchors.fill: parent
                 enabled: (ZaloClient.profileCover || "").length > 0
                 hoverEnabled: true
@@ -237,8 +238,8 @@ Item {
                     }
                 }
                 ZTip {
-                    shown: parent.containsMouse && (ZaloClient.profileCover || "").length > 0
-                    delay: 600
+                    shown: mouseAreaTip1.containsMouse && (ZaloClient.profileCover || "").length > 0
+                    openDelay: 600
                     text: I18n.t("Xem ảnh bìa", "View cover photo")
                 }
             }
@@ -290,7 +291,7 @@ Item {
                 onClicked: coverTip.show(3000)
                 ZTip {
                     id: coverTip
-                    shown: parent.containsMouse
+                    shown: coverInfoMouse.containsMouse
                     text: I18n.t("Ảnh bìa chỉ đổi được trong ứng dụng Zalo trên điện thoại",
                                      "The cover photo can only be changed in the Zalo phone app")
                 }
@@ -322,6 +323,7 @@ Item {
             }
 
             MouseArea {
+                id: mouseAreaTip3
                 anchors.fill: parent
                 enabled: (ZaloClient.profileAvatar || "").length > 0
                 hoverEnabled: true
@@ -337,8 +339,8 @@ Item {
                     }
                 }
                 ZTip {
-                    shown: parent.containsMouse && (ZaloClient.profileAvatar || "").length > 0
-                    delay: 600
+                    shown: mouseAreaTip3.containsMouse && (ZaloClient.profileAvatar || "").length > 0
+                    openDelay: 600
                     text: I18n.t("Xem ảnh đại diện", "View avatar")
                 }
             }
@@ -361,7 +363,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: avatarDialog.open()
                     ZTip {
-                        shown: parent.containsMouse
+                        shown: avatarEditMouse.containsMouse
                         text: I18n.t("Đổi ảnh đại diện", "Change avatar")
                     }
                 }
@@ -552,7 +554,7 @@ Item {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: statusCard.startEdit()
                                     ZTip {
-                                        shown: parent.containsMouse
+                                        shown: statusEditMouse.containsMouse
                                         text: I18n.t("Sửa trạng thái", "Edit status")
                                     }
                                 }
@@ -858,12 +860,13 @@ Item {
                                     source: avatarCell.photoThumb.length > 0 ? avatarCell.photoThumb : avatarCell.photoUrl
                                 }
                                 MouseArea {
+                                    id: mouseAreaTip6
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: ZaloClient.reuseMyAvatar(avatarCell.photoIdStr)
                                     ZTip {
-                                        shown: parent.containsMouse
+                                        shown: mouseAreaTip6.containsMouse
                                         text: I18n.t("Dùng lại ảnh này", "Use this avatar again")
                                     }
                                 }

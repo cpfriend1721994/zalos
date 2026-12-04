@@ -439,7 +439,7 @@ Rectangle {
                                                     cursorShape: root.qrReady ? Qt.PointingHandCursor : Qt.ArrowCursor
                                                     onClicked: if (root.qrReady) root.qrZoomOpen = true
                                                     ZTip {
-                                                        shown: parent.containsMouse && ZaloClient.qrSecondsRemaining > 0
+                                                        shown: qrHoverArea.containsMouse && ZaloClient.qrSecondsRemaining > 0
                                                         text: root.qrReady
                                                                   ? I18n.t("Bấm để phóng to mã QR", "Click to zoom QR code")
                                                                   : I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
@@ -762,7 +762,7 @@ Rectangle {
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: root.showPassword = !root.showPassword
                                                     ZTip {
-                                                        shown: parent.containsMouse
+                                                        shown: eyeMouse.containsMouse
                                                         text: root.showPassword ? I18n.t("Ẩn mật khẩu", "Hide password") : I18n.t("Hiện mật khẩu", "Show password")
                                                     }
                                                 }

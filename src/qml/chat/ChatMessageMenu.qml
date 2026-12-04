@@ -5,7 +5,7 @@ import Zalos
 
 ZPopupMenu {
     id: messageMenu
-    required property TextArea input
+    required property ZTextArea input
     property string messageId: ""
     property string messageText: ""
     property bool messageIsMine: false

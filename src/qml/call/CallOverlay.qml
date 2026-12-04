@@ -216,7 +216,7 @@ Item {
             }
             ZTip {
                 shown: pbMouse.containsMouse && tip.length > 0
-                delay: 400
+                openDelay: 400
                 text: tip
             }
         }
@@ -251,7 +251,7 @@ Item {
         }
         ZTip {
             shown: mbMouse.containsMouse && mb.tip.length > 0
-            delay: 400
+            openDelay: 400
             text: mb.tip
         }
     }
@@ -322,7 +322,7 @@ Item {
         }
         ZTip {
             shown: rbMouse.containsMouse && tip.length > 0
-            delay: 400
+            openDelay: 400
             text: tip
         }
     }

@@ -643,8 +643,8 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: tb.clicked()
                     ZTip {
-                        shown: parent.containsMouse && tb.tip.length > 0
-                        delay: 400
+                        shown: tbMouse.containsMouse && tb.tip.length > 0
+                        openDelay: 400
                         text: tb.tip
                     }
                 }
@@ -842,8 +842,8 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.currentDrawTool = atb.tool
                         ZTip {
-                            shown: parent.containsMouse && atb.tip.length > 0
-                            delay: 300
+                            shown: atbMouse.containsMouse && atb.tip.length > 0
+                            openDelay: 300
                             text: atb.tip
                         }
                     }
@@ -897,8 +897,8 @@ Rectangle {
                             root.requestCanvasRepaint()
                         }
                         ZTip {
-                            shown: parent.containsMouse
-                            delay: 300
+                            shown: undoMouse.containsMouse
+                            openDelay: 300
                             text: I18n.t("Hoàn tác (Ctrl+Z)", "Undo (Ctrl+Z)")
                         }
                     }
@@ -922,8 +922,8 @@ Rectangle {
                             root.requestCanvasRepaint()
                         }
                         ZTip {
-                            shown: parent.containsMouse
-                            delay: 300
+                            shown: clearMouse.containsMouse
+                            openDelay: 300
                             text: I18n.t("Xóa toàn bộ nét vẽ", "Clear all drawings")
                         }
                     }

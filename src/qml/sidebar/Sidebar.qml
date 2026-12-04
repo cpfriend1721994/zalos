@@ -358,7 +358,7 @@ Rectangle {
                         hoverEnabled: true
                         onClicked: ZaloClient.ui.openAddFriend()
                         ZTip {
-                            shown: parent.containsMouse
+                            shown: addFriendMouse.containsMouse
                             text: I18n.t("Thêm bạn", "Add friend")
                         }
                     }
@@ -387,7 +387,7 @@ Rectangle {
                         hoverEnabled: true
                         onClicked: groupMenu.open()
                         ZTip {
-                            shown: parent.containsMouse && !groupMenu.opened
+                            shown: addGroupMouse.containsMouse && !groupMenu.opened
                             text: I18n.t("Nhóm", "Groups")
                         }
                     }
@@ -596,7 +596,7 @@ Rectangle {
                     onClicked: labelFilterMenu.open()
                     ZTip {
                         shown: labelFilterMouse.containsMouse && !labelFilterMenu.opened
-                        delay: 350
+                        openDelay: 350
                         text: labelFilterButton.hasCurrent
                                   ? (I18n.t("Thẻ: ", "Label: ") + labelFilterButton.currentText)
                                   : I18n.t("Phân loại thẻ", "Filter by label")
@@ -697,7 +697,7 @@ Rectangle {
                     onClicked: typeFilterMenu.open()
                     ZTip {
                         shown: typeFilterMouse.containsMouse && !typeFilterMenu.opened
-                        delay: 350
+                        openDelay: 350
                         text: typeFilterButton.currentType === "group"
                                   ? I18n.t("Phân loại hội thoại: Chỉ hội thoại nhóm", "Conversation filter: Groups only")
                                   : (typeFilterButton.currentType === "direct"

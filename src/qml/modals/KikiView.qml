@@ -527,7 +527,7 @@ Rectangle {
                             Keys.onEnterPressed: function(event) { event.accepted = true; sendBtn.send(); }
                             ZTip {
                                 shown: inputHover.hovered
-                                delay: 400
+                                openDelay: 400
                                 text: I18n.t("Nhập yêu cầu hoặc câu hỏi... (Enter để gửi)", "Type a prompt or query... (Enter to send)")
                             }
                         }

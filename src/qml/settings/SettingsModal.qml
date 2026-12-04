@@ -151,7 +151,7 @@ Item {
 
                     ZTip {
                         shown: closeMouse.containsMouse
-                        delay: 600
+                        openDelay: 600
                         text: I18n.t("Đóng", "Close")
                     }
                 }
@@ -309,7 +309,7 @@ Item {
 
                                     ZTip {
                                         shown: root.compact && tabMouse.containsMouse
-                                        delay: 400
+                                        openDelay: 400
                                         text: tabItem.modelData.label
                                     }
                                 }

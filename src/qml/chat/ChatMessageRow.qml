@@ -616,8 +616,8 @@ Item {
                                 }
                             }
                             ZTip {
-                                shown: parent.containsMouse && msgRow.messageType === "video"
-                                delay: 600
+                                shown: mediaMouse.containsMouse && msgRow.messageType === "video"
+                                openDelay: 600
                                 text: I18n.t("Xem video", "Watch video")
                             }
                         }
@@ -893,8 +893,8 @@ Item {
                                         }
                                     }
                                     ZTip {
-                                        shown: parent.containsMouse && !(fileCardBox.isVideoFile && fileDownloadMouse.containsMouse)
-                                        delay: 500
+                                        shown: fileOpenMouse.containsMouse && !(fileCardBox.isVideoFile && fileDownloadMouse.containsMouse)
+                                        openDelay: 500
                                         text: fileCardBox.isVideoFile
                                         ? I18n.t("Xem video", "Watch video")
                                         : I18n.t("Tải về và mở (lưu trong Tải xuống/Zalos)", "Download and open (saved in Downloads/Zalos)")
@@ -984,8 +984,8 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: ZaloClient.revealFile(fileCard.fileState.path)
                                         ZTip {
-                                            shown: parent.containsMouse
-                                            delay: 500
+                                            shown: fileRevealMouse.containsMouse
+                                            openDelay: 500
                                             text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
                                         }
                                     }
@@ -1015,8 +1015,8 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: ZaloClient.downloadFileMessage(fileCardBox.fileUrl, msgRow.text)
                                         ZTip {
-                                            shown: parent.containsMouse
-                                            delay: 500
+                                            shown: fileDownloadMouse.containsMouse
+                                            openDelay: 500
                                             text: I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
                                         }
                                     }
@@ -1184,7 +1184,7 @@ Item {
                                 }
                                 ZTip {
                                     shown: reactionPillMouse.containsMouse
-                                    delay: 400
+                                    openDelay: 400
                                     text: I18n.t("Xem ai đã thả cảm xúc", "See who reacted")
                                 }
                             }
@@ -1317,7 +1317,7 @@ Item {
 
                             ZTip {
                                 shown: timeHoverArea.containsMouse && messageTimeLabel.text.length > 0
-                                delay: 300
+                                openDelay: 300
                                 text: timeHoverArea.containsMouse ? msgRow.fullTimestamp(msgRow.ts, msgRow.time) : ""
                             }
                         }
@@ -1396,7 +1396,7 @@ Item {
 
                             ZTip {
                                 shown: groupSeenHover.hovered
-                                delay: 200
+                                openDelay: 200
                                 text: groupSeenHover.hovered ? msgRow.seenTooltipText(groupSeenRow.uids) : ""
                             }
                         }
@@ -1469,8 +1469,8 @@ Item {
                                 }
                             }
                             ZTip {
-                                shown: parent.containsMouse
-                                delay: 400
+                                shown: actMouse.containsMouse
+                                openDelay: 400
                                 text: I18n.t(actionBtn.modelData.vi, actionBtn.modelData.en)
                             }
                         }

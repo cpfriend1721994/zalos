@@ -404,6 +404,7 @@ Rectangle {
                         }
 
                         MouseArea {
+                            id: mouseAreaTip1
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
@@ -421,7 +422,7 @@ Rectangle {
                                 }
                             }
                             ZTip {
-                                shown: parent.containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
+                                shown: mouseAreaTip1.containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
                                 text: !ZaloClient.currentConversationIsGroup
                                           ? I18n.t("Xem thông tin cá nhân", "View profile")
                                           : I18n.t("Xem ảnh đại diện nhóm", "View group avatar")
@@ -448,7 +449,7 @@ Rectangle {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: groupPhotoDialog.open()
                                 ZTip {
-                                    shown: parent.containsMouse
+                                    shown: groupPhotoMouse.containsMouse
                                     text: I18n.t("Đổi ảnh nhóm", "Change group photo")
                                 }
                             }
@@ -892,7 +893,7 @@ Rectangle {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: reminderDialog.open()
                                 ZTip {
-                                    shown: parent.containsMouse
+                                    shown: addReminderMouse.containsMouse
                                     text: I18n.t("Thêm nhắc hẹn", "Add reminder")
                                 }
                             }
@@ -979,7 +980,7 @@ Rectangle {
                             }
                             ZTip {
                                 shown: remRowMouse.containsMouse && remRow.remTitle.length > 0
-                                delay: 400
+                                openDelay: 400
                                 text: remRow.remTitle + "\n" + root.dueLabel(remRow.remStartTime)
                             }
                         }

@@ -165,8 +165,8 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: bar.stepSearch(searchStepBtn.modelData.step)
                     ZTip {
-                        shown: parent.containsMouse
-                        delay: 400
+                        shown: stepMouse.containsMouse
+                        openDelay: 400
                         text: I18n.t(searchStepBtn.modelData.vi, searchStepBtn.modelData.en)
                     }
                 }

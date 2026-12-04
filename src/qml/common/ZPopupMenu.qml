@@ -4,6 +4,8 @@ import Zalos
 
 ZPopup {
     id: menu
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
     property real cornerRadius: Theme.dp(8)
     property real minMenuWidth: Theme.dp(200)
     property real maxMenuWidth: Theme.dp(360)

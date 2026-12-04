@@ -77,8 +77,8 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
         ZTip {
-            shown: parent.containsMouse
-            delay: 400
+            shown: mouse.containsMouse
+            openDelay: 400
             text: I18n.t("Tới tin nhắn có cảm xúc chưa xem", "Go to unseen reactions")
         }
     }

@@ -7,7 +7,7 @@ import Zalos
 ZPopup {
     id: reminderPopup
     required property Item host
-    required property TextArea input
+    required property ZTextArea input
     onAboutToShow: scheduleContentInput.text = reminderPopup.input.text
     margins: 8
     width: Math.min(320, reminderPopup.host.width - 24)

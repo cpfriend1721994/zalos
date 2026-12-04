@@ -124,6 +124,7 @@ ColumnLayout {
                 asynchronous: true
             }
             MouseArea {
+                id: mouseAreaTip1
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: ZaloClient.currentConversationBackground.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -138,8 +139,8 @@ ColumnLayout {
                     }
                 }
                 ZTip {
-                    shown: parent.containsMouse && ZaloClient.currentConversationBackground.length > 0
-                    delay: 600
+                    shown: mouseAreaTip1.containsMouse && ZaloClient.currentConversationBackground.length > 0
+                    openDelay: 600
                     text: I18n.t("Xem hình nền", "View background")
                 }
             }
