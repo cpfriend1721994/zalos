@@ -39,7 +39,7 @@ public:
 
     Q_INVOKABLE void selectCategory(const QString& categoryId);
     Q_INVOKABLE void search(const QString& query);
-    Q_INVOKABLE void recordRecent(const QString& glyph);
+    Q_INVOKABLE void recordRecent(const QString& entry);
     Q_INVOKABLE QVariantList flatRows(int columns, int revision = 0) const;
 
     static int totalCount();

@@ -29,14 +29,26 @@ Rectangle {
         Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
         Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
         radius: width / 2
-        color: active
-               ? (ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.26)
-                                          : "#F2FFFFFF")
-               : (btnMouse.containsMouse ? Qt.rgba(1, 1, 1, ThemeManager.isDarkMode ? 0.10 : 0.20)
-                                         : ThemeManager.railHoverClearColor)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        color: "transparent"
         scale: btnMouse.pressed ? 0.93 : (btnMouse.containsMouse ? 1.05 : 1.0)
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: btn.radius
+            color: Qt.rgba(1, 1, 1, ThemeManager.isDarkMode ? 0.10 : 0.20)
+            opacity: btnMouse.containsMouse && !btn.active ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: btn.radius
+            color: ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.26) : "#F2FFFFFF"
+            opacity: btn.active ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
 
         ZIcon {
             anchors.centerIn: parent

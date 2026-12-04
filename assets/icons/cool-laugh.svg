@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="25" y1="2" x2="37" y2="62">
+      <stop offset="0%" stop-color="#FFE938"/>
+      <stop offset="32%" stop-color="#FFD51E"/>
+      <stop offset="62%" stop-color="#FFBF10"/>
+      <stop offset="86%" stop-color="#FFA906"/>
+      <stop offset="100%" stop-color="#FA9800"/>
+    </linearGradient>
+    <radialGradient id="dome" gradientUnits="userSpaceOnUse" cx="28" cy="14" r="24" fx="27" fy="11">
+      <stop offset="0%" stop-color="#FFF782" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#FFF066" stop-opacity="0.50"/>
+      <stop offset="82%" stop-color="#FFE238" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFD41E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rimShade" gradientUnits="userSpaceOnUse" cx="31" cy="31" r="31.5">
+      <stop offset="0%" stop-color="#FFBB00" stop-opacity="0"/>
+      <stop offset="76%" stop-color="#F29B00" stop-opacity="0"/>
+      <stop offset="93%" stop-color="#D97E00" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#B05A00" stop-opacity="0.40"/>
+    </radialGradient>
+    <linearGradient id="outerRim" gradientUnits="userSpaceOnUse" x1="18" y1="2" x2="46" y2="62">
+      <stop offset="0%" stop-color="#D6A810" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#CC8604" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#A65400" stop-opacity="0.60"/>
+    </linearGradient>
+    <linearGradient id="lens" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="33">
+      <stop offset="0%" stop-color="#3A3F47"/>
+      <stop offset="100%" stop-color="#0E1013"/>
+    </linearGradient>
+    <linearGradient id="mouth" gradientUnits="userSpaceOnUse" x1="0" y1="37" x2="0" y2="56">
+      <stop offset="0%" stop-color="#6B1A08"/>
+      <stop offset="100%" stop-color="#4A0F03"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30.6" fill="url(#body)"/>
+  <circle cx="32" cy="32" r="30.6" fill="url(#dome)"/>
+  <circle cx="32" cy="32" r="30.6" fill="url(#rimShade)"/>
+  <circle cx="32" cy="32" r="30.6" fill="none" stroke="url(#outerRim)" stroke-width="1.05"/>
+  <path d="M 6.5 22.5 Q 32 19.5 57.5 22.5" fill="none" stroke="#14161A" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 8.5 22 L 29 22 Q 29.5 32.5 21 33 Q 10.5 33.2 8.5 22 Z" fill="url(#lens)"/>
+  <path d="M 35 22 L 55.5 22 Q 53.5 33.2 43 33 Q 34.5 32.5 35 22 Z" fill="url(#lens)"/>
+  <path d="M 27.5 22.6 Q 32 20.8 36.5 22.6" fill="none" stroke="#14161A" stroke-width="2.4"/>
+  <path d="M 12 24.2 L 17.5 24.2" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M 38.5 24.2 L 44 24.2" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M 15.5 37.5 Q 32 40.5 48.5 37.5 Q 47.5 55.5 32 55.8 Q 16.5 55.5 15.5 37.5 Z" fill="url(#mouth)"/>
+  <path d="M 16 38 Q 32 41 48 38 L 47.7 41.4 Q 32 44.8 16.3 41.4 Z" fill="#FFFFFF"/>
+  <path d="M 21.5 50.5 Q 32 45 42.5 50.5 Q 38.5 54.8 32 55.2 Q 25.5 54.8 21.5 50.5 Z" fill="#E8505B"/>
+  <path d="M 15.5 37.5 Q 32 40.5 48.5 37.5 Q 47.5 55.5 32 55.8 Q 16.5 55.5 15.5 37.5 Z" fill="none" stroke="#5A1405" stroke-width="1.1" stroke-linejoin="round"/>
+</svg>

@@ -161,6 +161,8 @@ Rectangle {
                                 readonly property var cellData: rowDelegate.rowItems[emojiCell.index] || ({})
                                 readonly property string glyph: emojiCell.cellData.glyph || ""
                                 readonly property string code: emojiCell.cellData.code || ""
+                                readonly property string insertText: emojiCell.cellData.insert || emojiCell.glyph
+                                readonly property string icon: emojiCell.cellData.icon || ""
                                 width: emojiListContainer.cellSize
                                 height: Theme.dp(40)
                                 radius: Theme.dp(8)
@@ -168,10 +170,20 @@ Rectangle {
 
                                 Text {
                                     textFormat: Text.PlainText
+                                    visible: emojiCell.icon.length === 0
                                     anchors.centerIn: parent
                                     text: emojiCell.glyph
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontEmojiPicker
+                                }
+                                Image {
+                                    readonly property int iconPx: Math.round(Theme.fontEmojiPicker * 0.9)
+                                    visible: emojiCell.icon.length > 0
+                                    anchors.centerIn: parent
+                                    width: iconPx
+                                    height: iconPx
+                                    source: visible ? "image://icon/" + emojiCell.icon + "/" + iconPx : ""
+                                    sourceSize: Qt.size(iconPx, iconPx)
                                 }
                                 MouseArea {
                                     id: emojiMouse
@@ -181,8 +193,8 @@ Rectangle {
                                     onEntered: emojiSectionList.hoveredCode = emojiCell.code
                                     onExited: if (emojiSectionList.hoveredCode === emojiCell.code) emojiSectionList.hoveredCode = ""
                                     onClicked: {
-                                        ZaloClient.emojis.recordRecent(emojiCell.glyph);
-                                        root.emojiSelected(emojiCell.glyph);
+                                        ZaloClient.emojis.recordRecent(emojiCell.insertText);
+                                        root.emojiSelected(emojiCell.insertText);
                                     }
                                 }
                             }

@@ -2221,6 +2221,22 @@ private slots:
             QVERIFY2(yellowPx > px, qPrintable(QStringLiteral("icon/pacman/%1 missing yellow").arg(px)));
             QVERIFY2(brownPx > 0, qPrintable(QStringLiteral("icon/pacman/%1 missing eyes").arg(px)));
         }
+        for (const int px : {17, 40}) {
+            const QImage coolImg = iconProvider.requestImage(QStringLiteral("cool-laugh/%1").arg(px), nullptr, QSize());
+            QVERIFY(!coolImg.isNull());
+            int yellowPx = 0;
+            int lensPx = 0;
+            for (int y = 0; y < coolImg.height(); ++y) {
+                for (int x = 0; x < coolImg.width(); ++x) {
+                    const QColor c = coolImg.pixelColor(x, y);
+                    if (c.alpha() < 128) continue;
+                    if (c.red() > 180 && c.green() > 135 && c.blue() < 100) ++yellowPx;
+                    else if (c.red() < 70 && c.green() < 70 && c.blue() < 80) ++lensPx;
+                }
+            }
+            QVERIFY2(yellowPx > px, qPrintable(QStringLiteral("icon/cool-laugh/%1 missing face").arg(px)));
+            QVERIFY2(lensPx > 0, qPrintable(QStringLiteral("icon/cool-laugh/%1 missing sunglasses").arg(px)));
+        }
 
         for (const QSize& dotTarget : {QSize(14, 14), QSize(19, 19)}) {
             QSize outSize;

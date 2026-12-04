@@ -979,41 +979,41 @@ QString convertEmoticons(const QString& text) {
         const char* emoji;
     };
     static constexpr EmoticonRule rules[] = {
-        {"/-showlove", "🤟"}, {"/-thanks", "🙏"},   {":handclap", "👏"},
+        {"/-showlove", "🥰"}, {"/-thanks", "🙏"},   {":handclap", "👏"},
         {"/-coffee", "☕"},   {"/-heart", "❤️"},    {"/-strong", "👍"},
         {"/-break", "💔"},    {"/-punch", "👊"},    {"/-share", "🤝"},
-        {"/-loveu", "🫶"},    {"/-rose", "🌹"},     {"/-fade", "🥀"},
-        {"/-bome", "💣"},     {"/-cake", "🍰"},     {"/-shit", "💩"},
-        {"/-weak", "👎"},     {"/-flag", "🚩"},     {"/-beer", "🍺"},
-        {":-bye", "🙋"},      {":-dig", "🤨"},      {":wipe", "😅"},
+        {"/-loveu", "🤟"},    {"/-rose", "🌹"},     {"/-fade", "🥀"},
+        {"/-bome", "💣"},     {"/-cake", "🎂"},     {"/-shit", "💩"},
+        {"/-weak", "👎"},     {"/-flag", "🇻🇳"},     {"/-beer", "🍺"},
+        {":-bye", "👋"},      {":-dig", "😏"},      {":wipe", "😅"},
         {":-((", "😭"},       {":)))", "😆"},       {"=)))", "🤣"},
-        {"$ -)", "🤩"},       {"$-)", "🤩"},        {"/--|", "😐"},
-        {":--|", "😑"},       {"/-bd", "🎂"},       {"/-li", "⚡"},
-        {"/-ok", "👌"},       {"/-no", "🙅"},       {"/-bad", "👎"},
-        {"/-jj", "🎉"},       {"_()_", "🙇"},       {"8*)", "🤑"},
+        {"$ -)", "🤑"},       {"$-)", "🤑"},        {"/--|", "😐"},
+        {":--|", "😟"},       {"/-bd", "🔪"},       {"/-li", "⚡"},
+        {"/-ok", "👌"},       {"/-no", "☝️"},       {"/-bad", "🤙"},
+        {"/-jj", "🎉"},       {"_()_", "🙇"},       {"8*)", "😯"},
         {":-D", "😀"},        {":-P", "😛"},        {":-p", "😛"},
-        {":-O", "😮"},        {":-o", "🤯"},        {";-)", "😉"},
+        {":-O", "😮"},        {":-o", "🥱"},        {";-)", "😉"},
         {":-)", "🙂"},        {":-(", "🙁"},        {":-*", "😘"},
-        {":-|", "😐"},        {":-/", "😕"},        {":-h", "👋"},
-        {":-f", "😪"},        {":-l", "😔"},        {":-r", "😕"},
-        {":-<", "🥺"},        {";-d", "🤪"},        {";-/", "😖"},
-        {";-x", "🤬"},        {";-s", "🤢"},        {";-a", "🥳"},
-        {";-!", "🤕"},        {";xx", "😵"},        {"x-)", "😆"},
-        {"8-)", "😎"},        {"B-)", "😎"},        {"b-)", "😎"},
-        {"p-(", "😩"},        {"&-(", "😠"},        {">-|", "🙄"},
-        {"|-)", "🥱"},        {":v:", "✌️"},        {"=))", "🤣"},
-        {":))", "🤣"},        {":((", "😭"},        {":')", "😂"},
-        {":D", "😀"},         {":d", "😄"},         {":P", "😛"},
+        {":-|", "😐"},        {":-/", "😕"},        {":-h", "😡"},
+        {":-f", "😵‍💫"},        {":-l", "🙄"},        {":-r", "😳"},
+        {":-<", "🫤"},        {";-d", "😌"},        {";-/", "😖"},
+        {";-x", "🤫"},        {";-s", "😤"},        {";-a", "😬"},
+        {";-!", "💀"},        {";xx", "😵"},        {"x-)", "😆"},
+        {"8-)", "😎"},        {"B-)", "😀"},        {"b-)", "😀"},
+        {"p-(", "😞"},        {"&-(", "😧"},        {">-|", "😠"},
+        {"|-)", "😪"},        {":v:", "✌️"},        {"=))", "🤣"},
+        {":))", "ICON_COOL_LAUGH_PLACEHOLDER"},        {":((", "😢"},        {":')", "😂"},
+        {":D", "😀"},         {":d", "😁"},         {":P", "😛"},
         {":p", "😜"},         {":O", "😮"},         {":o", "😲"},
         {";)", "😉"},         {":)", "😊"},         {":(", "🙁"},
-        {":*", "😚"},         {":|", "😐"},         {":/", "😕"},
-        {":3", "😗"},         {":b", "😛"},         {";d", "😜"},
-        {":~", "🥴"},         {":>", "😏"},         {";p", "😝"},
-        {";o", "😮"},         {":$", "😳"},         {":q", "😣"},
+        {":*", "😚"},         {":|", "😑"},         {":/", "😕"},
+        {":3", "😙"},         {":b", "😍"},         {";d", "🤔"},
+        {":~", "🥹"},         {":>", "😄"},         {";p", "🤭"},
+        {";o", "😮"},         {":$", "☺️"},         {":q", "😫"},
         {":z", "😴"},         {":Z", "😴"},         {":l", "😒"},
-        {":x", "🤐"},         {":!", "😱"},         {"8*", "🤩"},
-        {":t", "😤"},         {";?", "🤔"},         {";g", "😬"},
-        {";!", "😰"},         {";f", "🥵"},         {":;", "🥶"},
+        {":x", "🤐"},         {":!", "😱"},         {"8*", "🥺"},
+        {":t", "🤮"},         {";?", "🤨"},         {";g", "😋"},
+        {";!", "😰"},         {";f", "💪"},         {":;", "🚬"},
         {"/-v", "✌️"},        {"<3", "❤️"},         {":v", "ICON_PACMAN_PLACEHOLDER"},
         {":V", "ICON_PACMAN_PLACEHOLDER"},
     };
@@ -1236,8 +1236,26 @@ QString anchorHtml(const QString& href, const QString& label) {
     return QStringLiteral("<a href=\"%1\">%2</a>").arg(href.toHtmlEscaped(), label.toHtmlEscaped());
 }
 
+struct IconEmoticon {
+    QLatin1StringView placeholder;
+    QLatin1StringView icon;
+};
+
+constexpr IconEmoticon kIconEmoticons[] = {
+    {QLatin1StringView("ICON_PACMAN_PLACEHOLDER"), QLatin1StringView("pacman")},
+    {QLatin1StringView("ICON_COOL_LAUGH_PLACEHOLDER"), QLatin1StringView("cool-laugh")},
+};
+
+const IconEmoticon* iconEmoticonAt(QStringView view, int i) {
+    if (view.at(i) != u'I') return nullptr;
+    const QStringView rest = view.sliced(i);
+    for (const IconEmoticon& e : kIconEmoticons) {
+        if (rest.startsWith(e.placeholder)) return &e;
+    }
+    return nullptr;
+}
+
 QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx) {
-    static const QString kPacmanPlaceholder = QStringLiteral("ICON_PACMAN_PLACEHOLDER");
     const QString converted = convertEmoticons(text);
     const QStringView view(converted);
     const int n = converted.size();
@@ -1245,16 +1263,17 @@ QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx) {
     out.reserve(n + 32);
     int i = 0;
     while (i < n) {
-        if (view.sliced(i).startsWith(kPacmanPlaceholder)) {
-            out += QStringLiteral("<img src=\"image://icon/pacman/%1\" width=\"%1\" height=\"%1\" style=\"vertical-align:middle;\"/>")
+        if (const IconEmoticon* icon = iconEmoticonAt(view, i)) {
+            out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" style=\"vertical-align:middle;\"/>")
+                       .arg(QString(icon->icon))
                        .arg(pacmanPx);
-            i += kPacmanPlaceholder.size();
+            i += icon->placeholder.size();
             continue;
         }
         int nextEmoji = 0;
         if (isEmojiClusterAt(converted, i, &nextEmoji)) {
             int end = nextEmoji;
-            while (end < n && !view.sliced(end).startsWith(kPacmanPlaceholder)
+            while (end < n && !iconEmoticonAt(view, end)
                    && isEmojiClusterAt(converted, end, &nextEmoji)) {
                 end = nextEmoji;
             }
@@ -1296,7 +1315,6 @@ int computeJumboEmojiSize(const MessageItem& item) {
 
 int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
     if (text.isEmpty()) return 0;
-    static const QString kPacmanPlaceholder = QStringLiteral("ICON_PACMAN_PLACEHOLDER");
     const QString converted = convertEmoticons(text);
     const QStringView view(converted);
     const int n = converted.size();
@@ -1307,9 +1325,9 @@ int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
             ++i;
             continue;
         }
-        if (view.sliced(i).startsWith(kPacmanPlaceholder)) {
+        if (const IconEmoticon* icon = iconEmoticonAt(view, i)) {
             ++count;
-            i += kPacmanPlaceholder.size();
+            i += icon->placeholder.size();
         } else {
             int nextPos = 0;
             if (!isEmojiClusterAt(converted, i, &nextPos)) return 0;

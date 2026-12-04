@@ -103,10 +103,12 @@ ColumnLayout {
             }
 
             SettingsPreviewOption {
+                id: systemOption
+                readonly property var sample: ThemeManager.systemPreview
                 label: I18n.t("Theo hệ thống", "System Theme")
                 selected: ThemeManager.themeMode === 2
-                previewColor: "#22262B"
-                splitLeftColor: "#FFFFFF"
+                objectName: "systemThemeOption"
+                previewColor: systemOption.sample.surface
                 onChosen: ThemeManager.setThemeMode(2)
 
                 Rectangle {
@@ -114,11 +116,11 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    color: "#005AE0"
+                    color: systemOption.sample.rail
 
                     Rectangle {
                         width: 10; height: 10; radius: 5
-                        color: "#FFFFFF"
+                        color: systemOption.sample.dark ? "#64748B" : "#FFFFFF"
                         anchors.top: parent.top
                         anchors.topMargin: 4
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -127,51 +129,14 @@ ColumnLayout {
 
                 Rectangle {
                     x: 30; y: 4
-                    width: Math.max(0, Math.floor(parent.width / 2) - 30)
+                    width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    color: "#EBECF0"
+                    color: systemOption.sample.chat
 
                     Rectangle {
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: Math.min(4, parent.width)
-                        color: parent.color
-                    }
-
-                    Rectangle {
-                        width: Math.min(22, Math.max(0, parent.width - 8))
-                        height: 14
-                        radius: 4
-                        color: "#E5F1FF"
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 8
-                        anchors.right: parent.right
-                        anchors.rightMargin: 4
-                    }
-                }
-
-                Rectangle {
-                    x: Math.floor(parent.width / 2); y: 4
-                    width: Math.max(0, parent.width - Math.floor(parent.width / 2) - 4)
-                    height: parent.height - 8
-                    radius: 4
-                    color: "#16191D"
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: Math.min(4, parent.width)
-                        color: parent.color
-                    }
-
-                    Rectangle {
-                        width: Math.min(26, Math.max(0, parent.width - 12))
-                        height: 18
-                        radius: 4
-                        color: "#1F344D"
+                        width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                        color: systemOption.sample.bubbleMine
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
                         anchors.right: parent.right

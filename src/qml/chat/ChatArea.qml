@@ -2236,7 +2236,15 @@ Rectangle {
         target: emojiPickerLoader.item
         ignoreUnknownSignals: true
         function onEmojiSelected(emoji: string): void {
-            msgInput.insert(msgInput.cursorPosition, emoji);
+            const pos = msgInput.cursorPosition;
+            let text = emoji;
+            if (/^[\x21-\x7e]+$/.test(emoji)) {
+                const before = pos > 0 ? msgInput.getText(pos - 1, pos) : "";
+                const after = msgInput.getText(pos, pos + 1);
+                if (before.length > 0 && !/\s/.test(before)) text = " " + text;
+                if (after.length === 0 || !/\s/.test(after)) text = text + " ";
+            }
+            msgInput.insert(pos, text);
             msgInput.forceActiveFocus();
         }
         function onStickerSelected(sticker: var): void {

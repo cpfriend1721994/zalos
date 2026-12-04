@@ -72,6 +72,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor infoBackgroundColor READ infoBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railHoverColor READ railHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railSelectedColor READ railSelectedColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QVariantMap systemPreview READ systemPreview NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor timestampColor READ timestampColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor reactionBackgroundColor READ reactionBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor uiAccentColor READ uiAccentColor NOTIFY themeColorsChanged FINAL)
@@ -139,6 +140,7 @@ public:
     Q_INVOKABLE void setDarkVariant(int variant);
     static int normalizeVariant(int variant);
     Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
+    QVariantMap systemPreview() const;
 
     QString systemFontFamily() const { return m_systemFontFamily; }
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
@@ -251,6 +253,7 @@ public:
             syncApplicationPalette();
             emit themeColorsChanged();
         }
+        refreshSystemPreview();
     }
     void setGtkEnvironmentForTesting(bool on) {
         if (m_isGtkEnv == on) return;
@@ -259,6 +262,7 @@ public:
             syncApplicationPalette();
             emit themeColorsChanged();
         }
+        refreshSystemPreview();
     }
     void setGtkCssForTesting(const QByteArray& css);
     void setWindowButtonLayoutForTesting(const QString& spec);
@@ -268,6 +272,7 @@ signals:
     void themeModeChanged(int mode);
     void themeVariantChanged();
     void themeColorsChanged();
+    void systemPreviewChanged();
     void systemFontFamilyChanged(const QString& family);
     void fontChoiceChanged();
     void desktopFontFamilyChanged();
@@ -298,6 +303,8 @@ private:
     void applyPortalDarkMode(bool dark);
     bool fallbackLocalDarkMode();
     void syncApplicationPalette();
+    QVariantMap computeSystemPreview() const;
+    void refreshSystemPreview();
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
@@ -316,6 +323,7 @@ private:
     int m_darkVariant{DarkStandard};
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
+    mutable QVariantMap m_systemPreview;
     bool m_isGtkEnv{false};
     bool m_hasExplicitSystemPalette{false};
     bool m_accentFromGtkCss{false};

@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include <cmath>
+#include <iterator>
 
 namespace Zalos::Core::Platform {
 
@@ -31,10 +32,20 @@ QMutex& cacheMutex() {
     return mutex;
 }
 
-QCache<quint64, QImage>& pacmanCache() {
-    static QCache<quint64, QImage> cache(16);
+QCache<quint64, QImage>& emoticonCache() {
+    static QCache<quint64, QImage> cache(32);
     return cache;
 }
+
+struct EmoticonIcon {
+    QLatin1StringView prefix;
+    QLatin1StringView resource;
+};
+
+constexpr EmoticonIcon kEmoticonIcons[] = {
+    {QLatin1StringView("pacman/"), QLatin1StringView(":/Zalos/assets/icons/pacman.svg")},
+    {QLatin1StringView("cool-laugh/"), QLatin1StringView(":/Zalos/assets/icons/cool-laugh.svg")},
+};
 
 QCache<QString, QImage>& dotCache() {
     static QCache<QString, QImage> cache(64);
@@ -59,19 +70,21 @@ QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QSt
 }
 
 QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
-    if (id.startsWith(QLatin1String("pacman/"))) {
-        const int logicalPx = qBound(8, id.mid(7).toInt(), 128);
+    for (int iconIndex = 0; iconIndex < int(std::size(kEmoticonIcons)); ++iconIndex) {
+        const EmoticonIcon& icon = kEmoticonIcons[iconIndex];
+        if (!id.startsWith(icon.prefix)) continue;
+        const int logicalPx = qBound(8, id.mid(icon.prefix.size()).toInt(), 128);
         const int phys = qMax(8, int(std::lround(logicalPx * activeDevicePixelRatio())));
         const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(phys, phys);
         if (size) *size = target;
-        const quint64 key = (quint64(target.width()) << 16) | quint64(target.height());
+        const quint64 key = (quint64(iconIndex) << 32) | (quint64(target.width()) << 16) | quint64(target.height());
         {
             QMutexLocker lock(&cacheMutex());
-            if (const QImage* cached = pacmanCache().object(key)) return *cached;
+            if (const QImage* cached = emoticonCache().object(key)) return *cached;
         }
         QImage image(target, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
-        QSvgRenderer renderer(QStringLiteral(":/Zalos/assets/icons/pacman.svg"));
+        QSvgRenderer renderer(QString(icon.resource));
         if (renderer.isValid()) {
             QPainter painter(&image);
             painter.setRenderHint(QPainter::Antialiasing, true);
@@ -79,7 +92,7 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
             renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
         }
         QMutexLocker lock(&cacheMutex());
-        pacmanCache().insert(key, new QImage(image));
+        emoticonCache().insert(key, new QImage(image));
         return image;
     }
 

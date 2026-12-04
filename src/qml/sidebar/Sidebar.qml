@@ -951,19 +951,47 @@ Rectangle {
                 height: root.rowHeight
                 color: "transparent"
 
-                Rectangle {
+                Item {
+                    id: rowBackground
+                    readonly property bool selected: ZaloClient.currentConversationId === itemDelegate.id
                     anchors.fill: parent
                     anchors.leftMargin: 6
                     anchors.rightMargin: 6
                     anchors.topMargin: 2
                     anchors.bottomMargin: 2
-                    radius: 8
-                    color: ZaloClient.currentConversationId === itemDelegate.id ? ThemeManager.selectedColor
-                         : mouseArea.containsMouse ? ThemeManager.hoverColor
-                         : itemDelegate.isPinned ? ThemeManager.pinnedColor : ThemeManager.hoverClearColor
-                    Behavior on color {
-                        enabled: !itemDelegate.reusing
-                        ColorAnimation { duration: 130 }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 8
+                        color: ThemeManager.pinnedColor
+                        opacity: itemDelegate.isPinned && !rowBackground.selected && !mouseArea.containsMouse ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity {
+                            enabled: !itemDelegate.reusing
+                            NumberAnimation { duration: 130 }
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 8
+                        color: ThemeManager.hoverColor
+                        opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity {
+                            enabled: !itemDelegate.reusing
+                            NumberAnimation { duration: 130 }
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 8
+                        color: ThemeManager.selectedColor
+                        opacity: rowBackground.selected ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity {
+                            enabled: !itemDelegate.reusing
+                            NumberAnimation { duration: 130 }
+                        }
                     }
                 }
 

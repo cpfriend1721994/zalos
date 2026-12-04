@@ -29,8 +29,24 @@ Rectangle {
         Layout.fillWidth: true
         implicitHeight: Math.max(Theme.dp(48), categoryRow.implicitHeight + Theme.dp(12))
         radius: Theme.dp(8)
-        color: selected ? (ThemeManager.selectedColor) : (catMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            radius: cat.radius
+            color: root.hoverColor()
+            opacity: catMouse.containsMouse && !cat.selected ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: cat.radius
+            color: ThemeManager.selectedColor
+            opacity: cat.selected ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
 
         RowLayout {
             id: categoryRow

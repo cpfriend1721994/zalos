@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "models/emoji_catalog.h"
 
+#include <QSet>
 #include <QSettings>
 #include <QVariantMap>
 
@@ -51,91 +52,91 @@ constexpr CategoryDef kCategories[] = {
 
 constexpr EmojiDef kEmojis[] = {
     {CatZalo, "😊", ":)",         "cuoi mim smile zalo"},
-    {CatZalo, "😄", ":d",         "cuoi tuoi grin haha zalo"},
+    {CatZalo, "😁", ":d",         "cuoi toe nhe rang beaming grin zalo"},
     {CatZalo, "😂", ":')",        "cuoi ra nuoc mat joy haha zalo"},
-    {CatZalo, "😘", ":-*",        "hon gio kiss love zalo"},
+    {CatZalo, "😘", ":-*",        "hon gio tha tim kiss love zalo"},
     {CatZalo, "❤️", "/-heart",    "tim yeu heart love zalo"},
     {CatZalo, "👍", "/-strong",   "thich like tot strong zalo"},
-    {CatZalo, "👎", "--b",        "khong thich dislike bad zalo"},
-    {CatZalo, "😗", ":3",         "chu mo kiss cute zalo"},
-    {CatZalo, "😛", ":b",         "le luoi tongue zalo"},
-    {CatZalo, "😜", ";d",         "nhay mat le luoi wink tongue zalo"},
-    {CatZalo, "🥴", ":~",         "say choang dizzy woozy zalo"},
-    {CatZalo, "😏", ":>",         "nham hiem smirk zalo"},
-    {CatZalo, "😝", ";p",         "le luoi nham mat squint tongue zalo"},
+    {CatZalo, "😓", "--b",        "toat mo hoi ngai lo sweat nervous zalo"},
+    {CatZalo, "😙", ":3",         "chu mo de thuong cute kiss smile zalo"},
+    {CatZalo, "😍", ":b",         "mat trai tim me heart eyes love zalo"},
+    {CatZalo, "🤔", ";d",         "suy nghi thinking hmm zalo"},
+    {CatZalo, "🥹", ":~",         "rung rung xuc dong holding back tears zalo"},
+    {CatZalo, "😄", ":>",         "cuoi lon haha laugh zalo"},
+    {CatZalo, "🤭", ";p",         "che mieng cuoi khuc khich giggle zalo"},
     {CatZalo, "😚", ":*",         "hon kiss zalo"},
     {CatZalo, "😮", ";o",         "ngac nhien surprised wow zalo"},
-    {CatZalo, "😭", ":((",        "khoc lon sob cry zalo"},
-    {CatZalo, "😜", ":p",         "le luoi playful zalo"},
-    {CatZalo, "😳", ":$",         "xau ho ngai blush flushed zalo"},
-    {CatZalo, "👋", ":-h",        "vay tay chao wave hi zalo"},
-    {CatZalo, "😢", ":-((",       "buon khoc sad cry zalo"},
+    {CatZalo, "😢", ":((",        "buon khoc sad cry zalo"},
+    {CatZalo, "😜", ":p",         "le luoi nhay mat tongue wink zalo"},
+    {CatZalo, "☺️", ":$",         "e then mac co shy blush zalo"},
+    {CatZalo, "😡", ":-h",        "gian do angry rage zalo"},
+    {CatZalo, "😭", ":-((",       "khoc lon sob cry zalo"},
     {CatZalo, "😆", "x-)",        "cuoi tit mat laugh xd zalo"},
     {CatZalo, "😎", "8-)",        "ngau kinh ram cool sunglasses zalo"},
-    {CatZalo, "🤪", ";-d",        "tinh nghich crazy zalo"},
-    {CatZalo, "😣", ":q",         "kho chiu grimace zalo"},
+    {CatZalo, "😌", ";-d",        "tu man thoai mai relieved smug zalo"},
+    {CatZalo, "😫", ":q",         "khoc than met moi tired frustrated zalo"},
     {CatZalo, "🙁", ":(",         "buon sad frown zalo"},
-    {CatZalo, "😎", "b-)",        "kinh mat ngau cool zalo"},
-    {CatZalo, "🤔", ";?",         "suy nghi thac mac think hmm zalo"},
-    {CatZalo, "😐", ":|",         "vo cam neutral zalo"},
-    {CatZalo, "😵", ";xx",        "chong mat choang dizzy zalo"},
-    {CatZalo, "😑", ":--|",       "chan nan expressionless zalo"},
-    {CatZalo, "😬", ";g",         "nhan mat grimace zalo"},
+    {CatZalo, "😀", "b-)",        "cuoi nhe rang grin zalo"},
+    {CatZalo, "🤨", ";?",         "thac mac nghi ngo question raised eyebrow zalo"},
+    {CatZalo, "😑", ":|",         "chan vo cam expressionless zalo"},
+    {CatZalo, "😵", ";xx",        "bi danh choang knocked out dizzy zalo"},
+    {CatZalo, "😟", ":--|",       "lo lang worried zalo"},
+    {CatZalo, "😋", ";g",         "them ngon lien moi yummy zalo"},
     {CatZalo, "😲", ":o",         "sung sot astonished zalo"},
     {CatZalo, "😴", ":z",         "buon ngu sleep zzz zalo"},
     {CatZalo, "😒", ":l",         "chan khong hai long unamused zalo"},
-    {CatZalo, "😩", "p-(",        "met moi weary zalo"},
-    {CatZalo, "🙋", ":-bye",      "tam biet bye zalo"},
+    {CatZalo, "😞", "p-(",        "that vong disappointed sad zalo"},
+    {CatZalo, "👋", ":-bye",      "tam biet vay tay bye wave zalo"},
     {CatZalo, "🤐", ":x",         "im lang giu bi mat zip zalo"},
-    {CatZalo, "🥱", "|-)",        "ngap buon ngu yawn zalo"},
+    {CatZalo, "😪", "|-)",        "buon ngu sleepy zalo"},
     {CatZalo, "😅", ":wipe",      "lau mo hoi ngai sweat zalo"},
     {CatZalo, "😱", ":!",         "hot hoang scream zalo"},
-    {CatZalo, "🤩", "8*",         "mat sao nguong mo star struck zalo"},
-    {CatZalo, "🤨", ":-dig",      "nghi ngo raised eyebrow zalo"},
-    {CatZalo, "😤", ":t",         "tuc gian huff zalo"},
-    {CatZalo, "😠", "&-(",        "cau co angry zalo"},
+    {CatZalo, "🥺", "8*",         "nan ni cun con pleading zalo"},
+    {CatZalo, "😏", ":-dig",      "ngoay mui nham hiem smirk zalo"},
+    {CatZalo, "🤮", ":t",         "non oi vomit zalo"},
+    {CatZalo, "😧", "&-(",        "dau kho anguished zalo"},
     {CatZalo, "😉", ";-)",        "nhay mat wink zalo"},
     {CatZalo, "👏", ":handclap",  "vo tay clap zalo"},
-    {CatZalo, "🙄", ">-|",        "dao mat roll eyes zalo"},
-    {CatZalo, "😪", ":-f",        "met buon ngu sleepy zalo"},
-    {CatZalo, "😔", ":-l",        "tram tu pensive zalo"},
-    {CatZalo, "😕", ":-r",        "boi roi confused zalo"},
-    {CatZalo, "😖", ";-/",        "boi roi confounded zalo"},
-    {CatZalo, "🤬", ";-x",        "gian du swear zalo"},
-    {CatZalo, "🤯", ":-o",        "no nao mind blown zalo"},
-    {CatZalo, "🤢", ";-s",        "buon non nauseated zalo"},
-    {CatZalo, "🤑", "8*)",        "me tien money zalo"},
-    {CatZalo, "😰", ";!",         "lo lang anxious zalo"},
-    {CatZalo, "🥵", ";f",         "nong buc hot zalo"},
-    {CatZalo, "🥶", ":;",         "lanh run cold zalo"},
-    {CatZalo, "✌️", ":v",         "hai ngon pac man peace zalo"},
-    {CatZalo, "🥳", ";-a",        "tiec tung party zalo"},
-    {CatZalo, "🥺", ":-<",        "nan ni pleading zalo"},
-    {CatZalo, "🤣", ":))",        "cuoi lan lon rofl haha zalo"},
-    {CatZalo, "🤩", "$-)",        "lap lanh excited zalo"},
-    {CatZalo, "🤕", ";-!",        "dau thuong bandage zalo"},
-    {CatZalo, "🤟", "/-showlove", "yeu thuong love you zalo"},
+    {CatZalo, "😠", ">-|",        "cau co tuc gian angry zalo"},
+    {CatZalo, "😵‍💫", ":-f",        "chong mat xoay vong dizzy spiral zalo"},
+    {CatZalo, "🙄", ":-l",        "liec mat roll eyes zalo"},
+    {CatZalo, "😳", ":-r",        "do mat ngai flushed zalo"},
+    {CatZalo, "😖", ";-/",        "boi roi so hai confounded zalo"},
+    {CatZalo, "🤫", ";-x",        "suyt im lang shush zalo"},
+    {CatZalo, "🥱", ":-o",        "ngap buon ngu yawn zalo"},
+    {CatZalo, "😤", ";-s",        "tuc phat dien huff zalo"},
+    {CatZalo, "😯", "8*)",        "ngo ngac hushed zalo"},
+    {CatZalo, "😰", ";!",         "so hai lo lang anxious zalo"},
+    {CatZalo, "💪", ";f",         "co len quyet tam fighting strong zalo"},
+    {CatZalo, "🚬", ":;",         "ngau hut thuoc cool smoking zalo"},
+    {CatZalo, "😃", ":v",         "pac man cuoi haha zalo"},
+    {CatZalo, "😬", ";-a",        "nhan rang gian grimace zalo"},
+    {CatZalo, "🫤", ":-<",        "khong vui meo mieng meh zalo"},
+    {CatZalo, "🤣", ":))",        "cuoi lon kinh ram haha cool laugh zalo"},
+    {CatZalo, "🤑", "$-)",        "me tien money zalo"},
+    {CatZalo, "💀", ";-!",        "chet roi dau lau skull dead zalo"},
+    {CatZalo, "🥰", "/-showlove", "yeu thuong show love zalo"},
     {CatZalo, "🍺", "/-beer",     "bia dzo beer cheers zalo"},
     {CatZalo, "☕", "/-coffee",   "ca phe coffee zalo"},
     {CatZalo, "🌹", "/-rose",     "hoa hong rose flower zalo"},
     {CatZalo, "🥀", "/-fade",     "hoa heo wilted zalo"},
-    {CatZalo, "🎂", "/-bd",       "sinh nhat birthday cake zalo"},
+    {CatZalo, "🔪", "/-bd",       "dao chat knife zalo"},
     {CatZalo, "💣", "/-bome",     "bom no bomb zalo"},
-    {CatZalo, "🍰", "/-cake",     "banh ngot cake zalo"},
+    {CatZalo, "🎂", "/-cake",     "banh sinh nhat birthday cake zalo"},
     {CatZalo, "💔", "/-break",    "tan vo heartbreak zalo"},
     {CatZalo, "💩", "/-shit",     "cut poop zalo"},
     {CatZalo, "⚡", "/-li",       "set nhanh lightning zalo"},
     {CatZalo, "👎", "/-weak",     "yeu kem weak thumbs down zalo"},
     {CatZalo, "👌", "/-ok",       "ok duoc zalo"},
-    {CatZalo, "✌️", "/-v",        "chien thang victory zalo"},
+    {CatZalo, "✌️", "/-v",        "chien thang victory peace zalo"},
     {CatZalo, "🙏", "/-thanks",   "cam on thanks pray zalo"},
     {CatZalo, "👊", "/-punch",    "dam fist punch zalo"},
     {CatZalo, "🤝", "/-share",    "bat tay hop tac handshake zalo"},
     {CatZalo, "🙇", "_()_",       "cui dau xin loi bow sorry zalo"},
-    {CatZalo, "🙅", "/-no",       "khong tu choi no zalo"},
-    {CatZalo, "👎", "/-bad",      "te bad zalo"},
-    {CatZalo, "🫶", "/-loveu",    "tha tim yeu love hands zalo"},
-    {CatZalo, "🚩", "/-flag",     "co flag zalo"},
+    {CatZalo, "☝️", "/-no",       "khong no finger zalo"},
+    {CatZalo, "🤙", "/-bad",      "ngon ut te bad pinky zalo"},
+    {CatZalo, "🤟", "/-loveu",    "yeu ban love you hand zalo"},
+    {CatZalo, "🇻🇳", "/-flag",     "co viet nam flag vietnam zalo"},
     {CatZalo, "🎉", "/-jj",       "chuc mung phao hoa party tada zalo"},
 
     {CatSmileys, "😀", "", "mat cuoi grinning happy"},
@@ -873,43 +874,70 @@ int findCategoryPos(const QString& id) {
     return 1;
 }
 
+QString iconForZaloCode(const QString& code) {
+    if (code == QLatin1String(":v")) return QStringLiteral("pacman");
+    if (code == QLatin1String(":))")) return QStringLiteral("cool-laugh");
+    return QString();
+}
+
 QVariantMap makeItem(const EmojiDef& e) {
+    const QString glyph = QString::fromUtf8(e.glyph);
+    const QString code = QString::fromLatin1(e.code);
+    const bool zalo = e.cat == CatZalo && !code.isEmpty();
     return QVariantMap{
-        {QStringLiteral("glyph"), QString::fromUtf8(e.glyph)},
-        {QStringLiteral("code"), QString::fromLatin1(e.code)},
+        {QStringLiteral("glyph"), glyph},
+        {QStringLiteral("code"), code},
         {QStringLiteral("keywords"), QString::fromLatin1(e.keywords)},
+        {QStringLiteral("insert"), zalo ? code : glyph},
+        {QStringLiteral("icon"), zalo ? iconForZaloCode(code) : QString()},
     };
+}
+
+QString displayKey(const QVariantMap& item) {
+    const QString icon = item.value(QStringLiteral("icon")).toString();
+    return icon.isEmpty() ? item.value(QStringLiteral("glyph")).toString() : QStringLiteral("icon:") + icon;
+}
+
+const EmojiDef* findZaloByCode(const QString& code) {
+    for (const EmojiDef& e : kEmojis) {
+        if (e.cat == CatZalo && code == QLatin1String(e.code)) return &e;
+    }
+    return nullptr;
 }
 
 const QVector<QVariantList>& categoryItemsCache() {
     static const QVector<QVariantList> cache = []() {
         const int catCount = static_cast<int>(sizeof(kCategories) / sizeof(kCategories[0]));
         QVector<QVariantList> buckets(qMax(0, catCount - 1));
+        QVector<QSet<QString>> seen(buckets.size());
         for (const EmojiDef& e : kEmojis) {
             const int idx = static_cast<int>(e.cat);
-            if (idx >= 0 && idx < buckets.size()) buckets[idx].append(makeItem(e));
+            if (idx < 0 || idx >= buckets.size()) continue;
+            const QVariantMap item = makeItem(e);
+            const QString key = displayKey(item);
+            if (seen[idx].contains(key)) continue;
+            seen[idx].insert(key);
+            buckets[idx].append(item);
         }
         return buckets;
     }();
     return cache;
 }
 
-QString findCodeForGlyph(const QString& glyph) {
-    for (const EmojiDef& e : kEmojis) {
-        if (e.code[0] != '\0' && QString::fromUtf8(e.glyph) == glyph)
-            return QString::fromLatin1(e.code);
-    }
-    return QString();
-}
-
 QVariantList buildRecentItems(const QStringList& recent) {
     QVariantList out;
     out.reserve(recent.size());
-    for (const QString& g : recent) {
+    for (const QString& entry : recent) {
+        if (const EmojiDef* zalo = findZaloByCode(entry)) {
+            out.append(makeItem(*zalo));
+            continue;
+        }
         out.append(QVariantMap{
-            {QStringLiteral("glyph"), g},
-            {QStringLiteral("code"), findCodeForGlyph(g)},
+            {QStringLiteral("glyph"), entry},
+            {QStringLiteral("code"), QString()},
             {QStringLiteral("keywords"), QString()},
+            {QStringLiteral("insert"), entry},
+            {QStringLiteral("icon"), QString()},
         });
     }
     return out;
@@ -920,12 +948,18 @@ QVariantList buildSearchItems(const QString& rawQuery) {
     const QString trimmed = rawQuery.trimmed();
     const QString q = stripAccents(trimmed);
     if (q.isEmpty()) return out;
+    QSet<QString> seen;
     for (const EmojiDef& e : kEmojis) {
         if (out.size() >= EmojiCatalog::kMaxSearch) break;
+        const QString glyph = QString::fromUtf8(e.glyph);
         const QString code = QString::fromLatin1(e.code).toLower();
         const QString kw = QString::fromLatin1(e.keywords);
-        if (code.contains(q) || kw.contains(q) || QString::fromUtf8(e.glyph) == trimmed)
-            out.append(makeItem(e));
+        if (!code.contains(q) && !kw.contains(q) && glyph != trimmed) continue;
+        const QVariantMap item = makeItem(e);
+        const QString key = displayKey(item);
+        if (seen.contains(key)) continue;
+        seen.insert(key);
+        out.append(item);
     }
     return out;
 }
@@ -1064,8 +1098,8 @@ void EmojiCatalog::search(const QString& query) {
     emit itemsChanged();
 }
 
-void EmojiCatalog::recordRecent(const QString& glyph) {
-    const QString g = glyph.trimmed();
+void EmojiCatalog::recordRecent(const QString& entry) {
+    const QString g = entry.trimmed();
     if (g.isEmpty()) return;
     ensureRecentLoaded();
     m_recent.removeAll(g);

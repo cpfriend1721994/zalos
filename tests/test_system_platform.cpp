@@ -1008,6 +1008,37 @@ private slots:
         }
 
         {
+            ThemeManager tm;
+            tm.setThemeMode(ThemeManager::ZaloLight);
+            QPalette lightPal;
+            lightPal.setColor(QPalette::Window, QColor("#FFFFFF"));
+            lightPal.setColor(QPalette::WindowText, QColor("#111827"));
+            lightPal.setColor(QPalette::Base, QColor("#FFFFFF"));
+            tm.setSystemPaletteForTesting(lightPal);
+            QVERIFY(!tm.systemPreview().value("dark").toBool());
+
+            QSignalSpy previewSpy(&tm, &ThemeManager::systemPreviewChanged);
+            QPalette darkPal;
+            darkPal.setColor(QPalette::Window, QColor("#1E2228"));
+            darkPal.setColor(QPalette::WindowText, QColor("#E5E7EB"));
+            darkPal.setColor(QPalette::Base, QColor("#16191D"));
+            tm.setSystemPaletteForTesting(darkPal);
+            QCOMPARE(previewSpy.count(), 1);
+            QVERIFY(!tm.isDarkMode());
+            QCOMPARE(tm.surfaceColor(), tm.previewColor(ThemeManager::ZaloLight, tm.lightVariant(), "surface"));
+
+            const QVariantMap sample = tm.systemPreview();
+            QVERIFY(sample.value("dark").toBool());
+            tm.setThemeMode(ThemeManager::SystemTheme);
+            QVERIFY(tm.isDarkMode());
+            QCOMPARE(sample.value("surface").value<QColor>(), tm.surfaceColor());
+            QCOMPARE(sample.value("rail").value<QColor>(), tm.railBackgroundColor());
+            QCOMPARE(sample.value("chat").value<QColor>(), tm.chatBackgroundColor());
+            QCOMPARE(sample.value("bubbleMine").value<QColor>(), tm.chatBubbleMine());
+            QCOMPARE(tm.systemPreview(), sample);
+        }
+
+        {
             ZaloClient client;
             const QJsonObject raw{
                 {"msgId", "loc-1"},

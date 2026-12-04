@@ -83,6 +83,8 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression shortcut(QStringLiteral(R"re(\bsequence:\s*"([^"]+)")re"));
     const QRegularExpression hoverEnd(QStringLiteral(R"re(hoverColor|containsMouse|hovered)re"));
     const QRegularExpression colorBinding(QStringLiteral(R"re((?<![\w.])color:)re"));
+    const QRegularExpression clearToken(QStringLiteral(R"re(ThemeManager\.(\w+)ClearColor\b)re"));
+    const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
     const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
     const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(Text|TextEdit)\s*\{\s*$)re"));
     const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
@@ -153,6 +155,20 @@ void TestQmlGates::qmlStyle() {
                 }
                 if (last > i && expr.contains(QStringLiteral("\"transparent\"")) && hoverEnd.match(expr).hasMatch())
                     errors << QStringLiteral("%1: R5 multi-line \"transparent\" as a hover end (use ThemeManager.hoverClearColor)").arg(where);
+                if (const QRegularExpressionMatch cm = clearToken.match(expr); cm.hasMatch()) {
+                    bool animated = false;
+                    for (int k = last + 1; k < lines.size() && k <= last + 3 && !animated; ++k)
+                        animated = lines[k].contains(QStringLiteral("Behavior on color"));
+                    const QString pair = cm.captured(1);
+                    QString foreign;
+                    for (auto it = colorToken.globalMatch(expr); animated && it.hasNext() && foreign.isEmpty();) {
+                        const QRegularExpressionMatch t = it.next();
+                        const QString name = t.captured(1).isEmpty() ? t.captured(2) + QStringLiteral("Color") : t.captured(1);
+                        if (name != pair + QStringLiteral("Color") && name != pair + QStringLiteral("ClearColor")) foreign = name;
+                    }
+                    if (!foreign.isEmpty())
+                        errors << QStringLiteral("%1: R15 animated color mixes %2 with %3ClearColor (layer the states and animate opacity)").arg(where, foreign, pair);
+                }
             }
 
             if (line.contains(QStringLiteral("Qt.openUrlExternally(")))

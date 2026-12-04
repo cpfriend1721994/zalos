@@ -8,7 +8,6 @@ ColumnLayout {
     property bool selected: false
     property string label: ""
     property color previewColor: "transparent"
-    property color splitLeftColor: "transparent"
     default property alias preview: previewHost.data
     signal chosen()
 
@@ -25,27 +24,6 @@ ColumnLayout {
         color: previewOption.previewColor
         border.width: 0
         clip: true
-
-        Rectangle {
-            visible: previewOption.splitLeftColor.a > 0
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: 1
-            anchors.topMargin: 1
-            anchors.bottomMargin: 1
-            width: Math.max(0, Math.floor(parent.width / 2) - 1)
-            radius: Math.max(0, parent.radius - 1)
-            color: previewOption.splitLeftColor
-
-            Rectangle {
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: Math.min(parent.radius, parent.width)
-                color: parent.color
-            }
-        }
 
         Item {
             id: previewHost

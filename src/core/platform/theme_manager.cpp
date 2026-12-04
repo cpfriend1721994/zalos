@@ -181,6 +181,8 @@ ThemeManager::ThemeManager(QObject* parent)
         setDarkMode(m_systemIsDark);
     }
     syncApplicationPalette();
+    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshSystemPreview);
+    connect(this, &ThemeManager::systemAccentColorChanged, this, &ThemeManager::refreshSystemPreview);
 }
 
 void ThemeManager::setThemeMode(int mode) {
@@ -554,6 +556,36 @@ QColor ThemeManager::previewColor(int mode, int variant, const QString& role) co
     if (role == QLatin1String("chat")) return QColor::fromRgba(p->chat);
     if (role == QLatin1String("bubbleMine")) return QColor::fromRgba(p->bubbleMine);
     return {};
+}
+
+QVariantMap ThemeManager::computeSystemPreview() const {
+    auto* self = const_cast<ThemeManager*>(this);
+    const int mode = m_themeMode;
+    const bool dark = m_isDarkMode;
+    self->m_themeMode = SystemTheme;
+    self->m_isDarkMode = m_systemIsDark;
+    const QVariantMap out{
+        {QStringLiteral("dark"), m_systemIsDark},
+        {QStringLiteral("surface"), surfaceColor()},
+        {QStringLiteral("rail"), railBackgroundColor()},
+        {QStringLiteral("chat"), chatBackgroundColor()},
+        {QStringLiteral("bubbleMine"), chatBubbleMine()},
+    };
+    self->m_themeMode = mode;
+    self->m_isDarkMode = dark;
+    return out;
+}
+
+QVariantMap ThemeManager::systemPreview() const {
+    if (m_systemPreview.isEmpty()) m_systemPreview = computeSystemPreview();
+    return m_systemPreview;
+}
+
+void ThemeManager::refreshSystemPreview() {
+    QVariantMap next = computeSystemPreview();
+    if (next == m_systemPreview) return;
+    m_systemPreview = std::move(next);
+    emit systemPreviewChanged();
 }
 
 QColor ThemeManager::primaryColor() const {
@@ -1499,12 +1531,14 @@ void ThemeManager::detectKdeTheme() {
         syncApplicationPalette();
         emit themeColorsChanged();
     }
+    refreshSystemPreview();
 }
 
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
     AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
     if (m_themeMode == 2) setDarkMode(m_systemIsDark);
+    refreshSystemPreview();
 }
 
 bool ThemeManager::fallbackLocalDarkMode() {
@@ -1766,6 +1800,7 @@ void ThemeManager::applyGtkCssColors(const GtkCssColors& colors) {
         syncApplicationPalette();
         emit themeColorsChanged();
     }
+    refreshSystemPreview();
 }
 
 void ThemeManager::detectGtkTheme() {

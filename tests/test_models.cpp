@@ -216,7 +216,11 @@ private slots:
         QVERIFY(MessageModel::linkify(QStringLiteral("hay :V")).contains(QStringLiteral("image://icon/pacman/17")));
         QVERIFY(MessageModel::linkify(QStringLiteral("peace :v:")).contains(QString::fromUtf8("✌️")));
         QVERIFY(MessageModel::linkify(QStringLiteral("haha =))")).contains(QString::fromUtf8("🤣")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("gui /-loveu")).contains(QString::fromUtf8("🫶")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("gui /-loveu")).contains(QString::fromUtf8("🤟")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("ngau 8-) va b-)")).contains(QString::fromUtf8("😎")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("ngau 8-) va b-)")).contains(QString::fromUtf8("😀")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("dep :b")).contains(QString::fromUtf8("😍")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("tuc :-h")).contains(QString::fromUtf8("😡")));
         QVERIFY(MessageModel::linkify(QStringLiteral("vo tay :handclap")).contains(QString::fromUtf8("👏")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tang /-rose va /-coffee")).contains(QString::fromUtf8("🌹")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tang /-rose va /-coffee")).contains(QString::fromUtf8("☕")));
@@ -226,8 +230,11 @@ private slots:
         QVERIFY(MessageModel::linkify(QStringLiteral("https://a.b:8080/v")).contains(QStringLiteral("8080/v")));
         QVERIFY(!MessageModel::linkify(QStringLiteral(":))))")).contains(QString::fromUtf8("😆")));
         QVERIFY(!MessageModel::linkify(QStringLiteral("=))))")).contains(QString::fromUtf8("🤣")));
-        QVERIFY(!MessageModel::linkify(QStringLiteral("(:))")).contains(QString::fromUtf8("🤣")));
-        QVERIFY(!MessageModel::linkify(QStringLiteral(":))!")).contains(QString::fromUtf8("🤣")));
+        QVERIFY(!MessageModel::linkify(QStringLiteral("(:))")).contains(QStringLiteral("image://icon/cool-laugh")));
+        QVERIFY(!MessageModel::linkify(QStringLiteral(":))!")).contains(QStringLiteral("image://icon/cool-laugh")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :)) ok")).contains(QStringLiteral("image://icon/cool-laugh/17")));
+        QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":))")), 44);
+        QCOMPARE(MessageModel::jumboEmojiSizeFor(QStringLiteral(":)) :v")), 36);
         QVERIFY(MessageModel::linkify(QStringLiteral("hi :))) ok")).contains(QString::fromUtf8("😆")));
         QVERIFY(MessageModel::linkify(QStringLiteral("hi =)) ok")).contains(QString::fromUtf8("🤣")));
 
@@ -820,6 +827,34 @@ private slots:
         catalog.search(QStringLiteral("cà phê"));
         QVERIFY(!catalog.items().isEmpty());
 
+        const auto glyphsUnique = [](const QVariantList& items) {
+            QSet<QString> glyphs;
+            for (const QVariant& item : items) {
+                const QString g = item.toMap().value(QStringLiteral("glyph")).toString();
+                if (glyphs.contains(g)) return false;
+                glyphs.insert(g);
+            }
+            return true;
+        };
+        catalog.search(QString());
+        for (const QVariant& section : catalog.sections())
+            QVERIFY2(glyphsUnique(section.toMap().value(QStringLiteral("items")).toList()),
+                     qPrintable(section.toMap().value(QStringLiteral("id")).toString()));
+        catalog.search(QStringLiteral("cool"));
+        QVERIFY(catalog.items().size() >= 1);
+        QVERIFY(glyphsUnique(catalog.items()));
+        catalog.search(QStringLiteral("b-)"));
+        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("😀"));
+        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("insert")).toString(), QStringLiteral("b-)"));
+        catalog.search(QStringLiteral(":))"));
+        const QVariantMap coolLaugh = catalog.items().first().toMap();
+        QCOMPARE(coolLaugh.value(QStringLiteral("code")).toString(), QStringLiteral(":))"));
+        QCOMPARE(coolLaugh.value(QStringLiteral("icon")).toString(), QStringLiteral("cool-laugh"));
+        catalog.search(QStringLiteral("rocket"));
+        QVERIFY(!catalog.items().isEmpty());
+        QCOMPARE(catalog.items().first().toMap().value(QStringLiteral("insert")).toString(),
+                 catalog.items().first().toMap().value(QStringLiteral("glyph")).toString());
+
         catalog.search(QString());
         catalog.recordRecent(QStringLiteral("🚀"));
         catalog.recordRecent(QStringLiteral("🎉"));
@@ -851,6 +886,11 @@ private slots:
         QVERIFY(rows.first().toMap().value(QStringLiteral("isHeader")).toBool());
         QVERIFY(!rows.at(1).toMap().value(QStringLiteral("isHeader")).toBool());
         QVERIFY(rows.at(1).toMap().value(QStringLiteral("items")).toList().size() <= 8);
+
+        reloaded.recordRecent(QStringLiteral(":))"));
+        const QVariantMap recentCode = reloaded.sections().first().toMap().value(QStringLiteral("items")).toList().first().toMap();
+        QCOMPARE(recentCode.value(QStringLiteral("insert")).toString(), QStringLiteral(":))"));
+        QCOMPARE(recentCode.value(QStringLiteral("icon")).toString(), QStringLiteral("cool-laugh"));
     }
 
     void testConversationTypeFilter() {

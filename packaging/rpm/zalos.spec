@@ -92,6 +92,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 * Fri Dec 04 2026 Zalos Team <dev@zalos.local> - 1.4.1-1
 - Open zalo:// and zalo.me links in Zalos.
 - Fix the Add member button in group chats.
+- Fix a grey flash when opening a chat in the dark theme.
+- Preview the desktop's real colours on the System theme card.
 - Compile more of the interface ahead of time and drop the unused QtCore QML module.
 * Thu Dec 03 2026 Zalos Team <dev@zalos.local> - 1.4.0-1
 - Add a hover reaction bar on messages like Zalo PC.
