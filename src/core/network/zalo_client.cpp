@@ -140,7 +140,6 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(session, &ZaloSession::syncV2RequestAcked, m_historySync, &Sync::MobileHistorySync::onV2RequestAcked);
     connect(session, &ZaloSession::syncV2RequestSent, m_historySync, &Sync::MobileHistorySync::onV2RequestSent);
     m_historySync->setStoreHooks(
-        [this](const QStringList& ids) { return cacheUsable() ? m_offlineStore->existingMessageIds(ids) : QSet<QString>{}; },
         [this](const QString& key) { return cacheUsable() ? m_offlineStore->metaValue(key) : QString(); },
         [this](const QString& key, const QString& value) {
             if (cacheUsable()) m_offlineStore->setMetaValue(key, value);
