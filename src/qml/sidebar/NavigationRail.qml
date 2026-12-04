@@ -255,12 +255,6 @@ Rectangle {
             T.ScrollBar.vertical: ZScrollBar {
                 id: folderScroll
                 policy: T.ScrollBar.AsNeeded
-                width: 4
-                contentItem: Rectangle {
-                    radius: 2
-                    color: ThemeManager.railSelectedColor
-                    opacity: folderScroll.pressed ? 0.9 : 0.5
-                }
             }
 
             ColumnLayout {

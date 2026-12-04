@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Link Card Preview:** link cards in chat no longer fail with a script error when loading their preview image.
 - **Add Members to a Group:** the "Add member" button in a group chat, its header and Conversation info did nothing; it now opens a friend picker that hides people already in the group.
+- **AppImage Starts on Minimal Systems:** on systems without the X keyboard library `libxcb-xkb` (such as a clean Ubuntu 22.04), the AppImage closed right after launch without showing a window; it now ships that library with its keyboard fallback.
+- **Remove Members from a Group:** "Remove from group" in Conversation info did nothing. It now removes the member, the member list refreshes right away, and a failure (such as missing permission) shows a clear message.
 - **Clearer GIF Icon:** the GIF button in the message composer looked broken at its small size; it is now a solid GIF badge with thicker letters.
 - **Photo & Video Viewer Toolbar Follows Interface Scale:** above 100% interface scale, the viewer's top toolbar and drawing toolbar no longer cut off their buttons, and the video seek bar grows with the scale.
 - **Printing Pictures:** "Print picture" (Ctrl+P) in the photo viewer claimed it had sent the picture even when nothing reached a printer. It now opens the system print dialog so you can choose a printer, prints the picture fitted to the page (with your drawings and notes), and tells you when no printer is set up or printing fails. Its button now shows a printer icon.

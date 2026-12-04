@@ -64,10 +64,10 @@ fi
 rm -rf "${APP_DIR}"
 DESTDIR="${APP_DIR}" cmake --install "${CMAKE_BUILD_DIR}" --strip
 
-echo "==> Bundling matched libxkbcommon + libxkbcommon-x11 (only used when the host lacks libxkbcommon-x11)..."
+echo "==> Bundling matched libxkbcommon + libxkbcommon-x11 + libxcb-xkb (only used when the host lacks libxkbcommon-x11)..."
 XKB_DIR="${APP_DIR}/usr/lib/xkb-fallback"
 mkdir -p "${XKB_DIR}"
-for xkb_lib in libxkbcommon.so.0 libxkbcommon-x11.so.0; do
+for xkb_lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
     xkb_src=""
     for cand in "/usr/lib/${MULTIARCH}/${xkb_lib}" "/lib/${MULTIARCH}/${xkb_lib}" "/usr/lib64/${xkb_lib}" "/usr/lib/${xkb_lib}"; do
         if [ -e "${cand}" ]; then
