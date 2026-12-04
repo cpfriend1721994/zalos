@@ -956,6 +956,11 @@ private slots:
         QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::PhoneBackup);
         control("transfer_status", {{"status", 4}});
         QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::SessionInfo);
+        const int firstDeadline = sync.pendingWaitRemainingMsForTesting();
+        QTest::qWait(50);
+        control("transfer_status", {{"status", 5}});
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::SessionInfo);
+        QVERIFY(sync.pendingWaitRemainingMsForTesting() < firstDeadline);
     }
 
     void testPhoneSyncFirstConfirmationWaitsLonger() {

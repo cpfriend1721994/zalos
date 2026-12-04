@@ -142,6 +142,12 @@ void MobileHistorySync::armTimeout(Wait wait) {
     m_timeout.start(waitMs(wait));
 }
 
+void MobileHistorySync::armSessionInfoWait(bool keepPause) {
+    if (m_timeout.isActive() && m_wait == Wait::SessionInfo) return;
+    if (keepPause && m_timeout.isActive() && m_wait == Wait::PhoneBackup) return;
+    armTimeout(Wait::SessionInfo);
+}
+
 int MobileHistorySync::waitMs(Wait wait) {
     switch (wait) {
     case Wait::FirstConfirm: return kFirstConfirmTimeoutMs;
@@ -1672,7 +1678,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
                      20);
             const bool drained = !m_v2InFlightDownload && m_v2DownloadQueue.isEmpty() && !m_v2Importing;
             if (drained) armTimeout(v2StatusWait(status, v2BatchSeen(int(m_v2SeenBatchIdxs.size()), int(m_v2SeenUrls.size()))));
-            else if (!m_v2HasSession && !m_v2InFlightDownload && !m_v2DownloadQueue.isEmpty()) armTimeout(Wait::SessionInfo);
+            else if (!m_v2HasSession && !m_v2InFlightDownload && !m_v2DownloadQueue.isEmpty()) armSessionInfoWait(false);
         } else if (status == 6 || status == 7) {
             releaseV2Sessions(0);
             m_v2Active = false;
@@ -2109,8 +2115,7 @@ void MobileHistorySync::processNextV2Download() {
         }
     }
     if (nextIdx < 0) {
-        const bool paused = m_wait == Wait::PhoneBackup && m_timeout.isActive();
-        if (!paused && (m_wait != Wait::SessionInfo || !m_timeout.isActive())) armTimeout(Wait::SessionInfo);
+        armSessionInfoWait(true);
         return;
     }
 
