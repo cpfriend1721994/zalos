@@ -1103,7 +1103,7 @@ void ZaloSession::removeUserFromGroup(const QString& groupId, const QString& mem
         {"members", QJsonArray{memberId}},
         {"imei", m_imei}
     };
-    apiPost("group", "/api/group/kick", params, cb);
+    apiPost("group", "/api/group/kickout", params, cb);
 }
 
 void ZaloSession::leaveGroup(const QString& groupId, bool silent, Callback cb) {

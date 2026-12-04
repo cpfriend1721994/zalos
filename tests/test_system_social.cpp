@@ -725,6 +725,29 @@ private slots:
                                   QStringLiteral("Fixture New Name"), 5000);
     }
 
+    void testRemoveMemberUsesKickoutEndpoint() {
+        bool kickOk = false;
+        TestSupport::LoopbackApi api([&kickOk](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/group/kickout"))) return TestSupport::jsonEnvelope(1);
+            if (!kickOk) return TestSupport::jsonEnvelope(1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QSignalSpy notices(&client, &ZaloClient::notice);
+
+        client.removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/kickout")), 1, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 3000);
+
+        kickOk = true;
+        client.removeMemberFromGroup(QStringLiteral("g-kick-1"), QStringLiteral("u-peer"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/group/kickout")), 2, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 2, 3000);
+    }
+
     void testRemovedFriendIsDroppedAfterRefresh() {
         bool replyArray = true;
         TestSupport::LoopbackApi api([&replyArray](const TestSupport::LoopbackApi::Request& r) {

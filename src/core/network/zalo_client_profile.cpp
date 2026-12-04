@@ -526,12 +526,13 @@ void ZaloClient::addMembersToGroup(const QString& groupId, const QStringList& me
 void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& memberId) {
     if (groupId.isEmpty() || memberId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
-        m_apiClient->session()->removeUserFromGroup(groupId, memberId, [this](bool ok, const QJsonValue&, const QString& err, int) {
+        m_apiClient->session()->removeUserFromGroup(groupId, memberId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!ok) {
-                emit notice(L("Xóa thành viên thất bại: ", "Failed to remove member: ") + friendlyError(err));
-            } else {
-                emit notice(L("Đã xóa thành viên khỏi nhóm", "Member removed from group"));
+                emit notice(L("Xóa thành viên thất bại: ", "Failed to remove member: ") + friendlyError(err, code));
+                return;
             }
+            loadGroupInfo({groupId});
+            emit notice(L("Đã xóa thành viên khỏi nhóm", "Member removed from group"));
         });
     }
 }
