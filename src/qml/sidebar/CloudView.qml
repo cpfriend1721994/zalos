@@ -9,14 +9,14 @@ Rectangle {
     color: ThemeManager.chatBackgroundColor
 
     property int activeTab: 0
-    readonly property var tabs: [
+    readonly property list<var> tabs: [
         I18n.t("Tất cả", "All"),
         I18n.t("Tài liệu", "Documents"),
         I18n.t("Ảnh & Video", "Photos & Videos"),
         I18n.t("Liên kết", "Links")
     ]
 
-    property var cloudItems: []
+    property list<var> cloudItems: []
 
     function tabKind(idx: int): string {
         if (idx === 1) return "file";
@@ -35,6 +35,18 @@ Rectangle {
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
         if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
         return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+    }
+
+    function strField(obj: var, key: string): string {
+        return obj ? String(obj[key] || "") : "";
+    }
+
+    function numField(obj: var, key: string): real {
+        return obj ? Number(obj[key] || 0) : 0;
+    }
+
+    function boolField(obj: var, key: string): bool {
+        return !!(obj && obj[key]);
     }
 
     function formatItemTime(ts: real, timeStr: string): string {
@@ -331,8 +343,8 @@ Rectangle {
                                 anchors.fill: parent
                                 readonly property bool shown: status === Image.Ready && source.toString().length > 0
                                 visible: shown
-                                source: itemCard.modelData.itemType === "media" && !!itemCard.modelData.thumb
-                                        ? MediaSource.toSource(itemCard.modelData.thumb) : ""
+                                source: root.strField(itemCard.modelData, "itemType") === "media" && root.strField(itemCard.modelData, "thumb").length > 0
+                                        ? MediaSource.toSource(root.strField(itemCard.modelData, "thumb")) : ""
                                 sourceSize.width: 84
                                 sourceSize.height: 84
                                 asynchronous: true
@@ -342,8 +354,8 @@ Rectangle {
                             ZIcon {
                                 anchors.centerIn: parent
                                 visible: !cloudThumb.shown
-                                name: itemCard.modelData.itemType === "file" ? "file"
-                                      : (itemCard.modelData.itemType === "link" ? "link" : "image")
+                                name: root.strField(itemCard.modelData, "itemType") === "file" ? "file"
+                                      : (root.strField(itemCard.modelData, "itemType") === "link" ? "link" : "image")
                                 size: 20
                                 color: Theme.zaloBlue
                             }
@@ -354,7 +366,7 @@ Rectangle {
                                 height: Theme.dp(22)
                                 radius: width / 2
                                 color: "#99000000"
-                                visible: itemCard.modelData.itemType === "media" && !!itemCard.modelData.isVideo
+                                visible: root.strField(itemCard.modelData, "itemType") === "media" && root.boolField(itemCard.modelData, "isVideo")
 
                                 ZIcon {
                                     anchors.centerIn: parent
@@ -371,7 +383,7 @@ Rectangle {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: itemCard.modelData.title || itemCard.modelData.url || ""
+                                text: root.strField(itemCard.modelData, "title") || root.strField(itemCard.modelData, "url")
                                 textFormat: Text.PlainText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
@@ -384,15 +396,15 @@ Rectangle {
                                 spacing: 8
                                 Text {
                                     textFormat: Text.PlainText
-                                    text: root.formatItemTime(itemCard.modelData.ts, itemCard.modelData.timeStr)
+                                    text: root.formatItemTime(root.numField(itemCard.modelData, "ts"), root.strField(itemCard.modelData, "timeStr"))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
                                 Text {
                                     textFormat: Text.PlainText
-                                    visible: itemCard.modelData.fileSize > 0
-                                    text: "• " + root.formatFileSize(itemCard.modelData.fileSize)
+                                    visible: root.numField(itemCard.modelData, "fileSize") > 0
+                                    text: "• " + root.formatFileSize(root.numField(itemCard.modelData, "fileSize"))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
@@ -408,7 +420,7 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                name: itemCard.modelData.itemType === "link" ? "link" : "file"
+                                name: root.strField(itemCard.modelData, "itemType") === "link" ? "link" : "file"
                                 size: 16
                                 color: ThemeManager.secondaryTextColor
                             }
@@ -419,10 +431,10 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (itemCard.modelData.itemType === "link") {
-                                        ZaloClient.openLink(itemCard.modelData.url, itemCard.modelData.title);
+                                    if (root.strField(itemCard.modelData, "itemType") === "link") {
+                                        ZaloClient.openLink(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
                                     } else {
-                                        ZaloClient.openFileMessage(itemCard.modelData.url, itemCard.modelData.title);
+                                        ZaloClient.openFileMessage(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
                                     }
                                 }
                             }
@@ -435,88 +447,26 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (itemCard.modelData.itemType === "link") {
-                                ZaloClient.openLink(itemCard.modelData.url, itemCard.modelData.title);
+                            if (root.strField(itemCard.modelData, "itemType") === "link") {
+                                ZaloClient.openLink(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
                             } else {
-                                ZaloClient.openFileMessage(itemCard.modelData.url, itemCard.modelData.title);
+                                ZaloClient.openFileMessage(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
                             }
                         }
                     }
                 }
             }
 
-            Item {
+            ZEmptyState {
                 anchors.centerIn: parent
-                width: parent.width - 40
-                height: 220
+                width: Math.min(parent.width - 40, 320)
                 visible: root.cloudItems.length === 0
-
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    spacing: 12
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        width: Theme.dp(56)
-                        height: Theme.dp(56)
-                        radius: width / 2
-                        color: ThemeManager.hoverColor
-
-                        ZIcon {
-                            anchors.centerIn: parent
-                            name: "my_docs"
-                            size: 28
-                            color: ThemeManager.secondaryTextColor
-                        }
-                    }
-
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: I18n.t("Chưa có dữ liệu trong Tài liệu của tôi", "My Documents is empty")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSubtitle
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào Tài liệu của tôi để lưu trữ và truy cập mọi lúc.",
-                                     "Send photos, files, or links to My Documents to access them anytime.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: 4
-                        height: 34
-                        width: sendToCloudBtn.implicitWidth + 24
-                        radius: 17
-                        color: Theme.zaloBlue
-
-                        Text {
-                            id: sendToCloudBtn
-                            anchors.centerIn: parent
-                            text: I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            color: "#FFFFFF"
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.openMyCloud()
-                        }
-                    }
-                }
+                iconName: "my_docs"
+                title: I18n.t("Chưa có dữ liệu trong Tài liệu của tôi", "My Documents is empty")
+                subtitle: I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào Tài liệu của tôi để lưu trữ và truy cập mọi lúc.",
+                                 "Send photos, files, or links to My Documents to access them anytime.")
+                actionText: I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
+                onActionTriggered: ZaloClient.openMyCloud()
             }
         }
     }

@@ -175,7 +175,7 @@ void ConversationModel::applyFilter() {
     if (m_resetPending) {
         m_resetPending = false;
         beginResetModel();
-        m_filteredItems = std::move(next);
+        resetFiltered(std::move(next));
         endResetModel();
         return;
     }
@@ -224,22 +224,26 @@ void ConversationModel::publishFiltered(QVector<ConversationItem> next) {
     ListDiffOps<ConversationItem> ops;
     ops.reset = [this](QVector<ConversationItem>&& value) {
         beginResetModel();
-        m_filteredItems = std::move(value);
+        resetFiltered(std::move(value));
         endResetModel();
     };
     ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
         beginRemoveRows(QModelIndex(), first, last);
+        for (int row = first; row <= last; ++row) m_filteredRow.remove(m_filteredItems[row].id);
         mutate();
+        reindexFilteredRows(first, m_filteredItems.size() - 1);
         endRemoveRows();
     };
     ops.moveRow = [this](int from, int to, const std::function<void()>& mutate) {
         beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
         mutate();
+        reindexFilteredRows(qMin(from, to), qMax(from, to));
         endMoveRows();
     };
     ops.insertRows = [this](int first, int last, const std::function<void()>& mutate) {
         beginInsertRows(QModelIndex(), first, last);
         mutate();
+        reindexFilteredRows(first, m_filteredItems.size() - 1);
         endInsertRows();
     };
     ops.changed = [this](int row, const QVector<int>& roles) { emit dataChanged(index(row), index(row), roles); };
@@ -258,17 +262,13 @@ void ConversationModel::applyFilterFor(const QString& convId) {
     }
     const ConversationItem& item = m_allItems[src];
     const bool keep = passesFilter(item, foldTerms(m_searchQuery));
-    int from = -1;
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id == convId) {
-            from = row;
-            break;
-        }
-    }
+    const int from = filteredRow(convId);
     if (!keep) {
         if (from < 0) return;
         beginRemoveRows(QModelIndex(), from, from);
+        m_filteredRow.remove(convId);
         m_filteredItems.removeAt(from);
+        reindexFilteredRows(from, m_filteredItems.size() - 1);
         endRemoveRows();
         return;
     }
@@ -284,12 +284,14 @@ void ConversationModel::applyFilterFor(const QString& convId) {
     if (from < 0) {
         beginInsertRows(QModelIndex(), to, to);
         m_filteredItems.insert(to, item);
+        reindexFilteredRows(to, m_filteredItems.size() - 1);
         endInsertRows();
         return;
     }
     if (to != from) {
         beginMoveRows(QModelIndex(), from, from, QModelIndex(), to > from ? to + 1 : to);
         m_filteredItems.move(from, to);
+        reindexFilteredRows(qMin(from, to), qMax(from, to));
         endMoveRows();
     }
     const QVector<int> roles = diffConversationRoles(m_filteredItems[to], item);
@@ -303,8 +305,24 @@ void ConversationModel::reindex() {
     for (int i = 0; i < m_allItems.size(); ++i) m_index.insert(m_allItems[i].id, i);
 }
 
+void ConversationModel::reindexFilteredRows(int first, int last) {
+    last = qMin(last, m_filteredItems.size() - 1);
+    for (int row = qMax(first, 0); row <= last; ++row) m_filteredRow.insert(m_filteredItems[row].id, row);
+}
+
+void ConversationModel::resetFiltered(QVector<ConversationItem>&& value) {
+    m_filteredItems = std::move(value);
+    m_filteredRow.clear();
+    m_filteredRow.reserve(m_filteredItems.size());
+    reindexFilteredRows(0, m_filteredItems.size() - 1);
+}
+
 int ConversationModel::indexOf(const QString& convId) const {
     return m_index.value(convId, -1);
+}
+
+int ConversationModel::filteredRow(const QString& convId) const {
+    return m_filteredRow.value(convId, -1);
 }
 
 void ConversationModel::stampFolded(ConversationItem& item) {
@@ -386,12 +404,11 @@ bool ConversationModel::updateProfile(const QString& convId, const QString& name
         if (memberCount >= 0 && item.memberCount != memberCount) { item.memberCount = memberCount; changed = true; }
     }
     if (!changed) return false;
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id != convId) continue;
-        m_filteredItems[row] = conversation(convId);
+    const int row = filteredRow(convId);
+    if (row >= 0) {
+        m_filteredItems[row] = m_allItems[i];
         const QModelIndex idx = index(row);
         emit dataChanged(idx, idx, {NameRole, AvatarUrlRole, MemberCountRole, IsOfficialRole});
-        break;
     }
     if (nameChanged && (!m_searchQuery.isEmpty() || m_strangerOnly || m_typeFilter == QLatin1String("stranger")))
         applyFilterFor(convId);
@@ -402,13 +419,11 @@ void ConversationModel::setSenderPrefix(const QString& convId, const QString& se
     const int i = indexOf(convId);
     if (i < 0 || m_allItems[i].senderPrefix == senderPrefix) return;
     m_allItems[i].senderPrefix = senderPrefix;
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id != convId) continue;
-        m_filteredItems[row].senderPrefix = senderPrefix;
-        const QModelIndex idx = index(row);
-        emit dataChanged(idx, idx, {SenderPrefixRole});
-        break;
-    }
+    const int row = filteredRow(convId);
+    if (row < 0) return;
+    m_filteredItems[row].senderPrefix = senderPrefix;
+    const QModelIndex idx = index(row);
+    emit dataChanged(idx, idx, {SenderPrefixRole});
 }
 
 void ConversationModel::recordMessage(const QString& convId, const QString& preview, const QString& senderPrefix,
@@ -440,12 +455,11 @@ void ConversationModel::setMuted(const QString& convId, bool muted) {
     const int i = indexOf(convId);
     if (i < 0 || m_allItems[i].isMuted == muted) return;
     m_allItems[i].isMuted = muted;
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id != convId) continue;
+    const int row = filteredRow(convId);
+    if (row >= 0) {
         m_filteredItems[row].isMuted = muted;
         const QModelIndex idx = index(row);
         emit dataChanged(idx, idx, {IsMutedRole});
-        break;
     }
     emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention(), allUnreadMuted());
 }
@@ -597,23 +611,15 @@ void ConversationModel::setTyping(const QString& convId, bool typing) {
     const int i = indexOf(convId);
     if (i < 0 || m_allItems[i].isTyping == typing) return;
     m_allItems[i].isTyping = typing;
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id != convId) continue;
-        m_filteredItems[row].isTyping = typing;
-        emit dataChanged(index(row), index(row), {IsTypingRole});
-        break;
-    }
+    const int row = filteredRow(convId);
+    if (row < 0) return;
+    m_filteredItems[row].isTyping = typing;
+    emit dataChanged(index(row), index(row), {IsTypingRole});
 }
 
 QString ConversationModel::adjacentId(const QString& convId, int delta) const {
     if (m_filteredItems.isEmpty()) return {};
-    int row = -1;
-    for (int i = 0; i < m_filteredItems.size(); ++i) {
-        if (m_filteredItems[i].id == convId) {
-            row = i;
-            break;
-        }
-    }
+    const int row = filteredRow(convId);
     if (row < 0) return m_filteredItems.first().id;
     const int target = row + delta;
     if (target < 0 || target >= m_filteredItems.size()) return {};
@@ -641,22 +647,16 @@ void ConversationModel::setDraft(const QString& convId, const QString& text) {
     if (m_drafts.value(convId) == clean) return;
     if (clean.isEmpty()) m_drafts.remove(convId);
     else m_drafts.insert(convId, clean);
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id != convId) continue;
-        emit dataChanged(index(row), index(row), {DraftRole});
-        break;
-    }
+    const int row = filteredRow(convId);
+    if (row >= 0) emit dataChanged(index(row), index(row), {DraftRole});
 }
 
 void ConversationModel::setMemberAvatars(const QString& convId, const QVariantList& members) {
     if (m_memberAvatars.value(convId) == members) return;
     if (members.isEmpty()) m_memberAvatars.remove(convId);
     else m_memberAvatars.insert(convId, members);
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (m_filteredItems[row].id != convId) continue;
-        emit dataChanged(index(row), index(row), {MemberAvatarsRole});
-        break;
-    }
+    const int row = filteredRow(convId);
+    if (row >= 0) emit dataChanged(index(row), index(row), {MemberAvatarsRole});
 }
 
 void ConversationModel::clearDrafts() {
@@ -739,6 +739,7 @@ void ConversationModel::clearAll() {
     m_allItems.clear();
     m_filteredItems.clear();
     m_index.clear();
+    m_filteredRow.clear();
     m_foldCache.clear();
     m_drafts.clear();
     m_memberAvatars.clear();

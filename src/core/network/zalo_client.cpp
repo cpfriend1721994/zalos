@@ -1,6 +1,5 @@
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
-#include "platform/media_controls.h"
 #include <QCollator>
 #include <utility>
 
@@ -20,7 +19,17 @@ ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
     m_ui = new Platform::UiState(this);
-    initMediaControls();
+    m_voicePlayback = new Media::VoicePlayback(this);
+    m_voicePlayback->setNextLookup([this](const QString& msgId) { return nextVoiceAfter(msgId); });
+    m_voicePlayback->setLocalPathLookup([this](const QString& url) {
+        return m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
+    });
+    m_voicePlayback->setLocalizer([this](const QString& vi, const QString& en) { return L(vi, en); });
+    connect(m_voicePlayback, &Media::VoicePlayback::notice, this, &ZaloClient::notice);
+    connect(m_voicePlayback, &Media::VoicePlayback::fallbackOpenRequested, this,
+            [this](const QString& url, const QString& fileName, const QString& goneText) {
+                openRemoteFile(url, fileName, goneText, true);
+            });
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) {
             s_instance = nullptr;
@@ -255,7 +264,7 @@ ZaloClient::ZaloClient(QObject* parent)
         if (activeSession) activeSession->fetchPcBackupKey(owner, std::move(done));
         else done({});
     });
-    m_dataTransfer->setHiddenThreadsProvider([this]() { return m_hiddenThreads; });
+    m_dataTransfer->setHiddenThreadsProvider([this]() { return m_hiddenChats->threads(); });
     m_offlineStore->setArchivedLookup(archivedUrl());
     m_dataTransfer->setAttachmentsRestoredHook([this](const QVector<Offline::ZaloOfflineStore::AttachmentCandidate>& restored) {
         for (const auto& item : restored)
@@ -301,9 +310,12 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(m_dataTransfer, &Offline::DataTransfer::importFinished, this, [this](bool, int, int, const QString& msg) {
         if (!msg.isEmpty()) emit notice(msg);
     });
+    const std::function<ZaloSession*()> sessionHook = [this]() -> ZaloSession* {
+        return m_isLoggedIn ? m_apiClient->session() : nullptr;
+    };
     {
         GroupAdmin::Hooks hooks;
-        hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
+        hooks.session = sessionHook;
         hooks.myRole = [this](const QString& id) { return myGroupRole(id); };
         hooks.isMember = [this](const QString& id) { return m_groupIds.contains(id); };
         hooks.notice = [this](const QString& text) { emit notice(text); };
@@ -320,7 +332,7 @@ ZaloClient::ZaloClient(QObject* parent)
     m_composer = new Models::RichComposer(this);
     {
         LabelManager::Hooks hooks;
-        hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
+        hooks.session = sessionHook;
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
         hooks.notice = [this](const QString& text) { emit notice(text); };
         hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
@@ -338,7 +350,7 @@ ZaloClient::ZaloClient(QObject* parent)
     m_bankDirectory = new BankDirectory(this);
     {
         BusinessTools::Hooks hooks;
-        hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
+        hooks.session = sessionHook;
         hooks.myUid = [this]() { return m_myUid; };
         hooks.language = [this]() { return m_appLanguage; };
         hooks.notice = [this](const QString& text) { emit notice(text); };
@@ -348,7 +360,7 @@ ZaloClient::ZaloClient(QObject* parent)
     }
     {
         StickerStore::Hooks hooks;
-        hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
+        hooks.session = sessionHook;
         hooks.fetchBytes = [this](const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
             fetchBytes(url, std::move(done));
         };
@@ -359,7 +371,7 @@ ZaloClient::ZaloClient(QObject* parent)
     m_emojiCatalog = new Models::EmojiCatalog(this);
     {
         PinBoard::Hooks hooks;
-        hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
+        hooks.session = sessionHook;
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
         hooks.rawMessage = [this](const QString& msgId) { return rawMessage(msgId); };
         hooks.myUid = [this]() { return m_myUid; };
@@ -373,7 +385,7 @@ ZaloClient::ZaloClient(QObject* parent)
             QVector<Models::MessageSearchModel::Hit> out;
             if (!cacheUsable()) return out;
             for (const auto& h : m_offlineStore->searchMessages(query, QString(), 80)) {
-                if (m_hiddenThreads.contains(h.convId)) continue;
+                if (m_hiddenChats->contains(h.convId)) continue;
                 const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
                 if (conv.id.isEmpty()) continue;
                 out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, h.text, h.ts});
@@ -386,7 +398,7 @@ ZaloClient::ZaloClient(QObject* parent)
             const QStringList terms = Models::foldTerms(query);
             if (terms.isEmpty()) return out;
             auto add = [&](const QString& id, const Profile& p, bool isGroup) {
-                if (id.isEmpty() || p.name.isEmpty() || m_hiddenThreads.contains(id)) return;
+                if (id.isEmpty() || p.name.isEmpty() || m_hiddenChats->contains(id)) return;
                 if (!m_conversationModel->conversation(id).id.isEmpty()) return;
                 if (!Models::containsAllTerms(Models::foldForSearch(p.name), terms)) return;
                 const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
@@ -403,10 +415,20 @@ ZaloClient::ZaloClient(QObject* parent)
             if (out.size() > 30) out.resize(30);
             return out;
         }, this, 1);
+        m_hiddenChats = new HiddenChats(m_apiClient, this);
+        m_hiddenChats->setHooks({[this]() { return m_isLoggedIn; },
+                                 [this](const QString& vi, const QString& en) { return L(vi, en); },
+                                 [this](const QString& error) { return friendlyError(error); }});
+        connect(m_hiddenChats, &HiddenChats::threadsChanged, this, [this]() {
+            m_conversationModel->setHiddenThreads(m_hiddenChats->threads());
+            emit conversationFlagsChanged();
+        });
+        connect(m_hiddenChats, &HiddenChats::dropRequested, this, &ZaloClient::dropHiddenConversationsLocally);
+        connect(m_hiddenChats, &HiddenChats::notice, this, &ZaloClient::notice);
         m_hiddenSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
-            if (!verifyHiddenPin(query.trimmed())) return out;
-            for (const QString& id : std::as_const(m_hiddenThreads)) {
+            if (!m_hiddenChats->verifyPin(query.trimmed())) return out;
+            for (const QString& id : std::as_const(m_hiddenChats->threads())) {
                 const Models::ConversationItem conv = m_conversationModel->conversation(id);
                 const bool isGroup = conv.id.isEmpty() ? isGroupThread(id) : conv.isGroup;
                 QString name = conv.name;
@@ -418,16 +440,13 @@ ZaloClient::ZaloClient(QObject* parent)
             return out;
         }, this, 4);
         auto syncHiddenReveal = [this]() {
-            m_conversationModel->setHiddenPinReveal(verifyHiddenPin(m_conversationModel->searchQuery().trimmed()));
+            m_conversationModel->setHiddenPinReveal(m_hiddenChats->verifyPin(m_conversationModel->searchQuery().trimmed()));
         };
         connect(m_conversationModel, &Models::ConversationModel::filterChanged, this, syncHiddenReveal);
-        connect(this, &ZaloClient::hiddenPinChanged, this, syncHiddenReveal);
+        connect(m_hiddenChats, &HiddenChats::pinChanged, this, syncHiddenReveal);
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
-            if (!m_hiddenUnlockedId.isEmpty() && m_hiddenUnlockedId != m_currentConvId) m_hiddenUnlockedId.clear();
+            m_hiddenChats->relockUnless(m_currentConvId);
         });
-        m_hiddenRefreshTimer = new QTimer(this);
-        m_hiddenRefreshTimer->setInterval(24 * 60 * 60 * 1000);
-        connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
         connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
             if (m_loadingHistory) { m_loadingHistory = false; emit historyLoadingChanged(); }
@@ -727,7 +746,7 @@ void ZaloClient::loadSession() {
             break;
         }
     }
-    m_hiddenDismissedAt = settings.value("settings/hiddenUnreadDismissedAt", 0).toLongLong();
+    m_hiddenChats->loadDismissedAt(settings.value("settings/hiddenUnreadDismissedAt", 0).toLongLong());
     m_startHiddenInTray = settings.value("settings/startHiddenInTray", false).toBool();
     m_closeToTray = settings.value("settings/closeToTray", true).toBool();
     m_antiPeeking = settings.value("settings/antiPeeking", false).toBool();
@@ -847,7 +866,6 @@ void ZaloClient::onSessionLoggedIn() {
     m_restoringSession = false;
     emit restoringSessionChanged();
     m_myUid = session->uid();
-    loadDrafts();
     pumpStickerQueue();
     if (m_offlineStore && m_offlineStore->bindOwner(m_myUid)) {
         m_conversationModel->clearAll();
@@ -858,6 +876,7 @@ void ZaloClient::onSessionLoggedIn() {
         m_labelManager->reset();
         resetReadPoints();
     }
+    loadDrafts();
     if (m_mediaArchive) m_mediaArchive->bindAccount(m_myUid);
     if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     m_cachedUid = m_myUid;
@@ -889,7 +908,7 @@ void ZaloClient::onSessionLoggedIn() {
     loadUnreadMarks();
     loadQuickMessages();
     loadServerSettings();
-    loadHiddenConversations();
+    m_hiddenChats->load();
     loadReadOnlyThreads();
     loadArchivedChats();
     loadAutoDeleteSettings();
@@ -974,6 +993,7 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
         m_messageThread.clear();
         m_cacheMerged.clear();
         resetReadPoints();
+        loadDrafts();
         openWelcomeScreen();
         emit offlineModeChanged();
     }
@@ -1018,14 +1038,10 @@ void ZaloClient::logout(bool clearMedia) {
     m_currentMentionIds.clear();
     m_composerUrgency = 0;
     m_pendingUrgency.clear();
-    m_voiceStartedId.clear();
     emit pendingDeleteChanged();
     if (m_historySync) m_historySync->cancel();
     if (m_stickerStore) m_stickerStore->reset();
-    if (m_voicePlayer) m_voicePlayer->stop();
-    m_playingVoiceId.clear();
-    m_voiceErrors.clear();
-    emit voicePlaybackChanged();
+    m_voicePlayback->reset();
     m_groupAdmin->reset();
     m_pinBoard->reset();
     m_labelManager->reset();
@@ -1122,11 +1138,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_mutedIds.clear();
     m_muteUntil.clear();
     m_markedUnread.clear();
-    m_hiddenThreads.clear();
-    m_hiddenPinHash.clear();
-    m_hiddenUnlockedId.clear();
-    m_hiddenUnread = false;
-    if (m_hiddenRefreshTimer) m_hiddenRefreshTimer->stop();
+    m_hiddenChats->reset();
     m_aliases.clear();
     m_lastGroupSender.clear();
     m_realtimeWasUp = false;
@@ -1930,14 +1942,6 @@ QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
     return out;
 }
 
-qint64 ZaloClient::voicePosition() const {
-    return m_voicePlayer ? m_voicePlayer->position() : 0;
-}
-
-qint64 ZaloClient::voiceDuration() const {
-    return m_voicePlayer ? m_voicePlayer->duration() : 0;
-}
-
 QVariantMap ZaloClient::nextVoiceAfter(const QString& msgId) const {
     const QString conv = threadOfMessage(msgId);
     if (conv.isEmpty()) return {};
@@ -1958,140 +1962,6 @@ void ZaloClient::setScrollAnchor(const QString& convId, const QString& msgId) {
 
 QString ZaloClient::scrollAnchor(const QString& convId) const {
     return m_scrollAnchors.value(convId);
-}
-
-void ZaloClient::seekVoice(qint64 positionMs) {
-    if (m_voicePlayer && !m_playingVoiceId.isEmpty()) {
-        m_voicePlayer->setPosition(qMax<qint64>(0, positionMs));
-    }
-}
-
-bool ZaloClient::voicePaused() const {
-    return m_voicePlayer && m_voicePlayer->playbackState() == QMediaPlayer::PausedState;
-}
-
-void ZaloClient::pauseVoice() {
-    if (!m_voicePlayer || m_playingVoiceId.isEmpty() || m_voicePlayer->playbackState() != QMediaPlayer::PlayingState) return;
-    m_voicePlayer->pause();
-}
-
-void ZaloClient::resumeVoice() {
-    if (!m_voicePlayer || m_playingVoiceId.isEmpty() || m_voicePlayer->playbackState() != QMediaPlayer::PausedState) return;
-    m_voicePlayer->play();
-}
-
-void ZaloClient::initMediaControls() {
-    m_mediaControls = new Platform::MediaControls(this);
-    m_mediaControls->start();
-    connect(m_mediaControls, &Platform::MediaControls::playRequested, this, &ZaloClient::resumeVoice);
-    connect(m_mediaControls, &Platform::MediaControls::pauseRequested, this, &ZaloClient::pauseVoice);
-    connect(m_mediaControls, &Platform::MediaControls::playPauseRequested, this, [this]() {
-        if (voicePaused()) resumeVoice();
-        else pauseVoice();
-    });
-    connect(m_mediaControls, &Platform::MediaControls::stopRequested, this, [this]() {
-        if (m_voicePlayer && !m_playingVoiceId.isEmpty()) {
-            m_voiceStartedId.clear();
-            m_voicePlayer->stop();
-        }
-    });
-    connect(m_mediaControls, &Platform::MediaControls::seekRequested, this, [this](qint64 offsetMs) {
-        seekVoice(voicePosition() + offsetMs);
-    });
-    connect(m_mediaControls, &Platform::MediaControls::setPositionRequested, this, &ZaloClient::seekVoice);
-    connect(this, &ZaloClient::voicePlaybackChanged, this, &ZaloClient::syncMediaControls);
-}
-
-void ZaloClient::syncMediaControls() {
-    if (!m_mediaControls) return;
-    using Status = Platform::MediaControls::Status;
-    Status status = Status::Stopped;
-    if (!m_playingVoiceId.isEmpty()) status = voicePaused() ? Status::Paused : Status::Playing;
-    const QString title = status == Status::Stopped ? QString() : L("Tin nhắn thoại", "Voice message");
-    m_mediaControls->update(status, title, voiceDuration(), voicePosition());
-}
-
-void ZaloClient::setVoicePlaybackRate(qreal rate) {
-    if (qFuzzyCompare(m_voicePlaybackRate, rate) || rate <= 0.0) return;
-    m_voicePlaybackRate = rate;
-    if (m_voicePlayer) {
-        m_voicePlayer->setPlaybackRate(m_voicePlaybackRate);
-    }
-    emit voicePlaybackChanged();
-}
-
-void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
-    if (msgId.isEmpty() || url.isEmpty()) return;
-    if (m_voicePlayer && m_playingVoiceId == msgId) {
-        if (voicePaused()) {
-            resumeVoice();
-            return;
-        }
-        m_voiceStartedId.clear();
-        m_voicePlayer->stop();
-        return;
-    }
-    if (!m_voicePlayer && !Platform::MultimediaSupport::available()) {
-        emit notice(L("Máy này thiếu thành phần phát âm thanh nên chưa phát được tin nhắn thoại. Hãy cập nhật hoặc cài lại Zalos.",
-                      "This computer is missing the playback component, so voice messages can't play. Update or reinstall Zalos."));
-        return;
-    }
-    if (!m_voicePlayer) {
-        m_voicePlayer = new QMediaPlayer(this);
-        m_voicePlayer->setAudioOutput(new QAudioOutput(m_voicePlayer));
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-        QPlaybackOptions options;
-        options.setProbeSize(64 * 1024);
-        options.setNetworkTimeout(std::chrono::seconds(20));
-        m_voicePlayer->setPlaybackOptions(options);
-#endif
-        connect(m_voicePlayer, &QMediaPlayer::positionChanged, this, [this](qint64) {
-            emit voicePlaybackChanged();
-        });
-        connect(m_voicePlayer, &QMediaPlayer::durationChanged, this, [this](qint64) {
-            emit voicePlaybackChanged();
-        });
-        connect(m_voicePlayer, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState state) {
-            if (state == QMediaPlayer::StoppedState) m_playingVoiceId.clear();
-            emit voicePlaybackChanged();
-        });
-        connect(m_voicePlayer, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus status) {
-            if (status != QMediaPlayer::EndOfMedia || m_voiceStartedId.isEmpty()) return;
-            const QString finished = m_voiceStartedId;
-            m_voiceStartedId.clear();
-            const QVariantMap next = nextVoiceAfter(finished);
-            if (next.isEmpty()) return;
-            const QString id = next.value(QStringLiteral("id")).toString();
-            const QString url = next.value(QStringLiteral("url")).toString();
-            QTimer::singleShot(250, this, [this, id, url]() {
-                if (m_playingVoiceId.isEmpty()) toggleVoice(id, url);
-            });
-        });
-        connect(m_voicePlayer, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString& err) {
-            m_voiceStartedId.clear();
-            const QString url = m_voicePlayer->source().toString();
-            const QString id = m_playingVoiceId;
-            if (!id.isEmpty()) {
-                if (!m_voiceErrors.contains(id)) dropOldestIfFull(m_voiceErrors);
-                m_voiceErrors.insert(id);
-            }
-            qWarning() << "voice playback failed:" << err;
-            m_playingVoiceId.clear();
-            emit voicePlaybackChanged();
-            emit notice(L("Không phát được trong ứng dụng, mở bằng trình phát của hệ thống…",
-                          "Can't play it in the app; opening it with the system player…"));
-            openRemoteFile(url, QStringLiteral("voice-%1.aac").arg(id),
-                           L("Tin nhắn thoại không tồn tại", "The voice message no longer exists"), true);
-        });
-    }
-    m_voicePlayer->stop();
-    m_playingVoiceId = msgId;
-    m_voiceStartedId = msgId;
-    emit voicePlaybackChanged();
-    const QString archivedVoice = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
-    m_voicePlayer->setSource(archivedVoice.isEmpty() ? QUrl(url) : QUrl::fromLocalFile(archivedVoice));
-    m_voicePlayer->setPlaybackRate(m_voicePlaybackRate);
-    m_voicePlayer->play();
 }
 
 void ZaloClient::loadQuickMessages() {

@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.4.3] - 2026-12-05
+## [1.4.3] - 2026-13-05
 
 ### Added
 
 - **Bank Accounts:** Composer ➜ "⋯" ➜ "Send bank transfer details" opens your saved bank accounts. Add an account with a bank picker (searchable, with bank logos), account number and holder name; edit or delete any account (delete asks first); send one to the open conversation with one click.
 - **Fill In Bank Details Automatically:** paste a message such as "Vietcombank 0123456789012 NGUYEN VAN A" into the Bank accounts window and the bank, number and holder are filled in. The same check works on any message: right-click a message that contains an account number ➜ "Save bank account from message".
-- **Bank Logos:** bank logos come from Zalo's bank list and are kept on this computer. A bank without a logo shows its short name instead.
+- **Bank QR Codes:** a bank account and a bank transfer card show a VietQR code made on this computer; click the code to enlarge it.
+- **Bank Logos:** a bank transfer card and the bar above the message box show the bank's small logo, built into Zalos and drawn sharp at small sizes, so no download is needed.
+- **Built-in Bank List:** Zalos knows the 76 Vietnamese banks (BIN, short name and full name) without an internet connection, and uses them to recognise bank names in text.
+- **Bank Details In Text:** typing an account number with a bank name, such as "ACB 9489627", shows a bar above the message box with the bank, the number, and the buttons "Gửi thẻ" (send card) and "Lưu tài khoản" (save account). The bar grows with the text.
+- **More Banks Recognised:** bank names, short names and common nicknames are recognised in pasted or typed text; amounts such as "1.000.000" and phone numbers are not taken for account numbers.
 
 ### Changed
 
@@ -31,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Screen Readers Name the Sidebar Buttons:** each button in the left navigation bar is announced by its name (for example "Messages" or "Contacts") and whether it is selected.
 - **Enter Opens the First Person:** pressing Enter in the sidebar search opens the first matching person.
 - **Call Shortcuts:** during a call, Ctrl+Alt+A answers, Ctrl+Alt+D declines, Ctrl+Shift+M mutes or unmutes, Ctrl+Shift+C turns the camera on or off, and Ctrl+Alt+H ends the call. All five are listed in the Keyboard shortcuts window and can be changed there.
+- **Bank Card Layout:** a bank transfer message shows the QR code on the left. On the right, the BIN sits at the top left and the bank logo at the top right, then the bank's short name (the full name appears on hover), the account number with a copy icon beside it, and the holder. Bank transfer messages no longer show the sender's avatar.
+- **Bank Transfer Preview In Sidebar:** the conversation list shows only the bank name and account number for a bank transfer, without "[Bank transfer]" or "You:".
+- **Labelled Bank Fields:** each field in the bank accounts window has a title, so it is clear what to enter.
+- **Consistent Empty States:** empty lists across the app use the same empty-state design, with the same icon, title and text style.
 
 ### Performance
 
@@ -43,8 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Call Tiles Update in Place:** when someone turns their camera on or off, only their tile changes; the other video tiles keep playing.
 - **Faster Saves:** saving conversations and profiles reuses prepared database statements.
 - **Smoother Calls:** incoming call video frames and their control messages are read without repeatedly moving the rest of the buffer.
+- **Faster Conversation List:** updating a conversation (its name, mute, typing or draft) no longer scans the whole list, so it stays fast with many chats.
 
 ### Fixed
+- **Drafts Show In The Message Box After Sign-In:** a draft you left in a conversation shows in the message box again after you sign in; before, the sidebar kept the draft while the box stayed empty.
 
 - **Saved Bank Accounts Show Their Details:** the saved bank accounts list could show empty numbers and names, because it read different field names from the ones Zalo sends.
 - **Notification and Ringtone Sound Lists:** Settings › Notifications showed only the Preview button for "Message sound" and "Incoming call ringtone", with no list to pick a sound from; the lists are visible again.
@@ -331,7 +341,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lighter Call Media Path:** video and audio packet protection avoids extra copies and reallocations, incoming video frames are reassembled into one pre-sized buffer, each message from the call engine is parsed once, outgoing camera frames are written without an extra copy, and oversized video frames from the call engine are skipped correctly.
 - **Smoother Message List:** recycled message rows no longer replay their fade-in while you scroll fast, a row builds its context-menu data and full-time tooltip only when you right-click or hover, the "seen by" avatars are prepared only in group chats, and the big-emoji size of each message is worked out once and reused.
 - **Less Work in the Background:** the call timer, GIF and sticker animations, loading spinners and the QR placeholder pause while the window is hidden or minimised, the screen-share picker previews load off the main thread, the image viewer's thumbnail strip reuses its items, recent stickers are no longer re-read from settings on every look, and shared photos and files of conversations unloaded from memory are released with them.
-- **Short Windows:** below 600 px of height, conversation rows are 60 px with 40 px avatars, and the composer input grows from 1 to 4 lines instead of 3 to 8.
+- **Short Windows:** below 600 px of height, conversation rows are 60 px with 40 px avatars, and the composer input grows to 4 lines instead of 8.
+- **Two-Line Composer:** the message box is always at least two lines tall and grows as you type, up to 8 lines (4 in short windows).
 - **Wider Bubbles in Narrow Chats:** message bubbles keep a fixed gap on the opposite side instead of a flat 70 % width, so narrow chats wrap less.
 - **Video Call Split View:** "Chia đôi" stacks the two videos top and bottom when the window is taller than wide, and the self preview scales with the window.
 - **Sharp Rendering at Interface Scale:** icons, avatars, badges and rounded image masks use mipmapped vector/DPR-scaled rendering; online/offline status dots draw their ring and fill as a single concentric antialiased vector image so they stay round and centered at fractional scales (90%, 125%); and `:v` is redrawn as a 3D glossy vector matching the original `:v`, rendered 1:1 at the exact physical pixel size for every inline and large size across 80%–150% scale and HiDPI displays without jagged edges or downscaling blur.

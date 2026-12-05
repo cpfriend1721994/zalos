@@ -807,52 +807,19 @@ Item {
                                 }
                             }
 
-                            ColumnLayout {
+                            ZEmptyState {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width - 40, 380)
-                                spacing: 8
                                 visible: !ZaloClient.business.loading && ZaloClient.business.products.length === 0
-
-                                Rectangle {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    width: Theme.dp(44)
-                                    height: Theme.dp(44)
-                                    radius: width / 2
-                                    color: ThemeManager.cardBackgroundColor
-                                    ZIcon {
-                                        anchors.centerIn: parent
-                                        name: "catalog"
-                                        size: 22
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    text: ZaloClient.business.catalogs.length === 0
-                                          ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
-                                          : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog")
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
-                                    font.weight: Font.DemiBold
-                                    color: ThemeManager.textColor
-                                }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    text: ZaloClient.business.catalogs.length === 0
+                                iconName: "catalog"
+                                title: ZaloClient.business.catalogs.length === 0
+                                       ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
+                                       : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog")
+                                subtitle: ZaloClient.business.catalogs.length === 0
                                           ? I18n.t("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.",
                                                    "Click \"+ Catalog\" above to create your first catalog.")
                                           : I18n.t("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
                                                    "Click \"+ Product\" above to add products synced to Zalo.")
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                    color: ThemeManager.secondaryTextColor
-                                }
                             }
                         }
                     }
@@ -1100,46 +1067,14 @@ Item {
                                 }
                             }
 
-                            ColumnLayout {
+                            ZEmptyState {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width - 40, 380)
-                                spacing: 8
                                 visible: !ZaloClient.business.loading && ZaloClient.business.autoReplies.length === 0
-
-                                Rectangle {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    width: Theme.dp(44)
-                                    height: Theme.dp(44)
-                                    radius: width / 2
-                                    color: ThemeManager.cardBackgroundColor
-                                    ZIcon {
-                                        anchors.centerIn: parent
-                                        name: "autoreply"
-                                        size: 22
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    text: I18n.t("Chưa có cấu hình trả lời tự động", "No auto-reply rules yet")
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
-                                    font.weight: Font.DemiBold
-                                    color: ThemeManager.textColor
-                                }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    text: I18n.t("Bấm \"+ Thêm quy tắc\" phía trên để tạo câu trả lời tự động trên tài khoản zBusiness.",
+                                iconName: "autoreply"
+                                title: I18n.t("Chưa có cấu hình trả lời tự động", "No auto-reply rules yet")
+                                subtitle: I18n.t("Bấm \"+ Thêm quy tắc\" phía trên để tạo câu trả lời tự động trên tài khoản zBusiness.",
                                                  "Click \"+ Add Rule\" above to configure server-synced auto replies.")
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                    color: ThemeManager.secondaryTextColor
-                                }
                             }
                         }
                     }

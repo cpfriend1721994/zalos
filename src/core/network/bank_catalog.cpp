@@ -1,6 +1,10 @@
 #include "bank_catalog.h"
 
+#include <QFile>
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QStringList>
 
@@ -354,6 +358,22 @@ BankHint bankInText(const QString& text, const QVariantList& serverBanks) {
         hint.bankName = mentions.first().key.displayName;
     }
     return hint;
+}
+
+QVariantList bundledBanks() {
+    QFile file(QStringLiteral(":/Zalos/assets/banks/banks.json"));
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QJsonArray rows = QJsonDocument::fromJson(file.readAll()).array();
+    QVariantList banks;
+    for (const QJsonValue& value : rows) {
+        const QJsonObject row = value.toObject();
+        const int bin = row.value(QStringLiteral("bin")).toString().toInt();
+        if (bin <= 0) continue;
+        banks.append(QVariantMap{{QStringLiteral("bin"), bin},
+                                 {QStringLiteral("shortName"), row.value(QStringLiteral("shortName")).toString()},
+                                 {QStringLiteral("name"), row.value(QStringLiteral("name")).toString()}});
+    }
+    return banks;
 }
 
 QList<BankHint> findHints(const QString& text, const QVariantList& serverBanks) {

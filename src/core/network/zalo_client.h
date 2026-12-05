@@ -19,7 +19,6 @@ class QJSEngine;
 #include <QVariantMap>
 #include <memory>
 
-class QMediaPlayer;
 class QNetworkAccessManager;
 
 #include "models/conversation_model.h"
@@ -41,6 +40,9 @@ class QNetworkAccessManager;
 #include "platform/sound_engine.h"
 
 #include "media/voice_recorder.h"
+#include "media/voice_playback.h"
+#include "network/bounded_hash.h"
+#include "network/hidden_chats.h"
 #include "platform/app_lock.h"
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
@@ -55,82 +57,8 @@ namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayCo
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 
 
-namespace Zalos::Core::Platform {
-class MediaControls;
-}
-
 namespace Zalos::Core::Network {
 
-constexpr int kMaxTrackedIds = 2000;
-
-struct BoundedUnit {};
-
-template <typename Key, typename T>
-class BoundedHash {
-public:
-    using const_iterator = typename QHash<Key, T>::const_iterator;
-    using iterator = typename QHash<Key, T>::iterator;
-
-    qsizetype size() const { return m_map.size(); }
-    bool isEmpty() const { return m_map.isEmpty(); }
-    bool contains(const Key& key) const { return m_map.contains(key); }
-    T value(const Key& key) const { return m_map.value(key); }
-    T value(const Key& key, const T& fallback) const { return m_map.value(key, fallback); }
-    QList<Key> keys() const { return m_order; }
-
-    void insert(const Key& key, const T& mapped = T()) {
-        if (m_map.contains(key)) {
-            m_map.insert(key, mapped);
-            return;
-        }
-        if (m_map.size() >= kMaxTrackedIds) removeOldest();
-        m_map.insert(key, mapped);
-        m_order.append(key);
-    }
-
-    T& operator[](const Key& key) {
-        if (!m_map.contains(key)) insert(key);
-        return m_map[key];
-    }
-
-    qsizetype remove(const Key& key) {
-        if (!m_map.contains(key)) return 0;
-        m_order.removeOne(key);
-        return m_map.remove(key);
-    }
-
-    T take(const Key& key) {
-        if (!m_map.contains(key)) return T();
-        m_order.removeOne(key);
-        return m_map.take(key);
-    }
-
-    void clear() {
-        m_map.clear();
-        m_order.clear();
-    }
-
-    void removeOldest() {
-        if (m_order.isEmpty()) return;
-        m_map.remove(m_order.takeFirst());
-    }
-
-    const_iterator constFind(const Key& key) const { return m_map.constFind(key); }
-    iterator find(const Key& key) { return m_map.find(key); }
-    const_iterator cbegin() const { return m_map.cbegin(); }
-    const_iterator cend() const { return m_map.cend(); }
-    const_iterator begin() const { return m_map.cbegin(); }
-    const_iterator end() const { return m_map.cend(); }
-    iterator begin() { return m_map.begin(); }
-    iterator end() { return m_map.end(); }
-
-private:
-    QHash<Key, T> m_map;
-    QList<Key> m_order;
-};
-
-template <typename Key>
-using BoundedSet = BoundedHash<Key, BoundedUnit>;
 
 class ZaloClient : public QObject {
     Q_OBJECT
@@ -155,8 +83,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* messageSearch READ messageSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
-    Q_PROPERTY(bool hasHiddenPin READ hasHiddenPin NOTIFY hiddenPinChanged FINAL)
-    Q_PROPERTY(bool hiddenUnread READ hiddenUnread NOTIFY hiddenUnreadChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::HiddenChats* hiddenChats READ hiddenChats CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
     Q_PROPERTY(bool showSyncPrompt READ showSyncPrompt NOTIFY syncPromptChanged FINAL)
 
@@ -310,11 +237,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString currentPreviewType READ currentPreviewType NOTIFY previewPlayingChanged FINAL)
 
     Q_PROPERTY(QVariantList quickMessages READ quickMessages NOTIFY quickMessagesChanged FINAL)
-    Q_PROPERTY(QString playingVoiceId READ playingVoiceId NOTIFY voicePlaybackChanged FINAL)
-    Q_PROPERTY(qint64 voicePosition READ voicePosition NOTIFY voicePlaybackChanged FINAL)
-    Q_PROPERTY(qint64 voiceDuration READ voiceDuration NOTIFY voicePlaybackChanged FINAL)
-    Q_PROPERTY(qreal voicePlaybackRate READ voicePlaybackRate WRITE setVoicePlaybackRate NOTIFY voicePlaybackChanged FINAL)
-    Q_PROPERTY(bool voicePaused READ voicePaused NOTIFY voicePlaybackChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Media::VoicePlayback* voicePlayback READ voicePlayback CONSTANT FINAL)
 
     Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
@@ -414,9 +337,7 @@ public:
     Models::MessageSearchModel* messageSearch() const { return m_messageSearch; }
     Models::MessageSearchModel* peopleSearch() const { return m_peopleSearch; }
     Models::MessageSearchModel* hiddenSearch() const { return m_hiddenSearch; }
-    bool hasHiddenPin() const { return !m_hiddenPinHash.isEmpty(); }
-    bool hiddenUnread() const { return m_hiddenUnread; }
-    static QString hiddenPinDigest(const QString& pin);
+    HiddenChats* hiddenChats() const { return m_hiddenChats; }
     static bool isReparsedOnLoad(const QString& msgType);
     Offline::ZaloOfflineStore::ArchivedFn archivedUrl() const;
     static bool isGoneError(const QString& error);
@@ -671,8 +592,8 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
-    void setHiddenThreadsForTesting(const QSet<QString>& ids) { m_hiddenThreads = ids; m_conversationModel->setHiddenThreads(ids); }
-    void setHiddenPinHashForTesting(const QString& hash) { m_hiddenPinHash = hash; emit hiddenPinChanged(); }
+    void setHiddenThreadsForTesting(const QSet<QString>& ids) { m_hiddenChats->setThreads(ids); }
+    void setHiddenPinHashForTesting(const QString& hash) { m_hiddenChats->applyRemotePin(hash); }
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
     void reloadReadOnlyForTesting() { loadReadOnlyThreads(); }
     void setFriendsForTesting(const QSet<QString>& ids) { m_friendIds = ids; m_friendsKnown = true; syncFriendContext(); }
@@ -757,15 +678,7 @@ public:
     Q_INVOKABLE void createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
     Q_INVOKABLE void removeReminder(const QString& reminderId);
     Q_INVOKABLE void createNote(const QString& title);
-    QString playingVoiceId() const { return m_playingVoiceId; }
-    qint64 voicePosition() const;
-    qint64 voiceDuration() const;
-    qreal voicePlaybackRate() const { return m_voicePlaybackRate; }
-    bool voicePaused() const;
-    Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
-    Q_INVOKABLE void seekVoice(qint64 positionMs);
-    Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
-    Q_INVOKABLE bool isVoiceFailed(const QString& msgId) const { return m_voiceErrors.contains(msgId); }
+    Media::VoicePlayback* voicePlayback() const { return m_voicePlayback; }
 
     Q_INVOKABLE void openWelcomeScreen();
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
@@ -911,16 +824,13 @@ public:
     Q_INVOKABLE void commitPendingDelete();
     QString pendingDeleteConversation() const { return m_pendingDeleteId; }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
-    Q_INVOKABLE bool isConversationHidden(const QString& id) const { return m_hiddenThreads.contains(id); }
+    Q_INVOKABLE bool isConversationHidden(const QString& id) const { return m_hiddenChats->contains(id); }
     Q_INVOKABLE void archiveConversation(const QString& id, bool archive);
-    Q_INVOKABLE bool verifyHiddenPin(const QString& pin) const;
     Q_INVOKABLE void setHiddenPin(const QString& pin, const QString& thenHideId = QString());
-    Q_INVOKABLE void resetHiddenPin();
     Q_INVOKABLE bool canHideConversation(const QString& id) const;
     Q_INVOKABLE bool needsHiddenPin(const QString& id) const;
     Q_INVOKABLE void openHiddenConversation(const QString& id, const QString& msgId = QString());
     Q_INVOKABLE void requestHiddenFlow(const QString& flow, const QString& id = QString(), bool bypass = false);
-    Q_INVOKABLE void dismissHiddenUnread();
     Q_INVOKABLE bool isConversationArchived(const QString& id) const { return m_archivedThreads.contains(id); }
     Q_INVOKABLE void setConversationAutoDelete(const QString& id, qint64 ttl);
     Q_INVOKABLE qint64 conversationAutoDelete(const QString& id) const { return m_autoDeleteTtl.value(id, 0); }
@@ -999,12 +909,8 @@ signals:
     void sentFriendRequestsChanged();
     void myAvatarHistoryChanged();
     void conversationFlagsChanged();
-    void hiddenPinChanged();
-    void hiddenUnreadChanged();
-    void hiddenOpFinished(const QString& op, bool ok);
     void hiddenFlowRequested(const QString& flow, const QString& convId, const QString& convName, bool bypass);
     void remindersChanged();
-    void voicePlaybackChanged();
     void loginStateChanged();
     void restoringSessionChanged();
     void userProfileChanged();
@@ -1223,10 +1129,7 @@ private:
     void sendSeenForCurrent();
     void refreshPresence();
     void loadLabels();
-    void loadHiddenConversations();
-    void applyHiddenSet(const QSet<QString>& ids);
     void dropHiddenConversationsLocally(const QSet<QString>& ids);
-    void markHiddenUnread(qint64 ts);
     void loadArchivedChats();
     void loadAutoDeleteSettings();
     void resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId);
@@ -1291,7 +1194,6 @@ private:
     QSet<QString> m_groupIds;
     QSet<QString> m_pendingUserLookups;
     QSet<QString> m_mutedIds;
-    QSet<QString> m_hiddenThreads;
     QHash<QString, QString> m_readOnlyThreads;
     struct StrangerRank {
         int rank{0};
@@ -1303,11 +1205,7 @@ private:
     QTimer* m_strangerUnlockTimer{nullptr};
     bool m_friendsKnown{false};
     bool m_friendsIngested{false};
-    QString m_hiddenPinHash;
-    QString m_hiddenUnlockedId;
-    bool m_hiddenUnread{false};
-    qint64 m_hiddenDismissedAt{0};
-    QTimer* m_hiddenRefreshTimer{nullptr};
+    HiddenChats* m_hiddenChats{nullptr};
     QTimer* m_expiryTimer{nullptr};
     QSet<QString> m_archivedThreads;
     QHash<QString, qint64> m_autoDeleteTtl;
@@ -1358,15 +1256,6 @@ private:
     QVariantList m_reminders;
     QString m_remindersConvId;
     bool m_loadingReminders{false};
-    QMediaPlayer* m_voicePlayer{nullptr};
-    QString m_playingVoiceId;
-    Platform::MediaControls* m_mediaControls{nullptr};
-    void initMediaControls();
-    void syncMediaControls();
-    void pauseVoice();
-    void resumeVoice();
-    qreal m_voicePlaybackRate{1.0};
-    BoundedSet<QString> m_voiceErrors;
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
     QTimer* m_labelDebounce{nullptr};
@@ -1397,7 +1286,6 @@ private:
     Platform::DesktopNotifications* m_notifications{nullptr};
     QHash<QString, QString> m_notifiedMsgIds;
     QStringList m_currentMentionIds;
-    QString m_voiceStartedId;
     bool m_seenBatchOpen{false};
     int m_composerUrgency{0};
     QHash<QString, int> m_pendingUrgency;
@@ -1421,6 +1309,7 @@ private:
     Platform::BackgroundPortal* m_backgroundPortal{nullptr};
     Platform::PrintPortal* m_printPortal{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
+    Media::VoicePlayback* m_voicePlayback{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
     QString m_pendingDeepLink;

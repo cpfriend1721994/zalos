@@ -129,14 +129,13 @@ Item {
                 color: ThemeManager.secondaryTextColor
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZEmptyState {
+                Layout.fillWidth: true
                 visible: !ZaloClient.labels.loaded
-                text: ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
-                                            : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
+                busy: ZaloClient.isLoggedIn
+                iconName: "label"
+                title: ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
+                                             : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
             }
 
             ListView {

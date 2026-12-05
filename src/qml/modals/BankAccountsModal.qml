@@ -198,7 +198,7 @@ Item {
                                 objectName: "bankPreviewQr"
                                 visible: root.qr.size > 0
                                 zoomable: true
-                                zoomCaption: I18n.t("Quét mã để chuyển khoản", "Scan to transfer")
+                                zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
                                 implicitWidth: Theme.dp(84)
                                 modules: root.qr.modules
                                 dim: root.qr.size

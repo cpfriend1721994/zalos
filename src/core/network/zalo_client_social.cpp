@@ -605,7 +605,7 @@ void ZaloClient::handleReactions(const QJsonArray& reactions, bool isGroup, bool
                     else ownership = m_offlineStore ? m_offlineStore->isMineMessage(msgId) : -1;
                 }
                 const bool canNotifyOwn = (ownership == 1) || (!isGroup && ownership == -1);
-                if (fresh && !self && m_offlineStore && !m_hiddenThreads.contains(convId) && canNotifyOwn
+                if (fresh && !self && m_offlineStore && !m_hiddenChats->contains(convId) && canNotifyOwn
                     && m_offlineStore->addUnreadReaction(convId, msgId, id, uidFrom, icon, ts)) {
                     unreadChanged = true;
                     if (live && (ts <= 0 || now - ts < kReactionNotifyWindowMs)) toNotify.insert(msgId, {convId, uidFrom + QLatin1Char('|') + icon});
@@ -635,7 +635,7 @@ QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) 
 
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
                                           const QString& icon) {
-    if (!m_notifyReactions || convId.isEmpty() || isThreadMuted(convId) || m_hiddenThreads.contains(convId)) return;
+    if (!m_notifyReactions || convId.isEmpty() || isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
     const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool focused = app && app->focusWindow();
     const bool activeHere = focused && convId == m_currentConvId;
@@ -1261,32 +1261,6 @@ void ZaloClient::loadLabels() {
     m_labelManager->reload();
 }
 
-void ZaloClient::loadHiddenConversations() {
-    if (!m_isLoggedIn) return;
-    m_apiClient->session()->fetchHiddenConversations([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        const QJsonObject obj = data.toObject();
-        QSet<QString> ids;
-        for (const QJsonValue& v : obj.value("threads").toArray()) {
-            const QString id = idOf(v.toObject().value("thread_id"));
-            if (!id.isEmpty()) ids.insert(id);
-        }
-        const QString pin = obj.value("pin").toString().trimmed().toLower();
-        if (pin != m_hiddenPinHash) {
-            m_hiddenPinHash = pin;
-            emit hiddenPinChanged();
-        }
-        applyHiddenSet(ids);
-        if (m_hiddenRefreshTimer) m_hiddenRefreshTimer->start();
-    });
-}
-
-void ZaloClient::applyHiddenSet(const QSet<QString>& ids) {
-    m_hiddenThreads = ids;
-    m_conversationModel->setHiddenThreads(m_hiddenThreads);
-    emit conversationFlagsChanged();
-}
-
 void ZaloClient::dropHiddenConversationsLocally(const QSet<QString>& ids) {
     for (const QString& id : ids) {
         if (id == m_currentConvId) openWelcomeScreen();
@@ -1295,87 +1269,23 @@ void ZaloClient::dropHiddenConversationsLocally(const QSet<QString>& ids) {
     }
 }
 
-void ZaloClient::markHiddenUnread(qint64 ts) {
-    if (m_hiddenUnread || (ts > 0 && ts <= m_hiddenDismissedAt)) return;
-    m_hiddenUnread = true;
-    emit hiddenUnreadChanged();
-}
-
-void ZaloClient::dismissHiddenUnread() {
-    m_hiddenDismissedAt = QDateTime::currentMSecsSinceEpoch();
-    Platform::AppSettings::Scope settings;
-    settings.setValue("settings/hiddenUnreadDismissedAt", m_hiddenDismissedAt);
-    if (!m_hiddenUnread) return;
-    m_hiddenUnread = false;
-    emit hiddenUnreadChanged();
-}
-
-QString ZaloClient::hiddenPinDigest(const QString& pin) {
-    return QString::fromLatin1(QCryptographicHash::hash(pin.toUtf8(), QCryptographicHash::Md5).toHex());
-}
-
-bool ZaloClient::verifyHiddenPin(const QString& pin) const {
-    static const QRegularExpression fourDigits(QStringLiteral("^\\d{4}$"));
-    if (m_hiddenPinHash.isEmpty() || !fourDigits.match(pin).hasMatch()) return false;
-    return hiddenPinDigest(pin) == m_hiddenPinHash;
-}
-
 void ZaloClient::setHiddenPin(const QString& pin, const QString& thenHideId) {
-    static const QRegularExpression fourDigits(QStringLiteral("^\\d{4}$"));
-    if (!m_isLoggedIn || !fourDigits.match(pin).hasMatch()) {
-        emit hiddenOpFinished(QStringLiteral("pin"), false);
-        return;
-    }
-    const QString digest = hiddenPinDigest(pin);
-    m_apiClient->session()->updateHiddenConversPin(digest, [this, digest, thenHideId](bool ok, const QJsonValue&,
-                                                                                      const QString& error, int code) {
-        if (!ok) {
-            emit notice(code < 0 && error != QLatin1String("decrypt_failed")
-                            ? L("Không có kết nối. Vui lòng thử lại sau", "No connection. Please try again later")
-                            : L("Có lỗi trong quá trình thay đổi mã PIN. Vui lòng thử lại (%1)",
-                                "Couldn't change the PIN. Please try again (%1)").arg(code));
-            emit hiddenOpFinished(QStringLiteral("pin"), false);
-            return;
-        }
-        m_hiddenPinHash = digest;
-        emit hiddenPinChanged();
-        emit hiddenOpFinished(QStringLiteral("pin"), true);
+    m_hiddenChats->setPin(pin, [this, thenHideId]() {
         if (!thenHideId.isEmpty()) hideConversation(thenHideId, true);
     });
 }
 
-void ZaloClient::resetHiddenPin() {
-    if (!m_isLoggedIn) {
-        emit hiddenOpFinished(QStringLiteral("reset"), false);
-        return;
-    }
-    m_apiClient->session()->resetHiddenConversPin([this](bool ok, const QJsonValue&, const QString& error, int) {
-        if (!ok) {
-            emit notice(L("Không thể xóa mã PIN: ", "Couldn't remove the PIN: ") + friendlyError(error));
-            emit hiddenOpFinished(QStringLiteral("reset"), false);
-            return;
-        }
-        const QSet<QString> dropped = m_hiddenThreads;
-        m_hiddenPinHash.clear();
-        emit hiddenPinChanged();
-        dropHiddenConversationsLocally(dropped);
-        applyHiddenSet({});
-        emit notice(L("Đã xóa thành công mã PIN và các trò chuyện ẩn", "The PIN and the hidden conversations were removed"));
-        emit hiddenOpFinished(QStringLiteral("reset"), true);
-    });
-}
-
 bool ZaloClient::canHideConversation(const QString& id) const {
-    return !id.isEmpty() && !m_officialIds.contains(id) && !m_hiddenThreads.contains(id);
+    return !id.isEmpty() && !m_officialIds.contains(id) && !m_hiddenChats->contains(id);
 }
 
 bool ZaloClient::needsHiddenPin(const QString& id) const {
-    return m_hiddenThreads.contains(id) && id != m_currentConvId && id != m_hiddenUnlockedId;
+    return m_hiddenChats->contains(id) && id != m_currentConvId && id != m_hiddenChats->unlockedId();
 }
 
 void ZaloClient::openHiddenConversation(const QString& id, const QString& msgId) {
     if (id.isEmpty()) return;
-    m_hiddenUnlockedId = id;
+    m_hiddenChats->unlock(id);
     if (!msgId.isEmpty()) {
         openMessageFromSearch(id, msgId);
         return;
@@ -1429,27 +1339,8 @@ void ZaloClient::loadAutoDeleteSettings() {
 }
 
 void ZaloClient::hideConversation(const QString& id, bool hide) {
-    const QString op = hide ? QStringLiteral("hide") : QStringLiteral("unhide");
-    if (id.isEmpty() || !m_isLoggedIn || (hide && m_officialIds.contains(id))) {
-        emit hiddenOpFinished(op, false);
-        return;
-    }
-    m_apiClient->session()->setHiddenConversation(id, isGroupThread(id), hide,
-                                                  [this, id, hide, op](bool ok, const QJsonValue&, const QString&, int) {
-        if (!ok) {
-            emit hiddenOpFinished(op, false);
-            return;
-        }
-        QSet<QString> next = m_hiddenThreads;
-        if (hide) {
-            next.insert(id);
-            if (id == m_currentConvId) m_hiddenUnlockedId = id;
-        } else {
-            next.remove(id);
-        }
-        applyHiddenSet(next);
-        emit hiddenOpFinished(op, true);
-    });
+    m_hiddenChats->setHidden(id, isGroupThread(id), hide, m_currentConvId,
+                             m_isLoggedIn && !(hide && m_officialIds.contains(id)));
 }
 
 void ZaloClient::archiveConversation(const QString& id, bool archive) {

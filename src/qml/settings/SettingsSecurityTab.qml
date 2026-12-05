@@ -131,7 +131,7 @@ ColumnLayout {
         text: I18n.t("Thiết lập ẩn trò chuyện", "Hidden conversations")
     }
     SettingsSectionHint {
-        text: ZaloClient.hasHiddenPin
+        text: ZaloClient.hiddenChats.hasHiddenPin
               ? I18n.t("Mã PIN dùng để ẩn trò chuyện và mở lại chúng bằng cách nhập mã PIN hoặc tên trò chuyện tại khung tìm kiếm. Mã PIN được đồng bộ với Zalo trên điện thoại.",
                        "The PIN hides conversations; type it, or a hidden conversation's name, in the search box to open them again. It is shared with Zalo on your phone.")
               : I18n.t("Chưa có mã PIN. Đặt mã PIN để ẩn các trò chuyện khỏi danh sách tin nhắn.",
@@ -141,18 +141,18 @@ ColumnLayout {
         objectName: "hiddenPinSettings"
         spacing: 8
         ZButton {
-            visible: !ZaloClient.hasHiddenPin
+            visible: !ZaloClient.hiddenChats.hasHiddenPin
             text: I18n.t("Đặt mã PIN", "Set PIN")
             onClicked: ZaloClient.requestHiddenFlow("setPin", "", false)
         }
         ZButton {
-            visible: ZaloClient.hasHiddenPin
+            visible: ZaloClient.hiddenChats.hasHiddenPin
             variant: "secondary"
             text: I18n.t("Đổi mã PIN", "Change PIN")
             onClicked: ZaloClient.requestHiddenFlow("changePin", "", false)
         }
         ZButton {
-            visible: ZaloClient.hasHiddenPin
+            visible: ZaloClient.hiddenChats.hasHiddenPin
             variant: "danger"
             text: I18n.t("Xóa mã PIN", "Remove PIN")
             onClicked: ZaloClient.requestHiddenFlow("resetPin", "", false)

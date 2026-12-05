@@ -104,6 +104,27 @@ Item {
         }
     }
 
+    function strField(obj: var, key: string): string {
+        return obj ? String(obj[key] || "") : "";
+    }
+
+    function numField(obj: var, key: string): real {
+        return obj ? Number(obj[key] || 0) : 0;
+    }
+
+    function boolField(obj: var, key: string): bool {
+        return !!(obj && obj[key]);
+    }
+
+    function showProfileImage(url: string, senderName: string): void {
+        ImageViewerState.show([{
+            url: url,
+            thumb: url,
+            senderName: senderName,
+            isVideo: false
+        }], 0);
+    }
+
     function formatPhone(raw: string): string {
         var digits = "";
         for (var i = 0; i < raw.length; i++) {
@@ -305,12 +326,7 @@ Item {
                 cursorShape: (ZaloClient.profileCover || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
                     if ((ZaloClient.profileCover || "").length > 0) {
-                        ImageViewerState.show([{
-                            url: ZaloClient.profileCover,
-                            thumb: ZaloClient.profileCover,
-                            senderName: ZaloClient.profileDisplayName,
-                            isVideo: false
-                        }], 0);
+                        root.showProfileImage(ZaloClient.profileCover, ZaloClient.profileDisplayName);
                     }
                 }
                 ZTip {
@@ -406,12 +422,7 @@ Item {
                 cursorShape: (ZaloClient.profileAvatar || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
                     if ((ZaloClient.profileAvatar || "").length > 0) {
-                        ImageViewerState.show([{
-                            url: ZaloClient.profileAvatar,
-                            thumb: ZaloClient.profileAvatar,
-                            senderName: ZaloClient.profileDisplayName,
-                            isVideo: false
-                        }], 0);
+                        root.showProfileImage(ZaloClient.profileAvatar, ZaloClient.profileDisplayName);
                     }
                 }
                 ZTip {
@@ -925,9 +936,9 @@ Item {
                             delegate: Item {
                                 id: avatarCell
                                 required property var modelData
-                                readonly property string photoThumb: avatarCell.modelData.thumb || ""
-                                readonly property string photoUrl: avatarCell.modelData.url || ""
-                                readonly property string photoIdStr: avatarCell.modelData.photoId || ""
+                                readonly property string photoThumb: root.strField(avatarCell.modelData, "thumb")
+                                readonly property string photoUrl: root.strField(avatarCell.modelData, "url")
+                                readonly property string photoIdStr: root.strField(avatarCell.modelData, "photoId")
                                 width: Theme.dp(60)
                                 height: Theme.dp(60)
                                 ZRoundedImage {
@@ -1028,7 +1039,7 @@ Item {
                                 id: mutGrpList
                                 objectName: "mutualGroupsList"
                                 Layout.fillWidth: true
-                                readonly property int visibleRows: Math.min(mutualGroupsBox.shownGroups.length,
+                                readonly property int visibleRows: Math.min(mutualGroupsBox.totalCount,
                                                                             mutualGroupsBox.mutualExpanded ? mutualGroupsBox.expandedRows : mutualGroupsBox.collapsedRows)
                                 Layout.preferredHeight: visibleRows > 0
                                                         ? visibleRows * mutualGroupsBox.rowHeight + (visibleRows - 1) * mutualGroupsBox.rowGap
@@ -1058,16 +1069,16 @@ Item {
                                         spacing: Theme.dp(8)
                                         ZAvatar {
                                             size: 24
-                                            avatarUrl: mutGrpRow.modelData.avatar || ""
-                                            name: mutGrpRow.modelData.name || ""
+                                            avatarUrl: root.strField(mutGrpRow.modelData, "avatar")
+                                            name: root.strField(mutGrpRow.modelData, "name")
                                             isGroup: true
-                                            memberCount: mutGrpRow.modelData.memberCount || 0
-                                            memberAvatars: ZaloClient.groupComposite(mutGrpRow.modelData.id || "", mutGrpRow.modelData.memberCount || 0)
+                                            memberCount: root.numField(mutGrpRow.modelData, "memberCount")
+                                            memberAvatars: ZaloClient.groupComposite(root.strField(mutGrpRow.modelData, "id"), root.numField(mutGrpRow.modelData, "memberCount"))
                                         }
                                         Text {
                                             textFormat: Text.PlainText
                                             Layout.fillWidth: true
-                                            text: mutGrpRow.modelData.name || mutGrpRow.modelData.id
+                                            text: root.strField(mutGrpRow.modelData, "name") || root.strField(mutGrpRow.modelData, "id")
                                             elide: Text.ElideRight
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
@@ -1082,7 +1093,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             ZaloClient.closeUserProfile();
-                                            ZaloClient.selectConversation(mutGrpRow.modelData.id, mutGrpRow.modelData.name || "", mutGrpRow.modelData.avatar || "");
+                                            ZaloClient.selectConversation(root.strField(mutGrpRow.modelData, "id"), root.strField(mutGrpRow.modelData, "name"), root.strField(mutGrpRow.modelData, "avatar"));
                                         }
                                     }
                                 }
@@ -1363,11 +1374,13 @@ Item {
         modal: true
         padding: 16
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-        property var groups: []
+        property list<var> groups: []
+        property int groupCount: 0
         property var picked: ({})
         property int pickedCount: 0
         onAboutToShow: {
             groups = ZaloClient.groupsForInvite(ZaloClient.profileUserId);
+            groupCount = groups.length;
             picked = ({});
             pickedCount = 0;
             groupSearch.text = "";
@@ -1441,11 +1454,11 @@ Item {
                 delegate: Rectangle {
                     id: groupRow
                     required property var modelData
-                    readonly property string groupId: groupRow.modelData.id || ""
-                    readonly property string groupName: groupRow.modelData.name || ""
-                    readonly property string groupAvatar: groupRow.modelData.avatar || ""
-                    readonly property bool groupIsMember: !!groupRow.modelData.isMember
-                    readonly property bool chosen: groupPicker.picked[groupRow.groupId] === true
+                    readonly property string groupId: root.strField(groupRow.modelData, "id")
+                    readonly property string groupName: root.strField(groupRow.modelData, "name")
+                    readonly property string groupAvatar: root.strField(groupRow.modelData, "avatar")
+                    readonly property bool groupIsMember: root.boolField(groupRow.modelData, "isMember")
+                    readonly property bool chosen: root.boolField(groupPicker.picked, groupRow.groupId)
                     width: groupList.width
                     height: Theme.dp(44)
                     radius: Theme.dp(6)
@@ -1482,8 +1495,8 @@ Item {
                             avatarUrl: groupRow.groupAvatar
                             name: groupRow.groupName
                             isGroup: true
-                            memberCount: groupRow.modelData.memberCount || 0
-                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupRow.modelData.memberCount || 0)
+                            memberCount: root.numField(groupRow.modelData, "memberCount")
+                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, root.numField(groupRow.modelData, "memberCount"))
                             showStatusDot: false
                         }
                         Text {
@@ -1504,15 +1517,13 @@ Item {
                         }
                     }
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZEmptyState {
                     anchors.centerIn: parent
+                    width: parent.width - Theme.dp(24)
                     visible: groupList.count === 0
-                    text: groupPicker.groups.length === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
-                                                          : I18n.t("Không tìm thấy nhóm", "No matching groups")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
+                    iconName: groupPicker.groupCount === 0 ? "group_add" : "search"
+                    title: groupPicker.groupCount === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
+                                                            : I18n.t("Không tìm thấy nhóm", "No matching groups")
                 }
             }
             RowLayout {

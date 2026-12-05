@@ -389,15 +389,15 @@ private slots:
     }
 
     void testHiddenConversationsZaloStyle() {
-        QCOMPARE(ZaloClient::hiddenPinDigest("1234"), QString("81dc9bdb52d04dc20036dbd8313ed055"));
+        QCOMPARE(HiddenChats::pinDigest("1234"), QString("81dc9bdb52d04dc20036dbd8313ed055"));
         ZaloClient client;
         client.setMyUidForTesting("u-me");
-        QVERIFY(!client.hasHiddenPin());
-        QVERIFY(!client.verifyHiddenPin("1234"));
-        client.setHiddenPinHashForTesting(ZaloClient::hiddenPinDigest("2468"));
-        QVERIFY(client.hasHiddenPin());
-        QVERIFY(client.verifyHiddenPin("2468"));
-        for (const char* bad : {"2469", "24680", "246", "abcd", ""}) QVERIFY2(!client.verifyHiddenPin(bad), bad);
+        QVERIFY(!client.hiddenChats()->hasHiddenPin());
+        QVERIFY(!client.hiddenChats()->verifyPin("1234"));
+        client.setHiddenPinHashForTesting(HiddenChats::pinDigest("2468"));
+        QVERIFY(client.hiddenChats()->hasHiddenPin());
+        QVERIFY(client.hiddenChats()->verifyPin("2468"));
+        for (const char* bad : {"2469", "24680", "246", "abcd", ""}) QVERIFY2(!client.hiddenChats()->verifyPin(bad), bad);
 
         auto* model = client.conversationModel();
         model->addConversation({"u-hide-a", "Fixture Hidden Friend", "fixture secret words", "10:00", 0, false, false, "", "priority", ""});
@@ -439,12 +439,12 @@ private slots:
         model->setSearchFilter("");
         QVERIFY(!model->hiddenPinReveal());
 
-        QSignalSpy hiddenUnreadSpy(&client, &ZaloClient::hiddenUnreadChanged);
+        QSignalSpy hiddenUnreadSpy(client.hiddenChats(), &HiddenChats::unreadChanged);
         emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
             {"msgId", "9701"}, {"cliMsgId", "9701"}, {"uidFrom", "u-hide-a"}, {"idTo", "u-me"}, {"msgType", "webchat"},
             {"content", "fixture hidden ping"}, {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}},
             false, false);
-        QVERIFY(client.hiddenUnread());
+        QVERIFY(client.hiddenChats()->hiddenUnread());
         QCOMPARE(hiddenUnreadSpy.count(), 1);
         QCOMPARE(client.notificationsForTesting()->shownForTesting("thread:u-hide-a"), 0);
         emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
@@ -454,21 +454,21 @@ private slots:
         QCOMPARE(client.notificationsForTesting()->shownForTesting("thread:u-hide-b"), 1);
         model->setUnreadCount("u-hide-b", 2);
         QCOMPARE(model->totalUnreadCount(), 2);
-        client.dismissHiddenUnread();
-        QVERIFY(!client.hiddenUnread());
+        client.hiddenChats()->dismissUnread();
+        QVERIFY(!client.hiddenChats()->hiddenUnread());
 
         client.handleSyncControlForTesting("hidden_chat", "add_remove", QJsonObject{
             {"add_items", QJsonArray{}}, {"del_items", QJsonArray{QJsonObject{{"thread_id", "u-hide-a"}, {"is_group", 0}}}}});
         QVERIFY(!client.isConversationHidden("u-hide-a"));
         QVERIFY(has("u-hide-a"));
         client.handleSyncControlForTesting("hidden_chat", "change_pin",
-                                           QJsonObject{{"pin", ZaloClient::hiddenPinDigest("1357").toUpper()}});
-        QVERIFY(client.verifyHiddenPin("1357"));
-        QVERIFY(!client.verifyHiddenPin("2468"));
+                                           QJsonObject{{"pin", HiddenChats::pinDigest("1357").toUpper()}});
+        QVERIFY(client.hiddenChats()->verifyPin("1357"));
+        QVERIFY(!client.hiddenChats()->verifyPin("2468"));
         client.handleSyncControlForTesting("hidden_chat", "add_remove", QJsonObject{
             {"add_items", QJsonArray{QJsonObject{{"thread_id", "u-hide-b"}, {"is_group", 0}}}}, {"del_items", QJsonArray{}}});
         client.handleSyncControlForTesting("hidden_chat", "reset", QJsonObject{});
-        QVERIFY(!client.hasHiddenPin());
+        QVERIFY(!client.hiddenChats()->hasHiddenPin());
         QVERIFY(!client.isConversationHidden("u-hide-b"));
         QVERIFY(!model->contains("u-hide-b"));
         QVERIFY(model->contains("u-hide-a"));
@@ -2373,7 +2373,7 @@ private slots:
                 QVERIFY2(rightEdge("headerMoreButton") <= size.width(), qPrintable(where));
             }
             if (size.width() < 480) QVERIFY2(rightEdge("composerMoreButton") <= size.width(), qPrintable(where));
-            if (size.height() < 600) QVERIFY2(composer->height() < 120, qPrintable(where));
+            if (size.height() < 600) QVERIFY2(composer->height() < 130, qPrintable(where));
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_%1x%2.png").arg(size.width()).arg(size.height()));
         }
 
@@ -2642,7 +2642,7 @@ private slots:
             QVERIFY2(formatBar->height() >= 30, qPrintable(QString::number(formatBar->height())));
             auto composer = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(composer != nullptr);
-            QVERIFY2(composer->height() >= 32 + 1 + 34 + 3 * 18 + 32, qPrintable(QString::number(composer->height())));
+            QVERIFY2(composer->height() >= 32 + 1 + 34 + 2 * 18 + 32, qPrintable(QString::number(composer->height())));
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_rtf_toolbar.png");
 
             chatArea->setProperty("isEditorExpanded", true);

@@ -29,6 +29,7 @@ public:
 
     Q_INVOKABLE QVariantList search(const QString& query, int limit = 8) const;
     Q_INVOKABLE QString shortName(int bin) const;
+    Q_INVOKABLE QString fullName(int bin) const;
     Q_INVOKABLE QString logoSource(int bin) const;
 
 signals:

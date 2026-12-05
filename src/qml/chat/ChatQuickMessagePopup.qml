@@ -135,17 +135,14 @@ ZPopup {
             }
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZEmptyState {
             visible: ZaloClient.quickMessages.length === 0 && !quickMsgPopup.formOpen
             Layout.fillWidth: true
             Layout.margins: 4
-            wrapMode: Text.Wrap
-            text: I18n.t("Chưa có tin nhắn nhanh. Nhấn + để tạo, rồi gõ \"/\" + từ khóa trong ô soạn tin.",
-                         "No quick messages yet. Tap + to create one, then type \"/\" + keyword in the composer.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
+            iconName: "quick_message"
+            title: I18n.t("Chưa có tin nhắn nhanh", "No quick messages yet")
+            subtitle: I18n.t("Nhấn + để tạo, rồi gõ \"/\" + từ khóa trong ô soạn tin.",
+                             "Tap + to create one, then type \"/\" + keyword in the composer.")
         }
 
         Repeater {

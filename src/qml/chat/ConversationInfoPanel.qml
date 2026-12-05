@@ -41,6 +41,24 @@ Rectangle {
     readonly property int sharedFilesCount: root.sharedFiles.length
     property list<var> sharedLinks
     readonly property int sharedLinksCount: root.sharedLinks.length
+    readonly property list<var> reminderRepeatLabels: [I18n.t("Không lặp", "No repeat"), I18n.t("Hàng ngày", "Daily"),
+        I18n.t("Hàng tuần", "Weekly"), I18n.t("Hàng tháng", "Monthly")]
+
+    function strField(obj: var, key: string): string {
+        return obj ? String(obj[key] || "") : "";
+    }
+
+    function numField(obj: var, key: string): real {
+        return obj ? Number(obj[key] || 0) : 0;
+    }
+
+    function boolField(obj: var, key: string): bool {
+        return !!(obj && obj[key]);
+    }
+
+    function trimmedText(text: string): string {
+        return text.trim();
+    }
 
     function refreshMembers(): void {
         if (!root.visible || !ZaloClient.currentConversationIsGroup) {
@@ -234,7 +252,7 @@ Rectangle {
         id: reminderDialog
         maxWidth: 320
         title: I18n.t("Thêm nhắc hẹn", "Add reminder")
-        okEnabled: remTitle.text.trim().length > 0 && root.reminderMs() > 0
+        okEnabled: root.trimmedText(remTitle.text).length > 0 && root.reminderMs() > 0
         okText: I18n.t("Thêm", "Add")
         onAboutToShow: {
             const d = new Date(Date.now() + 3600000);
@@ -275,17 +293,16 @@ Rectangle {
                 ZComboBox {
                     id: remRepeat
                     Layout.fillWidth: true
-                    model: [I18n.t("Không lặp", "No repeat"), I18n.t("Hàng ngày", "Daily"),
-                            I18n.t("Hàng tuần", "Weekly"), I18n.t("Hàng tháng", "Monthly")]
+                    model: root.reminderRepeatLabels
                 }
             }
         }
         onAccepted: {
-            const t = remTitle.text.trim();
+            const t = root.trimmedText(remTitle.text);
             if (t.length === 0) return;
             const ms = root.reminderMs();
             if (ms <= 0) return;
-            ZaloClient.createReminder(t, ms, remEmoji.text.trim(), remRepeat.currentIndex);
+            ZaloClient.createReminder(t, ms, root.trimmedText(remEmoji.text), remRepeat.currentIndex);
         }
     }
 
@@ -515,7 +532,7 @@ Rectangle {
                         function commitRename(): void {
                             const cid = nameEditRow.editingConvId;
                             if (cid.length > 0 && cid === ZaloClient.currentConversationId) {
-                                const trimmed = nameEditField.text.trim();
+                                const trimmed = root.trimmedText(nameEditField.text);
                                 if (trimmed.length > 0 || !ZaloClient.currentConversationIsGroup) {
                                     if (ZaloClient.currentConversationIsGroup) {
                                         ZaloClient.changeGroupName(cid, trimmed);
@@ -792,6 +809,8 @@ Rectangle {
 
                     property double curTtl: 0
                     readonly property list<int> ttlOptions: [0, 86400000, 604800000, 1209600000]
+                    readonly property list<var> ttlLabels: [I18n.t("Tắt", "Off"), I18n.t("1 ngày", "1 day"),
+                        I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
                     function refreshTtl(): void {
                         autoDeleteSection.curTtl = ZaloClient.conversationAutoDelete(ZaloClient.currentConversationId);
                     }
@@ -833,16 +852,11 @@ Rectangle {
                             chromeMinimumWidth: Theme.dp(72)
                             implicitHeight: 28
                             font.pixelSize: Theme.fontSmall
-                            model: [
-                                I18n.t("Tắt", "Off"),
-                                I18n.t("1 ngày", "1 day"),
-                                I18n.t("7 ngày", "7 days"),
-                                I18n.t("14 ngày", "14 days")
-                            ]
+                            model: autoDeleteSection.ttlLabels
                             currentIndex: autoDeleteSection.ttlIndex()
-                            onActivated: function(idx) {
+                            onActivated: function(idx: int) {
                                 ZaloClient.setConversationAutoDelete(ZaloClient.currentConversationId,
-                                                                     autoDeleteSection.ttlOptions[idx] || 0);
+                                                                     autoDeleteSection.ttlOptions[idx]);
                             }
                         }
                     }
@@ -941,15 +955,14 @@ Rectangle {
                         }
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZEmptyState {
+                        objectName: "remindersEmptyState"
                         visible: ZaloClient.reminders.length === 0
                         Layout.fillWidth: true
-                        text: ZaloClient.isLoadingReminders ? I18n.t("Đang tải…", "Loading…")
-                                                            : I18n.t("Chưa có nhắc hẹn nào", "No reminders yet")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
+                        Layout.topMargin: Theme.dp(4)
+                        busy: ZaloClient.isLoadingReminders
+                        title: ZaloClient.isLoadingReminders ? I18n.t("Đang tải…", "Loading…")
+                                                             : I18n.t("Chưa có nhắc hẹn nào", "No reminders yet")
                     }
 
                     Repeater {
@@ -957,10 +970,10 @@ Rectangle {
                         delegate: Rectangle {
                             id: remRow
                             required property var modelData
-                            readonly property string remEmoji: remRow.modelData.emoji || ""
-                            readonly property string remTitle: remRow.modelData.title || ""
-                            readonly property double remStartTime: remRow.modelData.startTime || 0
-                            readonly property string remId: remRow.modelData.id || ""
+                            readonly property string remEmoji: root.strField(remRow.modelData, "emoji")
+                            readonly property string remTitle: root.strField(remRow.modelData, "title")
+                            readonly property double remStartTime: root.numField(remRow.modelData, "startTime")
+                            readonly property string remId: root.strField(remRow.modelData, "id")
                             Layout.fillWidth: true
                             implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
                             radius: Theme.dp(6)
@@ -1099,11 +1112,11 @@ Rectangle {
                             id: memberRow
                             objectName: "infoMemberRow"
                             required property var modelData
-                            readonly property string memberId: memberRow.modelData.id || ""
-                            readonly property string memberName: memberRow.modelData.name || ""
-                            readonly property string memberAvatar: memberRow.modelData.avatar || ""
-                            readonly property string memberRole: memberRow.modelData.role || "member"
-                            readonly property bool memberIsMe: !!memberRow.modelData.isMe
+                            readonly property string memberId: root.strField(memberRow.modelData, "id")
+                            readonly property string memberName: root.strField(memberRow.modelData, "name")
+                            readonly property string memberAvatar: root.strField(memberRow.modelData, "avatar")
+                            readonly property string memberRole: root.strField(memberRow.modelData, "role") || "member"
+                            readonly property bool memberIsMe: root.boolField(memberRow.modelData, "isMe")
                             readonly property bool canManage: !memberRow.memberIsMe
                                 && (root.myRole === "owner" || (root.myRole === "admin" && memberRow.memberRole === "member"))
                             width: membersList.width
@@ -1275,7 +1288,7 @@ Rectangle {
                                         objectName: "sharedMediaGlyph"
                                         anchors.centerIn: parent
                                         visible: !(mediaThumb.status === Image.Ready && mediaThumb.source.toString().length > 0)
-                                                 && !mediaCell.cellData.isVideo
+                                                 && !root.boolField(mediaCell.cellData, "isVideo")
                                         name: "image"
                                         size: 20
                                         color: ThemeManager.secondaryTextColor
@@ -1284,14 +1297,14 @@ Rectangle {
                                 Image {
                                     id: mediaThumb
                                     anchors.fill: parent
-                                    source: (mediaCell.cellData.thumb || "").length > 0 ? MediaSource.toSource(mediaCell.cellData.thumb) : ""
+                                    source: root.strField(mediaCell.cellData, "thumb").length > 0 ? MediaSource.toSource(root.strField(mediaCell.cellData, "thumb")) : ""
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 160
                                     clip: true
                                 }
                                 ZIcon {
-                                    visible: mediaCell.cellData.isVideo
+                                    visible: root.boolField(mediaCell.cellData, "isVideo")
                                     anchors.centerIn: parent
                                     name: "play"
                                     size: 20
@@ -1300,19 +1313,15 @@ Rectangle {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openViewer(mediaCell.cellData.msgId)
+                                    onClicked: root.openViewer(root.strField(mediaCell.cellData, "msgId"))
                                 }
                             }
                         }
                     }
-                    Text {
+                    ZEmptyState {
                         visible: root.sharedMediaCount === 0
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
+                        title: I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
                     }
 
                     RowLayout {
@@ -1335,7 +1344,7 @@ Rectangle {
                             readonly property var cellData: root.sharedFiles[fileLine.index] || ({})
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
-                            text: fileLine.cellData.title
+                            text: root.strField(fileLine.cellData, "title")
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -1343,18 +1352,14 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openFileMessage(fileLine.cellData.url, fileLine.cellData.title)
+                                onClicked: ZaloClient.openFileMessage(root.strField(fileLine.cellData, "url"), root.strField(fileLine.cellData, "title"))
                             }
                         }
                     }
-                    Text {
+                    ZEmptyState {
                         visible: root.sharedFilesCount === 0
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
+                        title: I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
                     }
 
                     RowLayout {
@@ -1377,7 +1382,7 @@ Rectangle {
                             readonly property var cellData: root.sharedLinks[linkLine.index] || ({})
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
-                            text: linkLine.cellData.title
+                            text: root.strField(linkLine.cellData, "title")
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -1385,18 +1390,14 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openLink(linkLine.cellData.url)
+                                onClicked: ZaloClient.openLink(root.strField(linkLine.cellData, "url"))
                             }
                         }
                     }
-                    Text {
+                    ZEmptyState {
                         visible: root.sharedLinksCount === 0
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
+                        title: I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
                     }
                 }
 

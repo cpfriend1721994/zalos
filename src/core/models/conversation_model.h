@@ -146,14 +146,18 @@ private:
     bool passesFilter(const ConversationItem& item, const QStringList& terms) const;
     void refilter();
     void publishFiltered(QVector<ConversationItem> next);
+    void resetFiltered(QVector<ConversationItem>&& value);
     void reindex();
+    void reindexFilteredRows(int first, int last);
     int indexOf(const QString& convId) const;
+    int filteredRow(const QString& convId) const;
     QString folded(const QString& text) const;
     void emitUnreadChanged();
     int m_batchDepth{0};
     bool m_filterDirty{false};
     bool m_resetPending{false};
     QHash<QString, int> m_index;
+    QHash<QString, int> m_filteredRow;
     mutable QHash<QString, QString> m_foldCache;
     bool m_unreadDirty{false};
 

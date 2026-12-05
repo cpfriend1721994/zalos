@@ -1258,6 +1258,98 @@ private slots:
         QCOMPARE(changed.count(), 1);
     }
 
+    void testConversationIdLookupAcrossUpdatesAndFilter() {
+        ConversationModel model;
+        const QStringList names{QStringLiteral("Fixture Chat A"), QStringLiteral("Fixture Chat B"),
+                                QStringLiteral("Fixture Chat C"), QStringLiteral("Fixture Chat D")};
+        QVector<ConversationItem> items;
+        for (int i = 0; i < names.size(); ++i) {
+            ConversationItem item;
+            item.id = QStringLiteral("c-%1").arg(i + 1);
+            item.name = names.at(i);
+            item.lastTs = 400 - i * 100;
+            items.append(item);
+        }
+        model.setConversations(items);
+        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(convIdAt(model, 0), QStringLiteral("c-1"));
+        QCOMPARE(convIdAt(model, 3), QStringLiteral("c-4"));
+
+        QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy inserted(&model, &QAbstractItemModel::rowsInserted);
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+        QSignalSpy moved(&model, &QAbstractItemModel::rowsMoved);
+
+        QVERIFY(model.updateProfile(QStringLiteral("c-2"), QStringLiteral("Fixture Renamed B"), QString()));
+        model.setMuted(QStringLiteral("c-2"), true);
+        model.setDraft(QStringLiteral("c-2"), QStringLiteral("Fixture draft"));
+        model.setTyping(QStringLiteral("c-4"), true);
+        model.setSenderPrefix(QStringLiteral("c-4"), QStringLiteral("Fixture Sender"));
+        QVERIFY(model.updateProfile(QStringLiteral("c-4"), QString(), QStringLiteral("fixture://avatar/c-4"), 3));
+
+        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(inserted.count(), 0);
+        QCOMPARE(removed.count(), 0);
+        QCOMPARE(moved.count(), 0);
+        QList<int> changedRows;
+        for (int i = 0; i < changed.count(); ++i) changedRows.append(changed.at(i).at(0).value<QModelIndex>().row());
+        QCOMPARE(changedRows, (QList<int>{1, 1, 1, 3, 3, 3}));
+
+        QCOMPARE(model.data(model.index(0), ConversationModel::NameRole).toString(), QStringLiteral("Fixture Chat A"));
+        QCOMPARE(model.data(model.index(1), ConversationModel::NameRole).toString(), QStringLiteral("Fixture Renamed B"));
+        QVERIFY(model.data(model.index(1), ConversationModel::IsMutedRole).toBool());
+        QCOMPARE(model.data(model.index(1), ConversationModel::DraftRole).toString(), QStringLiteral("Fixture draft"));
+        QVERIFY(!model.data(model.index(2), ConversationModel::IsMutedRole).toBool());
+        QVERIFY(model.data(model.index(3), ConversationModel::IsTypingRole).toBool());
+        QCOMPARE(model.data(model.index(3), ConversationModel::SenderPrefixRole).toString(), QStringLiteral("Fixture Sender"));
+        QCOMPARE(model.data(model.index(3), ConversationModel::AvatarUrlRole).toString(), QStringLiteral("fixture://avatar/c-4"));
+        QCOMPARE(model.data(model.index(3), ConversationModel::MemberCountRole).toInt(), 3);
+
+        changed.clear();
+        model.setSearchFilter(QStringLiteral("renamed"));
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(convIdAt(model, 0), QStringLiteral("c-2"));
+        QCOMPARE(resets.count(), 1);
+
+        model.setMuted(QStringLiteral("c-1"), false);
+        model.setTyping(QStringLiteral("c-2"), true);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(changed.first().at(0).value<QModelIndex>().row(), 0);
+        QVERIFY(model.data(model.index(0), ConversationModel::IsTypingRole).toBool());
+
+        changed.clear();
+        model.setSearchFilter(QString());
+        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(convIdAt(model, 0), QStringLiteral("c-1"));
+        QCOMPARE(convIdAt(model, 1), QStringLiteral("c-2"));
+        QCOMPARE(convIdAt(model, 2), QStringLiteral("c-3"));
+        QCOMPARE(convIdAt(model, 3), QStringLiteral("c-4"));
+
+        model.recordMessage(QStringLiteral("c-4"), QStringLiteral("Fixture preview"), QString(), 500, false);
+        QCOMPARE(moved.count(), 1);
+        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(convIdAt(model, 0), QStringLiteral("c-4"));
+        QCOMPARE(convIdAt(model, 1), QStringLiteral("c-1"));
+        QCOMPARE(convIdAt(model, 2), QStringLiteral("c-2"));
+        QCOMPARE(convIdAt(model, 3), QStringLiteral("c-3"));
+
+        changed.clear();
+        model.setMuted(QStringLiteral("c-2"), false);
+        model.setDraft(QStringLiteral("c-3"), QStringLiteral("Fixture draft 3"));
+        model.setTyping(QStringLiteral("c-4"), false);
+        QCOMPARE(changed.count(), 3);
+        QCOMPARE(changed.at(0).at(0).value<QModelIndex>().row(), 2);
+        QCOMPARE(changed.at(1).at(0).value<QModelIndex>().row(), 3);
+        QCOMPARE(changed.at(2).at(0).value<QModelIndex>().row(), 0);
+        QVERIFY(!model.data(model.index(0), ConversationModel::IsTypingRole).toBool());
+        QCOMPARE(model.data(model.index(3), ConversationModel::DraftRole).toString(), QStringLiteral("Fixture draft 3"));
+        QCOMPARE(resets.count(), 2);
+        QCOMPARE(inserted.count(), 0);
+        QCOMPARE(removed.count(), 0);
+    }
+
     void testMediaRunCacheSurvivesTextInsert() {
         MessageModel model;
         const QString conv = QStringLiteral("c-run-cache");

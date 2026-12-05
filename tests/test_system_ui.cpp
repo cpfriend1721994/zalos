@@ -825,7 +825,7 @@ private slots:
             client.peopleSearch()->clear();
             client.messageSearch()->clear();
 
-            client.setHiddenPinHashForTesting(ZaloClient::hiddenPinDigest("2468"));
+            client.setHiddenPinHashForTesting(HiddenChats::pinDigest("2468"));
             client.openWelcomeScreen();
             client.setHiddenThreadsForTesting({"u-gallery"});
             client.conversationModel()->setSearchFilter("2468");

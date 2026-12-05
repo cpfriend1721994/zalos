@@ -35,7 +35,7 @@ ZPopup {
         root.error = "";
         root.busy = false;
         root.pendingOp = "";
-        if (flowName === "hide") root.goTo(ZaloClient.hasHiddenPin ? "enterHide" : "intro");
+        if (flowName === "hide") root.goTo(ZaloClient.hiddenChats.hasHiddenPin ? "enterHide" : "intro");
         else if (flowName === "open") root.goTo("enterOpen");
         else if (flowName === "unhide") root.goTo(bypass ? "confirmUnhide" : "enterUnhide");
         else if (flowName === "setPin") root.goTo("set");
@@ -76,7 +76,7 @@ ZPopup {
             root.busy = true;
             root.pendingOp = root.flow === "hide" ? "hide" : "pin";
             ZaloClient.setHiddenPin(pin, root.flow === "hide" ? root.convId : "");
-        } else if (!ZaloClient.verifyHiddenPin(pin)) {
+        } else if (!ZaloClient.hiddenChats.verifyPin(pin)) {
             root.wrongPin();
         } else if (root.step === "enterHide") {
             root.busy = true;
@@ -323,7 +323,7 @@ ZPopup {
                 onClicked: {
                     root.busy = true;
                     root.pendingOp = "reset";
-                    ZaloClient.resetHiddenPin();
+                    ZaloClient.hiddenChats.resetPin();
                 }
             }
             ZButton {

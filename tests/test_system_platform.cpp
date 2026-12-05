@@ -26,7 +26,7 @@ private slots:
             ZaloClient client;
             QVERIFY(!client.multimediaAvailable());
             QSignalSpy notices(&client, &ZaloClient::notice);
-            client.toggleVoice(QStringLiteral("m-fixture"), QStringLiteral("https://example.invalid/voice.m4a"));
+            client.voicePlayback()->toggleVoice(QStringLiteral("m-fixture"), QStringLiteral("https://example.invalid/voice.m4a"));
             QCOMPARE(notices.count(), 1);
             client.voiceRecorder()->refreshAvailability();
             QCOMPARE(client.voiceRecorder()->unavailableReason(), QStringLiteral("no_multimedia"));

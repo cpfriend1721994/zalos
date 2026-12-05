@@ -6,6 +6,7 @@
 
 #include <QBuffer>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QJsonObject>
@@ -21,6 +22,9 @@
 namespace Zalos::Core::Network {
 
 namespace {
+bool hasBundledLogo(int bin) {
+    return QFile::exists(QStringLiteral(":/Zalos/assets/banks/%1.png").arg(bin));
+}
 
 constexpr qint64 kMaxLogoBytes = 512 * 1024;
 
@@ -40,7 +44,8 @@ QVariantMap bankFromJson(const QJsonObject& obj) {
 }
 
 BankDirectory::BankDirectory(QObject* parent)
-    : QObject(parent), m_banks(BankCatalog::knownBanks()), m_network(new QNetworkAccessManager(this)) {
+    : QObject(parent), m_banks(BankCatalog::bundledBanks()), m_network(new QNetworkAccessManager(this)) {
+    if (m_banks.isEmpty()) m_banks = BankCatalog::knownBanks();
     adoptCachedLogos();
 }
 
@@ -99,7 +104,18 @@ QString BankDirectory::shortName(int bin) const {
     return BankCatalog::shortNameForBin(bin);
 }
 
+QString BankDirectory::fullName(int bin) const {
+    for (const QVariant& value : m_banks) {
+        const QVariantMap bank = value.toMap();
+        if (bank.value(QStringLiteral("bin")).toInt() != bin) continue;
+        const QString name = bank.value(QStringLiteral("name")).toString();
+        return name.isEmpty() ? bank.value(QStringLiteral("shortName")).toString() : name;
+    }
+    return BankCatalog::shortNameForBin(bin);
+}
+
 QString BankDirectory::logoSource(int bin) const {
+    if (hasBundledLogo(bin)) return QStringLiteral("qrc:/Zalos/assets/banks/%1.png").arg(bin);
     return m_logoFiles.value(bin);
 }
 
@@ -124,7 +140,7 @@ void BankDirectory::requestLogos() {
     for (const QVariant& value : std::as_const(m_banks)) {
         const QVariantMap bank = value.toMap();
         const int bin = bank.value(QStringLiteral("bin")).toInt();
-        if (m_logoFiles.contains(bin) || m_logoPending.contains(bin)) continue;
+        if (m_logoFiles.contains(bin) || m_logoPending.contains(bin) || hasBundledLogo(bin)) continue;
         const QUrl url = UrlPolicy::upgradeToHttps(QUrl(bank.value(QStringLiteral("logo")).toString().trimmed()));
         if (!UrlPolicy::isWebUrl(url) || url.scheme() != QLatin1String("https")) continue;
         m_logoPending.insert(bin);

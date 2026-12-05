@@ -101,6 +101,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/message_scheduler.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
+    src/core/media/voice_playback.h
+    src/core/media/voice_playback.cpp
     src/core/platform/shortcut_map.h
     src/core/platform/shortcut_map.cpp
     src/core/platform/wheel_boost.h
@@ -139,6 +141,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/bank_catalog.cpp
     src/core/network/bank_directory.h
     src/core/network/bank_directory.cpp
+    src/core/network/bounded_hash.h
+    src/core/network/hidden_chats.h
+    src/core/network/hidden_chats.cpp
     src/core/network/deep_link.h
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
@@ -190,7 +195,7 @@ target_include_directories(zalos_core_common PUBLIC
 target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
 target_precompile_headers(zalos_core_common PRIVATE src/core/pch.h)
 qt_extract_metatypes(zalos_core_common)
-target_link_libraries(zalos_core_common PRIVATE
+target_link_libraries(zalos_core_common PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
@@ -276,6 +281,7 @@ if(NOT BUILD_TESTING AND Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
     list(APPEND ZALOS_QML_MODULE_OPTIONS DISCARD_QML_CONTENTS)
 endif()
 
+file(GLOB ZALOS_BANK_LOGOS CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/assets/banks/*.png")
 qt_add_qml_module(zalos_app
     URI Zalos
     VERSION 1.0
@@ -333,6 +339,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/ContactsView.qml
         src/qml/common/ZIcon.qml
         src/qml/common/BankLogo.qml
+        src/qml/common/BankLogoImage.qml
         src/qml/common/ZQrCode.qml
         src/qml/common/ZAvatar.qml
         src/qml/call/CallOverlay.qml
@@ -399,6 +406,8 @@ qt_add_qml_module(zalos_app
         assets/icons/zalos.svg
         assets/icons/cool-laugh.svg
         assets/icons/pacman.svg
+        assets/banks/banks.json
+        ${ZALOS_BANK_LOGOS}
 )
 
 target_include_directories(zalos_app PUBLIC
@@ -423,22 +432,6 @@ endif()
 
 target_link_libraries(zalos_app PUBLIC
     zalos_core_common
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Qml
-    Qt6::Quick
-    Qt6::QuickTemplates2
-    Qt6::Network
-    Qt6::DBus
-    Qt6::Svg
-    Qt6::Sql
-    Qt6::WebSockets
-    Qt6::Multimedia
-    OpenSSL::Crypto
-    ZLIB::ZLIB
-    ${LZMA_LIBRARIES}
-    PkgConfig::ZSTD
-    ${CMAKE_DL_LIBS}
 )
 
 qt_add_executable(zalos src/main.cpp)

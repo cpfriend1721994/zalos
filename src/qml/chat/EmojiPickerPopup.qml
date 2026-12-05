@@ -213,16 +213,12 @@ Rectangle {
                 }
             }
 
-            Text {
+            ZEmptyState {
                 anchors.centerIn: parent
                 width: parent.width - 24
                 visible: ZaloClient.emojis.sections.length === 0
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: I18n.t("Không tìm thấy biểu tượng phù hợp.", "No matching emoji.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
+                iconName: "search"
+                title: I18n.t("Không tìm thấy biểu tượng phù hợp.", "No matching emoji.")
             }
         }
 
@@ -286,23 +282,15 @@ Rectangle {
                     }
                 }
             }
-            ZBusyIndicator {
-                anchors.centerIn: parent
-                visible: ZaloClient.gifLoading && ZaloClient.gifResults.length === 0
-                running: visible && root.windowShowing
-            }
-            Text {
-                textFormat: Text.PlainText
+            ZEmptyState {
                 anchors.centerIn: parent
                 width: parent.width - 24
-                visible: !ZaloClient.gifLoading && ZaloClient.gifResults.length === 0
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng ảnh GIF.", "Connect to Zalo to use GIFs.")
-                                             : I18n.t("Không tìm thấy ảnh GIF phù hợp.", "No matching GIFs.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
+                visible: ZaloClient.gifResults.length === 0
+                busy: ZaloClient.gifLoading
+                iconName: "gif"
+                title: ZaloClient.gifLoading ? ""
+                       : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng ảnh GIF.", "Connect to Zalo to use GIFs.")
+                       : I18n.t("Không tìm thấy ảnh GIF phù hợp.", "No matching GIFs.")
             }
         }
 
@@ -389,25 +377,17 @@ Rectangle {
                 }
             }
 
-            ZBusyIndicator {
-                anchors.centerIn: parent
-                visible: ZaloClient.stickers.loading && ZaloClient.stickers.stickers.length === 0
-                running: visible && root.windowShowing
-            }
-            Text {
-                textFormat: Text.PlainText
+            ZEmptyState {
                 anchors.centerIn: parent
                 width: parent.width - 24
-                visible: !ZaloClient.stickers.loading && ZaloClient.stickers.stickers.length === 0
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng sticker.", "Connect to Zalo to use stickers.")
-                      : ZaloClient.stickers.searchQuery.length > 0 ? I18n.t("Không tìm thấy sticker phù hợp.", "No matching stickers.")
-                      : ZaloClient.stickers.categories.length === 0 ? I18n.t("Nhập từ khóa rồi nhấn Enter để tìm sticker.", "Type a keyword and press Enter.")
-                      : I18n.t("Bộ sticker này chưa có gì.", "This pack is empty.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
+                visible: ZaloClient.stickers.stickers.length === 0
+                busy: ZaloClient.stickers.loading
+                iconName: "sticker"
+                title: ZaloClient.stickers.loading ? ""
+                       : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng sticker.", "Connect to Zalo to use stickers.")
+                       : ZaloClient.stickers.searchQuery.length > 0 ? I18n.t("Không tìm thấy sticker phù hợp.", "No matching stickers.")
+                       : ZaloClient.stickers.categories.length === 0 ? I18n.t("Nhập từ khóa rồi nhấn Enter để tìm sticker.", "Type a keyword and press Enter.")
+                       : I18n.t("Bộ sticker này chưa có gì.", "This pack is empty.")
             }
         }
 

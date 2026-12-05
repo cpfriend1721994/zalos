@@ -26,7 +26,7 @@ Rectangle {
         }
     }
     function followEnd(): void {
-        if (messageList && typeof messageList.scrollToEnd === "function") messageList.scrollToEnd();
+        messageList.scrollToEnd();
     }
     function dayLabel(ts: real): string {
         if (!ts || ts < 946684800000) return "";
@@ -48,7 +48,7 @@ Rectangle {
             return;
         }
         const viewTop = messageList.contentY + floatingDatePill.anchors.topMargin;
-        const row = messageList.itemAt(messageList.width / 2, viewTop + floatingDatePill.height + 4);
+        const row = messageList.itemAt(messageList.width / 2, viewTop + floatingDatePill.height + 4) as ChatMessageRow;
         if (!row) return;
         const ts = row.ts || 0;
         if (ts !== root.floatingDateTs) {
@@ -63,8 +63,7 @@ Rectangle {
     }
 
     function followEndIfSticky(): void {
-        if (messageList && messageList.stickToBottom && typeof messageList.scrollToEnd === "function")
-            messageList.scrollToEnd();
+        if (messageList.stickToBottom) messageList.scrollToEnd();
     }
     readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(280), width)
     readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
@@ -73,7 +72,7 @@ Rectangle {
     readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 600 : 520)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
-    readonly property real composerMinTextHeight: composerLineHeight * (root.shortWindow ? 1 : 3) + Theme.dp(16)
+    readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property alias searchHits: chatSearchBar.hits
@@ -145,7 +144,8 @@ Rectangle {
     Keys.onEscapePressed: (event) => { event.accepted = root.compactBack(); }
 
     property string reactionMsgId: ""
-    property var reactionInfo: ({ total: 0, known: false, groups: [], people: [] })
+    readonly property list<var> emptyItems: []
+    property var reactionInfo: ({ total: 0, known: false, groups: root.emptyItems, people: root.emptyItems })
     property string reactionTab: ""
     function openReactionDetails(msgId: string, anchor: Item): void {
         root.reactionMsgId = msgId;
@@ -263,7 +263,7 @@ Rectangle {
                 return;
             }
             const idx = messageList.indexAt(20, messageList.contentY + messageList.topMargin + 4);
-            const item = idx >= 0 ? messageList.itemAtIndex(idx) : null;
+            const item = idx >= 0 ? (messageList.itemAtIndex(idx) as ChatMessageRow) : null;
             if (item && item.msgId) ZaloClient.setScrollAnchor(convId, item.msgId);
         }
     }
@@ -307,7 +307,8 @@ Rectangle {
         }
         messageList.stickToBottom = false;
         root.revealMessageAtRow(row);
-        root.flashMessage(ZaloClient.messageModel.messageIdAt(row) || msgId);
+        const flashId = ZaloClient.messageModel.messageIdAt(row) || msgId;
+        root.flashMessage(flashId);
         return true;
     }
     function flashMessage(msgId: string): void {
@@ -355,7 +356,7 @@ Rectangle {
     }
     function goToNextUnreadReaction(): void {
         for (let attempt = 0; attempt < 20; ++attempt) {
-            const id = ZaloClient.nextUnreadReactionMsgId();
+            const id = root.nextUnreadReactionId();
             if (id.length === 0 || root.revealReactionTarget(id)) return;
         }
     }
@@ -386,6 +387,39 @@ Rectangle {
         id: draftAttachmentsModel
     }
 
+    ListModel {
+        id: fmtToolbarModel
+        ListElement { st: "b"; icon: "format_bold"; vi: "In đậm (Ctrl+B)"; en: "Bold (Ctrl+B)" }
+        ListElement { st: "i"; icon: "format_italic"; vi: "In nghiêng (Ctrl+I)"; en: "Italic (Ctrl+I)" }
+        ListElement { st: "u"; icon: "format_underlined"; vi: "Gạch chân (Ctrl+U)"; en: "Underline (Ctrl+U)" }
+        ListElement { st: "s"; icon: "format_strikethrough"; vi: "Gạch ngang (Ctrl+Shift+X)"; en: "Strikethrough (Ctrl+Shift+X)" }
+        ListElement { st: "size"; icon: "format_size"; vi: "Cỡ chữ"; en: "Text size" }
+        ListElement { st: "color"; icon: "palette"; vi: "Màu chữ"; en: "Text colour" }
+        ListElement { st: "lst_1"; icon: "format_list_bulleted"; vi: "Danh sách gạch đầu dòng"; en: "Bulleted list" }
+        ListElement { st: "lst_2"; icon: "format_list_numbered"; vi: "Danh sách đánh số"; en: "Numbered list" }
+        ListElement { st: "ind_inc"; icon: "format_indent_increase"; vi: "Tăng thụt lề"; en: "Increase indent" }
+        ListElement { st: "ind_dec"; icon: "format_indent_decrease"; vi: "Giảm thụt lề"; en: "Decrease indent" }
+        ListElement { st: "undo"; icon: "undo"; vi: "Hoàn tác (Ctrl+Z)"; en: "Undo (Ctrl+Z)" }
+        ListElement { st: "redo"; icon: "redo"; vi: "Làm lại (Ctrl+Y)"; en: "Redo (Ctrl+Y)" }
+        ListElement { st: "clear"; icon: "format_clear"; vi: "Xóa định dạng"; en: "Clear formatting" }
+    }
+
+    ListModel {
+        id: fontSizeModel
+        ListElement { vi: "Chữ nhỏ"; en: "Small text"; st: "f_13" }
+        ListElement { vi: "Chữ thường"; en: "Normal text"; st: "f_" }
+        ListElement { vi: "Chữ lớn"; en: "Large text"; st: "f_18" }
+    }
+
+    ListModel {
+        id: textColorModel
+        ListElement { st: "c_"; hex: ""; vi: "Mặc định"; en: "Default" }
+        ListElement { st: "c_db342e"; hex: "#db342e"; vi: "Đỏ"; en: "Red" }
+        ListElement { st: "c_f27806"; hex: "#f27806"; vi: "Cam"; en: "Orange" }
+        ListElement { st: "c_f7b503"; hex: "#f7b503"; vi: "Vàng"; en: "Yellow" }
+        ListElement { st: "c_15a85f"; hex: "#15a85f"; vi: "Xanh lá"; en: "Green" }
+    }
+
     function addDraftAttachment(item: var): void {
         if (!item || !item.url) return;
         const targetUrl = "" + item.url;
@@ -413,6 +447,26 @@ Rectangle {
         }
     }
 
+    function isBlankText(text: string): bool {
+        return text.trim() === "";
+    }
+
+    function fileUrlText(u: url): string {
+        return "" + u;
+    }
+
+    function nextUnreadReactionId(): string {
+        return ZaloClient.nextUnreadReactionMsgId();
+    }
+
+    function stepReplyId(direction: int): string {
+        return ZaloClient.stepReplyTarget(direction);
+    }
+
+    function copiedText(): string {
+        return ZaloClient.copyMessages(root.selectedIds);
+    }
+
     function composerComposedText(): string {
         const t = msgInput.text;
         const pre = msgInput.preeditText;
@@ -429,7 +483,7 @@ Rectangle {
         root.sendComposer();
     }
 
-    function handleComposerReturn(event: var): void {
+    function handleComposerReturn(event: KeyEvent): void {
         event.accepted = true;
         ZaloClient.composer.flushPreedit();
         if (event.modifiers & Qt.ShiftModifier) {
@@ -471,10 +525,10 @@ Rectangle {
         root.closeSuggestions();
     }
 
-    property var mentionPicks: []
+    property list<var> mentionPicks: []
     property string suggestMode: ""
     property int suggestStart: -1
-    property var suggestItems: []
+    property list<var> suggestItems: []
     readonly property int suggestCount: root.suggestItems.length
     property int suggestIndex: 0
     property string lastSuggestText: ""
@@ -599,7 +653,7 @@ Rectangle {
         onActivated: root.openSearch()
     }
     function stepReply(direction: int): void {
-        const id = ZaloClient.stepReplyTarget(direction);
+        const id = root.stepReplyId(direction);
         if (id.length > 0) {
             const row = ZaloClient.messageModel.rowOfMessage(id);
             if (row >= 0) {
@@ -720,10 +774,11 @@ Rectangle {
                 searchOpen: root.showInChatSearch
                 onHeaderTargetRequested: root.openHeaderTarget()
                 onSearchToggled: root.showInChatSearch ? root.closeSearch() : root.openSearch()
-                onMoreRequested: (anchor) => {
-                    const p = root.mapFromItem(anchor, anchor.width, anchor.height);
+                onMoreRequested: function(anchor: Item) {
                     const menu = root.headerMorePopup();
-                    root.placePopup(menu, p.x - menu.width, p.y + 4);
+                    const p = root.mapFromItem(anchor, anchor.width, anchor.height);
+                    const menuWidth = menu.width;
+                    root.placePopup(menu, p.x - menuWidth, p.y + 4);
                     menu.open();
                 }
             }
@@ -803,7 +858,7 @@ Rectangle {
                         isOnline: ZaloClient.currentConversationIsOnline
                         isGroup: ZaloClient.currentConversationIsGroup
                         memberCount: ZaloClient.currentConversationMemberCount
-                        memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : []
+                        memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : root.emptyItems
                         showStatusDot: false
                     }
 
@@ -1599,7 +1654,7 @@ Rectangle {
                     iconName: "copy"
                     tooltip: I18n.t("Sao chép", "Copy")
                     onClicked: {
-                        if (ZaloClient.copyMessages(root.selectedIds).length > 0) ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
+                        if (root.copiedText().length > 0) ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
                         root.exitSelection();
                     }
                 }
@@ -1676,7 +1731,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         readonly property int secs: Math.floor(ZaloClient.voiceRecorder.durationMs / 1000)
-                        text: I18n.t("Đang ghi âm ", "Recording ") + Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
+                        text: I18n.t("Đang ghi âm ", "Recording ") + Math.floor(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + (secs % 60)
                               + I18n.t(" · tối đa 5 phút", " · up to 5 minutes")
                         color: ThemeManager.textColor
                         font.family: Theme.fontFamily
@@ -1718,10 +1773,11 @@ Rectangle {
                     onQuickMessageRequested: quickMsgPopup.open()
                     onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
                     onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
-                    onMoreRequested: (anchor) => {
-                        const p = root.mapFromItem(anchor, 0, 0);
+                    onMoreRequested: function(anchor: Item) {
                         const menu = root.composerMorePopup();
-                        root.placePopup(menu, p.x, p.y - Math.max(menu.height, menu.implicitHeight) - 4);
+                        const p = root.mapFromItem(anchor, 0, 0);
+                        const menuHeight = Math.max(menu.height, menu.implicitHeight);
+                        root.placePopup(menu, p.x, p.y - menuHeight - 4);
                         menu.open();
                     }
                 }
@@ -1753,6 +1809,11 @@ Rectangle {
                         anchors.rightMargin: Theme.dp(8)
                         spacing: Theme.dp(10)
 
+                        BankLogoImage {
+                            bin: root.bankHintBin
+                            logoHeight: Theme.dp(22)
+                            Layout.alignment: Qt.AlignVCenter
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
@@ -1860,31 +1921,20 @@ Rectangle {
                         spacing: Theme.dp(4)
 
                         Repeater {
-                            model: [
-                                { st: "b", icon: "format_bold", vi: "In đậm (Ctrl+B)", en: "Bold (Ctrl+B)" },
-                                { st: "i", icon: "format_italic", vi: "In nghiêng (Ctrl+I)", en: "Italic (Ctrl+I)" },
-                                { st: "u", icon: "format_underlined", vi: "Gạch chân (Ctrl+U)", en: "Underline (Ctrl+U)" },
-                                { st: "s", icon: "format_strikethrough", vi: "Gạch ngang (Ctrl+Shift+X)", en: "Strikethrough (Ctrl+Shift+X)" },
-                                { st: "size", icon: "format_size", vi: "Cỡ chữ", en: "Text size" },
-                                { st: "color", icon: "palette", vi: "Màu chữ", en: "Text colour" },
-                                { st: "lst_1", icon: "format_list_bulleted", vi: "Danh sách gạch đầu dòng", en: "Bulleted list" },
-                                { st: "lst_2", icon: "format_list_numbered", vi: "Danh sách đánh số", en: "Numbered list" },
-                                { st: "ind_inc", icon: "format_indent_increase", vi: "Tăng thụt lề", en: "Increase indent" },
-                                { st: "ind_dec", icon: "format_indent_decrease", vi: "Giảm thụt lề", en: "Decrease indent" },
-                                { st: "undo", icon: "undo", vi: "Hoàn tác (Ctrl+Z)", en: "Undo (Ctrl+Z)" },
-                                { st: "redo", icon: "redo", vi: "Làm lại (Ctrl+Y)", en: "Redo (Ctrl+Y)" },
-                                { st: "clear", icon: "format_clear", vi: "Xóa định dạng", en: "Clear formatting" }
-                            ]
+                            model: fmtToolbarModel
                             delegate: Rectangle {
                                 id: fmtButton
-                                required property var modelData
+                                required property string st
+                                required property string icon
+                                required property string vi
+                                required property string en
                                 readonly property var fmtState: ZaloClient.composer.active
-                                readonly property bool on: fmtButton.modelData.st === "lst_1" || fmtButton.modelData.st === "lst_2"
-                                                           ? fmtButton.fmtState.list === fmtButton.modelData.st
-                                                           : fmtButton.modelData.st === "ind_inc" ? Number(fmtButton.fmtState.indent || 0) > 0
-                                                           : fmtButton.modelData.st === "size" ? (fmtButton.fmtState.size || "").length > 0
-                                                           : fmtButton.modelData.st === "color" ? (fmtButton.fmtState.color || "").length > 0
-                                                           : fmtButton.fmtState[fmtButton.modelData.st] === true
+                                readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
+                                                           ? fmtButton.fmtState.list === fmtButton.st
+                                                           : fmtButton.st === "ind_inc" ? Number(fmtButton.fmtState.indent || 0) > 0
+                                                           : fmtButton.st === "size" ? (fmtButton.fmtState.size || "").length > 0
+                                                           : fmtButton.st === "color" ? (fmtButton.fmtState.color || "").length > 0
+                                                           : fmtButton.fmtState[fmtButton.st] === true
                                 Layout.preferredWidth: Theme.dp(26)
                                 Layout.preferredHeight: Theme.dp(26)
                                 radius: Theme.dp(4)
@@ -1893,9 +1943,9 @@ Rectangle {
                                        : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                 ZIcon {
                                     anchors.centerIn: parent
-                                    name: fmtButton.modelData.icon
+                                    name: fmtButton.icon
                                     size: 16
-                                    color: fmtButton.modelData.st === "color" && (fmtButton.fmtState.color || "").length > 2
+                                    color: fmtButton.st === "color" && (fmtButton.fmtState.color || "").length > 2
                                            ? "#" + fmtButton.fmtState.color.substring(2)
                                            : (fmtButton.on ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
                                 }
@@ -1905,7 +1955,7 @@ Rectangle {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        const st = fmtButton.modelData.st;
+                                        const st = fmtButton.st;
                                         if (st === "size") root.openFormatPopup(root.fontSizeMenu(), fmtButton);
                                         else if (st === "color") root.openFormatPopup(root.textColorMenu(), fmtButton);
                                         else if (st === "lst_1" || st === "lst_2") root.toggleList(st);
@@ -1919,7 +1969,7 @@ Rectangle {
                                     ZTip {
                                         shown: fmtMouse.containsMouse
                                         openDelay: 300
-                                        text: I18n.t(fmtButton.modelData.vi, fmtButton.modelData.en)
+                                        text: I18n.t(fmtButton.vi, fmtButton.en)
                                     }
                                 }
                             }
@@ -2183,7 +2233,7 @@ Rectangle {
                         Item { Layout.fillWidth: true }
 
                         Rectangle {
-                            visible: msgInput.text.trim() === "" && msgInput.preeditText.trim() === "" && draftAttachmentsModel.count === 0
+                            visible: root.isBlankText(msgInput.text) && root.isBlankText(msgInput.preeditText) && draftAttachmentsModel.count === 0
                             width: Theme.dp(30)
                             height: Theme.dp(30)
                             radius: Theme.dp(15)
@@ -2224,7 +2274,7 @@ Rectangle {
                         }
 
                         Rectangle {
-                            visible: msgInput.text.trim() !== "" || msgInput.preeditText.trim() !== "" || draftAttachmentsModel.count > 0
+                            visible: !root.isBlankText(msgInput.text) || !root.isBlankText(msgInput.preeditText) || draftAttachmentsModel.count > 0
                             width: Theme.dp(30)
                             height: Theme.dp(30)
                             radius: Theme.dp(15)
@@ -2296,7 +2346,7 @@ Rectangle {
     function openEmojiPicker(tab: int): void {
         root.emojiPickerTab = tab;
         if (root.emojiPickerOpen && emojiPickerLoader.item) {
-            emojiPickerLoader.item.tab = tab;
+            (emojiPickerLoader.item as EmojiPickerPopup).tab = tab;
             root.preparePickerTab(tab);
             return;
         }
@@ -2327,7 +2377,7 @@ Rectangle {
             anchors.fill: parent
             source: active ? Qt.resolvedUrl("EmojiPickerPopup.qml") : ""
             onLoaded: {
-                item.tab = root.emojiPickerTab;
+                (item as EmojiPickerPopup).tab = root.emojiPickerTab;
                 root.preparePickerTab(root.emojiPickerTab);
             }
         }
@@ -2372,9 +2422,11 @@ Rectangle {
                 }
                 readonly property var detail: pinDetailHost.detail
                 readonly property string fullText: pinDetailPopup.detail.text || ""
+                readonly property string senderName: pinDetailPopup.detail.senderName || ""
+                readonly property int detailType: pinDetailPopup.detail.type
                 readonly property var images: pinDetailPopup.detail.images || []
                 readonly property string image: ZaloClient.brokenMediaRevision >= 0 ? pinDetailPopup.firstUsable(pinDetailPopup.images) : ""
-                readonly property bool imageShown: pinDetailImage.status === Image.Ready && pinDetailImage.source.toString().length > 0
+                readonly property bool imageShown: pinDetailImage.status === Image.Ready && root.fileUrlText(pinDetailImage.source).length > 0
                 function firstUsable(urls: var): string {
                     for (let i = 0; i < urls.length; ++i) {
                         if (!ZaloClient.isMediaBroken(urls[i])) return urls[i];
@@ -2397,16 +2449,16 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 10
                         ZIcon {
-                            name: pinDetailPopup.detail.type === 3 ? "poll" : (pinDetailPopup.detail.type === 1 ? "file" : "chat")
+                            name: pinDetailPopup.detailType === 3 ? "poll" : (pinDetailPopup.detailType === 1 ? "file" : "chat")
                             size: 20
-                            color: pinDetailPopup.detail.type === 3 ? Theme.onlineGreen
-                                   : (pinDetailPopup.detail.type === 1 ? Theme.goldStar : Theme.zaloBlue)
+                            color: pinDetailPopup.detailType === 3 ? Theme.onlineGreen
+                                   : (pinDetailPopup.detailType === 1 ? Theme.goldStar : Theme.zaloBlue)
                         }
                         Text {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            text: pinDetailPopup.detail.type === 3 ? I18n.t("Bình chọn đã ghim", "Pinned poll")
-                                  : (pinDetailPopup.detail.type === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
+                            text: pinDetailPopup.detailType === 3 ? I18n.t("Bình chọn đã ghim", "Pinned poll")
+                                  : (pinDetailPopup.detailType === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
                                                                       : I18n.t("Tin nhắn đã ghim", "Pinned message"))
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSubtitle
@@ -2424,7 +2476,7 @@ Rectangle {
                         }
                     }
                     ZButton {
-                        visible: pinDetailPopup.detail.type === 3 && Number(pinDetailPopup.detail.pollId || 0) > 0
+                        visible: pinDetailPopup.detailType === 3 && Number(pinDetailPopup.detail.pollId || 0) > 0
                         Layout.fillWidth: true
                         variant: "tonal"
                         text: I18n.t("Xem bình chọn", "View poll")
@@ -2436,8 +2488,8 @@ Rectangle {
                     Text {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        visible: (pinDetailPopup.detail.senderName || "").length > 0
-                        text: I18n.t("Người gửi: ", "From: ") + (pinDetailPopup.detail.senderName || "")
+                        visible: pinDetailPopup.senderName.length > 0
+                        text: I18n.t("Người gửi: ", "From: ") + pinDetailPopup.senderName
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
@@ -2751,20 +2803,24 @@ Rectangle {
                 id: pinItemMenu
                 readonly property var topic: pinMenuHost.topic
                 readonly property int topicIndex: pinMenuHost.topicIndex
+                readonly property string topicId: pinItemMenu.topic.id
+                readonly property string topicMsgId: pinItemMenu.topic.msgId || ""
+                readonly property string topicCliMsgId: pinItemMenu.topic.cliMsgId || ""
+                readonly property string topicTitle: pinItemMenu.topic.title || ""
                 contentItem: ColumnLayout {
                     spacing: Theme.dp(2)
                     ZMenuRow {
-                        visible: (pinItemMenu.topic.msgId || "").length > 0
+                        visible: pinItemMenu.topicMsgId.length > 0
                         icon: "forward"
                         label: I18n.t("Xem trong chat", "Show in chat")
                         onTriggered: {
                             pinItemMenu.close();
-                            if (root.jumpToMessage(pinItemMenu.topic.msgId || "", pinItemMenu.topic.cliMsgId || ""))
+                            if (root.jumpToMessage(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId))
                                 pinBar.expanded = false;
                         }
                     }
                     ZMenuRow {
-                        visible: (pinItemMenu.topic.title || "").length > 0
+                        visible: pinItemMenu.topicTitle.length > 0
                         icon: "copy"
                         label: I18n.t("Sao chép", "Copy")
                         onTriggered: {
@@ -2776,13 +2832,13 @@ Rectangle {
                         visible: pinItemMenu.topicIndex > 0
                         icon: "arrow_up"
                         label: I18n.t("Đưa lên đầu", "Pin to top")
-                        onTriggered: { ZaloClient.pins.moveToTop(pinItemMenu.topic.id); pinItemMenu.close(); }
+                        onTriggered: { ZaloClient.pins.moveToTop(pinItemMenu.topicId); pinItemMenu.close(); }
                     }
                     ZMenuRow {
                         icon: "pin"
                         danger: true
                         label: I18n.t("Bỏ ghim", "Unpin")
-                        onTriggered: { ZaloClient.pins.unpin(pinItemMenu.topic.id); pinItemMenu.close(); }
+                        onTriggered: { ZaloClient.pins.unpin(pinItemMenu.topicId); pinItemMenu.close(); }
                     }
                 }
             }
@@ -3038,18 +3094,16 @@ Rectangle {
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
                 Repeater {
-                    model: [
-                        { label: I18n.t("Chữ nhỏ", "Small text"), st: "f_13", px: 12 },
-                        { label: I18n.t("Chữ thường", "Normal text"), st: "f_", px: 14 },
-                        { label: I18n.t("Chữ lớn", "Large text"), st: "f_18", px: 18 }
-                    ]
+                    model: fontSizeModel
                     ZMenuRow {
-                        required property var modelData
-                        readonly property bool current: (ZaloClient.composer.active.size || "f_") === modelData.st
+                        required property string vi
+                        required property string en
+                        required property string st
+                        readonly property bool current: (ZaloClient.composer.active.size || "f_") === st
                         checkable: true
                         checked: current
-                        label: modelData.label
-                        onTriggered: { root.applyStyle(modelData.st); fontSizePopup.close(); }
+                        label: I18n.t(vi, en)
+                        onTriggered: { root.applyStyle(st); fontSizePopup.close(); }
                     }
                 }
             }
@@ -3064,19 +3118,18 @@ Rectangle {
             contentItem: RowLayout {
                 spacing: Theme.dp(8)
                 Repeater {
-                    model: [ { st: "c_", color: ThemeManager.textColor, tip: I18n.t("Mặc định", "Default") },
-                             { st: "c_db342e", color: "#db342e", tip: I18n.t("Đỏ", "Red") },
-                             { st: "c_f27806", color: "#f27806", tip: I18n.t("Cam", "Orange") },
-                             { st: "c_f7b503", color: "#f7b503", tip: I18n.t("Vàng", "Yellow") },
-                             { st: "c_15a85f", color: "#15a85f", tip: I18n.t("Xanh lá", "Green") } ]
+                    model: textColorModel
                     Rectangle {
                         id: swatch
-                        required property var modelData
-                        readonly property bool current: (ZaloClient.composer.active.color || "c_") === swatch.modelData.st
+                        required property string st
+                        required property string hex
+                        required property string vi
+                        required property string en
+                        readonly property bool current: (ZaloClient.composer.active.color || "c_") === swatch.st
                         width: Theme.dp(28)
                         height: Theme.dp(28)
                         radius: width / 2
-                        color: swatch.modelData.color
+                        color: swatch.hex.length > 0 ? swatch.hex : ThemeManager.textColor
                         border.color: swatch.current ? Theme.zaloBlue : ThemeManager.borderColor
                         border.width: swatch.current ? 2 : 1
                         MouseArea {
@@ -3084,11 +3137,11 @@ Rectangle {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { root.applyStyle(swatch.modelData.st); textColorPopup.close(); }
+                            onClicked: { root.applyStyle(swatch.st); textColorPopup.close(); }
                         }
                         ZTip {
                             shown: swatchMouse.containsMouse
-                            text: swatch.modelData.tip
+                            text: I18n.t(swatch.vi, swatch.en)
                         }
                     }
                 }
@@ -3131,7 +3184,7 @@ Rectangle {
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
         currentFile: ZaloClient.suggestedMediaSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, selectedFile.toString())
+        onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, root.fileUrlText(selectedFile))
     }
 
     Component {
@@ -3182,7 +3235,7 @@ Rectangle {
         currentFile: root.menuMessageType === "file" && (root.menuMessageText || "").length > 0
                      ? "file://" + ZaloClient.downloadDirectory.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(root.menuMessageText)
                      : ZaloClient.suggestedMediaSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, selectedFile.toString())
+        onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, root.fileUrlText(selectedFile))
     }
 
     ZFilePicker {
@@ -3192,7 +3245,7 @@ Rectangle {
         nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif *.webp *.bmp)", "Images (*.png *.jpg *.jpeg *.gif *.webp *.bmp)"), I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
         onAccepted: {
             for (var i = 0; i < selectedFiles.length; i++) {
-                root.addDraftFile(selectedFiles[i].toString());
+                root.addDraftFile(root.fileUrlText(selectedFiles[i]));
             }
         }
     }
@@ -3204,7 +3257,7 @@ Rectangle {
         nameFilters: [I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
         onAccepted: {
             for (var j = 0; j < selectedFiles.length; j++) {
-                root.addDraftFile(selectedFiles[j].toString());
+                root.addDraftFile(root.fileUrlText(selectedFiles[j]));
             }
         }
     }

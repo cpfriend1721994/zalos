@@ -880,8 +880,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         }
         m_conversationModel->recordMessage(threadId, preview, prefix, item.ts, unread, hasMention);
         if (fresh && quiet) {
-        } else if (fresh && m_hiddenThreads.contains(threadId)) {
-            if (threadId != m_currentConvId && !isThreadMuted(threadId)) markHiddenUnread(item.ts);
+        } else if (fresh && m_hiddenChats->contains(threadId)) {
+            if (threadId != m_currentConvId && !isThreadMuted(threadId)) m_hiddenChats->markUnread(item.ts);
         } else if (fresh && !isThreadMuted(threadId)) {
             const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
             const bool focused = app && app->focusWindow();
@@ -3134,22 +3134,17 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
             return id;
         };
         if (act == "add_remove") {
-            QSet<QString> next = m_hiddenThreads;
+            QSet<QString> next = m_hiddenChats->threads();
             for (const QJsonValue& v : obj.value("add_items").toArray()) {
                 const QString id = threadOf(v);
                 if (!id.isEmpty()) next.insert(id);
             }
             for (const QJsonValue& v : obj.value("del_items").toArray()) next.remove(threadOf(v));
-            applyHiddenSet(next);
+            m_hiddenChats->setThreads(next);
         } else if (act == "reset") {
-            const QSet<QString> dropped = m_hiddenThreads;
-            m_hiddenPinHash.clear();
-            emit hiddenPinChanged();
-            dropHiddenConversationsLocally(dropped);
-            applyHiddenSet({});
+            m_hiddenChats->applyRemoteReset();
         } else if (act == "change_pin") {
-            m_hiddenPinHash = obj.value("pin").toString().toLower();
-            emit hiddenPinChanged();
+            m_hiddenChats->applyRemotePin(obj.value("pin").toString().toLower());
         }
         return;
     }

@@ -271,7 +271,7 @@ Rectangle {
 
                             ZIcon {
                                 objectName: "hiddenUnreadDot"
-                                visible: ZaloClient.hiddenUnread
+                                visible: ZaloClient.hiddenChats.hiddenUnread
                                 anchors.top: parent.top
                                 anchors.right: parent.right
                                 anchors.topMargin: -2
@@ -331,7 +331,7 @@ Rectangle {
                                     ZaloClient.hiddenSearch.setQuery(q);
                                 }
                             }
-                            onActiveFocusChanged: if (activeFocus && ZaloClient.hiddenUnread) ZaloClient.dismissHiddenUnread()
+                            onActiveFocusChanged: if (activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
                             Keys.onEscapePressed: { Qt.inputMethod.reset(); text = ""; focus = false; }
 
                             Text {

@@ -439,7 +439,7 @@ QVariantList ZaloClient::conversationsForForward(const QString& query) const {
     const auto& items = m_conversationModel->conversations();
     matched.reserve(items.size());
     for (const auto& c : items) {
-        if (!revealHidden && m_hiddenThreads.contains(c.id)) continue;
+        if (!revealHidden && m_hiddenChats->contains(c.id)) continue;
         if (!terms.isEmpty()) {
             const QString foldedName = c.foldedName.isEmpty() ? Models::foldForSearch(c.name) : c.foldedName;
             if (!Models::containsAllTerms(foldedName, terms)) continue;
