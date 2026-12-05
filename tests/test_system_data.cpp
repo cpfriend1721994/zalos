@@ -2761,6 +2761,90 @@ private slots:
         QVERIFY(client.historyExhausted());
     }
 
+    void testGroupScrollUsesCacheWhenCloudHistoryFails() {
+        {
+            ZaloOfflineStore owner;
+            owner.clearCache();
+            owner.bindOwner("u-gcf-owner");
+        }
+        const QString keyB64 = QString::fromLatin1(QByteArray(32, 'E').toBase64());
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        int cloudCalls = 0;
+        QStringList oldCursors;
+        connect(&server, &QTcpServer::newConnection, this, [&]() {
+            while (QTcpSocket* sock = server.nextPendingConnection()) {
+                connect(sock, &QTcpSocket::readyRead, sock, [&, sock]() {
+                    const QByteArray raw = sock->readAll();
+                    const int sp1 = raw.indexOf(' ');
+                    const int sp2 = raw.indexOf(' ', sp1 + 1);
+                    const QUrl url(QString::fromUtf8(raw.mid(sp1 + 1, sp2 - sp1 - 1)));
+                    QJsonObject payload{{"error_code", 604}, {"error_message", QStringLiteral("cloud err")}};
+                    if (url.path().startsWith(QLatin1String("/api/cm/"))) ++cloudCalls;
+                    if (url.path() == QLatin1String("/api/cm/getoldv2")) {
+                        const QUrlQuery q(url.query(QUrl::FullyDecoded));
+                        const QString enc = QUrl::fromPercentEncoding(
+                            q.queryItemValue(QStringLiteral("params"), QUrl::FullyEncoded).toUtf8());
+                        bool decOk = false;
+                        const QByteArray dec = Zalos::Core::Network::ZaloCrypto::decodeAES(keyB64, enc, &decOk);
+                        if (decOk) {
+                            oldCursors.append(
+                                QJsonDocument::fromJson(dec).object().value("globalMsgId").toVariant().toString());
+                        }
+                    }
+                    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+                    sock->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                                + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                    sock->disconnectFromHost();
+                });
+                connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        });
+
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-gcf-owner");
+        client.setMyUidForTesting(QStringLiteral("u-gcf-owner"));
+        client.setGroupForTesting(QStringLiteral("g-gcf"), QStringLiteral("Group Cache"), {});
+        const qint64 base = 1700000000000LL;
+        QJsonArray history;
+        for (int i = 0; i < 300; ++i) {
+            const QString mid = QString::number(6000 + i);
+            history.append(QJsonObject{{"msgId", mid}, {"cliMsgId", mid}, {"uidFrom", "u-gcf-peer"}, {"idTo", "g-gcf"},
+                                       {"msgType", "webchat"}, {"content", QStringLiteral("fixture %1").arg(mid)},
+                                       {"ts", QString::number(base + i * 1000)}});
+        }
+        emit client.historySyncForTesting()->messagesImported(history, true);
+
+        const QString baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{
+            {"uid", "u-gcf-owner"},
+            {"zpw_enk", keyB64},
+            {"zpw_service_map_v3", QJsonObject{{"group_cloud_message", QJsonArray{baseUrl}},
+                                               {"group", QJsonArray{baseUrl}},
+                                               {"conversation", QJsonArray{baseUrl}},
+                                               {"profile", QJsonArray{baseUrl}}}}
+        });
+        client.setLoggedInForTesting(true);
+
+        client.selectConversation(QStringLiteral("g-gcf"), QStringLiteral("Group Cache"), {});
+        QTRY_VERIFY_WITH_TIMEOUT(cloudCalls >= 1 && !client.isLoadingHistory(), 3000);
+        QCOMPARE(client.messageModel()->threadSize("g-gcf"), 200);
+
+        for (int i = 0; i < 5 && client.messageModel()->threadSize("g-gcf") < 300; ++i) {
+            client.loadOlderMessages();
+            QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
+        }
+        QCOMPARE(client.messageModel()->threadSize("g-gcf"), 300);
+        QCOMPARE(oldCursors, QStringList{QStringLiteral("6100")});
+
+        const int callsBefore = cloudCalls;
+        client.loadOlderMessages();
+        QTest::qWait(200);
+        QCOMPARE(cloudCalls, callsBefore);
+        QVERIFY(!client.isLoadingHistory());
+        QVERIFY(!client.historyExhausted());
+    }
+
     void testCloudHistoryFallbackAndExhaustedErrorCode() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
