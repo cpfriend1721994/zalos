@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QSqlDatabase>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
@@ -89,6 +90,7 @@ public:
 
     void enqueueMessage(const QString& convId, const Models::MessageItem& item);
     void rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId);
+    static QStringList rekeyStatements();
     void removeForMessage(const QString& msgId, const QString& cliMsgId = QString());
     bool reassignMessage(const QString& fromMsgId, const QString& toMsgId);
     void removeForConversation(const QString& convId);
