@@ -26,6 +26,7 @@ public:
     void close(const QString& code, const QJsonObject& params = {}) override;
     void notice(const QString& code, const QJsonObject& params = {}) override;
     void clearNotice() override;
+    void setPlainMedia(bool on) override;
     void micVolume(int pct) override;
     void micAutoGain(bool on) override;
     void micLevel(int level) override;
@@ -55,6 +56,7 @@ private:
     QJsonObject m_pendingBinHead;
     QJsonObject m_state;
     bool m_hasState{false};
+    bool m_plainMedia{false};
     AcceptFn m_accept;
     RejectFn m_reject;
     std::unique_ptr<CallWindow> m_fallback;

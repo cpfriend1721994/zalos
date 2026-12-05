@@ -20,6 +20,10 @@ namespace zcall {
 
 namespace {
 
+bool plainGroupMedia(const NegotiatedParams& p) {
+    return p.group && js::string(p.config.value("srtpKey")).isEmpty();
+}
+
 constexpr double kGroupMediaIdleMs = 10000;
 constexpr double kEndedCallTtlMs = 60000;
 constexpr size_t kMaxEndedCalls = 256;
@@ -462,6 +466,7 @@ void EngineCore::answer(bool camStartOff) {
     p.peerUid = c->peerUid;
     p.p2pCandidates = c->p2p;
     m_media->onNegotiated(p);
+    m_ui->setPlainMedia(plainGroupMedia(p));
     m_ui->status(QStringLiteral("connecting"));
     std::weak_ptr<Call> weak = c;
     m_media->prepare(QStringLiteral("callee"), [this, weak](std::optional<InitReply> best) {
@@ -744,6 +749,7 @@ void EngineCore::onRecvSignal(const QString& command, const QJsonObject& data) {
         p.localUid = c->localUid;
         p.peerUid = jsOr0(num(data.value("toId")));
         m_media->onNegotiated(p);
+        m_ui->setPlainMedia(plainGroupMedia(p));
         std::weak_ptr<Call> weak = c;
         const QJsonObject first = servers.toArray().at(0).toObject();
         m_media->prepare(c->role, [this, weak, first](std::optional<InitReply> best) {
@@ -1071,6 +1077,7 @@ void EngineCore::groupRequestAnswered(const QJsonObject& data) {
     np.localUid = c->localUid;
     np.hostCall = c->hostCall;
     m_media->onNegotiated(np);
+    m_ui->setPlainMedia(plainGroupMedia(np));
     groupCameraProfile();
     std::weak_ptr<Call> weak = c;
     m_media->prepare(QStringLiteral("caller"), [this, weak](std::optional<InitReply> best) {
@@ -1218,6 +1225,7 @@ void EngineCore::groupAnswer(bool camStartOff) {
     np.localUid = c->localUid;
     np.hostCall = c->hostCall;
     m_media->onNegotiated(np);
+    m_ui->setPlainMedia(plainGroupMedia(np));
     m_ui->status(QStringLiteral("connecting"));
     groupCameraProfile();
     std::weak_ptr<Call> weak = c;
@@ -1516,6 +1524,11 @@ void EngineCore::groupFinish(int status, const QString& closeCode, bool emitSign
               {"joinTime", c->startedAt},
               {"status", status}});
     }
+    const QString groupKey = !c->groupIdStr.isEmpty() ? c->groupIdStr : (c->groupId != 0 ? fmtNum(c->groupId) : QString());
+    if (emitSignals && !groupKey.isEmpty()) {
+        send(QStringLiteral("update"), QStringLiteral("bubble"),
+             {{"duration", duration}, {"partnerId", groupKey}, {"role", c->role == QLatin1String("caller")}, {"group", true}});
+    }
     send(QStringLiteral("update"), QStringLiteral("callState"), {{"state", "free"}});
     if (!closeCode.isEmpty()) m_ui->close(closeCode);
     else if (connected) m_ui->close(QStringLiteral("endedWithDuration"), QJsonObject{{"duration", duration}});
@@ -1587,6 +1600,9 @@ void EngineCore::mediaSendProfile(const SendProfile& p) {
 }
 
 void EngineCore::uiHangup() { hangup(QStringLiteral("local")); }
+void EngineCore::uiRecord(bool on) {
+    m_media->setRecording(on);
+}
 void EngineCore::uiMute(bool on) {
     m_media->setMute(on);
     if (m_call) m_call->muted = on;

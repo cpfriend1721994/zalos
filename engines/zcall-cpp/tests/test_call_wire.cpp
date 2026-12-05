@@ -2,6 +2,7 @@
 #include "call_ui.h"
 #include "group_invites.h"
 #include "json_cpp.h"
+#include "net_policy.h"
 #include "send_rate.h"
 #include "vectors.h"
 #include "zrtc_media.h"
@@ -106,6 +107,28 @@ class TestCallWire : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void publicIPv4Policy() {
+        for (const char* publicHost : {"8.8.8.8", "14.0.0.1", "203.113.1.9"}) {
+            QVERIFY2(zcall::isPublicIPv4(QString::fromLatin1(publicHost)), publicHost);
+        }
+        for (const char* privateHost : {"10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.10", "127.0.0.1",
+                                        "169.254.1.1", "100.64.0.1", "100.127.255.255", "0.0.0.0", "224.0.0.1",
+                                        "255.255.255.255", "198.18.0.1", "192.0.0.8", "2001:4860:4860::8888", "::1"}) {
+            QVERIFY2(!zcall::isPublicIPv4(QString::fromLatin1(privateHost)), privateHost);
+        }
+        QVERIFY(!zcall::isPublicIPv4(QStringLiteral("not-an-ip")));
+    }
+
+    void relayAddressPolicy() {
+        for (const char* allowed : {"8.8.8.8", "2606:4700:4700::1111", "::ffff:8.8.8.8"}) {
+            QVERIFY2(zcall::relayAddressAllowed(QString::fromLatin1(allowed)), allowed);
+        }
+        for (const char* refused : {"10.0.0.1", "127.0.0.1", "fe80::1", "fd00::1", "::1", "ff02::1", "::ffff:192.168.1.1", "::"}) {
+            QVERIFY2(!zcall::relayAddressAllowed(QString::fromLatin1(refused)), refused);
+        }
+        QVERIFY(!zcall::relayAddressAllowed(QStringLiteral("not-an-ip")));
+    }
+
     void ipc() {
         const QJsonObject v = loadVectors("ipc.json").toObject();
         QVERIFY(!v.isEmpty());

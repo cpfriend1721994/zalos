@@ -8,6 +8,7 @@ RowLayout {
     property var extra
     property bool isCall
     property string text
+    property string time: ""
     spacing: 10
     Rectangle {
         Layout.preferredWidth: Theme.dp(32)
@@ -34,14 +35,14 @@ RowLayout {
         Text {
             textFormat: Text.PlainText
             visible: text.length > 0
-            text: card.isCall ? (card.extra.duration || "") : ""
+            text: card.isCall ? [card.time, card.extra.duration || ""].filter(function (p) { return p.length > 0; }).join(" · ") : ""
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
     }
     Rectangle {
-        visible: !ZaloClient.currentConversationIsGroup
+        visible: !ZaloClient.currentConversationIsGroup || card.extra.group === true
         Layout.leftMargin: 6
         Layout.preferredHeight: 28
         Layout.preferredWidth: callBackText.implicitWidth + 20
@@ -61,7 +62,8 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (card.extra.video) ZaloClient.startVideoCall();
+                if (card.extra.group === true) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
+                else if (card.extra.video) ZaloClient.startVideoCall();
                 else ZaloClient.startVoiceCall();
             }
         }

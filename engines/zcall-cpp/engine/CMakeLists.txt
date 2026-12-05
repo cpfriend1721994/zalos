@@ -42,6 +42,7 @@ add_library(zcall_core STATIC
     src/ipc_link.cpp
 )
 target_include_directories(zcall_core PUBLIC src)
+target_compile_definitions(zcall_core PRIVATE $<$<BOOL:${BUILD_TESTING}>:ZCALL_TEST_HOOKS>)
 target_link_libraries(zcall_core PUBLIC Qt6::Core Qt6::Network OpenSSL::Crypto)
 target_precompile_headers(zcall_core PRIVATE
     <QtCore/QByteArray>

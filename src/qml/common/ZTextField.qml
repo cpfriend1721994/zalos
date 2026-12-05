@@ -7,6 +7,9 @@ T.TextField {
     implicitHeight: Theme.dp(36)
     leftPadding: Theme.dp(10)
     rightPadding: Theme.dp(10)
+    topPadding: 0
+    bottomPadding: 0
+    verticalAlignment: TextInput.AlignVCenter
     color: ThemeManager.textColor
     placeholderTextColor: ThemeManager.placeholderColor
     selectionColor: Theme.zaloBlue

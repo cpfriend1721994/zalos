@@ -164,6 +164,7 @@ public:
 
     void uiHangup() override;
     void uiMute(bool on) override;
+    void uiRecord(bool on) override;
     void uiSpeaker(bool on) override;
     void uiVideoFrame(const OutVideoFrame& f) override;
     void uiCamera(bool on) override;

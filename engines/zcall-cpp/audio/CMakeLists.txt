@@ -79,6 +79,8 @@ add_library(zcall_audio_core STATIC
     src/dsp.h
     src/dump.cpp
     src/dump.h
+    src/recorder.cpp
+    src/recorder.h
     src/jitter.cpp
     src/jitter.h
     src/log.cpp

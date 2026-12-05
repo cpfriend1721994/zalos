@@ -3,9 +3,11 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <QByteArray>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
+#include <QMap>
 #include <QObject>
 #include <QPointer>
 #include <QProcessEnvironment>
@@ -50,6 +52,7 @@ class CallBridge : public QObject {
     Q_PROPERTY(QVariantMap statusParams READ statusParams NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString noticeCode READ noticeCode NOTIFY stateChanged FINAL)
     Q_PROPERTY(QVariantMap noticeParams READ noticeParams NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool plainMedia READ plainMedia NOTIFY stateChanged FINAL)
     Q_PROPERTY(qint64 since READ since NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool muted READ muted NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool speakerOff READ speakerOff NOTIFY stateChanged FINAL)
@@ -70,6 +73,8 @@ class CallBridge : public QObject {
     Q_PROPERTY(bool peerSharing READ peerSharing NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool videoSupported READ videoSupported CONSTANT FINAL)
     Q_PROPERTY(bool peerVideoActive READ peerVideoActive NOTIFY peerVideoChanged FINAL)
+    Q_PROPERTY(bool recording READ recording NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QVariantList groupVideoSources READ groupVideoSources NOTIFY groupVideoChanged FINAL)
     Q_PROPERTY(int micVolume READ micVolume NOTIFY micStateChanged FINAL)
     Q_PROPERTY(bool micAutoGain READ micAutoGain NOTIFY micStateChanged FINAL)
     Q_PROPERTY(int micLevel READ micLevel NOTIFY micStateChanged FINAL)
@@ -94,6 +99,7 @@ public:
     QVariantMap statusParams() const { return m_ui.value("statusParams").toObject().toVariantMap(); }
     QString noticeCode() const { return m_ui.value("noticeCode").toString(); }
     QVariantMap noticeParams() const { return m_ui.value("noticeParams").toObject().toVariantMap(); }
+    bool plainMedia() const { return m_ui.value("plainMedia").toBool(); }
     qint64 since() const { return m_ui.value("since").toVariant().toLongLong(); }
     bool muted() const { return m_ui.value("muted").toBool(); }
     bool speakerOff() const { return m_ui.value("speakerOff").toBool(); }
@@ -133,6 +139,8 @@ public:
     Q_INVOKABLE void setMicAutoGain(bool on);
 
     Q_INVOKABLE void setPeerVideoSink(QVideoSink* sink);
+    Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
+    QVariantList groupVideoSources() const;
 
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);
@@ -158,6 +166,10 @@ public:
     Q_INVOKABLE void reject();
     Q_INVOKABLE void hangup();
     Q_INVOKABLE void setMuted(bool muted);
+    bool recording() const { return m_ui.value(QStringLiteral("recording")).toBool(); }
+    Q_INVOKABLE void setRecording(bool on);
+    static QString recordingFolder();
+    Q_INVOKABLE bool openRecordingsFolder() const;
     Q_INVOKABLE void setSpeakerOff(bool off);
 
     void injectUiLineForTesting(const QByteArray& line) { onUiLine(line); }
@@ -187,9 +199,10 @@ signals:
     void micStateChanged();
     void devicesChanged();
     void incomingCall(const QString& peerName);
-    void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo);
+    void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo, bool isGroup);
     void videoFrameReceived(bool isKey, const QString& codec, const QByteArray& data, int src);
     void peerVideoChanged();
+    void groupVideoChanged();
     void peerVideoResetRequested();
     void screenSourcesChanged();
     void screenPickerChanged();
@@ -200,6 +213,8 @@ private:
     void flushPending();
     void onEngineFrame(const QJsonObject& frame);
     void onSendSignal(int command, const QJsonObject& data);
+    void sendSignalRequest(int command, const QString& path, const QJsonObject& params, const QJsonValue& callId,
+                           quint64 gen, bool mayEnableGroup);
     void sendUi(const QJsonObject& action);
     void onUiLine(const QByteArray& line);
     void onUiMessage(const QJsonObject& msg);
@@ -234,6 +249,12 @@ private:
     bool m_lastVideoKey{false};
     QString m_lastVideoCodec;
     int m_lastVideoSrc{0};
+    QHash<int, QPointer<QVideoSink>> m_memberSinks;
+    QMap<int, qint64> m_groupVideoSeen;
+    QTimer* m_groupVideoPrune{nullptr};
+    static constexpr qint64 kGroupVideoStaleMs = 3000;
+    void noteGroupVideo(int src);
+    void clearGroupVideo();
     bool m_isVideoMode{false};
     bool m_isGroupMode{false};
     bool m_cameraOn{false};

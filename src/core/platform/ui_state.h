@@ -25,6 +25,7 @@ class UiState : public QObject {
     Q_PROPERTY(QString forwardCardUid READ forwardCardUid NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(bool showCreatePollModal READ showCreatePollModal WRITE setShowCreatePollModal NOTIFY createPollModalChanged FINAL)
     Q_PROPERTY(bool showBusinessToolsModal READ showBusinessToolsModal WRITE setShowBusinessToolsModal NOTIFY businessToolsModalChanged FINAL)
+    Q_PROPERTY(QString groupCallPickerId READ groupCallPickerId NOTIFY groupCallPickerChanged FINAL)
 
 public:
     struct ForwardRequest {
@@ -81,6 +82,10 @@ public:
     void setShowBusinessToolsModal(bool show);
     Q_INVOKABLE void closeBusinessTools();
 
+    QString groupCallPickerId() const { return m_groupCallPickerId; }
+    Q_INVOKABLE void openGroupCallPicker(const QString& groupId);
+    Q_INVOKABLE void closeGroupCallPicker();
+
     void reset();
 
 signals:
@@ -92,6 +97,7 @@ signals:
     void forwardModalChanged();
     void createPollModalChanged();
     void businessToolsModalChanged();
+    void groupCallPickerChanged();
 
 private:
     bool m_showSettingsModal{false};
@@ -105,6 +111,7 @@ private:
     ForwardRequest m_forward{QStringLiteral("message"), {}, {}, {}, {}};
     bool m_showCreatePollModal{false};
     bool m_showBusinessToolsModal{false};
+    QString m_groupCallPickerId;
 };
 
 }

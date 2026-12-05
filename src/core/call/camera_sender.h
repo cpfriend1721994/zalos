@@ -55,7 +55,7 @@ public:
     static QImage stitchScreenCaptures(const QList<QPair<QRect, QImage>>& parts);
     static QString encodePreviewDataUrl(const QImage& image);
 
-    void setProfile(QSize size, int fps, int bitrate);
+    void setProfile(QSize size, int fps, int bitrate, int keyMs = 0);
     void setScreenProfile(int maxSide, int maxShort, int fps, int bitrate);
     QSize size() const;
     int fps() const;
@@ -134,6 +134,7 @@ private:
     bool m_retune{false};
     bool m_screenContent{false};
     std::atomic<bool> m_forceKey{true};
+    std::atomic<int> m_keyIntervalMs{kKeyIntervalMs};
     std::atomic<bool> m_encodingEnabled{true};
     QElapsedTimer m_clock;
     qint64 m_lastFrameMs{-1};

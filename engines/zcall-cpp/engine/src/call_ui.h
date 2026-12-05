@@ -51,6 +51,7 @@ public:
     virtual ~UiListener() = default;
     virtual void uiHangup() = 0;
     virtual void uiMute(bool on) = 0;
+    virtual void uiRecord(bool) {}
     virtual void uiSpeaker(bool on) = 0;
     virtual void uiVideoFrame(const OutVideoFrame& f) = 0;
     virtual void uiCamera(bool on) = 0;
@@ -78,6 +79,7 @@ public:
     virtual bool rich() const { return false; }
     virtual void notice(const QString&, const QJsonObject& = {}) {}
     virtual void clearNotice() {}
+    virtual void setPlainMedia(bool) {}
     virtual void micVolume(int) {}
     virtual void micAutoGain(bool) {}
     virtual void micLevel(int) {}

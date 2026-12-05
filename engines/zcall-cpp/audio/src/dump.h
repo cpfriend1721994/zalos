@@ -5,14 +5,22 @@
 #include <cstdio>
 #include <string>
 
+#include "recorder.h"
+
 namespace zcall::audio {
 
 class Dump {
 public:
     static Dump& instance();
     void init();
-    void played(const int16_t* pcm, int samples) { write(m_played, pcm, samples); }
-    void mic(const int16_t* pcm, int samples) { write(m_mic, pcm, samples); }
+    void played(const int16_t* pcm, int samples) {
+        Recorder::instance().played(pcm, samples);
+        write(m_played, pcm, samples);
+    }
+    void mic(const int16_t* pcm, int samples) {
+        Recorder::instance().mic(pcm, samples);
+        write(m_mic, pcm, samples);
+    }
     bool active() const { return m_played || m_mic; }
     std::string stem() const { return m_stem; }
 

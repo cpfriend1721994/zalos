@@ -681,9 +681,10 @@ void CameraSender::stop() {
     stopLocalCapture();
 }
 
-void CameraSender::setProfile(QSize size, int fps, int bitrate) {
+void CameraSender::setProfile(QSize size, int fps, int bitrate, int keyMs) {
     size = QSize(size.width() & ~1, size.height() & ~1);
     if (size.width() < 16 || size.height() < 16 || size.width() > kMaxCameraSide || size.height() > kMaxCameraSide) return;
+    m_keyIntervalMs.store(keyMs > 0 ? qBound(500, keyMs, kKeyIntervalMs) : kKeyIntervalMs);
     fps = qBound(1, fps, 30);
     bitrate = qBound(30000, bitrate, 4000000);
     QMutexLocker lock(&m_stateMutex);
@@ -789,7 +790,7 @@ void CameraSender::encodeI420Buffer(const QByteArray& i420, QSize targetSize, in
         }
         m_forceKey.store(true);
     }
-    const int keyInterval = screenContent ? kScreenKeyIntervalMs : kKeyIntervalMs;
+    const int keyInterval = screenContent ? kScreenKeyIntervalMs : m_keyIntervalMs.load();
     if (m_lastKeyMs < 0 || now - m_lastKeyMs >= keyInterval) m_forceKey.store(true);
     bool key = false;
     const QByteArray au = m_encoder.encodeI420(i420, now, m_forceKey.load(), &key);

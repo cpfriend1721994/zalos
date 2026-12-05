@@ -66,6 +66,7 @@ public:
     void probeApiBundles(const QStringList& urls, int index, const QString& bundleName, const std::function<void()>& done);
     void useStoredApiBuild();
     void fetchPcBackupKey(const QString& owner, std::function<void(Offline::PcBackup::KeyPtr)> done);
+    void enableGroupCalls(std::function<void(bool)> done);
     void reset();
 
     bool isReady() const { return !m_secretKey.isEmpty(); }

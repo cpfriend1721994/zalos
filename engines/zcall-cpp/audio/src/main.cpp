@@ -4,6 +4,7 @@
 #include "diag.h"
 #include "dsp.h"
 #include "dump.h"
+#include "recorder.h"
 #include "log.h"
 #include "opus_api.h"
 
@@ -262,6 +263,9 @@ int main(int argc, char** argv) {
             case InMessage::Kind::Mute:
                 muted.store(msg.on);
                 logLine(msg.on ? "mute" : "unmute");
+                break;
+            case InMessage::Kind::Record:
+                Recorder::instance().setEnabled(msg.on);
                 break;
             case InMessage::Kind::Device: {
                 if (!pulse || (msg.which != 'i' && msg.which != 'o')) break;

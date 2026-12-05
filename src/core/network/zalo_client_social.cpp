@@ -1648,6 +1648,23 @@ void ZaloClient::startGroupCall(bool isVideo) {
     m_calls->startGroupCall(m_currentConvId, m_currentConvName, m_currentConvAvatar, members, isVideo);
 }
 
+void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& memberIds) {
+    if (groupId.isEmpty() || groupId != m_currentConvId || !currentConversationIsGroup() || memberIds.isEmpty()) return;
+    m_calls->refreshAvailability();
+    if (!m_calls->isAvailable()) {
+        noticeCallUnavailable(m_calls->unavailableReason());
+        return;
+    }
+    const QSet<QString> wanted(memberIds.cbegin(), memberIds.cend());
+    QVariantList chosen;
+    for (const QVariant& item : groupMembers(groupId)) {
+        const QVariantMap m = item.toMap();
+        if (wanted.contains(m.value("id").toString())) chosen.append(item);
+    }
+    if (chosen.isEmpty()) return;
+    m_calls->startGroupCall(m_currentConvId, m_currentConvName, m_currentConvAvatar, chosen, true);
+}
+
 void ZaloClient::setAppLanguage(const QString& lang) {
     if (m_appLanguage != lang && (lang == "vi" || lang == "en")) {
         m_appLanguage = lang;

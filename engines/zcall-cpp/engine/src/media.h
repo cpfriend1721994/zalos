@@ -97,6 +97,7 @@ public:
     virtual void start(const QString& role, const QString& rtpSerIp) = 0;
     virtual void stop() = 0;
     virtual void setMute(bool) {}
+    virtual void setRecording(bool) {}
     virtual std::optional<MediaStats> stats() const { return std::nullopt; }
     virtual bool sendUdp() const { return false; }
     virtual double lastRxAt() const { return 0; }

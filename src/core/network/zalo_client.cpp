@@ -509,16 +509,16 @@ ZaloClient::ZaloClient(QObject* parent)
         notifyIncomingCallDbus(name);
     });
     connect(m_calls, &Call::CallBridge::callFinished, this,
-            [this](const QString& peerId, bool outgoing, int seconds, bool isVideo) {
+            [this](const QString& peerId, bool outgoing, int seconds, bool isVideo, bool groupCall) {
+        if (groupCall && (peerId.isEmpty() || !isGroupThread(peerId))) return;
         const QString targetId = peerId.isEmpty() ? m_currentConvId : peerId;
-        const bool isGroup = !targetId.isEmpty() && isGroupThread(targetId);
+        const bool isGroup = groupCall || (!targetId.isEmpty() && isGroupThread(targetId));
         if (!targetId.isEmpty()) {
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            if (isGroup) {
-                addSystemNotice(targetId, true, L("Cuộc gọi nhóm đã kết thúc", "Group call ended"), now);
-            } else {
+            {
                 Models::MessageItem item;
-                item.id = QStringLiteral("local-call-%1").arg(now);
+                item.id = groupCall ? QStringLiteral("gcall-%1-%2").arg(now).arg(qHash(targetId), 0, 16)
+                                    : QStringLiteral("local-call-%1").arg(now);
                 item.messageType = "call";
                 item.isMine = outgoing;
                 item.senderId = outgoing ? (m_myUid.isEmpty() ? "0" : m_myUid) : targetId;
@@ -547,10 +547,11 @@ ZaloClient::ZaloClient(QObject* parent)
                                              : L("%1 giây", "%1 s").arg(seconds);
                 }
                 item.extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
-                              {"duration", duration}};
+                              {"duration", duration}, {"group", isGroup}};
                 mergeCachedThread(targetId);
                 touchResidentThread(targetId);
                 m_messageModel->mergeMessages(targetId, {item});
+                if (groupCall && m_offlineStore) m_offlineStore->saveMessage(targetId, item, {}, true);
                 m_conversationModel->recordMessage(targetId, "[" + item.text + "]",
                                                   outgoing ? L("Bạn: ", "You: ") : (item.senderName + ": "), now, false);
             }

@@ -191,6 +191,45 @@ void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offl
     });
 }
 
+void ZaloSession::enableGroupCalls(std::function<void(bool)> done) {
+    if (m_imei.isEmpty() || !isReady()) {
+        done(false);
+        return;
+    }
+    constexpr int pcApiType = 24;
+    constexpr int pcClientVersion = 665;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
+    const ZaloCrypto::ParamsEncryptor encryptor(pcApiType, m_imei, now);
+    const QMap<QString, QString> params{
+        {"zcid", encryptor.zcid()},
+        {"zcid_ext", encryptor.zcidExt()},
+        {"enc_ver", encryptor.encVersion()},
+        {"params", encryptor.encrypt(compactJson(data).toUtf8())},
+        {"type", QString::number(pcApiType)},
+        {"client_version", QString::number(pcClientVersion)},
+    };
+    QList<QPair<QString, QString>> query;
+    for (auto it = params.cbegin(); it != params.cend(); ++it) query.append(qMakePair(it.key(), it.value()));
+    query.append({QStringLiteral("signkey"), ZaloCrypto::signKey("getlogininfo", params)});
+    query.append({QStringLiteral("nretry"), QStringLiteral("0")});
+    QNetworkRequest request(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", query, false));
+    applyHeaders(request, false);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+
+    auto* reply = m_nam->get(request);
+    QTimer::singleShot(15000, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    const auto generation = m_sessionGen;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation, done = std::move(done)] {
+        reply->deleteLater();
+        const bool ok = generation == m_sessionGen && reply->error() == QNetworkReply::NoError
+                        && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        done(ok);
+    });
+}
+
 QString ZaloSession::phonebookVersion() const {
     return QString::number(m_extraVer.value("phonebook").toVariant().toLongLong());
 }

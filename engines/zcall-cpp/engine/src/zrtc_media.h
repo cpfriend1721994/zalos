@@ -110,6 +110,7 @@ public:
     void start(const QString& role, const QString& rtpSerIp) override;
     void stop() override;
     void setMute(bool on) override;
+    void setRecording(bool on) override;
     std::optional<MediaStats> stats() const override;
     bool sendUdp() const override { return m_sendUdpEnabled; }
     double lastRxAt() const override { return m_lastRxAt; }
@@ -121,6 +122,8 @@ public:
     void setSpeaker(bool off) override;
     void sendVideoFrame(const OutVideoFrame& f) override;
     void setGroupCamera(bool on) override;
+    void startShare(uint32_t uid) override;
+    void stopShare() override;
     void setMemberRenderWidth(uint32_t uid, double width) override;
     void requestPeerKeyFrame(const QString& why, const QJsonValue& src) override;
     const GroupVideoPlan* videoPlan() const override { return m_plan ? &*m_plan : nullptr; }
@@ -178,6 +181,13 @@ private:
     void sendTo(const QByteArray& pkt, const Server& s);
     void onDatagram();
     void onUdp(const QByteArray& msg, const QHostAddress& addr, quint16 port);
+    void onShareDatagram();
+    void sendShare(const QByteArray& pkt);
+    void sendShareFrame(const OutVideoFrame& f);
+    void drainShare();
+    void shareDrainStep();
+    void sendShareVidQualConfig();
+    void onShareRtcp(const QByteArray& buf);
     QTimer* timer(int ms, bool repeat, std::function<void()> fn);
     void stopTimer(QPointer<QTimer>& slot);
     void clearTimers();
@@ -254,6 +264,29 @@ private:
 
     QUdpSocket* m_socket{nullptr};
     QList<QPointer<QTimer>> m_timers;
+
+    struct SharePeer {
+        uint32_t uid{0};
+        uint32_t token{0};
+        int tries{0};
+        uint16_t seq{0};
+        uint16_t twSeq{1};
+        uint16_t layerSeq{0};
+        uint32_t ctlSeq{0};
+        bool keySent{false};
+        uint32_t tsBase{0};
+        double start{0};
+        int width{0};
+        int height{0};
+        int frames{0};
+        bool draining{false};
+        QByteArray init;
+        QVector<QByteArray> queue;
+    };
+    std::unique_ptr<SharePeer> m_share;
+    QUdpSocket* m_shareSocket{nullptr};
+    QPointer<QTimer> m_shareInitTimer;
+    QPointer<QTimer> m_shareTickTimer;
 
     QVector<Reply> m_replies;
     QVector<Server> m_refused;

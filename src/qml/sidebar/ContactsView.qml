@@ -708,7 +708,7 @@ Rectangle {
                                         spacing: Theme.dp(4)
 
                                         Rectangle {
-                                            visible: contactRow.id !== ZaloClient.myCloudId
+                                            visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
                                             width: Theme.dp(32)
                                             height: Theme.dp(32)
                                             radius: width / 2
@@ -731,15 +731,12 @@ Rectangle {
                                                 hoverEnabled: true
                                                 onClicked: {
                                                     ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                                    if (contactRow.isGroup) ZaloClient.startGroupCall(false);
-                                                    else ZaloClient.startVoiceCall();
+                                                    ZaloClient.startVoiceCall();
                                                 }
                                                 ZTip {
                                                     shown: actVoiceMouse.containsMouse
                                                     openDelay: 350
-                                                    text: contactRow.isGroup
-                                                              ? I18n.t("Cuộc gọi thoại nhóm", "Group voice call")
-                                                              : I18n.t("Cuộc gọi thoại", "Voice call")
+                                                    text: I18n.t("Cuộc gọi thoại", "Voice call")
                                                 }
                                             }
                                         }
@@ -768,7 +765,7 @@ Rectangle {
                                                 hoverEnabled: true
                                                 onClicked: {
                                                     ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                                    if (contactRow.isGroup) ZaloClient.startGroupCall(true);
+                                                    if (contactRow.isGroup) ZaloClient.ui.openGroupCallPicker(contactRow.id);
                                                     else ZaloClient.startVideoCall();
                                                 }
                                                 ZTip {

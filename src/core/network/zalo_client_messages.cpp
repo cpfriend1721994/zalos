@@ -2766,7 +2766,8 @@ void ZaloClient::resyncAfterReconnect() {
     }
 }
 
-void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts) {
+void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
+                                 const QVariantMap& extra) {
     if (threadId.isEmpty() || text.isEmpty()) return;
     if (ts < kMinPlausibleEpochMs) ts = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem notice;
@@ -2774,6 +2775,7 @@ void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QS
     notice.messageType = QStringLiteral("system");
     notice.senderId = QStringLiteral("system");
     notice.text = text;
+    notice.extra = extra;
     notice.ts = ts;
     notice.timeStr = QDateTime::fromMSecsSinceEpoch(ts).toString("HH:mm");
     if (isThreadResident(threadId) || !cacheUsable()) m_messageModel->mergeMessages(threadId, {notice});
@@ -2820,6 +2822,8 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
     const QString actorName = actor == m_myUid ? L("Bạn", "You")
                               : (displayNameOf(actor).isEmpty() ? L("Một thành viên", "A member") : displayNameOf(actor));
     QStringList names;
+    QVariantList waveIds;
+    QVariantList waveNames;
     bool meAffected = false;
     for (const QJsonValue& v : data.value("updateMembers").toArray()) {
         const QJsonObject m = v.toObject();
@@ -2827,6 +2831,10 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         if (id == m_myUid) meAffected = true;
         const QString n = id == m_myUid ? L("bạn", "you") : m.value("dName").toString(displayNameOf(id));
         if (!n.isEmpty()) names << n;
+        if (!id.isEmpty() && id != m_myUid && !n.isEmpty()) {
+            waveIds << id;
+            waveNames << n;
+        }
     }
     const qint64 ts = data.value("time").toVariant().toLongLong() > 0 ? data.value("time").toVariant().toLongLong()
                                                                         : QDateTime::currentMSecsSinceEpoch();
@@ -2856,9 +2864,12 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
             }
         }
         loadGroupInfo({gid});
+        const QVariantMap waveExtra = meAffected || waveIds.isEmpty()
+                                          ? QVariantMap{}
+                                          : QVariantMap{{"waveIds", waveIds}, {"waveNames", waveNames}};
         addSystemNotice(gid, true, actor.isEmpty() || names.contains(actorName)
                                        ? L("%1 đã tham gia nhóm", "%1 joined the group").arg(who)
-                                       : L("%1 đã thêm %2 vào nhóm", "%1 added %2").arg(actorName, who), ts);
+                                       : L("%1 đã thêm %2 vào nhóm", "%1 added %2").arg(actorName, who), ts, waveExtra);
     } else if (act == "leave" || act == "remove_member" || act == "block_member") {
         if (meAffected && act != "leave") {
             markThreadReadOnly(gid, QStringLiteral("removed"), ts);

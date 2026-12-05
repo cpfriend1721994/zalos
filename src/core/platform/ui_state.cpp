@@ -110,9 +110,22 @@ void UiState::setShowBusinessToolsModal(bool show) {
 
 void UiState::closeBusinessTools() { setShowBusinessToolsModal(false); }
 
+void UiState::openGroupCallPicker(const QString& groupId) {
+    if (groupId.isEmpty() || m_groupCallPickerId == groupId) return;
+    m_groupCallPickerId = groupId;
+    emit groupCallPickerChanged();
+}
+
+void UiState::closeGroupCallPicker() {
+    if (m_groupCallPickerId.isEmpty()) return;
+    m_groupCallPickerId.clear();
+    emit groupCallPickerChanged();
+}
+
 void UiState::reset() {
     setShowSettingsModal(false);
     setShowUserProfileModal(false);
+    closeGroupCallPicker();
     m_forward.sourceMsgIds.clear();
 }
 

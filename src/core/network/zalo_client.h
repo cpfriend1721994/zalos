@@ -451,6 +451,7 @@ public:
     Q_INVOKABLE void startVoiceCall();
     Q_INVOKABLE void startVideoCall();
     Q_INVOKABLE void startGroupCall(bool isVideo = false);
+    Q_INVOKABLE void startGroupCallWith(const QString& groupId, const QStringList& memberIds);
     bool isConnected() const { return m_isConnected; }
     bool isE2EESupported() const { return true; }
 
@@ -1182,7 +1183,8 @@ private:
     void syncFriendContext();
     QString ttlText(qint64 ttlMs) const;
     void handleRemoteDeletes(const QJsonArray& entries, bool isGroup);
-    void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts);
+    void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
+                         const QVariantMap& extra = {});
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
     void applyAliases(const QHash<QString, QString>& complete);
     void applyGroupInfo(const QJsonObject& gridInfoMap);

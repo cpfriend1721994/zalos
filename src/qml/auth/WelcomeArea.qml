@@ -477,8 +477,8 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 text: {
                     switch (root.currentSlide) {
-                        case 0: return I18n.t("Gọi thoại, gọi video 1-1 và chia sẻ màn hình ngay trên máy tính; cuộc gọi nhóm đang trong giai đoạn thử nghiệm",
-                                              "Voice calls, 1-on-1 video calls and screen sharing right from your desktop; group calls are in beta");
+                        case 0: return I18n.t("Gọi thoại, gọi video 1-1 và chia sẻ màn hình ngay trên máy tính; gọi video nhóm có lưới thành viên và chia sẻ màn hình",
+                                              "Voice calls, 1-on-1 video calls and screen sharing right from your desktop; group video calls with a member grid and screen sharing");
                         case 1: return I18n.t("Tin nhắn mới, trạng thái đã đọc, ghim và thẻ phân loại luôn khớp với điện thoại. Tin nhắn cũ có thể chuyển sang máy tính trong Cài đặt › Đồng bộ & sao lưu",
                                               "New messages, read status, pins and labels stay in step with your phone. Older history can be moved over in Settings › Sync & backup");
                         case 2: return I18n.t("Chia sẻ tập tin, tài liệu dung lượng lên đến 1 GB — kéo thả vào khung chat để đính kèm nhanh",

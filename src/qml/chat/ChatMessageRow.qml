@@ -294,6 +294,56 @@ Item {
             }
         }
 
+        Rectangle {
+            id: waveButton
+            objectName: "groupWaveButton"
+            property bool waved: false
+            readonly property var waveIds: msgRow.isSystem && msgRow.extra.waveIds ? msgRow.extra.waveIds : []
+            readonly property var waveNames: msgRow.isSystem && msgRow.extra.waveNames ? msgRow.extra.waveNames : []
+            visible: waveButton.waveIds.length > 0 && waveButton.waveIds.length === waveButton.waveNames.length
+                     && !waveButton.waved && ZaloClient.composerLockReason === ""
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            implicitWidth: waveLabel.implicitWidth + Theme.dp(24)
+            implicitHeight: Theme.dp(28)
+            radius: height / 2
+            color: waveMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
+            border.color: ThemeManager.borderColor
+            border.width: 1
+
+            function sendWave(): void {
+                var text = "";
+                var mentions = [];
+                for (var i = 0; i < waveButton.waveIds.length; ++i) {
+                    var label = "@" + waveButton.waveNames[i];
+                    mentions.push({ uid: String(waveButton.waveIds[i]), pos: text.length, len: label.length });
+                    text += label + " ";
+                }
+                text += "👋";
+                ZaloClient.sendMessageWithMentions(text, mentions);
+                waveButton.waved = true;
+            }
+
+            Text {
+                id: waveLabel
+                anchors.centerIn: parent
+                text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
+                textFormat: Text.PlainText
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                color: ThemeManager.textColor
+            }
+
+            MouseArea {
+                id: waveMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: waveButton.sendWave()
+            }
+        }
+
         Loader {
             active: msgRow.isEcard
             visible: active
@@ -1094,6 +1144,7 @@ Item {
                                 extra: msgRow.extra
                                 isCall: msgRow.isCall
                                 text: msgRow.text
+                                time: msgRow.time
                             }
                         }
 

@@ -35,11 +35,16 @@ Item {
             root.selectedScreenId = root.firstScreenSourceId();
         }
     }
-    readonly property bool peerVideoShown: !!(ZaloClient.calls && ZaloClient.calls.peerVideoActive
-                                              && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
+    readonly property bool groupVideoShown: !!(ZaloClient.calls && ZaloClient.calls.isGroup
+                                               && ((ZaloClient.calls.groupMembers && ZaloClient.calls.groupMembers.length > 0)
+                                                   || (ZaloClient.calls.groupVideoSources && ZaloClient.calls.groupVideoSources.length > 0)))
+    readonly property bool peerVideoShown: root.groupVideoShown
+                                           || !!(ZaloClient.calls && ZaloClient.calls.peerVideoActive
+                                                 && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
     readonly property bool hasLocalVideo: !!(ZaloClient.calls && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn))
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
+                                          && !root.groupVideoShown
     readonly property bool splitStacked: root.height > root.width
     readonly property int selfViewWidth: Math.min(200, Math.round(root.width * 0.4))
     readonly property real controlBarHeight: bar.height
@@ -424,6 +429,136 @@ Item {
                 }
             }
 
+            Grid {
+                id: groupVideoGrid
+                objectName: "groupVideoGrid"
+                readonly property int rowsCount: Math.max(1, Math.ceil(groupTiles.count / groupVideoGrid.columns))
+                anchors.fill: parent
+                visible: !root.minimized && groupTiles.count > 0
+                columns: Math.max(1, Math.ceil(Math.sqrt(groupTiles.count)))
+                spacing: Theme.dp(4)
+                property string lastKey: ""
+
+                ListModel {
+                    id: groupTiles
+                }
+
+                function rebuildTiles(): void {
+                    const members = ZaloClient.calls && ZaloClient.calls.groupMembers ? ZaloClient.calls.groupMembers : [];
+                    const videos = ZaloClient.calls && ZaloClient.calls.groupVideoSources ? ZaloClient.calls.groupVideoSources : [];
+                    const live = {};
+                    for (let v = 0; v < videos.length; ++v) live[String(videos[v])] = true;
+                    const rows = [];
+                    const seen = {};
+                    for (let i = 0; i < members.length; ++i) {
+                        const m = members[i];
+                        const key = String(m.src);
+                        seen[key] = true;
+                        rows.push({ sid: Number(m.src), name: m.name || "", avatar: m.avatar || "",
+                                    hasVideo: !!live[key] && m.camOff !== true, camOff: m.camOff === true, shared: false });
+                    }
+                    for (let j = 0; j < videos.length; ++j) {
+                        const s = String(videos[j]);
+                        if (!seen[s]) rows.push({ sid: Number(videos[j]), name: "", avatar: "", hasVideo: true, camOff: false, shared: true });
+                    }
+                    const key = JSON.stringify(rows);
+                    if (key === groupVideoGrid.lastKey) return;
+                    groupVideoGrid.lastKey = key;
+                    groupTiles.clear();
+                    for (let r = 0; r < rows.length; ++r) groupTiles.append(rows[r]);
+                }
+
+                Connections {
+                    target: ZaloClient.calls
+                    function onStateChanged(): void { groupVideoGrid.rebuildTiles(); }
+                    function onGroupVideoChanged(): void { groupVideoGrid.rebuildTiles(); }
+                }
+                Component.onCompleted: rebuildTiles()
+
+                Repeater {
+                    model: groupTiles
+                    delegate: Item {
+                        id: memberTile
+                        required property int sid
+                        required property string name
+                        required property string avatar
+                        required property bool hasVideo
+                        required property bool camOff
+                        required property bool shared
+                        readonly property int src: memberTile.sid
+                        width: (groupVideoGrid.width - groupVideoGrid.spacing * (groupVideoGrid.columns - 1)) / groupVideoGrid.columns
+                        height: (groupVideoGrid.height - groupVideoGrid.spacing * (groupVideoGrid.rowsCount - 1)) / groupVideoGrid.rowsCount
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.dp(8)
+                            color: "#1F2328"
+                            visible: !memberTile.hasVideo
+
+                            ZAvatar {
+                                anchors.centerIn: parent
+                                size: Math.min(parent.width, parent.height) * 0.4
+                                avatarUrl: memberTile.avatar
+                                name: memberTile.name
+                            }
+                        }
+
+                        Loader {
+                            id: memberVideo
+                            anchors.fill: parent
+                            active: memberTile.hasVideo
+                            source: "../common/ZVideoView.qml"
+                            onLoaded: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, memberVideo.item.videoSink)
+                        }
+                        Connections {
+                            target: memberVideo.item
+                            function onVideoSinkChanged(): void {
+                                if (ZaloClient.calls && memberVideo.item) ZaloClient.calls.setMemberVideoSink(memberTile.src, memberVideo.item.videoSink);
+                            }
+                        }
+                        Component.onDestruction: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, null)
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Theme.dp(8)
+                            width: badgeRow.implicitWidth + Theme.dp(14)
+                            height: badgeRow.implicitHeight + Theme.dp(6)
+                            radius: height / 2
+                            color: "#99000000"
+                            Row {
+                                id: badgeRow
+                                anchors.centerIn: parent
+                                spacing: Theme.dp(6)
+                                ZIcon {
+                                    visible: memberTile.shared
+                                    name: "screen_share"
+                                    size: 14
+                                    color: "#FFFFFF"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                ZIcon {
+                                    visible: memberTile.camOff
+                                    name: "camera_off"
+                                    size: 14
+                                    color: "#FFFFFF"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Text {
+                                    id: memberNameText
+                                    text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : memberTile.name
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSmall
+                                    color: "#FFFFFF"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Text {
                 textFormat: Text.PlainText
                 visible: !ZaloClient.multimediaAvailable && !!ZaloClient.calls && ZaloClient.calls.peerVideoActive && !root.minimized
@@ -540,6 +675,32 @@ Item {
                 color: "#CFD3D8"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontTitle
+            }
+            Rectangle {
+                id: plainMediaStrip
+                readonly property bool show: !!ZaloClient.calls && ZaloClient.calls.plainMedia && root.phase === "connected"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: Math.min(420, root.width - 32)
+                Layout.preferredWidth: plainMediaText.implicitWidth + 24
+                Layout.preferredHeight: plainMediaText.implicitHeight + 12
+                visible: show
+                radius: 10
+                color: "#D9B37400"
+                Text {
+                    id: plainMediaText
+                    textFormat: Text.PlainText
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    text: I18n.t("Cuộc gọi nhóm này không được mã hóa", "This group call is not encrypted")
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    color: "#FFFFFF"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                }
             }
             Rectangle {
                 id: noticeStrip
@@ -725,7 +886,7 @@ Item {
             Rectangle {
                 id: callLayoutBtn
                 objectName: "callLayoutBtn"
-                visible: root.peerVideoShown && root.hasLocalVideo
+                visible: root.peerVideoShown && root.hasLocalVideo && !root.groupVideoShown
                 height: Theme.dp(34)
                 width: layoutRow.implicitWidth + Theme.dp(20)
                 radius: height / 2
@@ -912,6 +1073,13 @@ Item {
                 onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
             }
             PillButton {
+                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing") && !!ZaloClient.calls
+                icon: "record"
+                on: !!(ZaloClient.calls && ZaloClient.calls.recording)
+                tip: ZaloClient.calls && ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
+                onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
+            }
+            PillButton {
                 visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
                 icon: ZaloClient.calls && ZaloClient.calls.speakerOff ? "volume_off" : "volume"
                 on: !!(ZaloClient.calls && ZaloClient.calls.speakerOff)
@@ -927,7 +1095,7 @@ Item {
                 onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
             }
             PillButton {
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup && ZaloClient.calls.videoSupported) && root.phase === "connected"
+                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
                 enabled: !!(ZaloClient.calls && (ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending))
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending
@@ -1255,6 +1423,13 @@ Item {
                 tip: ZaloClient.calls && ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
                 onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
             }
+            PillButton {
+                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing") && !!ZaloClient.calls
+                icon: "record"
+                on: !!(ZaloClient.calls && ZaloClient.calls.recording)
+                tip: ZaloClient.calls && ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
+                onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
+            }
             MiniButton {
                 visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 enabled: !!(ZaloClient.calls && (ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn))
@@ -1264,7 +1439,7 @@ Item {
                 onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
             }
             MiniButton {
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup && ZaloClient.calls.videoSupported) && root.phase === "connected"
+                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
                 enabled: !!(ZaloClient.calls && (ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending))
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending

@@ -201,6 +201,20 @@ ColumnLayout {
             }
         }
     }
+    SettingsRow {
+        outlined: true
+        title: I18n.t("Ghi âm cuộc gọi", "Call recordings")
+        subtitle: I18n.t("Bản ghi âm được lưu trên máy này, không gửi cho ai.", "Recordings stay on this computer and are not sent to anyone.")
+        ZButton {
+            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            variant: "secondary"
+            text: I18n.t("Mở thư mục", "Open folder")
+            onClicked: {
+                if (!ZaloClient.calls.openRecordingsFolder())
+                    ZaloClient.showNotice(I18n.t("Không mở được thư mục ghi âm.", "Couldn't open the recordings folder."));
+            }
+        }
+    }
     SettingsSectionHint {
         text: I18n.t("Dữ liệu tạm giúp mở ảnh, video nhanh hơn và tự dọn định kỳ. Xóa bộ nhớ tạm không xóa tin nhắn hay kho media đã lưu.",
                      "Temporary files speed up loading and are pruned automatically. Clearing them never deletes messages or your saved media archive.")

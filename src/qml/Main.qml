@@ -26,6 +26,7 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showSettingsModal
                                       || ZaloClient.ui.showAddFriendModal
                                       || ZaloClient.ui.showCreateGroupModal
+                                      || ZaloClient.ui.groupCallPickerId !== ""
                                       || ZaloClient.ui.showForwardModal
                                       || ZaloClient.ui.showCreatePollModal
                                       || ZaloClient.groupAdmin.manageOpen
@@ -45,6 +46,7 @@ T.ApplicationWindow {
         else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
         else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
         else if (ZaloClient.ui.showCreateGroupModal) ZaloClient.ui.closeCreateGroup();
+        else if (ZaloClient.ui.groupCallPickerId !== "") ZaloClient.ui.closeGroupCallPicker();
         else if (ZaloClient.ui.showForwardModal) ZaloClient.ui.closeForwardModal();
         else if (ZaloClient.ui.showCreatePollModal) ZaloClient.ui.closeCreatePollModal();
         else if (ZaloClient.groupAdmin.manageOpen) ZaloClient.groupAdmin.closeManage();
@@ -615,6 +617,7 @@ T.ApplicationWindow {
     LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("modals/CreateGroupModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("modals/CreatePollModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.groupCallPickerId !== ""; source: active ? Qt.resolvedUrl("modals/GroupCallPickerModal.qml") : "" }
     LazyOverlay { id: pollOverlay; z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("modals/GroupManageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("modals/GroupJoinModal.qml") : "" }
