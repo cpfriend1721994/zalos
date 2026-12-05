@@ -39,6 +39,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.4.3" date="2026-12-05">
+      <description>
+        <p>Shows the message and ringtone sound lists in Settings › Notifications again.</p>
+      </description>
+    </release>
     <release version="1.4.2" date="2026-12-05">
       <description>
         <p>Fixes Zalos closing right after launch under Firejail, keeps scheduled messages and the existing database safe during sign-out and PC backup import, stops reclaiming a session opened elsewhere, keeps unread counts and group history loading, applies graphics changes on restart, and fixes the search shortcut on the lock screen, online status in profiles and several small interface issues. Destructive actions now ask for confirmation, reminder dates are checked, and memory from Mark as read is released.</p>

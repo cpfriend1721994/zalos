@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.3] - 2026-12-05
+
+### Fixed
+
+- **Notification and Ringtone Sound Lists:** Settings › Notifications showed only the Preview button for "Message sound" and "Incoming call ringtone", with no list to pick a sound from; the lists are visible again.
+
+---
+
 ## [1.4.2] - 2026-12-05
 
 ### Added

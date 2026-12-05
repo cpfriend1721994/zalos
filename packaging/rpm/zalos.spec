@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.4.2
+Version:        1.4.3
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -89,6 +89,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Sat Dec 05 2026 Zalos Team <dev@zalos.local> - 1.4.3-1
+- Show the message and ringtone sound lists in Settings › Notifications again.
+
 * Sat Dec 05 2026 Zalos Team <dev@zalos.local> - 1.4.2-1
 - Fix startup inside Firejail and with QML_DISABLE_DISK_CACHE set.
 - Keep scheduled messages on sign-out and the live database untouched during PC backup import.
