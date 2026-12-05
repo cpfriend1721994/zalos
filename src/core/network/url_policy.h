@@ -1,8 +1,12 @@
 #pragma once
 
+#include <QAbstractSocket>
+#include <QHostAddress>
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
+
+#include <functional>
 
 namespace Zalos::Core::Network {
 
@@ -18,6 +22,10 @@ public:
     static void sanitizeRemoteReferences(QString* mediaUrl, QString* href, QVariantMap* extra);
 
     static QUrl upgradeToHttps(const QUrl& url);
+
+    static bool isPublicAddress(const QHostAddress& address);
+    static bool isAllowedRemoteLiteral(const QUrl& url);
+    static void verifyRemoteHost(const QUrl& url, std::function<void(bool allowed)> done);
 };
 
 }

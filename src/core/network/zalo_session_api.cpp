@@ -625,7 +625,7 @@ bool ZaloSession::sendsSessionCookies(const QUrl& url) {
     return url.scheme() == QLatin1String("https") && isSessionCookieHost(url.host());
 }
 
-QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested) {
+QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested, bool manualRedirects) {
     const QUrl url = isZaloHost(requested.host()) ? UrlPolicy::upgradeToHttps(requested) : requested;
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
@@ -666,8 +666,9 @@ QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested) {
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                     isZaloDomain ? QNetworkRequest::UserVerifiedRedirectPolicy
-                                  : QNetworkRequest::NoLessSafeRedirectPolicy);
+                     manualRedirects ? QNetworkRequest::ManualRedirectPolicy
+                     : isZaloDomain  ? QNetworkRequest::UserVerifiedRedirectPolicy
+                                     : QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setTransferTimeout(150000);
     QNetworkReply* reply = m_nam->get(req);
     if (isZaloDomain && reply) {

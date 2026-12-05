@@ -2,6 +2,13 @@
 #include "platform/print_portal.h"
 
 #include <QTemporaryDir>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include "network/guarded_network_access_manager.h"
+#include "network/url_policy.h"
 
 class TestSystemPlatform : public QObject {
     Q_OBJECT
@@ -425,6 +432,41 @@ private slots:
         QCOMPARE(calls->phase(), QString("connected"));
         calls->injectUiLineForTesting(R"({"type":"close"})");
         calls->hangup();
+    }
+
+    void remoteAddressPolicy() {
+        for (const char* publicAddress : {"8.8.8.8", "203.113.1.9", "2606:4700:4700::1111"}) {
+            QVERIFY2(UrlPolicy::isPublicAddress(QHostAddress(QString::fromLatin1(publicAddress))), publicAddress);
+        }
+        for (const char* privateAddress : {"10.0.0.5", "172.20.0.1", "192.168.1.1", "127.0.0.1", "169.254.10.10",
+                                           "100.100.1.1", "0.0.0.0", "::1", "fe80::1", "fd00::1", "::ffff:192.168.1.1",
+                                           "64:ff9b::c0a8:101"}) {
+            QVERIFY2(!UrlPolicy::isPublicAddress(QHostAddress(QString::fromLatin1(privateAddress))), privateAddress);
+        }
+        QVERIFY(!UrlPolicy::isAllowedRemoteLiteral(QUrl(QStringLiteral("http://192.168.1.1/a.jpg"))));
+        QVERIFY(!UrlPolicy::isAllowedRemoteLiteral(QUrl(QStringLiteral("http://localhost:8080/a.jpg"))));
+        QVERIFY(!UrlPolicy::isAllowedRemoteLiteral(QUrl(QStringLiteral("https://nas/a.jpg"))));
+        QVERIFY(!UrlPolicy::isAllowedRemoteLiteral(QUrl(QStringLiteral("https://printer.local/a.jpg"))));
+        QVERIFY(UrlPolicy::isAllowedRemoteLiteral(QUrl(QStringLiteral("https://zadn.vn/a.jpg"))));
+        QVERIFY(UrlPolicy::isAllowedRemoteLiteral(QUrl(QStringLiteral("https://8.8.8.8/a.jpg"))));
+    }
+
+    void remoteRequestsToLoopbackAreBlocked() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        int hits = 0;
+        connect(&server, &QTcpServer::newConnection, &server, [&server, &hits]() {
+            ++hits;
+            if (QTcpSocket* socket = server.nextPendingConnection()) socket->deleteLater();
+        });
+        GuardedNetworkAccessManager nam;
+        const QUrl url(QStringLiteral("http://127.0.0.1:%1/a.jpg").arg(server.serverPort()));
+        QNetworkReply* reply = nam.get(QNetworkRequest(url));
+        QSignalSpy finished(reply, &QNetworkReply::finished);
+        QVERIFY(finished.wait(5000));
+        QCOMPARE(reply->error(), QNetworkReply::ContentAccessDenied);
+        QCOMPARE(hits, 0);
+        reply->deleteLater();
     }
 
     void testRemoteReferencesNeverPointAtLocalFiles() {

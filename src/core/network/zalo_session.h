@@ -170,7 +170,7 @@ public:
     void fetchNoisedIds(const QStringList& userIds, const QStringList& groupIds, Callback cb);
     void decryptGlobalIds(const QStringList& globalIds, Callback cb);
     void encryptToGlobalIds(const QStringList& ids, Callback cb);
-    QNetworkReply* getWithCookies(const QUrl& url);
+    QNetworkReply* getWithCookies(const QUrl& url, bool manualRedirects = false);
     static bool sendsSessionCookies(const QUrl& url);
     void preconnect();
 

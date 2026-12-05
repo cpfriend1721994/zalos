@@ -32,6 +32,7 @@
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
 #include "core/platform/avatar_image_provider.h"
+#include "core/network/guarded_network_access_manager.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/render_profile.h"
 #include "core/platform/vulkan_probe.h"
@@ -581,7 +582,9 @@ int main(int argc, char* argv[]) {
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     }
 
+    Zalos::Core::Network::GuardedNetworkAccessManagerFactory guardedNetworkFactory;
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&guardedNetworkFactory);
     engine.addImageProvider("avatar", new Zalos::Core::Platform::AvatarImageProvider);
     engine.addImageProvider("cover", new Zalos::Core::Platform::AvatarImageProvider(false));
     engine.addImageProvider("media", new Zalos::Core::Platform::AvatarImageProvider(false));

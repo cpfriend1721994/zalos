@@ -129,6 +129,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/error_catalog.cpp
     src/core/network/url_policy.h
     src/core/network/url_policy.cpp
+    src/core/network/guarded_network_access_manager.h
+    src/core/network/guarded_network_access_manager.cpp
     src/core/network/deep_link.h
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h

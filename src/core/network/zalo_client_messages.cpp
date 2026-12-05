@@ -1,6 +1,9 @@
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
+#include "guarded_network_access_manager.h"
+
+#include <QPointer>
 
 namespace Zalos::Core::Network {
 
@@ -2193,28 +2196,40 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
         done({}, QStringLiteral("unsupported_url"));
         return;
     }
-    QNetworkReply* reply = m_apiClient->session()->getWithCookies(u);
-    auto tooLarge = std::make_shared<bool>(false);
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, kMaxFetchBytes](qint64 received, qint64 total) {
-        if (*tooLarge) return;
-        if (received > kMaxFetchBytes || (total > 0 && total > kMaxFetchBytes)) {
-            *tooLarge = true;
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::finished, this, [reply, tooLarge, kMaxFetchBytes, done]() {
-        reply->deleteLater();
-        if (*tooLarge || reply->bytesAvailable() > kMaxFetchBytes) {
-            done({}, QStringLiteral("response_too_large"));
-            return;
-        }
-        if (reply->error() != QNetworkReply::NoError) {
-            const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            done({}, http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
-            return;
-        }
-        done(reply->readAll(), QString());
-    });
+    QPointer<ZaloClient> guard(this);
+    startGuardedGet(
+        [guard](const QUrl& target) -> QNetworkReply* {
+            return guard ? guard->m_apiClient->session()->getWithCookies(target, true) : nullptr;
+        },
+        u, 0,
+        [guard, done, kMaxFetchBytes](QNetworkReply* reply) {
+            if (!guard) {
+                reply->abort();
+                return;
+            }
+            auto tooLarge = std::make_shared<bool>(false);
+            connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, kMaxFetchBytes](qint64 received, qint64 total) {
+                if (*tooLarge) return;
+                if (received > kMaxFetchBytes || (total > 0 && total > kMaxFetchBytes)) {
+                    *tooLarge = true;
+                    reply->abort();
+                }
+            });
+            connect(reply, &QNetworkReply::finished, reply, [reply, tooLarge, kMaxFetchBytes, done]() {
+                reply->deleteLater();
+                if (*tooLarge || reply->bytesAvailable() > kMaxFetchBytes) {
+                    done({}, QStringLiteral("response_too_large"));
+                    return;
+                }
+                if (reply->error() != QNetworkReply::NoError) {
+                    const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    done({}, http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
+                    return;
+                }
+                done(reply->readAll(), QString());
+            });
+        },
+        [done](const QString& error) { done({}, error); });
 }
 
 QString ZaloClient::suggestedMediaFileName(const QString& url) const {
@@ -2531,33 +2546,48 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
         return;
     }
     auto writeFailed = std::make_shared<bool>(false);
-    QNetworkReply* reply = m_apiClient->session()->getWithCookies(u);
-    if (progress) connect(reply, &QNetworkReply::downloadProgress, this, progress);
-    connect(reply, &QNetworkReply::readyRead, this, [reply, out, writeFailed]() {
-        const QByteArray chunk = reply->readAll();
-        if (*writeFailed || chunk.isEmpty()) return;
-        if (out->write(chunk) != chunk.size()) {
-            *writeFailed = true;
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::finished, this, [reply, out, writeFailed, done]() {
-        reply->deleteLater();
-        const QByteArray tail = reply->readAll();
-        if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
-        if (*writeFailed) {
+    QPointer<ZaloClient> guard(this);
+    startGuardedGet(
+        [guard](const QUrl& target) -> QNetworkReply* {
+            return guard ? guard->m_apiClient->session()->getWithCookies(target, true) : nullptr;
+        },
+        u, 0,
+        [guard, out, writeFailed, done, progress](QNetworkReply* reply) {
+            if (!guard) {
+                reply->abort();
+                return;
+            }
+            if (progress) connect(reply, &QNetworkReply::downloadProgress, reply, progress);
+            connect(reply, &QNetworkReply::readyRead, reply, [reply, out, writeFailed]() {
+                const QByteArray chunk = reply->readAll();
+                if (*writeFailed || chunk.isEmpty()) return;
+                if (out->write(chunk) != chunk.size()) {
+                    *writeFailed = true;
+                    reply->abort();
+                }
+            });
+            connect(reply, &QNetworkReply::finished, reply, [reply, out, writeFailed, done]() {
+                reply->deleteLater();
+                const QByteArray tail = reply->readAll();
+                if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
+                if (*writeFailed) {
+                    out->cancelWriting();
+                    done(QStringLiteral("local_file_error"));
+                    return;
+                }
+                if (reply->error() != QNetworkReply::NoError) {
+                    out->cancelWriting();
+                    const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    done(http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
+                    return;
+                }
+                done(out->commit() ? QString() : QStringLiteral("local_file_error"));
+            });
+        },
+        [out, done](const QString& error) {
             out->cancelWriting();
-            done(QStringLiteral("local_file_error"));
-            return;
-        }
-        if (reply->error() != QNetworkReply::NoError) {
-            out->cancelWriting();
-            const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            done(http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
-            return;
-        }
-        done(out->commit() ? QString() : QStringLiteral("local_file_error"));
-    });
+            done(error);
+        });
 }
 
 QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
