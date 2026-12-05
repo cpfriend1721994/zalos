@@ -214,6 +214,10 @@ private:
     QString m_dbPath;
     QSqlDatabase m_db;
     std::unique_ptr<QSqlQuery> m_saveMessageQuery;
+    std::unique_ptr<QSqlQuery> m_saveConversationQuery;
+    std::unique_ptr<QSqlQuery> m_saveProfileQuery;
+    std::unique_ptr<QSqlQuery> m_groupSeenSelectQuery;
+    std::unique_ptr<QSqlQuery> m_groupSeenUpdateQuery;
     std::unique_ptr<QSqlQuery> m_messageExistsQuery;
     ArchivedFn m_archived;
     SaveStats m_saveStats;

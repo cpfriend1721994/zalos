@@ -33,6 +33,8 @@ T.ApplicationWindow {
                                       || ZaloClient.groupAdmin.joinOpen
                                       || ZaloClient.labels.manageOpen
                                       || ZaloClient.ui.showBusinessToolsModal
+                                      || ZaloClient.ui.showBankAccountsModal
+                                      || ZaloClient.showSyncPrompt
     readonly property real callBarInset: callOverlayLoader.item && !callOverlayLoader.item.minimized ? callOverlayLoader.item.controlBarHeight : 0
     function closeTopModal(): void {
         if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
@@ -53,6 +55,8 @@ T.ApplicationWindow {
         else if (ZaloClient.groupAdmin.joinOpen) ZaloClient.groupAdmin.closeJoin();
         else if (ZaloClient.labels.manageOpen) ZaloClient.labels.manageOpen = false;
         else if (ZaloClient.ui.showBusinessToolsModal) ZaloClient.ui.closeBusinessTools();
+        else if (ZaloClient.ui.showBankAccountsModal) ZaloClient.ui.closeBankAccounts();
+        else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
     }
     readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked
     function showScaleNotice(pct: int): void {
@@ -623,6 +627,7 @@ T.ApplicationWindow {
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("modals/GroupJoinModal.qml") : "" }
     LazyOverlay { active: ZaloClient.labels.manageOpen; source: active ? Qt.resolvedUrl("modals/LabelManageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showBusinessToolsModal; source: active ? Qt.resolvedUrl("modals/BusinessToolsModal.qml") : "" }
+    LazyOverlay { active: ZaloClient.ui.showBankAccountsModal; source: active ? Qt.resolvedUrl("modals/BankAccountsModal.qml") : "" }
     LazyOverlay {
         id: shortcutsHelpLoader
         z: 930

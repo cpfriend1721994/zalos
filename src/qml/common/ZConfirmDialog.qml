@@ -43,6 +43,17 @@ ZPopup {
 
     contentItem: ColumnLayout {
         spacing: Theme.spacingMedium
+        focus: true
+        Keys.onReturnPressed: function(event) {
+            if (!root.okEnabled || (root.danger && (event.modifiers & Qt.ControlModifier) === 0)) return;
+            event.accepted = true;
+            root.accept();
+        }
+        Keys.onEnterPressed: function(event) {
+            if (!root.okEnabled || (root.danger && (event.modifiers & Qt.ControlModifier) === 0)) return;
+            event.accepted = true;
+            root.accept();
+        }
 
         Text {
             textFormat: Text.PlainText

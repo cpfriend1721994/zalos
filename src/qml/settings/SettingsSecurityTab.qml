@@ -43,11 +43,22 @@ ColumnLayout {
                 echoMode: TextInput.Password
                 placeholderText: I18n.t("Mã mới", "New passcode")
             }
+            ZTextField {
+                id: confirmPasscode
+                objectName: "confirmPasscodeInput"
+                Layout.fillWidth: true
+                visible: newPasscode.text.length > 0
+                echoMode: TextInput.Password
+                placeholderText: I18n.t("Nhập lại mã mới", "Re-enter new passcode")
+                onAccepted: if (saveButton.enabled) saveButton.clicked()
+            }
             Text {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                text: I18n.t("Ít nhất 4 ký tự", "At least 4 characters")
+                text: newPasscode.text.length > 0 && confirmPasscode.text.length > 0 && confirmPasscode.text !== newPasscode.text
+                      ? I18n.t("Hai lần nhập chưa khớp.", "The two entries do not match.")
+                      : I18n.t("Ít nhất 4 ký tự", "At least 4 characters")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
@@ -56,8 +67,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ZButton {
+                    id: saveButton
                     text: ZaloClient.appLock.hasPasscode ? I18n.t("Đổi mã", "Change passcode") : I18n.t("Đặt mã", "Set passcode")
-                    enabled: newPasscode.text.length >= 4
+                    enabled: newPasscode.text.length >= 4 && confirmPasscode.text === newPasscode.text
                     onClicked: {
                         const ok = ZaloClient.appLock.setPasscode(currentPasscode.text, newPasscode.text);
                         lockCard.feedbackOk = ok;
@@ -65,6 +77,7 @@ ColumnLayout {
                                                : I18n.t("Mã hiện tại không đúng.", "The current passcode is wrong.");
                         currentPasscode.text = "";
                         newPasscode.text = "";
+                        confirmPasscode.text = "";
                     }
                 }
                 ZButton {

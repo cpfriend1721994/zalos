@@ -20,6 +20,7 @@ QtObject {
     readonly property color inactiveDisabled: ThemeManager.inactiveDisabledColor
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: "#FFFFFF"
+    readonly property color textOnWarning: "#1F1400"
     readonly property color linkColor: ThemeManager.uiLinkColor
     readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColor + ";text-decoration:none}</style>"
     readonly property color mediaPlaceholder: ThemeManager.mediaPlaceholderColor

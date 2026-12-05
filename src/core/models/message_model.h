@@ -215,7 +215,7 @@ private:
     int m_lastMineRow{-1};
     qreal m_uiScale{1.0};
     quint64 m_richTextRev{0};
-    mutable QCache<QString, QString> m_richTextLru{64};
+    mutable QCache<QString, QString> m_richTextLru{256};
 };
 
 }

@@ -1,0 +1,10 @@
+#pragma once
+
+namespace Zalos::Core::Network::Timeouts {
+
+inline constexpr int kRequestMs = 15000;
+inline constexpr int kPongWatchdogMs = 15000;
+inline constexpr int kMediaTransferMs = 45000;
+inline constexpr int kAvatarTransferMs = 30000;
+
+}

@@ -1,5 +1,8 @@
+#include "epoch_time.h"
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
+#include "bank_catalog.h"
+#include "vietqr.h"
 
 namespace Zalos::Core::Network {
 
@@ -569,7 +572,7 @@ void ZaloClient::handleReactions(const QJsonArray& reactions, bool isGroup, bool
         if (eventId.isEmpty()) eventId = idOf(r.value("actionId"));
         if (eventId.isEmpty()) eventId = idOf(r.value("cliMsgId"));
         qint64 ts = r.value("ts").toVariant().toLongLong();
-        if (ts > 0 && ts < 10000000000LL) ts *= 1000;
+        ts = epochMs(ts);
         const bool removal = icon.isEmpty() || rType < 0;
         for (const QJsonValue& target : content.value("rMsg").toArray()) {
             const QJsonObject tObj = target.toObject();
@@ -879,14 +882,23 @@ void ZaloClient::openForwardModalMulti(const QStringList& msgIds) {
 
 void ZaloClient::forwardMessagesTo(const QString& targetThreadId) {
     const QStringList ids = m_ui->forwardSourceMsgIds();
-    if (targetThreadId.isEmpty() || ids.isEmpty()) return;
-    auto index = std::make_shared<int>(0);
-    auto step = std::make_shared<std::function<void()>>();
     QPointer<ZaloClient> guard(this);
-    *step = [guard, ids, targetThreadId, index, step]() {
-        if (!guard || *index >= ids.size()) return;
+    if (targetThreadId.isEmpty() || ids.isEmpty()) {
+        emit forwardResult(targetThreadId, false);
+        return;
+    }
+    auto index = std::make_shared<int>(0);
+    auto succeeded = std::make_shared<int>(0);
+    auto step = std::make_shared<std::function<void()>>();
+    *step = [guard, ids, targetThreadId, index, succeeded, step]() {
+        if (!guard) return;
+        if (*index >= ids.size()) {
+            emit guard->forwardResult(targetThreadId, *succeeded > 0);
+            return;
+        }
         const QString id = ids.at((*index)++);
-        guard->sendForward(targetThreadId, id, false, [guard, step](bool) {
+        guard->sendForward(targetThreadId, id, false, [guard, step, succeeded](bool ok) {
+            if (ok) ++*succeeded;
             if (guard) QTimer::singleShot(150, guard, [step]() { (*step)(); });
         });
     };
@@ -1073,6 +1085,15 @@ QString ZaloClient::revealTooFarText() const {
              "This message is too far back in the history. Scroll up to reach it.");
 }
 
+bool ZaloClient::openFirstPeopleHit() {
+    const QVariantMap hit = m_peopleSearch->firstHitSummary();
+    const QString convId = hit.value(QStringLiteral("convId")).toString();
+    if (convId.isEmpty()) return false;
+    openSearchResult(convId, hit.value(QStringLiteral("convName")).toString(), hit.value(QStringLiteral("avatar")).toString(),
+                     hit.value(QStringLiteral("isGroup")).toBool());
+    return true;
+}
+
 void ZaloClient::openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup) {
     if (id.isEmpty()) return;
     if (!m_conversationModel->contains(id)) {
@@ -1225,7 +1246,7 @@ void ZaloClient::refreshPresence() {
                 const QJsonObject obj = data2.toObject();
                 if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
                 qint64 ts = obj.value("lastOnline").toVariant().toLongLong();
-                if (ts > 0 && ts < 10000000000LL) ts *= 1000;
+                ts = epochMs(ts);
                 const qint64 nextLast = ts > 0 && ts < kMinPlausibleEpochMs ? -1 : ts;
                 if (m_currentLastOnline != nextLast) {
                     m_currentLastOnline = nextLast;
@@ -1587,7 +1608,7 @@ QString ZaloClient::currentConversationStatus() const {
     if (m_currentLastOnline < 0) return {};
     if (m_currentLastOnline > 0) {
         qint64 lastMs = m_currentLastOnline;
-        if (lastMs > 0 && lastMs < 10000000000LL) lastMs *= 1000;
+        lastMs = epochMs(lastMs);
         if (lastMs < kMinPlausibleEpochMs) return {};
         const qint64 diffMs = QDateTime::currentMSecsSinceEpoch() - lastMs;
         const qint64 minutes = diffMs / 60000;
@@ -1672,7 +1693,7 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         Offline::DataTransfer::setLanguage(lang);
         saveSession();
         emit appLanguageChanged();
-        emit updateCheckChanged();
+        emit m_updates->updateCheckChanged();
         emit composerStateChanged();
     }
 }
@@ -1804,7 +1825,7 @@ void ZaloClient::refreshLinkedDevices() {
                 {"id", id.isEmpty() ? QStringLiteral("Zalo") : id},
                 {"isCompanion", isCompanion},
                 {"lastUpdateTs", ts},
-                {"timeText", ts > 0 ? QDateTime::fromMSecsSinceEpoch(ts < 10000000000LL ? ts * 1000 : ts).toString("dd/MM/yyyy HH:mm") : QString()},
+                {"timeText", ts > 0 ? QDateTime::fromMSecsSinceEpoch(epochMs(ts)).toString("dd/MM/yyyy HH:mm") : QString()},
                 {"companionsCount", d.value("companions").toArray().size()},
             });
         };
@@ -1878,68 +1899,123 @@ void ZaloClient::upgradeGroupToCommunity(const QString& groupId) {
         });
 }
 
+namespace {
+
+QString keepDigits(const QString& raw) {
+    QString out;
+    out.reserve(raw.size());
+    for (const QChar ch : raw) {
+        if (ch.isDigit()) out.append(ch);
+    }
+    return out;
+}
+
+}
+
 void ZaloClient::refreshBankAccounts() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchBankList([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        const QJsonArray arr = data.toObject().value("banks").toArray();
-        QVariantList banks;
-        for (const QJsonValue& v : arr) {
-            const QJsonObject b = v.toObject();
-            banks.append(QVariantMap{
-                {"bin", b.value("bin").toInt()},
-                {"name", b.value("shortName").toString(b.value("name").toString())},
-                {"fullName", b.value("name").toString()},
-            });
-        }
-        m_bankList = banks;
-        emit bankDataChanged();
+    QPointer<ZaloClient> guard(this);
+    m_apiClient->session()->fetchBankList([guard](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!guard || !ok) return;
+        guard->m_bankDirectory->setBanks(data.toObject().value(QStringLiteral("banks")).toArray());
     });
-    m_apiClient->session()->fetchBankAccounts(0, 20, [this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        const QJsonArray arr = data.toObject().value("myBanks").toArray();
+    m_apiClient->session()->fetchBankAccounts(0, 50, [guard](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!guard || !ok) return;
+        const QJsonArray arr = data.toObject().value(QStringLiteral("myBanks")).toArray();
         QVariantList accounts;
         for (const QJsonValue& v : arr) {
             const QJsonObject a = v.toObject();
+            const int bin = a.value(QStringLiteral("bin")).toInt();
+            QString bankName = guard->m_bankDirectory->shortName(bin);
+            if (bankName.isEmpty()) bankName = a.value(QStringLiteral("bank_name")).toString();
             accounts.append(QVariantMap{
-                {"binBank", a.value("binBank").toInt()},
-                {"numAccBank", a.value("numAccBank").toString()},
-                {"nameAccBank", a.value("nameAccBank").toString()},
-                {"bankName", a.value("bankName").toString()},
+                {QStringLiteral("accountId"), a.value(QStringLiteral("account_id")).toInt()},
+                {QStringLiteral("bin"), bin},
+                {QStringLiteral("bankName"), bankName},
+                {QStringLiteral("numAccBank"), a.value(QStringLiteral("bank_number")).toString()},
+                {QStringLiteral("nameAccBank"), a.value(QStringLiteral("holder_name")).toString()},
+                {QStringLiteral("isDefault"), a.value(QStringLiteral("is_default")).toBool(a.value(QStringLiteral("default")).toBool())},
             });
         }
-        m_bankAccounts = accounts;
-        emit bankDataChanged();
+        guard->m_bankAccounts = accounts;
+        emit guard->bankDataChanged();
     });
 }
 
 void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    if (!m_isLoggedIn || !m_apiClient->session() || binBank <= 0 || numAccBank.trimmed().isEmpty()) return;
-    m_apiClient->session()->createBankAccount(binBank, numAccBank.trimmed(), nameAccBank.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& err, int code) {
+    const QString digits = keepDigits(numAccBank);
+    if (!m_isLoggedIn || !m_apiClient->session() || binBank <= 0 || digits.isEmpty()) return;
+    QPointer<ZaloClient> guard(this);
+    m_apiClient->session()->createBankAccount(binBank, digits, nameAccBank.trimmed(),
+        [guard](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!guard) return;
             if (!ok) {
-                emit notice(L("Không thể thêm tài khoản ngân hàng: ", "Could not add bank account: ") + friendlyError(err, code));
+                emit guard->notice(guard->L(QStringLiteral("Không thể thêm tài khoản: "), QStringLiteral("Could not add account: "))
+                                   + guard->friendlyError(err, code));
                 return;
             }
-            refreshBankAccounts();
-            emit notice(L("Đã thêm tài khoản ngân hàng", "Bank account added"));
+            guard->refreshBankAccounts();
+            emit guard->notice(guard->L(QStringLiteral("Đã thêm tài khoản ngân hàng"), QStringLiteral("Bank account added")));
         });
 }
 
+void ZaloClient::updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank) {
+    const QString digits = keepDigits(numAccBank);
+    if (!m_isLoggedIn || !m_apiClient->session() || accountId <= 0 || binBank <= 0 || digits.isEmpty()) return;
+    QPointer<ZaloClient> guard(this);
+    m_apiClient->session()->updateBankAccount(accountId, binBank, digits, nameAccBank.trimmed(),
+        [guard](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!guard) return;
+            if (!ok) {
+                emit guard->notice(guard->L(QStringLiteral("Không thể cập nhật tài khoản: "), QStringLiteral("Could not update account: "))
+                                   + guard->friendlyError(err, code));
+                return;
+            }
+            guard->refreshBankAccounts();
+            emit guard->notice(guard->L(QStringLiteral("Đã cập nhật tài khoản ngân hàng"), QStringLiteral("Bank account updated")));
+        });
+}
+
+void ZaloClient::deleteBankAccount(int accountId, bool isDefault) {
+    if (!m_isLoggedIn || !m_apiClient->session() || accountId <= 0) return;
+    QPointer<ZaloClient> guard(this);
+    m_apiClient->session()->deleteBankAccount(accountId, isDefault,
+        [guard](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!guard) return;
+            if (!ok) {
+                emit guard->notice(guard->L(QStringLiteral("Không thể xóa tài khoản: "), QStringLiteral("Could not delete account: "))
+                                   + guard->friendlyError(err, code));
+                return;
+            }
+            guard->refreshBankAccounts();
+            emit guard->notice(guard->L(QStringLiteral("Đã xóa tài khoản ngân hàng"), QStringLiteral("Bank account deleted")));
+        });
+}
+
+QVariantMap ZaloClient::bankQrModules(int bin, const QString& account, const QString& holder, qint64 amount, const QString& purpose) const {
+    return qrModules(VietQr::buildBankPayload(bin, account, holder, amount, purpose));
+}
+
+QVariantList ZaloClient::bankHintsForText(const QString& text) const {
+    QVariantList out;
+    for (const BankCatalog::BankHint& hint : BankCatalog::findHints(text, m_bankDirectory->banks())) {
+        out.append(QVariantMap{
+            {QStringLiteral("bin"), hint.bin},
+            {QStringLiteral("bankName"), hint.bankName},
+            {QStringLiteral("accountNumber"), hint.accountNumber},
+            {QStringLiteral("holderName"), hint.holderName},
+        });
+    }
+    return out;
+}
+
 void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    if (!m_isLoggedIn || !m_apiClient->session() || m_currentConvId.isEmpty() || binBank <= 0 || numAccBank.trimmed().isEmpty()) return;
+    if (!m_isLoggedIn || !m_apiClient->session() || m_currentConvId.isEmpty() || binBank <= 0 || keepDigits(numAccBank).isEmpty()) return;
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
-    const QString accNum = numAccBank.trimmed();
+    const QString accNum = keepDigits(numAccBank);
     const QString accHolder = nameAccBank.trimmed().toUpper();
-    QString bankName = bankShortNameForBin(binBank);
-    for (const QVariant& bv : std::as_const(m_bankList)) {
-        const QVariantMap bm = bv.toMap();
-        if (bm.value("bin").toInt() == binBank && !bm.value("name").toString().isEmpty()) {
-            bankName = bm.value("name").toString();
-            break;
-        }
-    }
+    const QString bankName = m_bankDirectory->shortName(binBank);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     m_lastClientId = qMax(now, m_lastClientId + 1);
     Models::MessageItem local;
@@ -1959,8 +2035,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
                    {"accountHolder", accHolder},
                    {"desc", accHolder}};
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Chuyển khoản] ", "[Bank transfer] ") + local.text,
-                                       L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, local.text, QString(), now, false);
     const QString localId = local.id;
     m_apiClient->session()->sendBankCard(convId, isGroup, binBank, accNum, nameAccBank.trimmed(),
         [this, convId, localId](bool ok, const QJsonValue&, const QString& err, int code) {
@@ -1975,72 +2050,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
 }
 
 QString ZaloClient::bankShortNameForBin(int bin) {
-    switch (bin) {
-    case 970425: return QStringLiteral("ABBank");
-    case 970416: return QStringLiteral("ACB");
-    case 970405: return QStringLiteral("Agribank");
-    case 970418: return QStringLiteral("BIDV");
-    case 963666: return QStringLiteral("BNP Paribas HCM");
-    case 963668: return QStringLiteral("BNP Paribas HN");
-    case 970454: return QStringLiteral("BVBank");
-    case 970409: return QStringLiteral("Bac A Bank");
-    case 970438: return QStringLiteral("BaoViet Bank");
-    case 546034: return QStringLiteral("CAKE");
-    case 168999: return QStringLiteral("Cathay United");
-    case 970444: return QStringLiteral("VCBNeo");
-    case 422589: return QStringLiteral("CIMB");
-    case 970446: return QStringLiteral("Co-opBank");
-    case 796500: return QStringLiteral("DBS");
-    case 970406: return QStringLiteral("DongA Bank");
-    case 970431: return QStringLiteral("Eximbank");
-    case 533948: return QStringLiteral("Citibank");
-    case 970408: return QStringLiteral("GPBank");
-    case 970437: return QStringLiteral("HDBank");
-    case 458761: return QStringLiteral("HSBC");
-    case 970442: return QStringLiteral("Hong Leong");
-    case 970456: return QStringLiteral("IBK HCM");
-    case 970455: return QStringLiteral("IBK HN");
-    case 970434: return QStringLiteral("Indovina");
-    case 668888: return QStringLiteral("KBank");
-    case 970452: return QStringLiteral("KienlongBank");
-    case 970463: return QStringLiteral("Kookmin HCM");
-    case 970462: return QStringLiteral("Kookmin HN");
-    case 963369: return QStringLiteral("Liobank");
-    case 970449: return QStringLiteral("LPBank");
-    case 970422: return QStringLiteral("MB Bank");
-    case 970426: return QStringLiteral("MSB");
-    case 971025: return QStringLiteral("MoMo");
-    case 970419: return QStringLiteral("NCB");
-    case 970428: return QStringLiteral("Nam A Bank");
-    case 801011: return QStringLiteral("NongHyup");
-    case 970448: return QStringLiteral("OCB");
-    case 970414: return QStringLiteral("OceanBank");
-    case 970430: return QStringLiteral("PGBank");
-    case 970412: return QStringLiteral("PVcomBank");
-    case 970439: return QStringLiteral("Public Bank");
-    case 970429: return QStringLiteral("SCB");
-    case 970443: return QStringLiteral("SHB");
-    case 970403: return QStringLiteral("Sacombank");
-    case 970400: return QStringLiteral("Saigonbank");
-    case 970440: return QStringLiteral("SeABank");
-    case 970424: return QStringLiteral("Shinhan Bank");
-    case 970410: return QStringLiteral("Standard Chartered");
-    case 963326: return QStringLiteral("TNEX");
-    case 970423: return QStringLiteral("TPBank");
-    case 970407: return QStringLiteral("Techcombank");
-    case 963388: return QStringLiteral("Timo");
-    case 546035: return QStringLiteral("UBank");
-    case 970458: return QStringLiteral("UOB Vietnam");
-    case 970441: return QStringLiteral("VIB");
-    case 970432: return QStringLiteral("VPBank");
-    case 970421: return QStringLiteral("VRB");
-    case 970427: return QStringLiteral("VietABank");
-    case 970433: return QStringLiteral("VietBank");
-    case 970436: return QStringLiteral("Vietcombank");
-    case 970415: return QStringLiteral("VietinBank");
-    case 970457: return QStringLiteral("Woori Bank");
-    default: return {};
-    }
+    return BankCatalog::shortNameForBin(bin);
 }
 
 void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& msgId, const QString& dataUrl) {
@@ -2057,10 +2067,21 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         if (!err.isEmpty() || bytes.isEmpty()) return;
         const QJsonDocument doc = QJsonDocument::fromJson(bytes);
         const QString textFallback = QString::fromUtf8(bytes);
-        const BankCardFields card = extractBankCardFields(
+        BankCardFields card = extractBankCardFields(
             doc.isNull() ? QJsonValue() : (doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array())),
             textFallback);
         if (card.binBank <= 0 && card.accountNumber.isEmpty() && card.accountHolder.isEmpty()) return;
+        if (card.binBank <= 0) {
+            const BankCatalog::BankHint named = BankCatalog::bankInText(textFallback, guard->m_bankDirectory->banks());
+            card.binBank = named.bin;
+            if (card.bankName.isEmpty()) card.bankName = named.bankName;
+        }
+        if (card.binBank <= 0) {
+            QStringList paths;
+            collectJsonKeyPaths(doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), QString(), &paths);
+            qInfo().noquote() << "[zalos] bank card has no recognised bank; payload keys (names and types only):"
+                              << paths.join(QStringLiteral(", "));
+        }
         QString bankName = card.bankName;
         if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
         QVariantMap extra{
@@ -2104,7 +2125,7 @@ void ZaloClient::fetchConversationSharedMedia(const QString& convId) {
                 const QString ownerId = idOf(item.value("owner_id").isUndefined() ? item.value("fromUid") : item.value("owner_id"));
                 qint64 ts = item.value("created_time").toVariant().toLongLong();
                 if (ts <= 0) ts = item.value("sendDttm").toVariant().toLongLong();
-                if (ts > 0 && ts < 10000000000LL) ts *= 1000;
+                ts = epochMs(ts);
                 const QString sender = ownerId == guard->m_myUid ? guard->m_userName : guard->displayNameOf(ownerId);
                 const QString srcUrl = UrlPolicy::sanitizeRemoteReference(
                     item.value("src_url").toString(item.value("href").toString(item.value("url").toString())));

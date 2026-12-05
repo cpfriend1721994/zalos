@@ -39,6 +39,7 @@ public:
 
     Q_INVOKABLE void setQuery(const QString& query);
     Q_INVOKABLE void clear();
+    QVariantMap firstHitSummary() const;
     void runNow();
 
 signals:

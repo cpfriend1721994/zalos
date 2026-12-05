@@ -9,8 +9,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.3] - 2026-12-05
 
+### Added
+
+- **Bank Accounts:** Composer ➜ "⋯" ➜ "Send bank transfer details" opens your saved bank accounts. Add an account with a bank picker (searchable, with bank logos), account number and holder name; edit or delete any account (delete asks first); send one to the open conversation with one click.
+- **Fill In Bank Details Automatically:** paste a message such as "Vietcombank 0123456789012 NGUYEN VAN A" into the Bank accounts window and the bank, number and holder are filled in. The same check works on any message: right-click a message that contains an account number ➜ "Save bank account from message".
+- **Bank Logos:** bank logos come from Zalo's bank list and are kept on this computer. A bank without a logo shows its short name instead.
+
+### Changed
+
+- **Confirm Before Blocking or Reporting:** blocking someone, reporting a message, deleting a group reminder and deleting a previous profile picture now ask first.
+- **Confirm With Enter:** Enter confirms the open dialog; for a delete or report, press Ctrl+Enter so a stray Enter cannot remove anything.
+- **Passcode Entered Twice:** setting or changing the app passcode asks you to type the new one again, so a typo cannot lock you out.
+- **Escape Closes Overlays:** Escape closes the first-run sync prompt and the conversation info panel when it covers the chat.
+- **My Documents Naming:** the section is named "Tài liệu của tôi" (My Documents) everywhere, with the matching icon.
+- **Long Names Are Shortened:** long conversation names, sender names and call member names end with "…" instead of running past their space.
+- **Readable Urgency Labels:** "Quan trọng" text on the amber label is now dark, so it is easier to read.
+- **Resend Failed Messages:** a text message that failed to send shows a "Resend" link next to "Failed".
+- **Forward Waits for Confirmation:** "Sent" appears only after Zalo confirms the forward; clicking a row no longer forwards by accident, only the Send button does.
+- **Profile Edits Stay Until Saved:** "Save changes" shows "Saving..." and closes the editor only after Zalo accepts the change; if saving fails your edits stay on screen.
+- **Keyboard Reaches Icon Buttons:** Tab moves to the icon buttons, which show a focus outline and respond to Enter and Space.
+- **Screen Readers Name the Sidebar Buttons:** each button in the left navigation bar is announced by its name (for example "Messages" or "Contacts") and whether it is selected.
+- **Enter Opens the First Person:** pressing Enter in the sidebar search opens the first matching person.
+- **Call Shortcuts:** during a call, Ctrl+Alt+A answers, Ctrl+Alt+D declines, Ctrl+Shift+M mutes or unmutes, Ctrl+Shift+C turns the camera on or off, and Ctrl+Alt+H ends the call. All five are listed in the Keyboard shortcuts window and can be changed there.
+
+### Performance
+
+- **Fewer Photo Decodes in Runs:** a run of photos sent together decodes only the photos on screen; hidden photos in the run are no longer loaded.
+- **GIFs Pause Off-Screen:** animated GIFs stop animating when scrolled out of view.
+- **Lighter Message Rows:** the group "seen by" avatars on your messages no longer rebuild on every update.
+- **Faster Realtime Events:** large realtime events are read on a background thread before they reach the interface.
+- **Smaller Sidebar Previews:** a long last message keeps only its first 200 characters for the sidebar.
+- **Location Map Loads Less:** the map only loads the tiles that are visible.
+- **Group Call Tiles Update in Place:** when someone turns their camera on or off, only their tile changes; the other video tiles keep playing.
+- **Faster Saves:** saving conversations and profiles reuses prepared database statements.
+- **Smoother Calls:** incoming call video frames and their control messages are read without repeatedly moving the rest of the buffer.
+
 ### Fixed
 
+- **Saved Bank Accounts Show Their Details:** the saved bank accounts list could show empty numbers and names, because it read different field names from the ones Zalo sends.
 - **Notification and Ringtone Sound Lists:** Settings › Notifications showed only the Preview button for "Message sound" and "Incoming call ringtone", with no list to pick a sound from; the lists are visible again.
 
 ---

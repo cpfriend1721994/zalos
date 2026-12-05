@@ -7,11 +7,11 @@ Rectangle {
     id: root
     objectName: "updateBanner"
 
-    readonly property bool showUpdate: ZaloClient.updateBannerVisible
-    readonly property bool showWhatsNew: !root.showUpdate && ZaloClient.whatsNewVersion.length > 0
-    readonly property bool busy: ZaloClient.updatingApp
-    readonly property bool restart: ZaloClient.updateInstalledRestartRequired
-    readonly property bool failed: ZaloClient.updateFailed && !root.busy && !root.restart
+    readonly property bool showUpdate: ZaloClient.updates.updateBannerVisible
+    readonly property bool showWhatsNew: !root.showUpdate && ZaloClient.updates.whatsNewVersion.length > 0
+    readonly property bool busy: ZaloClient.updates.updatingApp
+    readonly property bool restart: ZaloClient.updates.updateInstalledRestartRequired
+    readonly property bool failed: ZaloClient.updates.updateFailed && !root.busy && !root.restart
 
     visible: root.showUpdate || root.showWhatsNew
     implicitHeight: visible ? content.implicitHeight + 20 : 0
@@ -19,12 +19,12 @@ Rectangle {
 
     function titleText(): string {
         if (root.showWhatsNew)
-            return I18n.t("Zalos đã được cập nhật lên %1", "Zalos was updated to %1").arg(ZaloClient.whatsNewVersion);
+            return I18n.t("Zalos đã được cập nhật lên %1", "Zalos was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
         if (root.restart)
-            return I18n.t("Đã cài xong Zalos %1", "Zalos %1 is installed").arg(ZaloClient.latestVersion);
+            return I18n.t("Đã cài xong Zalos %1", "Zalos %1 is installed").arg(ZaloClient.updates.latestVersion);
         if (root.busy || root.failed)
-            return ZaloClient.updateStatus;
-        return I18n.t("Đã có Zalos %1", "Zalos %1 is available").arg(ZaloClient.latestVersion);
+            return ZaloClient.updates.updateStatus;
+        return I18n.t("Đã có Zalos %1", "Zalos %1 is available").arg(ZaloClient.updates.latestVersion);
     }
 
     function subtitleText(): string {
@@ -32,7 +32,7 @@ Rectangle {
         if (root.restart) return I18n.t("Khởi động lại để dùng bản mới. Tin nhắn vẫn được giữ nguyên.",
                                         "Restart to use the new version. Your messages stay as they are.");
         if (root.busy || root.failed) return "";
-        return ZaloClient.canInAppUpdate
+        return ZaloClient.updates.canInAppUpdate
                ? I18n.t("Zalos sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
                         "Zalos downloads, verifies and installs it. You can keep chatting meanwhile.")
                : I18n.t("Tải bản mới từ trang phát hành của Zalos.", "Download it from the Zalos release page.");
@@ -96,7 +96,7 @@ Rectangle {
                 iconName: "close"
                 iconSize: 12
                 tooltip: root.showWhatsNew ? I18n.t("Đóng", "Close") : I18n.t("Để sau", "Later")
-                onClicked: root.showWhatsNew ? ZaloClient.dismissWhatsNew() : ZaloClient.dismissUpdateBanner()
+                onClicked: root.showWhatsNew ? ZaloClient.updates.dismissWhatsNew() : ZaloClient.updates.dismissUpdateBanner()
             }
         }
 
@@ -112,7 +112,7 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updateProgress))
+                width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
                 radius: 2
                 color: Theme.zaloBlue
             }
@@ -131,25 +131,25 @@ Rectangle {
                 variant: "primary"
                 iconName: root.restart ? "refresh" : "download"
                 text: root.restart ? I18n.t("Khởi động lại", "Restart")
-                      : root.failed && ZaloClient.canInAppUpdate ? I18n.t("Thử lại", "Try again")
-                      : ZaloClient.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
+                      : root.failed && ZaloClient.updates.canInAppUpdate ? I18n.t("Thử lại", "Try again")
+                      : ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
                 onClicked: {
                     if (root.restart) ZaloClient.restartApp();
-                    else if (ZaloClient.canInAppUpdate) ZaloClient.installAvailableUpdate();
-                    else ZaloClient.openExternalUrl(ZaloClient.updateUrl);
+                    else if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
+                    else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
             }
 
             ZButton {
                 objectName: "updateBannerNotes"
-                visible: root.showWhatsNew || (!root.restart && ZaloClient.updateAvailable)
+                visible: root.showWhatsNew || (!root.restart && ZaloClient.updates.updateAvailable)
                 implicitHeight: 28
                 variant: root.showWhatsNew ? "tonal" : "secondary"
                 text: root.showWhatsNew ? I18n.t("Có gì mới", "What's new") : I18n.t("Xem thay đổi", "What changed")
                 onClicked: {
-                    if (root.showWhatsNew) ZaloClient.openExternalUrl(ZaloClient.whatsNewUrl);
-                    else if (ZaloClient.updateNotes.length > 0) notesPopup.open();
-                    else ZaloClient.openExternalUrl(ZaloClient.updateUrl);
+                    if (root.showWhatsNew) ZaloClient.openExternalUrl(ZaloClient.updates.whatsNewUrl);
+                    else if (ZaloClient.updates.updateNotes.length > 0) notesPopup.open();
+                    else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
             }
         }
@@ -179,7 +179,7 @@ Rectangle {
 
                 Text {
                     Layout.fillWidth: true
-                    text: I18n.t("Có gì mới trong Zalos %1", "What's new in Zalos %1").arg(ZaloClient.latestVersion)
+                    text: I18n.t("Có gì mới trong Zalos %1", "What's new in Zalos %1").arg(ZaloClient.updates.latestVersion)
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSubtitle
@@ -203,7 +203,7 @@ Rectangle {
 
                 Text {
                     width: parent ? parent.width : 0
-                    text: ZaloClient.updateNotes
+                    text: ZaloClient.updates.updateNotes
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     lineHeight: 1.2
@@ -221,18 +221,18 @@ Rectangle {
                     variant: "secondary"
                     iconName: "open_external"
                     text: I18n.t("Trang phát hành", "Release page")
-                    onClicked: ZaloClient.openExternalUrl(ZaloClient.updateUrl)
+                    onClicked: ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl)
                 }
 
                 Item { Layout.fillWidth: true }
 
                 ZButton {
-                    visible: ZaloClient.updateAvailable && !ZaloClient.updatingApp && !ZaloClient.updateInstalledRestartRequired
-                    text: ZaloClient.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
+                    visible: ZaloClient.updates.updateAvailable && !ZaloClient.updates.updatingApp && !ZaloClient.updates.updateInstalledRestartRequired
+                    text: ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
                     onClicked: {
                         notesPopup.close();
-                        if (ZaloClient.canInAppUpdate) ZaloClient.installAvailableUpdate();
-                        else ZaloClient.openExternalUrl(ZaloClient.updateUrl);
+                        if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
+                        else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
                     }
                 }
             }

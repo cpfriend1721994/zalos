@@ -46,6 +46,8 @@ class QNetworkAccessManager;
 #include "platform/storage_manager.h"
 #include "platform/ui_state.h"
 #include "network/business_tools.h"
+#include "network/bank_directory.h"
+#include "network/update_controller.h"
 #include "network/deep_link.h"
 
 namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; }
@@ -146,6 +148,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::UiState* ui READ ui CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BusinessTools* business READ business CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::BankDirectory* bankDirectory READ bankDirectory CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::EmojiCatalog* emojis READ emojis CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PinBoard* pins READ pins CONSTANT FINAL)
@@ -289,26 +292,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool multimediaAvailable READ multimediaAvailable CONSTANT FINAL)
     Q_PROPERTY(bool effectsAvailable READ effectsAvailable CONSTANT FINAL)
     Q_PROPERTY(QString platformName READ platformName CONSTANT FINAL)
-    Q_PROPERTY(bool checkingUpdate READ checkingUpdate NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(int updateCheckHours READ updateCheckHours WRITE setUpdateCheckHours NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(bool autoInstallUpdates READ autoInstallUpdates WRITE setAutoInstallUpdates NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(QString lastUpdateCheckText READ lastUpdateCheckText NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool inAppUpdateSupported READ inAppUpdateSupported CONSTANT FINAL)
-    Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString updateUrl READ updateUrl NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString packageKind READ packageKind CONSTANT FINAL)
-    Q_PROPERTY(bool canInAppUpdate READ canInAppUpdate NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updatingApp READ updatingApp NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(qreal updateProgress READ updateProgress NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateInstalledRestartRequired READ updateInstalledRestartRequired NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString updateNotes READ updateNotes NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateBannerVisible READ updateBannerVisible NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateFailed READ updateFailed NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateManagedByStore READ updateManagedByStore CONSTANT FINAL)
-    Q_PROPERTY(QString whatsNewVersion READ whatsNewVersion NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString whatsNewUrl READ whatsNewUrl NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::UpdateController* updates READ updates CONSTANT FINAL)
     Q_PROPERTY(bool startHiddenInTray READ startHiddenInTray WRITE setStartHiddenInTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool startWithSystem READ startWithSystem WRITE setStartWithSystem NOTIFY settingsChanged FINAL)
@@ -343,7 +327,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(bool linkedDevicesLoading READ linkedDevicesLoading NOTIFY linkedDevicesChanged FINAL)
-    Q_PROPERTY(QVariantList bankList READ bankList NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList bankAccounts READ bankAccounts NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList blockedUsers READ blockedUsers NOTIFY blockedUsersChanged FINAL)
     Q_PROPERTY(QVariantList cachedSystemSounds READ cachedSystemSounds NOTIFY systemSoundsChanged FINAL)
@@ -627,42 +610,8 @@ public:
     bool multimediaAvailable() const;
     bool effectsAvailable() const;
     QString platformName() const;
-    bool checkingUpdate() const { return m_checkingUpdate; }
-    bool updateAvailable() const { return m_updateAvailable; }
-    QString latestVersion() const { return m_latestVersion; }
-    QString updateUrl() const { return m_updateUrl; }
-    QString updateStatus() const;
-    QString packageKind() const;
-    bool canInAppUpdate() const;
-    bool updatingApp() const { return m_updatingApp; }
-    qreal updateProgress() const { return m_updateProgress; }
-    bool updateInstalledRestartRequired() const { return m_updateInstalledRestartRequired; }
-    QString updateNotes() const { return m_updateNotes; }
-    bool updateBannerVisible() const;
-    bool updateFailed() const;
-    static bool updateManagedByStore();
-    QString whatsNewVersion() const { return m_whatsNewVersion; }
-    QString whatsNewUrl() const;
-    Q_INVOKABLE void dismissUpdateBanner();
-    Q_INVOKABLE void dismissWhatsNew();
-    static QString releaseNotesText(const QString& markdown);
-    static bool updateBannerDue(bool available, bool busy, bool storeManaged, const QString& latest,
-                                const QString& dismissedVersion, qint64 dismissedAtSec, qint64 nowSec);
-    static QString whatsNewFor(const QString& lastRunVersion, const QString& currentVersion);
-    Q_INVOKABLE void checkForUpdates();
-    static bool updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, bool atStartup);
-    int updateCheckHours() const;
-    Q_INVOKABLE void setUpdateCheckHours(int hours);
-    bool autoInstallUpdates() const;
-    bool inAppUpdateSupported() const;
-    Q_INVOKABLE void setAutoInstallUpdates(bool on);
-    QString lastUpdateCheckText() const;
-    void maybeAutoCheckUpdates(bool atStartup);
-    void startUpdateSchedule();
-    void handleUpdateFound();
-    Q_INVOKABLE void installAvailableUpdate();
-    static int compareVersions(const QString& a, const QString& b);
 
+    UpdateController* updates() const { return m_updates; }
     bool startHiddenInTray() const { return m_startHiddenInTray; }
     void setStartHiddenInTray(bool val);
     bool closeToTray() const { return m_closeToTray; }
@@ -823,6 +772,7 @@ public:
     Q_INVOKABLE void setDraft(const QString& convId, const QString& text);
     Q_INVOKABLE QString draftFor(const QString& convId) const;
     Q_INVOKABLE void sendMessage(const QString& text);
+    Q_INVOKABLE void resendFailedText(const QString& localId, const QString& text);
     Q_INVOKABLE void sendAttachment(const QString& type, const QString& name, const QString& url);
     Q_INVOKABLE bool testE2EEDecryption();
 
@@ -891,6 +841,7 @@ public:
     QString revealTooFarText() const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
     Q_INVOKABLE void openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup);
+    Q_INVOKABLE bool openFirstPeopleHit();
     Q_INVOKABLE void markMediaBroken(const QString& url);
     Q_INVOKABLE bool isMediaBroken(const QString& url) const { return !url.isEmpty() && m_brokenMedia.contains(url); }
     Q_INVOKABLE bool isMediaTooLarge(const QString& url) const;
@@ -1005,7 +956,6 @@ public:
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     QVariantList linkedDevices() const { return m_linkedDevices; }
     bool linkedDevicesLoading() const { return m_linkedDevicesLoading; }
-    QVariantList bankList() const { return m_bankList; }
     QVariantList bankAccounts() const { return m_bankAccounts; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
     Q_INVOKABLE void refreshGroupInvites();
@@ -1022,6 +972,11 @@ public:
     Q_INVOKABLE void refreshBankAccounts();
     Q_INVOKABLE void createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank);
     Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
+    Q_INVOKABLE void updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank);
+    Q_INVOKABLE void deleteBankAccount(int accountId, bool isDefault);
+    Q_INVOKABLE QVariantList bankHintsForText(const QString& text) const;
+    Q_INVOKABLE QVariantMap bankQrModules(int bin, const QString& account, const QString& holder, qint64 amount, const QString& purpose) const;
+    BankDirectory* bankDirectory() const { return m_bankDirectory; }
     Q_INVOKABLE void fetchConversationSharedMedia(const QString& convId);
     Q_INVOKABLE QVariantList sharedItemsForConversation(const QString& convId, const QString& kind, int limit = 60);
     static QString bankShortNameForBin(int bin);
@@ -1053,6 +1008,7 @@ signals:
     void loginStateChanged();
     void restoringSessionChanged();
     void userProfileChanged();
+    void profileUpdateFinished(bool ok);
     void offlineModeChanged();
     void loginStatusChanged();
     void qrCodeChanged();
@@ -1088,7 +1044,6 @@ signals:
     void settingsChanged();
     void vulkanSupportChanged();
     void trayAvailableChanged();
-    void updateCheckChanged();
     void restartRequested();
     void memoryTrimRequested();
     void privacySettingsChanged();
@@ -1114,6 +1069,7 @@ signals:
     void friendRecommendationsChanged();
     void linkedDevicesChanged();
     void bankDataChanged();
+    void forwardResult(const QString& threadId, bool ok);
     void blockedUsersChanged();
     void sharedMediaUpdated(const QString& convId);
 
@@ -1279,7 +1235,6 @@ private:
     bool isGroupThread(const QString& threadId) const;
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
-    QNetworkAccessManager* ensureUpdateNam();
     void trimMessageCaches();
 
     QHash<QString, QJsonObject> m_rawMessages;
@@ -1444,7 +1399,6 @@ private:
     QStringList m_currentMentionIds;
     QString m_voiceStartedId;
     bool m_seenBatchOpen{false};
-    QTimer* m_updateTimer{nullptr};
     int m_composerUrgency{0};
     QHash<QString, int> m_pendingUrgency;
     QVariantList m_gifResults;
@@ -1575,43 +1529,14 @@ private:
     int m_interfaceScale{100};
     bool m_customWindowFrame{false};
     bool m_startupCustomWindowFrame{false};
-    bool m_checkingUpdate{false};
-    bool m_updateAvailable{false};
-    bool m_updatingApp{false};
-    bool m_updateInstalledRestartRequired{false};
-    qreal m_updateProgress{0.0};
-    QString m_latestVersion;
-    QString m_updateUrl;
-    QString m_updateAssetName;
-    QString m_updateAssetUrl;
-    QString m_updateShaSumsUrl;
-    QString m_updateSavedPath;
-    QString m_updateNotes;
-    QString m_whatsNewVersion;
-    enum class UpdateCheckState {
-        Idle,
-        Checking,
-        NetworkError,
-        NoRelease,
-        Available,
-        UpToDate,
-        Downloading,
-        Verifying,
-        Installing,
-        InstalledRestartRequired,
-        DownloadFailed,
-        VerifyFailed,
-        InstallFailed,
-        SavedToDownloads
-    };
-    UpdateCheckState m_updateState{UpdateCheckState::Idle};
     QVariantList m_groupInvites;
     QVariantList m_friendRecommendations;
     QVariantList m_profileRelatedGroups;
     QVariantList m_linkedDevices;
     qint64 m_linkedDevicesFetchedMs{0};
     bool m_linkedDevicesLoading{false};
-    QVariantList m_bankList;
+    BankDirectory* m_bankDirectory{nullptr};
+    UpdateController* m_updates{nullptr};
     QVariantList m_bankAccounts;
     QVariantList m_blockedUsers;
     quint64 m_blockedFetchGen{0};
@@ -1643,7 +1568,6 @@ private:
     QString m_currentPreviewSound{""};
     QString m_currentPreviewType{""};
     QTimer* m_previewTimer{nullptr};
-    QNetworkAccessManager* m_updateNam{nullptr};
     QString m_appLanguage{"en"};
 
     Models::ConversationModel* m_conversationModel{nullptr};

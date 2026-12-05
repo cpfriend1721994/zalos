@@ -283,6 +283,8 @@ public:
     void fetchBankList(Callback cb);
     void fetchBankAccounts(int page, int limit, Callback cb);
     void createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb);
+    void updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb);
+    void deleteBankAccount(int accountId, bool isDefault, Callback cb);
     void sendBankCard(const QString& threadId, bool isGroup, int binBank, const QString& numAccBank,
                       const QString& nameAccBank, Callback cb, const QString& cliMsgId = QString());
     void fetchMediaStorePreview(const QString& threadId, bool isSendToMe, int limit, Callback cb);
@@ -368,6 +370,7 @@ private:
         bool preDecoded{false};
         QJsonObject parsed;
         QByteArray json;
+        QJsonObject jsonData;
         bool jsonOk{false};
         QString key;
     };

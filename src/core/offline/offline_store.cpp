@@ -58,6 +58,10 @@ void ZaloOfflineStore::closeDatabase() {
 
 void ZaloOfflineStore::resetCachedQueries() {
     m_saveMessageQuery.reset();
+    m_saveConversationQuery.reset();
+    m_saveProfileQuery.reset();
+    m_groupSeenSelectQuery.reset();
+    m_groupSeenUpdateQuery.reset();
     m_messageExistsQuery.reset();
     m_checkCliMsgQuery.reset();
     m_deleteMessageByIdQuery.reset();
@@ -956,11 +960,14 @@ bool ZaloOfflineStore::saveReadPoint(const QString& convId, const QString& msgId
 
 bool ZaloOfflineStore::saveConversation(const Models::ConversationItem& item) {
     if (!m_db.isOpen() || item.id.isEmpty()) return false;
-    QSqlQuery q(m_db);
-    q.prepare("INSERT OR REPLACE INTO conversations (id, name, last_message, timestamp_str, unread_count, is_online, "
-              "is_pinned, avatar_url, category, sender_prefix, last_ts, is_group, is_muted, member_count) "
-              "VALUES (:id, :name, :last_message, :timestamp_str, :unread_count, :is_online, :is_pinned, :avatar_url, "
-              ":category, :sender_prefix, :last_ts, :is_group, :is_muted, :member_count);");
+    if (!m_saveConversationQuery) {
+        m_saveConversationQuery = std::make_unique<QSqlQuery>(m_db);
+        m_saveConversationQuery->prepare("INSERT OR REPLACE INTO conversations (id, name, last_message, timestamp_str, unread_count, is_online, "
+                                         "is_pinned, avatar_url, category, sender_prefix, last_ts, is_group, is_muted, member_count) "
+                                         "VALUES (:id, :name, :last_message, :timestamp_str, :unread_count, :is_online, :is_pinned, :avatar_url, "
+                                         ":category, :sender_prefix, :last_ts, :is_group, :is_muted, :member_count);");
+    }
+    QSqlQuery& q = *m_saveConversationQuery;
     q.bindValue(":id", item.id);
     q.bindValue(":name", item.name);
     q.bindValue(":last_message", item.lastMessage);
@@ -1152,15 +1159,20 @@ bool ZaloOfflineStore::deleteConversation(const QString& convId) {
 
 bool ZaloOfflineStore::recordGroupSeen(const QString& msgId, const QString& userId) {
     if (!m_db.isOpen() || msgId.isEmpty() || userId.isEmpty()) return false;
-    QSqlQuery r(m_db);
-    r.prepare("SELECT seen_uids FROM messages WHERE id = :id LIMIT 1;");
+    if (!m_groupSeenSelectQuery) {
+        m_groupSeenSelectQuery = std::make_unique<QSqlQuery>(m_db);
+        m_groupSeenSelectQuery->prepare("SELECT seen_uids FROM messages WHERE id = :id LIMIT 1;");
+        m_groupSeenUpdateQuery = std::make_unique<QSqlQuery>(m_db);
+        m_groupSeenUpdateQuery->prepare("UPDATE messages SET status = 'seen', seen_uids = :seen WHERE id = :id;");
+    }
+    QSqlQuery& r = *m_groupSeenSelectQuery;
     r.bindValue(":id", msgId);
     QStringList seen;
     if (r.exec() && r.next()) seen = r.value(0).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    r.finish();
     if (seen.contains(userId)) return true;
     seen.append(userId);
-    QSqlQuery q(m_db);
-    q.prepare("UPDATE messages SET status = 'seen', seen_uids = :seen WHERE id = :id;");
+    QSqlQuery& q = *m_groupSeenUpdateQuery;
     q.bindValue(":seen", seen.join(QLatin1Char(',')));
     q.bindValue(":id", msgId);
     return q.exec() && q.numRowsAffected() > 0;
@@ -1471,9 +1483,12 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
 
 bool ZaloOfflineStore::saveProfile(const CachedProfile& p) {
     if (!m_db.isOpen() || p.id.isEmpty()) return false;
-    QSqlQuery q(m_db);
-    q.prepare("INSERT OR REPLACE INTO profiles (id, name, avatar, is_group, member_count, is_friend, is_oa) "
-              "VALUES (:id, :name, :avatar, :is_group, :member_count, :is_friend, :is_oa);");
+    if (!m_saveProfileQuery) {
+        m_saveProfileQuery = std::make_unique<QSqlQuery>(m_db);
+        m_saveProfileQuery->prepare("INSERT OR REPLACE INTO profiles (id, name, avatar, is_group, member_count, is_friend, is_oa) "
+                                    "VALUES (:id, :name, :avatar, :is_group, :member_count, :is_friend, :is_oa);");
+    }
+    QSqlQuery& q = *m_saveProfileQuery;
     q.bindValue(":id", p.id);
     q.bindValue(":name", p.name);
     q.bindValue(":avatar", p.avatar);

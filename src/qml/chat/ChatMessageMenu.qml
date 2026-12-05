@@ -9,6 +9,7 @@ ZPopupMenu {
     property string messageId: ""
     property string messageText: ""
     property bool messageIsMine: false
+    readonly property int bankHintCount: /\d{6}/.test(messageText) ? ZaloClient.bankHintsForText(messageText).length : 0
     property string messageType: ""
     property string messageUrl: ""
     signal viewerRequested(string msgId)
@@ -164,6 +165,13 @@ ZPopupMenu {
             onTriggered: { ZaloClient.copyText(messageMenu.messageText); messageMenu.close(); }
         }
         ZMenuRow {
+            objectName: "menuSaveBankRow"
+            visible: messageMenu.bankHintCount > 0
+            icon: "bank"
+            label: I18n.t("Lưu tài khoản ngân hàng trong tin nhắn", "Save bank account from message")
+            onTriggered: { ZaloClient.ui.openBankAccounts(messageMenu.messageText); messageMenu.close(); }
+        }
+        ZMenuRow {
             objectName: "menuForwardRow"
             visible: messageMenu.canForward
             icon: "forward"
@@ -199,8 +207,8 @@ ZPopupMenu {
             danger: true
             label: I18n.t("Báo cáo vi phạm", "Report abuse")
             onTriggered: {
-                ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, messageMenu.messageText);
                 messageMenu.close();
+                reportMessageConfirm.open();
             }
         }
         ZMenuRow {
@@ -217,6 +225,24 @@ ZPopupMenu {
             danger: true
             label: I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
             onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
+        }
+    }
+    ZConfirmDialog {
+        id: reportMessageConfirm
+        objectName: "reportMessageConfirmDialog"
+        maxWidth: 340
+        danger: true
+        title: I18n.t("Báo cáo tin nhắn này?", "Report this message?")
+        okText: I18n.t("Báo cáo", "Report")
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, messageMenu.messageText)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Tin nhắn sẽ được gửi tới Zalo để xem xét.", "The message will be sent to Zalo for review.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
         }
     }
 }

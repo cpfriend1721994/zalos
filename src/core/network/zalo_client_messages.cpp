@@ -1,4 +1,6 @@
+#include "epoch_time.h"
 #include "zalo_client_internal.h"
+#include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
@@ -477,7 +479,13 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             item.messageType = QStringLiteral("bankcard");
             item.text = !localized.isEmpty() ? localized : (!title.isEmpty() ? title : L("Thông tin chuyển khoản", "Bank transfer details"));
             const QJsonObject rootObj{{"obj", obj}, {"params", params}};
-            const BankCardFields card = extractBankCardFields(rootObj, item.text);
+            BankCardFields card = extractBankCardFields(rootObj, item.text);
+            if (card.binBank <= 0) {
+                const BankCatalog::BankHint named = BankCatalog::bankInText(
+                    QString::fromUtf8(QJsonDocument(rootObj).toJson(QJsonDocument::Compact)), m_bankDirectory->banks());
+                card.binBank = named.bin;
+                if (card.bankName.isEmpty()) card.bankName = named.bankName;
+            }
             const QString dataUrl = params.value("item").toObject().value("data_url").toString(obj.value("data_url").toString());
             QString desc = L("Mở Zalo trên điện thoại để xem chi tiết và chuyển khoản",
                              "Open Zalo on your phone to see the details and transfer");
@@ -490,7 +498,8 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
                           {"accountNumber", card.accountNumber},
                           {"accountHolder", card.accountHolder},
                           {"dataUrl", dataUrl}};
-            label = L("[Chuyển khoản] ", "[Bank transfer] ") + item.text;
+            label = card.accountNumber.isEmpty() ? item.text
+                    : (card.bankName.isEmpty() ? card.accountNumber : card.bankName + QStringLiteral(" · ") + card.accountNumber);
         } else if (birthday) {
             item.messageType = QStringLiteral("ecard");
             const QString who = resolvedSenderName(item);
@@ -690,7 +699,14 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     }
 
     if (preview) {
-        *preview = label.simplified();
+        constexpr qsizetype kPreviewChars = 200;
+        QString compact = label.simplified();
+        if (compact.size() > kPreviewChars) {
+            qsizetype keep = kPreviewChars;
+            if (compact.at(keep - 1).isHighSurrogate()) --keep;
+            compact.truncate(keep);
+        }
+        *preview = compact;
     }
     if (const qint64 expireOn = Offline::ZaloOfflineStore::expiryOf(msg, item.ts); expireOn > 0) {
         item.extra.insert(QStringLiteral("expireOn"), expireOn);
@@ -980,7 +996,7 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
                 const QJsonObject obj = data.toObject();
                 if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
                 qint64 ts = obj.value("lastOnline").toVariant().toLongLong();
-                if (ts > 0 && ts < 10000000000LL) ts *= 1000;
+                ts = epochMs(ts);
                 m_currentLastOnline = ts > 0 && ts < kMinPlausibleEpochMs ? -1 : ts;
                 emit conversationStatusChanged();
             });
@@ -1145,6 +1161,14 @@ void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
     sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, localMentions, mentions, quoted, styles);
+}
+
+void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
+    const QString cleanText = text.trimmed();
+    if (cleanText.isEmpty() || localId.isEmpty() || m_currentConvId.isEmpty()) return;
+    const QString convId = m_currentConvId;
+    m_messageModel->removeMessage(convId, localId);
+    sendTextTo(convId, currentConversationIsGroup(), cleanText, {}, {}, {}, {});
 }
 
 void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,

@@ -82,7 +82,7 @@ Rectangle {
 
                     ZIcon {
                         anchors.centerIn: parent
-                        name: "cloud"
+                        name: "my_docs"
                         size: 20
                         color: Theme.zaloBlue
                     }
@@ -93,7 +93,7 @@ Rectangle {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
-                        text: I18n.t("My Documents", "My Documents")
+                        text: I18n.t("Tài liệu của tôi", "My Documents")
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -103,7 +103,7 @@ Rectangle {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: I18n.t("Hiển thị tài liệu, ảnh và liên kết đã tải từ Cloud của tôi",
+                        text: I18n.t("Hiển thị tài liệu, ảnh và liên kết đã tải từ Tài liệu của tôi",
                                      "Displays documents, photos, and links loaded from My Documents")
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
@@ -133,7 +133,7 @@ Rectangle {
                         }
 
                         Text {
-                            text: I18n.t("Mở cuộc hội thoại Cloud", "Open Cloud Chat")
+                            text: I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold
@@ -227,7 +227,7 @@ Rectangle {
 
                     ZIcon {
                         anchors.centerIn: parent
-                        name: "cloud"
+                        name: "my_docs"
                         size: 20
                         color: Theme.zaloBlue
                     }
@@ -242,7 +242,7 @@ Rectangle {
                         spacing: 8
                         Text {
                             Layout.fillWidth: true
-                            text: I18n.t("Kho lưu trữ My Documents", "My Documents Storage")
+                            text: I18n.t("Kho lưu trữ Tài liệu của tôi", "My Documents storage")
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
@@ -464,7 +464,7 @@ Rectangle {
 
                         ZIcon {
                             anchors.centerIn: parent
-                            name: "cloud"
+                            name: "my_docs"
                             size: 28
                             color: ThemeManager.secondaryTextColor
                         }
@@ -472,7 +472,7 @@ Rectangle {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: I18n.t("Chưa có dữ liệu trong My Documents", "My Documents is empty")
+                        text: I18n.t("Chưa có dữ liệu trong Tài liệu của tôi", "My Documents is empty")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSubtitle
                         font.weight: Font.DemiBold
@@ -485,7 +485,7 @@ Rectangle {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
-                        text: I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào My Documents để lưu trữ và truy cập mọi lúc.",
+                        text: I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào Tài liệu của tôi để lưu trữ và truy cập mọi lúc.",
                                      "Send photos, files, or links to My Documents to access them anytime.")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
@@ -503,7 +503,7 @@ Rectangle {
                         Text {
                             id: sendToCloudBtn
                             anchors.centerIn: parent
-                            text: I18n.t("Mở cuộc hội thoại My Documents", "Open My Documents Chat")
+                            text: I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold

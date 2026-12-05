@@ -105,11 +105,30 @@ Rectangle {
         root.showInChatSearch = false;
     }
 
+    property int bankHintBin: 0
+    property string bankHintName: ""
+    property string bankHintNumber: ""
+    property string bankHintHolder: ""
+
+    function refreshBankHint(): void {
+        const text = msgInput.text;
+        root.bankHintNumber = "";
+        if (!/[0-9]{6}/.test(text)) return;
+        const hints = ZaloClient.bankHintsForText(text);
+        if (hints.length === 0) return;
+        const hint = hints[0];
+        root.bankHintBin = hint.bin;
+        root.bankHintName = hint.bankName;
+        root.bankHintNumber = hint.accountNumber;
+        root.bankHintHolder = hint.holderName;
+    }
+
     function handleEscape(): bool {
         if (root.selectionMode) { root.exitSelection(); return true; }
         if (chatSearchBar.resultsOpen) { chatSearchBar.closeResults(); return true; }
         if (root.showInChatSearch) { root.closeSearch(); return true; }
         if (ZaloClient.replyTarget.id !== undefined) { ZaloClient.clearReplyTarget(); return true; }
+        if (root.infoOverlay && ZaloClient.ui.showConversationInfo) { ZaloClient.ui.showConversationInfo = false; return true; }
         return false;
     }
 
@@ -791,6 +810,8 @@ Rectangle {
                     Text {
                         textFormat: Text.PlainText
                         Layout.alignment: Qt.AlignHCenter
+                        Layout.maximumWidth: root.width - Theme.dp(48)
+                        elide: Text.ElideRight
                         text: ZaloClient.currentConversationName
                         font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
@@ -1610,7 +1631,7 @@ Rectangle {
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
                 : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + Theme.dp(16)))
-            readonly property real calculatedHeight: Theme.dp(32) + 1 + (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + textAreaHeight + Theme.dp(32)
+            readonly property real calculatedHeight: Theme.dp(32) + 1 + (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0) + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1705,6 +1726,80 @@ Rectangle {
                     }
                 }
 
+                Item {
+                    id: bankChipBar
+                    objectName: "bankChip"
+                    visible: root.bankHintNumber.length > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.dp(12)
+                    Layout.rightMargin: Theme.dp(12)
+                    Layout.topMargin: Theme.dp(4)
+                    implicitHeight: bankRow.implicitHeight + Theme.dp(14)
+                    Layout.preferredHeight: visible ? implicitHeight : 0
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.dp(10)
+                        color: ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.16)
+                                                       : Theme.zaloBlueLight
+                        border.color: ThemeManager.controlBorderColor
+                        border.width: 1
+                    }
+
+                    RowLayout {
+                        id: bankRow
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.dp(12)
+                        anchors.rightMargin: Theme.dp(8)
+                        spacing: Theme.dp(10)
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: 0
+                            Text {
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                text: root.bankHintName.length > 0 ? root.bankHintName
+                                                                   : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontCaption
+                                font.weight: Font.DemiBold
+                                color: Theme.zaloBlueTonalText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                text: root.bankHintNumber
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.Bold
+                                color: ThemeManager.textColor
+                            }
+                        }
+
+                        ZButton {
+                            objectName: "bankChipSend"
+                            variant: "tonal"
+                            iconName: "send"
+                            enabled: root.bankHintBin > 0 && ZaloClient.currentConversationId.length > 0
+                            text: I18n.t("Gửi thẻ", "Send card")
+                            onClicked: {
+                                ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
+                                msgInput.clear();
+                            }
+                        }
+                        ZButton {
+                            objectName: "bankChipSave"
+                            variant: "secondary"
+                            text: I18n.t("Lưu tài khoản", "Save account")
+                            onClicked: ZaloClient.ui.openBankAccounts(msgInput.text)
+                        }
+                    }
+                }
+
                 Rectangle {
                     objectName: "urgencyChip"
                     visible: ZaloClient.composerUrgency > 0
@@ -1730,7 +1825,7 @@ Rectangle {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
-                                color: "#FFFFFF"
+                                color: ZaloClient.composerUrgency === 2 ? Theme.textOnColor : Theme.textOnWarning
                             }
                         }
                         ZIconButton {
@@ -1923,6 +2018,7 @@ Rectangle {
 
                             onTextChanged: {
                                 root.updateSuggestions();
+                                root.refreshBankHint();
                                 if (!root.loadingDraft) {
                                     draftSaveTimer.restart();
                                     if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {
@@ -2580,6 +2676,15 @@ Rectangle {
                     onTriggered: {
                         composerMoreMenu.close();
                         ZaloClient.openSendCardPicker();
+                    }
+                }
+                ZMenuRow {
+                    visible: ZaloClient.currentConversationId.length > 0
+                    icon: "bank"
+                    label: I18n.t("Gửi thông tin chuyển khoản", "Send bank transfer details")
+                    onTriggered: {
+                        composerMoreMenu.close();
+                        ZaloClient.ui.openBankAccounts("");
                     }
                 }
                 ZMenuRow {

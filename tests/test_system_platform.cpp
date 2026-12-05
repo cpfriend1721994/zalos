@@ -777,11 +777,12 @@ private slots:
     }
 
     void testAboutVersionComparison() {
+        using UC = Zalos::Core::Network::UpdateController;
         using ZC = Zalos::Core::Network::ZaloClient;
-        QVERIFY(ZC::compareVersions(QStringLiteral("v1.2.5"), QStringLiteral("1.2.4")) > 0);
-        QVERIFY(ZC::compareVersions(QStringLiteral("1.2.4"), QStringLiteral("v1.2.4")) == 0);
-        QVERIFY(ZC::compareVersions(QStringLiteral("1.2.3"), QStringLiteral("1.2.4")) < 0);
-        QVERIFY(ZC::compareVersions(QStringLiteral("v1.10.0"), QStringLiteral("1.2.9")) > 0);
+        QVERIFY(UC::compareVersions(QStringLiteral("v1.2.5"), QStringLiteral("1.2.4")) > 0);
+        QVERIFY(UC::compareVersions(QStringLiteral("1.2.4"), QStringLiteral("v1.2.4")) == 0);
+        QVERIFY(UC::compareVersions(QStringLiteral("1.2.3"), QStringLiteral("1.2.4")) < 0);
+        QVERIFY(UC::compareVersions(QStringLiteral("v1.10.0"), QStringLiteral("1.2.9")) > 0);
 
         ZC client;
         QVERIFY(!client.appVersion().isEmpty());

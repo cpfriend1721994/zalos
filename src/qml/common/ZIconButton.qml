@@ -23,6 +23,21 @@ Rectangle {
     implicitWidth: Theme.dp(32)
     implicitHeight: Theme.dp(32)
     radius: width / 2
+    activeFocusOnTab: true
+    border.width: root.activeFocus ? 2 : 0
+    border.color: Theme.zaloBlue
+    Keys.onReturnPressed: function(event) {
+        root.clicked();
+        event.accepted = true;
+    }
+    Keys.onEnterPressed: function(event) {
+        root.clicked();
+        event.accepted = true;
+    }
+    Keys.onSpacePressed: function(event) {
+        root.clicked();
+        event.accepted = true;
+    }
     color: {
         if (root.pressTint && mouse.pressed) return ThemeManager.selectedColor;
         return root.highlighted || mouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor;

@@ -25,6 +25,8 @@ class UiState : public QObject {
     Q_PROPERTY(QString forwardCardUid READ forwardCardUid NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(bool showCreatePollModal READ showCreatePollModal WRITE setShowCreatePollModal NOTIFY createPollModalChanged FINAL)
     Q_PROPERTY(bool showBusinessToolsModal READ showBusinessToolsModal WRITE setShowBusinessToolsModal NOTIFY businessToolsModalChanged FINAL)
+    Q_PROPERTY(bool showBankAccountsModal READ showBankAccountsModal NOTIFY bankAccountsModalChanged FINAL)
+    Q_PROPERTY(QString bankPrefillText READ bankPrefillText NOTIFY bankAccountsModalChanged FINAL)
     Q_PROPERTY(QString groupCallPickerId READ groupCallPickerId NOTIFY groupCallPickerChanged FINAL)
 
 public:
@@ -81,6 +83,10 @@ public:
     bool showBusinessToolsModal() const { return m_showBusinessToolsModal; }
     void setShowBusinessToolsModal(bool show);
     Q_INVOKABLE void closeBusinessTools();
+    bool showBankAccountsModal() const { return m_showBankAccountsModal; }
+    QString bankPrefillText() const { return m_bankPrefillText; }
+    Q_INVOKABLE void openBankAccounts(const QString& prefillText = QString());
+    Q_INVOKABLE void closeBankAccounts();
 
     QString groupCallPickerId() const { return m_groupCallPickerId; }
     Q_INVOKABLE void openGroupCallPicker(const QString& groupId);
@@ -97,6 +103,7 @@ signals:
     void forwardModalChanged();
     void createPollModalChanged();
     void businessToolsModalChanged();
+    void bankAccountsModalChanged();
     void groupCallPickerChanged();
 
 private:
@@ -111,6 +118,8 @@ private:
     ForwardRequest m_forward{QStringLiteral("message"), {}, {}, {}, {}};
     bool m_showCreatePollModal{false};
     bool m_showBusinessToolsModal{false};
+    bool m_showBankAccountsModal{false};
+    QString m_bankPrefillText;
     QString m_groupCallPickerId;
 };
 

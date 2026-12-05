@@ -79,12 +79,13 @@ ColumnLayout {
                     readonly property int tileY: Math.max(0, Math.min(32767, osmGrid.ty + dy))
                     x: Math.round(mapBox.width / 2 - osmGrid.fx * 256 + dx * 256)
                     y: Math.round(mapBox.height / 2 - osmGrid.fy * 256 + dy * 256)
+                    readonly property bool onMap: x + width > 0 && x < mapBox.width && y + height > 0 && y < mapBox.height
                     width: 256
                     height: 256
                     asynchronous: true
                     cache: true
-                    source: "image://media/" + encodeURIComponent(
-                        "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png")
+                    source: onMap ? "image://media/" + encodeURIComponent(
+                        "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png") : ""
                 }
             }
         }

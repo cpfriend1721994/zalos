@@ -166,25 +166,25 @@ ColumnLayout {
     SettingsRow {
         objectName: "updateCheckRow"
         title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
-        subtitle: ZaloClient.lastUpdateCheckText
+        subtitle: ZaloClient.updates.lastUpdateCheckText
         ZComboBox {
             id: updateFreqBox
             readonly property list<int> hours: [0, 1, 24, 168]
             model: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Zalos", "Every launch"),
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
-            currentIndex: Math.max(0, hours.indexOf(ZaloClient.updateCheckHours))
-            onActivated: (index) => ZaloClient.setUpdateCheckHours(updateFreqBox.hours[index])
+            currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
+            onActivated: (index) => ZaloClient.updates.setUpdateCheckHours(updateFreqBox.hours[index])
         }
     }
 
     SettingsToggleRow {
         objectName: "autoInstallRow"
-        visible: ZaloClient.inAppUpdateSupported
+        visible: ZaloClient.updates.inAppUpdateSupported
         title: I18n.t("Tự động tải và cài bản mới", "Download and install updates automatically")
         subtitle: I18n.t("Khi tìm thấy bản mới, Zalos tự tải, kiểm tra và cài đặt; cần khởi động lại để dùng bản mới",
                          "When a new version is found, Zalos downloads, verifies and installs it; restart to use it")
-        checked: ZaloClient.autoInstallUpdates
-        onToggled: (value) => ZaloClient.setAutoInstallUpdates(value)
+        checked: ZaloClient.updates.autoInstallUpdates
+        onToggled: (value) => ZaloClient.updates.setAutoInstallUpdates(value)
     }
 
     ColumnLayout {
@@ -196,20 +196,20 @@ ColumnLayout {
             spacing: 10
 
             ZButton {
-                visible: ZaloClient.canInAppUpdate && !ZaloClient.updateInstalledRestartRequired
-                enabled: !ZaloClient.updatingApp
+                visible: ZaloClient.updates.canInAppUpdate && !ZaloClient.updates.updateInstalledRestartRequired
+                enabled: !ZaloClient.updates.updatingApp
                 variant: "tonal"
                 iconName: "download"
-                text: ZaloClient.packageKind === "deb"
+                text: ZaloClient.updates.packageKind === "deb"
                       ? I18n.t("Tải & cài đặt (.deb)", "Download & install (.deb)")
-                      : (ZaloClient.packageKind === "rpm"
+                      : (ZaloClient.updates.packageKind === "rpm"
                          ? I18n.t("Tải & cài đặt (.rpm)", "Download & install (.rpm)")
                          : I18n.t("Tải & cập nhật", "Download & update"))
-                onClicked: ZaloClient.installAvailableUpdate()
+                onClicked: ZaloClient.updates.installAvailableUpdate()
             }
 
             ZButton {
-                visible: ZaloClient.updateInstalledRestartRequired
+                visible: ZaloClient.updates.updateInstalledRestartRequired
                 variant: "primary"
                 iconName: "refresh"
                 text: I18n.t("Khởi động lại ngay", "Restart now")
@@ -217,18 +217,18 @@ ColumnLayout {
             }
 
             ZButton {
-                visible: ZaloClient.updateAvailable && ZaloClient.updateUrl.length > 0 && !ZaloClient.updateInstalledRestartRequired
-                variant: ZaloClient.canInAppUpdate ? "secondary" : "tonal"
-                iconName: ZaloClient.canInAppUpdate ? "open_external" : "download"
-                text: ZaloClient.canInAppUpdate
+                visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.updateUrl.length > 0 && !ZaloClient.updates.updateInstalledRestartRequired
+                variant: ZaloClient.updates.canInAppUpdate ? "secondary" : "tonal"
+                iconName: ZaloClient.updates.canInAppUpdate ? "open_external" : "download"
+                text: ZaloClient.updates.canInAppUpdate
                       ? I18n.t("Trang phát hành", "Release page")
                       : I18n.t("Tải bản mới", "Download update")
-                onClicked: ZaloClient.openExternalUrl(ZaloClient.updateUrl)
+                onClicked: ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl)
             }
         }
 
         Rectangle {
-            visible: ZaloClient.updatingApp
+            visible: ZaloClient.updates.updatingApp
             Layout.fillWidth: true
             Layout.preferredHeight: 6
             radius: 3
@@ -238,7 +238,7 @@ ColumnLayout {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updateProgress))
+                width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
                 radius: 3
                 color: Theme.zaloBlue
             }
@@ -246,20 +246,20 @@ ColumnLayout {
 
         Text {
             textFormat: Text.PlainText
-            visible: ZaloClient.updateStatus.length > 0
+            visible: ZaloClient.updates.updateStatus.length > 0
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: ZaloClient.updateStatus
+            text: ZaloClient.updates.updateStatus
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
-            font.weight: ZaloClient.updateAvailable ? Font.DemiBold : Font.Normal
-            color: ZaloClient.updateAvailable ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            font.weight: ZaloClient.updates.updateAvailable ? Font.DemiBold : Font.Normal
+            color: ZaloClient.updates.updateAvailable ? Theme.zaloBlue : ThemeManager.secondaryTextColor
         }
 
         Text {
             textFormat: Text.PlainText
             objectName: "updateStoreNote"
-            visible: ZaloClient.updateManagedByStore
+            visible: ZaloClient.updates.updateManagedByStore
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: I18n.t("Zalos cài từ Snap Store hoặc Flathub được cửa hàng tự cập nhật.",
@@ -271,7 +271,7 @@ ColumnLayout {
 
         Text {
             textFormat: Text.PlainText
-            visible: ZaloClient.updateAvailable && ZaloClient.packageKind === "nix"
+            visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: I18n.t("Bản Nix chạy từ /nix/store chỉ đọc — hãy cập nhật bằng nix flake update.",

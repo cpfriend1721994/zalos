@@ -154,7 +154,8 @@ QString resourcePath(const QJsonObject& record, const QString& url, const QStrin
         const QString leaf = extUrl.mid(extUrl.lastIndexOf('/') + 1);
         const int dot = leaf.lastIndexOf('.');
         QString extension = dot > 0 ? leaf.mid(dot) : QString();
-        extension.remove(QRegularExpression(QStringLiteral("[^.a-zA-Z0-9].+$")));
+        static const QRegularExpression extensionTail(QStringLiteral("[^.a-zA-Z0-9].+$"));
+        extension.remove(extensionTail);
         name += '_' + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex()) + extension;
         if (record.value("originMsgType").toString() == "chat.gif" && !name.endsWith(".gif")) name += ".gif";
         folder = "picture";

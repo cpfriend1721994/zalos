@@ -1,3 +1,4 @@
+#include "network/timeouts.h"
 #include "media_archive.h"
 #include "core/fs/file_utils.h"
 
@@ -64,7 +65,7 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_maxAutoSaveMb = qBound(0, settings.value(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25).toInt(), 500);
 
     m_nam = new QNetworkAccessManager(this);
-    m_nam->setTransferTimeout(45000);
+    m_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kMediaTransferMs);
 
     m_pumpTimer = new QTimer(this);
     m_pumpTimer->setSingleShot(true);

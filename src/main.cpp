@@ -672,7 +672,7 @@ int main(int argc, char* argv[]) {
         QCoreApplication::exit(0);
     };
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::restartRequested, &app, performRestart);
-    zaloClient->startUpdateSchedule();
+    zaloClient->updates()->startUpdateSchedule();
     QObject::connect(&swipeBack, &Zalos::Core::Platform::SwipeBack::swipeBack, zaloClient,
                      &Zalos::Core::Network::ZaloClient::swipeBackRequested);
     QObject::connect(&wheelZoom, &Zalos::Core::Platform::WheelZoom::zoomStep, zaloClient,

@@ -65,4 +65,13 @@ void MessageSearchModel::run() {
     emit countChanged();
 }
 
+QVariantMap MessageSearchModel::firstHitSummary() const {
+    if (m_hits.isEmpty()) return {};
+    const Hit& h = m_hits.constFirst();
+    return QVariantMap{{QStringLiteral("convId"), h.convId},
+                       {QStringLiteral("convName"), h.convName},
+                       {QStringLiteral("avatar"), h.avatar},
+                       {QStringLiteral("isGroup"), h.isGroup}};
+}
+
 }

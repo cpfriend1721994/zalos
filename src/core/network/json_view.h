@@ -1,7 +1,11 @@
 #pragma once
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QLatin1StringView>
+#include <QString>
 
 namespace Zalos::Core::Network {
 
@@ -11,6 +15,23 @@ inline bool jsonStringIs(const QJsonValue& value, QLatin1StringView text) {
 #else
     return value.toString() == text;
 #endif
+}
+
+
+inline QString compactJson(const QJsonObject& obj) {
+    return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+inline QString compactJsonArray(const QJsonArray& arr) {
+    return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+}
+
+inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {
+    if (!value.isString()) return value;
+    const QJsonDocument doc = QJsonDocument::fromJson(value.toString().toUtf8());
+    if (doc.isObject()) return doc.object();
+    if (doc.isArray()) return doc.array();
+    return value;
 }
 
 }

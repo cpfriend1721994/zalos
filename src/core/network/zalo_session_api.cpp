@@ -1,4 +1,5 @@
 #include "zalo_session.h"
+#include "json_view.h"
 #include "url_policy.h"
 
 #include <QDateTime>
@@ -14,14 +15,6 @@
 namespace Zalos::Core::Network {
 
 namespace {
-
-QString compactJson(const QJsonObject& obj) {
-    return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-QString compactJsonArray(const QJsonArray& arr) {
-    return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-}
 
 }
 
@@ -1414,6 +1407,24 @@ void ZaloSession::createBankAccount(int binBank, const QString& numAccBank, cons
         {"bin", binBank},
         {"bank_number", numAccBank},
         {"holder_name", nameAccBank.trimmed().toUpper()},
+        {"language", "vi"},
+    }, cb);
+}
+
+void ZaloSession::updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb) {
+    apiPost("zimsg", "/api/transfer/update", QJsonObject{
+        {"account_id", accountId},
+        {"bin", binBank},
+        {"bank_number", numAccBank},
+        {"holder_name", nameAccBank.trimmed().toUpper()},
+        {"language", "vi"},
+    }, cb);
+}
+
+void ZaloSession::deleteBankAccount(int accountId, bool isDefault, Callback cb) {
+    apiPost("zimsg", "/api/transfer/delete", QJsonObject{
+        {"account_id", accountId},
+        {"is_default", isDefault},
         {"language", "vi"},
     }, cb);
 }

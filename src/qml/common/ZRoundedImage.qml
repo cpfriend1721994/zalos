@@ -17,6 +17,7 @@ Item {
     readonly property real implicitImageHeight: (root.animReady && root.anim.implicitHeight > 0)
                                                 ? root.anim.implicitHeight : img.implicitHeight
     property url animatedSource: ""
+    property bool animate: true
     property real radius: 8
     property bool topOnly: false
     property bool cache: true
@@ -101,7 +102,7 @@ Item {
                 cache: false
                 smooth: true
                 fillMode: img.fillMode
-                playing: status === Image.Ready && root.visible && root.windowShowing
+                playing: root.animate && status === Image.Ready && root.visible && root.windowShowing
                 visible: status === Image.Ready
             }
         }

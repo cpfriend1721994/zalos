@@ -26,12 +26,35 @@ Item {
     }
 
 
+    property var pendingIds: ({})
+
+    Connections {
+        target: ZaloClient
+        function onForwardResult(threadId: string, ok: bool): void {
+            const pending = Object.assign({}, root.pendingIds);
+            delete pending[threadId];
+            root.pendingIds = pending;
+            if (!ok) return;
+            const next = Object.assign({}, root.sentIds);
+            next[threadId] = true;
+            root.sentIds = next;
+        }
+    }
+
     function sendTo(id: string, name: string): void {
-        if (id.length === 0 || root.sentIds[id]) return;
-        if (root.mode === "card") ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
-        else if (root.mode === "pickContact") ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
-        else if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
-        else ZaloClient.forwardMessage(id, ZaloClient.ui.forwardSourceMsgId);
+        if (id.length === 0 || root.sentIds[id] || root.pendingIds[id]) return;
+        if (root.mode === "card") {
+            ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
+        } else if (root.mode === "pickContact") {
+            ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
+        } else {
+            const pending = Object.assign({}, root.pendingIds);
+            pending[id] = true;
+            root.pendingIds = pending;
+            if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
+            else ZaloClient.forwardMessage(id, ZaloClient.ui.forwardSourceMsgId);
+            return;
+        }
         const next = Object.assign({}, root.sentIds);
         next[id] = true;
         root.sentIds = next;
@@ -249,6 +272,7 @@ Item {
                 property int rowMemberCount: 0
                 property bool rowHidden: false
                 readonly property bool sent: root.sentIds[rowItem.rowId] === true
+                readonly property bool pending: root.pendingIds[rowItem.rowId] === true
                 radius: 8
                 color: rowHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 visible: !rowItem.rowHidden
@@ -295,8 +319,9 @@ Item {
                     }
                     ZButton {
                         variant: rowItem.sent ? "secondary" : "primary"
-                        enabled: !rowItem.sent
-                        text: rowItem.sent ? I18n.t("Đã gửi", "Sent") : I18n.t("Gửi", "Send")
+                        enabled: !rowItem.sent && !rowItem.pending
+                        text: rowItem.sent ? I18n.t("Đã gửi", "Sent")
+                              : rowItem.pending ? I18n.t("Đang gửi", "Sending") : I18n.t("Gửi", "Send")
                         onClicked: root.sendTo(rowItem.rowId, rowItem.rowName)
                     }
                 }
@@ -305,7 +330,6 @@ Item {
                     anchors.fill: parent
                     z: -1
                     hoverEnabled: true
-                    onClicked: root.sendTo(rowItem.rowId, rowItem.rowName)
                 }
             }
 

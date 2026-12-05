@@ -131,6 +131,14 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/url_policy.cpp
     src/core/network/guarded_network_access_manager.h
     src/core/network/guarded_network_access_manager.cpp
+    src/core/network/epoch_time.h
+    src/core/network/timeouts.h
+    src/core/network/vietqr.h
+    src/core/network/vietqr.cpp
+    src/core/network/bank_catalog.h
+    src/core/network/bank_catalog.cpp
+    src/core/network/bank_directory.h
+    src/core/network/bank_directory.cpp
     src/core/network/deep_link.h
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
@@ -238,6 +246,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
     src/core/network/zalo_client_profile.cpp
+    src/core/network/update_controller.h
+    src/core/network/update_controller.cpp
     src/core/network/zalo_client_social.cpp
     src/core/network/zalo_client_polls.cpp
     src/core/platform/theme_manager.h
@@ -322,6 +332,8 @@ qt_add_qml_module(zalos_app
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactsView.qml
         src/qml/common/ZIcon.qml
+        src/qml/common/BankLogo.qml
+        src/qml/common/ZQrCode.qml
         src/qml/common/ZAvatar.qml
         src/qml/call/CallOverlay.qml
         src/qml/common/ZMaskEffect.qml
@@ -381,6 +393,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/PinMoreButton.qml
         src/qml/sidebar/CloudView.qml
         src/qml/modals/KikiView.qml
+        src/qml/modals/BankAccountsModal.qml
         src/qml/modals/BusinessToolsModal.qml
     RESOURCES
         assets/icons/zalos.svg

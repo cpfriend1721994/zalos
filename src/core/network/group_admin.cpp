@@ -1,3 +1,4 @@
+#include "epoch_time.h"
 #include "group_admin.h"
 
 #include "zalo_session.h"
@@ -24,7 +25,7 @@ QString idString(const QJsonValue& v) {
 
 qint64 toMs(const QJsonValue& v) {
     const qint64 t = qint64(v.toDouble());
-    return t > 0 && t < 100000000000LL ? t * 1000 : t;
+    return epochMs(t);
 }
 
 }

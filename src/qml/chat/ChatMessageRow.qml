@@ -85,7 +85,10 @@ Item {
     visible: !msgRow.inMediaRun
     readonly property real rowGap: Theme.dp(14)
     height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
+    readonly property bool hasAnimatedMedia: msgRow.extra.animatedUrl ? true : false
     readonly property bool inViewport: {
+        if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
+                && !(msgRow.isMine && ZaloClient.currentUnreadReactionIds.length > 0)) return true;
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
     }
@@ -481,7 +484,7 @@ Item {
             Item { visible: msgRow.mine; Layout.fillWidth: true }
 
             Item {
-                visible: !msgRow.mine
+                visible: !msgRow.mine && msgRow.messageType !== "bankcard"
                 Layout.leftMargin: Theme.dp(16)
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: Theme.dp(32)
@@ -539,7 +542,7 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
-                        color: "#FFFFFF"
+                        color: parent.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
                     }
                 }
 
@@ -550,6 +553,8 @@ Item {
                     Layout.bottomMargin: 4
                     text: msgRow.senderName.length > 0 ? msgRow.senderName : I18n.t("Người dùng Zalo", "Zalo user")
                     textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: Math.max(Theme.dp(120), msgRow.width * 0.7)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: senderNameMouse.containsMouse ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -565,7 +570,7 @@ Item {
 
                 Loader {
                     id: mediaLoader
-                    active: msgRow.isPhoto && !msgRow.runHead
+                    active: msgRow.isPhoto && !msgRow.runHead && !msgRow.inMediaRun
                             && (msgRow.mediaUrl.length > 0
                                 || (msgRow.messageType === "video" && msgRow.href.length > 0))
                     visible: active
@@ -604,6 +609,7 @@ Item {
                             anchors.fill: parent
                             cache: false
                             errorGlyph: false
+                            animate: msgRow.inViewport
                             source: msgRow.mediaUrl
                             animatedSource: msgRow.extra.animatedUrl ? msgRow.extra.animatedUrl : ""
                             fillMode: Image.PreserveAspectFit
@@ -676,7 +682,7 @@ Item {
 
                 Loader {
                     id: stickerLoader
-                    active: msgRow.isSticker && !msgRow.runHead
+                    active: msgRow.isSticker && !msgRow.runHead && !msgRow.inMediaRun
                     visible: active
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
                     sourceComponent: Item {
@@ -761,6 +767,7 @@ Item {
                                     visible: !tile.sticker
                                     anchors.fill: parent
                                     cache: false
+                                    animate: msgRow.inViewport
                                     source: tile.sticker ? "" : tile.modelData.mediaUrl
                                     animatedSource: !tile.sticker && tile.modelData.animatedUrl ? tile.modelData.animatedUrl : ""
                                     errorGlyph: false
@@ -1383,12 +1390,12 @@ Item {
                             height: Theme.dp(16)
 
                             Repeater {
-                                model: groupSeenRow.uids.slice(0, 4)
+                                model: Math.min(4, groupSeenRow.uids.length)
                                 delegate: Rectangle {
                                     id: seenAvatarItem
-                                    required property string modelData
+                                    readonly property string uid: groupSeenRow.uids[seenAvatarItem.index] || ""
                                     required property int index
-                                    readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.modelData)
+                                    readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
                                     z: 10 - index
                                     width: Theme.dp(16)
                                     height: Theme.dp(16)
@@ -1452,9 +1459,13 @@ Item {
                             }
                         }
                         Text {
-                            textFormat: Text.PlainText
+                            textFormat: Text.StyledText
                             visible: msgRow.showStatus && (!ZaloClient.currentConversationIsGroup || !msgRow.seenUids || msgRow.seenUids.length === 0)
-                            text: msgRow.statusLabel(msgRow.status)
+                            text: msgRow.status === "failed" && msgRow.mine && msgRow.messageType === "text" && msgRow.text.length > 0
+                                  ? msgRow.statusLabel(msgRow.status) + "  <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
+                                  : msgRow.statusLabel(msgRow.status)
+                            linkColor: Theme.zaloBlue
+                            onLinkActivated: ZaloClient.resendFailedText(msgRow.msgId, msgRow.text)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: msgRow.status === "failed" ? Theme.badgeRed

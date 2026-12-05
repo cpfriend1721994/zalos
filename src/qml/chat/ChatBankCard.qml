@@ -14,20 +14,29 @@ ColumnLayout {
     readonly property string accNum: (bankCardBox.isBankCard && bankCardBox.extra.accountNumber) ? String(bankCardBox.extra.accountNumber) : ""
     readonly property string accHolder: (bankCardBox.isBankCard && bankCardBox.extra.accountHolder) ? String(bankCardBox.extra.accountHolder) : ""
     readonly property bool hasDetails: accNum.length > 0
+    readonly property var qr: bankCardBox.hasDetails && bankCardBox.binBank > 0
+                              ? ZaloClient.bankQrModules(bankCardBox.binBank, bankCardBox.accNum, bankCardBox.accHolder, 0, "")
+                              : ({ size: 0, modules: [] })
 
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.dp(10)
-        Rectangle {
-            Layout.preferredWidth: Theme.dp(40)
-            Layout.preferredHeight: Theme.dp(40)
-            radius: width / 2
-            color: Theme.zaloBlueLight
-            ZIcon { anchors.centerIn: parent; name: "bank"; size: 20; color: Theme.zaloBlueTonalText }
+
+        ZQrCode {
+            objectName: "bankCardQr"
+            visible: bankCardBox.qr.size > 0
+            zoomable: true
+            zoomCaption: I18n.t("Quét mã để chuyển khoản", "Scan to transfer")
+            Layout.alignment: Qt.AlignTop
+            implicitWidth: Theme.dp(96)
+            modules: bankCardBox.qr.modules
+            dim: bankCardBox.qr.size
         }
+
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 4
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -102,39 +111,41 @@ ColumnLayout {
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
-        }
-    }
 
-    Rectangle {
-        visible: bankCardBox.hasDetails
-        Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(30)
-        radius: Theme.dp(6)
-        color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
-        RowLayout {
-            anchors.centerIn: parent
-            spacing: 6
-            ZIcon {
-                name: "copy"
-                size: 14
-                color: copyBankMouse.containsMouse ? "#FFFFFF" : Theme.zaloBlueTonalText
-            }
-            Text {
-                text: I18n.t("Sao chép số tài khoản", "Copy account number")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-                color: copyBankMouse.containsMouse ? "#FFFFFF" : Theme.zaloBlueTonalText
-            }
-        }
-        MouseArea {
-            id: copyBankMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                ZaloClient.copyText(bankCardBox.accNum);
-                ZaloClient.showNotice(I18n.t("Đã sao chép số tài khoản", "Account number copied"));
+            Rectangle {
+                visible: bankCardBox.hasDetails
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.dp(4)
+                Layout.preferredHeight: Theme.dp(30)
+                radius: Theme.dp(6)
+                color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 6
+                    ZIcon {
+                        name: "copy"
+                        size: 14
+                        color: copyBankMouse.containsMouse ? Theme.textOnColor : Theme.zaloBlueTonalText
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        text: I18n.t("Sao chép số tài khoản", "Copy account number")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        font.weight: Font.DemiBold
+                        color: copyBankMouse.containsMouse ? Theme.textOnColor : Theme.zaloBlueTonalText
+                    }
+                }
+                MouseArea {
+                    id: copyBankMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        ZaloClient.copyText(bankCardBox.accNum);
+                        ZaloClient.showNotice(I18n.t("Đã sao chép số tài khoản", "Account number copied"));
+                    }
+                }
             }
         }
     }

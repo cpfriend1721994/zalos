@@ -1,3 +1,4 @@
+#include "network/timeouts.h"
 #include "avatar_image_provider.h"
 #include "../network/guarded_network_access_manager.h"
 
@@ -54,7 +55,7 @@ QNetworkAccessManager* sharedNam() {
     static QPointer<QNetworkAccessManager> s_nam;
     if (!s_nam) {
         s_nam = new QNetworkAccessManager(QCoreApplication::instance());
-        s_nam->setTransferTimeout(30000);
+        s_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kAvatarTransferMs);
     }
     return s_nam;
 }

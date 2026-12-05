@@ -1,4 +1,6 @@
+#include "timeouts.h"
 #include "zalo_session.h"
+#include "json_view.h"
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
 #include "url_policy.h"
@@ -42,14 +44,6 @@ const QString ZaloSession::kDefaultUserAgent =
 
 namespace {
 
-QString compactJson(const QJsonObject& obj) {
-    return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-QString compactJsonArray(const QJsonArray& arr) {
-    return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-}
-
 QByteArray encodeQuery(const QList<QPair<QString, QString>>& items) {
     QByteArray out;
     for (const auto& item : items) {
@@ -70,14 +64,6 @@ QString sanitizeUploadFilename(const QString& name) {
         out.append(c);
     }
     return out.isEmpty() ? QStringLiteral("file") : out;
-}
-
-QJsonValue parseMaybeJsonString(const QJsonValue& value) {
-    if (!value.isString()) return value;
-    const QJsonDocument doc = QJsonDocument::fromJson(value.toString().toUtf8());
-    if (doc.isObject()) return doc.object();
-    if (doc.isArray()) return doc.array();
-    return value;
 }
 
 }
@@ -109,7 +95,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
     m_pingTimer.setSingleShot(false);
     connect(&m_pingTimer, &QTimer::timeout, this, [this]() {
         sendWs(2, 1, QJsonObject{{"eventId", QDateTime::currentMSecsSinceEpoch()}}, QString());
-        m_pongWatchdog.start(15000);
+        m_pongWatchdog.start(Timeouts::kPongWatchdogMs);
     });
 
     m_wsReconnectTimer.setSingleShot(true);
@@ -174,7 +160,7 @@ void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offl
     request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
 
     auto* reply = m_nam->get(request);
-    QTimer::singleShot(15000, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    QTimer::singleShot(Timeouts::kRequestMs, reply, [reply] { if (reply->isRunning()) reply->abort(); });
     const auto generation = m_sessionGen;
     const auto requestKey = encryptor.encryptKey().toUtf8();
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, owner, requestKey, done = std::move(done)] {
@@ -220,7 +206,7 @@ void ZaloSession::enableGroupCalls(std::function<void(bool)> done) {
     request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
 
     auto* reply = m_nam->get(request);
-    QTimer::singleShot(15000, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    QTimer::singleShot(Timeouts::kRequestMs, reply, [reply] { if (reply->isRunning()) reply->abort(); });
     const auto generation = m_sessionGen;
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, done = std::move(done)] {
         reply->deleteLater();

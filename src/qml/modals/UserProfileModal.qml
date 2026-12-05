@@ -23,6 +23,34 @@ Item {
         }
     }
     ZConfirmDialog {
+        id: avatarDeleteConfirm
+        objectName: "avatarDeleteConfirmDialog"
+        property string pendingPhotoId: ""
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.deleteMyAvatar(avatarDeleteConfirm.pendingPhotoId)
+    }
+    ZConfirmDialog {
+        id: blockConfirm
+        objectName: "blockConfirmDialog"
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Chặn người này?", "Block this person?")
+        okText: I18n.t("Chặn", "Block")
+        onAccepted: ZaloClient.blockUser(ZaloClient.profileUserId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
+    ZConfirmDialog {
         id: reportConfirm
         maxWidth: Theme.dp(360)
         danger: true
@@ -50,6 +78,15 @@ Item {
     z: 999
 
     property bool isEditing: false
+    property bool profileSaving: false
+
+    Connections {
+        target: ZaloClient
+        function onProfileUpdateFinished(ok: bool): void {
+            root.profileSaving = false;
+            if (ok) root.isEditing = false;
+        }
+    }
     property int editGender: ZaloClient.profileGender
     property bool friendRequestPending: false
     property string friendRequestTarget: ""
@@ -920,7 +957,10 @@ Item {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.deleteMyAvatar(avatarCell.photoIdStr)
+                                        onClicked: {
+                                            avatarDeleteConfirm.pendingPhotoId = avatarCell.photoIdStr;
+                                            avatarDeleteConfirm.open();
+                                        }
                                     }
                                 }
                             }
@@ -1085,7 +1125,7 @@ Item {
                                     if (ZaloClient.profileIsBlocked) {
                                         ZaloClient.unblockUser(ZaloClient.profileUserId);
                                     } else {
-                                        ZaloClient.blockUser(ZaloClient.profileUserId);
+                                        blockConfirm.open();
                                     }
                                 }
                             }
@@ -1291,7 +1331,8 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: I18n.t("Lưu thay đổi", "Save")
+                                textFormat: Text.PlainText
+                                text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...") : I18n.t("Lưu thay đổi", "Save")
                                 font.family: Theme.fontFamily
                                 font.weight: Font.DemiBold
                                 font.pixelSize: Theme.fontBody
@@ -1300,9 +1341,10 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
+                                enabled: !root.profileSaving
                                 onClicked: {
-                                    ZaloClient.updateMyProfile(nameEdit.text, root.editGender, dobEdit.text, bioEdit.text)
-                                    root.isEditing = false
+                                    root.profileSaving = true;
+                                    ZaloClient.updateMyProfile(nameEdit.text, root.editGender, dobEdit.text, bioEdit.text);
                                 }
                             }
                         }

@@ -30,6 +30,11 @@ Item {
             extras: []
         },
         {
+            title: I18n.t("Cuộc gọi", "Calls"),
+            commands: ["call.answer", "call.decline", "call.toggleMic", "call.toggleCamera", "call.hangup"],
+            extras: []
+        },
+        {
             title: I18n.t("Giao diện & ứng dụng", "Interface & app"),
             commands: ["privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.hide", "app.quit", "app.shortcuts"],
             extras: [
@@ -57,6 +62,11 @@ Item {
         case "composer.replyPrevious": return I18n.t("Trả lời tin nhắn trước", "Reply to previous message");
         case "composer.replyNext": return I18n.t("Trả lời tin nhắn sau", "Reply to next message");
         case "composer.voice": return I18n.t("Ghi âm tin nhắn thoại", "Record a voice message");
+        case "call.answer": return I18n.t("Trả lời cuộc gọi", "Answer call");
+        case "call.decline": return I18n.t("Từ chối cuộc gọi", "Decline call");
+        case "call.toggleMic": return I18n.t("Bật/tắt micro trong cuộc gọi", "Mute or unmute during a call");
+        case "call.toggleCamera": return I18n.t("Bật/tắt camera trong cuộc gọi", "Turn camera on or off during a call");
+        case "call.hangup": return I18n.t("Kết thúc cuộc gọi", "End call");
         case "privacy.antiPeeking": return I18n.t("Bật/tắt chống nhìn trộm", "Toggle anti-peeking");
         case "app.zoomIn": return I18n.t("Phóng to giao diện", "Zoom in interface");
         case "app.zoomOut": return I18n.t("Thu nhỏ giao diện", "Zoom out interface");

@@ -1,3 +1,4 @@
+#include "timeouts.h"
 #include "zalo_session.h"
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
@@ -15,18 +16,6 @@
 namespace Zalos::Core::Network {
 
 namespace {
-
-QString compactJson(const QJsonObject& obj) {
-    return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-QJsonValue parseMaybeJsonString(const QJsonValue& value) {
-    if (!value.isString()) return value;
-    const QJsonDocument doc = QJsonDocument::fromJson(value.toString().toUtf8());
-    if (doc.isObject()) return doc.object();
-    if (doc.isArray()) return doc.array();
-    return value;
-}
 
 }
 
@@ -52,7 +41,7 @@ void ZaloSession::probeRealtime() {
         return;
     }
     sendWs(2, 1, QJsonObject{{"eventId", QDateTime::currentMSecsSinceEpoch()}}, QString());
-    m_pongWatchdog.start(15000);
+    m_pongWatchdog.start(Timeouts::kPongWatchdogMs);
 }
 
 void ZaloSession::connectRealtime() {
@@ -380,12 +369,14 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         if (!key.isEmpty() && parsed.value("data").isString()) {
             json = ZaloCrypto::decodeEventData(parsed.value("data").toString(), parsed.value("encrypt").toInt(-1), key, &ok);
         }
+        const QJsonObject jsonData = ok ? QJsonDocument::fromJson(json).object().value("data").toObject() : QJsonObject();
         ZaloSession* target = self.data();
         if (!target) return;
-        QMetaObject::invokeMethod(target, [self, entry, parsed, json, ok, gen]() {
+        QMetaObject::invokeMethod(target, [self, entry, parsed, json, jsonData, ok, gen]() {
             if (!self || gen != self->m_wsInboxGen) return;
             entry->parsed = parsed;
             entry->json = json;
+            entry->jsonData = jsonData;
             entry->jsonOk = ok;
             entry->preDecoded = true;
             entry->ready = true;
@@ -498,7 +489,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
                                   : ZaloCrypto::decodeEventData(parsed.value("data").toString(),
                                                                 parsed.value("encrypt").toInt(-1), m_cipherKey, &ok);
     if (!ok) return;
-    const QJsonObject data = QJsonDocument::fromJson(json).object().value("data").toObject();
+    const QJsonObject data = reuse ? entry.jsonData : QJsonDocument::fromJson(json).object().value("data").toObject();
 
     if (cmd == 533) {
         if (data.contains("queueId") && data.contains("ids")) {

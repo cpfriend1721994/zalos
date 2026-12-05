@@ -30,6 +30,12 @@ Rectangle {
         Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
         radius: width / 2
         color: "transparent"
+        Accessible.role: Accessible.PageTab
+        Accessible.name: btn.tip
+        Accessible.checkable: true
+        Accessible.checked: btn.active
+        Accessible.focusable: true
+        Accessible.onPressAction: btn.clicked()
         scale: btnMouse.pressed ? 0.93 : (btnMouse.containsMouse ? 1.05 : 1.0)
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
 
@@ -220,7 +226,7 @@ Rectangle {
 
         RailButton {
             icon: "my_docs"
-            tip: I18n.t("My Documents", "My Documents")
+            tip: I18n.t("Tài liệu của tôi", "My Documents")
             active: root.currentTab === "cloud" || (root.currentTab === "messages" && ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
             onClicked: {
                 ZaloClient.openMyCloud();

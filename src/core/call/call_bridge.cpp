@@ -1,3 +1,4 @@
+#include "network/epoch_time.h"
 #include "call_bridge.h"
 #include "platform/multimedia_support.h"
 
@@ -393,7 +394,7 @@ bool CallBridge::ensureEngine() {
         connect(server, &QTcpServer::newConnection, this, [this, self, gen, server, role]() {
             if (!self || gen != m_engineGen) return;
             while (QTcpSocket* sock = server->nextPendingConnection()) {
-                auto* pending = new QByteArray;
+                auto pending = std::make_shared<QByteArray>();
                 connect(sock, &QTcpSocket::readyRead, this, [this, self, gen, sock, pending, role]() {
                     if (!self || gen != m_engineGen) return;
                     if (!sock->property("authed").toBool()) {
@@ -440,8 +441,7 @@ bool CallBridge::ensureEngine() {
                         drainUiBuffer();
                     }
                 });
-                connect(sock, &QTcpSocket::disconnected, sock, [sock, pending]() {
-                    delete pending;
+                connect(sock, &QTcpSocket::disconnected, sock, [sock]() {
                     sock->deleteLater();
                 });
             }
@@ -1262,7 +1262,7 @@ void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
     }
     const QString act = content.value("act").toString();
     qint64 ts = content.value("data").toObject().value("ts").toVariant().toLongLong();
-    if (ts > 0 && ts < 100000000000LL) ts *= 1000;
+    ts = Zalos::Core::Network::epochMs(ts);
 
     const bool incoming = act == "request" || act == "group_request";
     if (incoming && ts > 0 && QDateTime::currentMSecsSinceEpoch() - ts > 60000) return;
@@ -1275,18 +1275,26 @@ void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
 }
 
 void CallBridge::drainUiBuffer() {
+    qsizetype pos = 0;
+    const auto compact = [this, &pos]() {
+        if (pos > 0) {
+            m_uiBuffer.remove(0, pos);
+            pos = 0;
+        }
+    };
     for (;;) {
+        const qsizetype available = m_uiBuffer.size() - pos;
         if (m_uiDiscardBytes > 0) {
-            const qint64 n = qMin<qint64>(m_uiDiscardBytes, m_uiBuffer.size());
-            m_uiBuffer.remove(0, n);
+            const qint64 n = qMin<qint64>(m_uiDiscardBytes, available);
+            pos += n;
             m_uiDiscardBytes -= n;
-            if (m_uiDiscardBytes > 0) return;
+            if (m_uiDiscardBytes > 0) break;
             continue;
         }
         if (m_uiSkipBytes > 0) {
-            if (m_uiBuffer.size() < m_uiSkipBytes) return;
-            const QByteArray payload = m_uiBuffer.left(m_uiSkipBytes);
-            m_uiBuffer.remove(0, m_uiSkipBytes);
+            if (available < m_uiSkipBytes) break;
+            const QByteArray payload = m_uiBuffer.mid(pos, m_uiSkipBytes);
+            pos += m_uiSkipBytes;
             m_uiSkipBytes = 0;
             const bool groupFrame = m_lastVideoSrc != 0 && isGroup();
             if (groupFrame) noteGroupVideo(m_lastVideoSrc);
@@ -1294,15 +1302,16 @@ void CallBridge::drainUiBuffer() {
                 if (!m_lastVideoKey && m_pendingVideoFrames.load(std::memory_order_relaxed) >= (groupFrame ? 12 : 4)) {
                     continue;
                 }
+                compact();
                 startVideoPipeline();
                 if (m_videoDecoder) m_pendingVideoFrames.fetch_add(1, std::memory_order_relaxed);
                 emit videoFrameReceived(m_lastVideoKey, m_lastVideoCodec, payload, m_lastVideoSrc);
             }
         }
-        const int nl = m_uiBuffer.indexOf('\n');
-        if (nl < 0) return;
-        const QByteArray line = m_uiBuffer.left(nl);
-        m_uiBuffer.remove(0, nl + 1);
+        const qsizetype nl = m_uiBuffer.indexOf('\n', pos);
+        if (nl < 0) break;
+        const QByteArray line = m_uiBuffer.mid(pos, nl - pos);
+        pos = nl + 1;
         if (line.trimmed().isEmpty()) continue;
         const QJsonObject head = QJsonDocument::fromJson(line).object();
         if (head.contains("bin")) {
@@ -1317,8 +1326,10 @@ void CallBridge::drainUiBuffer() {
             m_lastVideoSrc = head.value("src").toInt();
             continue;
         }
+        compact();
         onUiMessage(head);
     }
+    compact();
 }
 
 void CallBridge::sendUi(const QJsonObject& action) {

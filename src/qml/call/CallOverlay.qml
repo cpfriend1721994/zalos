@@ -464,6 +464,19 @@ Item {
                     const key = JSON.stringify(rows);
                     if (key === groupVideoGrid.lastKey) return;
                     groupVideoGrid.lastKey = key;
+                    let sameLayout = groupTiles.count === rows.length;
+                    for (let k = 0; sameLayout && k < rows.length; ++k) {
+                        if (groupTiles.get(k).sid !== rows[k].sid) sameLayout = false;
+                    }
+                    if (sameLayout) {
+                        for (let k = 0; k < rows.length; ++k) {
+                            const current = groupTiles.get(k);
+                            for (const field in rows[k]) {
+                                if (current[field] !== rows[k][field]) groupTiles.setProperty(k, field, rows[k][field]);
+                            }
+                        }
+                        return;
+                    }
                     groupTiles.clear();
                     for (let r = 0; r < rows.length; ++r) groupTiles.append(rows[r]);
                 }
@@ -548,6 +561,8 @@ Item {
                                     id: memberNameText
                                     text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : memberTile.name
                                     textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    width: Math.min(implicitWidth, Theme.dp(160))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: "#FFFFFF"
@@ -1466,6 +1481,31 @@ Item {
         sequence: "Esc"
         enabled: root.screenPickerOpen && root.phase === "connected"
         onActivated: if (ZaloClient.calls) ZaloClient.calls.closeScreenPicker()
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.answer")
+        enabled: root.phase === "incoming"
+        onActivated: if (ZaloClient.calls) ZaloClient.calls.accept(false)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.decline")
+        enabled: root.phase === "incoming"
+        onActivated: if (ZaloClient.calls) ZaloClient.calls.reject()
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.toggleMic")
+        enabled: root.phase === "connected"
+        onActivated: if (ZaloClient.calls) ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.toggleCamera")
+        enabled: root.phase === "connected" && !!(ZaloClient.calls && ZaloClient.calls.cameraAvailable)
+        onActivated: if (ZaloClient.calls) ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("call.hangup")
+        enabled: root.phase !== "" && root.phase !== "ended" && root.phase !== "incoming"
+        onActivated: if (ZaloClient.calls) ZaloClient.calls.hangup()
     }
 
     MouseArea {

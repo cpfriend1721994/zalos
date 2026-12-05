@@ -110,6 +110,19 @@ void UiState::setShowBusinessToolsModal(bool show) {
 
 void UiState::closeBusinessTools() { setShowBusinessToolsModal(false); }
 
+void UiState::openBankAccounts(const QString& prefillText) {
+    m_bankPrefillText = prefillText;
+    m_showBankAccountsModal = true;
+    emit bankAccountsModalChanged();
+}
+
+void UiState::closeBankAccounts() {
+    if (!m_showBankAccountsModal && m_bankPrefillText.isEmpty()) return;
+    m_showBankAccountsModal = false;
+    m_bankPrefillText.clear();
+    emit bankAccountsModalChanged();
+}
+
 void UiState::openGroupCallPicker(const QString& groupId) {
     if (groupId.isEmpty() || m_groupCallPickerId == groupId) return;
     m_groupCallPickerId = groupId;

@@ -48,6 +48,28 @@ Rectangle {
     property string searchTab: "chats"
     property bool searchTabPicked: false
     readonly property int searchChatCount: convList.count + ZaloClient.hiddenSearch.count
+    property bool pendingFirstHit: false
+
+    function openFirstPersonHit(): void {
+        if (!root.searching || root.searchTab !== "people") {
+            root.pendingFirstHit = false;
+            return;
+        }
+        if (ZaloClient.openFirstPeopleHit()) {
+            root.pendingFirstHit = false;
+            searchInput.text = "";
+        } else {
+            root.pendingFirstHit = true;
+        }
+    }
+
+    Connections {
+        target: ZaloClient.peopleSearch
+        function onCountChanged(): void {
+            if (root.pendingFirstHit) root.openFirstPersonHit();
+        }
+    }
+
     function searchTabCount(tab: string): int {
         if (tab === "people") return ZaloClient.peopleSearch.count;
         if (tab === "messages") return ZaloClient.messageSearch.count;
@@ -262,6 +284,7 @@ Rectangle {
 
                         TextInput {
                             id: searchInput
+                            onTextEdited: root.pendingFirstHit = false
                             ZEditMenu {
                                 id: searchInputEditMenu
                                 target: searchInput
@@ -295,8 +318,8 @@ Rectangle {
                             }
                             onTextChanged: syncQuery()
                             onPreeditTextChanged: syncQuery()
-                            Keys.onReturnPressed: function(event) { event.accepted = true; Qt.inputMethod.commit(); syncQuery(); }
-                            Keys.onEnterPressed: function(event) { event.accepted = true; Qt.inputMethod.commit(); syncQuery(); }
+                            Keys.onReturnPressed: function(event) { event.accepted = true; Qt.inputMethod.commit(); syncQuery(); root.openFirstPersonHit(); }
+                            Keys.onEnterPressed: function(event) { event.accepted = true; Qt.inputMethod.commit(); syncQuery(); root.openFirstPersonHit(); }
                             Timer {
                                 id: searchDebounce
                                 interval: 150
@@ -809,7 +832,7 @@ Rectangle {
         UpdateBanner {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            visible: !root.searching && (ZaloClient.updateBannerVisible || ZaloClient.whatsNewVersion.length > 0)
+            visible: !root.searching && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion.length > 0)
         }
 
         Text {

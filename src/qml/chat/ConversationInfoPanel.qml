@@ -28,26 +28,30 @@ Rectangle {
         + (ZaloClient.currentConversationCanShareContact ? 1 : 0) + (ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
 
-    property var members: []
+    property list<var> members
     readonly property int membersCount: root.members.length
     property string myRole: ""
     property bool showAllMembers: false
     property string trackedConvId: ""
     readonly property int memberLimit: 5
-    property var sharedMedia: []
+    property list<var> memberPreview
+    property list<var> sharedMedia
     readonly property int sharedMediaCount: root.sharedMedia.length
-    property var sharedFiles: []
+    property list<var> sharedFiles
     readonly property int sharedFilesCount: root.sharedFiles.length
-    property var sharedLinks: []
+    property list<var> sharedLinks
     readonly property int sharedLinksCount: root.sharedLinks.length
 
     function refreshMembers(): void {
         if (!root.visible || !ZaloClient.currentConversationIsGroup) {
             root.members = [];
+            root.memberPreview = [];
             root.myRole = "";
             return;
         }
-        root.members = ZaloClient.groupMembers(ZaloClient.currentConversationId);
+        const all = ZaloClient.groupMembers(ZaloClient.currentConversationId);
+        root.members = all;
+        root.memberPreview = all.slice(0, root.memberLimit);
         root.myRole = ZaloClient.myGroupRole(ZaloClient.currentConversationId);
     }
 
@@ -74,12 +78,13 @@ Rectangle {
             ImageViewerState.show(list, found);
             return;
         }
+        const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
         let sharedIdx = -1;
-        for (let i = 0; i < root.sharedMediaCount; ++i) {
-            if (root.sharedMedia[i].msgId === msgId) { sharedIdx = i; break; }
+        for (let i = 0; i < media.length; ++i) {
+            if (media[i].msgId === msgId) { sharedIdx = i; break; }
         }
-        if (root.sharedMediaCount > 0) {
-            ImageViewerState.show(root.sharedMedia, Math.max(0, sharedIdx));
+        if (media.length > 0) {
+            ImageViewerState.show(media, Math.max(0, sharedIdx));
         }
     }
 
@@ -206,6 +211,25 @@ Rectangle {
         return dd.getTime() > Date.now() ? dd.getTime() : -1;
     }
 
+    ZConfirmDialog {
+        id: removeReminderConfirm
+        objectName: "removeReminderConfirmDialog"
+        property string pendingId: ""
+        maxWidth: 320
+        danger: true
+        title: I18n.t("Xóa nhắc hẹn này?", "Delete this reminder?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.removeReminder(removeReminderConfirm.pendingId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
     ZConfirmDialog {
         id: reminderDialog
         maxWidth: 320
@@ -991,7 +1015,10 @@ Rectangle {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.removeReminder(remRow.remId)
+                                        onClicked: {
+                                            removeReminderConfirm.pendingId = remRow.remId;
+                                            removeReminderConfirm.open();
+                                        }
                                     }
                                 }
                             }
@@ -1066,7 +1093,7 @@ Rectangle {
                         boundsBehavior: Flickable.StopAtBounds
                         cacheBuffer: 160
                         reuseItems: true
-                        model: root.showAllMembers ? root.members : root.members.slice(0, root.memberLimit)
+                        model: root.showAllMembers ? root.members : root.memberPreview
                         T.ScrollBar.vertical: ZScrollBar { policy: root.showAllMembers && membersList.contentHeight > membersList.height ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff }
                         delegate: Rectangle {
                             id: memberRow

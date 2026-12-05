@@ -358,6 +358,23 @@ inline QString parseReactionSnapshot(const QJsonObject& msg) {
     return order.mid(0, 3).join(QString()) + (total > 1 ? QLatin1Char(' ') + QString::number(total) : QString());
 }
 
+inline void collectJsonKeyPaths(const QJsonValue& value, const QString& prefix, QStringList* out, int depth = 0) {
+    if (depth > 6 || out->size() >= 80) return;
+    if (value.isObject()) {
+        const QJsonObject obj = value.toObject();
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
+            const QString path = prefix.isEmpty() ? it.key() : prefix + QLatin1Char('.') + it.key();
+            const char* type = it.value().isString() ? "string" : it.value().isDouble() ? "number"
+                               : it.value().isBool() ? "bool" : it.value().isObject() ? "object"
+                               : it.value().isArray() ? "array" : "null";
+            out->append(path + QLatin1Char(':') + QLatin1String(type));
+            collectJsonKeyPaths(it.value(), path, out, depth + 1);
+        }
+    } else if (value.isArray() && !value.toArray().isEmpty()) {
+        collectJsonKeyPaths(value.toArray().first(), prefix + QStringLiteral("[]"), out, depth + 1);
+    }
+}
+
 struct BankCardFields {
     int binBank{0};
     QString bankName;

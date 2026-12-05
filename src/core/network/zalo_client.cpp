@@ -241,9 +241,7 @@ ZaloClient::ZaloClient(QObject* parent)
     m_appLock = new Platform::AppLock(this);
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::flushPendingDeepLink);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::flushPendingDeepLink, Qt::QueuedConnection);
-    m_updateTimer = new QTimer(this);
-    m_updateTimer->setInterval(30 * 60 * 1000);
-    connect(m_updateTimer, &QTimer::timeout, this, [this]() { maybeAutoCheckUpdates(false); });
+    m_updates = new UpdateController([this](const QString& vi, const QString& en) { return L(vi, en); }, this);
     m_pendingDeleteTimer = new QTimer(this);
     m_pendingDeleteTimer->setSingleShot(true);
     m_pendingDeleteTimer->setInterval(5000);
@@ -337,6 +335,7 @@ ZaloClient::ZaloClient(QObject* parent)
         };
         m_labelManager = new LabelManager(std::move(hooks), this);
     }
+    m_bankDirectory = new BankDirectory(this);
     {
         BusinessTools::Hooks hooks;
         hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
@@ -718,7 +717,7 @@ void ZaloClient::loadSession() {
     m_interfaceScale = normalizeInterfaceScale(settings.value("appearance/interfaceScale", 100).toInt());
     m_customWindowFrame = Platform::WindowFrame::customFrameEnabled();
     m_startupCustomWindowFrame = m_customWindowFrame;
-    m_whatsNewVersion = whatsNewFor(settings.value("settings/lastRunVersion").toString(), appVersion());
+    m_updates->noteWhatsNewVersion(UpdateController::whatsNewFor(settings.value("settings/lastRunVersion").toString(), appVersion()));
     settings.setValue("settings/lastRunVersion", appVersion());
     const QString savedReaction = settings.value("settings/defaultReaction", "like").toString();
     m_defaultReaction = QStringLiteral("like");

@@ -689,10 +689,13 @@ QStringList SystemTrayController::launcherDesktopFiles() {
     add(QGuiApplication::desktopFileName());
     const QString appImage = Fs::FileUtils::trustedAppImagePath().section(QLatin1Char('/'), -1);
     if (!appImage.isEmpty()) {
+        static const QRegularExpression appImageSuffix(QStringLiteral("\\.AppImage$"), QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression unsafeRun(QStringLiteral("[^A-Za-z0-9._-]+"));
+        static const QRegularExpression edgeDashes(QStringLiteral("^-+|-+$"));
         QString base = appImage;
-        base.remove(QRegularExpression(QStringLiteral("\\.AppImage$"), QRegularExpression::CaseInsensitiveOption));
-        base.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]+")), QStringLiteral("-"));
-        add(base.remove(QRegularExpression(QStringLiteral("^-+|-+$"))));
+        base.remove(appImageSuffix);
+        base.replace(unsafeRun, QStringLiteral("-"));
+        add(base.remove(edgeDashes));
     }
     add(QStringLiteral("zalos"));
     return names;
