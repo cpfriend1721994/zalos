@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Labelled Bank Fields:** each field in the bank accounts window has a title, so it is clear what to enter.
 - **Consistent Empty States:** empty lists across the app use the same empty-state design, with the same icon, title and text style.
 
+- **Smaller Packages:** the JPEG XL image plugin only reads images now, about 2 MB smaller unpacked.
+
 ### Performance
 
 - **Fewer Photo Decodes in Runs:** a run of photos sent together decodes only the photos on screen; hidden photos in the run are no longer loaded.
