@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include <QSqlError>
 
 namespace {
 void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync) {
@@ -3077,6 +3078,64 @@ private slots:
         QVERIFY(QDir(avatarDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
         QVERIFY(QDir(videoDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
         QVERIFY(QFile::exists(dlFile.fileName()));
+    }
+
+    void testMediaRekeyUsesMessageIndexes() {
+        using Zalos::Core::Offline::MediaArchive;
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        QVERIFY(archive.bindAccount(QStringLiteral("u-rekey-plan")));
+
+        const QString conn = QStringLiteral("rekey_plan_probe");
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
+            db.setDatabaseName(archive.indexDatabasePath());
+            QVERIFY(db.open());
+            const QStringList statements = MediaArchive::rekeyStatements();
+            QCOMPARE(statements.size(), 4);
+            QStringList conversationScans;
+            for (const QString& sql : statements) {
+                QSqlQuery q(db);
+                QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + sql), qPrintable(q.lastError().text()));
+                q.bindValue(QStringLiteral(":new_id"), QStringLiteral("srv-1"));
+                q.bindValue(QStringLiteral(":conv"), QStringLiteral("conv-1"));
+                q.bindValue(QStringLiteral(":cli"), QStringLiteral("cli-1"));
+                QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+                QStringList plan;
+                while (q.next()) plan << q.value(3).toString();
+                const QString detail = plan.join(QStringLiteral(" | "));
+                const bool usesMessageIndex = detail.contains(QStringLiteral("_msg ")) || detail.contains(QStringLiteral("_cli "));
+                if (!usesMessageIndex) conversationScans << detail + QStringLiteral(" <- ") + sql;
+            }
+            QVERIFY2(conversationScans.isEmpty(), qPrintable(conversationScans.join(QLatin1Char('\n'))));
+
+            QSqlQuery seed(db);
+            QVERIFY(seed.prepare(QStringLiteral(
+                "INSERT INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path) "
+                "VALUES (:h, :u, :m, :c, 'conv-1', 'photos', 'p.jpg');")));
+            const QList<QStringList> rows{{QStringLiteral("h-zero"), QStringLiteral("0"), QStringLiteral("0")},
+                                          {QStringLiteral("h-real"), QStringLiteral("cli-2"), QStringLiteral("cli-2")}};
+            for (const QStringList& row : rows) {
+                seed.bindValue(QStringLiteral(":h"), row.at(0));
+                seed.bindValue(QStringLiteral(":u"), QStringLiteral("https://example.invalid/") + row.at(0));
+                seed.bindValue(QStringLiteral(":m"), row.at(1));
+                seed.bindValue(QStringLiteral(":c"), row.at(2));
+                QVERIFY2(seed.exec(), qPrintable(seed.lastError().text()));
+            }
+            archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("0"), QStringLiteral("srv-zero"));
+            archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("cli-2"), QStringLiteral("srv-2"));
+            QSqlQuery check(db);
+            QVERIFY(check.exec(QStringLiteral("SELECT url_hash, msg_id FROM media_items ORDER BY url_hash;")));
+            QHash<QString, QString> ids;
+            while (check.next()) ids.insert(check.value(0).toString(), check.value(1).toString());
+            QCOMPARE(ids.value(QStringLiteral("h-zero")), QStringLiteral("0"));
+            QCOMPARE(ids.value(QStringLiteral("h-real")), QStringLiteral("srv-2"));
+        }
+        QSqlDatabase::removeDatabase(conn);
+        archive.unbindAccount();
     }
 
     void testMediaArchiveLifecycleAndPolicy() {
