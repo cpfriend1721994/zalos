@@ -42,12 +42,12 @@ fi
 
 _detach=0
 if [ -n "${APPIMAGE:-}" ] && [ -z "${ZALOS_NO_DETACH:-}" ] && [ -z "${ZALOS_DEBUG:-}" ] && [ -z "${ZALOS_FOREGROUND:-}" ] \
-   && [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ] && [ ! -e /run/firejail ] \
+   && [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ] && [ "${container:-}" != firejail ] && [ -z "${FIREJAIL_QUIET:-}" ] \
    && [ -t 0 ] && [ -t 1 ] && command -v setsid >/dev/null 2>&1; then
     _detach=1
     for _arg in "$@"; do
         case "${_arg}" in
-            --debug|--test-gui|--screenshot|--screenshot=*|-h|--help|-v|--version|-f|--foreground)
+            --debug|--test-gui|--check-deps|--probe-vulkan|--screenshot|--screenshot=*|-h|--help|-v|--version|-f|--foreground)
                 _detach=0
                 break
                 ;;
@@ -57,9 +57,13 @@ fi
 
 if [ "${_detach}" -eq 1 ]; then
     if ! grep -Fq " ${APPDIR} " /proc/mounts 2>/dev/null; then
-        APPIMAGE_EXTRACT_AND_RUN=1 ZALOS_NO_DETACH=1 setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+        export APPIMAGE_EXTRACT_AND_RUN=1
+    fi
+    export ZALOS_NO_DETACH=1
+    if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true >/dev/null 2>&1; then
+        systemd-run --user --scope --quiet --unit="zalos-$$" setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
     else
-        ZALOS_NO_DETACH=1 setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+        setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
     fi
     exit 0
 fi
