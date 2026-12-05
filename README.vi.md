@@ -49,16 +49,18 @@
 - **Tự đổi giao diện sáng/tối & chọn phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
   thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), và tìm kiếm toàn bộ lịch sử;
-  trạng thái đã đọc đồng bộ với điện thoại và các thiết bị khác.
+  trạng thái đã đọc đồng bộ với điện thoại và các thiết bị khác cho chat 1-1 và nhóm; Official Account và chat phụ chưa được đồng bộ.
 - **Bình chọn như Zalo PC** — thẻ bình chọn và dòng hoạt động ngay trong chat, cửa sổ bình chọn đầy đủ (chọn một/nhiều, đổi hoặc bỏ bình chọn,
   thêm phương án, xem ai đã chọn), đủ thiết lập khi tạo (ghim, thời hạn, ẩn kết quả, ẩn người bình chọn) và khóa bình chọn cho người tạo/quản trị viên.
 - **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại.
-- **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm đang ở giai đoạn thử nghiệm.
+- **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, lưới thành viên hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Cuộc gọi nhóm đến chưa được kiểm chứng với cuộc gọi nhóm thực tế. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
 - **My Documents** — luồng lưu trữ cá nhân với bộ lọc nhanh ảnh, video, tệp và liên kết.
 - **Tiện ích máy tính** — chụp màn hình (`Ctrl+Alt+S`), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness đầy đủ API (tra cứu hồ sơ, quản lý danh mục & sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
 - **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
 - **An toàn & thiết bị** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), báo cáo vi phạm từ tin nhắn/hồ sơ và xem thiết bị liên kết trong Cài đặt.
 - **Cảm xúc (Reactions)** — thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn (tắt được trong Cài đặt), và nút trên khung chat để lần lượt đi tới các tin có cảm xúc chưa xem, từ cũ đến mới.
+  - Thông báo chỉ hiện khi Zalos đang chạy và cửa sổ không ở tiêu điểm; cảm xúc nhận khi Zalos đã đóng sẽ không có thông báo.
+  - Việc báo cho máy chủ rằng bạn đã xem cảm xúc là best-effort và chưa được kiểm chứng với tài khoản Zalo thực tế.
 - **Hộp thoại chọn tệp gốc** — chọn ảnh, tệp, ảnh đại diện, ảnh nền và nơi lưu mở hộp thoại của chính desktop qua XDG portal (dự phòng `zenity`/`kdialog`).
 - **Khay hệ thống** — hiển thị số tin chưa đọc, huy hiệu trạng thái gọi và menu điều khiển cuộc gọi (tắt mic, loa, camera, chia sẻ màn hình, kết thúc) kèm cơ chế tự thu nhỏ khi desktop không hỗ trợ khay.
 - **Lịch sử ngoại tuyến** — xem lại hội thoại cả khi không có kết nối.
@@ -72,8 +74,8 @@
 
 ## 📥 Cài đặt
 
-Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ,
-Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ trong container trên cả bản cũ nhất lẫn mới nhất (kể cả cài tối giản không kèm gói tùy chọn); CI chỉ build và phát hành gói
+Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ.
+Trước mỗi bản phát hành. Kiểm tra cài đặt sạch được chạy cục bộ trong container trên cả bản cũ nhất lẫn mới nhất (kể cả cài tối giản không kèm gói tùy chọn); CI chỉ build và phát hành gói
 trước khi phát hành.
 
 ### Bảng ma trận cài đặt (Install Matrix)
@@ -160,7 +162,7 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): đọc ảnh JPEG XL (`.jxl`); liên kết tĩnh vào plugin `kimg_jxl`
 * KDE kimageformats 6.24.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.11.3, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb` và `.rpm`
 * Thư viện phụ thuộc của libjxl: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 và skcms được build gộp vào plugin
-* OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-7`
+* OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
 
@@ -168,7 +170,7 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 
 ## 🛠️ Build từ mã nguồn
 
-Quá trình build chạy trong container, nên chỉ cần `docker` (or `podman`) kèm Compose và Git.
+Quá trình build chạy trong container, nên chỉ cần `docker` (hoặc `podman`) kèm Compose và Git.
 
 ```bash
 git clone https://github.com/cpfriend1721994/zalos.git
@@ -180,11 +182,11 @@ docker compose run --rm gui-check        # kiểm tra GUI headless
 
 docker compose run --rm package-appimage # dist/Zalos-*.AppImage
 docker compose run --rm package-deb      # dist/zalos_*_amd64.deb
-docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm repackaged from the .deb build)
+docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm đóng gói lại từ bản build .deb)
 docker compose run --rm package-nix      # dist/*-nixos.tar.gz
 ```
 
-Đẩy một tag theo chuẩn semantic (`git tag v1.4.2 && git push origin v1.4.2 sẽ build toàn bộ gói và phát hành
+Đẩy một tag theo chuẩn semantic (`git tag v1.4.3 && git push origin v1.4.3`) sẽ build toàn bộ gói và phát hành
 một GitHub Release.
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.

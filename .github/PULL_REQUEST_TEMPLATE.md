@@ -19,7 +19,12 @@ Please verify that your change fulfills the following:
 - [ ] I did NOT build or test on the host directly; all checks executed via Docker.
 - [ ] `docker compose run --rm build` completes without warnings/errors.
 - [ ] `docker compose run --rm test` passes 100% of unit tests.
+- [ ] `docker compose run --rm build-ubuntu` completes.
 - [ ] `docker compose run --rm gui-check` passes headless GUI validation.
+- [ ] If the change touches packaging, dependencies or the bundled Qt, `docker compose run --rm package-appimage` completes.
+- [ ] I tested the feature by hand in the app I built, and say below what I could not test.
 - [ ] End-user UI strings (toasts, labels, dialogs) are in Vietnamese (Tiếng Việt).
 - [ ] Technical code, docs, and commit messages are in English.
+- [ ] Commit messages and the PR title follow English [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, ...).
+- [ ] Commits, branch names and this description carry no AI attribution lines (such as `Co-Authored-By` or "Generated with").
 

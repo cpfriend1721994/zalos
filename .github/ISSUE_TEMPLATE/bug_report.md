@@ -1,34 +1,49 @@
 ---
 name: Bug Report
-about: Create a report to help us improve Zalos
+about: Report a problem with Zalos
 title: '[BUG] '
 labels: bug
 assignees: ''
 ---
 
+**Before you start**
+- Search the open and closed issues for the same problem.
+- Do not paste your session file, phone number, passwords, or private messages. Zalos keeps its session in `~/.local/share/Zalos/Zalos/session.json`; never attach it.
+
 **Describe the bug**
-A clear and concise description of what the bug is.
+What went wrong, in one or two sentences.
 
-**Environment Information:**
-- OS & Version: [e.g. 1.4.2]
-- Desktop Environment: [e.g. 1.4.2]
-- Display Server: [e.g. 1.4.2] (Run `echo $XDG_SESSION_TYPE`)
-- Package Type: [e.g. 1.4.2]
-- Zalos Version: [e.g. 1.4.2]
+**Environment**
+- Zalos version: run `zalos --version` (or `./Zalos-*-x86_64.AppImage --version`), e.g. `1.4.3`
+- Package type: AppImage / `.deb` / `.rpm` / Nix / built from source
+- OS and version: e.g. Fedora 43, Ubuntu 24.04
+- Desktop environment and version: e.g. GNOME 48, KDE Plasma 6.3
+- Display server: Wayland or X11 (run `echo $XDG_SESSION_TYPE`)
+- Audio server, if the problem involves calls or sounds: e.g. PipeWire with PulseAudio compatibility
+- Graphics: GPU vendor and driver, if the problem involves rendering or video
+- Display scaling: e.g. 100 %, 150 % fractional
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Open '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**Steps to reproduce**
+1. Go to '...'
+2. Click '...'
+3. See the error
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Expected behaviour**
+What should have happened.
 
-**Screenshots / Terminal Logs**
-If applicable, add screenshots or terminal logs when running `./Zalos-*.AppImage` or `zalos` to help explain your problem.
+**Actual behaviour**
+What happened instead. Include the exact message shown in the app, in Vietnamese or English.
+
+**Logs**
+Quit Zalos, then start it from a terminal with `zalos --debug` (or `./Zalos-*-x86_64.AppImage --debug`). Reproduce the problem and paste the last 100 lines of output here. Remove anything private before posting.
+
+**Screenshots or recordings**
+Attach them if they help. Hide chat content and contact names first.
+
+**Frequency and scope**
+- Does it happen every time, or sometimes?
+- Does it affect one-to-one chats, group chats, calls, or all of Zalos?
+- Did it start after a specific Zalos version or system update? If so, which one?
 
 **Additional context**
-Add any other context about the problem here (e.g. GPU drivers, fractional scaling, PipeWire version).
-
+Anything else that may matter, for example a Firejail or sandbox setup, a custom theme, or a second Zalo session on another device.
