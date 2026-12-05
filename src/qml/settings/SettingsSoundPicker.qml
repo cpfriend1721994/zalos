@@ -70,7 +70,8 @@ Rectangle {
 
             T.ComboBox {
                 id: soundCombo
-                width: Math.min(soundRow.width, Theme.dp(320), implicitWidth)
+                implicitWidth: Theme.dp(220)
+                width: Math.min(soundRow.width, Theme.dp(320))
                 height: Math.max(Theme.dp(34), implicitHeight)
                 model: soundPicker.options
                 textRole: "label"
