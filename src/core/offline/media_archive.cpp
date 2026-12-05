@@ -356,7 +356,8 @@ QStringList MediaArchive::rekeyStatements() {
 }
 
 void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId) {
-    if (!m_db.isOpen() || convId.isEmpty() || cliMsgId.isEmpty() || newMsgId.isEmpty() || cliMsgId == newMsgId) return;
+    if (!m_db.isOpen() || convId.isEmpty() || newMsgId.isEmpty()) return;
+    if (cliMsgId.isEmpty() || cliMsgId == QLatin1String("0") || cliMsgId == newMsgId) return;
     static const QStringList statements = rekeyStatements();
     QSqlQuery q(m_db);
     for (const QString& sql : statements) {

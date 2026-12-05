@@ -3027,6 +3027,28 @@ private slots:
                 if (!usesMessageIndex) conversationScans << detail + QStringLiteral(" <- ") + sql;
             }
             QVERIFY2(conversationScans.isEmpty(), qPrintable(conversationScans.join(QLatin1Char('\n'))));
+
+            QSqlQuery seed(db);
+            QVERIFY(seed.prepare(QStringLiteral(
+                "INSERT INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path) "
+                "VALUES (:h, :u, :m, :c, 'conv-1', 'photos', 'p.jpg');")));
+            const QList<QStringList> rows{{QStringLiteral("h-zero"), QStringLiteral("0"), QStringLiteral("0")},
+                                          {QStringLiteral("h-real"), QStringLiteral("cli-2"), QStringLiteral("cli-2")}};
+            for (const QStringList& row : rows) {
+                seed.bindValue(QStringLiteral(":h"), row.at(0));
+                seed.bindValue(QStringLiteral(":u"), QStringLiteral("https://example.invalid/") + row.at(0));
+                seed.bindValue(QStringLiteral(":m"), row.at(1));
+                seed.bindValue(QStringLiteral(":c"), row.at(2));
+                QVERIFY2(seed.exec(), qPrintable(seed.lastError().text()));
+            }
+            archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("0"), QStringLiteral("srv-zero"));
+            archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("cli-2"), QStringLiteral("srv-2"));
+            QSqlQuery check(db);
+            QVERIFY(check.exec(QStringLiteral("SELECT url_hash, msg_id FROM media_items ORDER BY url_hash;")));
+            QHash<QString, QString> ids;
+            while (check.next()) ids.insert(check.value(0).toString(), check.value(1).toString());
+            QCOMPARE(ids.value(QStringLiteral("h-zero")), QStringLiteral("0"));
+            QCOMPARE(ids.value(QStringLiteral("h-real")), QStringLiteral("srv-2"));
         }
         QSqlDatabase::removeDatabase(conn);
         archive.unbindAccount();
