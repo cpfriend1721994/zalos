@@ -9,8 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.2] - 2026-12-05
 
+### Added
+
+- **Record Calls:** during a one-to-one or group call, audio or video, the record button saves the call's sound (your voice and the others') as a WAV file in your Music folder under "Zalos/CallRecordings". The recording stays on this computer; nothing is sent to the other people, and Zalos does not tell them. Settings › Data & storage has an "Open folder" button for it.
+- **Choose Who Joins a Group Call:** the group video call button opens a list of the group's members with search; pick up to 7 people (everyone is ticked when the group fits) and press "Video call".
+- **Wave Hello to New Members:** when someone joins or is added to a group while Zalos is open, the notice shows a "👋 Wave hello" button that sends "@name 👋" to the group, mentioning them.
+
 ### Fixed
 
+- **Group Call Camera Shows to Everyone:** a camera turned on while a group call connects stayed hidden from the other people, who saw an empty tile; it now shows.
+- **Group Calls Stay in the Chat:** a group video call left no entry in the chat, and the entries disappeared after restarting Zalos; they now stay, like one-to-one calls.
 - **Starts Inside Firejail:** the AppImage, `.deb` and `.rpm` closed right after launch when run with Firejail (`firejail --appimage`) or with `QML_DISABLE_DISK_CACHE` set, because those turn off the precompiled interface that the packages rely on; Zalos now keeps it on and opens normally.
 - **Importing a Zalo PC Backup Leaves Your Data Alone:** preparing a `.zl.zip` import briefly opened Zalos's own message database from a background task before switching to the import file, which could slow or drop a save happening at the same moment; the import now works only on its own file.
 - **"Opened Elsewhere" Stays Paused:** after Zalo was opened in another browser or computer, Zalos reconnected on its own when the network came back or the computer woke up, signing the other one out; it now stays paused until you sign in again.
@@ -25,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Esc in the Photo Viewer:** with a reply or chat search open, Esc in the photo viewer cancelled the reply or closed the search instead of the photo; it now closes the photo, and Esc closes the screen picker during a call.
 - **Real Online Status in Profiles:** another person's profile always showed the green "active" dot while connected; it now shows only when they are actually online.
 - **Clearer Group Call Error:** a failed group call showed a raw technical error; it now says to check your connection and try again.
+- **One-to-One Calls Connect With Sound and Video:** a one-to-one call could connect but play no sound or video from the other person, because Zalos ignored the call encryption key the server sends for these calls; it now uses that key.
 - **Spinner Follows the Theme:** loading spinners kept their old colour after switching theme or accent colour.
 - **Forwarding Several Messages:** the forward dialog labelled several selected messages "Contact card:"; it now says "Message content:".
 - **Drawing Colour Highlight:** the colour you picked for drawing on a photo is now highlighted in the colour row.
@@ -39,7 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed & Improved
 
+- **Group Calls Out of Beta:** starting group video calls is no longer marked beta. Incoming group calls are not verified against live group calls yet.
+- **Phone History Sync Out of Beta:** phone history sync (v1, with automatic v2 fallback) is no longer marked beta.
+- **Reaction Notifications and Read Sync Limits Documented:** reactions notify only while Zalos is running and the window is unfocused; sending that you saw a reaction is best-effort and not verified live; read state syncs for one-to-one and group chats, but not for Official Accounts and sub-chats.
+- **Group Call Grid Shows Everyone:** the group call grid has a tile for each member, with their name and avatar when the camera is off, a camera-off icon, and a screen icon on a shared screen.
 - **KDE Accent Without a Custom Colour:** with "Follow system" theme, Zalos now takes the accent from the KDE selection colour when no custom accent is set, instead of always using its own blue.
+- **Link Previews and Downloads Stay Off Your Local Network:** link previews and downloads no longer contact devices on your local network: addresses such as 192.168.x.x, 127.0.0.1 or localhost are refused, names that resolve to them are refused, and redirects to them are refused too.
+- **Group Calls Say When They Aren't Encrypted:** a group call that Zalo does not encrypt now shows "This group call is not encrypted" while it runs.
+- **Group Calls Are Video Calls:** the voice call button is gone from groups in the chat header and Contacts, as in the Zalo phone app; the video button starts the group call.
+- **Group Calls Retry When Zalo Says This Version Can't:** when Zalo refuses a group call with "The current version does not support group call", Zalos asks Zalo to allow group calls for this sign-in, as the Zalo PC app is allowed, and tries once more. Group calls stay in beta.
+- **Calls Use Only Public Addresses:** call media is sent only to public servers and peers; a private-network or local address supplied by the server or another participant is ignored.
 
 ---
 

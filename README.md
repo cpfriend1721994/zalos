@@ -50,16 +50,20 @@ with a lean, purpose-built architecture:
 - **Automatic light/dark theme & font choice** — follows your system colour scheme in real time across GNOME and KDE; the interface uses the built-in Noto Sans by default, or the desktop font (kept in sync) or any installed font that displays Vietnamese.
 - **Messaging** — one-to-one and group chats, animated Stickers & GIFs, emoji, 54 Zalo reactions, rich formatting (with indent), replies,
   forwards, bank cards, Zalo-style location map previews (with avatar pins), full-width wide images, pinned messages, instant cached labels, conversation filters (All / Groups / Direct / Friends / Strangers), and full-history search;
-  read status stays in sync with your phone and other devices.
+  read state syncs with your phone and other devices (see Read state below for what is not synced yet).
 - **Polls like Zalo PC** — poll cards and activity lines in chat, a full vote dialog (single/multiple choice, change or remove votes,
   add options, see who voted), every creation setting (pin, deadline, hide results, hide voters) and closing polls for creators/admins.
-- **Smart mobile history sync** — detects empty group histories on sign-in and offers encrypted phone sync.
-- **Voice & video calls** — 1-1 voice/video calls with OpenH264 video encoding, in-call screen sharing (X11 & Wayland), floating PiP minimize mode, and in-call device picker with mic volume slider & Auto/Manual gain toggle, ring-ping keepalive, and automatic P2P/relay network handover; group calls are in beta.
+- **Phone history sync** — detects empty group histories on sign-in and offers encrypted phone history sync (v1, with automatic v2 fallback); the import brings history into this computer only.
+- **Voice & video calls** — 1-1 voice/video calls with OpenH264 video encoding, in-call screen sharing (X11 & Wayland), floating PiP minimize mode, and in-call device picker with mic volume slider & Auto/Manual gain toggle, ring-ping keepalive, and automatic P2P/relay network handover. Group calls start as video calls from the chat or Contacts: pick up to 7 members, see every member in a grid with camera and screen-share icons, and share your screen. Incoming group calls are not verified against live group calls yet. Calls can be recorded (audio only, saved as WAV on this computer; nothing is sent to the other people).
 - **My Documents** — the personal storage thread with instant filters for photos, videos, files and links.
 - **Desktop utilities** — screenshot capture (`Ctrl+Alt+S`), configurable Kiki assistant and live zBusiness tools (read-only profile lookup, server-synced product catalogs, auto-reply rules, and quick messages).
 - **Contacts & groups** — 1-click voice call, video call, and chat on every contact row, pending group invite box, friend recommendations, mutual groups in profiles, and Community upgrade for group owners.
 - **Safety & devices** — Zalo safe link scanning (`scanURL`) warns before opening flagged external links (a slow check never blocks opening for more than 2.5 s), message/profile abuse reporting, and a linked devices viewer in Settings.
-- **Reactions** — a desktop notification when someone reacts to your message (can be turned off in Settings), and a reaction button above the chat that jumps through messages with unseen reactions, oldest first.
+- **Reactions** — a desktop notification when someone reacts to your message, and a reaction button above the chat that jumps through messages with unseen reactions, oldest first.
+  - Notifications only cover reactions that arrive while Zalos is running and the window is not focused; reactions received while Zalos was closed do not notify, and the notification can be turned off in Settings.
+  - Telling the server that you have seen a reaction is best-effort and not yet verified against live Zalo accounts.
+- **Read state** — read receipts are sent for one-to-one and group chats, and read points from your phone and other devices are applied per conversation and survive restarts.
+  - Not synced yet: read state of Official Accounts and sub-chats, which is skipped.
 - **Native file dialogs** — photos, files, avatars, backgrounds and save locations open your desktop's own file chooser through the XDG portal (`zenity`/`kdialog` as fallback).
 - **System tray** — unread-count badge, live call badge/tooltip, and in-call tray controls (mute, speaker, camera, screen share, hang up) with automatic minimize fallback on tray-less desktops.
 - **Offline history** — your conversations stay available without a connection.

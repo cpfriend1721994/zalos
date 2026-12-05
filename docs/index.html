@@ -1381,8 +1381,8 @@
                 có dấu lẫn không dấu.
               </li>
               <li
-                data-en="<strong>Phone history sync (beta):</strong> streams and decrypts your encrypted mobile backup on background threads without blocking the UI or spiking memory; supports sync v1 and automatic fallback to v2 when v1 is unavailable.">
-                <strong>Đồng bộ lịch sử từ điện thoại (thử nghiệm):</strong> tải và giải mã theo luồng (streaming) bản sao lưu mã hóa ngay trên luồng nền, không gây khựng giao diện hay tốn nhiều RAM; đồng bộ v1 và tự động chuyển sang v2 khi v1 không dùng được.
+                data-en="<strong>Phone history sync:</strong> streams and decrypts your encrypted mobile backup on background threads without blocking the UI or spiking memory; supports sync v1 and automatic fallback to v2 when v1 is unavailable.">
+                <strong>Đồng bộ lịch sử từ điện thoại:</strong> tải và giải mã theo luồng (streaming) bản sao lưu mã hóa ngay trên luồng nền, không gây khựng giao diện hay tốn nhiều RAM; đồng bộ v1 và tự động chuyển sang v2 khi v1 không dùng được.
               </li>
             </ul>
           </article>
@@ -1495,8 +1495,8 @@
                 <strong>Tích hợp hệ thống &amp; Cập nhật:</strong> bộ gõ <code>Fcitx5</code> / <code>IBus</code> mượt mà, chuyển ngôn ngữ Việt/Anh tức thì, tùy chọn tăng tốc phần cứng (GPU) tự quay về phần mềm khi lỗi và kiểm tra/cài đặt cập nhật trực tiếp (AppImage + <code>zsync</code>, <code>.deb</code>/<code>.rpm</code>).
               </li>
               <li
-                data-en="<strong>1-1 &amp; Group calls + screen share:</strong> built-in native engine for 1-1 calls with in-call screen sharing, floating PiP minimize mode, tray/device controls, Auto/Manual microphone gain toggle, ring-ping keepalive and automatic P2P/relay network handover, plus multi-participant group calls (beta), OpenH264 video encoding and infrared (IR) camera filtering.">
-                <strong>Gọi thoại, Video 1-1 &amp; Chia sẻ màn hình:</strong> engine gọi thoại tích hợp cho cuộc gọi cá nhân 1-1 kèm chia sẻ màn hình, thu nhỏ nổi PiP để vừa gọi vừa chat, điều khiển qua khay hệ thống, chọn thiết bị &amp; chuyển độ lợi Micro Tự động/Thủ công, giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay, cùng gọi nhóm (thử nghiệm), mã hóa video OpenH264 và lọc camera hồng ngoại (IR).
+                data-en="<strong>1-1 &amp; Group calls + screen share:</strong> built-in native engine for 1-1 calls with in-call screen sharing, floating PiP minimize mode, tray/device controls, Auto/Manual microphone gain toggle, ring-ping keepalive and automatic P2P/relay network handover, plus group video calls with a member grid and group screen share, OpenH264 video encoding and infrared (IR) camera filtering.">
+                <strong>Gọi thoại, Video 1-1 &amp; Chia sẻ màn hình:</strong> engine gọi thoại tích hợp cho cuộc gọi cá nhân 1-1 kèm chia sẻ màn hình, thu nhỏ nổi PiP để vừa gọi vừa chat, điều khiển qua khay hệ thống, chọn thiết bị &amp; chuyển độ lợi Micro Tự động/Thủ công, giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay, cùng gọi video nhóm có lưới thành viên và chia sẻ màn hình nhóm, mã hóa video OpenH264 và lọc camera hồng ngoại (IR).
               </li>
             </ul>
           </article>
@@ -1838,17 +1838,17 @@ docker compose run --rm package-appimage # Package AppImage into dist/</code></p
           <div class="scope-box">
             <h3>
               <span style="color: var(--status-warn);" aria-hidden="true">●</span>
-              <span data-en="Beta">Thử nghiệm (Beta)</span>
+              <span data-en="Known limits">Giới hạn đã biết</span>
             </h3>
             <ul>
-              <li data-en="<strong>Phone history sync:</strong> beta (sync v1, with automatic fallback to v2 when v1 is unavailable); needs more real-device testing.">
-                <strong>Đồng bộ lịch sử từ điện thoại:</strong> thử nghiệm (v1, tự động chuyển sang v2 khi v1 không dùng được), cần kiểm chứng thêm trên nhiều thiết bị thật.
+              <li data-en="<strong>Incoming group calls:</strong> starting a group call works; receiving one is not verified against live group calls yet.">
+                <strong>Nhận cuộc gọi nhóm:</strong> bắt đầu gọi nhóm đã dùng được; nhận cuộc gọi nhóm chưa được kiểm chứng trên cuộc gọi thực tế.
               </li>
-              <li data-en="<strong>Group calls:</strong> group voice/video calls are still beta and need real-call testing (1-1 calls are complete).">
-                <strong>Gọi nhóm:</strong> gọi thoại và video nhóm còn thử nghiệm, cần kiểm chứng trên cuộc gọi thực tế (gọi 1-1 đã hoàn chỉnh).
+              <li data-en="<strong>Reaction notifications:</strong> shown only while Zalos is running and the window is unfocused; reactions received while Zalos was closed do not notify. Telling the server you saw a reaction is best-effort and not yet verified.">
+                <strong>Thông báo cảm xúc:</strong> chỉ hiện khi Zalos đang chạy và cửa sổ không được focus; cảm xúc nhận khi Zalos đã đóng không có thông báo. Việc báo cho máy chủ rằng bạn đã xem cảm xúc mang tính best-effort và chưa kiểm chứng.
               </li>
-              <li data-en="<strong>Reaction notifications &amp; &quot;seen&quot; sync:</strong> implemented but not yet verified on a live account; server sync is best-effort.">
-                <strong>Thông báo cảm xúc &amp; đồng bộ &quot;đã xem&quot;:</strong> đã triển khai nhưng chưa kiểm chứng trên tài khoản thật; đồng bộ lên máy chủ mang tính best-effort.
+              <li data-en="<strong>Read state sync:</strong> read receipts and read points from your phone and other devices work for one-to-one and group chats; Official Accounts and sub-chats are not synced yet.">
+                <strong>Đồng bộ trạng thái đã đọc:</strong> đã đọc và điểm đọc từ điện thoại hoặc thiết bị khác hoạt động cho chat 1-1 và nhóm; Official Account và chat phụ chưa được đồng bộ.
               </li>
             </ul>
           </div>
