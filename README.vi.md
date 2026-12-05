@@ -128,7 +128,7 @@ sudo snap connect zalos:audio-record
 
 ### NixOS / Nix
 ```bash
-nix run github:cpfriend1721994/zalos     # chạy thử không cài
+nix run github:cpfriend1721994/zalos
 nix profile install github:cpfriend1721994/zalos
 ```
 
@@ -176,14 +176,14 @@ Quá trình build chạy trong container, nên chỉ cần `docker` (hoặc `pod
 git clone https://github.com/cpfriend1721994/zalos.git
 cd zalos
 
-docker compose run --rm build            # biên dịch
-docker compose run --rm test             # unit test
-docker compose run --rm gui-check        # kiểm tra GUI headless
+docker compose run --rm build
+docker compose run --rm test
+docker compose run --rm gui-check
 
-docker compose run --rm package-appimage # dist/Zalos-*.AppImage
-docker compose run --rm package-deb      # dist/zalos_*_amd64.deb
-docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm đóng gói lại từ bản build .deb)
-docker compose run --rm package-nix      # dist/*-nixos.tar.gz
+docker compose run --rm package-appimage
+docker compose run --rm package-deb
+docker compose run --rm package-rpm
+docker compose run --rm package-nix
 ```
 
 Đẩy một tag theo chuẩn semantic (`git tag v1.4.3 && git push origin v1.4.3`) sẽ build toàn bộ gói và phát hành

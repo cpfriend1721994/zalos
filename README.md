@@ -131,7 +131,7 @@ sudo snap connect zalos:audio-record
 
 ### NixOS / Nix
 ```bash
-nix run github:cpfriend1721994/zalos     # run without installing
+nix run github:cpfriend1721994/zalos
 nix profile install github:cpfriend1721994/zalos
 ```
 
@@ -179,14 +179,14 @@ Builds run in containers, so the only prerequisites are `docker` (or `podman`) w
 git clone https://github.com/cpfriend1721994/zalos.git
 cd zalos
 
-docker compose run --rm build            # compile
-docker compose run --rm test             # unit tests
-docker compose run --rm gui-check        # headless GUI sanity check
+docker compose run --rm build
+docker compose run --rm test
+docker compose run --rm gui-check
 
-docker compose run --rm package-appimage # dist/Zalos-*.AppImage
-docker compose run --rm package-deb      # dist/zalos_*_amd64.deb
-docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm repackaged from the .deb build)
-docker compose run --rm package-nix      # dist/*-nixos.tar.gz
+docker compose run --rm package-appimage
+docker compose run --rm package-deb
+docker compose run --rm package-rpm
+docker compose run --rm package-nix
 ```
 
 Pushing a semantic tag (`git tag v1.4.3 && git push origin v1.4.3`) builds the full package set and publishes
