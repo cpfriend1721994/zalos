@@ -14,7 +14,8 @@ Rectangle {
     signal picked(string key)
 
     readonly property bool previewing: ZaloClient.isPreviewPlaying
-                                       && ZaloClient.currentPreviewSound === selectedKey
+                                       && ZaloClient.currentPreviewType === soundPicker.soundType
+                                       && ZaloClient.currentPreviewSound === soundPicker.selectedKey
 
     function indexOfKey(key: string): int {
         for (var i = 0; i < options.length; ++i)
@@ -84,6 +85,7 @@ Rectangle {
                     border.width: 1
                 }
                 contentItem: Text {
+                    textFormat: Text.PlainText
                     leftPadding: Theme.dp(10)
                     rightPadding: Theme.dp(24)
                     width: soundCombo.availableWidth
@@ -127,6 +129,7 @@ Rectangle {
                     width: soundCombo.width - Theme.dp(8)
                     height: Theme.dp(32)
                     contentItem: Text {
+                        textFormat: Text.PlainText
                         text: soundDel.modelData.label
                         color: ThemeManager.textColor
                         font.family: Theme.fontFamily
@@ -152,6 +155,7 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 contentItem: Text {
+                    textFormat: Text.PlainText
                     text: soundPicker.previewing ? I18n.t("Dừng", "Stop") : I18n.t("Nghe thử", "Preview")
                     color: "#FFFFFF"
                     font.family: Theme.fontFamily
@@ -161,7 +165,7 @@ Rectangle {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: {
-                    if (ZaloClient.isPreviewPlaying)
+                    if (soundPicker.previewing)
                         ZaloClient.stopSoundPreview();
                     else
                         ZaloClient.playSoundPreview(soundPicker.soundType, soundPicker.selectedKey);

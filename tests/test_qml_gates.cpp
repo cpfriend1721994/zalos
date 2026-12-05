@@ -86,7 +86,7 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression clearToken(QStringLiteral(R"re(ThemeManager\.(\w+)ClearColor\b)re"));
     const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
     const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
-    const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(Text|TextEdit)\s*\{\s*$)re"));
+    const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(Text|TextEdit)\s*\{\s*$)re"));
     const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
     const QRegularExpression bareMenu(QStringLiteral(R"re(^\s*(Menu|MenuItem|MenuSeparator)\s*\{)re"));
     const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
@@ -238,9 +238,6 @@ void TestQmlGates::qmlStyle() {
 }
 
 void TestQmlGates::qmlAotCoverage() {
-#ifndef ZALOS_AOT_GATE
-    QSKIP("qmlcachegen writes .aotstats from Qt 6.5; this build has no AOT gate");
-#else
     QStringList files;
     QDirIterator it(QStringLiteral(ZALOS_BUILD_DIR) + QStringLiteral("/.rcc/qmlcache"), {QStringLiteral("*.aotstats")},
                     QDir::Files, QDirIterator::Subdirectories);
@@ -286,7 +283,6 @@ void TestQmlGates::qmlAotCoverage() {
     std::sort(top.begin(), top.end(), [](const QPair<int, QString>& a, const QPair<int, QString>& b) { return a.first > b.first; });
     for (int i = 0; i < qMin(5, int(top.size())); ++i) qInfo("  %5d  %s", top[i].first, qPrintable(top[i].second));
     QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 1).arg(ZALOS_AOT_MIN)));
-#endif
 }
 
 void TestQmlGates::textInvariants() {

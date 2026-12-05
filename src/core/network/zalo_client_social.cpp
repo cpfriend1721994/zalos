@@ -895,6 +895,7 @@ void ZaloClient::forwardMessagesTo(const QString& targetThreadId) {
 
 void ZaloClient::loadGifs(const QString& keyword) {
     if (!m_isLoggedIn) return;
+    m_gifKeyword = keyword;
     const quint64 seq = ++m_gifSeq;
     m_gifLoading = true;
     emit gifResultsChanged();

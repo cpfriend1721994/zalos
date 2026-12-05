@@ -21,6 +21,12 @@ Rectangle {
 
     property int tab: 0
 
+    Component.onCompleted: {
+        if (ZaloClient.emojis.searchQuery.length > 0) ZaloClient.emojis.search("");
+        if (ZaloClient.stickers.searchQuery.length > 0) ZaloClient.stickers.search("");
+        if (ZaloClient.gifKeyword().length > 0) ZaloClient.loadGifs("");
+    }
+
     onVisibleChanged: {
         if (!visible) return;
         if (root.tab === 0) emojiSectionList.positionViewAtBeginning();

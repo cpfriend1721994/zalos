@@ -1,5 +1,6 @@
 #include "theme_manager.h"
 #include "app_settings.h"
+#include "window_frame.h"
 
 #include <QJSEngine>
 #include <QGuiApplication>
@@ -446,11 +447,7 @@ bool ThemeManager::isWayland() const {
 }
 
 bool ThemeManager::isGtkDesktop(const QString& desktopEnv) {
-    const QString desktop = desktopEnv.toLower();
-    return desktop.contains(QLatin1String("gnome")) || desktop.contains(QLatin1String("ubuntu"))
-           || desktop.contains(QLatin1String("unity")) || desktop.contains(QLatin1String("cinnamon"))
-           || desktop.contains(QLatin1String("xfce")) || desktop.contains(QLatin1String("mate"))
-           || desktop.contains(QLatin1String("budgie")) || desktop.contains(QLatin1String("pantheon"));
+    return WindowFrame::isGtkDesktop(desktopEnv);
 }
 
 bool ThemeManager::isGtkEnvironment() const {
@@ -1302,7 +1299,9 @@ bool ThemeManager::kdeDarkFromGlobals(const QByteArray& content, bool* known) {
 }
 
 QColor ThemeManager::kdeAccentFromGlobals(const QByteArray& content) {
-    return kdeRgb(kdeValue(content, QStringLiteral("General"), QStringLiteral("AccentColor")));
+    const QColor accent = kdeRgb(kdeValue(content, QStringLiteral("General"), QStringLiteral("AccentColor")));
+    if (accent.isValid()) return accent;
+    return kdeRgb(kdeValue(content, QStringLiteral("Colors:Selection"), QStringLiteral("BackgroundNormal")));
 }
 
 void ThemeManager::watchKdeGlobals() {

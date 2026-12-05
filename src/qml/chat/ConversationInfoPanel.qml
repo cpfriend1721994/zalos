@@ -194,10 +194,23 @@ Rectangle {
         }
     }
 
+    function reminderMs(): real {
+        const dm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(remDate.text.trim());
+        const tm = /^(\d{1,2}):(\d{2})$/.exec(remTime.text.trim());
+        if (!dm || !tm) return -1;
+        const day = parseInt(dm[1]), month = parseInt(dm[2]), year = parseInt(dm[3]);
+        const hour = parseInt(tm[1]), minute = parseInt(tm[2]);
+        if (month < 1 || month > 12 || hour > 23 || minute > 59) return -1;
+        const dd = new Date(year, month - 1, day, hour, minute);
+        if (dd.getDate() !== day || dd.getMonth() !== month - 1) return -1;
+        return dd.getTime() > Date.now() ? dd.getTime() : -1;
+    }
+
     ZConfirmDialog {
         id: reminderDialog
         maxWidth: 320
         title: I18n.t("Thêm nhắc hẹn", "Add reminder")
+        okEnabled: remTitle.text.trim().length > 0 && root.reminderMs() > 0
         okText: I18n.t("Thêm", "Add")
         onAboutToShow: {
             const d = new Date(Date.now() + 3600000);
@@ -222,6 +235,15 @@ Rectangle {
                 ZTextField { id: remDate; Layout.fillWidth: true; placeholderText: "dd/MM/yyyy" }
                 ZTextField { id: remTime; Layout.preferredWidth: 90; placeholderText: "HH:mm" }
             }
+            Text {
+                visible: (remDate.text.length > 0 || remTime.text.length > 0) && root.reminderMs() < 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: I18n.t("Nhập ngày dd/MM/yyyy và giờ HH:mm trong tương lai.", "Enter a future date as dd/MM/yyyy and time as HH:mm.")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontCaption
+                color: Theme.badgeRed
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -237,13 +259,8 @@ Rectangle {
         onAccepted: {
             const t = remTitle.text.trim();
             if (t.length === 0) return;
-            const dm = remDate.text.split("/");
-            const tm = remTime.text.split(":");
-            let ms = Date.now() + 3600000;
-            if (dm.length === 3 && tm.length >= 2) {
-                const dd = new Date(parseInt(dm[2]), parseInt(dm[1]) - 1, parseInt(dm[0]), parseInt(tm[0]), parseInt(tm[1]));
-                if (!isNaN(dd.getTime())) ms = dd.getTime();
-            }
+            const ms = root.reminderMs();
+            if (ms <= 0) return;
             ZaloClient.createReminder(t, ms, remEmoji.text.trim(), remRepeat.currentIndex);
         }
     }
@@ -1290,6 +1307,7 @@ Rectangle {
                             required property int index
                             readonly property var cellData: root.sharedFiles[fileLine.index] || ({})
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: fileLine.cellData.title
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
@@ -1331,6 +1349,7 @@ Rectangle {
                             required property int index
                             readonly property var cellData: root.sharedLinks[linkLine.index] || ({})
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: linkLine.cellData.title
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

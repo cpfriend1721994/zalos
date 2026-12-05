@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.4.1 LANGUAGES CXX)
+project(zalos VERSION 1.4.2 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
@@ -431,6 +431,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 target_link_libraries(zalos PRIVATE zalos_app zalos_appplugin)
+if(DISCARD_QML_CONTENTS IN_LIST ZALOS_QML_MODULE_OPTIONS)
+    target_compile_definitions(zalos PRIVATE ZALOS_QML_SOURCES_DISCARDED)
+endif()
 
 if(UNIX AND NOT APPLE)
     target_link_options(zalos PRIVATE -Wl,--as-needed -Wl,-z,relro,-z,now)
@@ -584,8 +587,7 @@ if(BUILD_TESTING)
     target_compile_definitions(test_qml_gates PRIVATE
         ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-        ZALOS_AOT_MIN=93
-        ZALOS_AOT_GATE=1)
+        ZALOS_AOT_MIN=93)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)

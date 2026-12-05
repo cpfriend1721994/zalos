@@ -233,6 +233,7 @@ class ZaloClient : public QObject {
 
     Q_PROPERTY(QString profileUserId READ profileUserId NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsSelf READ profileIsSelf NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(bool profileIsOnline READ profileIsOnline NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(QString profileDisplayName READ profileDisplayName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileZaloName READ profileZaloName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileAvatar READ profileAvatar NOTIFY currentProfileChanged FINAL)
@@ -322,6 +323,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString selectedNotiSound READ selectedNotiSound WRITE setSelectedNotiSound NOTIFY soundSettingsChanged FINAL)
     Q_PROPERTY(bool isPreviewPlaying READ isPreviewPlaying NOTIFY previewPlayingChanged FINAL)
     Q_PROPERTY(QString currentPreviewSound READ currentPreviewSound NOTIFY previewPlayingChanged FINAL)
+    Q_PROPERTY(QString currentPreviewType READ currentPreviewType NOTIFY previewPlayingChanged FINAL)
 
     Q_PROPERTY(QVariantList quickMessages READ quickMessages NOTIFY quickMessagesChanged FINAL)
     Q_PROPERTY(QString playingVoiceId READ playingVoiceId NOTIFY voicePlaybackChanged FINAL)
@@ -471,6 +473,7 @@ public:
 
     QString profileUserId() const;
     bool profileIsSelf() const;
+    bool profileIsOnline() const;
     QString profileDisplayName() const;
     QString profileZaloName() const;
     QString profileAvatar() const;
@@ -687,6 +690,7 @@ public:
 
     bool isPreviewPlaying() const { return m_isPreviewPlaying; }
     QString currentPreviewSound() const { return m_currentPreviewSound; }
+    QString currentPreviewType() const { return m_currentPreviewType; }
 
     Q_INVOKABLE void playSoundPreview(const QString& soundType, const QString& soundKey);
     Q_INVOKABLE void stopSoundPreview();
@@ -853,6 +857,7 @@ public:
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
     Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
     Q_INVOKABLE void loadGifs(const QString& keyword);
+    Q_INVOKABLE QString gifKeyword() const { return m_gifKeyword; }
     Q_INVOKABLE void sendGifFromUrl(const QString& url);
     Q_INVOKABLE void setComposerUrgency(int urgency);
     int composerUrgency() const { return m_composerUrgency; }
@@ -1440,6 +1445,7 @@ private:
     int m_composerUrgency{0};
     QHash<QString, int> m_pendingUrgency;
     QVariantList m_gifResults;
+    QString m_gifKeyword;
     bool m_gifLoading{false};
     quint64 m_gifSeq{0};
     QHash<QString, QString> m_scrollAnchors;
@@ -1632,6 +1638,7 @@ private:
     QString m_selectedNotiSound{"pop"};
     bool m_isPreviewPlaying{false};
     QString m_currentPreviewSound{""};
+    QString m_currentPreviewType{""};
     QTimer* m_previewTimer{nullptr};
     QNetworkAccessManager* m_updateNam{nullptr};
     QString m_appLanguage{"en"};

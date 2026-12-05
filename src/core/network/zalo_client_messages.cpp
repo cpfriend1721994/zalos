@@ -1005,26 +1005,25 @@ void ZaloClient::fetchInitialConversationHistory(const QString& id) {
 void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                        bool useOld, bool initialOpen, bool allowOldFollowup) {
     ZaloSession* session = m_apiClient->session();
-    const quint64 gen = m_accountLoadGen;
+    const quint64 gen = m_logoutGen;
     QPointer<ZaloClient> guard(this);
     session->fetchCloudHistory(convId, isMyCloud, cursor, 50,
         [guard, this, convId, isGroup, isMyCloud, session, cursor, useOld, initialOpen, allowOldFollowup, gen](
             bool ok, const QJsonValue& data, const QString&, int errorCode) {
             if (!guard) return;
-            if (gen != guard->m_accountLoadGen) {
+            if (gen != guard->m_logoutGen) {
                 guard->m_loadingHistory = false;
                 emit guard->historyLoadingChanged();
                 return;
             }
+            const bool current = convId == m_currentConvId;
             if (!ok) {
                 if (errorCode == -69) {
                     m_historyExhausted.insert(convId);
-                    m_loadingHistory = false;
-                    emit historyLoadingChanged();
+                    if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
                     return;
                 }
-                m_loadingHistory = false;
-                emit historyLoadingChanged();
+                if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
                 if (!initialOpen && session->isRealtimeConnected()) {
                     session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
                 }
@@ -1068,8 +1067,7 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 return;
             }
 
-            m_loadingHistory = false;
-            emit historyLoadingChanged();
+            if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
         },
         useOld);
 }
@@ -3263,12 +3261,12 @@ void ZaloClient::syncReadPoints() {
     if (groups.isEmpty() && users.isEmpty()) return;
     constexpr int kBatch = 50;
     const QString owner = m_myUid;
-    const quint64 gen = m_accountLoadGen;
+    const quint64 gen = m_logoutGen;
     for (int i = 0; i * kBatch < qMax(groups.size(), users.size()); ++i) {
         ++m_readPointSyncInFlight;
         m_apiClient->session()->fetchLastSeen(groups.mid(i * kBatch, kBatch), users.mid(i * kBatch, kBatch),
             [this, owner, gen](bool ok, const QJsonValue& data, const QString&, int) {
-                if (owner != m_myUid || gen != m_accountLoadGen || !m_isLoggedIn) return;
+                if (owner != m_myUid || gen != m_logoutGen || !m_isLoggedIn) return;
                 if (m_readPointSyncInFlight > 0) --m_readPointSyncInFlight;
                 if (m_readPointSyncInFlight == 0 && m_readPointSyncPending) {
                     m_readPointSyncPending = false;
@@ -3423,8 +3421,14 @@ void ZaloClient::openConversationById(const QString& id) {
 
 void ZaloClient::markConversationRead(const QString& convId) {
     if (convId.isEmpty()) return;
+    const bool wasResident = isThreadResident(convId);
     mergeCachedThread(convId);
     markThreadRead(convId);
+    if (!wasResident && convId != m_currentConvId) {
+        m_residentThreads.removeAll(convId);
+        m_residentThreads.prepend(convId);
+        evictColdThreads();
+    }
     m_notifications->close(QStringLiteral("thread:") + convId);
 }
 

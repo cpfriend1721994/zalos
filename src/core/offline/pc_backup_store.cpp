@@ -120,8 +120,8 @@ void collectUrls(const QJsonValue& value, QSet<QString>& urls, int depth = 0) {
 }
 
 bool stageImport(const QString& directory, const QString& uid, const Cancel& cancel, QString* error, bool english) {
-    ZaloOfflineStore staging;
-    if (!staging.initializeDatabase(QDir(directory).filePath("offline.db")))
+    ZaloOfflineStore staging(QDir(directory).filePath("offline.db"));
+    if (!staging.isDatabaseOpen())
         return fail(error, QStringLiteral("Cannot create import database."));
     staging.bindOwner(uid);
     if (staging.ownerUid() != uid) return fail(error, QStringLiteral("Cannot bind import account."));

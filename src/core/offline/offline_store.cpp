@@ -30,6 +30,11 @@ ZaloOfflineStore::ZaloOfflineStore(QObject* parent)
     initializeDatabase();
 }
 
+ZaloOfflineStore::ZaloOfflineStore(const QString& databasePath, QObject* parent)
+    : QObject(parent) {
+    if (!databasePath.isEmpty()) initializeDatabase(databasePath);
+}
+
 ZaloOfflineStore::~ZaloOfflineStore() {
     resetCachedQueries();
     maintenance();

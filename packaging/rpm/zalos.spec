@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.4.1
+Version:        1.4.2
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -89,6 +89,14 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Sat Dec 05 2026 Zalos Team <dev@zalos.local> - 1.4.2-1
+- Fix startup inside Firejail and with QML_DISABLE_DISK_CACHE set.
+- Keep scheduled messages on sign-out and the live database untouched during PC backup import.
+- Stay paused after Zalo is opened elsewhere; keep unread sync and group history loading.
+- Apply graphics changes on restart and fix --check-deps.
+- Fix the search shortcut on the lock screen, profile online status and other interface issues.
+- Confirm unfriend, report, Community upgrade and catalog deletes; check reminder dates.
+- Keep sound previews and chat history loading per chat; release memory from Mark as read.
 * Fri Dec 04 2026 Zalos Team <dev@zalos.local> - 1.4.1-1
 - Open zalo:// and zalo.me links in Zalos.
 - Fix the Add member button in group chats.

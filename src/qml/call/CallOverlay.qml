@@ -106,7 +106,7 @@ Item {
         case "groupUnsupported": return I18n.t("Gọi nhóm chưa được hỗ trợ trên Linux", "Group calls aren't supported on Linux yet");
         case "groupCallIgnored": return I18n.t("Đã bỏ qua cuộc gọi nhóm", "Group call ignored");
         case "groupCallFailed": return I18n.t("Không gọi được nhóm", "Couldn't start the group call");
-        case "groupCallFailedReason": return I18n.t("Không gọi được nhóm: ", "Couldn't start the group call: ") + String(p.message || "");
+        case "groupCallFailedReason": return I18n.t("Không gọi được nhóm. Kiểm tra kết nối mạng rồi thử lại.", "Couldn't start the group call. Check your connection and try again.");
         case "groupJoinRejected": return I18n.t("Không vào được cuộc gọi nhóm (máy chủ từ chối)", "Couldn't join the group call (refused by the server)");
         case "groupDeclined": return I18n.t("Đã từ chối cuộc gọi nhóm", "Group call declined");
         case "groupKicked": return I18n.t("Bạn đã bị mời ra khỏi cuộc gọi", "You were removed from the call");
@@ -772,7 +772,7 @@ Item {
                     Text {
                         textFormat: Text.PlainText
                         text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
-                                                       : I18n.t("Ẩn xuống tác vụ", "Minimize")
+                                                       : I18n.t("Ẩn cửa sổ", "Hide window")
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
@@ -803,7 +803,7 @@ Item {
                     spacing: Theme.dp(6)
                     ZIcon { name: "pip"; size: 16; color: "#FFFFFF" }
                     Text {
-                        text: I18n.t("Thu nhỏ", "Minimize")
+                        text: I18n.t("Cửa sổ nhỏ", "Mini window")
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall

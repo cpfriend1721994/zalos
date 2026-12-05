@@ -68,9 +68,10 @@ Rectangle {
     }
     readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(280), width)
     readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(620))
-    readonly property bool headerOverflow: root.compactWindow
-    readonly property bool headerSearchOverflow: width < Theme.dp(420)
-    readonly property bool composerOverflow: width < Theme.dp(480)
+    readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
+    readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)
+    readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
+    readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 600 : 520)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * (root.shortWindow ? 1 : 3) + Theme.dp(16)
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
@@ -604,7 +605,9 @@ Rectangle {
     }
     Shortcut {
         sequence: "Esc"
-        enabled: root.visible && !mainWindow.anyModalOpen && (root.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
+        enabled: root.visible && !mainWindow.anyModalOpen && !ImageViewerState.open
+                 && !(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
+                 && (root.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
     }
     Connections {
@@ -913,6 +916,7 @@ Rectangle {
                                       + (reactionJumpButton.shown ? reactionJumpButton.height + 12 : 0)
                 count: ZaloClient.currentMentionIds.length
                 emoji: "@"
+                tipText: I18n.t("Tới tin nhắn nhắc đến bạn", "Go to messages that mention you")
                 shown: messageList.count > 0 && ZaloClient.currentMentionIds.length > 0
                 onClicked: {
                     const id = ZaloClient.currentMentionIds[0];
@@ -3071,7 +3075,7 @@ Rectangle {
         title: I18n.t("Lưu tệp", "Save file")
         fileMode: ZFilePicker.SaveFile
         currentFile: root.menuMessageType === "file" && (root.menuMessageText || "").length > 0
-                     ? "file://" + ZaloClient.downloadDirectory + "/" + root.menuMessageText
+                     ? "file://" + ZaloClient.downloadDirectory.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(root.menuMessageText)
                      : ZaloClient.suggestedMediaSaveUrl(root.menuMessageUrl || "")
         onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, selectedFile.toString())
     }

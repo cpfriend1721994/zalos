@@ -45,6 +45,11 @@ private slots:
         QVERIFY(!known);
         QVERIFY(!ThemeManager::kdeAccentFromGlobals("[General]\nAccentColor=bad\n").isValid());
         QVERIFY(!ThemeManager::kdeAccentFromGlobals("").isValid());
+        QCOMPARE(ThemeManager::kdeAccentFromGlobals("[Colors:Selection]\nBackgroundNormal=61,174,233\n"), QColor(61, 174, 233));
+        QCOMPARE(ThemeManager::kdeAccentFromGlobals("[General]\nAccentColor=10,20,30\n[Colors:Selection]\nBackgroundNormal=61,174,233\n"),
+                 QColor(10, 20, 30));
+        QCOMPARE(ThemeManager::kdeAccentFromGlobals("[General]\nAccentColor=bad\n[Colors:Selection]\nBackgroundNormal=61,174,233\n"),
+                 QColor(61, 174, 233));
     }
 
     void testPortalAndGtkThemeParsing() {

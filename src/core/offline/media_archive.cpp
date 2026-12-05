@@ -213,13 +213,13 @@ bool MediaArchive::bindAccount(const QString& uid) {
 void MediaArchive::unbindAccount() {
     if (m_pumpTimer) m_pumpTimer->stop();
     const QList<QNetworkReply*> replies = m_activeReplies.values();
-    for (QNetworkReply* reply : replies) {
-        if (reply) reply->abort();
-    }
     m_activeReplies.clear();
     m_inFlight.clear();
     m_removedIds.clear();
     closeIndexDatabase();
+    for (QNetworkReply* reply : replies) {
+        if (reply) reply->abort();
+    }
     {
         QMutexLocker locker(&m_lookupMutex);
         m_urlToPath.clear();

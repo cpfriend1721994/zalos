@@ -42,6 +42,7 @@ void MessageScheduler::updateTimer() {
 }
 
 void MessageScheduler::setAccount(const QString& uid) {
+    ++m_gen;
     m_uid = uid;
     m_entries.clear();
     bool recovered = false;
@@ -70,6 +71,8 @@ void MessageScheduler::setAccount(const QString& uid) {
 }
 
 void MessageScheduler::clear() {
+    ++m_gen;
+    m_uid.clear();
     m_entries.clear();
     updateTimer();
     emit changed();
@@ -141,11 +144,12 @@ void MessageScheduler::runDue(qint64 nowMs) {
     }
     save();
     QPointer<MessageScheduler> self(this);
+    const quint64 gen = m_gen;
     for (const auto& item : due) {
         if (!self) return;
         const QString id = item.id;
-        m_sender(item.convId, item.isGroup, item.text, [self, id](bool ok, const QString& error) {
-            if (!self) return;
+        m_sender(item.convId, item.isGroup, item.text, [self, id, gen](bool ok, const QString& error) {
+            if (!self || self->m_gen != gen) return;
             for (auto& entry : self->m_entries) {
                 if (entry.id != id) continue;
                 entry.state = ok ? QStringLiteral("sent") : QStringLiteral("failed");

@@ -5,7 +5,46 @@ import QtQuick.Layouts
 import Zalos
 
 Item {
+    ZConfirmDialog {
+        id: unfriendConfirm
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Xóa bạn này?", "Unfriend this person?")
+        okText: I18n.t("Xóa bạn", "Unfriend")
+        onAccepted: ZaloClient.removeFriend(ZaloClient.profileUserId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
+    ZConfirmDialog {
+        id: reportConfirm
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Báo cáo người này?", "Report this person?")
+        okText: I18n.t("Báo cáo", "Report")
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.profileUserId, false, 0, "")
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
     id: root
+    function cancelEditing(): bool {
+        if (!statusCard.editingStatus) return false;
+        statusCard.editingStatus = false;
+        return true;
+    }
     anchors.fill: parent
     visible: ZaloClient.ui.showUserProfileModal
     z: 999
@@ -319,7 +358,7 @@ Item {
                 name: ZaloClient.profileDisplayName
                 isVerified: ZaloClient.profileIsOfficial || ZaloClient.profileUserId === ZaloClient.myCloudId
                 showStatusDot: !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                isOnline: !ZaloClient.isOfflineMode
+                isOnline: ZaloClient.profileUserId !== "" && ZaloClient.profileIsOnline
             }
 
             MouseArea {
@@ -1030,7 +1069,7 @@ Item {
                                 iconName: "shield"
                                 label: I18n.t("Báo cáo", "Report")
                                 tooltipText: I18n.t("Báo cáo vi phạm", "Report abuse")
-                                onClicked: ZaloClient.reportAbuse(ZaloClient.profileUserId, false, 0, "")
+                                onClicked: reportConfirm.open()
                             }
 
                             ProfileFooterButton {
@@ -1060,7 +1099,7 @@ Item {
                                 hoverBg: ThemeManager.errorBackgroundColor
                                 label: I18n.t("Xóa bạn", "Unfriend")
                                 tooltipText: I18n.t("Xóa khỏi danh sách bạn bè", "Remove friend")
-                                onClicked: ZaloClient.removeFriend(ZaloClient.profileUserId)
+                                onClicked: unfriendConfirm.open()
                             }
                         }
                     }

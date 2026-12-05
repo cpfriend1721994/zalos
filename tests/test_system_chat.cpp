@@ -2012,6 +2012,13 @@ private slots:
         QVERIFY(!client.chatBackgroundImage().isEmpty());
         QVERIFY(QFileInfo::exists(client.chatBackgroundImage()));
         QVERIFY(client.currentConversationBackground().startsWith(QStringLiteral("file://")));
+        const QString firstCopy = client.chatBackgroundImage();
+        const QString firstUrl = client.currentConversationBackground();
+        QTest::qWait(2);
+        client.setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
+        QVERIFY(client.currentConversationBackground() != firstUrl);
+        QVERIFY(!QFileInfo::exists(firstCopy));
+        QVERIFY(QFileInfo::exists(client.chatBackgroundImage()));
 
         client.clearChatBackgroundImage();
         QCOMPARE(client.chatBackgroundMode(), QString("none"));
@@ -2162,6 +2169,29 @@ private slots:
             QCOMPARE(s2.entriesFor("c1").size(), 0);
         }
         QSettings().remove(QStringLiteral("scheduler/u-sched-crash"));
+
+        QSettings().remove(QStringLiteral("scheduler/u-sched-logout"));
+        {
+            MessageScheduler s3;
+            s3.setAccount(QStringLiteral("u-sched-logout"));
+            std::function<void(bool, const QString&)> inFlight;
+            s3.setReadyCheck([]() { return true; });
+            s3.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)> done) { inFlight = done; });
+            QVERIFY(s3.schedule("c1", false, "dang-gui", at));
+            QVERIFY(s3.schedule("c2", false, "cho-sau", at + 7200000));
+            s3.runDue(at + 1);
+            QVERIFY(inFlight);
+            s3.clear();
+            inFlight(false, QStringLiteral("not_logged_in"));
+            QCOMPARE(s3.entriesFor("c2").size(), 0);
+        }
+        {
+            MessageScheduler s4;
+            s4.setAccount(QStringLiteral("u-sched-logout"));
+            QCOMPARE(s4.entriesFor("c2").size(), 1);
+            QCOMPARE(s4.entriesFor("c1").size(), 1);
+        }
+        QSettings().remove(QStringLiteral("scheduler/u-sched-logout"));
     }
 
     void testIconProviderAntialiases() {
@@ -2330,8 +2360,14 @@ private slots:
             const QString where = QStringLiteral("%1x%2 list %3 composer %4")
                                       .arg(size.width()).arg(size.height()).arg(list->width()).arg(composer->height());
             QVERIFY2(visibleItem("navigationRail") == !compact, qPrintable(where));
-            QVERIFY2(visibleItem("headerMoreButton") == compact, qPrintable(where));
-            QVERIFY2(visibleItem("composerMoreButton") == (size.width() < 480), qPrintable(where));
+            if (compact) QVERIFY2(visibleItem("headerMoreButton"), qPrintable(where));
+            auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+            QVERIFY(chatArea != nullptr);
+            const bool composerOverflow = chatArea->property("composerOverflow").toBool();
+            QVERIFY2(visibleItem("composerMoreButton") == composerOverflow, qPrintable(where));
+            if (size.width() < 480) QVERIFY2(composerOverflow, qPrintable(where));
+            if (size.width() >= 1280) QVERIFY2(!composerOverflow, qPrintable(where));
+            QVERIFY2(visibleItem("headerMoreButton") == chatArea->property("headerOverflow").toBool(), qPrintable(where));
             if (compact) {
                 QVERIFY2(list->width() >= size.width() - 1, qPrintable(where));
                 QVERIFY2(rightEdge("headerMoreButton") <= size.width(), qPrintable(where));
@@ -2484,9 +2520,10 @@ private slots:
             QPointingDevice pad(QStringLiteral("fixture touchpad"), 4242, QInputDevice::DeviceType::TouchPad,
                                 QPointingDevice::PointerType::Finger,
                                 QInputDevice::Capability::Position | QInputDevice::Capability::Scroll, 2, 0);
-            auto send = [&](QPoint pixels, Qt::ScrollPhase phase) {
+            auto send = [&](QPoint pixels, Qt::ScrollPhase phase, quint64 timestamp = 0) {
                 QWheelEvent ev(QPointF(10, 10), QPointF(10, 10), pixels, pixels, Qt::NoButton, Qt::NoModifier, phase, false,
                                Qt::MouseEventSynthesizedBySystem, &pad);
+                ev.setTimestamp(timestamp);
                 QCoreApplication::sendEvent(&target, &ev);
             };
             send(QPoint(-10, 0), Qt::ScrollBegin);
@@ -2500,6 +2537,18 @@ private slots:
             send(QPoint(-120, 200), Qt::ScrollUpdate);
             send(QPoint(0, 0), Qt::ScrollEnd);
             QCOMPARE(swiped.count(), 1);
+            send(QPoint(0, 0), Qt::ScrollBegin, 100);
+            for (quint64 t = 101; t <= 103; ++t) {
+                send(QPoint(-60, 0), Qt::ScrollUpdate, t);
+                send(QPoint(-100, 0), Qt::ScrollUpdate, t);
+            }
+            send(QPoint(0, 0), Qt::ScrollEnd, 104);
+            QCOMPARE(swiped.count(), 1);
+            send(QPoint(0, 0), Qt::ScrollBegin, 200);
+            send(QPoint(-150, 0), Qt::ScrollUpdate, 201);
+            send(QPoint(-150, 0), Qt::ScrollUpdate, 202);
+            send(QPoint(0, 0), Qt::ScrollEnd, 203);
+            QCOMPARE(swiped.count(), 2);
         }
 
         using Zalos::Core::Platform::SystemTrayController;

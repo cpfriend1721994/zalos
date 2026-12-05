@@ -46,6 +46,8 @@ Item {
     function triggerSearch(): void {
         root.hasResult = false;
         root.requestMessage = "";
+        root.requestPending = false;
+        root.requestOk = false;
         if (root.searchMode === "username") {
             var uname = phoneInput.text.trim();
             if (uname.length === 0) {

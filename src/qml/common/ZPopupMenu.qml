@@ -13,6 +13,12 @@ ZPopup {
     padding: Theme.dp(6)
     margins: Theme.dp(8)
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    property double hiddenAt: 0
+    onAboutToHide: menu.hiddenAt = Date.now()
+    function toggle(): void {
+        if (menu.opened) menu.close();
+        else if (Date.now() - menu.hiddenAt > 300) menu.open();
+    }
     background: Rectangle {
         color: ThemeManager.surfaceColor
         radius: menu.cornerRadius

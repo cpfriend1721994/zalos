@@ -343,6 +343,17 @@ void configureBundledQtEnv() {
 
 namespace {
 
+void keepPrecompiledQml() {
+#ifdef ZALOS_QML_SOURCES_DISCARDED
+    qunsetenv("QML_DISABLE_DISK_CACHE");
+    if (!qEnvironmentVariableIsSet("QML_DISK_CACHE")) return;
+    QByteArray options = qgetenv("QML_DISK_CACHE");
+    if (options.split(',').contains(QByteArrayLiteral("aot"))) return;
+    if (!options.isEmpty()) options.append(',');
+    qputenv("QML_DISK_CACHE", options.append("aot"));
+#endif
+}
+
 void migrateLegacySettings() {
     QSettings current;
     if (current.value(QStringLiteral("migration/fromZalosApp")).toBool()) return;
@@ -358,6 +369,7 @@ void migrateLegacySettings() {
 int main(int argc, char* argv[]) {
     QElapsedTimer startupClock;
     startupClock.start();
+    const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
     ::umask(077);
 #ifdef __GLIBC__
     mallopt(M_ARENA_MAX, 2);
@@ -370,6 +382,7 @@ int main(int argc, char* argv[]) {
 #endif
 
     configureBundledQtEnv();
+    keepPrecompiledQml();
     QCoreApplication::setOrganizationName("Zalos");
     QCoreApplication::setApplicationName("Zalos");
     migrateLegacySettings();
@@ -634,7 +647,7 @@ int main(int argc, char* argv[]) {
         return args;
     };
     auto restarting = std::make_shared<bool>(false);
-    auto performRestart = [&engine, &singleInstance, zaloClient, trayController, restartArgs, restarting]() {
+    auto performRestart = [&engine, &singleInstance, &launchEnvironment, zaloClient, trayController, restartArgs, restarting]() {
         if (*restarting) return;
         *restarting = true;
         for (QObject* obj : engine.rootObjects()) {
@@ -648,7 +661,11 @@ int main(int argc, char* argv[]) {
         const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
         const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
         singleInstance.release();
-        QProcess::startDetached(exe, restartArgs());
+        QProcess relaunch;
+        relaunch.setProgram(exe);
+        relaunch.setArguments(restartArgs());
+        relaunch.setProcessEnvironment(launchEnvironment);
+        relaunch.startDetached();
         QCoreApplication::exit(0);
     };
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::restartRequested, &app, performRestart);

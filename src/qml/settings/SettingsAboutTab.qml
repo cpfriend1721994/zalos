@@ -359,7 +359,7 @@ ColumnLayout {
                     Text {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        text: devRow.modelData.id || I18n.t("Thiết bị Zalo", "Zalo device")
+                        text: I18n.t("Thiết bị Zalo", "Zalo device") + (devRow.modelData.isCompanion ? " (" + I18n.t("đi kèm", "companion") + ")" : "")
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall

@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.2] - 2026-12-05
+
+### Fixed
+
+- **Starts Inside Firejail:** the AppImage, `.deb` and `.rpm` closed right after launch when run with Firejail (`firejail --appimage`) or with `QML_DISABLE_DISK_CACHE` set, because those turn off the precompiled interface that the packages rely on; Zalos now keeps it on and opens normally.
+- **Importing a Zalo PC Backup Leaves Your Data Alone:** preparing a `.zl.zip` import briefly opened Zalos's own message database from a background task before switching to the import file, which could slow or drop a save happening at the same moment; the import now works only on its own file.
+- **"Opened Elsewhere" Stays Paused:** after Zalo was opened in another browser or computer, Zalos reconnected on its own when the network came back or the computer woke up, signing the other one out; it now stays paused until you sign in again.
+- **Unread Counts Keep Syncing:** unread counts could stop matching your other devices for the rest of the session after a reconnect or a contact update arrived during a sync; they now keep syncing.
+- **Group History Always Loads:** opening a group or My Documents at the moment Zalos refreshed account data could leave the chat without its older messages until you signed out; the history now loads.
+- **Restart Applies Graphics Changes:** "Restart now" after turning hardware acceleration on (or choosing Vulkan or OpenGL) kept using the old renderer, and the automatic switch to a safe renderer after a graphics error did not take effect; Zalos now restarts with the new setting.
+- **Saved Media Not Given Up on Quit:** quitting or signing out while a photo, video or file was being saved for offline use counted as a failed download, and after three times that item was never saved; it now resumes on the next start.
+- **Scheduled Messages Kept on Sign-Out:** signing out while a scheduled message was being sent erased all your other scheduled messages; they are now kept.
+- **Dependency Check:** `--check-deps` reported two interface modules as missing on the AppImage, `.deb` and `.rpm` and failed, and from the AppImage in a terminal it printed nothing; it now checks only what Zalos uses and prints its report.
+- **Search Shortcut While Locked:** Ctrl+K moved the cursor into the chat search behind the lock screen, so the passcode you typed next went into the search box; the shortcut now waits until Zalos is unlocked and no dialog is open.
+- **Shared Files and Links Show Plain Names:** in Conversation info, file and link titles sent by others were read as formatted text, so a title with markup could change how it looked or load a remote picture; they are now shown as plain text.
+- **Esc in the Photo Viewer:** with a reply or chat search open, Esc in the photo viewer cancelled the reply or closed the search instead of the photo; it now closes the photo, and Esc closes the screen picker during a call.
+- **Real Online Status in Profiles:** another person's profile always showed the green "active" dot while connected; it now shows only when they are actually online.
+- **Clearer Group Call Error:** a failed group call showed a raw technical error; it now says to check your connection and try again.
+- **Spinner Follows the Theme:** loading spinners kept their old colour after switching theme or accent colour.
+- **Forwarding Several Messages:** the forward dialog labelled several selected messages "Contact card:"; it now says "Message content:".
+- **Drawing Colour Highlight:** the colour you picked for drawing on a photo is now highlighted in the colour row.
+- **Safer Destructive Actions:** unfriending, reporting someone, upgrading a group to a Community and deleting a catalog, product or auto-reply now ask you to confirm first.
+- **Reminder Dates Checked:** a reminder with an invalid or past date no longer quietly becomes one hour from now; Add stays disabled until the date and time are valid.
+- **Sound Preview Per Picker:** "Preview" in one sound picker no longer stops or replaces the preview from another.
+- **Esc Closes What You See:** Esc in a poll or while editing your profile status now cancels that edit or asks before leaving the poll, instead of closing the whole window.
+- **Real Chat Layout Breakpoints:** the search and More buttons and the composer's compact layout now follow the chat area's real width, so they no longer disappear or overlap when Conversation info is open.
+- **Mark as Read Frees Memory:** "Mark as read" from the sidebar kept up to 200 messages in memory for each chat until sign-out; it now releases them like other chats.
+- **Lock Screen Passcode Focus:** after a passcode lockout ends, the passcode field takes focus again so you can type straight away.
+- **Smaller Fixes:** the "Save as" name keeps `#` and other symbols, the mention button tooltip is correct, the two call buttons are labelled differently, the Contacts invitation tabs show their own titles and empty states, editing a label and cancelling keeps the saved name, the swipe-back gesture fires once per swipe, and the device list no longer shows raw IDs.
+
+### Changed & Improved
+
+- **KDE Accent Without a Custom Colour:** with "Follow system" theme, Zalos now takes the accent from the KDE selection colour when no custom accent is set, instead of always using its own blue.
+
+---
+
 ## [1.4.1] - 2026-12-04
 
 ### Added

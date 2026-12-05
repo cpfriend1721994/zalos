@@ -231,7 +231,7 @@ Item {
                             text: labelRow.modelData.text
                             maximumLength: ZaloClient.labels.maxNameLength
                             onAccepted: root.saveEdit(text)
-                            onVisibleChanged: if (visible) forceActiveFocus()
+                            onVisibleChanged: if (visible) { text = labelRow.modelData.text; forceActiveFocus(); }
                         }
                         Swatches {
                             selected: root.editColor

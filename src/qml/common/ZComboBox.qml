@@ -41,6 +41,7 @@ T.ComboBox {
         border.width: 1
     }
     contentItem: Text {
+        textFormat: Text.PlainText
         leftPadding: Theme.dp(10)
         rightPadding: Theme.dp(26)
         text: control.displayText
@@ -79,6 +80,7 @@ T.ComboBox {
         height: Theme.dp(34)
         highlighted: control.highlightedIndex === row.index
         contentItem: Text {
+            textFormat: Text.PlainText
             text: control.textRole.length > 0 ? row.modelData[control.textRole] : row.modelData
             color: control.currentIndex === row.index ? Theme.zaloBlue : ThemeManager.textColor
             font.family: control.fontFamilyRole.length > 0 && (row.highlighted || control.currentIndex === row.index)

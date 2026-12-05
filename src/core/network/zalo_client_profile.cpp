@@ -19,6 +19,9 @@ void ZaloClient::openSettings(const QString& initialTab) {
 
 QString ZaloClient::profileUserId() const { return m_activeProfile.userId; }
 bool ZaloClient::profileIsSelf() const { return m_activeProfile.userId.isEmpty() || m_activeProfile.userId == m_myUid; }
+bool ZaloClient::profileIsOnline() const {
+    return !m_activeProfile.userId.isEmpty() && m_onlineIds.contains(m_activeProfile.userId);
+}
 QString ZaloClient::profileDisplayName() const { return m_activeProfile.displayName; }
 QString ZaloClient::profileZaloName() const { return m_activeProfile.zaloName; }
 QString ZaloClient::profileAvatar() const { return m_activeProfile.avatar; }
@@ -1099,12 +1102,14 @@ void ZaloClient::setChatBackgroundImage(const QString& urlOrPath) {
 
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dir);
-    const QString suffix = QFileInfo(source).suffix().toLower();
-    const QString target = dir + QStringLiteral("/background.") + (suffix.isEmpty() ? QStringLiteral("png") : suffix);
-
-    if (QFileInfo(source).absoluteFilePath() != QFileInfo(target).absoluteFilePath()) {
-        QFile::remove(target);
+    const QString previous = m_chatBackgroundImage;
+    QString target = QFileInfo(source).absoluteFilePath();
+    if (previous.isEmpty() || target != QFileInfo(previous).absoluteFilePath()) {
+        const QString suffix = QFileInfo(source).suffix().toLower();
+        target = dir + QStringLiteral("/background-") + QString::number(QDateTime::currentMSecsSinceEpoch()) + QLatin1Char('.')
+                 + (suffix.isEmpty() ? QStringLiteral("png") : suffix);
         if (!QFile::copy(source, target)) return;
+        if (!previous.isEmpty() && QFileInfo(previous).absolutePath() == QFileInfo(target).absolutePath()) QFile::remove(previous);
     }
 
     m_chatBackgroundImage = target;
@@ -2027,6 +2032,7 @@ void ZaloClient::setSelectedNotiSound(const QString& val) {
 
 void ZaloClient::playSoundPreview(const QString& soundType, const QString& soundKey) {
     m_currentPreviewSound = soundKey;
+    m_currentPreviewType = soundType;
     m_isPreviewPlaying = true;
     emit previewPlayingChanged();
     m_sound->play(soundType == "ringtone" ? "ringtone" : "notification", soundKey, false);
@@ -2037,6 +2043,7 @@ void ZaloClient::playSoundPreview(const QString& soundType, const QString& sound
         connect(m_previewTimer, &QTimer::timeout, this, [this]() {
             m_isPreviewPlaying = false;
             m_currentPreviewSound.clear();
+            m_currentPreviewType.clear();
             emit previewPlayingChanged();
         });
     }
@@ -2049,6 +2056,7 @@ void ZaloClient::stopSoundPreview() {
     m_sound->stop();
     m_isPreviewPlaying = false;
     m_currentPreviewSound.clear();
+    m_currentPreviewType.clear();
     emit previewPlayingChanged();
 }
 

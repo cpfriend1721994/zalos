@@ -10,11 +10,11 @@ assignees: ''
 A clear and concise description of what the bug is.
 
 **Environment Information:**
-- OS & Version: [e.g. 1.4.1]
-- Desktop Environment: [e.g. 1.4.1]
-- Display Server: [e.g. 1.4.1] (Run `echo $XDG_SESSION_TYPE`)
-- Package Type: [e.g. 1.4.1]
-- Zalos Version: [e.g. 1.4.1]
+- OS & Version: [e.g. 1.4.2]
+- Desktop Environment: [e.g. 1.4.2]
+- Display Server: [e.g. 1.4.2] (Run `echo $XDG_SESSION_TYPE`)
+- Package Type: [e.g. 1.4.2]
+- Zalos Version: [e.g. 1.4.2]
 
 **To Reproduce**
 Steps to reproduce the behavior:

@@ -431,6 +431,7 @@ ZaloClient::ZaloClient(QObject* parent)
         connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
         connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+            if (m_loadingHistory) { m_loadingHistory = false; emit historyLoadingChanged(); }
             m_pinBoard->setCurrent(m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;
             m_remindersConvId = m_currentConvId;
@@ -439,8 +440,10 @@ ZaloClient::ZaloClient(QObject* parent)
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::composerStateChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::conversationStatusChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationBackgroundChanged);
-        connect(this, &ZaloClient::loginStateChanged, this, [this]() {
+        connect(this, &ZaloClient::loginStateChanged, this, [this, wasLoggedIn = false]() mutable {
             if (m_isLoggedIn) m_pinBoard->reload();
+            if (m_isLoggedIn && !wasLoggedIn && !m_currentConvId.isEmpty()) loadReminders();
+            wasLoggedIn = m_isLoggedIn;
         });
     }
 
@@ -1009,6 +1012,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_pendingAttachments = 0;
     m_bankAccounts.clear();
     m_gifResults.clear();
+    m_gifKeyword.clear();
     m_gifLoading = false;
     m_gifSeq++;
     m_currentMentionIds.clear();

@@ -47,6 +47,7 @@ private:
 
     QVector<Entry> m_entries;
     QString m_uid;
+    quint64 m_gen{0};
     Sender m_sender;
     QTimer* m_timer{nullptr};
     std::function<bool()> m_ready;

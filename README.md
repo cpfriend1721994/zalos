@@ -185,7 +185,7 @@ docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm 
 docker compose run --rm package-nix      # dist/*-nixos.tar.gz
 ```
 
-Pushing a semantic tag (`git tag v1.4.1 && git push origin v1.4.1 builds the full package set and publishes
+Pushing a semantic tag (`git tag v1.4.2 && git push origin v1.4.2 builds the full package set and publishes
 a GitHub Release.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.

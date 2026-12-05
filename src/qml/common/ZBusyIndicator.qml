@@ -32,7 +32,7 @@ T.BusyIndicator {
         }
         Connections {
             target: ThemeManager
-            function onAccentColorChanged() { arc.requestPaint(); }
+            function onThemeColorsChanged() { arc.requestPaint(); }
         }
     }
 }

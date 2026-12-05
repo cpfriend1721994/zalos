@@ -130,7 +130,7 @@ Rectangle {
         Rectangle {
             id: folderDisc
             anchors.centerIn: parent
-            width: root.compact ? 40 : 44
+            width: root.compact ? Theme.dp(40) : Theme.dp(44)
             height: width
             radius: width / 2
             color: ThemeManager.isDarkMode
@@ -197,7 +197,7 @@ Rectangle {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
-                onClicked: accountMenu.opened ? accountMenu.close() : accountMenu.open()
+                onClicked: accountMenu.toggle()
             }
             ZTip {
                 shown: avatarMouse.containsMouse && !accountMenu.opened && ZaloClient.currentUserName.length > 0
@@ -240,15 +240,9 @@ Rectangle {
         RailButton {
             id: snipButton
             icon: "screenshot"
-            tip: I18n.t("Chụp màn hình (Ctrl+Alt+S)", "Capture screenshot (Ctrl+Alt+S)")
+            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.shortcuts.keySequences("app.screenshot").length > 0 ? " (" + ZaloClient.shortcuts.keySequences("app.screenshot")[0] + ")" : "")
             active: snipMenu.opened
-            onClicked: {
-                if (snipMenu.opened) {
-                    snipMenu.close();
-                } else {
-                    snipMenu.open();
-                }
-            }
+            onClicked: snipMenu.toggle()
         }
 
         ZMenuDivider { visible: root.foldersShown; Layout.leftMargin: Theme.dp(10); Layout.rightMargin: Theme.dp(10); Layout.topMargin: Theme.dp(4); Layout.bottomMargin: Theme.dp(4) }
@@ -310,10 +304,7 @@ Rectangle {
             icon: "biz_tools"
             tip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: bizMenu.opened
-            onClicked: {
-                if (bizMenu.opened) bizMenu.close();
-                else bizMenu.open();
-            }
+            onClicked: bizMenu.toggle()
         }
     }
 

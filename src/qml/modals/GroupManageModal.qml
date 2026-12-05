@@ -4,6 +4,23 @@ import QtQuick.Layouts
 import Zalos
 
 Item {
+    ZConfirmDialog {
+        id: upgradeConfirm
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
+        okText: I18n.t("Nâng cấp", "Upgrade")
+        onAccepted: ZaloClient.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
     id: root
     anchors.fill: parent
     readonly property bool canEdit: ZaloClient.groupAdmin.canAdminister
@@ -333,7 +350,7 @@ Item {
                         variant: "secondary"
                         iconName: "group_add"
                         text: I18n.t("Nâng cấp thành Cộng đồng", "Upgrade to Community")
-                        onClicked: ZaloClient.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
+                        onClicked: upgradeConfirm.open()
                     }
                 }
             }

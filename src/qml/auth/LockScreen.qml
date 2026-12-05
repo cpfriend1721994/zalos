@@ -52,6 +52,7 @@ Rectangle {
             Layout.fillWidth: true
             echoMode: TextInput.Password
             enabled: ZaloClient.appLock.retryAfterSeconds === 0
+            onEnabledChanged: if (enabled) forceActiveFocus()
             placeholderText: I18n.t("Mã khóa", "Passcode")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSubtitle

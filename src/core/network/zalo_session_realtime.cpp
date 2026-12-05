@@ -38,7 +38,7 @@ void ZaloSession::scheduleWsReconnect() {
 }
 
 void ZaloSession::probeRealtime() {
-    if (m_secretKey.isEmpty()) return;
+    if (m_secretKey.isEmpty() || m_replacedByOtherClient) return;
     m_wsReconnectAttempts = 0;
     m_wsReconnectTimer.stop();
     if (!m_ws) {

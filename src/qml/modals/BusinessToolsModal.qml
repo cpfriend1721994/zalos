@@ -5,6 +5,79 @@ import QtQuick.Layouts
 import Zalos
 
 Item {
+    ZConfirmDialog {
+        id: deleteCatalogConfirm
+        property string targetId: ""
+        property string catId: ""
+        property string productId: ""
+        function confirmFor(targetValue: string): void {
+            targetId = targetValue;
+            open();
+        }
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.business.deleteCatalog(deleteCatalogConfirm.targetId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
+    ZConfirmDialog {
+        id: deleteProductConfirm
+        property string targetId: ""
+        property string catId: ""
+        property string productId: ""
+        function confirmFor(catIdValue: string, productIdValue: string): void {
+            catId = catIdValue;
+            productId = productIdValue;
+            open();
+        }
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.business.deleteProduct(deleteProductConfirm.catId, deleteProductConfirm.productId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
+    ZConfirmDialog {
+        id: deleteAutoReplyConfirm
+        property string targetId: ""
+        property string catId: ""
+        property string productId: ""
+        function confirmFor(targetValue: string): void {
+            targetId = targetValue;
+            open();
+        }
+        maxWidth: Theme.dp(360)
+        danger: true
+        title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.business.deleteAutoReply(deleteAutoReplyConfirm.targetId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+    }
     id: root
     anchors.fill: parent
 
@@ -498,7 +571,7 @@ Item {
                                                     anchors.fill: parent
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.business.deleteCatalog(catChip.cid)
+                                                    onClicked: deleteCatalogConfirm.confirmFor(catChip.cid)
                                                 }
                                             }
                                         }
@@ -728,7 +801,7 @@ Item {
                                         ZButton {
                                             variant: "danger"
                                             text: I18n.t("Xóa", "Delete")
-                                            onClicked: ZaloClient.business.deleteProduct(prodRow.pCatId, prodRow.pId)
+                                            onClicked: deleteProductConfirm.confirmFor(prodRow.pCatId, prodRow.pId)
                                         }
                                     }
                                 }
@@ -1021,7 +1094,7 @@ Item {
                                         ZButton {
                                             variant: "danger"
                                             text: I18n.t("Xóa", "Delete")
-                                            onClicked: ZaloClient.business.deleteAutoReply(ruleRow.rId)
+                                            onClicked: deleteAutoReplyConfirm.confirmFor(ruleRow.rId)
                                         }
                                     }
                                 }

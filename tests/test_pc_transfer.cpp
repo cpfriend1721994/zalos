@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <algorithm>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QFile>
 #include <QDir>
@@ -36,7 +37,10 @@ private slots:
         QVERIFY(write(PcBackup::extractedPath(tmp.path(), PcBackup::resourcePath(record, playback, "videos", "7")), "fixture video"));
         std::atomic<bool> cancel{false};
         QString error;
+        const QString liveDb = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("offline.db");
+        const bool liveExisted = QFile::exists(liveDb);
         QVERIFY2(PcBackup::stageImport(tmp.path(), "7", cancel, &error), qPrintable(error));
+        if (!liveExisted) QVERIFY(!QFile::exists(liveDb));
         const QString connection = "video_thumbnail_check";
         const auto remove = qScopeGuard([&] { QSqlDatabase::removeDatabase(connection); });
         auto db = QSqlDatabase::addDatabase("QSQLITE", connection);

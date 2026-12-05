@@ -6,6 +6,7 @@ Rectangle {
     property int count: 0
     property string emoji: ""
     property bool shown: false
+    property string tipText: I18n.t("Tới tin nhắn có cảm xúc chưa xem", "Go to unseen reactions")
     signal clicked()
 
     width: content.implicitWidth + Theme.dp(20)
@@ -79,7 +80,7 @@ Rectangle {
         ZTip {
             shown: mouse.containsMouse
             openDelay: 400
-            text: I18n.t("Tới tin nhắn có cảm xúc chưa xem", "Go to unseen reactions")
+            text: root.tipText
         }
     }
 }

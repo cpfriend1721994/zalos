@@ -10,7 +10,7 @@ case "${MODE}" in
     address)
         SANITIZE="address;undefined"
         BUILD_DIR="build-asan"
-        SUITES="test_crypto test_models test_protocol test_errors test_sync_v2 test_fuzz test_qr_login test_mpris_bus test_e2e"
+        SUITES="test_crypto test_models test_protocol test_errors test_sync_v2 test_qr_encoder test_fuzz test_qr_login test_mpris_bus test_e2e"
         ;;
     thread)
         SANITIZE="thread"

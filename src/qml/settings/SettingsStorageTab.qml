@@ -48,12 +48,13 @@ ColumnLayout {
     Rectangle {
         objectName: "mediaArchiveSummaryCard"
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(56)
+        Layout.preferredHeight: Math.max(Theme.dp(56), summaryRow.implicitHeight + Theme.dp(20))
         radius: Theme.dp(10)
         color: ThemeManager.cardBackgroundColor
         border.color: ThemeManager.borderColor
         border.width: 1
         RowLayout {
+            id: summaryRow
             anchors.fill: parent
             anchors.leftMargin: Theme.dp(14)
             anchors.rightMargin: Theme.dp(10)

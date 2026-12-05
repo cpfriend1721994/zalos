@@ -23,6 +23,7 @@ private:
     qreal m_dx{0};
     qreal m_dy{0};
     bool m_fired{false};
+    quint64 m_lastTimestamp{0};
 };
 
 }

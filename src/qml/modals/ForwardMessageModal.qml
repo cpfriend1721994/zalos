@@ -134,7 +134,7 @@ Item {
 
                     Text {
                         textFormat: Text.PlainText
-                        text: root.mode === "message" ? I18n.t("Nội dung tin nhắn:", "Message content:")
+                        text: root.mode === "message" || root.mode === "messages" ? I18n.t("Nội dung tin nhắn:", "Message content:")
                                                       : I18n.t("Danh thiếp:", "Contact card:")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption

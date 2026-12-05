@@ -126,6 +126,7 @@ void ZaloSession::reset() {
     m_wsReconnectTimer.stop();
     disconnectRealtime();
     m_pendingWsFrames.clear();
+    m_photoSendExtras.clear();
     m_uploadWaiters.clear();
     m_earlyFileDone.clear();
     m_pullPages.clear();

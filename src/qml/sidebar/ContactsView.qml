@@ -13,6 +13,22 @@ Rectangle {
     readonly property bool compact: width < 620
     property string invitesTab: "received"
     readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
+    function listTitle(): string {
+        if (root.activeCategory === "groups") return I18n.t("Nhóm", "Groups");
+        if (root.activeCategory !== "invites") return I18n.t("Bạn bè", "Friends");
+        if (root.invitesTab === "sent") return I18n.t("Đã gửi", "Sent");
+        if (root.invitesTab === "group_invites") return I18n.t("Lời mời nhóm", "Group invites");
+        if (root.invitesTab === "recommended") return I18n.t("Gợi ý kết bạn", "Recommended");
+        return I18n.t("Lời mời đã nhận", "Received");
+    }
+    function listCount(): int {
+        if (root.activeCategory === "invites") {
+            if (root.invitesTab === "sent") return ZaloClient.sentFriendRequests.length;
+            if (root.invitesTab === "group_invites") return ZaloClient.groupInvites.length;
+            if (root.invitesTab === "recommended") return ZaloClient.friendRecommendations.length;
+        }
+        return ZaloClient.contactModel.count;
+    }
 
     function hoverColor(): color {
         return (ThemeManager.hoverColor);
@@ -312,11 +328,7 @@ Rectangle {
 
                     Text {
                         textFormat: Text.PlainText
-                        text: (root.activeCategory === "groups" ? I18n.t("Nhóm", "Groups")
-                               : root.activeCategory === "invites" ? (root.showingSentRequests ? I18n.t("Đã gửi", "Sent")
-                                                                                               : I18n.t("Lời mời đã nhận", "Received"))
-                               : I18n.t("Bạn bè", "Friends"))
-                              + " (" + (root.showingSentRequests ? ZaloClient.sentFriendRequests.length : ZaloClient.contactModel.count) + ")"
+                        text: root.listTitle() + " (" + root.listCount() + ")"
                         Layout.maximumWidth: Theme.dp(140)
                         wrapMode: Text.WordWrap
                         font.family: Theme.fontFamily
@@ -537,6 +549,7 @@ Rectangle {
                         section.property: root.activeCategory === "invites" ? "" : "name"
                         section.criteria: ViewSection.FirstCharacter
                         section.delegate: Text {
+                            textFormat: Text.PlainText
                             required property string section
                             width: contactsList.width
                             height: Theme.dp(32)
@@ -953,6 +966,25 @@ Rectangle {
                         onActionTriggered: {
                             ZaloClient.refreshContacts();
                             ZaloClient.refreshFriendRequests();
+                        }
+                    }
+
+                    ZEmptyState {
+                        id: inviteEmpty
+                        objectName: "inviteListsEmptyState"
+                        readonly property bool groupTab: root.invitesTab === "group_invites"
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 48, 360)
+                        visible: root.activeCategory === "invites"
+                                 && ((inviteEmpty.groupTab && ZaloClient.groupInvites.length === 0)
+                                     || (root.invitesTab === "recommended" && ZaloClient.friendRecommendations.length === 0))
+                        iconName: inviteEmpty.groupTab ? "group_add" : "user_add"
+                        title: inviteEmpty.groupTab ? I18n.t("Không có lời mời vào nhóm nào", "No group invitations")
+                                        : I18n.t("Chưa có gợi ý kết bạn", "No friend suggestions yet")
+                        actionText: ZaloClient.isLoggedIn ? I18n.t("Tải lại", "Reload") : ""
+                        onActionTriggered: {
+                            if (inviteEmpty.groupTab) ZaloClient.refreshGroupInvites();
+                            else ZaloClient.refreshFriendRecommendations();
                         }
                     }
                 }

@@ -35,8 +35,13 @@ T.ApplicationWindow {
     readonly property real callBarInset: callOverlayLoader.item && !callOverlayLoader.item.minimized ? callOverlayLoader.item.controlBarHeight : 0
     function closeTopModal(): void {
         if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
-        else if (ZaloClient.ui.showUserProfileModal) ZaloClient.closeUserProfile();
-        else if (ZaloClient.pollDialogId > 0) ZaloClient.closePollDialog();
+        else if (ZaloClient.ui.showUserProfileModal) {
+            if (!(profileOverlay.item && profileOverlay.item.cancelEditing())) ZaloClient.closeUserProfile();
+        }
+        else if (ZaloClient.pollDialogId > 0) {
+            if (pollOverlay.item) pollOverlay.item.requestClose();
+            else ZaloClient.closePollDialog();
+        }
         else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
         else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
         else if (ZaloClient.ui.showCreateGroupModal) ZaloClient.ui.closeCreateGroup();
@@ -605,12 +610,12 @@ T.ApplicationWindow {
         z: 900
     }
     LazyOverlay { active: ZaloClient.ui.showSettingsModal; source: active ? Qt.resolvedUrl("settings/SettingsModal.qml") : "" }
-    LazyOverlay { z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("modals/UserProfileModal.qml") : "" }
+    LazyOverlay { id: profileOverlay; z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("modals/UserProfileModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showAddFriendModal; source: active ? Qt.resolvedUrl("modals/AddFriendModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("modals/CreateGroupModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("modals/CreatePollModal.qml") : "" }
-    LazyOverlay { z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
+    LazyOverlay { id: pollOverlay; z: 905; active: ZaloClient.pollDialogId > 0; source: active ? Qt.resolvedUrl("modals/PollVoteDialog.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; source: active ? Qt.resolvedUrl("modals/GroupManageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; source: active ? Qt.resolvedUrl("modals/GroupJoinModal.qml") : "" }
     LazyOverlay { active: ZaloClient.labels.manageOpen; source: active ? Qt.resolvedUrl("modals/LabelManageModal.qml") : "" }

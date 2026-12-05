@@ -30,6 +30,7 @@ class ZaloOfflineStore : public QObject {
 
 public:
     explicit ZaloOfflineStore(QObject* parent = nullptr);
+    explicit ZaloOfflineStore(const QString& databasePath, QObject* parent = nullptr);
     ~ZaloOfflineStore();
 
     bool isOfflineActive() const { return m_isOfflineActive; }
