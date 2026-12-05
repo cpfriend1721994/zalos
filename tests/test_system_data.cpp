@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include <QSqlError>
 
 namespace {
 void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync) {
@@ -2993,6 +2994,42 @@ private slots:
         QVERIFY(QDir(avatarDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
         QVERIFY(QDir(videoDir).entryList(QDir::Files | QDir::NoDotAndDotDot).isEmpty());
         QVERIFY(QFile::exists(dlFile.fileName()));
+    }
+
+    void testMediaRekeyUsesMessageIndexes() {
+        using Zalos::Core::Offline::MediaArchive;
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        QVERIFY(archive.bindAccount(QStringLiteral("u-rekey-plan")));
+
+        const QString conn = QStringLiteral("rekey_plan_probe");
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
+            db.setDatabaseName(archive.indexDatabasePath());
+            QVERIFY(db.open());
+            const QStringList statements = MediaArchive::rekeyStatements();
+            QCOMPARE(statements.size(), 4);
+            QStringList conversationScans;
+            for (const QString& sql : statements) {
+                QSqlQuery q(db);
+                QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + sql), qPrintable(q.lastError().text()));
+                q.bindValue(QStringLiteral(":new_id"), QStringLiteral("srv-1"));
+                q.bindValue(QStringLiteral(":conv"), QStringLiteral("conv-1"));
+                q.bindValue(QStringLiteral(":cli"), QStringLiteral("cli-1"));
+                QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+                QStringList plan;
+                while (q.next()) plan << q.value(3).toString();
+                const QString detail = plan.join(QStringLiteral(" | "));
+                const bool usesMessageIndex = detail.contains(QStringLiteral("_msg ")) || detail.contains(QStringLiteral("_cli "));
+                if (!usesMessageIndex) conversationScans << detail + QStringLiteral(" <- ") + sql;
+            }
+            QVERIFY2(conversationScans.isEmpty(), qPrintable(conversationScans.join(QLatin1Char('\n'))));
+        }
+        QSqlDatabase::removeDatabase(conn);
+        archive.unbindAccount();
     }
 
     void testMediaArchiveLifecycleAndPolicy() {

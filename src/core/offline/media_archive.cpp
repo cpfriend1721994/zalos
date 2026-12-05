@@ -343,19 +343,28 @@ QString MediaArchive::resolveLocalUrl(const QString& url) const {
     return local.isEmpty() ? QString() : QUrl::fromLocalFile(local).toString();
 }
 
-void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId) {
-    if (!m_db.isOpen() || convId.isEmpty() || cliMsgId.isEmpty() || newMsgId.isEmpty() || cliMsgId == newMsgId) return;
-    QSqlQuery q(m_db);
+QStringList MediaArchive::rekeyStatements() {
+    QStringList statements;
     for (const QLatin1String table : {QLatin1String("media_items"), QLatin1String("media_queue")}) {
         for (const QLatin1String match : {QLatin1String("cli_msg_id = :cli AND cli_msg_id <> ''"),
                                           QLatin1String("msg_id = :cli")}) {
-            q.prepare(QStringLiteral("UPDATE %1 SET msg_id = :new_id WHERE %2 AND conv_id = :conv AND msg_id <> :new_id;")
-                          .arg(table, match));
-            q.bindValue(QStringLiteral(":new_id"), newMsgId);
-            q.bindValue(QStringLiteral(":conv"), convId);
-            q.bindValue(QStringLiteral(":cli"), cliMsgId);
-            q.exec();
+            statements << QStringLiteral("UPDATE %1 SET msg_id = :new_id WHERE %2 AND +conv_id = :conv AND msg_id <> :new_id;")
+                              .arg(table, match);
         }
+    }
+    return statements;
+}
+
+void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId) {
+    if (!m_db.isOpen() || convId.isEmpty() || cliMsgId.isEmpty() || newMsgId.isEmpty() || cliMsgId == newMsgId) return;
+    static const QStringList statements = rekeyStatements();
+    QSqlQuery q(m_db);
+    for (const QString& sql : statements) {
+        q.prepare(sql);
+        q.bindValue(QStringLiteral(":new_id"), newMsgId);
+        q.bindValue(QStringLiteral(":conv"), convId);
+        q.bindValue(QStringLiteral(":cli"), cliMsgId);
+        q.exec();
     }
 }
 
