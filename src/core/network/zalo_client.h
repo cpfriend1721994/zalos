@@ -1431,6 +1431,7 @@ private:
         QString lastMsgId;
         bool useOld{false};
         bool initialized{false};
+        bool cloudFailed{false};
     };
     QHash<QString, CloudPageState> m_cloudPageState;
     void fetchInitialConversationHistory(const QString& id);
