@@ -50,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fewer Photo Decodes in Runs:** a run of photos sent together decodes only the photos on screen; hidden photos in the run are no longer loaded.
 - **GIFs Pause Off-Screen:** animated GIFs stop animating when scrolled out of view.
 - **Lighter Message Rows:** the group "seen by" avatars on your messages no longer rebuild on every update.
-- **Faster Chats and Lists:** older history pages merge without copying the whole chat, conversation updates refilter only the changed chats, unknown senders are checked once per switch, the call video starts only when a video is shown, and icons and tooltips are created when needed (download progress refreshes every 5 %), and the quick message and reminder windows open on first use.
+- **Faster Chats and Lists:** older history pages merge without copying the whole chat, conversation updates refilter only the changed chats, unknown senders are checked once per switch, the call video starts only when a video is shown, and icons and tooltips are created when needed (download progress refreshes every 5 %), and the quick message, reminder, message menu, reaction and seen-by windows open on first use.
 - **Lighter Message Rows and Inputs:** the group "seen by" row, the video player in the photo viewer and the text field right-click menu are created only when they are needed.
 - **Faster Realtime Events:** large realtime events are read on a background thread before they reach the interface.
 - **Smaller Sidebar Previews:** a long last message keeps only its first 200 characters for the sidebar.

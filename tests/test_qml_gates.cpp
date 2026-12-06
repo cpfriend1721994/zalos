@@ -276,13 +276,13 @@ void TestQmlGates::qmlAotCoverage() {
         }
     }
     const double share = 100.0 * double(compiled) / double(qMax<qsizetype>(1, total));
-    qInfo("QML AOT: %lld/%lld bindings/functions compiled to C++ (%.1f%%, minimum %d%%)",
-          compiled, total, share, ZALOS_AOT_MIN);
+    qInfo("QML AOT: %lld/%lld bindings/functions compiled to C++ (%.1f%%, minimum %.1f%%)",
+          compiled, total, share, double(ZALOS_AOT_MIN));
     QList<QPair<int, QString>> top;
     for (auto it2 = reasons.cbegin(); it2 != reasons.cend(); ++it2) top << qMakePair(it2.value(), it2.key());
     std::sort(top.begin(), top.end(), [](const QPair<int, QString>& a, const QPair<int, QString>& b) { return a.first > b.first; });
     for (int i = 0; i < qMin(5, int(top.size())); ++i) qInfo("  %5d  %s", top[i].first, qPrintable(top[i].second));
-    QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 1).arg(ZALOS_AOT_MIN)));
+    QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 1).arg(double(ZALOS_AOT_MIN), 0, 'f', 1)));
 }
 
 void TestQmlGates::textInvariants() {

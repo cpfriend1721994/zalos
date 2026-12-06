@@ -597,7 +597,7 @@ if(BUILD_TESTING)
     target_compile_definitions(test_qml_gates PRIVATE
         ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-        ZALOS_AOT_MIN=93)
+        ZALOS_AOT_MIN=93.4)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)

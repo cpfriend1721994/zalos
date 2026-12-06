@@ -150,17 +150,32 @@ Rectangle {
     readonly property list<var> emptyItems: []
     property var reactionInfo: ({ total: 0, known: false, groups: root.emptyItems, people: root.emptyItems })
     property string reactionTab: ""
+    property var reactionPopupItem: null
+    property var seenPopupItem: null
+    property var messageMenuItem: null
+    function reactionPopupWindow(): var {
+        if (!root.reactionPopupItem) root.reactionPopupItem = reactionPopupComponent.createObject(root, { parent: root });
+        return root.reactionPopupItem;
+    }
+    function seenPopupWindow(): var {
+        if (!root.seenPopupItem) root.seenPopupItem = seenPopupComponent.createObject(root, { parent: root });
+        return root.seenPopupItem;
+    }
+    function messageMenuPopup(): var {
+        if (!root.messageMenuItem) root.messageMenuItem = messageMenuComponent.createObject(root, { parent: root });
+        return root.messageMenuItem;
+    }
     function openReactionDetails(msgId: string, anchor: Item): void {
         root.reactionMsgId = msgId;
         root.reactionTab = "";
         root.reactionInfo = ZaloClient.reactionDetails(msgId);
-        reactionPopup.open();
+        root.reactionPopupWindow().open();
     }
 
     property list<string> seenDetailsUids: []
     function openSeenDetails(uids: list<string>): void {
         root.seenDetailsUids = uids || [];
-        seenPopup.open();
+        root.seenPopupWindow().open();
     }
 
     function openHeaderTarget(): void {
@@ -237,19 +252,20 @@ Rectangle {
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
         const info = ZaloClient.messageModel.getMessageById(msg.id || "");
         if (info.hasMenu !== true) return;
-        messageMenu.canReact = info.canReact === true;
-        messageMenu.canReply = info.canReply === true;
-        messageMenu.canForward = info.canForward === true;
-        messageMenu.canCopy = info.canCopy === true;
+        const menu = root.messageMenuPopup();
+        menu.canReact = info.canReact === true;
+        menu.canReply = info.canReply === true;
+        menu.canForward = info.canForward === true;
+        menu.canCopy = info.canCopy === true;
         root.menuMessageId = msg.id || "";
         root.menuMessageText = msg.text || "";
         root.menuMessageIsMine = msg.isMine === true;
         root.menuMessageType = msg.messageType || "";
         root.menuMessageUrl = msg.url || "";
-        messageMenu.canModerate = ZaloClient.canModerateCurrent();
+        menu.canModerate = ZaloClient.canModerateCurrent();
         const p = root.mapFromItem(item, mx, my);
-        root.placePopup(messageMenu, p.x, p.y);
-        messageMenu.open();
+        root.placePopup(menu, p.x, p.y);
+        menu.open();
     }
 
     property string draftConvId: ""
@@ -2856,6 +2872,8 @@ Rectangle {
         pinItemMenu.open();
     }
 
+    Component {
+        id: reactionPopupComponent
             ZPopup {
                 id: reactionPopup
                 focus: true
@@ -2998,7 +3016,10 @@ Rectangle {
                     }
                 }
             }
+    }
 
+    Component {
+        id: seenPopupComponent
             ZPopup {
                 id: seenPopup
                 focus: true
@@ -3084,6 +3105,30 @@ Rectangle {
                     }
                 }
             }
+    }
+
+    Component {
+        id: messageMenuComponent
+        ChatMessageMenu {
+            id: messageMenu
+            input: msgInput
+            messageId: root.menuMessageId
+            messageText: root.menuMessageText
+            messageIsMine: root.menuMessageIsMine
+            messageType: root.menuMessageType
+            messageUrl: root.menuMessageUrl
+            onViewerRequested: msgId => root.openViewer(msgId)
+            onSelectionRequested: msgId => root.enterSelection(msgId)
+            onSaveImageRequested: saveImageDialog.open()
+            onSaveFileRequested: saveFileDialog.open()
+            onDeleteForEveryoneRequested: msgId => {
+                root.deleteEveryoneMsgId = msgId;
+                root.deleteEveryonePopup().open();
+            }
+        }
+    }
+
+
 
     component FormatPopup: ZPopupMenu {
         modal: false
@@ -3169,23 +3214,6 @@ Rectangle {
         }
     }
 
-    ChatMessageMenu {
-        id: messageMenu
-        input: msgInput
-        messageId: root.menuMessageId
-        messageText: root.menuMessageText
-        messageIsMine: root.menuMessageIsMine
-        messageType: root.menuMessageType
-        messageUrl: root.menuMessageUrl
-        onViewerRequested: msgId => root.openViewer(msgId)
-        onSelectionRequested: msgId => root.enterSelection(msgId)
-        onSaveImageRequested: saveImageDialog.open()
-        onSaveFileRequested: saveFileDialog.open()
-        onDeleteForEveryoneRequested: msgId => {
-            root.deleteEveryoneMsgId = msgId;
-            root.deleteEveryonePopup().open();
-        }
-    }
 
     ZFilePicker {
         id: saveImageDialog
