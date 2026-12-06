@@ -463,7 +463,7 @@ Item {
                                 }
                                 ZButton {
                                     visible: root.inConversation
-                                    variant: "tonal"
+                                    variant: "primary"
                                     text: I18n.t("Gửi", "Send")
                                     onClicked: {
                                         ZaloClient.sendBankCard(accountRow.modelData.bin, accountRow.modelData.numAccBank,

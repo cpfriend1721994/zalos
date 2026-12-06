@@ -87,7 +87,7 @@ ColumnLayout {
             }
             ZButton {
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                variant: "secondary"
+                variant: "danger"
                 text: I18n.t("Xóa kho", "Clear archive")
                 enabled: ZaloClient.mediaArchive.totalBytes > 0
                 onClicked: clearArchiveDialog.open()
@@ -194,7 +194,7 @@ ColumnLayout {
             }
             ZButton {
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                variant: "secondary"
+                variant: "danger"
                 text: I18n.t("Dọn ngay", "Clear all")
                 enabled: !storageTab.usageLoading && ZaloClient.storage.cacheTotalBytes > 0
                 onClicked: ZaloClient.storage.clearAllCaches()
@@ -270,7 +270,7 @@ ColumnLayout {
                     }
                     ZButton {
                         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                        variant: "secondary"
+                        variant: "danger"
                         text: I18n.t("Xóa", "Clear")
                         enabled: usageRow.itemBytes > 0
                         onClicked: ZaloClient.storage.clear(usageRow.itemKey)

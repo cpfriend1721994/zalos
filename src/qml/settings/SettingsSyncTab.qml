@@ -36,13 +36,18 @@ ColumnLayout {
             anchors.margins: 16
             spacing: 12
 
-            RowLayout {
+            Flow {
+                id: syncHead
                 Layout.fillWidth: true
                 spacing: 14
+                readonly property real iconWidth: Theme.dp(44)
+                readonly property bool buttonVisible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5
+                readonly property real buttonWidth: buttonVisible ? syncBtnText.implicitWidth + 24 : 0
+                readonly property bool sideBySide: width >= iconWidth + spacing * 2 + Theme.dp(180) + buttonWidth
 
                 Rectangle {
-                    Layout.preferredWidth: Theme.dp(44)
-                    Layout.preferredHeight: Theme.dp(44)
+                    width: syncHead.iconWidth
+                    height: Theme.dp(44)
                     radius: Theme.dp(22)
                     color: ZaloClient.mobileSyncState === 4 ? "#262BB673"
                            : (ZaloClient.mobileSyncState === 5 ? "#26E5383B" : "#1F0068FF")
@@ -57,7 +62,10 @@ ColumnLayout {
                 }
 
                 ColumnLayout {
-                    Layout.fillWidth: true
+                    id: syncTextCol
+                    width: Math.max(0, syncHead.sideBySide
+                                    ? syncHead.width - syncHead.iconWidth - syncHead.spacing * 2 - syncHead.buttonWidth
+                                    : syncHead.width - syncHead.iconWidth - syncHead.spacing)
                     spacing: 4
 
                     Text {
@@ -88,6 +96,43 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                         wrapMode: Text.WordWrap
+                    }
+                }
+
+                Item {
+                    visible: syncHead.buttonVisible
+                    width: syncHead.buttonWidth
+                    height: syncHead.sideBySide ? syncTextCol.implicitHeight : syncBtn.height
+
+                    Rectangle {
+                        id: syncBtn
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: syncHead.buttonWidth
+                        height: 34
+                        radius: 6
+                        color: syncBtnHover.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
+
+                        Text {
+                            textFormat: Text.PlainText
+                            id: syncBtnText
+                            anchors.centerIn: parent
+                            text: ZaloClient.mobileSyncState === 4
+                                  ? I18n.t("Đồng bộ lại", "Sync again")
+                                  : (ZaloClient.mobileSyncState === 5
+                                     ? I18n.t("Thử lại", "Retry")
+                                     : I18n.t("Bắt đầu đồng bộ", "Start sync"))
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                            font.weight: Font.DemiBold
+                            color: "#FFFFFF"
+                        }
+                        MouseArea {
+                            id: syncBtnHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ZaloClient.requestMobileSync()
+                        }
                     }
                 }
             }
@@ -130,35 +175,6 @@ ColumnLayout {
                     }
                 }
 
-                Rectangle {
-                    visible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5
-                    Layout.preferredWidth: syncBtnText.implicitWidth + 24
-                    Layout.preferredHeight: 34
-                    radius: 6
-                    color: syncBtnHover.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-
-                    Text {
-                        textFormat: Text.PlainText
-                        id: syncBtnText
-                        anchors.centerIn: parent
-                        text: ZaloClient.mobileSyncState === 4
-                              ? I18n.t("Đồng bộ lại", "Sync again")
-                              : (ZaloClient.mobileSyncState === 5
-                                 ? I18n.t("Thử lại", "Retry")
-                                 : I18n.t("Bắt đầu đồng bộ", "Start sync"))
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        color: "#FFFFFF"
-                    }
-                    MouseArea {
-                        id: syncBtnHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.requestMobileSync()
-                    }
-                }
             }
         }
     }
@@ -189,84 +205,33 @@ ColumnLayout {
             anchors.margins: Theme.dp(12)
             spacing: Theme.dp(10)
 
-            RowLayout {
+            Flow {
                 Layout.fillWidth: true
                 spacing: Theme.dp(12)
-
-                Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: I18n.t("Tự lưu hình ảnh", "Auto-save photos")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    wrapMode: Text.WordWrap
-                }
-
-                ZSwitch {
+                ZCheckBox {
+                    text: I18n.t("Ảnh", "Photos")
                     checked: ZaloClient.mediaArchive.autoSavePhotos
                     onToggled: (v) => ZaloClient.mediaArchive.autoSavePhotos = v
                 }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(12)
-
-                Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: I18n.t("Tự lưu tin nhắn thoại", "Auto-save voice messages")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    wrapMode: Text.WordWrap
+                ZCheckBox {
+                    text: I18n.t("Video", "Videos")
+                    checked: ZaloClient.mediaArchive.autoSaveVideos
+                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveVideos = v
                 }
-
-                ZSwitch {
+                ZCheckBox {
+                    text: I18n.t("Tệp", "Files")
+                    checked: ZaloClient.mediaArchive.autoSaveFiles
+                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveFiles = v
+                }
+                ZCheckBox {
+                    text: I18n.t("Tin thoại", "Voice")
                     checked: ZaloClient.mediaArchive.autoSaveVoice
                     onToggled: (v) => ZaloClient.mediaArchive.autoSaveVoice = v
                 }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(12)
-
-                Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: I18n.t("Tự lưu video", "Auto-save videos")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    wrapMode: Text.WordWrap
-                }
-
-                ZSwitch {
-                    checked: ZaloClient.mediaArchive.autoSaveVideos
-                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveVideos = v
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(12)
-
-                Text {
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: I18n.t("Tự lưu tệp tin", "Auto-save files")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    wrapMode: Text.WordWrap
-                }
-
-                ZSwitch {
-                    checked: ZaloClient.mediaArchive.autoSaveFiles
-                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveFiles = v
-                }
-            }
         }
     }
+
     SettingsRow {
         outlined: true
         title: I18n.t("Giới hạn kích thước tự tải video & tệp", "Max size per auto-saved video or file")
