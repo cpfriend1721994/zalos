@@ -679,7 +679,7 @@ private slots:
                 client.pins()->applyListForTesting(conv, QJsonObject{{"version", 4}, {"data", QJsonArray{}}}, false);
                 QVERIFY(!bar->property("visible").toBool());
             }
-            for (const char* tab : {"general", "language", "appearance", "notifications", "privacy", "security", "storage", "sync"}) {
+            for (const char* tab : {"general", "appearance", "notifications", "privacy", "security", "storage", "sync"}) {
                 client.openSettings(tab);
                 shot(QString("settings_%1_%2").arg(tab, suffix));
                 client.ui()->setShowSettingsModal(false);
@@ -3081,7 +3081,7 @@ private slots:
                 client.ui()->setShowConversationInfo(true);
                 audit(QStringLiteral("chat-info"), pct, size);
                 client.ui()->setShowConversationInfo(false);
-                for (const char* tab : {"general", "language", "appearance", "chat", "notifications", "privacy",
+                for (const char* tab : {"general", "appearance", "chat", "notifications", "privacy",
                                         "security", "storage", "sync", "about"}) {
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);

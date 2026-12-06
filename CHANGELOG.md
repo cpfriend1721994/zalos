@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Navigation Bar Options In One Row:** the three navigation bar options in Settings › Appearance sit on one line, so the section takes less space.
 - **Interface Scale and Font In One Row Each:** Settings › Appearance shows "Interface scale" and "Font" as rows like General settings, with the choice on the right, so they take less space.
+- **Language In General Settings:** the language choice moved from its own tab into Settings › General settings.
 - **Confirm Before Blocking or Reporting:** blocking someone, reporting a message, deleting a group reminder and deleting a previous profile picture now ask first.
 - **Confirm With Enter:** Enter confirms the open dialog; for a delete or report, press Ctrl+Enter so a stray Enter cannot remove anything.
 - **Passcode Entered Twice:** setting or changing the app passcode asks you to type the new one again, so a typo cannot lock you out.
@@ -66,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drafts Show In The Message Box After Sign-In:** a draft you left in a conversation shows in the message box again after you sign in; before, the sidebar kept the draft while the box stayed empty.
 
 - **Saved Bank Accounts Show Their Details:** the saved bank accounts list could show empty numbers and names, because it read different field names from the ones Zalo sends.
+- **Bank Card Sent Once:** a bank card you send shows once in the chat, not twice, until you restart Zalos.
 - **Notification and Ringtone Sound Lists:** Settings › Notifications showed only the Preview button for "Message sound" and "Incoming call ringtone", with no list to pick a sound from; the lists are visible again.
 - **Group History Pages From This Computer:** when Zalo cannot return a group's older messages, scrolling up keeps loading older messages saved on this computer instead of stopping at the latest 200. Cloud history for that group stays off until you sign in again. (#60, #61, thanks @nguyenphivn)
 

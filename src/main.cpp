@@ -41,6 +41,7 @@
 #include "core/platform/swipe_back.h"
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
+#include "core/platform/input_activity.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/single_instance.h"
@@ -471,6 +472,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
     Zalos::Core::Platform::WheelBoost wheelBoost;
     Zalos::Core::Platform::MiddleAutoScroll middleAutoScroll;
+    Zalos::Core::Platform::InputActivity inputActivity;
     Zalos::Core::Platform::SwipeBack swipeBack;
     Zalos::Core::Platform::WheelZoom wheelZoom;
 
@@ -517,6 +519,8 @@ int main(int argc, char* argv[]) {
     auto themeManager = new Zalos::Core::Platform::ThemeManager(&app);
     const auto zaloClientOwner = std::make_unique<Zalos::Core::Network::ZaloClient>();
     auto* zaloClient = zaloClientOwner.get();
+    QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,
+                     &Zalos::Core::Network::ZaloClient::userInputReceived);
     themeManager->setInterfaceScalePercent(zaloClient->interfaceScale());
     zaloClient->messageModel()->setUiScale(themeManager->uiScale());
     QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient,
@@ -687,6 +691,7 @@ int main(int argc, char* argv[]) {
         if (!window) continue;
         window->installEventFilter(&wheelBoost);
         window->installEventFilter(&middleAutoScroll);
+        window->installEventFilter(&inputActivity);
         window->installEventFilter(&swipeBack);
         window->installEventFilter(&wheelZoom);
         auto attemptMarked = std::make_shared<bool>(false);

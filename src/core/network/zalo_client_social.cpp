@@ -1929,13 +1929,15 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
     m_conversationModel->recordMessage(convId, local.text, QString(), now, false);
     const QString localId = local.id;
     m_apiClient->session()->sendBankCard(convId, isGroup, binBank, accNum, nameAccBank.trimmed(),
-        [this, convId, localId](bool ok, const QJsonValue&, const QString& err, int code) {
+        [this, convId, localId](bool ok, const QJsonValue& data, const QString& err, int code) {
             if (!ok) {
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 emit notice(L("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ") + friendlyError(err, code));
                 return;
             }
+            const QString serverId = idOf(data.toObject().value("msgId"));
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
+            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
             emit notice(L("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));
         }, local.cliMsgId);
 }

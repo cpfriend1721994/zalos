@@ -899,6 +899,7 @@ public:
 
 signals:
     void currentMentionsChanged();
+    void userInputReceived();
     void swipeBackRequested();
     void interfaceZoomRequested(int delta);
     void pendingDeleteChanged();

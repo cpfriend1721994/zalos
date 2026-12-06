@@ -39,11 +39,9 @@ T.TextField {
     }
 
     Text {
+        anchors.verticalCenter: parent.verticalCenter
         x: control.leftPadding
-        y: control.topPadding
         width: control.availableWidth
-        height: control.availableHeight
-        verticalAlignment: Text.AlignVCenter
         visible: control.length === 0 && control.preeditText.length === 0 && control.placeholderText.length > 0
         text: control.placeholderText
         color: control.placeholderTextColor

@@ -73,7 +73,7 @@ Rectangle {
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 600 : 520)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
-    readonly property real composerOneLineHeight: composerLineHeight + Theme.dp(16)
+    readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
     readonly property bool composerCompact: ZaloClient.composerCompact
     readonly property bool hasComposerDraft: !root.isBlankText(msgInput.text) || !root.isBlankText(msgInput.preeditText) || draftAttachmentsModel.count > 0
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
@@ -208,7 +208,7 @@ Rectangle {
         const menuHeight = Math.max(menu.height, menu.implicitHeight);
         if (root.composerCompact) {
             menu.x = Theme.dp(12);
-            menu.y = composerBox.y - menuHeight - Theme.dp(8);
+            menu.y = composerBox.y - menuHeight - Theme.dp(12);
         } else {
             const p = root.mapFromItem(anchor, 0, 0);
             root.placePopup(menu, p.x, p.y - menuHeight - 4);
@@ -1811,7 +1811,10 @@ Rectangle {
                     Layout.leftMargin: Theme.dp(6)
                     iconName: "more_horiz"
                     iconFilled: false
-                    tooltip: I18n.t("Công cụ và đính kèm", "Tools and attachments")
+                    onHoveredChanged: {
+                        if (hovered && root.composerCompact && !root.composerMorePopup().opened) root.openComposerMore(attachButton);
+                        else if (!hovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
+                    }
                     onClicked: root.openComposerMore(attachButton)
                 }
 
@@ -2054,6 +2057,19 @@ Rectangle {
                                 if (!msgInput.activeFocus) msgInput.cursorPosition = msgInput.length;
                                 msgInput.forceActiveFocus();
                             }
+
+                        Text {
+                            id: composerHintLabel
+                            visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText.length === 0
+                                && parent.width > composerHintMetrics.advanceWidth + Theme.dp(24)
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.dp(12)
+                            text: composerHintMetrics.text
+                            color: ThemeManager.placeholderColor
+                            font: composerHintMetrics.font
+                            textFormat: Text.PlainText
+                        }
                         }
 
                         Flickable {
@@ -2061,8 +2077,8 @@ Rectangle {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.dp(12)
                             anchors.rightMargin: Theme.dp(12)
-                            anchors.topMargin: Theme.dp(6)
-                            anchors.bottomMargin: Theme.dp(4)
+                            anchors.topMargin: root.composerCompact ? Math.max(0, (parent.height - msgInput.contentHeight) / 2) : Theme.dp(6)
+                            anchors.bottomMargin: root.composerCompact ? Math.max(0, (parent.height - msgInput.contentHeight) / 2) : Theme.dp(4)
                             contentWidth: width
                             contentHeight: msgInput.contentHeight
                             clip: true
@@ -2095,7 +2111,7 @@ Rectangle {
                                 padding: 0
                                 background: null
                                 placeholderText: root.composerCompact
-                                    ? (msgInput.width > composerHintMetrics.advanceWidth + Theme.dp(8) ? composerHintMetrics.text : "")
+                                    ? ""
                                     : I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
                                 placeholderTextColor: ThemeManager.placeholderColor
 
@@ -2307,11 +2323,15 @@ Rectangle {
                 }
 
                 ZIconButton {
+                    id: emojiButton
                     objectName: "composerEmojiButton"
                     visible: root.composerCompact
                     Layout.alignment: Qt.AlignVCenter
                     iconName: "sticker"
-                    tooltip: I18n.t("Biểu tượng cảm xúc", "Emoji")
+                    onHoveredChanged: {
+                        if (hovered && root.composerCompact && !root.emojiPickerOpen) root.openEmojiPicker(0);
+                        else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
+                    }
                     onClicked: root.openEmojiPicker(0)
                 }
 
@@ -2378,11 +2398,25 @@ Rectangle {
         if (emojiPickerOpen) emojiPopup.open();
         else emojiPopup.close();
     }
+    function closeEmojiPicker(): void {
+        root.emojiPickerOpen = false;
+    }
+    Timer {
+        id: emojiLeaveTimer
+        interval: 220
+        onTriggered: if (!emojiButton.hovered && !emojiPickerHover.hovered) root.closeEmojiPicker()
+    }
+    Connections {
+        target: ZaloClient
+        function onUserInputReceived(): void {
+            if (root.emojiPickerOpen && root.composerCompact) root.closeEmojiPicker();
+        }
+    }
     ZPopup {
         id: emojiPopup
         parent: root
-        x: 16
-        y: Math.max(16, root.height - composerBox.height - 6 - height)
+        x: root.composerCompact ? root.width - width - Theme.dp(12) : 16
+        y: root.composerCompact ? Math.max(16, composerBox.y - height - Theme.dp(12)) : Math.max(16, root.height - composerBox.height - 6 - height)
         width: Math.min(380, root.width - 32)
         height: Math.min(root.height - 32, 420)
         padding: 0
@@ -2394,6 +2428,10 @@ Rectangle {
             active: root.emojiPickerOpen
             anchors.fill: parent
             source: active ? Qt.resolvedUrl("EmojiPickerPopup.qml") : ""
+            HoverHandler {
+                id: emojiPickerHover
+                onHoveredChanged: if (!hovered) emojiLeaveTimer.restart()
+            }
             onLoaded: {
                 (item as EmojiPickerPopup).tab = root.emojiPickerTab;
                 root.preparePickerTab(root.emojiPickerTab);
@@ -2719,8 +2757,28 @@ Rectangle {
         ZPopupMenu {
             id: composerMoreMenu
             objectName: "composerMoreMenu"
+
+            Timer {
+                id: leaveTimer
+                interval: 220
+                onTriggered: if (!attachButton.hovered && !menuHover.hovered) composerMoreMenu.close()
+            }
+            Connections {
+                target: ZaloClient
+                function onUserInputReceived(): void {
+                    if (composerMoreMenu.opened) composerMoreMenu.close();
+                }
+            }
+            function scheduleClose(): void {
+                leaveTimer.restart();
+            }
+
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
+                HoverHandler {
+                    id: menuHover
+                    onHoveredChanged: if (!hovered) leaveTimer.restart()
+                }
                 ZMenuRow {
                     icon: "image"
                     label: I18n.t("Gửi ảnh", "Send image")

@@ -113,6 +113,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/wheel_zoom.cpp
     src/core/platform/middle_autoscroll.h
     src/core/platform/middle_autoscroll.cpp
+    src/core/platform/input_activity.h
+    src/core/platform/input_activity.cpp
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/background_portal.h
@@ -317,7 +319,6 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsSyncTab.qml
         src/qml/settings/SettingsAboutTab.qml
         src/qml/settings/SettingsGeneralTab.qml
-        src/qml/settings/SettingsLanguageTab.qml
         src/qml/settings/SettingsAppearanceTab.qml
         src/qml/settings/SettingsChatTab.qml
         src/qml/settings/SettingsNotificationsTab.qml

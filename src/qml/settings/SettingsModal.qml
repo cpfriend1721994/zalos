@@ -13,7 +13,7 @@ Item {
     z: 998
 
     readonly property var systemSounds: ZaloClient.cachedSystemSounds
-    readonly property list<string> tabKeys: ["general", "language", "appearance", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
+    readonly property list<string> tabKeys: ["general", "appearance", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
     property string currentTab: normalizeTab(ZaloClient.ui.settingsInitialTab)
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
@@ -235,7 +235,6 @@ Item {
                             Repeater {
                                 model: [
                                     { key: "general", label: I18n.t("Cài đặt chung", "General"), icon: "settings" },
-                                    { key: "language", label: I18n.t("Ngôn ngữ", "Language"), icon: "globe" },
                                     { key: "appearance", label: I18n.t("Giao diện", "Appearance"), icon: "palette" },
                                     { key: "chat", label: I18n.t("Trò chuyện", "Chat Settings"), icon: "chat" },
                                     { key: "notifications", label: I18n.t("Thông báo", "Notifications"), icon: "bell" },
@@ -337,7 +336,6 @@ Item {
 
                         function activeTabHeight(): real {
                             switch (root.currentTab) {
-                            case "language": return languageTabLoader.implicitHeight;
                             case "appearance": return appearanceTabLoader.implicitHeight;
                             case "chat": return chatTabLoader.implicitHeight;
                             case "notifications": return notificationsTabLoader.implicitHeight;
@@ -357,15 +355,6 @@ Item {
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
                             sourceComponent: SettingsGeneralTab {}
-                        }
-
-                        Loader {
-                            id: languageTabLoader
-                            active: root.currentTab === "language"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsLanguageTab {}
                         }
 
                         Loader {

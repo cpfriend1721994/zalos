@@ -7,7 +7,39 @@ ColumnLayout {
     id: generalTab
     spacing: 14
 
+    function chooseLanguage(code: string): void {
+        ZaloClient.setAppLanguage(code);
+        I18n.setLanguage(code);
+    }
+
     SettingsSectionTitle { text: I18n.t("Cài đặt chung", "General settings") }
+
+    SettingsRow {
+        objectName: "languageRow"
+        title: I18n.t("Ngôn ngữ", "Language")
+        subtitle: I18n.t("Chọn ngôn ngữ hiển thị cho ứng dụng", "Choose the display language for the app")
+
+        Row {
+            objectName: "languageOptions"
+            spacing: Theme.dp(6)
+
+            SettingsSegmentedOption {
+                objectName: "languageOptionVi"
+                width: Theme.dp(120)
+                label: "Tiếng Việt"
+                selected: I18n.currentLanguage === "vi"
+                onChosen: generalTab.chooseLanguage("vi")
+            }
+
+            SettingsSegmentedOption {
+                objectName: "languageOptionEn"
+                width: Theme.dp(120)
+                label: "English"
+                selected: I18n.currentLanguage === "en"
+                onChosen: generalTab.chooseLanguage("en")
+            }
+        }
+    }
 
     SettingsToggleRow {
         title: I18n.t("Khởi động cùng hệ thống", "Start with the system")

@@ -180,6 +180,39 @@ private slots:
         QVERIFY(!model.contains("t", "1700000000200"));
     }
 
+    void testBankCardLocalEchoIsConfirmedNotDuplicated() {
+        MessageModel model;
+        model.loadConversation("c-bank");
+        MessageItem local;
+        local.id = "local-bank-1";
+        local.cliMsgId = "9001";
+        local.ts = 1700000000000;
+        local.isMine = true;
+        local.senderId = "u-me";
+        local.status = "sending";
+        local.messageType = "bankcard";
+        local.text = "ACB · 19176667";
+        local.extra = {{"accountNumber", "19176667"}};
+        model.mergeMessages("c-bank", {local});
+        QCOMPARE(model.rowCount(), 1);
+
+        model.confirmMessage("c-bank", "local-bank-1", "srv-bank-9");
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.data(model.index(0), MessageModel::IdRole).toString(), QStringLiteral("srv-bank-9"));
+
+        MessageItem echo;
+        echo.id = "srv-bank-9";
+        echo.cliMsgId = "9001";
+        echo.ts = 1700000000000;
+        echo.isMine = true;
+        echo.senderId = "u-me";
+        echo.messageType = "bankcard";
+        echo.text = "ACB 19176667";
+        echo.extra = {{"accountNumber", "19176667"}};
+        model.mergeMessages("c-bank", {echo});
+        QCOMPARE(model.rowCount(), 1);
+    }
+
     void testResyncDedupesByCliMsgId() {
         MessageModel model;
         model.loadConversation("t");

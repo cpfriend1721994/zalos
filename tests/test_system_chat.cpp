@@ -2704,6 +2704,11 @@ private slots:
             themeMgr.setThemeMode(1);
             QTest::qWait(250);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_dark.png");
+            compactInput->forceActiveFocus();
+            QTest::qWait(300);
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_focus.png");
+            compactInput->setProperty("focus", false);
+            QTest::qWait(100);
             themeMgr.setThemeMode(0);
             QTest::qWait(150);
             client.setComposerCompact(false);
@@ -3616,8 +3621,8 @@ private slots:
             findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
             findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
             return icons.size();
-        }()), 10, 2000);
-        QCOMPARE(labels.size(), 10);
+        }()), 9, 2000);
+        QCOMPARE(labels.size(), 9);
 
         for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {
             themeMgr.setInterfaceScalePercent(pct);
@@ -3629,8 +3634,8 @@ private slots:
             labels.clear();
             findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
             findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-            QCOMPARE(icons.size(), 10);
-            QCOMPARE(labels.size(), 10);
+            QCOMPARE(icons.size(), 9);
+            QCOMPARE(labels.size(), 9);
 
             for (QQuickItem* icon : std::as_const(icons)) {
                 QVERIFY2(qAbs(icon->width() - icon->height()) <= 0.5,
@@ -3668,8 +3673,8 @@ private slots:
         labels.clear();
         findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
         findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-        QCOMPARE(icons.size(), 10);
-        QCOMPARE(labels.size(), 10);
+        QCOMPARE(icons.size(), 9);
+        QCOMPARE(labels.size(), 9);
         for (QQuickItem* label : std::as_const(labels)) {
             QVERIFY2(!label->property("truncated").toBool(),
                      qPrintable(QStringLiteral("800px/150%% nav label '%1' truncated")
