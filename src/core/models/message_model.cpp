@@ -366,6 +366,19 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 }
             }
         }
+        if (existingIdx < 0 && m.isMine && m.messageType == QLatin1String("bankcard") && !m.id.startsWith(QLatin1String("local-"))) {
+            const int total = baseSize + appended.size();
+            qint64 bestDelta = 300001;
+            for (int i = total - 1; i >= 0; --i) {
+                const MessageItem& cand = at(i);
+                if (cand.messageType != QLatin1String("bankcard") || !cand.id.startsWith(QLatin1String("local-"))) continue;
+                const qint64 delta = qAbs(cand.ts - m.ts);
+                if (delta <= 300000 && delta < bestDelta) {
+                    bestDelta = delta;
+                    existingIdx = i;
+                }
+            }
+        }
         if (existingIdx >= 0 && (at(existingIdx).id.startsWith(QLatin1String("local-")) || at(existingIdx).senderId == m.senderId)) {
             MessageItem& existing = at(existingIdx);
             const QString oldId = existing.id;
@@ -392,6 +405,13 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             if (merged.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
                 if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);
+            }
+            if (merged.messageType == QLatin1String("bankcard") && existing.messageType == QLatin1String("bankcard")) {
+                for (const QString& key : {QStringLiteral("accountNumber"), QStringLiteral("accountHolder"),
+                                           QStringLiteral("bankName"), QStringLiteral("binBank"), QStringLiteral("desc")}) {
+                    if (merged.extra.value(key).toString().isEmpty() && !existing.extra.value(key).toString().isEmpty())
+                        merged.extra.insert(key, existing.extra.value(key));
+                }
             }
             byId.remove(oldId);
             byId.insert(merged.id, existingIdx);

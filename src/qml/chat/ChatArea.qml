@@ -1908,7 +1908,7 @@ Rectangle {
 
                             ZButton {
                                 objectName: "bankChipSend"
-                                variant: "tonal"
+                                variant: "primary"
                                 iconName: "send"
                                 enabled: root.bankHintBin > 0 && ZaloClient.currentConversationId.length > 0
                                 text: I18n.t("Gửi thẻ", "Send card")
