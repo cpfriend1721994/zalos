@@ -85,18 +85,6 @@ Item {
         ZaloClient.ui.closeBusinessTools();
     }
 
-    function strField(obj: var, key: string): string {
-        return obj ? String(obj[key] || "") : "";
-    }
-
-    function numField(obj: var, key: string): real {
-        return obj ? Number(obj[key] || 0) : 0;
-    }
-
-    function boolField(obj: var, key: string): bool {
-        return !!(obj && obj[key]);
-    }
-
     function categoryName(code: int): string {
         switch (code) {
         case 1: return I18n.t("Bất động sản", "Real Estate");
@@ -150,9 +138,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(54)
-                color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
+                color: "transparent"
 
                 RowLayout {
                     anchors.fill: parent
@@ -209,14 +195,26 @@ Item {
                         onClicked: root.close()
                     }
                 }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: ThemeManager.borderColor
+                }
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 height: 42
-                color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
+                color: "transparent"
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: ThemeManager.borderColor
+                }
 
                 Flickable {
                     id: tabFlick
@@ -252,21 +250,22 @@ Item {
                         height: tabFlick.height
                         spacing: 12
 
+                        ListModel {
+                            id: tabsModel
+                            ListElement { tabKey: "profile"; tabVi: "Hồ sơ kinh doanh"; tabEn: "Profile"; tabIcon: "biz_tools" }
+                            ListElement { tabKey: "catalog"; tabVi: "Danh mục sản phẩm"; tabEn: "Catalog"; tabIcon: "catalog" }
+                            ListElement { tabKey: "autoreply"; tabVi: "Trả lời tự động"; tabEn: "Auto Reply"; tabIcon: "autoreply" }
+                            ListElement { tabKey: "package"; tabVi: "Gói zBusiness"; tabEn: "Package"; tabIcon: "briefcase" }
+                        }
                         Repeater {
-                            model: [
-                                { key: "profile", vi: "Hồ sơ kinh doanh", en: "Profile", icon: "biz_tools" },
-                                { key: "catalog", vi: "Danh mục sản phẩm", en: "Catalog", icon: "catalog" },
-                                { key: "autoreply", vi: "Trả lời tự động", en: "Auto Reply", icon: "autoreply" },
-                                { key: "package", vi: "Gói zBusiness", en: "Package", icon: "briefcase" }
-                            ]
+                            model: tabsModel
 
                             Rectangle {
                                 id: tabBtn
-                                required property var modelData
-                                readonly property string tabKey: root.strField(tabBtn.modelData, "key")
-                                readonly property string tabVi: root.strField(tabBtn.modelData, "vi")
-                                readonly property string tabEn: root.strField(tabBtn.modelData, "en")
-                                readonly property string tabIcon: root.strField(tabBtn.modelData, "icon")
+                                required property string tabKey
+                                required property string tabVi
+                                required property string tabEn
+                                required property string tabIcon
                                 readonly property bool selected: ZaloClient.business.tab === tabBtn.tabKey
 
                                 anchors.verticalCenter: parent.verticalCenter
@@ -398,22 +397,22 @@ Item {
                         InfoBox {
                             label: I18n.t("Ngành hàng kinh doanh", "Business Category")
                             value: ZaloClient.business.profile
-                                   ? root.categoryName(Math.round(root.numField(ZaloClient.business.profile, "cate")))
+                                   ? root.categoryName(Math.round(JsonField.num(ZaloClient.business.profile, "cate")))
                                    : ""
                         }
                         InfoBox {
                             label: I18n.t("Địa chỉ kinh doanh", "Business Address")
-                            value: root.strField(ZaloClient.business.profile, "addr")
+                            value: JsonField.str(ZaloClient.business.profile, "addr")
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 10
                             InfoBox {
                                 label: I18n.t("Email liên hệ", "Contact Email")
-                                value: root.strField(ZaloClient.business.profile, "email")
+                                value: JsonField.str(ZaloClient.business.profile, "email")
                             }
                             InfoBox {
-                                readonly property string webUrl: root.strField(ZaloClient.business.profile, "website")
+                                readonly property string webUrl: JsonField.str(ZaloClient.business.profile, "website")
                                 label: I18n.t("Website / Gian hàng", "Website / Store URL")
                                 value: webUrl
                                 linkUrl: webUrl
@@ -421,10 +420,10 @@ Item {
                         }
                         InfoBox {
                             label: I18n.t("Mô tả kinh doanh", "Business Description")
-                            value: root.strField(ZaloClient.business.profile, "desc")
+                            value: JsonField.str(ZaloClient.business.profile, "desc")
                         }
                         InfoBox {
-                            readonly property string slug: root.strField(ZaloClient.business.profile, "ctaCatalog")
+                            readonly property string slug: JsonField.str(ZaloClient.business.profile, "ctaCatalog")
                             visible: slug.length > 0
                             label: I18n.t("Đường dẫn danh mục công khai", "Public Catalog URL")
                             value: slug.length > 0 ? ("https://catalog.zalo.me/" + slug) : ""
@@ -461,11 +460,16 @@ Item {
                     }
 
                     function startEditProduct(p: var): void {
-                        catalogTab.editingProductId = root.strField(p, "productId");
-                        catalogTab.editingCreateTime = root.numField(p, "createTime");
-                        prodName.text = root.strField(p, "name");
-                        prodPrice.text = root.strField(p, "price");
-                        prodDesc.text = root.strField(p, "description");
+                        const productId = JsonField.str(p, "productId");
+                        const createTime = JsonField.num(p, "createTime");
+                        const productName = JsonField.str(p, "name");
+                        const productPrice = JsonField.str(p, "price");
+                        const productDesc = JsonField.str(p, "description");
+                        catalogTab.editingProductId = productId;
+                        catalogTab.editingCreateTime = createTime;
+                        prodName.text = productName;
+                        prodPrice.text = productPrice;
+                        prodDesc.text = productDesc;
                         catalogTab.productFormOpen = true;
                     }
 
@@ -532,10 +536,10 @@ Item {
                                     Rectangle {
                                         id: catChip
                                         required property var modelData
-                                        readonly property string cid: root.strField(catChip.modelData, "id")
-                                        readonly property string cname: root.strField(catChip.modelData, "name")
+                                        readonly property string cid: JsonField.str(catChip.modelData, "id")
+                                        readonly property string cname: JsonField.str(catChip.modelData, "name")
                                         readonly property bool active: cid === ZaloClient.business.selectedCatalogId
-                                        readonly property bool isDefault: root.boolField(catChip.modelData, "isDefault")
+                                        readonly property bool isDefault: JsonField.flag(catChip.modelData, "isDefault")
                                         anchors.verticalCenter: parent.verticalCenter
                                         height: Theme.dp(28)
                                         width: catChipRow.implicitWidth + Theme.dp(16)
@@ -605,7 +609,7 @@ Item {
                                 }
                                 ZButton {
                                     text: I18n.t("Tạo", "Create")
-                                    enabled: catalogNameField.text.trim().length > 0
+                                    enabled: !TextUtils.isBlank(catalogNameField.text)
                                     onClicked: {
                                         ZaloClient.business.createCatalog(catalogNameField.text);
                                         catalogNameField.text = "";
@@ -660,7 +664,7 @@ Item {
                                         text: catalogTab.editingProductId.length > 0
                                               ? I18n.t("Cập nhật", "Update")
                                               : I18n.t("Lưu sản phẩm", "Save Product")
-                                        enabled: prodName.text.trim().length > 0 && prodPrice.text.trim().length > 0
+                                        enabled: !TextUtils.isBlank(prodName.text) && !TextUtils.isBlank(prodPrice.text)
                                         onClicked: {
                                             if (catalogTab.editingProductId.length > 0) {
                                                 ZaloClient.business.updateProduct(
@@ -699,19 +703,19 @@ Item {
                                 delegate: Rectangle {
                                     id: prodRow
                                     required property var modelData
-                                    readonly property string pImg: root.strField(prodRow.modelData, "image")
-                                    readonly property string pName: root.strField(prodRow.modelData, "name")
-                                    readonly property string pDesc: root.strField(prodRow.modelData, "description")
-                                    readonly property string pPrice: root.strField(prodRow.modelData, "price")
+                                    readonly property string pImg: JsonField.str(prodRow.modelData, "image")
+                                    readonly property string pName: JsonField.str(prodRow.modelData, "name")
+                                    readonly property string pDesc: JsonField.str(prodRow.modelData, "description")
+                                    readonly property string pPrice: JsonField.str(prodRow.modelData, "price")
                                     readonly property string pCur: {
-                                        const c = root.strField(prodRow.modelData, "currency");
+                                        const c = JsonField.str(prodRow.modelData, "currency");
                                         return c.length > 0 ? c : "₫";
                                     }
                                     readonly property string pCatId: {
-                                        const c = root.strField(prodRow.modelData, "catalogId");
+                                        const c = JsonField.str(prodRow.modelData, "catalogId");
                                         return c.length > 0 ? c : ZaloClient.business.selectedCatalogId;
                                     }
-                                    readonly property string pId: root.strField(prodRow.modelData, "productId")
+                                    readonly property string pId: JsonField.str(prodRow.modelData, "productId")
                                     width: prodList.width
                                     height: Theme.dp(74)
                                     radius: Theme.dp(8)
@@ -843,12 +847,17 @@ Item {
                     }
 
                     function startEdit(r: var): void {
-                        autoReplyTab.editingId = root.numField(r, "id");
-                        autoReplyTab.editingStartTime = root.numField(r, "startTime");
-                        autoReplyTab.editingEndTime = root.numField(r, "endTime");
-                        ruleSwitch.checked = root.boolField(r, "enable");
-                        ruleContent.text = root.strField(r, "content");
-                        const sc = Math.round(root.numField(r, "scope"));
+                        const ruleId = JsonField.num(r, "id");
+                        const startTime = JsonField.num(r, "startTime");
+                        const endTime = JsonField.num(r, "endTime");
+                        const enabled = JsonField.flag(r, "enable");
+                        const content = JsonField.str(r, "content");
+                        const sc = Math.round(JsonField.num(r, "scope"));
+                        autoReplyTab.editingId = ruleId;
+                        autoReplyTab.editingStartTime = startTime;
+                        autoReplyTab.editingEndTime = endTime;
+                        ruleSwitch.checked = enabled;
+                        ruleContent.text = content;
                         ruleScopeCombo.currentIndex = (sc >= 0 && sc <= 3) ? sc : 0;
                         autoReplyTab.formOpen = true;
                     }
@@ -934,12 +943,13 @@ Item {
                                     ZComboBox {
                                         id: ruleScopeCombo
                                         Layout.fillWidth: true
-                                        model: [
+                                        readonly property list<string> scopeLabels: [
                                             I18n.t("Mọi người", "Everyone"),
                                             I18n.t("Người lạ", "Strangers"),
                                             I18n.t("Bạn bè cụ thể", "Specific friends"),
                                             I18n.t("Bạn bè (trừ một số người)", "Friends except")
                                         ]
+                                        model: ruleScopeCombo.scopeLabels
                                     }
                                 }
                                 RowLayout {
@@ -954,7 +964,7 @@ Item {
                                         text: autoReplyTab.editingId > 0
                                               ? I18n.t("Cập nhật", "Update")
                                               : I18n.t("Lưu quy tắc", "Save Rule")
-                                        enabled: ruleContent.text.trim().length > 0
+                                        enabled: !TextUtils.isBlank(ruleContent.text)
                                         onClicked: {
                                             if (autoReplyTab.editingId > 0) {
                                                 ZaloClient.business.updateAutoReply(
@@ -993,12 +1003,12 @@ Item {
                                 delegate: Rectangle {
                                     id: ruleRow
                                     required property var modelData
-                                    readonly property real rId: root.numField(ruleRow.modelData, "id")
-                                    readonly property bool rEnable: root.boolField(ruleRow.modelData, "enable")
-                                    readonly property string rContent: root.strField(ruleRow.modelData, "content")
-                                    readonly property int rScope: Math.round(root.numField(ruleRow.modelData, "scope"))
-                                    readonly property real rStart: root.numField(ruleRow.modelData, "startTime")
-                                    readonly property real rEnd: root.numField(ruleRow.modelData, "endTime")
+                                    readonly property real rId: JsonField.num(ruleRow.modelData, "id")
+                                    readonly property bool rEnable: JsonField.flag(ruleRow.modelData, "enable")
+                                    readonly property string rContent: JsonField.str(ruleRow.modelData, "content")
+                                    readonly property int rScope: Math.round(JsonField.num(ruleRow.modelData, "scope"))
+                                    readonly property real rStart: JsonField.num(ruleRow.modelData, "startTime")
+                                    readonly property real rEnd: JsonField.num(ruleRow.modelData, "endTime")
                                     width: autoList.width
                                     height: ruleInner.implicitHeight + 20
                                     radius: 8
@@ -1089,7 +1099,7 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
 
                     readonly property bool pkgActive: ZaloClient.business.hasPackage
-                                                   || Math.round(root.numField(ZaloClient.business.profile, "pkgId")) > 0
+                                                   || Math.round(JsonField.num(ZaloClient.business.profile, "pkgId")) > 0
 
                     ColumnLayout {
                         id: pkgCol
@@ -1165,6 +1175,7 @@ Item {
                             spacing: 10
 
                             component BenefitRow: RowLayout {
+                                id: benefitRow
                                 property string label: ""
                                 spacing: 10
                                 Rectangle {
@@ -1182,7 +1193,7 @@ Item {
                                 Text {
                                     textFormat: Text.PlainText
                                     Layout.fillWidth: true
-                                    text: label
+                                    text: benefitRow.label
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: ThemeManager.textColor

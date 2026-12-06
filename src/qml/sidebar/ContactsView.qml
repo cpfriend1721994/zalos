@@ -21,6 +21,13 @@ Rectangle {
         if (root.invitesTab === "recommended") return I18n.t("Gợi ý kết bạn", "Recommended");
         return I18n.t("Lời mời đã nhận", "Received");
     }
+    function subTabCount(k: string): int {
+        if (k === "received") return ZaloClient.contactModel.count;
+        if (k === "sent") return ZaloClient.sentFriendRequests.length;
+        if (k === "group_invites") return ZaloClient.groupInvites.length;
+        if (k === "recommended") return ZaloClient.friendRecommendations.length;
+        return 0;
+    }
     function listCount(): int {
         if (root.activeCategory === "invites") {
             if (root.invitesTab === "sent") return ZaloClient.sentFriendRequests.length;
@@ -286,16 +293,20 @@ Rectangle {
                             visible: root.compact
                             Layout.fillWidth: true
                             spacing: Theme.dp(4)
+                            ListModel {
+                                id: categoryChipModel
+                                ListElement { key: "friends"; vi: "Bạn bè"; en: "Friends" }
+                                ListElement { key: "groups"; vi: "Nhóm"; en: "Groups" }
+                                ListElement { key: "invites"; vi: "Lời mời"; en: "Requests" }
+                            }
                             Repeater {
-                                model: [
-                                    { key: "friends", vi: "Bạn bè", en: "Friends" },
-                                    { key: "groups", vi: "Nhóm", en: "Groups" },
-                                    { key: "invites", vi: "Lời mời", en: "Requests" }
-                                ]
+                                model: categoryChipModel
                                 Rectangle {
                                     id: chipItem
-                                    required property var modelData
-                                    readonly property bool selected: root.activeCategory === chipItem.modelData.key
+                                    required property string key
+                                    required property string vi
+                                    required property string en
+                                    readonly property bool selected: root.activeCategory === chipItem.key
                                     width: chipText.implicitWidth + Theme.dp(20)
                                     height: Theme.dp(28)
                                     radius: 14
@@ -303,15 +314,15 @@ Rectangle {
                                     Text {
                                         id: chipText
                                         anchors.centerIn: parent
-                                        text: I18n.t(chipItem.modelData.vi, chipItem.modelData.en)
+                                        text: I18n.t(chipItem.vi, chipItem.en)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
-                                        color: parent.selected ? "#FFFFFF" : ThemeManager.textColor
+                                        color: chipItem.selected ? "#FFFFFF" : ThemeManager.textColor
                                     }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.contactModel.setCategoryFilter(chipItem.modelData.key)
+                                        onClicked: ZaloClient.contactModel.setCategoryFilter(chipItem.key)
                                     }
                                 }
                             }
@@ -328,6 +339,7 @@ Rectangle {
 
                     Text {
                         textFormat: Text.PlainText
+                        visible: root.activeCategory !== "invites"
                         text: root.listTitle() + " (" + root.listCount() + ")"
                         Layout.maximumWidth: Theme.dp(140)
                         wrapMode: Text.WordWrap
@@ -372,8 +384,9 @@ Rectangle {
                                     color: subTabChip.on ? Theme.zaloBlueLight : ThemeManager.hoverColor
                                     Text {
                                         id: subTabText
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
-                                        text: I18n.t(subTabChip.vi, subTabChip.en)
+                                        text: I18n.t(subTabChip.vi, subTabChip.en) + " (" + root.subTabCount(subTabChip.k) + ")"
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: subTabChip.on ? Font.DemiBold : Font.Normal
@@ -437,12 +450,12 @@ Rectangle {
                         anchors.rightMargin: 12
                         clip: true
                         spacing: 4
-                        model: ZaloClient.sentFriendRequests
+                        model: ZaloClient.social.sentRequests
                         boundsBehavior: Flickable.StopAtBounds
                         T.ScrollBar.vertical: ZScrollBar {}
                         delegate: Rectangle {
                             id: sentRow
-                            required property var modelData
+                            required property SocialUserView modelData
                             width: sentList.width
                             height: Theme.dp(60)
                             radius: Theme.dp(8)
@@ -453,7 +466,7 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if ((sentRow.modelData.uid || "").length > 0)
+                                    if (sentRow.modelData.uid.length > 0)
                                         ZaloClient.viewProfile(sentRow.modelData.uid);
                                 }
                             }
@@ -546,16 +559,16 @@ Rectangle {
                         reuseItems: true
                         cacheBuffer: 160
 
-                        section.property: root.activeCategory === "invites" ? "" : "name"
+                        section.property: "name"
                         section.criteria: ViewSection.FirstCharacter
                         section.delegate: Text {
                             textFormat: Text.PlainText
                             required property string section
                             width: contactsList.width
-                            height: Theme.dp(32)
+                            height: root.activeCategory === "invites" ? 0 : Theme.dp(32)
                             leftPadding: Theme.dp(8)
                             verticalAlignment: Text.AlignVCenter
-                            text: section.toUpperCase()
+                            text: TextUtils.upper(section)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -606,7 +619,7 @@ Rectangle {
                                         name: contactRow.name
                                         isGroup: contactRow.isGroup
                                         memberCount: contactRow.memberCount
-                                        memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : []
+                                        memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : ZaloClient.social.noMembers
                                         isOnline: contactRow.isOnline
                                         showStatusDot: true
                                     }
@@ -819,15 +832,15 @@ Rectangle {
                         anchors.fill: parent
                         clip: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "group_invites"
-                        model: ZaloClient.groupInvites
+                        model: ZaloClient.social.groupInvites
                         delegate: Item {
                             id: grpInvRow
-                            required property var modelData
-                            readonly property string grpId: grpInvRow.modelData.groupId || ""
-                            readonly property string grpName: grpInvRow.modelData.name || grpInvRow.grpId
-                            readonly property string grpAvatar: grpInvRow.modelData.avatar || ""
-                            readonly property string inviterName: grpInvRow.modelData.inviterName || ""
-                            readonly property int memberCount: grpInvRow.modelData.memberCount || 0
+                            required property GroupInviteView modelData
+                            readonly property string grpId: grpInvRow.modelData.groupId
+                            readonly property string grpName: grpInvRow.modelData.name.length > 0 ? grpInvRow.modelData.name : grpInvRow.grpId
+                            readonly property string grpAvatar: grpInvRow.modelData.avatar
+                            readonly property string inviterName: grpInvRow.modelData.inviterName
+                            readonly property int memberCount: grpInvRow.modelData.memberCount
                             width: groupInviteList.width
                             height: Theme.dp(68)
                             RowLayout {
@@ -885,15 +898,15 @@ Rectangle {
                         anchors.fill: parent
                         clip: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "recommended"
-                        model: ZaloClient.friendRecommendations
+                        model: ZaloClient.social.friendRecommendations
                         delegate: Item {
                             id: recRow
-                            required property var modelData
-                            readonly property string uid: recRow.modelData.id || ""
-                            readonly property string userName: recRow.modelData.name || recRow.uid
-                            readonly property string userAvatar: recRow.modelData.avatar || ""
-                            readonly property string recMsg: recRow.modelData.message || ""
-                            readonly property bool reqSent: !!recRow.modelData.isSent
+                            required property SocialUserView modelData
+                            readonly property string uid: recRow.modelData.uid
+                            readonly property string userName: recRow.modelData.name.length > 0 ? recRow.modelData.name : recRow.uid
+                            readonly property string userAvatar: recRow.modelData.avatar
+                            readonly property string recMsg: recRow.modelData.message
+                            readonly property bool reqSent: recRow.modelData.isSent
                             width: recommList.width
                             height: Theme.dp(68)
                             RowLayout {
@@ -959,7 +972,7 @@ Rectangle {
                             : root.activeCategory === "groups" ? I18n.t("Bạn chưa tham gia nhóm nào", "You haven't joined any groups")
                             : root.activeCategory === "invites" ? I18n.t("Không có lời mời kết bạn nào", "No friend requests")
                             : I18n.t("Danh bạ chưa có bạn bè", "No friends yet")
-                        actionText: !ZaloClient.isSyncing && ZaloClient.isLoggedIn ? I18n.t("Tải lại", "Reload") : ""
+                        actionText: !ZaloClient.isSyncing && ZaloClient.isLoggedIn && root.activeCategory !== "invites" ? I18n.t("Tải lại", "Reload") : ""
                         onActionTriggered: {
                             ZaloClient.refreshContacts();
                             ZaloClient.refreshFriendRequests();

@@ -85,7 +85,7 @@ Rectangle {
             id: tbSnip
             visible: !bar.overflow
             iconName: "snip"
-            readonly property string snipShortcut: ZaloClient.shortcuts.keys("app.screenshot")[0] || "Ctrl+Alt+S"
+            readonly property string snipShortcut: JsonField.str(ZaloClient.shortcuts.keys("app.screenshot"), "0") || "Ctrl+Alt+S"
             tooltip: I18n.t("Chụp ảnh màn hình (%1)", "Capture screenshot (%1)").arg(tbSnip.snipShortcut)
             onClicked: ZaloClient.requestScreenshot()
         }

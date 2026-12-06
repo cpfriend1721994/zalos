@@ -117,8 +117,9 @@ ColumnLayout {
                 ZComboBox {
                     id: autoLockBox
                     readonly property list<int> minutes: [0, 1, 5, 15, 60]
-                    model: [I18n.t("Tắt", "Off"), I18n.t("1 phút", "1 minute"), I18n.t("5 phút", "5 minutes"),
+                    readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("1 phút", "1 minute"), I18n.t("5 phút", "5 minutes"),
                             I18n.t("15 phút", "15 minutes"), I18n.t("1 giờ", "1 hour")]
+                    model: labels
                     currentIndex: Math.max(0, minutes.indexOf(ZaloClient.appLock.autoLockMinutes))
                     onActivated: (index) => ZaloClient.appLock.autoLockMinutes = autoLockBox.minutes[index]
                 }

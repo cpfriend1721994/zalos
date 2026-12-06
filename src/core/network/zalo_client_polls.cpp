@@ -188,8 +188,21 @@ void ZaloClient::storePollDetail(qint64 pollId, const QJsonObject& detail) {
     if (!m_pollDetails.contains(pollId)) dropOldestIfFull(m_pollDetails);
     m_pollDetails.insert(pollId, detail);
     m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
+    refreshPollObjects();
     ++m_pollRevision;
     emit pollRevisionChanged();
+}
+
+Zalos::Core::Models::PollView* ZaloClient::pollObject(qint64 pollId) {
+    if (auto it = m_pollObjects.find(pollId); it != m_pollObjects.end()) return it.value();
+    auto* view = new Models::PollView(this);
+    m_pollObjects.insert(pollId, view);
+    view->apply(pollId, pollView(pollId));
+    return view;
+}
+
+void ZaloClient::refreshPollObjects() {
+    for (auto it = m_pollObjects.begin(); it != m_pollObjects.end(); ++it) it.value()->apply(it.key(), pollView(it.key()));
 }
 
 bool ZaloClient::canManagePoll(qint64 pollId, const QJsonObject& detail) const {

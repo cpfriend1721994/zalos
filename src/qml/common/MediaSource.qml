@@ -1,12 +1,13 @@
 pragma Singleton
 import QtQuick
+import Zalos
 
 QtObject {
     function toSource(url: var): string {
         if (!url) return "";
-        const s = String(url);
-        if (s.indexOf("http://") === 0 || s.indexOf("https://") === 0)
-            return "image://media/" + encodeURIComponent(s);
+        const s = TextUtils.urlText(url);
+        if (TextUtils.startsWith(s, "http://") || TextUtils.startsWith(s, "https://"))
+            return "image://media/" + TextUtils.urlEncode(s);
         return s;
     }
 }

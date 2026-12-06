@@ -7,6 +7,25 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
+    ListModel {
+        id: linkedDevicesModel
+        Component.onCompleted: aboutTab.syncLinkedDevices()
+    }
+
+    function syncLinkedDevices(): void {
+        linkedDevicesModel.clear();
+        const devices = ZaloClient.linkedDevices;
+        for (let i = 0; i < devices.length; ++i)
+            linkedDevicesModel.append({ isCompanion: !!devices[i].isCompanion, timeText: String(devices[i].timeText || "") });
+    }
+
+    Connections {
+        target: ZaloClient
+        function onLinkedDevicesChanged() {
+            aboutTab.syncLinkedDevices();
+        }
+    }
+
     SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
 
     Rectangle {
@@ -170,8 +189,9 @@ ColumnLayout {
         ZComboBox {
             id: updateFreqBox
             readonly property list<int> hours: [0, 1, 24, 168]
-            model: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Zalos", "Every launch"),
+            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Zalos", "Every launch"),
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
+            model: labels
             currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
             onActivated: (index) => ZaloClient.updates.setUpdateCheckHours(updateFreqBox.hours[index])
         }
@@ -344,10 +364,11 @@ ColumnLayout {
         }
 
         Repeater {
-            model: ZaloClient.linkedDevices
+            model: linkedDevicesModel
             delegate: Rectangle {
                 id: devRow
-                required property var modelData
+                required property bool isCompanion
+                required property string timeText
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(38)
                 radius: Theme.radiusMedium
@@ -359,7 +380,7 @@ ColumnLayout {
                     Text {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        text: I18n.t("Thiết bị Zalo", "Zalo device") + (devRow.modelData.isCompanion ? " (" + I18n.t("đi kèm", "companion") + ")" : "")
+                        text: I18n.t("Thiết bị Zalo", "Zalo device") + (devRow.isCompanion ? " (" + I18n.t("đi kèm", "companion") + ")" : "")
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
@@ -367,7 +388,7 @@ ColumnLayout {
                     }
                     Text {
                         textFormat: Text.PlainText
-                        text: devRow.modelData.timeText || ""
+                        text: devRow.timeText
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor

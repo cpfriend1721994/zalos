@@ -81,7 +81,7 @@ ColumnLayout {
             title: I18n.t("Chọn thư mục lưu tệp", "Choose a folder for downloads")
             fileMode: ZFilePicker.SelectFolder
             currentFile: "file://" + ZaloClient.downloadDirectory
-            onAccepted: ZaloClient.setDownloadDirectory(selectedFile.toString())
+            onAccepted: ZaloClient.setDownloadDirectory(TextUtils.urlText(selectedFile))
         }
     }
 
@@ -106,7 +106,8 @@ ColumnLayout {
             id: renderBackendBox
             objectName: "renderBackendBox"
             readonly property list<string> keys: ["auto", "opengl", "vulkan"]
-            model: [I18n.t("Tự động", "Automatic"), "OpenGL", "Vulkan"]
+            readonly property list<var> labels: [I18n.t("Tự động", "Automatic"), "OpenGL", "Vulkan"]
+            model: labels
             currentIndex: Math.max(0, keys.indexOf(ZaloClient.renderBackendChoice))
             onActivated: (index) => ZaloClient.renderBackendChoice = renderBackendBox.keys[index]
         }

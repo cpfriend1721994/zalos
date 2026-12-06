@@ -18,9 +18,22 @@ Item {
     property int pendingDeleteId: 0
     property bool pendingDeleteDefault: false
     readonly property bool inConversation: ZaloClient.currentConversationId.length > 0
-    readonly property var qr: root.selectedBin > 0 && root.numberText.length >= 6
-                              ? ZaloClient.bankQrModules(root.selectedBin, root.numberText, root.holderText, 0, "")
-                              : ({ size: 0, modules: [] })
+    BankQrView {
+        id: bankQr
+        bin: root.numberText.length >= 6 ? root.selectedBin : 0
+        account: root.numberText
+        holder: root.holderText
+    }
+    BankHintsView {
+        id: bankHints
+        directory: ZaloClient.bankDirectory
+    }
+    BankSearchView {
+        id: bankRows
+        directory: ZaloClient.bankDirectory
+        query: bankSearch.text
+        limit: 6
+    }
     readonly property bool canSave: root.selectedBin > 0 && root.numberText.length >= 6 && root.numberText.length <= 19
                                     && root.holderText.length > 0
 
@@ -41,13 +54,13 @@ Item {
     }
 
     function applyHints(text: string): void {
-        const hints = ZaloClient.bankHintsForText(text);
-        if (hints.length === 0) {
-            root.hintLine = text.trim().length > 0 ? I18n.t("Chưa nhận diện được tài khoản trong đoạn này.",
+        bankHints.text = text;
+        if (bankHints.count === 0) {
+            root.hintLine = !TextUtils.isBlank(text) ? I18n.t("Chưa nhận diện được tài khoản trong đoạn này.",
                                                              "No bank account found in this text.") : "";
             return;
         }
-        const hint = hints[0];
+        const hint = bankHints.first;
         if (hint.bin > 0) {
             root.selectedBin = hint.bin;
             root.selectedBankName = hint.bankName;
@@ -58,7 +71,7 @@ Item {
                         + " · " + hint.accountNumber;
     }
 
-    function startEdit(account: var): void {
+    function startEdit(account: BankAccountView): void {
         root.editingId = account.accountId;
         root.selectedBin = account.bin;
         root.selectedBankName = account.bankName;
@@ -196,12 +209,12 @@ Item {
                             spacing: 10
                             ZQrCode {
                                 objectName: "bankPreviewQr"
-                                visible: root.qr.size > 0
+                                visible: bankQr.size > 0
                                 zoomable: true
                                 zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
                                 implicitWidth: Theme.dp(84)
-                                modules: root.qr.modules
-                                dim: root.qr.size
+                                modules: bankQr.modules
+                                dim: bankQr.size
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -272,7 +285,7 @@ Item {
                         visible: root.selectedBin === 0
                         placeholderText: I18n.t("Tìm ngân hàng hoặc gõ: ACB 9489627", "Search bank or type e.g. ACB 9489627")
                         onTextChanged: {
-                            if (/[0-9]{6}/.test(text) && ZaloClient.bankHintsForText(text).length > 0) {
+                            if (/[0-9]{6}/.test(text) && ZaloClient.bankHintCount(text) > 0) {
                                 root.applyHints(text);
                                 bankSearch.text = "";
                             }
@@ -280,11 +293,11 @@ Item {
                     }
 
                     Repeater {
-                        model: root.selectedBin === 0 && bankSearch.text.trim().length > 0
-                               ? ZaloClient.bankDirectory.search(bankSearch.text, 6) : []
+                        model: root.selectedBin === 0 && !TextUtils.isBlank(bankSearch.text) ? bankRows.count : 0
                         delegate: Rectangle {
                             id: bankRow
-                            required property var modelData
+                            required property int index
+                            readonly property BankRowView row: bankRows.at(bankRow.index)
                             Layout.fillWidth: true
                             implicitHeight: Theme.dp(40)
                             radius: Theme.radiusSmall
@@ -295,14 +308,14 @@ Item {
                                 anchors.rightMargin: Theme.dp(8)
                                 spacing: 10
                                 BankLogo {
-                                    bin: bankRow.modelData.bin
-                                    shortName: bankRow.modelData.shortName
+                                    bin: bankRow.row.bin
+                                    shortName: bankRow.row.shortName
                                     size: Theme.dp(28)
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     textFormat: Text.PlainText
-                                    text: bankRow.modelData.shortName
+                                    text: bankRow.row.shortName
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBody
@@ -315,8 +328,8 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    root.selectedBin = bankRow.modelData.bin;
-                                    root.selectedBankName = bankRow.modelData.shortName;
+                                    root.selectedBin = bankRow.row.bin;
+                                    root.selectedBankName = bankRow.row.shortName;
                                     bankSearch.text = "";
                                 }
                             }
@@ -386,7 +399,7 @@ Item {
                     }
 
                     Text {
-                        visible: ZaloClient.bankAccounts.length > 0
+                        visible: ZaloClient.bankAccountList.count > 0
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         text: I18n.t("Tài khoản đã lưu", "Saved accounts")
@@ -399,7 +412,7 @@ Item {
                     ZEmptyState {
                         objectName: "bankEmptyState"
                         Layout.fillWidth: true
-                        visible: ZaloClient.bankAccounts.length === 0
+                        visible: ZaloClient.bankAccountList.count === 0
                         iconName: "bank"
                         title: I18n.t("Chưa có tài khoản nào", "No saved accounts yet")
                         subtitle: I18n.t("Thêm tài khoản để gửi nhanh cho người khác trong cuộc trò chuyện.",
@@ -407,10 +420,11 @@ Item {
                     }
 
                     Repeater {
-                        model: ZaloClient.bankAccounts
+                        model: ZaloClient.bankAccountList.count
                         delegate: Rectangle {
                             id: accountRow
-                            required property var modelData
+                            required property int index
+                            readonly property BankAccountView account: ZaloClient.bankAccountList.at(accountRow.index)
                             Layout.fillWidth: true
                             implicitHeight: accountContent.implicitHeight + Theme.dp(16)
                             radius: Theme.radiusSmall
@@ -424,8 +438,8 @@ Item {
                                 anchors.margins: Theme.dp(8)
                                 spacing: 10
                                 BankLogo {
-                                    bin: accountRow.modelData.bin
-                                    shortName: accountRow.modelData.bankName
+                                    bin: accountRow.account.bin
+                                    shortName: accountRow.account.bankName
                                     size: Theme.dp(36)
                                 }
                                 ColumnLayout {
@@ -434,7 +448,7 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         textFormat: Text.PlainText
-                                        text: accountRow.modelData.bankName + (accountRow.modelData.isDefault ? "  ·  " + I18n.t("Mặc định", "Default") : "")
+                                        text: accountRow.account.bankName + (accountRow.account.isDefault ? "  ·  " + I18n.t("Mặc định", "Default") : "")
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBody
@@ -444,7 +458,7 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         textFormat: Text.PlainText
-                                        text: accountRow.modelData.numAccBank
+                                        text: accountRow.account.numAccBank
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
@@ -453,8 +467,8 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         textFormat: Text.PlainText
-                                        visible: accountRow.modelData.nameAccBank.length > 0
-                                        text: accountRow.modelData.nameAccBank
+                                        visible: accountRow.account.nameAccBank.length > 0
+                                        text: accountRow.account.nameAccBank
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
@@ -466,8 +480,8 @@ Item {
                                     variant: "primary"
                                     text: I18n.t("Gửi", "Send")
                                     onClicked: {
-                                        ZaloClient.sendBankCard(accountRow.modelData.bin, accountRow.modelData.numAccBank,
-                                                                accountRow.modelData.nameAccBank);
+                                        ZaloClient.sendBankCard(accountRow.account.bin, accountRow.account.numAccBank,
+                                                                accountRow.account.nameAccBank);
                                         root.closeModal();
                                     }
                                 }
@@ -478,7 +492,7 @@ Item {
                                     iconSize: 16
                                     iconColor: ThemeManager.secondaryTextColor
                                     tooltip: I18n.t("Sửa tài khoản", "Edit account")
-                                    onClicked: root.startEdit(accountRow.modelData)
+                                    onClicked: root.startEdit(accountRow.account)
                                 }
                                 ZIconButton {
                                     width: Theme.dp(28)
@@ -488,8 +502,8 @@ Item {
                                     iconColor: ThemeManager.secondaryTextColor
                                     tooltip: I18n.t("Xóa tài khoản", "Delete account")
                                     onClicked: {
-                                        root.pendingDeleteId = accountRow.modelData.accountId;
-                                        root.pendingDeleteDefault = accountRow.modelData.isDefault;
+                                        root.pendingDeleteId = accountRow.account.accountId;
+                                        root.pendingDeleteDefault = accountRow.account.isDefault;
                                         deleteDialog.open();
                                     }
                                 }

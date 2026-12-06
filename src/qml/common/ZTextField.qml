@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick.Templates as T
 import QtQuick
 import Zalos
@@ -26,22 +27,32 @@ T.TextField {
     Loader {
         id: editMenuLoader
         active: false
+        property point pendingPosition
         sourceComponent: ZEditMenu {
             target: control
+        }
+        onLoaded: {
+            const menu = editMenuLoader.item as ZEditMenu;
+            menu.openAt(editMenuLoader.pendingPosition);
         }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: (point) => {
-            editMenuLoader.active = true;
-            editMenuLoader.item.openAt(point.position);
+        onTapped: function(point) {
+            if (editMenuLoader.item) {
+                const menu = editMenuLoader.item as ZEditMenu;
+                menu.openAt(point.position);
+            } else {
+                editMenuLoader.pendingPosition = point.position;
+                editMenuLoader.active = true;
+            }
         }
     }
 
     Text {
         anchors.verticalCenter: parent.verticalCenter
         x: control.leftPadding
-        width: control.availableWidth
+        width: Math.max(0, control.width - control.leftPadding - control.rightPadding)
         visible: control.length === 0 && control.preeditText.length === 0 && control.placeholderText.length > 0
         text: control.placeholderText
         color: control.placeholderTextColor

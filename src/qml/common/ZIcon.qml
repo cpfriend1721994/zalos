@@ -270,10 +270,10 @@ Item {
         visible: root.name === "dot" || root.pathData.length > 0
         source: !root.visible ? ""
                 : root.name === "dot"
-                ? "image://icon/dot/transparent/" + encodeURIComponent(root.color.toString()) + "/1000"
+                ? "image://icon/dot/transparent/" + TextUtils.urlEncode(root.color.toString()) + "/1000"
                 : (root.pathData.length > 0
-                   ? "image://icon/" + (root.filled ? "f" : "s") + "/" + encodeURIComponent(root.color.toString())
-                     + "/" + encodeURIComponent(root.pathData)
+                   ? "image://icon/" + (root.filled ? "f" : "s") + "/" + TextUtils.urlEncode(root.color.toString())
+                     + "/" + TextUtils.urlEncode(root.pathData)
                    : "")
         sourceSize.width: Math.max(1, root.scaledSize)
         sourceSize.height: Math.max(1, root.scaledSize)

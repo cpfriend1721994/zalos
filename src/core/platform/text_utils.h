@@ -1,0 +1,48 @@
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariant>
+#include <QVariantList>
+#include <QVariantMap>
+
+namespace Zalos::Core::Platform {
+
+class TextUtils : public QObject {
+    Q_OBJECT
+
+public:
+    explicit TextUtils(QObject* parent = nullptr);
+    static inline TextUtils* s_instance = nullptr;
+
+    Q_INVOKABLE QString fold(const QString& text) const;
+    Q_INVOKABLE bool isBlank(const QString& text) const;
+    Q_INVOKABLE QString dayLabel(double ts, bool english) const;
+    Q_INVOKABLE QString dateLabel(double ts, bool english) const;
+    Q_INVOKABLE QString searchDate(double ts) const;
+    Q_INVOKABLE QString fileSize(double bytes, bool english) const;
+    Q_INVOKABLE QString localizeNotice(const QString& text, bool english) const;
+    Q_INVOKABLE QString flattenLines(const QString& text) const;
+    Q_INVOKABLE QString trimmed(const QString& text) const;
+    Q_INVOKABLE bool startsWith(const QString& text, const QString& prefix) const;
+    Q_INVOKABLE QString substring(const QString& text, int from, int to) const;
+    Q_INVOKABLE QString upper(const QString& text) const;
+    Q_INVOKABLE QString numberText(double value) const;
+    Q_INVOKABLE QString padTwo(int value) const;
+    Q_INVOKABLE double nowMs() const;
+    Q_INVOKABLE QString urlEncode(const QString& text) const;
+    Q_INVOKABLE QString urlText(const QVariant& url) const;
+    Q_INVOKABLE QVariantList sliceList(const QVariantList& list, int from, int to) const;
+    Q_INVOKABLE QVariantMap toggledKey(const QVariantMap& map, const QString& key) const;
+    Q_INVOKABLE int keyCount(const QVariantMap& map) const;
+    Q_INVOKABLE double reminderMs(const QString& dateText, const QString& timeText) const;
+    Q_INVOKABLE QString dueLabel(double ms, bool english) const;
+    Q_INVOKABLE QString lower(const QString& text) const;
+    Q_INVOKABLE QStringList keysOf(const QVariantMap& map) const;
+    Q_INVOKABLE QString localDateText(qint64 ms) const;
+    Q_INVOKABLE QString localTimeText(qint64 ms) const;
+    Q_INVOKABLE int paletteIndex(const QString& name) const;
+};
+
+}

@@ -1,6 +1,7 @@
 #include "epoch_time.h"
 #include "group_admin.h"
 
+#include "json_view.h"
 #include "zalo_session.h"
 
 #include <QClipboard>
@@ -17,10 +18,6 @@ const QRegularExpression& groupLinkPattern() {
     static const QRegularExpression re(QStringLiteral(R"(^(?:https?://)?(?:www\.)?zalo\.me/g/([A-Za-z0-9_-]{4,64})/?(?:[?#].*)?$)"),
                                        QRegularExpression::CaseInsensitiveOption);
     return re;
-}
-
-QString idString(const QJsonValue& v) {
-    return v.isString() ? v.toString() : (v.isDouble() ? QString::number(qint64(v.toDouble())) : QString());
 }
 
 qint64 toMs(const QJsonValue& v) {
@@ -239,7 +236,7 @@ void GroupAdmin::applyPending(const QJsonObject& data) {
     QVariantList list;
     for (const QJsonValue& v : data.value("users").toArray()) {
         const QJsonObject u = v.toObject();
-        const QString id = idString(u.value("uid"));
+        const QString id = jsonIdText(u.value("uid"));
         if (id.isEmpty()) continue;
         list.append(QVariantMap{{"id", id}, {"name", u.value("dpn").toString()}, {"avatar", u.value("avatar").toString()}});
     }
@@ -308,7 +305,7 @@ void GroupAdmin::applyBlocked(const QJsonObject& data) {
     QVariantList list;
     for (const QJsonValue& v : data.value("blocked_members").toArray()) {
         const QJsonObject u = v.toObject();
-        const QString id = idString(u.value("id"));
+        const QString id = jsonIdText(u.value("id"));
         if (id.isEmpty()) continue;
         QString name = u.value("dName").toString();
         if (name.isEmpty()) name = u.value("zaloName").toString();
@@ -387,10 +384,10 @@ void GroupAdmin::applyPreview(const QString& link, const QJsonObject& g) {
         const QJsonObject m = v.toObject();
         QString name = m.value("dName").toString();
         if (name.isEmpty()) name = m.value("zaloName").toString();
-        members.append(QVariantMap{{"id", idString(m.value("id"))}, {"name", name}, {"avatar", m.value("avatar").toString()}});
+        members.append(QVariantMap{{"id", jsonIdText(m.value("id"))}, {"name", name}, {"avatar", m.value("avatar").toString()}});
         if (members.size() >= 12) break;
     }
-    const QString groupId = idString(g.value("groupId"));
+    const QString groupId = jsonIdText(g.value("groupId"));
     QString avatar = g.value("avt").toString();
     if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
     m_preview = {{"link", link},

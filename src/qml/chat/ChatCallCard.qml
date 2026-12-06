@@ -9,17 +9,19 @@ RowLayout {
     property bool isCall
     property string text
     property string time: ""
+    readonly property string durationText: JsonField.str(card.extra, "duration")
+    readonly property string callMeta: card.time.length > 0 && card.durationText.length > 0 ? card.time + " · " + card.durationText : card.time + card.durationText
     spacing: 10
     Rectangle {
         Layout.preferredWidth: Theme.dp(32)
         Layout.preferredHeight: Theme.dp(32)
         radius: width / 2
-        color: card.isCall && card.extra.missed ? Theme.badgeRed : ThemeManager.hoverColor
+        color: card.isCall && JsonField.flag(card.extra, "missed") ? Theme.badgeRed : ThemeManager.hoverColor
         ZIcon {
             anchors.centerIn: parent
-            name: card.isCall && card.extra.video ? "video" : "phone"
+            name: card.isCall && JsonField.flag(card.extra, "video") ? "video" : "phone"
             size: 16
-            color: card.isCall && card.extra.missed ? "#FFFFFF" : ThemeManager.textColor
+            color: card.isCall && JsonField.flag(card.extra, "missed") ? "#FFFFFF" : ThemeManager.textColor
         }
     }
     ColumnLayout {
@@ -30,19 +32,19 @@ RowLayout {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBodyLarge
             font.weight: Font.DemiBold
-            color: card.isCall && card.extra.missed ? Theme.badgeRed : ThemeManager.textColor
+            color: card.isCall && JsonField.flag(card.extra, "missed") ? Theme.badgeRed : ThemeManager.textColor
         }
         Text {
             textFormat: Text.PlainText
             visible: text.length > 0
-            text: card.isCall ? [card.time, card.extra.duration || ""].filter(function (p) { return p.length > 0; }).join(" · ") : ""
+            text: card.isCall ? card.callMeta : ""
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
     }
     Rectangle {
-        visible: !ZaloClient.currentConversationIsGroup || card.extra.group === true
+        visible: !ZaloClient.currentConversationIsGroup || JsonField.flag(card.extra, "group")
         Layout.leftMargin: 6
         Layout.preferredHeight: 28
         Layout.preferredWidth: callBackText.implicitWidth + 20
@@ -62,8 +64,8 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (card.extra.group === true) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
-                else if (card.extra.video) ZaloClient.startVideoCall();
+                if (JsonField.flag(card.extra, "group")) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
+                else if (JsonField.flag(card.extra, "video")) ZaloClient.startVideoCall();
                 else ZaloClient.startVoiceCall();
             }
         }

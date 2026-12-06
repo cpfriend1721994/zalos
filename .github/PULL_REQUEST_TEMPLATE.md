@@ -26,5 +26,5 @@ Please verify that your change fulfills the following:
 - [ ] End-user UI strings (toasts, labels, dialogs) are in Vietnamese (Tiếng Việt).
 - [ ] Technical code, docs, and commit messages are in English.
 - [ ] Commit messages and the PR title follow English [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, ...).
-- [ ] Commits, branch names and this description carry no AI attribution lines (such as `Co-Authored-By` or "Generated with").
+- [ ] Commits, branch names and this description carry no tool-generated attribution lines (such as `Co-Authored-By` or "Generated with").
 

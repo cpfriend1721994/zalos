@@ -40,24 +40,18 @@ Rectangle {
     property list<var> sharedFiles
     readonly property int sharedFilesCount: root.sharedFiles.length
     property list<var> sharedLinks
+    property list<var> avatarViewerItems: []
+    readonly property list<var> noMemberAvatars: []
     readonly property int sharedLinksCount: root.sharedLinks.length
     readonly property list<var> reminderRepeatLabels: [I18n.t("Không lặp", "No repeat"), I18n.t("Hàng ngày", "Daily"),
         I18n.t("Hàng tuần", "Weekly"), I18n.t("Hàng tháng", "Monthly")]
 
-    function strField(obj: var, key: string): string {
-        return obj ? String(obj[key] || "") : "";
-    }
-
-    function numField(obj: var, key: string): real {
-        return obj ? Number(obj[key] || 0) : 0;
-    }
-
-    function boolField(obj: var, key: string): bool {
-        return !!(obj && obj[key]);
-    }
-
     function trimmedText(text: string): string {
-        return text.trim();
+        return TextUtils.trimmed(text);
+    }
+
+    function mediaUrlText(value: url): string {
+        return TextUtils.urlText(value);
     }
 
     function refreshMembers(): void {
@@ -67,10 +61,12 @@ Rectangle {
             root.myRole = "";
             return;
         }
-        const all = ZaloClient.groupMembers(ZaloClient.currentConversationId);
+        const cid = ZaloClient.currentConversationId;
+        const limit = root.memberLimit;
+        const all = ZaloClient.groupMembers(cid);
         root.members = all;
-        root.memberPreview = all.slice(0, root.memberLimit);
-        root.myRole = ZaloClient.myGroupRole(ZaloClient.currentConversationId);
+        root.memberPreview = TextUtils.sliceList(all, 0, limit);
+        root.myRole = ZaloClient.myGroupRole(cid);
     }
 
     function refreshShared(): void {
@@ -90,7 +86,7 @@ Rectangle {
         const list = ZaloClient.messageModel.mediaItems();
         let found = -1;
         for (let i = 0; i < list.length; ++i) {
-            if (list[i].msgId === msgId) { found = i; break; }
+            if (JsonField.str(list[i], "msgId") === msgId) { found = i; break; }
         }
         if (found >= 0) {
             ImageViewerState.show(list, found);
@@ -99,7 +95,7 @@ Rectangle {
         const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
         let sharedIdx = -1;
         for (let i = 0; i < media.length; ++i) {
-            if (media[i].msgId === msgId) { sharedIdx = i; break; }
+            if (JsonField.str(media[i], "msgId") === msgId) { sharedIdx = i; break; }
         }
         if (media.length > 0) {
             ImageViewerState.show(media, Math.max(0, sharedIdx));
@@ -117,11 +113,7 @@ Rectangle {
     }
 
     function dueLabel(ms: real): string {
-        if (!ms || ms <= 0) return "";
-        var d = new Date(ms);
-        var p = (n) => ("0" + n).slice(-2);
-        var text = p(d.getDate()) + "/" + p(d.getMonth() + 1) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
-        return (ms < Date.now() ? I18n.t("Quá hạn ", "Overdue ") : I18n.t("Hạn ", "Due ")) + text;
+        return TextUtils.dueLabel(ms, I18n.currentLanguage === "en");
     }
 
     Component.onCompleted: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
@@ -218,15 +210,7 @@ Rectangle {
     }
 
     function reminderMs(): real {
-        const dm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(remDate.text.trim());
-        const tm = /^(\d{1,2}):(\d{2})$/.exec(remTime.text.trim());
-        if (!dm || !tm) return -1;
-        const day = parseInt(dm[1]), month = parseInt(dm[2]), year = parseInt(dm[3]);
-        const hour = parseInt(tm[1]), minute = parseInt(tm[2]);
-        if (month < 1 || month > 12 || hour > 23 || minute > 59) return -1;
-        const dd = new Date(year, month - 1, day, hour, minute);
-        if (dd.getDate() !== day || dd.getMonth() !== month - 1) return -1;
-        return dd.getTime() > Date.now() ? dd.getTime() : -1;
+        return TextUtils.reminderMs(remDate.text, remTime.text);
     }
 
     ZConfirmDialog {
@@ -255,12 +239,11 @@ Rectangle {
         okEnabled: root.trimmedText(remTitle.text).length > 0 && root.reminderMs() > 0
         okText: I18n.t("Thêm", "Add")
         onAboutToShow: {
-            const d = new Date(Date.now() + 3600000);
-            const p = (n) => ("0" + n).slice(-2);
+            const whenMs = TextUtils.nowMs() + 3600000;
             remTitle.text = "";
             remEmoji.text = "⏰";
-            remDate.text = p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear();
-            remTime.text = p(d.getHours()) + ":" + p(d.getMinutes());
+            remDate.text = TextUtils.localDateText(whenMs);
+            remTime.text = TextUtils.localTimeText(whenMs);
             remRepeat.currentIndex = 0;
         }
         ColumnLayout {
@@ -458,7 +441,7 @@ Rectangle {
                             isGroup: ZaloClient.currentConversationIsGroup
                             isVerified: ZaloClient.currentConversationIsOfficial || ZaloClient.currentConversationIsCloud
                             memberCount: ZaloClient.currentConversationMemberCount
-                            memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : []
+                            memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : root.noMemberAvatars
                         }
 
                         MouseArea {
@@ -471,12 +454,13 @@ Rectangle {
                                 if (!ZaloClient.currentConversationIsGroup) {
                                     ZaloClient.viewProfile(ZaloClient.currentConversationId);
                                 } else if (ZaloClient.currentConversationAvatar.length > 0) {
-                                    ImageViewerState.show([{
+                                    root.avatarViewerItems = [{
                                         url: ZaloClient.currentConversationAvatar,
                                         thumb: ZaloClient.currentConversationAvatar,
                                         senderName: ZaloClient.currentConversationName,
                                         isVideo: false
-                                    }], 0);
+                                    }];
+                                    ImageViewerState.show(root.avatarViewerItems, 0);
                                 }
                             }
                             ZTip {
@@ -516,7 +500,7 @@ Rectangle {
                             id: groupPhotoDialog
                             title: I18n.t("Chọn ảnh nhóm", "Choose the group photo")
                             nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
-                            onAccepted: ZaloClient.changeGroupAvatar(ZaloClient.currentConversationId, selectedFile.toString())
+                            onAccepted: ZaloClient.changeGroupAvatar(ZaloClient.currentConversationId, TextUtils.urlText(selectedFile))
                         }
                     }
 
@@ -820,6 +804,9 @@ Rectangle {
                         if (ms < 1209600000) return I18n.t("7 ngày", "7 days");
                         return I18n.t("14 ngày", "14 days");
                     }
+                    function ttlMs(index: int): int {
+                        return autoDeleteSection.ttlOptions[index];
+                    }
                     function ttlIndex(): int {
                         if (autoDeleteSection.curTtl <= 0) return 0;
                         if (autoDeleteSection.curTtl < 604800000) return 1;
@@ -850,13 +837,11 @@ Rectangle {
                         ZComboBox {
                             id: ttlCombo
                             chromeMinimumWidth: Theme.dp(72)
-                            implicitHeight: 28
-                            font.pixelSize: Theme.fontSmall
                             model: autoDeleteSection.ttlLabels
                             currentIndex: autoDeleteSection.ttlIndex()
                             onActivated: function(idx: int) {
                                 ZaloClient.setConversationAutoDelete(ZaloClient.currentConversationId,
-                                                                     autoDeleteSection.ttlOptions[idx]);
+                                                                     autoDeleteSection.ttlMs(idx));
                             }
                         }
                     }
@@ -970,10 +955,10 @@ Rectangle {
                         delegate: Rectangle {
                             id: remRow
                             required property var modelData
-                            readonly property string remEmoji: root.strField(remRow.modelData, "emoji")
-                            readonly property string remTitle: root.strField(remRow.modelData, "title")
-                            readonly property double remStartTime: root.numField(remRow.modelData, "startTime")
-                            readonly property string remId: root.strField(remRow.modelData, "id")
+                            readonly property string remEmoji: JsonField.str(remRow.modelData, "emoji")
+                            readonly property string remTitle: JsonField.str(remRow.modelData, "title")
+                            readonly property double remStartTime: JsonField.num(remRow.modelData, "startTime")
+                            readonly property string remId: JsonField.str(remRow.modelData, "id")
                             Layout.fillWidth: true
                             implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
                             radius: Theme.dp(6)
@@ -1112,11 +1097,11 @@ Rectangle {
                             id: memberRow
                             objectName: "infoMemberRow"
                             required property var modelData
-                            readonly property string memberId: root.strField(memberRow.modelData, "id")
-                            readonly property string memberName: root.strField(memberRow.modelData, "name")
-                            readonly property string memberAvatar: root.strField(memberRow.modelData, "avatar")
-                            readonly property string memberRole: root.strField(memberRow.modelData, "role") || "member"
-                            readonly property bool memberIsMe: root.boolField(memberRow.modelData, "isMe")
+                            readonly property string memberId: JsonField.str(memberRow.modelData, "id")
+                            readonly property string memberName: JsonField.str(memberRow.modelData, "name")
+                            readonly property string memberAvatar: JsonField.str(memberRow.modelData, "avatar")
+                            readonly property string memberRole: JsonField.str(memberRow.modelData, "role") || "member"
+                            readonly property bool memberIsMe: JsonField.flag(memberRow.modelData, "isMe")
                             readonly property bool canManage: !memberRow.memberIsMe
                                 && (root.myRole === "owner" || (root.myRole === "admin" && memberRow.memberRole === "member"))
                             width: membersList.width
@@ -1174,11 +1159,12 @@ Rectangle {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
+                                            const menuWidth = memberMenu.width;
                                             memberMenu.targetMemberId = memberRow.memberId
                                             memberMenu.targetMemberName = memberRow.memberName
                                             memberMenu.targetMemberRole = memberRow.memberRole
                                             const p = moreBtn.mapToItem(T.Overlay.overlay, moreBtn.width, moreBtn.height)
-                                            memberMenu.x = p.x - memberMenu.width
+                                            memberMenu.x = p.x - menuWidth
                                             memberMenu.y = p.y + Theme.dp(4)
                                             memberMenu.open()
                                         }
@@ -1287,8 +1273,8 @@ Rectangle {
                                     ZIcon {
                                         objectName: "sharedMediaGlyph"
                                         anchors.centerIn: parent
-                                        visible: !(mediaThumb.status === Image.Ready && mediaThumb.source.toString().length > 0)
-                                                 && !root.boolField(mediaCell.cellData, "isVideo")
+                                        visible: !(mediaThumb.status === Image.Ready && root.mediaUrlText(mediaThumb.source).length > 0)
+                                                 && !JsonField.flag(mediaCell.cellData, "isVideo")
                                         name: "image"
                                         size: 20
                                         color: ThemeManager.secondaryTextColor
@@ -1297,14 +1283,14 @@ Rectangle {
                                 Image {
                                     id: mediaThumb
                                     anchors.fill: parent
-                                    source: root.strField(mediaCell.cellData, "thumb").length > 0 ? MediaSource.toSource(root.strField(mediaCell.cellData, "thumb")) : ""
+                                    source: JsonField.str(mediaCell.cellData, "thumb").length > 0 ? MediaSource.toSource(JsonField.str(mediaCell.cellData, "thumb")) : ""
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 160
                                     clip: true
                                 }
                                 ZIcon {
-                                    visible: root.boolField(mediaCell.cellData, "isVideo")
+                                    visible: JsonField.flag(mediaCell.cellData, "isVideo")
                                     anchors.centerIn: parent
                                     name: "play"
                                     size: 20
@@ -1313,7 +1299,7 @@ Rectangle {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openViewer(root.strField(mediaCell.cellData, "msgId"))
+                                    onClicked: root.openViewer(JsonField.str(mediaCell.cellData, "msgId"))
                                 }
                             }
                         }
@@ -1344,7 +1330,7 @@ Rectangle {
                             readonly property var cellData: root.sharedFiles[fileLine.index] || ({})
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
-                            text: root.strField(fileLine.cellData, "title")
+                            text: JsonField.str(fileLine.cellData, "title")
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -1352,7 +1338,7 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openFileMessage(root.strField(fileLine.cellData, "url"), root.strField(fileLine.cellData, "title"))
+                                onClicked: ZaloClient.openFileMessage(JsonField.str(fileLine.cellData, "url"), JsonField.str(fileLine.cellData, "title"))
                             }
                         }
                     }
@@ -1382,7 +1368,7 @@ Rectangle {
                             readonly property var cellData: root.sharedLinks[linkLine.index] || ({})
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
-                            text: root.strField(linkLine.cellData, "title")
+                            text: JsonField.str(linkLine.cellData, "title")
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -1390,7 +1376,7 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openLink(root.strField(linkLine.cellData, "url"))
+                                onClicked: ZaloClient.openLink(JsonField.str(linkLine.cellData, "url"))
                             }
                         }
                     }

@@ -18,16 +18,15 @@ ZPopup {
     property string url: ""
     property string title: ""
     property string thumb: ""
-    property int qrSize: 0
-    property list<bool> qrBits: []
+    QrCodeView {
+        id: linkQr
+    }
 
     function show(link: string, caption: string, image: string): void {
         root.url = link;
         root.title = caption;
         root.thumb = image;
-        const qr = ZaloClient.qrModules(link);
-        root.qrSize = qr.size;
-        root.qrBits = qr.modules;
+        linkQr.text = link;
         root.open();
         qrCanvas.requestPaint();
     }
@@ -106,14 +105,14 @@ ZPopup {
                     ctx.reset();
                     ctx.fillStyle = "#FFFFFF";
                     ctx.fillRect(0, 0, width, height);
-                    const size = root.qrSize;
-                    if (size <= 0 || root.qrBits.length < size * size) return;
+                    const size = linkQr.size;
+                    if (size <= 0 || linkQr.modules.length < size * size) return;
                     const cell = Math.floor(Math.min(width, height) / size);
                     const offset = Math.floor((Math.min(width, height) - cell * size) / 2);
                     ctx.fillStyle = "#000000";
                     for (let y = 0; y < size; ++y)
                         for (let x = 0; x < size; ++x)
-                            if (root.qrBits[y * size + x]) ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
+                            if (linkQr.modules[y * size + x]) ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
                 }
             }
         }

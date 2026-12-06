@@ -17,6 +17,7 @@ ColumnLayout {
     spacing: Theme.dp(8)
 
     Rectangle {
+        id: previewFrame
         objectName: "themePreviewFrame"
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.dp(90)
@@ -34,7 +35,7 @@ ColumnLayout {
         Rectangle {
             anchors.fill: parent
             z: 10
-            radius: parent.radius
+            radius: previewFrame.radius
             color: "transparent"
             border.color: previewOption.selected ? Theme.zaloBlue : ThemeManager.borderColor
             border.width: previewOption.selected ? 2 : 1

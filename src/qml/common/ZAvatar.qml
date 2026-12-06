@@ -18,31 +18,45 @@ Item {
     property bool isGroup: memberCount > 0
     property bool isVerified: false
     property bool showStatusDot: false
-    property var memberAvatars: []
+    property list<var> memberAvatars: []
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
     readonly property bool imagePending: root.avatarUrl.length > 0 && avatarImage.status === Image.Loading
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: ThemeManager.cardBackgroundColor
-    readonly property bool composite: root.isGroup && root.avatarUrl.length === 0 && root.memberAvatars.length > 0
-    readonly property int shownMembers: root.memberCount > 4 ? 3 : Math.min(4, root.memberAvatars.length)
+    readonly property int memberAvatarCount: root.memberAvatars.length
+    readonly property bool composite: root.isGroup && root.avatarUrl.length === 0 && root.memberAvatarCount > 0
+    readonly property int shownMembers: root.memberCount > 4 ? 3 : Math.min(4, root.memberAvatarCount)
     readonly property bool countCell: root.memberCount > 4
 
+    readonly property list<color> paletteColors: ["#0284C7", "#059669", "#EA580C", "#DC2626", "#7C3AED", "#2563EB", "#0D9488"]
+
     function paletteColor(key: string): color {
-        var palette = ["#0284C7", "#059669", "#EA580C", "#DC2626", "#7C3AED", "#2563EB", "#0D9488"];
-        var hash = 0;
-        for (var i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) % palette.length;
-        return key.length > 0 ? palette[Math.abs(hash)] : ThemeManager.inputFillHoverColor;
+        return key.length > 0 ? root.paletteColors[TextUtils.paletteIndex(key)] : ThemeManager.inputFillHoverColor;
     }
 
     function initials(text: string): string {
-        var trimmed = (text || "").trim();
-        if (trimmed.length === 0) return "";
-        var parts = trimmed.split(/\s+/).filter(function(p) { return p.length > 0; });
-        if (parts.length === 0) return "";
-        if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-        return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+        const trimmed = TextUtils.trimmed(text);
+        const n = trimmed.length;
+        let first = "";
+        let lead = "";
+        let words = 0;
+        let inWord = false;
+        for (let i = 0; i < n; i++) {
+            const c = TextUtils.substring(trimmed, i, i + 1);
+            if (TextUtils.isBlank(c)) {
+                inWord = false;
+            } else if (!inWord) {
+                inWord = true;
+                words++;
+                if (words === 1) first = c;
+                lead = c;
+            }
+        }
+        if (words === 0) return "";
+        if (words === 1) return TextUtils.upper(first);
+        return TextUtils.upper(first + lead);
     }
 
     Rectangle {
@@ -82,7 +96,7 @@ Item {
         fillMode: Image.PreserveAspectFit
         sourceSize.width: root.scaledSize
         sourceSize.height: root.scaledSize
-        source: root.avatarUrl.length > 0 ? "image://avatar/" + encodeURIComponent(root.avatarUrl) : ""
+        source: root.avatarUrl.length > 0 ? "image://avatar/" + TextUtils.urlEncode(root.avatarUrl) : ""
         visible: root.hasImage
         opacity: root.hasImage ? 1.0 : 0.0
         Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -100,8 +114,8 @@ Item {
         anchors.bottomMargin: -Math.round(width * 0.15)
         anchors.rightMargin: -Math.round(width * 0.15)
         source: visible
-                ? "image://icon/dot/" + encodeURIComponent(ThemeManager.surfaceColor.toString())
-                  + "/" + encodeURIComponent(Theme.onlineGreen.toString()) + "/" + innerRatio
+                ? "image://icon/dot/" + TextUtils.urlEncode(ThemeManager.surfaceColor.toString())
+                  + "/" + TextUtils.urlEncode(Theme.onlineGreen.toString()) + "/" + innerRatio
                 : ""
         sourceSize.width: width
         sourceSize.height: height
@@ -163,7 +177,7 @@ Item {
         }
 
         Repeater {
-            model: root.composite ? root.memberAvatars.slice(0, root.shownMembers) : 0
+            model: root.composite ? TextUtils.sliceList(root.memberAvatars, 0, root.shownMembers) : 0
             delegate: Rectangle {
                 id: memberCell
                 required property var modelData
@@ -209,7 +223,7 @@ Item {
                     sourceSize.width: compositeBox.cell
                     sourceSize.height: compositeBox.cell
                     source: (memberCell.modelData.avatar || "").length > 0
-                            ? "image://avatar/" + encodeURIComponent(memberCell.modelData.avatar) : ""
+                            ? "image://avatar/" + TextUtils.urlEncode(memberCell.modelData.avatar) : ""
                     visible: status === Image.Ready
                 }
             }

@@ -809,6 +809,30 @@ QString ZaloOfflineStore::serverCopyOf(const QString& convId, const QString& cli
     return q.exec() && q.next() ? q.value(0).toString() : QString();
 }
 
+ZaloOfflineStore::ServerCopyMap ZaloOfflineStore::serverCopiesFor(const QString& convId, const QStringList& cliIds) {
+    ServerCopyMap out;
+    if (!m_db.isOpen() || convId.isEmpty() || cliIds.isEmpty()) return out;
+    constexpr int kChunk = 500;
+    for (int start = 0; start < cliIds.size(); start += kChunk) {
+        const QStringList chunk = cliIds.mid(start, kChunk);
+        QStringList marks;
+        marks.reserve(chunk.size());
+        for (int i = 0; i < chunk.size(); ++i) marks.append(QStringLiteral("?"));
+        QSqlQuery q(m_db);
+        q.prepare(QStringLiteral("SELECT cli_msg_id, id, is_mine, sender_id FROM messages WHERE conv_id = ? AND cli_msg_id IN (%1) "
+                                 "AND cli_msg_id <> '' AND instr(id, '_') = 0;")
+                      .arg(marks.join(QLatin1Char(','))));
+        q.addBindValue(convId);
+        for (const QString& cli : chunk) q.addBindValue(cli);
+        if (!q.exec()) continue;
+        while (q.next()) {
+            out[q.value(0).toString()].append(ServerCopyCandidate{q.value(1).toString(), q.value(2).toInt() == 1,
+                                                                  q.value(3).toString()});
+        }
+    }
+    return out;
+}
+
 int ZaloOfflineStore::correctMessageSenders(const QHash<QString, QString>& senders) {
     if (!m_db.isOpen() || senders.isEmpty()) return 0;
     int changed = 0;

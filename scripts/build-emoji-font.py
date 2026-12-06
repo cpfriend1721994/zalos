@@ -20,7 +20,6 @@ def shrink_png_strike(font: TTFont, target_ppem: int = 48) -> None:
     cblc = font["CBLC"]
     cbdt = font["CBDT"]
 
-    # Keep only the smallest strike >= target_ppem, or the largest strike if smaller.
     strikes = cblc.strikes
     chosen_idx = 0
     best_ppem = None
@@ -98,7 +97,6 @@ def shrink_png_strike(font: TTFont, target_ppem: int = 48) -> None:
                 glyph.metrics.height = nh
             glyph.imageData = new_bytes
 
-    # Update bigGlyphMetrics if shared in CBLC indexSubTables (formats 2 & 5)
     for subtable in chosen_strike.indexSubTables:
         if hasattr(subtable, "metrics") and subtable.metrics is not None:
             m = subtable.metrics

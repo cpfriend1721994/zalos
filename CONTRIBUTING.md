@@ -42,7 +42,7 @@ Replace `docker` with `podman` if you use Podman.
 ### Reporting bugs
 Before filing an issue, search the existing GitHub issues. The bug report template asks for:
 
-- Zalos version, package type (AppImage, `.deb`, `.rpm`, Nix or source) and how you installed it.
+- Zalos version, package type (AppImage, `.deb`, `.rpm`, Snap, Nix or source) and how you installed it.
 - Operating system, desktop environment and display server (Wayland or X11, from `echo $XDG_SESSION_TYPE`).
 - Steps to reproduce, and the output of `zalos --debug` (see the template for the exact steps).
 - Never attach your session file, phone number, passwords or private messages.

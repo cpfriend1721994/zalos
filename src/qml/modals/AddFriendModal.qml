@@ -13,19 +13,25 @@ Item {
     property bool searching: false
     property string searchMode: "phone"
     property bool hasResult: false
-    property var foundProfile: ({})
-    readonly property string foundUid: root.foundProfile.uid || ""
-    readonly property string foundAvatar: root.foundProfile.avatar || ""
-    readonly property string foundName: root.foundProfile.name || ""
+    readonly property SocialUserView foundProfile: SocialUserView {}
+    readonly property string foundUid: root.foundProfile.uid
+    readonly property string foundAvatar: root.foundProfile.avatar
+    readonly property string foundName: root.foundProfile.name
     property string searchError: ""
     property bool requestPending: false
     property string requestMessage: ""
     property bool requestOk: false
 
+    ListModel {
+        id: modeModel
+        ListElement { key: "phone"; vi: "Số điện thoại"; en: "Phone" }
+        ListElement { key: "username"; vi: "Tên người dùng"; en: "Username" }
+    }
+
     function resetState(): void {
         root.searching = false;
         root.hasResult = false;
-        root.foundProfile = ({});
+        root.foundProfile.clear();
         root.searchError = "";
         root.requestPending = false;
         root.requestMessage = "";
@@ -48,9 +54,10 @@ Item {
         root.requestMessage = "";
         root.requestPending = false;
         root.requestOk = false;
+        const inputText = phoneInput.text;
         if (root.searchMode === "username") {
-            var uname = phoneInput.text.trim();
-            if (uname.length === 0) {
+            const uname = TextUtils.trimmed(inputText);
+            if (TextUtils.isBlank(uname)) {
                 root.searchError = I18n.t("Vui lòng nhập tên người dùng để tìm kiếm.",
                                           "Please enter a username to search.");
                 return;
@@ -60,13 +67,13 @@ Item {
             ZaloClient.findUserByUsername(uname);
             return;
         }
-        var digits = phoneInput.text.replace(/[^0-9+]/g, "");
-        if (digits.length === 0) {
+        const digits = ZaloClient.social.phoneDigits(inputText);
+        if (digits === "") {
             root.searchError = I18n.t("Vui lòng nhập số điện thoại để tìm kiếm.",
                                       "Please enter a phone number to search.");
             return;
         }
-        if (digits.replace("+", "").length < 9) {
+        if (ZaloClient.social.phoneDigitCount(digits) < 9) {
             root.searchError = I18n.t("Số điện thoại không hợp lệ (cần ít nhất 9 số).",
                                       "Invalid phone number (at least 9 digits required).");
             return;
@@ -90,8 +97,8 @@ Item {
             if (!root.searching)
                 return;
             root.searching = false;
-            if (ok && profile && profile.uid) {
-                root.foundProfile = profile;
+            const loaded = ok && root.foundProfile.load(profile);
+            if (loaded) {
                 root.hasResult = true;
                 root.searchError = "";
                 root.requestMessage = "";
@@ -194,17 +201,13 @@ Item {
                         spacing: 8
 
                         Repeater {
-                            model: [
-                                { key: "phone", vi: "Số điện thoại", en: "Phone" },
-                                { key: "username", vi: "Tên người dùng", en: "Username" }
-                            ]
+                            model: modeModel
                             Rectangle {
                                 id: modePill
-                                required property var modelData
-                                readonly property string modeKey: modePill.modelData.key || ""
-                                readonly property string modeVi: modePill.modelData.vi || ""
-                                readonly property string modeEn: modePill.modelData.en || ""
-                                readonly property bool on: root.searchMode === modePill.modeKey
+                                required property string key
+                                required property string vi
+                                required property string en
+                                readonly property bool on: root.searchMode === modePill.key
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 34
                                 radius: 8
@@ -213,7 +216,7 @@ Item {
                                 border.width: 1
                                 Text {
                                     anchors.centerIn: parent
-                                    text: I18n.t(modePill.modeVi, modePill.modeEn)
+                                    text: I18n.t(modePill.vi, modePill.en)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBody
                                     font.weight: modePill.on ? Font.DemiBold : Font.Normal
@@ -223,7 +226,7 @@ Item {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        root.searchMode = modePill.modeKey;
+                                        root.searchMode = modePill.key;
                                         root.hasResult = false;
                                         root.searchError = "";
                                         phoneInput.text = "";
@@ -547,7 +550,7 @@ Item {
                                         onClicked: {
                                             root.requestMessage = "";
                                             root.requestPending = true;
-                                            ZaloClient.sendFriendRequest(root.foundProfile.uid, greetingInput.text);
+                                            ZaloClient.sendFriendRequest(root.foundUid, greetingInput.text);
                                         }
                                     }
                                 }

@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.4.3
+Version:        1.4.4
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -89,6 +89,16 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Mon Dec 07 2026 Zalos Team <dev@zalos.local> - 1.4.4-1
+- System theme gives every button type the desktop palette; danger buttons keep Zalos red.
+- Label and conversation filter menus open on hover, fit long labels at any zoom and stay in the window.
+- Group calls show as call cards; recalled messages, chat status and special notices follow the app language.
+- Friend requests show counts per tab and refresh without a Reload button; switching categories no longer closes the app.
+- Message and ringtone pickers have a preview button; poll voters view redesigned.
+- Clear and delete buttons use filled red; send buttons use filled blue.
+- Start sync beside its description; auto-save switches in backup order; storage sections reordered.
+- Default like reaction shows in colour again; emoji search hint and filter tabs fit at 125 % and 150 % zoom.
+
 * Sat Dec 05 2026 Zalos Team <dev@zalos.local> - 1.4.3-1
 - Show the message and ringtone sound lists in Settings › Notifications again.
 

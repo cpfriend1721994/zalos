@@ -6,6 +6,23 @@
 
 #include "network/zalo_client.h"
 #include "platform/system_tray.h"
+#include "media/voice_playback.h"
+#include "network/bank_directory.h"
+#include "network/hidden_chats.h"
+#include "models/poll_view.h"
+#include "views/label_views.h"
+#include "views/bank_views.h"
+#include "views/settings_views.h"
+#include "views/social_views.h"
+#include "views/media_views.h"
+#include "views/chat_pin_views.h"
+#include "views/chat_reaction_views.h"
+#include "views/chat_suggest_views.h"
+#include "views/chat_composer_views.h"
+#include "views/message_extra_views.h"
+#include "platform/input_method_control.h"
+#include "call/call_views.h"
+#include "platform/text_utils.h"
 #include "platform/theme_manager.h"
 
 class QQmlEngine;
@@ -41,6 +58,28 @@ public:
     }
 };
 
+struct InputMethodControlSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::InputMethodControl)
+    QML_NAMED_ELEMENT(InputMethodControl)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::InputMethodControl* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::InputMethodControl>();
+    }
+};
+
+struct TextUtilsSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::TextUtils)
+    QML_NAMED_ELEMENT(TextUtils)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::TextUtils* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::TextUtils>();
+    }
+};
+
 struct TrayControllerSingleton {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Platform::SystemTrayController)
@@ -52,10 +91,393 @@ public:
     }
 };
 
+struct HiddenChatsForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::HiddenChats)
+    QML_ANONYMOUS
+};
+
+struct BankDirectoryForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::BankDirectory)
+    QML_ANONYMOUS
+};
+
+struct VoicePlaybackForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Media::VoicePlayback)
+    QML_ANONYMOUS
+};
+
 struct VoiceRecorderForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Media::VoiceRecorder)
     QML_ANONYMOUS
+};
+
+struct PollViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::PollView)
+    QML_NAMED_ELEMENT(PollView)
+    QML_UNCREATABLE("Use ZaloClient.pollObject")
+};
+struct PollOptionViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::PollOptionView)
+    QML_NAMED_ELEMENT(PollOptionView)
+    QML_UNCREATABLE("Read it from PollView.options")
+};
+struct PollVoterViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::PollVoterView)
+    QML_NAMED_ELEMENT(PollVoterView)
+    QML_UNCREATABLE("Read it from PollOptionView.voters")
+};
+struct CallMemberViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Call::CallMemberView)
+    QML_NAMED_ELEMENT(CallMemberView)
+    QML_UNCREATABLE("Read it from ZaloClient.calls.groupMembers")
+};
+struct CallVideoSourceViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Call::CallVideoSourceView)
+    QML_NAMED_ELEMENT(CallVideoSourceView)
+    QML_UNCREATABLE("Read it from ZaloClient.calls.groupVideoSources")
+};
+struct CallScreenSourceViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Call::CallScreenSourceView)
+    QML_NAMED_ELEMENT(CallScreenSourceView)
+    QML_UNCREATABLE("Read it from ZaloClient.calls.screenSources")
+};
+struct CallDeviceViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Call::CallDeviceView)
+    QML_NAMED_ELEMENT(CallDeviceView)
+    QML_UNCREATABLE("Read it from ZaloClient.calls device lists")
+};
+struct LabelViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::LabelView)
+    QML_NAMED_ELEMENT(LabelView)
+    QML_UNCREATABLE("Read it from ZaloClient.labelRows.rows")
+};
+
+struct LabelRowsViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::LabelRowsView)
+    QML_ANONYMOUS
+};
+
+struct ConversationMenuStateForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ConversationMenuState)
+    QML_NAMED_ELEMENT(ConversationMenuState)
+    QML_UNCREATABLE("Read it from ZaloClient.menuStateOf")
+};
+
+struct ShortcutKeysViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ShortcutKeysView)
+    QML_ANONYMOUS
+};
+
+struct ShortcutLayoutForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ShortcutLayout)
+    QML_NAMED_ELEMENT(ShortcutLayout)
+};
+
+struct ShortcutGroupViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ShortcutGroupView)
+    QML_NAMED_ELEMENT(ShortcutGroupView)
+    QML_UNCREATABLE("Read it from ShortcutLayout.groupAt")
+};
+
+struct ShortcutCommandViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ShortcutCommandView)
+    QML_NAMED_ELEMENT(ShortcutCommandView)
+    QML_UNCREATABLE("Read it from ShortcutGroupView.commands")
+};
+
+struct OptionListModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::OptionListModel)
+    QML_NAMED_ELEMENT(OptionListModel)
+};
+
+struct BackupFileCheckForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BackupFileCheck)
+    QML_NAMED_ELEMENT(BackupFileCheck)
+};
+
+struct QrCodeViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::QrCodeView)
+    QML_NAMED_ELEMENT(QrCodeView)
+};
+
+struct BankQrViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankQrView)
+    QML_NAMED_ELEMENT(BankQrView)
+};
+
+struct BankHintsViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankHintsView)
+    QML_NAMED_ELEMENT(BankHintsView)
+};
+
+struct BankSearchViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankSearchView)
+    QML_NAMED_ELEMENT(BankSearchView)
+};
+
+struct BankHintViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankHintView)
+    QML_NAMED_ELEMENT(BankHintView)
+    QML_UNCREATABLE("Read it from BankHintsView.first")
+};
+
+struct BankRowViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankRowView)
+    QML_NAMED_ELEMENT(BankRowView)
+    QML_UNCREATABLE("Read it from BankSearchView.at")
+};
+
+struct BankAccountViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankAccountView)
+    QML_NAMED_ELEMENT(BankAccountView)
+    QML_UNCREATABLE("Read it from BankAccountListView.at")
+};
+
+struct BankAccountListViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BankAccountListView)
+    QML_NAMED_ELEMENT(BankAccountListView)
+    QML_UNCREATABLE("Read it from ZaloClient.bankAccountList")
+};
+
+struct SocialMemberViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SocialMemberView)
+    QML_NAMED_ELEMENT(SocialMemberView)
+    QML_UNCREATABLE("Read it from ZaloClient.social lists")
+};
+
+struct SocialUserViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SocialUserView)
+    QML_NAMED_ELEMENT(SocialUserView)
+};
+
+struct GroupInviteViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GroupInviteView)
+    QML_NAMED_ELEMENT(GroupInviteView)
+    QML_UNCREATABLE("Read it from ZaloClient.social.groupInvites")
+};
+
+struct ForwardTargetViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ForwardTargetView)
+    QML_NAMED_ELEMENT(ForwardTargetView)
+    QML_UNCREATABLE("Read it from ZaloClient.social.forwardTargets")
+};
+
+struct GroupPreviewViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GroupPreviewView)
+    QML_NAMED_ELEMENT(GroupPreviewView)
+    QML_UNCREATABLE("Read it from ZaloClient.social.groupPreview")
+};
+
+struct GroupSettingsViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GroupSettingsView)
+    QML_NAMED_ELEMENT(GroupSettingsView)
+    QML_UNCREATABLE("Read it from ZaloClient.social.groupSettings")
+};
+
+struct IdSetForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::IdSet)
+    QML_NAMED_ELEMENT(IdSet)
+};
+
+struct MemberRosterForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MemberRoster)
+    QML_NAMED_ELEMENT(MemberRoster)
+};
+
+struct SocialViewsForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SocialViews)
+    QML_ANONYMOUS
+};
+
+struct EmojiRowListForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::EmojiRowList)
+    QML_NAMED_ELEMENT(EmojiRowList)
+};
+
+struct EmojiRowViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::EmojiRowView)
+    QML_NAMED_ELEMENT(EmojiRowView)
+    QML_UNCREATABLE("Read it from EmojiRowList.rows")
+};
+
+struct EmojiCellViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::EmojiCellView)
+    QML_NAMED_ELEMENT(EmojiCellView)
+    QML_UNCREATABLE("Read it from EmojiRowView.cells")
+};
+
+struct StickerCategoryListForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::StickerCategoryList)
+    QML_NAMED_ELEMENT(StickerCategoryList)
+};
+
+struct StickerCategoryViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::StickerCategoryView)
+    QML_NAMED_ELEMENT(StickerCategoryView)
+    QML_UNCREATABLE("Read it from StickerCategoryList.categories")
+};
+
+struct StickerInfoViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::StickerInfoView)
+    QML_NAMED_ELEMENT(StickerInfoView)
+};
+
+struct ImageViewerEntriesForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ImageViewerEntries)
+    QML_NAMED_ELEMENT(ImageViewerEntries)
+};
+
+struct ImageViewerEntryForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ImageViewerEntry)
+    QML_NAMED_ELEMENT(ImageViewerEntry)
+    QML_UNCREATABLE("Read it from ImageViewerEntries.items")
+};
+
+struct AnnotationStrokesForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::AnnotationStrokes)
+    QML_NAMED_ELEMENT(AnnotationStrokes)
+};
+
+struct AnnotationStrokeForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::AnnotationStroke)
+    QML_NAMED_ELEMENT(AnnotationStroke)
+    QML_UNCREATABLE("Read it from AnnotationStrokes.at()")
+};
+
+struct PinImageViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::PinImageView)
+    QML_NAMED_ELEMENT(PinImageView)
+    QML_UNCREATABLE("Read it from PinDetailView.images")
+};
+
+struct PinDetailViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::PinDetailView)
+    QML_NAMED_ELEMENT(PinDetailView)
+    QML_UNCREATABLE("Use ZaloClient.pinDetailView")
+};
+
+struct ReactionGroupViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ReactionGroupView)
+    QML_NAMED_ELEMENT(ReactionGroupView)
+    QML_UNCREATABLE("Read it from ReactionDetailView.tabs")
+};
+
+struct ReactionPersonViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ReactionPersonView)
+    QML_NAMED_ELEMENT(ReactionPersonView)
+    QML_UNCREATABLE("Read it from ReactionDetailView.shownPeople")
+};
+
+struct ReactionDetailViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ReactionDetailView)
+    QML_NAMED_ELEMENT(ReactionDetailView)
+    QML_UNCREATABLE("Use ZaloClient.reactionDetailView")
+};
+
+struct GroupMemberViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GroupMemberView)
+    QML_NAMED_ELEMENT(GroupMemberView)
+    QML_UNCREATABLE("Read it from ChatSuggestView.members")
+};
+
+struct QuickMessageViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::QuickMessageView)
+    QML_NAMED_ELEMENT(QuickMessageView)
+    QML_UNCREATABLE("Read it from ChatSuggestView.quickMessages")
+};
+
+struct DraftAttachmentViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::DraftAttachmentView)
+    QML_NAMED_ELEMENT(DraftAttachmentView)
+    QML_UNCREATABLE("Read it from ChatSuggestView.attachments")
+};
+
+struct ChatSuggestViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatSuggestView)
+    QML_NAMED_ELEMENT(ChatSuggestView)
+    QML_UNCREATABLE("Use ZaloClient.chatSuggestView")
+};
+struct MessageExtraViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MessageExtraView)
+    QML_NAMED_ELEMENT(MessageExtraView)
+};
+struct MediaRunViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MediaRunView)
+    QML_NAMED_ELEMENT(MediaRunView)
+};
+struct MediaTileViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MediaTileView)
+    QML_NAMED_ELEMENT(MediaTileView)
+};
+struct StickerEntryViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::StickerEntryView)
+    QML_NAMED_ELEMENT(StickerEntryView)
+    QML_UNCREATABLE("Read it from MessageExtraView.stickerViews or MediaRunView.tiles")
+};
+struct ChatComposerViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatComposerView)
+    QML_NAMED_ELEMENT(ChatComposerView)
 };
 
 struct ContactModelForeign {

@@ -122,7 +122,7 @@ ZPopup {
                     onClicked: quickMsgPopup.closeQuickForm()
                 }
                 ZButton {
-                    enabled: qmKeywordField.text.trim().length > 0 && qmTextField.text.trim().length > 0
+                    enabled: !TextUtils.isBlank(qmKeywordField.text) && !TextUtils.isBlank(qmTextField.text)
                     text: quickMsgPopup.editId > 0 ? I18n.t("Lưu", "Save") : I18n.t("Tạo", "Create")
                     onClicked: {
                         if (quickMsgPopup.editId > 0)
@@ -161,7 +161,7 @@ ZPopup {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        quickMsgPopup.input.text = qmRow.modelData.text;
+                        quickMsgPopup.input.text = JsonField.str(qmRow.modelData, "text");
                         quickMsgPopup.input.cursorPosition = quickMsgPopup.input.text.length;
                         quickMsgPopup.close();
                         quickMsgPopup.input.forceActiveFocus();
@@ -179,7 +179,7 @@ ZPopup {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
-                            text: "/" + qmRow.modelData.keyword
+                            text: "/" + JsonField.str(qmRow.modelData, "keyword")
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -189,7 +189,7 @@ ZPopup {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: qmRow.modelData.text + (qmRow.modelData.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
+                            text: JsonField.str(qmRow.modelData, "text") + (JsonField.flag(qmRow.modelData, "hasMedia") ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -208,7 +208,7 @@ ZPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: quickMsgPopup.openQuickForm(qmRow.modelData.id, qmRow.modelData.keyword, qmRow.modelData.text)
+                            onClicked: quickMsgPopup.openQuickForm(JsonField.num(qmRow.modelData, "id"), JsonField.str(qmRow.modelData, "keyword"), JsonField.str(qmRow.modelData, "text"))
                         }
                     }
                     Rectangle {
@@ -222,7 +222,7 @@ ZPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.deleteQuickMessage(qmRow.modelData.id)
+                            onClicked: ZaloClient.deleteQuickMessage(JsonField.num(qmRow.modelData, "id"))
                         }
                     }
                 }

@@ -7,19 +7,18 @@ import Zalos
 Item {
     id: root
     anchors.fill: parent
-    readonly property var preview: ZaloClient.groupAdmin.preview
-    readonly property string previewGroupId: root.preview.groupId || ""
-    readonly property string previewLink: root.preview.link || ""
-    readonly property bool previewLoading: root.preview.loading === true
-    readonly property string previewError: root.preview.error || ""
-    readonly property string previewAvatar: root.preview.avatar || ""
-    readonly property string previewName: root.preview.name || ""
-    readonly property int previewTotalMember: root.preview.totalMember || 0
-    readonly property string previewDesc: root.preview.desc || ""
-    readonly property var previewMembers: root.preview.members || []
-    readonly property bool previewNeedsApproval: root.preview.needsApproval === true
-    readonly property bool previewIsMember: root.preview.isMember === true
-    readonly property bool previewJoining: root.preview.joining === true
+    readonly property GroupPreviewView preview: ZaloClient.social.groupPreview
+    readonly property string previewGroupId: root.preview.groupId
+    readonly property string previewLink: root.preview.link
+    readonly property bool previewLoading: root.preview.loading
+    readonly property string previewError: root.preview.error
+    readonly property string previewAvatar: root.preview.avatar
+    readonly property string previewName: root.preview.name
+    readonly property int previewTotalMember: root.preview.totalMember
+    readonly property string previewDesc: root.preview.desc
+    readonly property bool previewNeedsApproval: root.preview.needsApproval
+    readonly property bool previewIsMember: root.preview.isMember
+    readonly property bool previewJoining: root.preview.joining
     readonly property bool hasGroup: root.previewGroupId.length > 0
 
     function close(): void { ZaloClient.groupAdmin.closeJoin(); }
@@ -93,7 +92,7 @@ Item {
                 ZButton {
                     variant: "secondary"
                     text: I18n.t("Xem", "Open")
-                    enabled: linkField.text.trim().length > 0 && !root.previewLoading
+                    enabled: !TextUtils.isBlank(linkField.text) && !root.previewLoading
                     onClicked: ZaloClient.groupAdmin.previewLink(linkField.text)
                 }
             }
@@ -167,12 +166,12 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: -6
                     Repeater {
-                        model: root.previewMembers
+                        model: root.preview.members
                         ZAvatar {
                             id: previewMemberAvatar
-                            required property var modelData
-                            readonly property string mAvatar: previewMemberAvatar.modelData.avatar || ""
-                            readonly property string mName: previewMemberAvatar.modelData.name || ""
+                            required property SocialMemberView modelData
+                            readonly property string mAvatar: previewMemberAvatar.modelData.avatar
+                            readonly property string mName: previewMemberAvatar.modelData.name
                             size: 28
                             avatarUrl: previewMemberAvatar.mAvatar
                             name: previewMemberAvatar.mName

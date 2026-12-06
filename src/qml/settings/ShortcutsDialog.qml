@@ -13,40 +13,10 @@ Item {
 
     readonly property bool twoColumns: root.width >= Theme.dp(760)
 
-    readonly property var shortcutGroups: [
-        {
-            title: I18n.t("Trò chuyện", "Conversations"),
-            commands: ["chat.next", "chat.previous", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5", "chat.search", "chat.find"],
-            extras: []
-        },
-        {
-            title: I18n.t("Chỉnh sửa", "Editing"),
-            commands: ["edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll"],
-            extras: []
-        },
-        {
-            title: I18n.t("Soạn tin", "Composer"),
-            commands: ["composer.replyPrevious", "composer.replyNext", "composer.voice"],
-            extras: []
-        },
-        {
-            title: I18n.t("Cuộc gọi", "Calls"),
-            commands: ["call.answer", "call.decline", "call.toggleMic", "call.toggleCamera", "call.hangup"],
-            extras: []
-        },
-        {
-            title: I18n.t("Giao diện & ứng dụng", "Interface & app"),
-            commands: ["privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.hide", "app.quit", "app.shortcuts"],
-            extras: [
-                { label: I18n.t("Phóng to / thu nhỏ giao diện", "Zoom interface in / out"), combos: [I18n.t("Ctrl+Cuộn chuột", "Ctrl+Scroll")] },
-                { label: I18n.t("Đóng cửa sổ đang mở", "Close the open dialog"), combos: ["Esc"] }
-            ]
-        }
-    ]
-
-    readonly property var allGroups: root.groupsWithUncategorized()
-    readonly property var leftGroups: root.twoColumns ? root.allGroups.slice(0, 2) : root.allGroups
-    readonly property var rightGroups: root.twoColumns ? root.allGroups.slice(2) : []
+    ShortcutLayout {
+        id: shortcutLayout
+        shortcuts: ZaloClient.shortcuts
+    }
 
     function labelFor(command: string): string {
         switch (command) {
@@ -86,32 +56,15 @@ Item {
         return command;
     }
 
-    function isGrouped(command: string): bool {
-        for (let g = 0; g < root.shortcutGroups.length; ++g) {
-            if (root.shortcutGroups[g].commands.indexOf(command) >= 0)
-                return true;
+    function groupTitle(key: string): string {
+        switch (key) {
+        case "chat": return I18n.t("Trò chuyện", "Conversations");
+        case "edit": return I18n.t("Chỉnh sửa", "Editing");
+        case "composer": return I18n.t("Soạn tin", "Composer");
+        case "call": return I18n.t("Cuộc gọi", "Calls");
+        case "interface": return I18n.t("Giao diện & ứng dụng", "Interface & app");
         }
-        return false;
-    }
-
-    function groupsWithUncategorized(): var {
-        const others = [];
-        const all = ZaloClient.shortcuts.commands();
-        for (let i = 0; i < all.length; ++i) {
-            if (!root.isGrouped(all[i]))
-                others.push(all[i]);
-        }
-        if (others.length === 0)
-            return root.shortcutGroups;
-        return root.shortcutGroups.concat([{ title: I18n.t("Khác", "Other"), commands: others, extras: [] }]);
-    }
-
-    function groupHasKeys(commands: var): bool {
-        for (let i = 0; i < commands.length; ++i) {
-            if (ZaloClient.shortcuts.keys(commands[i]).length > 0)
-                return true;
-        }
-        return false;
+        return I18n.t("Khác", "Other");
     }
 
     ZModalScrim {
@@ -146,9 +99,7 @@ Item {
         spacing: 3
 
         Repeater {
-            model: combo.keysText.endsWith("++")
-                   ? combo.keysText.slice(0, combo.keysText.length - 2).split("+").concat(["+"])
-                   : combo.keysText.split("+")
+            model: shortcutLayout.chipsFor(combo.keysText)
             delegate: KeyChip {
                 required property string modelData
                 label: modelData
@@ -187,8 +138,8 @@ Item {
 
     component ShortcutGroup: Rectangle {
         id: group
-        required property var modelData
-        visible: root.groupHasKeys(group.modelData.commands) || group.modelData.extras.length > 0
+        required property ShortcutGroupView groupData
+        visible: group.groupData.hasKeys || group.groupData.key === "interface"
         implicitHeight: content.implicitHeight + Theme.dp(24)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
@@ -201,7 +152,7 @@ Item {
 
             Text {
                 textFormat: Text.PlainText
-                text: group.modelData.title
+                text: root.groupTitle(group.groupData.key)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
@@ -209,25 +160,29 @@ Item {
             }
 
             Repeater {
-                model: group.modelData.commands
+                model: group.groupData.commands
                 delegate: ShortcutRow {
                     id: entry
-                    required property string modelData
+                    required property ShortcutCommandView modelData
                     width: content.width
                     visible: entry.combos.length > 0
-                    label: root.labelFor(entry.modelData)
-                    combos: ZaloClient.shortcuts.keys(entry.modelData)
+                    label: root.labelFor(entry.modelData.command)
+                    combos: entry.modelData.keys
                 }
             }
 
-            Repeater {
-                model: group.modelData.extras
-                delegate: ShortcutRow {
-                    required property var modelData
-                    width: content.width
-                    label: modelData.label
-                    combos: modelData.combos
-                }
+            ShortcutRow {
+                width: content.width
+                visible: group.groupData.key === "interface"
+                label: I18n.t("Phóng to / thu nhỏ giao diện", "Zoom interface in / out")
+                combos: [I18n.t("Ctrl+Cuộn chuột", "Ctrl+Scroll")]
+            }
+
+            ShortcutRow {
+                width: content.width
+                visible: group.groupData.key === "interface"
+                label: I18n.t("Đóng cửa sổ đang mở", "Close the open dialog")
+                combos: ["Esc"]
             }
         }
     }
@@ -302,8 +257,10 @@ Item {
                         spacing: Theme.dp(16)
 
                         Repeater {
-                            model: root.leftGroups
+                            model: root.twoColumns ? Math.min(2, shortcutLayout.groupCount) : shortcutLayout.groupCount
                             delegate: ShortcutGroup {
+                                required property int index
+                                groupData: shortcutLayout.groupAt(index)
                                 width: leftColumn.width
                             }
                         }
@@ -311,13 +268,15 @@ Item {
 
                     Column {
                         id: rightColumn
-                        visible: root.rightGroups.length > 0
+                        visible: root.twoColumns && shortcutLayout.groupCount > 2
                         width: columns.columnWidth
                         spacing: Theme.dp(16)
 
                         Repeater {
-                            model: root.rightGroups
+                            model: root.twoColumns ? Math.max(0, shortcutLayout.groupCount - 2) : 0
                             delegate: ShortcutGroup {
+                                required property int index
+                                groupData: shortcutLayout.groupAt(index + 2)
                                 width: rightColumn.width
                             }
                         }

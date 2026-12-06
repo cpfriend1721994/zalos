@@ -75,6 +75,28 @@ Item {
         root.deadlineIndex = 0;
         root.submitting = false;
     }
+    function copyOptions(): var {
+        const next = [];
+        const count = root.pollOptions.length;
+        for (let i = 0; i < count; ++i) next[i] = root.pollOptions[i];
+        return next;
+    }
+    function appendOption(): void {
+        const next = root.copyOptions();
+        next[next.length] = "";
+        root.pollOptions = next;
+    }
+    function removeOption(index: int): void {
+        const next = [];
+        const count = root.pollOptions.length;
+        let n = 0;
+        for (let i = 0; i < count; ++i) {
+            if (i === index) continue;
+            next[n] = root.pollOptions[i];
+            n++;
+        }
+        root.pollOptions = next;
+    }
     function closeModal(): void {
         root.submitting = false;
         ZaloClient.ui.closeCreatePollModal();
@@ -88,13 +110,22 @@ Item {
         }
         root.submitting = true;
         const ms = root.deadlineMs[root.deadlineIndex];
-        ZaloClient.createPoll(ZaloClient.currentConversationId, questionInput.text.trim(), root.pollOptions, {
-            allowMultiChoices: root.multiChoice,
-            allowAddNewOption: root.allowAddOption && !root.hideResults,
-            hideVotePreview: root.hideResults,
-            isAnonymous: root.hideVoters,
-            pinAct: root.pinToTop,
-            expiredTime: ms > 0 ? Date.now() + ms : 0
+        const question = TextUtils.trimmed(questionInput.text);
+        const expiredTime = ms > 0 ? TextUtils.nowMs() + ms : 0;
+        const conversationId = ZaloClient.currentConversationId;
+        const options = root.pollOptions;
+        const allowMulti = root.multiChoice;
+        const allowNew = root.allowAddOption && !root.hideResults;
+        const hideVotes = root.hideResults;
+        const anonymous = root.hideVoters;
+        const pinAct = root.pinToTop;
+        ZaloClient.createPoll(conversationId, question, options, {
+            allowMultiChoices: allowMulti,
+            allowAddNewOption: allowNew,
+            hideVotePreview: hideVotes,
+            isAnonymous: anonymous,
+            pinAct: pinAct,
+            expiredTime: expiredTime
         });
     }
 
@@ -242,7 +273,7 @@ Item {
                                 text: root.pollOptions[pollOptionRow.index] || ""
                                 onTextChanged: {
                                     if (root.pollOptions[pollOptionRow.index] !== text) {
-                                        const opts = root.pollOptions.slice();
+                                        const opts = root.copyOptions();
                                         opts[pollOptionRow.index] = text;
                                         root.pollOptions = opts;
                                     }
@@ -269,9 +300,7 @@ Item {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        const opts = root.pollOptions.slice();
-                                        opts.splice(pollOptionRow.index, 1);
-                                        root.pollOptions = opts;
+                                        root.removeOption(pollOptionRow.index);
                                     }
                                 }
                             }
@@ -309,9 +338,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                const opts = root.pollOptions.slice();
-                                opts.push("");
-                                root.pollOptions = opts;
+                                root.appendOption();
                             }
                         }
                     }

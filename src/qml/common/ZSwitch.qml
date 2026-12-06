@@ -41,7 +41,7 @@ Item {
             x: root.checked ? track.width - width - Theme.dp(2) : Theme.dp(2)
             color: "#FFFFFF"
             border.width: 1
-            border.color: Qt.rgba(0, 0, 0, 0.08)
+            border.color: "#14000000"
             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
     }

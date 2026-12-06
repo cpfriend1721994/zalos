@@ -9,7 +9,7 @@ Rectangle {
     objectName: "inChatSearchBar"
     property real availableHeight: 0
     property list<string> hits: []
-    property var hitDetails: []
+    property list<var> hitDetails: []
     property int cursor: -1
     readonly property string focusId: bar.cursor >= 0 && bar.cursor < bar.hits.length ? bar.hits[bar.cursor] : ""
     readonly property bool resultsOpen: searchResultsPopup.visible
@@ -41,19 +41,12 @@ Rectangle {
                   : inChatSearchInput.text;
         const details = ZaloClient.searchConversationHits(q);
         const ids = [];
-        for (let i = 0; i < details.length; ++i) ids.push(details[i].msgId);
+        for (let i = 0; i < details.length; ++i) ids.push(JsonField.str(details[i], "msgId"));
         bar.hitDetails = details;
         bar.hits = ids;
         bar.cursor = bar.hits.length > 0 ? bar.hits.length - 1 : -1;
         if (bar.hits.length === 0) searchResultsPopup.close();
         bar.hitRequested();
-    }
-
-    function searchHitDate(ts: real): string {
-        if (ts < 946684800000) return "";
-        const when = new Date(ts);
-        return when.toDateString() === new Date().toDateString() ? Qt.formatTime(when, "HH:mm")
-                                                                 : Qt.formatDate(when, "dd/MM/yy");
     }
 
     function openSearchHitAt(listIndex: int): void {
@@ -109,12 +102,12 @@ Rectangle {
             onPreeditTextChanged: searchDebounce.restart()
             Keys.onReturnPressed: function(event) {
                 event.accepted = true;
-                Qt.inputMethod.commit();
+                InputMethodControl.commit();
                 bar.stepSearch((event.modifiers & Qt.ShiftModifier) ? 1 : -1);
             }
             Keys.onEnterPressed: function(event) {
                 event.accepted = true;
-                Qt.inputMethod.commit();
+                InputMethodControl.commit();
                 bar.stepSearch((event.modifiers & Qt.ShiftModifier) ? 1 : -1);
             }
             Keys.onEscapePressed: {
@@ -137,7 +130,7 @@ Rectangle {
 
         Text {
             textFormat: Text.PlainText
-            visible: inChatSearchInput.text.trim().length > 0 || inChatSearchInput.preeditText.trim().length > 0
+            visible: !TextUtils.isBlank(inChatSearchInput.text) || !TextUtils.isBlank(inChatSearchInput.preeditText)
             text: bar.hits.length === 0
                   ? I18n.t("Không có kết quả trong tin đã tải", "No results in loaded messages")
                   : (bar.hits.length - bar.cursor) + "/" + bar.hits.length
@@ -146,28 +139,35 @@ Rectangle {
             color: bar.hits.length === 0 ? ThemeManager.secondaryTextColor : Theme.zaloBlue
         }
 
+        ListModel {
+            id: searchStepModel
+            ListElement { icon: "arrow_up"; step: -1; vi: "Kết quả trước"; en: "Previous result" }
+            ListElement { icon: "arrow_down"; step: 1; vi: "Kết quả sau"; en: "Next result" }
+        }
         Repeater {
-            model: [ { icon: "arrow_up", step: -1, vi: "Kết quả trước", en: "Previous result" },
-                     { icon: "arrow_down", step: 1, vi: "Kết quả sau", en: "Next result" } ]
+            model: searchStepModel
             Rectangle {
                 id: searchStepBtn
-                required property var modelData
+                required property string icon
+                required property int step
+                required property string vi
+                required property string en
                 visible: bar.hits.length > 1
                 width: Theme.dp(24)
                 height: Theme.dp(24)
                 radius: width / 2
                 color: stepMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon { anchors.centerIn: parent; name: searchStepBtn.modelData.icon; size: 14; color: ThemeManager.secondaryTextColor }
+                ZIcon { anchors.centerIn: parent; name: searchStepBtn.icon; size: 14; color: ThemeManager.secondaryTextColor }
                 MouseArea {
                     id: stepMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.stepSearch(searchStepBtn.modelData.step)
+                    onClicked: bar.stepSearch(searchStepBtn.step)
                     ZTip {
                         shown: stepMouse.containsMouse
                         openDelay: 400
-                        text: I18n.t(searchStepBtn.modelData.vi, searchStepBtn.modelData.en)
+                        text: I18n.t(searchStepBtn.vi, searchStepBtn.en)
                     }
                 }
             }
@@ -258,10 +258,10 @@ Rectangle {
                     TapHandler { onTapped: bar.openSearchHitAt(resultRow.index) }
                     SearchHitRow {
                         anchors.fill: parent
-                        avatarUrl: resultRow.hit.avatar || ""
-                        title: resultRow.hit.senderName || ""
-                        subtitle: resultRow.hit.text || ""
-                        dateText: bar.searchHitDate(resultRow.hit.ts || 0)
+                        avatarUrl: JsonField.str(resultRow.hit, "avatar")
+                        title: JsonField.str(resultRow.hit, "senderName")
+                        subtitle: JsonField.str(resultRow.hit, "text")
+                        dateText: TextUtils.searchDate(JsonField.num(resultRow.hit, "ts"))
                     }
                 }
             }

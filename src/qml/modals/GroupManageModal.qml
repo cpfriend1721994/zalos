@@ -24,21 +24,23 @@ Item {
     id: root
     anchors.fill: parent
     readonly property bool canEdit: ZaloClient.groupAdmin.canAdminister
-    readonly property bool settingsKnown: Object.keys(ZaloClient.groupAdmin.settings).length > 0
+    readonly property bool settingsKnown: ZaloClient.social.groupSettings.known
 
-    readonly property var memberRights: [
-        { key: "blockName", inverted: true, vi: "Thay đổi tên và ảnh đại diện nhóm", en: "Change the group name and photo" },
-        { key: "setTopicOnly", inverted: true, vi: "Ghim tin nhắn, ghi chú, bình chọn lên đầu hội thoại", en: "Pin messages, notes and polls" },
-        { key: "lockCreatePost", inverted: true, vi: "Tạo mới ghi chú, nhắc hẹn", en: "Create notes and reminders" },
-        { key: "lockCreatePoll", inverted: true, vi: "Tạo mới bình chọn", en: "Create polls" },
-        { key: "lockSendMsg", inverted: true, vi: "Gửi tin nhắn", en: "Send messages" },
-        { key: "lockViewMember", inverted: true, vi: "Xem danh sách thành viên", en: "See the member list" }
-    ]
-    readonly property var groupModes: [
-        { key: "joinAppr", inverted: false, vi: "Phê duyệt thành viên mới", en: "Approve new members" },
-        { key: "signAdminMsg", inverted: false, vi: "Đánh dấu tin nhắn từ trưởng và phó nhóm", en: "Highlight messages from the owner and deputies" },
-        { key: "enableMsgHistory", inverted: false, vi: "Cho phép thành viên mới đọc tin nhắn gần nhất", en: "New members can read recent messages" }
-    ]
+    ListModel {
+        id: memberRightsModel
+        ListElement { sKey: "blockName"; sInverted: true; sVi: "Thay đổi tên và ảnh đại diện nhóm"; sEn: "Change the group name and photo" }
+        ListElement { sKey: "setTopicOnly"; sInverted: true; sVi: "Ghim tin nhắn, ghi chú, bình chọn lên đầu hội thoại"; sEn: "Pin messages, notes and polls" }
+        ListElement { sKey: "lockCreatePost"; sInverted: true; sVi: "Tạo mới ghi chú, nhắc hẹn"; sEn: "Create notes and reminders" }
+        ListElement { sKey: "lockCreatePoll"; sInverted: true; sVi: "Tạo mới bình chọn"; sEn: "Create polls" }
+        ListElement { sKey: "lockSendMsg"; sInverted: true; sVi: "Gửi tin nhắn"; sEn: "Send messages" }
+        ListElement { sKey: "lockViewMember"; sInverted: true; sVi: "Xem danh sách thành viên"; sEn: "See the member list" }
+    }
+    ListModel {
+        id: groupModesModel
+        ListElement { sKey: "joinAppr"; sInverted: false; sVi: "Phê duyệt thành viên mới"; sEn: "Approve new members" }
+        ListElement { sKey: "signAdminMsg"; sInverted: false; sVi: "Đánh dấu tin nhắn từ trưởng và phó nhóm"; sEn: "Highlight messages from the owner and deputies" }
+        ListElement { sKey: "enableMsgHistory"; sInverted: false; sVi: "Cho phép thành viên mới đọc tin nhắn gần nhất"; sEn: "New members can read recent messages" }
+    }
 
     function close(): void { ZaloClient.groupAdmin.closeManage(); }
 
@@ -65,14 +67,13 @@ Item {
 
     component SettingRow: RowLayout {
         id: settingRow
-        required property var modelData
-        readonly property string sKey: settingRow.modelData.key || ""
-        readonly property string sVi: settingRow.modelData.vi || ""
-        readonly property string sEn: settingRow.modelData.en || ""
-        readonly property bool sInverted: !!settingRow.modelData.inverted
+        required property string sKey
+        required property string sVi
+        required property string sEn
+        required property bool sInverted
         Layout.fillWidth: true
         spacing: 12
-        readonly property bool serverValue: ZaloClient.groupAdmin.settings[settingRow.sKey] === true
+        readonly property bool serverValue: ZaloClient.social.groupSettings.flag(settingRow.sKey)
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -90,10 +91,10 @@ Item {
 
     component PersonRow: RowLayout {
         id: personRow
-        required property var modelData
-        readonly property string pAvatar: personRow.modelData.avatar || ""
-        readonly property string pName: personRow.modelData.name || ""
-        readonly property string pId: personRow.modelData.id || ""
+        required property SocialMemberView modelData
+        readonly property string pAvatar: personRow.modelData.avatar
+        readonly property string pName: personRow.modelData.name
+        readonly property string pId: personRow.modelData.id
         default property alias actions: actionRow.data
         Layout.fillWidth: true
         spacing: Theme.dp(10)
@@ -276,10 +277,10 @@ Item {
                         text: I18n.t("Chỉ trưởng hoặc phó nhóm thay đổi được các cài đặt này.",
                                      "Only the owner or deputies can change these settings.")
                     }
-                    Repeater { model: root.memberRights; delegate: SettingRow {} }
+                    Repeater { model: memberRightsModel; delegate: SettingRow {} }
 
                     SectionTitle { text: I18n.t("Chế độ nhóm", "Group mode") }
-                    Repeater { model: root.groupModes; delegate: SettingRow {} }
+                    Repeater { model: groupModesModel; delegate: SettingRow {} }
 
                     Rectangle { visible: root.canEdit; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
                     RowLayout {
@@ -287,24 +288,24 @@ Item {
                         Layout.fillWidth: true
                         SectionTitle {
                             text: I18n.t("Yêu cầu tham gia", "Join requests")
-                                  + (ZaloClient.groupAdmin.pending.length > 0 ? " (" + ZaloClient.groupAdmin.pending.length + ")" : "")
+                                  + (ZaloClient.social.groupPending.length > 0 ? " (" + ZaloClient.social.groupPending.length + ")" : "")
                         }
                         ZButton {
-                            visible: ZaloClient.groupAdmin.pending.length > 1
+                            visible: ZaloClient.social.groupPending.length > 1
                             variant: "tonal"
                             text: I18n.t("Duyệt tất cả", "Approve all")
                             onClicked: ZaloClient.groupAdmin.reviewAll(true)
                         }
                     }
                     Hint {
-                        visible: root.canEdit && ZaloClient.groupAdmin.pending.length === 0
+                        visible: root.canEdit && ZaloClient.social.groupPending.length === 0
                         text: !ZaloClient.groupAdmin.pendingLoaded ? I18n.t("Đang tải…", "Loading…")
-                              : ZaloClient.groupAdmin.settings.joinAppr === true ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
+                              : ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
                               : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
                                        "Turn on “Approve new members” to review people before they join.")
                     }
                     Repeater {
-                        model: root.canEdit ? ZaloClient.groupAdmin.pending : 0
+                        model: root.canEdit ? ZaloClient.social.groupPending : 0
                         delegate: PersonRow {
                             id: pendingRow
                             ZButton {
@@ -323,16 +324,16 @@ Item {
                     SectionTitle {
                         visible: root.canEdit
                         text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
-                              + (ZaloClient.groupAdmin.blocked.length > 0 ? " (" + ZaloClient.groupAdmin.blocked.length + ")" : "")
+                              + (ZaloClient.social.groupBlocked.length > 0 ? " (" + ZaloClient.social.groupBlocked.length + ")" : "")
                     }
                     Hint {
-                        visible: root.canEdit && ZaloClient.groupAdmin.blocked.length === 0
+                        visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0
                         text: !ZaloClient.groupAdmin.blockedLoaded ? I18n.t("Đang tải…", "Loading…")
                               : I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
                                        "Nobody is blocked. Blocked people cannot join the group again.")
                     }
                     Repeater {
-                        model: root.canEdit ? ZaloClient.groupAdmin.blocked : 0
+                        model: root.canEdit ? ZaloClient.social.groupBlocked : 0
                         delegate: PersonRow {
                             id: blockedRow
                             ZButton {

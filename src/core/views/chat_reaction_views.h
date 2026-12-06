@@ -1,0 +1,96 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QQmlListProperty>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+
+namespace Zalos::Core::Views {
+
+class ReactionGroupView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString emoji READ emoji NOTIFY changed FINAL)
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+
+public:
+    explicit ReactionGroupView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    QString emoji() const { return m_emoji; }
+    int count() const { return m_count; }
+
+signals:
+    void changed();
+
+private:
+    QString m_emoji;
+    int m_count{0};
+};
+
+class ReactionPersonView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString uid READ uid NOTIFY changed FINAL)
+    Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
+    Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
+    Q_PROPERTY(QString emojis READ emojis NOTIFY changed FINAL)
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+    Q_PROPERTY(bool isMe READ isMe NOTIFY changed FINAL)
+
+public:
+    explicit ReactionPersonView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    QString uid() const { return m_uid; }
+    QString name() const { return m_name; }
+    QString avatar() const { return m_avatar; }
+    QString emojis() const { return m_emojis; }
+    int count() const { return m_count; }
+    bool isMe() const { return m_isMe; }
+    Q_INVOKABLE int countOf(const QString& emoji) const;
+
+signals:
+    void changed();
+
+private:
+    QString m_uid;
+    QString m_name;
+    QString m_avatar;
+    QString m_emojis;
+    int m_count{0};
+    bool m_isMe{false};
+    QVariantMap m_perEmoji;
+};
+
+class ReactionDetailView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool known READ known NOTIFY changed FINAL)
+    Q_PROPERTY(int total READ total NOTIFY changed FINAL)
+    Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY changed FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ReactionGroupView> tabs READ tabs NOTIFY changed FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::ReactionPersonView> shownPeople READ shownPeople NOTIFY changed FINAL)
+
+public:
+    explicit ReactionDetailView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    bool known() const { return m_known; }
+    int total() const { return m_total; }
+    QString tab() const { return m_tab; }
+    void setTab(const QString& emoji);
+    QQmlListProperty<ReactionGroupView> tabs();
+    QQmlListProperty<ReactionPersonView> shownPeople();
+
+signals:
+    void changed();
+
+private:
+    void rebuildShown();
+
+    bool m_known{false};
+    int m_total{0};
+    QString m_tab;
+    QList<ReactionGroupView*> m_tabs;
+    QList<ReactionPersonView*> m_people;
+    QList<ReactionPersonView*> m_shown;
+};
+
+}

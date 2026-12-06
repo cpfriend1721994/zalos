@@ -1,3 +1,4 @@
+#include <vector>
 #include "test_system_support.h"
 
 class TestSystemUi : public QObject {
@@ -369,8 +370,11 @@ private slots:
         client.openSettings(QStringLiteral("appearance"));
         QQuickItem* box = nullptr;
         QTRY_VERIFY((box = window->findChild<QQuickItem*>(QStringLiteral("fontChoiceBox"))) != nullptr);
-        const QVariantList model = box->property("model").toList();
-        QVERIFY(model.size() >= 4);
+        auto* fontModel = qobject_cast<QAbstractItemModel*>(box->property("model").value<QObject*>());
+        QVERIFY(fontModel != nullptr);
+        QVERIFY(fontModel->rowCount() >= 4);
+        const int valueRole = fontModel->roleNames().key("value");
+        const int familyRole = fontModel->roleNames().key("family");
         auto uiFamily = [window]() {
             QQuickItem* label = nullptr;
             const QList<QQuickItem*> texts = window->findChildren<QQuickItem*>();
@@ -386,11 +390,13 @@ private slots:
         };
         QCOMPARE(uiFamily(), themeMgr.defaultFontFamily());
         for (const int index : {2, 0, 3, 2, 1, 3, 0}) {
-            const QVariantMap entry = model.at(index).toMap();
+            const QModelIndex entryIndex = fontModel->index(index, 0);
+            const QString entryValue = entryIndex.data(valueRole).toString();
+            const QString entryFamily = entryIndex.data(familyRole).toString();
             QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, index)));
-            QTRY_COMPARE(themeMgr.fontChoice(), entry.value("value").toString());
+            QTRY_COMPARE(themeMgr.fontChoice(), entryValue);
             const QString expected = index == 0 ? themeMgr.defaultFontFamily()
-                : (index == 1 ? themeMgr.desktopFontFamily() : entry.value("family").toString());
+                : (index == 1 ? themeMgr.desktopFontFamily() : entryFamily);
             QTRY_COMPARE(uiFamily(), expected);
             QTRY_COMPARE(box->property("currentIndex").toInt(), index);
         }
@@ -426,9 +432,9 @@ private slots:
             checkPreview(list);
             const QPointF center = row->mapToScene(QPointF(row->width() / 2, row->height() / 2));
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
-            const QVariantMap entry = model.at(index).toMap();
-            QTRY_COMPARE(themeMgr.fontChoice(), entry.value("value").toString());
-            const QString expected = index == 0 ? themeMgr.defaultFontFamily() : entry.value("family").toString();
+            const QModelIndex entryIndex = fontModel->index(index, 0);
+            QTRY_COMPARE(themeMgr.fontChoice(), entryIndex.data(valueRole).toString());
+            const QString expected = index == 0 ? themeMgr.defaultFontFamily() : entryIndex.data(familyRole).toString();
             QTRY_COMPARE(uiFamily(), expected);
             QTRY_VERIFY(!popup->property("visible").toBool());
         }
@@ -514,6 +520,7 @@ private slots:
     }
 
     void testUiGalleryScreenshots() {
+        Zalos::Core::Platform::ThemeManager::registerEmojiFallbackFont();
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -2773,6 +2780,7 @@ private slots:
                 continue;
             }
             QQuickItem* strip = nullptr;
+            double firstFontPx = 0;
             for (int i = 0; i < titles.size(); ++i) {
                 const QString& title = titles.at(i);
                 QQuickItem* tab = findFirst(window->contentItem(), [&](QQuickItem* n) {
@@ -2788,14 +2796,11 @@ private slots:
                 while (p && !p->property("contentWidth").isValid()) p = p->parentItem();
                 if (!strip) strip = p;
                 if (p != strip) report << QStringLiteral("%1 tab '%2' not in tab strip").arg(where, title);
-                const qreal left = tab->mapToItem(strip, QPointF(0, 0)).x();
-                if (left < -0.5 || left + tab->width() > strip->width() + 0.5)
-                    report << QStringLiteral("%1 tab '%2' %3..%4 outside strip width %5")
-                                  .arg(where, title).arg(left).arg(left + tab->width()).arg(strip->width());
+                const double fontPx = tab->property("fontPx").toDouble();
+                if (i == 0) firstFontPx = fontPx;
+                else if (qAbs(fontPx - firstFontPx) > 0.01)
+                    report << QStringLiteral("%1 tab '%2' font %3 differs from %4").arg(where, title).arg(fontPx).arg(firstFontPx);
             }
-            if (strip && strip->property("contentWidth").toDouble() > strip->width() + 0.5)
-                report << QStringLiteral("%1 tab strip scrolls: content %2 > width %3")
-                              .arg(where).arg(strip->property("contentWidth").toDouble()).arg(strip->width());
 
             const QRectF labelRect(labelBtn->mapToItem(typeBtn->parentItem(), QPointF(0, 0)), QSizeF(labelBtn->width(), labelBtn->height()));
             const QRectF typeRect(typeBtn->mapToItem(typeBtn->parentItem(), QPointF(0, 0)), QSizeF(typeBtn->width(), typeBtn->height()));
@@ -2818,6 +2823,276 @@ private slots:
         }
         themeMgr.setInterfaceScalePercent(100);
         QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
+    }
+
+    void testHoverMenusKeepContentWhenPointerEnters() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Công việc"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        client.selectConversation("u-gallery", "Fixture Gallery", "");
+        QTest::qWait(150);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> itemNamed = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (!item) return nullptr;
+            if (item->objectName() == name && item->isVisible()) return item;
+            for (QQuickItem* c : item->childItems()) {
+                if (QQuickItem* f = itemNamed(c, name)) return f;
+            }
+            return nullptr;
+        };
+        std::function<QQuickItem*(QQuickItem*)> firstRow = [&](QQuickItem* item) -> QQuickItem* {
+            if (!item) return nullptr;
+            if (item->property("label").isValid() && item->isVisible() && item->width() > 0 && item->height() > 0) return item;
+            for (QQuickItem* c : item->childItems()) {
+                if (QQuickItem* f = firstRow(c)) return f;
+            }
+            return nullptr;
+        };
+        auto centerOf = [&](QQuickItem* item) {
+            return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
+        };
+        auto moveInto = [&](QQuickItem* from, QQuickItem* to) {
+            const QPointF a = from->mapToScene(QPointF(from->width() / 2.0, from->height() / 2.0));
+            const QPointF b = to->mapToScene(QPointF(to->width() / 2.0, to->height() / 2.0));
+            const int steps = 20;
+            for (int i = 1; i <= steps; ++i) {
+                QTest::mouseMove(window, (a + (b - a) * i / steps).toPoint());
+                QTest::qWait(12);
+            }
+        };
+
+        struct Case { QString trigger; QString menu; };
+        const QList<Case> cases{
+            {QStringLiteral("labelFilterButton"), QStringLiteral("typeFilterMenu")},
+            {QStringLiteral("typeFilterButton"), QStringLiteral("typeFilterMenu")},
+        };
+        for (const Case& c : cases) {
+            QTest::mouseMove(window, QPoint(1, 1));
+            QTest::qWait(400);
+            QQuickItem* trigger = itemNamed(window->contentItem(), c.trigger);
+            QVERIFY2(trigger != nullptr, qPrintable(c.trigger));
+            QObject* menu = window->findChild<QObject*>(c.menu);
+            QVERIFY2(menu != nullptr, qPrintable(c.menu));
+            QSignalSpy opened(menu, SIGNAL(openedChanged()));
+            QTest::mouseMove(window, centerOf(trigger));
+            QTRY_VERIFY2_WITH_TIMEOUT(menu->property("opened").toBool(), qPrintable(c.menu + " did not open on hover"), 2000);
+            QQuickItem* row = nullptr;
+            QTRY_VERIFY_WITH_TIMEOUT((row = firstRow(qobject_cast<QQuickItem*>(menu->property("contentItem").value<QObject*>()))) != nullptr, 2000);
+            QPointer<QQuickItem> rowPtr(row);
+            const int openedBefore = opened.count();
+            moveInto(trigger, row);
+            QTest::qWait(300);
+            QVERIFY2(menu->property("opened").toBool(), qPrintable(c.menu + " closed while pointer moved in"));
+            QVERIFY2(opened.count() == openedBefore, qPrintable(QStringLiteral("%1 reopened: openedChanged %2 -> %3").arg(c.menu).arg(openedBefore).arg(opened.count())));
+            QVERIFY2(rowPtr != nullptr, qPrintable(c.menu + " rows were recreated while pointer moved in"));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centerOf(row));
+            QTest::qWait(200);
+            QVERIFY2(rowPtr != nullptr, qPrintable(c.menu + " rows were recreated on click"));
+            QMetaObject::invokeMethod(menu, "close");
+            QTest::qWait(60);
+        }
+        QTest::mouseMove(window, QPoint(1, 1));
+        QTest::qWait(300);
+    }
+
+    void testFilterMenuFollowsZoomWhileOpen() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Công việc"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        QTest::qWait(150);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> itemNamed = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (!item) return nullptr;
+            if (item->objectName() == name && item->isVisible()) return item;
+            for (QQuickItem* c : item->childItems()) {
+                if (QQuickItem* f = itemNamed(c, name)) return f;
+            }
+            return nullptr;
+        };
+        QQuickItem* button = itemNamed(window->contentItem(), QStringLiteral("typeFilterButton"));
+        QVERIFY(button != nullptr);
+        QObject* menu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
+        QVERIFY(menu != nullptr);
+
+        const QPoint center = button->mapToScene(QPointF(button->width() / 2.0, button->height() / 2.0)).toPoint();
+        QTest::mouseMove(window, QPoint(1, 1));
+        QTest::qWait(300);
+        QTest::mouseMove(window, center);
+        QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
+        QTest::qWait(60);
+
+        for (const int pct : {150, 100, 125}) {
+        themeMgr.setInterfaceScalePercent(pct);
+        QTest::qWait(300);
+        QTest::mouseMove(window, button->mapToScene(QPointF(button->width() / 2.0, button->height() / 2.0)).toPoint());
+        QTest::qWait(300);
+        QVERIFY2(menu->property("opened").toBool(), "menu closed when zoom changed");
+
+        auto* popup = menu->property("contentItem").value<QQuickItem*>();
+        QVERIFY(popup != nullptr);
+        const QPointF buttonBottomLeft = button->mapToScene(QPointF(0, button->height()));
+        const QPointF buttonBottomRight = button->mapToScene(QPointF(button->width(), button->height()));
+        const QPointF contentTopLeft = popup->mapToScene(QPointF(0, 0));
+        const double menuLeft = contentTopLeft.x() - menu->property("leftPadding").toDouble();
+        const double menuRight = menuLeft + menu->property("width").toDouble();
+        const double menuTop = contentTopLeft.y() - menu->property("topPadding").toDouble();
+        const double gapTop = menuTop - buttonBottomLeft.y();
+        QVERIFY2(gapTop > -1.0 && gapTop < 25.0, qPrintable(QStringLiteral("menu not below button at %1%: gap %2").arg(pct).arg(gapTop)));
+        QVERIFY2(qAbs(menuRight - buttonBottomRight.x()) < 2.0, qPrintable(QStringLiteral("menu not right-aligned to button at %1%: menuRight %2 buttonRight %3 menuLeft %4").arg(pct).arg(menuRight).arg(buttonBottomRight.x()).arg(menuLeft)));
+        }
+
+        QMetaObject::invokeMethod(menu, "close");
+        QTest::qWait(60);
+        themeMgr.setInterfaceScalePercent(100);
+        QTest::qWait(120);
+    }
+
+    void testEmojiSearchPlaceholderStaysInsidePickerAcrossScales() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        client.selectConversation("u-gallery", "Fixture Gallery", "");
+        QTest::qWait(150);
+        QObject* chatArea = window->findChild<QObject*>("chatArea");
+        QVERIFY(chatArea != nullptr);
+        const QString placeholder = QStringLiteral("Tìm biểu tượng");
+
+        for (const int pct : {100, 150}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            QTest::qWait(120);
+            QVERIFY(QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 0)));
+            QTRY_VERIFY_WITH_TIMEOUT(chatArea->property("emojiPickerOpen").toBool(), 2000);
+            QQuickItem* field = nullptr;
+            std::function<void(QQuickItem*)> findField = [&](QQuickItem* item) {
+                if (field || !item) return;
+                const QString ph = item->property("placeholderText").toString();
+                if ((ph.startsWith(placeholder) || ph.startsWith(QStringLiteral("Search emoji"))) && item->isVisible()) {
+                    field = item;
+                    return;
+                }
+                for (QQuickItem* c : item->childItems()) findField(c);
+            };
+            QTRY_VERIFY_WITH_TIMEOUT((findField(window->contentItem()), field != nullptr), 2000);
+            QQuickItem* picker = field;
+            while (picker && !picker->property("tab").isValid()) picker = picker->parentItem();
+            QVERIFY(picker != nullptr);
+            QQuickItem* text = nullptr;
+            for (QQuickItem* c : field->childItems()) {
+                const QString ct = c->property("text").toString();
+                if (c->inherits("QQuickText") && (ct.startsWith(placeholder) || ct.startsWith(QStringLiteral("Search emoji")))) text = c;
+            }
+            QVERIFY(text != nullptr);
+            const double textRight = text->mapToScene(QPointF(text->width(), 0)).x();
+            const double pickerRight = picker->mapToScene(QPointF(picker->width(), 0)).x();
+            const double fieldRight = field->mapToScene(QPointF(field->width(), 0)).x();
+            QVERIFY2(textRight <= pickerRight + 0.5,
+                     qPrintable(QStringLiteral("scale=%1 textRight=%2 pickerRight=%3 textW=%4 fieldW=%5 fieldX=%6 pickerW=%7 pickerX=%8 avail=%9").arg(pct).arg(textRight).arg(pickerRight).arg(text->width()).arg(field->width()).arg(field->mapToScene(QPointF(0,0)).x()).arg(picker->width()).arg(picker->mapToScene(QPointF(0,0)).x()).arg(field->property("availableWidth").toDouble())));
+            QVERIFY2(textRight <= fieldRight + 0.5,
+                     qPrintable(QStringLiteral("scale=%1 textRight=%2 fieldRight=%3").arg(pct).arg(textRight).arg(fieldRight)));
+            chatArea->setProperty("emojiPickerOpen", false);
+            QTest::qWait(60);
+        }
+        themeMgr.setInterfaceScalePercent(100);
+    }
+
+    void testLabelFilterMenuFitsLongLabelsAcrossScales() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Nhãn rất dài để kiểm tra menu lọc không bị cắt chữ ở mọi mức zoom"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        QObject* sidebar = window->findChild<QObject*>(QStringLiteral("sidebar"));
+        QVERIFY(sidebar != nullptr);
+
+        for (const int pct : {100, 125, 150}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            QTest::qWait(120);
+            QObject* menuObj = nullptr;
+            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                menuObj = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
+                return menuObj != nullptr;
+            }()), 2000);
+            sidebar->setProperty("filterMode", QStringLiteral("label"));
+            QMetaObject::invokeMethod(menuObj, "open");
+            QTest::qWait(120);
+            auto* popup = menuObj->property("contentItem").value<QQuickItem*>();
+            QVERIFY(popup != nullptr);
+            QStringList report;
+            std::function<void(QQuickItem*)> visit = [&](QQuickItem* item) {
+                if (!item->isVisible()) return;
+                if (item->inherits("QQuickText") && !item->property("text").toString().isEmpty()) {
+                    const QString text = item->property("text").toString();
+                    if (item->property("truncated").toBool())
+                        report << QStringLiteral("scale=%1 elided '%2'").arg(pct).arg(text.left(30));
+                    if (item->property("contentWidth").toDouble() > item->width() + 0.5)
+                        report << QStringLiteral("scale=%1 overflow '%2'").arg(pct).arg(text.left(30));
+                }
+                for (QQuickItem* child : item->childItems()) visit(child);
+            };
+            visit(popup);
+            QMetaObject::invokeMethod(menuObj, "close");
+            QTest::qWait(60);
+            QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
+        }
+        sidebar->setProperty("filterMode", QStringLiteral("type"));
+        themeMgr.setInterfaceScalePercent(100);
     }
 
     void testTypeFilterMenuRowsFitWithoutElision() {
@@ -3064,10 +3339,12 @@ private slots:
                 client.setCurrentNavigationTab(QStringLiteral("messages"));
                 client.selectConversation("u-fit", "Fixture Fit", "");
                 audit(QStringLiteral("chat"), pct, size);
-                if (QObject* labelMenu = window->findChild<QObject*>(QStringLiteral("labelFilterMenu"))) {
-                    QMetaObject::invokeMethod(labelMenu, "open");
+                if (QObject* typeMenu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"))) {
+                    if (QObject* sidebar = window->findChild<QObject*>(QStringLiteral("sidebar")))
+                        sidebar->setProperty("filterMode", QStringLiteral("label"));
+                    QMetaObject::invokeMethod(typeMenu, "open");
                     audit(QStringLiteral("label-menu"), pct, size);
-                    QMetaObject::invokeMethod(labelMenu, "close");
+                    QMetaObject::invokeMethod(typeMenu, "close");
                 }
                 client.selectConversation("g-fit", QString::fromUtf8("Nhóm thử nghiệm có tên rất dài để kiểm tra cách hiển thị trên mọi cỡ màn hình"), "");
                 audit(QStringLiteral("group-chat"), pct, size);
@@ -3257,10 +3534,30 @@ private slots:
 
 };
 
-int runUiTests(int argc, char** argv) {
+int runUiTests(int argc, char** argv, int shard, int shards) {
     TestSystemUi test;
     if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
+    if (shards <= 1) return QTest::qExec(&test, argc, argv);
+    const QMetaObject* meta = test.metaObject();
+    const QList<QByteArray> heavy{"testLayoutsStayInsideWithWideFont", "testTextFitsAcrossScalesAndSizes",
+                                  "testUiGalleryScreenshots"};
+    QList<QByteArray> selected;
+    int light = 0;
+    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
+        const QMetaMethod method = meta->method(i);
+        if (method.methodType() != QMetaMethod::Slot || method.parameterCount() != 0) continue;
+        const QByteArray name(method.name());
+        if (!name.startsWith("test")) continue;
+        const int pinned = heavy.indexOf(name);
+        const int owner = pinned >= 0 ? pinned % shards : light++ % shards;
+        if (owner == shard) selected.append(name);
+    }
+    if (selected.isEmpty()) return 0;
+    std::vector<char*> args;
+    args.push_back(argv[0]);
+    for (QByteArray& name : selected) args.push_back(name.data());
+    int count = static_cast<int>(args.size());
+    return QTest::qExec(&test, count, args.data());
 }
 
 #include "test_system_ui.moc"

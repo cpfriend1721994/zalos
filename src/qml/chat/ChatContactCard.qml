@@ -8,8 +8,8 @@ ColumnLayout {
     property var extra
     property string mediaUrl
     property string text
-    readonly property string uid: contactCard.extra.uid || ""
-    readonly property string phone: contactCard.extra.phone || ""
+    readonly property string uid: JsonField.str(contactCard.extra, "uid")
+    readonly property string phone: JsonField.str(contactCard.extra, "phone")
     spacing: 8
     Item {
         Layout.fillWidth: true
@@ -40,7 +40,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: contactCard.phone.length > 0 ? contactCard.phone
-                          : (contactCard.extra.official ? I18n.t("Official Account", "Official Account")
+                          : (JsonField.flag(contactCard.extra, "official") ? I18n.t("Official Account", "Official Account")
                                                   : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
                     textFormat: Text.PlainText
                     elide: Text.ElideRight

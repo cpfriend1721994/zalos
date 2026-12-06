@@ -13,6 +13,56 @@ using namespace Detail;
 
 namespace {
 
+bool isGroupCallEndedText(const QString& text) {
+    const QString t = text.trimmed();
+    return t.compare(QLatin1String("Group call ended"), Qt::CaseInsensitive) == 0
+        || t.compare(QLatin1String("Group call end"), Qt::CaseInsensitive) == 0;
+}
+
+bool isGroupCallStartTitle(const QString& title) {
+    return title.trimmed().compare(QLatin1String("sendGroupCallMessage"), Qt::CaseInsensitive) == 0;
+}
+
+void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english) {
+    if (ended) {
+        item.text = english ? QStringLiteral("Group call ended") : QStringLiteral("Cuộc gọi nhóm đã kết thúc");
+    } else if (item.isMine) {
+        item.text = english ? QStringLiteral("Outgoing group call") : QStringLiteral("Cuộc gọi nhóm đi");
+    } else {
+        item.text = english ? QStringLiteral("Incoming group call") : QStringLiteral("Cuộc gọi nhóm đến");
+    }
+    item.messageType = QStringLiteral("call");
+    item.mediaUrl.clear();
+    item.href.clear();
+    item.extra = {{"video", false}, {"missed", false}, {"outgoing", item.isMine}, {"seconds", 0},
+                  {"duration", QString()}, {"group", true}};
+    label = item.text;
+}
+
+bool isProtocolName(const QString& text) {
+    static const QRegularExpression re(QStringLiteral(R"(^(?:[a-z]+[A-Z][A-Za-z0-9]*|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)$)"));
+    return re.match(text.trimmed()).hasMatch();
+}
+
+QString displayServerText(const QString& text) {
+    return isProtocolName(text) ? QString() : text;
+}
+
+QString localizedServerNotice(const QString& text, bool english) {
+    static const QRegularExpression strangers(
+        QStringLiteral(R"(^(.+?)\s+doesn['’]?t want to receive (calls|messages) from strangers\.?$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch m = strangers.match(text.trimmed());
+    if (!m.hasMatch()) return text;
+    const QString who = m.captured(1);
+    if (m.captured(2).compare(QLatin1String("calls"), Qt::CaseInsensitive) == 0) {
+        return english ? QStringLiteral("%1 doesn't want to receive calls from strangers.").arg(who)
+                       : QStringLiteral("%1 không muốn nhận cuộc gọi từ người lạ.").arg(who);
+    }
+    return english ? QStringLiteral("%1 doesn't want to receive messages from strangers.").arg(who)
+                   : QStringLiteral("%1 không muốn nhận tin nhắn từ người lạ.").arg(who);
+}
+
 QJsonObject parseNestedJsonObject(const QJsonValue& raw) {
     if (raw.isObject()) return raw.toObject();
     if (!raw.isString()) return {};
@@ -461,14 +511,15 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}};
         label = L("[Liên kết] ", "[Link] ") + item.text;
     } else if (type == "chat.webcontent" || type == "chat.webcontent.v2") {
-        const QString title = obj.value("title").toString();
+        const bool english = m_appLanguage == QLatin1String("en");
+        const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
         const QString href = obj.value("href").toString();
         const QJsonObject& params = objParams;
         const QJsonObject custom = params.value("customMsg").toObject().value("msg").toObject();
-        QString localized = custom.value(m_appLanguage == QLatin1String("en") ? "en" : "vi").toString();
+        QString localized = custom.value(english ? "en" : "vi").toString();
         if (localized.isEmpty()) localized = custom.value("en").toString();
         if (localized.isEmpty()) localized = custom.value("vi").toString();
-        localized = fillHighlights(localized, params.value("customMsg").toObject().value("highLightsV2").toArray());
+        localized = localizedServerNotice(fillHighlights(localized, params.value("customMsg").toObject().value("highLightsV2").toArray()), english);
         const QString templateId = params.value("item").toObject().value("zinstantdata_id").toString();
         const int webType = params.value("type").toVariant().toInt();
         const bool birthday = webType == 11 || templateId == QLatin1String("templateId=14030");
@@ -505,7 +556,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             const QString who = resolvedSenderName(item);
             item.text = !localized.isEmpty() ? localized
                       : (!who.isEmpty() ? L("Hôm nay là sinh nhật của %1", "Today is %1's birthday").arg(who)
-                                        : title);
+                                        : (title.isEmpty() ? L("Sinh nhật", "Birthday") : title));
             item.extra = {{"ecardType", QStringLiteral("1")},
                           {"desc", L("Gửi ngay sticker dưới đây thay lời chúc mừng", "Send one of these stickers as your wishes")},
                           {"thumb", QString()},
@@ -619,8 +670,10 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
                       {"official", jsonStringIs(obj.value("action"), QLatin1StringView("recommened.vip"))}};
         if (item.text.isEmpty()) item.text = L("Danh thiếp", "Contact card");
         label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
+    } else if ((type == "chat.recommended" || type == "chat.link") && isGroupCallStartTitle(obj.value("title").toString())) {
+        applyGroupCallCard(item, label, false, m_appLanguage == QLatin1String("en"));
     } else if (type == "chat.recommended" || type == "chat.link") {
-        const QString title = obj.value("title").toString();
+        const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), m_appLanguage == QLatin1String("en")));
         const QString href = linkHrefOf(obj, objParams);
         item.messageType = QStringLiteral("link");
         item.href = href;
@@ -670,8 +723,9 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
                       {"qrCodeUrl", obj.value("qrCodeUrl").toString()}};
         label = L("[Danh thiếp] ", "[Contact Card] ") + item.text;
     } else {
-        item.text = obj.value("title").toString();
-        if (item.text.isEmpty()) item.text = obj.value("description").toString();
+        const bool english = m_appLanguage == QLatin1String("en");
+        item.text = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
+        if (item.text.isEmpty()) item.text = displayServerText(localizedServerNotice(obj.value("description").toString(), english));
         if (item.text.isEmpty())
             item.text = L("[Tin nhắn chưa hỗ trợ ở phiên bản hiện tại]", "[Message not supported in this version]");
         label = item.text;
@@ -682,9 +736,13 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         item.mediaUrl.clear();
         item.href.clear();
         item.extra.clear();
+        item.extra.insert(QStringLiteral("recall"), type == QLatin1String("chat.undo") ? QStringLiteral("undo") : QStringLiteral("delete"));
         item.text = type == QLatin1String("chat.undo") ? L("Tin nhắn đã thu hồi", "Message recalled")
                                                        : L("Tin nhắn đã bị xóa", "Message deleted");
         label = item.text;
+    }
+    if (item.messageType == QLatin1String("text") && isGroupCallEndedText(item.text)) {
+        applyGroupCallCard(item, label, true, m_appLanguage == QLatin1String("en"));
     }
 
     for (const QJsonValue& v : msg.value("mentions").toArray()) {
@@ -728,9 +786,13 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     if (!snapshotReaction.isEmpty()) item.reaction = snapshotReaction;
 
     const QJsonArray seenUids = msg.value(QLatin1String("seenUids")).toArray();
+    QSet<QString> seenHave(item.seenUids.cbegin(), item.seenUids.cend());
     for (const QJsonValue& v : seenUids) {
         const QString u = idOf(v);
-        if (!u.isEmpty() && u != QLatin1String("0") && !item.seenUids.contains(u)) item.seenUids.append(u);
+        if (!u.isEmpty() && u != QLatin1String("0") && !seenHave.contains(u)) {
+            seenHave.insert(u);
+            item.seenUids.append(u);
+        }
     }
     if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
 
@@ -755,6 +817,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     QHash<QString, QVector<QPair<Models::MessageItem, QJsonObject>>> coldThreads;
     QJsonArray receiptCandidates;
     QHash<QString, QPair<QString, QString>> recalls;
+    QHash<QString, QString> recallKinds;
     struct PendingNotice {
         QString title;
         QString body;
@@ -771,9 +834,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const QString uidFrom = idOf(msg.value("uidFrom"));
         const QString thread = isGroup ? idOf(msg.value("idTo"))
                                        : ((uidFrom == "0" || uidFrom == m_myUid) ? idOf(msg.value("idTo")) : uidFrom);
-        recalls.insert(target, qMakePair(thread, jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete.everyone"))
-                                                     ? L("Tin nhắn đã bị xóa", "Message deleted")
-                                                     : L("Tin nhắn đã được thu hồi", "Message recalled")));
+        const bool deleted = jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete.everyone"));
+        recalls.insert(target, qMakePair(thread, deleted ? L("Tin nhắn đã bị xóa", "Message deleted")
+                                                         : L("Tin nhắn đã được thu hồi", "Message recalled")));
+        recallKinds.insert(target, deleted ? QStringLiteral("delete") : QStringLiteral("undo"));
     }
 
     for (const QJsonValue& v : messages) {
@@ -801,6 +865,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (const auto recall = recalls.constFind(item.id); recall != recalls.cend()) {
             item.isRecalled = true;
             item.text = recall->second;
+            item.extra.insert(QStringLiteral("recall"), recallKinds.value(item.id, QStringLiteral("undo")));
             item.messageType = "text";
             item.mediaUrl.clear();
             item.href.clear();
@@ -928,7 +993,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     }
     for (auto it = recalls.cbegin(); it != recalls.cend(); ++it) {
         const QString& thread = it.value().first;
-        m_messageModel->markRecalled(thread, it.key(), it.value().second);
+        m_messageModel->markRecalled(thread, it.key(), it.value().second, recallKinds.value(it.key(), QStringLiteral("undo")));
         forgetRecalledContent(it.key());
         if (m_notifiedMsgIds.value(thread) == it.key()) {
             m_notifiedMsgIds.remove(thread);
@@ -1888,6 +1953,18 @@ QJsonArray ZaloClient::withoutServerCopies(const QJsonArray& messages, bool isGr
     if (!m_offlineStore) return messages;
     QHash<QString, QString> serverIds;
     QJsonArray out;
+    QHash<QString, QStringList> pendingByThread;
+    for (const QJsonValue& v : messages) {
+        const QJsonObject msg = v.toObject();
+        if (!Sync::MobileHistorySync::isPhoneLocalId(msg.value("msgId").toString())) continue;
+        const QString from = idOf(msg.value("uidFrom"));
+        const bool mine = from == QLatin1String("0") || from == m_myUid;
+        const QString thread = (isGroup || mine) ? idOf(msg.value("idTo")) : from;
+        pendingByThread[thread].append(msg.value("cliMsgId").toVariant().toString());
+    }
+    QHash<QString, Offline::ZaloOfflineStore::ServerCopyMap> copiesByThread;
+    for (auto it = pendingByThread.cbegin(); it != pendingByThread.cend(); ++it)
+        copiesByThread.insert(it.key(), m_offlineStore->serverCopiesFor(it.key(), it.value()));
     for (const QJsonValue& v : messages) {
         QJsonObject msg = v.toObject();
         const QString id = msg.value("msgId").toString();
@@ -1895,8 +1972,14 @@ QJsonArray ZaloClient::withoutServerCopies(const QJsonArray& messages, bool isGr
             const QString from = idOf(msg.value("uidFrom"));
             const bool mine = from == QLatin1String("0") || from == m_myUid;
             const QString thread = (isGroup || mine) ? idOf(msg.value("idTo")) : from;
-            const QString serverId =
-                m_offlineStore->serverCopyOf(thread, msg.value("cliMsgId").toVariant().toString(), from, mine);
+            const QString cli = msg.value("cliMsgId").toVariant().toString();
+            QString serverId;
+            for (const auto& cand : copiesByThread.value(thread).value(cli)) {
+                if (mine ? cand.mine : (!cand.mine && cand.senderId == from)) {
+                    serverId = cand.id;
+                    break;
+                }
+            }
             if (!serverId.isEmpty()) {
                 serverIds.insert(id, serverId);
                 if (dropped) ++*dropped;
@@ -1996,9 +2079,13 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
         const QJsonObject raw = raws.value(row.id);
         if (!raw.isEmpty() && !row.isRecalled) {
             const QJsonArray seenUids = raw.value(QLatin1String("seenUids")).toArray();
+            QSet<QString> have(row.seenUids.cbegin(), row.seenUids.cend());
             for (const QJsonValue& v : seenUids) {
                 const QString u = idOf(v);
-                if (!u.isEmpty() && u != QLatin1String("0") && !row.seenUids.contains(u)) row.seenUids.append(u);
+                if (!u.isEmpty() && u != QLatin1String("0") && !have.contains(u)) {
+                    have.insert(u);
+                    row.seenUids.append(u);
+                }
             }
             const QString type = raw.value("msgType").toString();
             if (raw.contains("mentions") || raw.contains("quote") || raw.contains("textProperties")
@@ -2010,8 +2097,12 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
                 rebuilt.status = row.status;
                 rebuilt.reaction = row.reaction;
                 Offline::ZaloOfflineStore::keepArchivedAttachment(row, &rebuilt, archivedUrl());
+                QSet<QString> have(rebuilt.seenUids.cbegin(), rebuilt.seenUids.cend());
                 for (const QString& u : row.seenUids) {
-                    if (!rebuilt.seenUids.contains(u)) rebuilt.seenUids.append(u);
+                    if (!have.contains(u)) {
+                        have.insert(u);
+                        rebuilt.seenUids.append(u);
+                    }
                 }
                 row = rebuilt;
             }

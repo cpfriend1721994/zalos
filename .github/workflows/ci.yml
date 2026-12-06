@@ -89,7 +89,7 @@ jobs:
         run: rm -rf dist
       - name: Restore a package already built for this commit
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: dist
           key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}

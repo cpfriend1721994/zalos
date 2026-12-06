@@ -1,10 +1,12 @@
 pragma Singleton
 import QtQuick
+import Zalos
 
 QtObject {
     id: root
     property bool open: false
-    property var items: []
+    readonly property ImageViewerEntries entries: ImageViewerEntries {}
+    readonly property var items: root.entries.items
     property int index: 0
     property int count: 0
     property string currentUrl: ""
@@ -16,26 +18,17 @@ QtObject {
 
     onIndexChanged: syncCurrent()
 
-    function isAnimatedUrl(u: string): bool {
-        if (!u) return false;
-        const clean = u.split("?")[0].split("#")[0].toLowerCase();
-        return clean.endsWith(".gif") || clean.endsWith("_gif")
-            || clean.indexOf("zgif") >= 0 || clean.indexOf("zalo-gif") >= 0;
-    }
-
     function syncCurrent(): void {
-        count = items ? items.length : 0;
+        count = root.entries.count;
         if (count > 0 && index >= 0 && index < count) {
-            const cur = items[index] || ({});
-            const nextUrl = cur.url ? String(cur.url) : "";
-            const nextIsVideo = !!cur.isVideo;
-            if (currentIsVideo !== nextIsVideo) currentUrl = "";
-            currentIsVideo = nextIsVideo;
-            currentIsAnimated = !nextIsVideo && (!!cur.animated || isAnimatedUrl(nextUrl));
-            currentSenderName = cur.senderName ? String(cur.senderName) : "";
-            currentIsMine = !!cur.isMine;
-            currentTs = Number(cur.ts || 0);
-            currentUrl = nextUrl;
+            const cur = root.entries.at(index) as ImageViewerEntry;
+            if (currentIsVideo !== cur.isVideo) currentUrl = "";
+            currentIsVideo = cur.isVideo;
+            currentIsAnimated = cur.isAnimated;
+            currentSenderName = cur.senderName;
+            currentIsMine = cur.isMine;
+            currentTs = cur.ts;
+            currentUrl = cur.url;
         } else {
             currentUrl = "";
             currentSenderName = "";
@@ -47,15 +40,15 @@ QtObject {
     }
 
     function show(list: var, start: int): void {
-        items = list || [];
-        index = Math.max(0, Math.min(start, items.length - 1));
+        root.entries.assign(list);
+        index = Math.max(0, Math.min(start, root.entries.count - 1));
         syncCurrent();
-        open = items.length > 0;
+        open = root.entries.count > 0;
     }
 
     function close(): void {
         open = false;
-        items = [];
+        root.entries.clear();
         syncCurrent();
     }
 }

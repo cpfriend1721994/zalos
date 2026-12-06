@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.4.3 LANGUAGES CXX)
+project(zalos VERSION 1.4.4 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
@@ -115,6 +115,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/middle_autoscroll.cpp
     src/core/platform/input_activity.h
     src/core/platform/input_activity.cpp
+    src/core/platform/input_method_control.h
+    src/core/platform/input_method_control.cpp
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/background_portal.h
@@ -167,6 +169,27 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/message_model.cpp
     src/core/models/contact_model.h
     src/core/models/contact_model.cpp
+    src/core/models/poll_view.cpp
+    src/core/views/label_views.h
+    src/core/views/label_views.cpp
+    src/core/views/bank_views.h
+    src/core/views/bank_views.cpp
+    src/core/views/settings_views.h
+    src/core/views/settings_views.cpp
+    src/core/views/social_views.h
+    src/core/views/social_views.cpp
+    src/core/views/media_views.h
+    src/core/views/media_views.cpp
+    src/core/views/message_extra_views.h
+    src/core/views/message_extra_views.cpp
+    src/core/views/chat_pin_views.h
+    src/core/views/chat_pin_views.cpp
+    src/core/views/chat_reaction_views.h
+    src/core/views/chat_reaction_views.cpp
+    src/core/views/chat_suggest_views.h
+    src/core/views/chat_suggest_views.cpp
+    src/core/views/chat_composer_views.h
+    src/core/views/chat_composer_views.cpp
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
@@ -219,6 +242,8 @@ target_link_libraries(zalos_core_common PUBLIC
 set(ZALOS_APP_SOURCES
     src/core/call/call_bridge.h
     src/core/call/call_bridge.cpp
+    src/core/call/call_views.h
+    src/core/call/call_views.cpp
     src/core/platform/desktop_notifications.h
     src/core/platform/desktop_notifications.cpp
     src/core/media/software_video_item.h
@@ -259,6 +284,7 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client_polls.cpp
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
+    src/core/platform/text_utils.cpp
     src/core/platform/icon_image_provider.h
     src/core/platform/icon_image_provider.cpp
     src/core/platform/dependency_report.cpp
@@ -273,7 +299,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
-set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/ImageViewerState.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml
+set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/ImageViewerState.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml src/qml/common/JsonField.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -312,6 +338,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatVoiceCard.qml
         src/qml/chat/ChatCallCard.qml
         src/qml/common/Theme.qml
+        src/qml/common/JsonField.qml
         src/qml/common/UiWindow.qml
         src/qml/auth/LoginView.qml
         src/qml/settings/SettingsModal.qml
@@ -586,7 +613,10 @@ if(BUILD_TESTING)
     add_dependencies(test_system zalos)
     target_precompile_headers(test_system REUSE_FROM zalos_test_pch)
     target_link_libraries(test_system PRIVATE zalos_test_pch zalos_appplugin)
-    add_test(NAME test_system_ui COMMAND test_system --suite=ui)
+    add_test(NAME test_system_ui_0 COMMAND test_system --suite=ui --shard=0/4)
+    add_test(NAME test_system_ui_1 COMMAND test_system --suite=ui --shard=1/4)
+    add_test(NAME test_system_ui_2 COMMAND test_system --suite=ui --shard=2/4)
+    add_test(NAME test_system_ui_3 COMMAND test_system --suite=ui --shard=3/4)
     add_test(NAME test_system_chat COMMAND test_system --suite=chat)
     add_test(NAME test_system_social COMMAND test_system --suite=social)
     add_test(NAME test_system_data COMMAND test_system --suite=data)
@@ -598,7 +628,7 @@ if(BUILD_TESTING)
     target_compile_definitions(test_qml_gates PRIVATE
         ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-        ZALOS_AOT_MIN=93.4)
+        ZALOS_AOT_MIN=98.9)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)

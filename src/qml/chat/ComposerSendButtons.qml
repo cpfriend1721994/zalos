@@ -20,17 +20,8 @@ Item {
         scale: likeMouse.pressed ? 0.88 : (likeMouse.containsMouse ? 1.1 : 1.0)
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
 
-        ZIcon {
-            visible: ZaloClient.defaultReaction === "like"
-            anchors.centerIn: parent
-            name: "thumbs_up"
-            size: 18
-            color: Theme.zaloBlue
-        }
-
         Text {
             textFormat: Text.PlainText
-            visible: ZaloClient.defaultReaction !== "like"
             anchors.centerIn: parent
             text: ZaloClient.defaultReactionEmoji
             font.family: Theme.fontFamily

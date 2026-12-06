@@ -18,7 +18,7 @@ T.Slider {
         Rectangle {
             width: control.visualPosition * parent.width
             height: parent.height
-            radius: parent.radius
+            radius: height / 2
             color: ThemeManager.accentColor
         }
     }

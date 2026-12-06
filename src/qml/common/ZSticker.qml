@@ -10,13 +10,19 @@ Item {
     property bool playing: true
     readonly property bool windowShowing: UiWindow.showing
 
-    readonly property string stillUrl: (root.info && root.info.url) ? root.info.url : root.fallbackUrl
-    readonly property string animatedUrl: (root.info && root.info.animatedUrl) ? root.info.animatedUrl : ""
-    readonly property string spriteUrl: (root.info && root.info.spriteUrl) ? root.info.spriteUrl : ""
-    readonly property int frames: (root.info && root.info.frames) ? root.info.frames : 1
-    readonly property int duration: (root.info && root.info.duration) ? root.info.duration : 100
+    StickerInfoView {
+        id: stickerInfo
+        source: root.info
+    }
+
+    readonly property string stillUrl: stickerInfo.url.length > 0 ? stickerInfo.url : root.fallbackUrl
+    readonly property string animatedUrl: stickerInfo.animatedUrl
+    readonly property string spriteUrl: stickerInfo.spriteUrl
+    readonly property int frames: stickerInfo.frames
+    readonly property int duration: stickerInfo.duration
     readonly property bool spriteMode: root.animatedUrl.length === 0 && root.spriteUrl.length > 0 && root.frames > 1
-    readonly property int status: animLoader.item && animLoader.item.status === Image.Ready ? Image.Ready
+    readonly property AnimatedImage animatedItem: animLoader.item as AnimatedImage
+    readonly property int status: animatedItem && animatedItem.status === Image.Ready ? Image.Ready
                                   : spriteImage.status === Image.Ready ? Image.Ready : stillImage.status
     property int frame: 0
     readonly property real side: Math.min(width, height)
@@ -29,7 +35,7 @@ Item {
         cache: true
         fillMode: Image.PreserveAspectFit
         sourceSize.width: Math.max(1, Math.ceil(root.width))
-        visible: !(animLoader.item && animLoader.item.status === Image.Ready)
+        visible: !(root.animatedItem && root.animatedItem.status === Image.Ready)
                  && !(root.spriteMode && spriteImage.status === Image.Ready)
     }
 

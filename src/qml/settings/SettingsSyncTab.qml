@@ -42,7 +42,7 @@ ColumnLayout {
                 spacing: 14
                 readonly property real iconWidth: Theme.dp(44)
                 readonly property bool buttonVisible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5
-                readonly property real buttonWidth: buttonVisible ? syncBtnText.implicitWidth + 24 : 0
+                readonly property real buttonWidth: buttonVisible ? syncBtn.implicitWidth : 0
                 readonly property bool sideBySide: width >= iconWidth + spacing * 2 + Theme.dp(180) + buttonWidth
 
                 Rectangle {
@@ -104,35 +104,15 @@ ColumnLayout {
                     width: syncHead.buttonWidth
                     height: syncHead.sideBySide ? syncTextCol.implicitHeight : syncBtn.height
 
-                    Rectangle {
+                    ZButton {
                         id: syncBtn
                         anchors.verticalCenter: parent.verticalCenter
-                        width: syncHead.buttonWidth
-                        height: 34
-                        radius: 6
-                        color: syncBtnHover.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-
-                        Text {
-                            textFormat: Text.PlainText
-                            id: syncBtnText
-                            anchors.centerIn: parent
-                            text: ZaloClient.mobileSyncState === 4
-                                  ? I18n.t("Đồng bộ lại", "Sync again")
-                                  : (ZaloClient.mobileSyncState === 5
-                                     ? I18n.t("Thử lại", "Retry")
-                                     : I18n.t("Bắt đầu đồng bộ", "Start sync"))
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            color: "#FFFFFF"
-                        }
-                        MouseArea {
-                            id: syncBtnHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.requestMobileSync()
-                        }
+                        text: ZaloClient.mobileSyncState === 4
+                              ? I18n.t("Đồng bộ lại", "Sync again")
+                              : (ZaloClient.mobileSyncState === 5
+                                 ? I18n.t("Thử lại", "Retry")
+                                 : I18n.t("Bắt đầu đồng bộ", "Start sync"))
+                        onClicked: ZaloClient.requestMobileSync()
                     }
                 }
             }
@@ -150,29 +130,12 @@ ColumnLayout {
 
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
+                ZButton {
                     visible: ZaloClient.mobileSyncState === 1 || ZaloClient.mobileSyncState === 2
-                    Layout.preferredWidth: 80
-                    Layout.preferredHeight: 32
-                    radius: 6
-                    color: cancelHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: I18n.t("Hủy", "Cancel")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
-                    }
-                    MouseArea {
-                        id: cancelHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.cancelMobileSync()
-                    }
+                    variant: "secondary"
+                    Layout.preferredWidth: Theme.dp(80)
+                    text: I18n.t("Hủy", "Cancel")
+                    onClicked: ZaloClient.cancelMobileSync()
                 }
 
             }
@@ -238,7 +201,8 @@ ColumnLayout {
         ZComboBox {
             id: mediaCapBox
             readonly property list<int> caps: [10, 25, 50, 100, 250, 500, 0]
-            model: ["10 MB", "25 MB", "50 MB", "100 MB", "250 MB", "500 MB", I18n.t("Không giới hạn", "Unlimited")]
+            readonly property list<var> sizeLabels: ["10 MB", "25 MB", "50 MB", "100 MB", "250 MB", "500 MB", I18n.t("Không giới hạn", "Unlimited")]
+            model: sizeLabels
             currentIndex: Math.max(0, caps.indexOf(ZaloClient.mediaArchive.maxAutoSaveMb))
             onActivated: (index) => ZaloClient.mediaArchive.maxAutoSaveMb = mediaCapBox.caps[index]
         }
@@ -374,7 +338,7 @@ ColumnLayout {
         nameFilters: [I18n.t("Tệp sao lưu Zalos (*.zbak)", "Zalos backups (*.zbak)")]
         currentFile: ZaloClient.downloadFileUrl("zalos-backup.zbak")
         onAccepted: ZaloClient.dataTransfer.startExport(
-            selectedFile.toString(), expMessages.checked, expPhotos.checked,
+            TextUtils.urlText(selectedFile), expMessages.checked, expPhotos.checked,
             expVideos.checked, expFiles.checked, expVoice.checked)
     }
 
@@ -384,9 +348,11 @@ ColumnLayout {
         title: I18n.t("Lưu bản sao lưu Zalo PC", "Save Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu Zalo PC (*.zl.zip)", "Zalo PC backups (*.zl.zip)")]
         onAccepted: ZaloClient.dataTransfer.startPcBackupExport(
-            selectedFile.toString(),
+            TextUtils.urlText(selectedFile),
             expMessages.checked, expPhotos.checked, expVideos.checked, expFiles.checked, expVoice.checked)
     }
+
+    BackupFileCheck { id: backupFileCheck }
 
     ZFilePicker {
         id: importBackupPicker
@@ -394,8 +360,8 @@ ColumnLayout {
         title: I18n.t("Chọn bản sao lưu Zalos hoặc Zalo PC", "Choose Zalos or Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu (*.zbak *.zl.zip)", "Backups (*.zbak *.zl.zip)")]
         onAccepted: {
-            const file = selectedFile.toString()
-            if (file.toLowerCase().endsWith(".zl.zip")) pcKeyDialog.ask("import", file)
+            const file = TextUtils.urlText(selectedFile)
+            if (backupFileCheck.isPcBackupArchive(file)) pcKeyDialog.ask("import", file)
             else ZaloClient.dataTransfer.startImport(file)
         }
     }

@@ -13,32 +13,31 @@ ColumnLayout {
     required property string question
     required property real availableWidth
 
-    readonly property var poll: root.pollData ? root.pollData : ({})
-    readonly property real pollId: Number(root.poll.poll_id || 0)
-    readonly property bool loaded: root.poll.loaded === true
-    readonly property var options: root.poll.options || []
-    readonly property bool hideResults: root.poll.hide_results === true
-    readonly property bool canViewVoters: root.poll.can_view_voters === true
-    readonly property bool anonymous: root.poll.is_anonymous === true
-    readonly property string settingsVi: root.loaded && root.poll.settings_card_vi ? String(root.poll.settings_card_vi) : ""
-    readonly property string settingsEn: root.loaded && root.poll.settings_card_en ? String(root.poll.settings_card_en) : ""
-    readonly property int voterCount: root.loaded ? Number(root.poll.voter_count) : 0
-    readonly property string lockReason: root.loaded && root.poll.lock_reason ? String(root.poll.lock_reason) : ""
-    readonly property string action: root.loaded && root.poll.action ? String(root.poll.action) : "vote"
-    readonly property int optionCount: root.options.length
-    readonly property string pollTextVi: root.extra && root.extra.pollTextVi ? String(root.extra.pollTextVi) : ""
-    readonly property string pollTextEn: root.extra && root.extra.pollTextEn ? String(root.extra.pollTextEn) : ""
-    readonly property bool anonActor: root.extra ? root.extra.pollAnonActor === true : false
+    readonly property real pollId: JsonField.num(root.pollData, "poll_id")
+    readonly property PollView poll: ZaloClient.pollObject(root.pollId)
+    readonly property bool loaded: root.poll.loaded
+    readonly property bool hideResults: root.poll.hideResults
+    readonly property bool canViewVoters: root.poll.canViewVoters
+    readonly property bool anonymous: root.poll.isAnonymous
+    readonly property string settingsVi: root.loaded ? root.poll.settingsCardVi : ""
+    readonly property string settingsEn: root.loaded ? root.poll.settingsCardEn : ""
+    readonly property int voterCount: root.loaded ? root.poll.voterCount : 0
+    readonly property string lockReason: root.loaded ? root.poll.lockReason : ""
+    readonly property string action: root.loaded && root.poll.action.length > 0 ? root.poll.action : "vote"
+    readonly property int optionCount: root.poll.options.length
+    readonly property string pollTextVi: JsonField.str(root.extra, "pollTextVi")
+    readonly property string pollTextEn: JsonField.str(root.extra, "pollTextEn")
+    readonly property bool anonActor: JsonField.flag(root.extra, "pollAnonActor")
     readonly property string actor: root.isMine ? I18n.t("Bạn", "You")
                                                 : (root.anonActor ? I18n.t("Có thành viên", "A member")
                                                                                      : root.senderName)
     readonly property string actionText: I18n.t(root.pollTextVi, root.pollTextEn)
-    readonly property string shortQuestion: root.question.length > 50 ? root.question.substring(0, 50) + "…" : root.question
+    readonly property string shortQuestion: root.question.length > 50 ? TextUtils.substring(root.question, 0, 50) + "…" : root.question
     readonly property real cardWidth: Math.min(360, root.availableWidth - 48)
     readonly property bool canPick: root.loaded && ZaloClient.pollRevision >= 0 && ZaloClient.pollCanPick(root.pollId)
     readonly property bool multiChoice: ZaloClient.pollRevision >= 0 && ZaloClient.pollMultiChoice(root.pollId)
     readonly property bool joined: ZaloClient.pollRevision >= 0 && ZaloClient.pollJoined(root.pollId)
-    property list<int> pickedIds
+    property list<var> pickedIds
     property bool pickDirty: false
     readonly property bool hasChange: !root.sameAsSaved()
 
@@ -57,19 +56,21 @@ ColumnLayout {
     }
     function syncPicked(): void {
         if (root.pickDirty || !root.loaded) return;
+        const opts = root.poll.options;
         const ids = [];
-        for (let i = 0; i < root.options.length; ++i) {
-            if (root.options[i].voted === true) ids.push(Number(root.options[i].option_id));
+        const count = opts.length;
+        for (let i = 0; i < count; ++i) {
+            if (opts[i].voted) ids[ids.length] = opts[i].optionId;
         }
         root.pickedIds = ids;
     }
     function sameAsSaved(): bool {
-        const opts = root.options;
+        const opts = root.poll.options;
         let savedCount = 0;
         for (let i = 0; i < opts.length; ++i) {
-            if (opts[i].voted !== true) continue;
+            if (!opts[i].voted) continue;
             savedCount++;
-            if (!root.isPicked(Number(opts[i].option_id))) return false;
+            if (!root.isPicked(opts[i].optionId)) return false;
         }
         return savedCount === root.pickedIds.length;
     }
@@ -83,16 +84,18 @@ ColumnLayout {
         if (!root.canPick || id <= 0) return;
         if (root.multiChoice) {
             const next = [];
+            const count = root.pickedIds.length;
             let found = false;
-            for (let i = 0; i < root.pickedIds.length; ++i) {
+            for (let i = 0; i < count; ++i) {
                 if (root.pickedIds[i] === id) found = true;
-                else next.push(root.pickedIds[i]);
+                else next[next.length] = root.pickedIds[i];
             }
-            if (!found) next.push(id);
+            if (!found) next[next.length] = id;
             root.pickedIds = next;
         } else {
-            if (root.isPicked(id)) root.pickedIds = [];
-            else root.pickedIds = [id];
+            const single = [];
+            if (!root.isPicked(id)) single[0] = id;
+            root.pickedIds = single;
         }
         root.pickDirty = true;
     }
@@ -102,8 +105,7 @@ ColumnLayout {
             return;
         }
         if (root.pickedIds.length === 0 && !root.joined) return;
-        const ids = [];
-        for (let i = 0; i < root.pickedIds.length; ++i) ids.push(root.pickedIds[i]);
+        const ids = root.pickedIds;
         ZaloClient.submitPollChoices(root.pollId, ids, [], []);
         root.pickDirty = false;
     }
@@ -116,7 +118,10 @@ ColumnLayout {
         root.refresh();
     }
     onShowCardChanged: root.refresh()
-    onOptionsChanged: root.syncPicked()
+    Connections {
+        target: root.poll
+        function onChanged(): void { root.syncPicked(); }
+    }
 
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
@@ -267,11 +272,13 @@ ColumnLayout {
             }
 
             Repeater {
-                model: root.loaded ? root.options.slice(0, 3) : 0
+                model: root.loaded ? root.poll.options : null
                 delegate: Rectangle {
                     id: optRow
-                    required property var modelData
-                    readonly property bool picked: root.isPicked(Number(optRow.modelData.option_id))
+                    required property int index
+                    required property PollOptionView modelData
+                    visible: optRow.index < 3
+                    readonly property bool picked: root.isPicked(optRow.modelData.optionId)
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
                     radius: Theme.dp(8)
@@ -282,7 +289,7 @@ ColumnLayout {
 
                     Rectangle {
                         visible: !root.hideResults
-                        width: parent.width * Number(optRow.modelData.weight || 0)
+                        width: parent.width * optRow.modelData.weight
                         height: parent.height
                         radius: Theme.dp(8)
                         color: Theme.zaloBlueLight
@@ -313,12 +320,12 @@ ColumnLayout {
                             visible: !root.hideResults && !root.anonymous
                             spacing: -6
                             Repeater {
-                                model: optRow.modelData.preview || []
+                                model: optRow.modelData.preview
                                 delegate: ZAvatar {
-                                    required property var modelData
+                                    required property PollVoterView modelData
                                     size: 20
-                                    avatarUrl: modelData.avatar || ""
-                                    name: modelData.name || ""
+                                    avatarUrl: modelData.avatar
+                                    name: modelData.name
                                 }
                             }
                         }
@@ -337,7 +344,7 @@ ColumnLayout {
                         enabled: root.canPick
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.pick(Number(optRow.modelData.option_id))
+                        onClicked: root.pick(optRow.modelData.optionId)
                     }
                 }
             }

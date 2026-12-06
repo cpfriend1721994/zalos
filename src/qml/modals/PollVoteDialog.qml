@@ -11,42 +11,74 @@ Item {
     focus: true
 
     readonly property real pollId: ZaloClient.pollDialogId
-    readonly property var poll: ZaloClient.pollRevision >= 0 ? ZaloClient.pollView(root.pollId) : ({})
-    readonly property bool loaded: root.poll.loaded === true
-    readonly property bool multi: root.poll.allow_multi_choices === true
-    readonly property bool canVote: root.poll.can_vote === true
-    readonly property bool hideResults: root.poll.hide_results === true
-    readonly property var options: root.loaded ? root.poll.options : []
-    readonly property int optionCount: root.options.length
-    readonly property bool canViewVoters: root.poll.can_view_voters === true
-    readonly property bool canAddOption: root.poll.can_add_option === true
-    readonly property bool canManage: root.poll.can_manage === true
-    readonly property bool closed: root.poll.closed === true
-    readonly property bool joined: root.poll.joined === true
-    readonly property bool anonymous: root.poll.is_anonymous === true
-    readonly property bool hidePreview: root.poll.is_hide_vote_preview === true
-    readonly property string settingsVi: root.loaded && root.poll.settings_full_vi ? String(root.poll.settings_full_vi) : ""
-    readonly property string settingsEn: root.loaded && root.poll.settings_full_en ? String(root.poll.settings_full_en) : ""
-    readonly property bool creatorIsMe: root.poll.creator_is_me === true
-    readonly property int voterCount: root.loaded ? Number(root.poll.voter_count) : 0
-    readonly property real createdTime: root.loaded ? Number(root.poll.created_time) : 0
-    readonly property string question: root.loaded ? String(root.poll.question) : ""
-    readonly property string creatorName: root.loaded && root.poll.creator_name ? String(root.poll.creator_name) : ""
-    readonly property string lockReason: root.loaded && root.poll.lock_reason ? String(root.poll.lock_reason) : ""
+    readonly property PollView poll: ZaloClient.pollObject(root.pollId)
+    readonly property bool loaded: root.poll.loaded
+    readonly property bool multi: root.poll.allowMultiChoices
+    readonly property bool canVote: root.poll.canVote
+    readonly property bool hideResults: root.poll.hideResults
+    readonly property int optionCount: root.poll.options.length
+    readonly property bool canViewVoters: root.poll.canViewVoters
+    readonly property bool canAddOption: root.poll.canAddOption
+    readonly property bool canManage: root.poll.canManage
+    readonly property bool closed: root.poll.closed
+    readonly property bool joined: root.poll.joined
+    readonly property bool anonymous: root.poll.isAnonymous
+    readonly property bool hidePreview: root.poll.isHideVotePreview
+    readonly property string settingsVi: root.loaded ? root.poll.settingsFullVi : ""
+    readonly property string settingsEn: root.loaded ? root.poll.settingsFullEn : ""
+    readonly property bool creatorIsMe: root.poll.creatorIsMe
+    readonly property int voterCount: root.poll.voterCount
+    readonly property real createdTime: root.poll.createdTime
+    readonly property string question: root.poll.question
+    readonly property string creatorName: root.poll.creatorName
+    readonly property string lockReason: root.poll.lockReason
     readonly property int addedCount: root.addedTexts.length
-    property list<int> selected: []
-    property list<string> addedTexts: []
-    property list<bool> addedVotes: []
+    property list<var> selected: []
+    property list<var> addedTexts: []
+    property list<var> addedVotes: []
     property bool dirty: false
+    ListModel { id: votersModel }
+    Connections {
+        target: root.poll
+        function onChanged(): void { root.rebuildVoters(); }
+    }
+    onCanViewVotersChanged: root.rebuildVoters()
+    function rebuildVoters(): void {
+        votersModel.clear();
+        if (!root.canViewVoters) return;
+        const noVotesText = I18n.t("Chưa có ai chọn", "No votes yet");
+        const optionTotal = root.optionCount;
+        for (let i = 0; i < optionTotal; ++i) {
+            const opt = root.poll.options[i];
+            const optContent = opt.content;
+            const optVotes = opt.votes;
+            const optPercent = opt.percent;
+            const optWeight = opt.weight;
+            const optVoters = opt.voters;
+            votersModel.append({ kind: "header", label: optContent, avatar: "", isMe: false, votes: optVotes, percent: optPercent, weight: optWeight });
+            const voterTotal = optVoters.length;
+            if (voterTotal === 0) {
+                votersModel.append({ kind: "empty", label: noVotesText, avatar: "", isMe: false, votes: 0, percent: 0, weight: 0 });
+                continue;
+            }
+            for (let j = 0; j < voterTotal; ++j) {
+                const v = optVoters[j];
+                const voterName = v.name;
+                const voterAvatar = v.avatar;
+                const voterMe = v.isMe;
+                votersModel.append({ kind: "voter", label: voterName, avatar: voterAvatar, isMe: voterMe, votes: 0, percent: 0, weight: 0 });
+            }
+        }
+    }
     readonly property bool hasChange: root.addedTexts.length > 0 || !root.sameAsSaved()
 
     function sameAsSaved(): bool {
-        const opts = root.options;
+        const opts = root.poll.options;
         let savedCount = 0;
         for (let i = 0; i < opts.length; ++i) {
-            if (opts[i].voted !== true) continue;
+            if (!opts[i].voted) continue;
             savedCount++;
-            if (!root.isSelected(Number(opts[i].option_id))) return false;
+            if (!root.isSelected(opts[i].optionId)) return false;
         }
         return savedCount === root.selected.length;
     }
@@ -57,9 +89,10 @@ Item {
     function syncFromPoll(): void {
         if (root.dirty || !root.loaded) return;
         const ids = [];
-        const opts = root.options;
-        for (let i = 0; i < opts.length; ++i) {
-            if (opts[i].voted === true) ids.push(Number(opts[i].option_id));
+        const opts = root.poll.options;
+        const count = opts.length;
+        for (let i = 0; i < count; ++i) {
+            if (opts[i].voted) ids[ids.length] = opts[i].optionId;
         }
         root.selected = ids;
     }
@@ -71,79 +104,94 @@ Item {
     }
     function clearAddedVotes(): void {
         const next = [];
-        for (let i = 0; i < root.addedVotes.length; ++i) next.push(false);
+        const count = root.addedVotes.length;
+        for (let i = 0; i < count; ++i) next[i] = false;
         root.addedVotes = next;
     }
     function toggle(id: int): void {
         if (!root.canVote) return;
         if (root.multi) {
             const next = [];
+            const count = root.selected.length;
             let found = false;
-            for (let i = 0; i < root.selected.length; ++i) {
+            for (let i = 0; i < count; ++i) {
                 if (root.selected[i] === id) found = true;
-                else next.push(root.selected[i]);
+                else next[next.length] = root.selected[i];
             }
-            if (!found) next.push(id);
+            if (!found) next[next.length] = id;
             root.selected = next;
         } else {
-            root.selected = root.isSelected(id) ? [] : [id];
+            const single = [];
+            if (!root.isSelected(id)) single[0] = id;
+            root.selected = single;
             root.clearAddedVotes();
         }
         root.dirty = true;
     }
     function toggleAdded(index: int): void {
         const next = [];
-        for (let i = 0; i < root.addedVotes.length; ++i) {
-            next.push(i === index ? !root.addedVotes[i] : (root.multi ? root.addedVotes[i] : false));
+        const count = root.addedVotes.length;
+        for (let i = 0; i < count; ++i) {
+            next[i] = i === index ? !root.addedVotes[i] : (root.multi ? root.addedVotes[i] : false);
         }
         if (!root.multi && next[index]) root.selected = [];
         root.addedVotes = next;
         root.dirty = true;
     }
     function addOption(text: string): void {
-        const value = text.trim();
+        const value = TextUtils.trimmed(text);
         if (value.length === 0) return;
-        const key = value.toLowerCase();
-        const opts = root.options;
-        for (let i = 0; i < opts.length; ++i) {
-            if (String(opts[i].content).trim().toLowerCase() === key) {
+        const key = TextUtils.lower(value);
+        const opts = root.poll.options;
+        const optionTotal = opts.length;
+        for (let i = 0; i < optionTotal; ++i) {
+            const existing = opts[i].content;
+            if (TextUtils.lower(TextUtils.trimmed(existing)) === key) {
                 ZaloClient.notice(I18n.t("Phương án được thêm đã tồn tại", "That option already exists"));
                 return;
             }
         }
-        for (let j = 0; j < root.addedTexts.length; ++j) {
-            if (root.addedTexts[j].toLowerCase() === key) {
+        const addedTotal = root.addedTexts.length;
+        for (let j = 0; j < addedTotal; ++j) {
+            const addedText = root.addedTexts[j];
+            if (addedText.toLowerCase() === key) {
                 ZaloClient.notice(I18n.t("Phương án được thêm đã tồn tại", "That option already exists"));
                 return;
             }
         }
         const texts = [];
         const votes = [];
-        for (let k = 0; k < root.addedTexts.length; ++k) {
-            texts.push(root.addedTexts[k]);
-            votes.push(root.addedVotes[k]);
+        for (let k = 0; k < addedTotal; ++k) {
+            texts[k] = root.addedTexts[k];
+            votes[k] = root.addedVotes[k];
         }
-        texts.push(value);
-        votes.push(false);
+        texts[addedTotal] = value;
+        votes[addedTotal] = false;
         root.addedTexts = texts;
         root.addedVotes = votes;
-        root.toggleAdded(texts.length - 1);
+        root.toggleAdded(addedTotal);
     }
     function removeAdded(index: int): void {
         const texts = [];
         const votes = [];
-        for (let i = 0; i < root.addedTexts.length; ++i) {
+        const count = root.addedTexts.length;
+        let n = 0;
+        for (let i = 0; i < count; ++i) {
             if (i === index) continue;
-            texts.push(root.addedTexts[i]);
-            votes.push(root.addedVotes[i]);
+            texts[n] = root.addedTexts[i];
+            votes[n] = root.addedVotes[i];
+            n++;
         }
         root.addedTexts = texts;
         root.addedVotes = votes;
         root.dirty = true;
     }
     function submit(): void {
-        if (root.selected.length === 0 && root.addedTexts.length === 0 && !root.joined) return;
-        ZaloClient.submitPollChoices(root.pollId, root.selected, root.addedTexts, root.addedVotes);
+        const pickedIds = root.selected;
+        const newTexts = root.addedTexts;
+        const newVotes = root.addedVotes;
+        if (pickedIds.length === 0 && newTexts.length === 0 && !root.joined) return;
+        ZaloClient.submitPollChoices(root.pollId, pickedIds, newTexts, newVotes);
         root.dirty = false;
         root.addedTexts = [];
         root.addedVotes = [];
@@ -163,6 +211,7 @@ Item {
     onPollChanged: root.syncFromPoll()
     Component.onCompleted: {
         root.syncFromPoll();
+        root.rebuildVoters();
         root.forceActiveFocus();
     }
     Keys.onEscapePressed: root.requestClose()
@@ -362,13 +411,13 @@ Item {
                         }
 
                         Repeater {
-                            model: root.options
+                            model: root.poll.options
                             delegate: Rectangle {
                                 id: optRow
-                                required property var modelData
-                                readonly property int optionId: Number(optRow.modelData.option_id)
-                                readonly property bool voted: optRow.modelData.voted === true
-                                readonly property real weight: Number(optRow.modelData.weight)
+                                required property PollOptionView modelData
+                                readonly property int optionId: optRow.modelData.optionId
+                                readonly property bool voted: optRow.modelData.voted
+                                readonly property real weight: optRow.modelData.weight
                                 readonly property bool chosen: root.isSelected(optRow.optionId)
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: Theme.dp(42)
@@ -421,12 +470,12 @@ Item {
                                         visible: !root.hideResults && !root.anonymous
                                         spacing: -6
                                         Repeater {
-                                            model: optRow.modelData.preview || []
+                                            model: optRow.modelData.preview
                                             delegate: ZAvatar {
-                                                required property var modelData
+                                                required property PollVoterView modelData
                                                 size: 20
-                                                avatarUrl: modelData.avatar || ""
-                                                name: modelData.name || ""
+                                                avatarUrl: modelData.avatar
+                                                name: modelData.name
                                             }
                                         }
                                     }
@@ -507,7 +556,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 8
                             function submitNew(): void {
-                                Qt.inputMethod.commit();
+                                InputMethodControl.commit();
                                 root.addOption(newOptionInput.text);
                                 newOptionInput.text = "";
                             }
@@ -554,73 +603,125 @@ Item {
                         cacheBuffer: 160
                         boundsBehavior: Flickable.StopAtBounds
                         T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                        model: {
-                            if (!root.canViewVoters || !root.options) return null;
-                            const rows = [];
-                            for (let i = 0; i < root.optionCount; ++i) {
-                                const opt = root.options[i];
-                                rows.push({ kind: "header", label: String(opt.content || "") + " · " + Number(opt.votes || 0), avatar: "", isMe: false });
-                                const voters = opt.voters || [];
-                                if (voters.length === 0) {
-                                    rows.push({ kind: "empty", label: I18n.t("Chưa có ai chọn", "No votes yet"), avatar: "", isMe: false });
-                                } else {
-                                    for (let j = 0; j < voters.length; ++j) {
-                                        const v = voters[j];
-                                        rows.push({ kind: "voter", label: String(v.name || ""), avatar: String(v.avatar || ""), isMe: v.isMe === true });
-                                    }
-                                }
-                            }
-                            return rows;
-                        }
+                        model: votersModel
                         delegate: Item {
                             id: voterEntry
-                            required property var modelData
-                            readonly property string kind: String(voterEntry.modelData.kind || "voter")
+                            required property string kind
+                            required property string label
+                            required property string avatar
+                            required property bool isMe
+                            required property int votes
+                            required property int percent
+                            required property real weight
                             width: votersList.width
-                            height: kind === "header" ? 30 : (kind === "empty" ? 24 : 36)
+                            height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp(30) : Theme.dp(46))
 
-                            Text {
+                            Item {
                                 visible: voterEntry.kind === "header"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 4
-                                text: voterEntry.modelData.label
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
+                                anchors.bottomMargin: Theme.dp(6)
+                                height: Theme.dp(44)
+
+                                RowLayout {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    spacing: Theme.dp(8)
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: voterEntry.label
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontBody
+                                        font.weight: Font.DemiBold
+                                        color: ThemeManager.textColor
+                                    }
+                                    Rectangle {
+                                        Layout.preferredHeight: Theme.dp(20)
+                                        Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
+                                        radius: Theme.dp(10)
+                                        color: Theme.zaloBlueLight
+                                        Text {
+                                            id: pillText
+                                            anchors.centerIn: parent
+                                            text: voterEntry.votes + " · " + voterEntry.percent + "%"
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontSmall
+                                            font.weight: Font.DemiBold
+                                            color: Theme.zaloBlueTonalText
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: Theme.dp(4)
+                                    radius: Theme.dp(2)
+                                    color: ThemeManager.inputFillColor
+                                    Rectangle {
+                                        width: parent.width * voterEntry.weight
+                                        height: parent.height
+                                        radius: Theme.dp(2)
+                                        color: Theme.zaloBlue
+                                    }
+                                }
                             }
+
                             Text {
-                                textFormat: Text.PlainText
                                 visible: voterEntry.kind === "empty"
                                 anchors.left: parent.left
+                                anchors.leftMargin: Theme.dp(42)
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: voterEntry.modelData.label
+                                text: voterEntry.label
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 color: ThemeManager.secondaryTextColor
                             }
+
                             RowLayout {
                                 visible: voterEntry.kind === "voter"
                                 anchors.fill: parent
-                                spacing: 10
+                                spacing: Theme.dp(10)
                                 ZAvatar {
-                                    size: 28
-                                    avatarUrl: voterEntry.modelData.avatar
-                                    name: voterEntry.modelData.label
+                                    Layout.preferredWidth: Theme.dp(32)
+                                    Layout.preferredHeight: Theme.dp(32)
+                                    size: 32
+                                    avatarUrl: voterEntry.avatar
+                                    name: voterEntry.label
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: voterEntry.modelData.label + (voterEntry.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
+                                    text: voterEntry.label
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBody
                                     color: ThemeManager.textColor
+                                }
+                                Rectangle {
+                                    visible: voterEntry.isMe
+                                    Layout.preferredHeight: Theme.dp(18)
+                                    Layout.preferredWidth: meTag.implicitWidth + Theme.dp(12)
+                                    radius: Theme.dp(9)
+                                    color: Theme.zaloBlueLight
+                                    Text {
+                                        id: meTag
+                                        anchors.centerIn: parent
+                                        text: I18n.t("Bạn", "You")
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontCaption
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlueTonalText
+                                    }
                                 }
                             }
                         }

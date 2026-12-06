@@ -23,26 +23,34 @@ Rectangle {
     property bool annotating: false
     property string currentDrawTool: "pen"
     property color drawColor: "#FF3B30"
-    property var strokes: []
-    readonly property int strokeCount: root.strokes.length
-    property var currentStroke: null
+    readonly property AnnotationStrokes strokes: AnnotationStrokes {}
+    readonly property int strokeCount: root.strokes.count
+    property AnnotationStroke currentStroke: null
 
+    property string pendingSaveUrl: ""
+    function grabForCopy(result: var): void {
+        const tempPath = ZaloClient.annotatedImageTempPath()
+        if (result.saveToFile(tempPath)) ZaloClient.copyImage("file://" + tempPath)
+    }
+    function grabForPrint(result: var): void {
+        const tempPath = ZaloClient.annotatedImageTempPath()
+        if (result.saveToFile(tempPath)) ZaloClient.printMedia("file://" + tempPath)
+    }
+    function grabForSave(result: var): void {
+        const tempPath = ZaloClient.annotatedImageTempPath()
+        if (result.saveToFile(tempPath)) ZaloClient.saveMediaTo("file://" + tempPath, root.pendingSaveUrl)
+        else ZaloClient.saveMediaTo(root.currentUrl, root.pendingSaveUrl)
+    }
     function copyCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
-            photo.grabToImage(function(result) {
-                const tempPath = ZaloClient.annotatedImageTempPath()
-                if (result.saveToFile(tempPath)) ZaloClient.copyImage("file://" + tempPath)
-            })
+            photo.grabToImage(root.grabForCopy)
         } else {
             ZaloClient.copyImage(root.currentUrl)
         }
     }
     function printCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
-            photo.grabToImage(function(result) {
-                const tempPath = ZaloClient.annotatedImageTempPath()
-                if (result.saveToFile(tempPath)) ZaloClient.printMedia("file://" + tempPath)
-            })
+            photo.grabToImage(root.grabForPrint)
         } else {
             ZaloClient.printMedia(root.currentUrl)
         }
@@ -56,7 +64,7 @@ Rectangle {
     readonly property bool videoFailed: (root.isVideo && !ZaloClient.multimediaAvailable)
                                         || root.videoFetchError
                                         || (!!videoPlayer && videoPlayer.error !== MediaPlayer.NoError)
-    readonly property bool videoMuted: !videoPlayer || videoPlayer.audioOutput.muted
+    readonly property bool videoMuted: !videoPlayer || (videoPlayer.audioOutput as AudioOutput).muted
     readonly property real videoPosition: videoPlayer ? videoPlayer.position : 0
     readonly property real videoDuration: videoPlayer ? videoPlayer.duration : 0
     readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
@@ -75,7 +83,7 @@ Rectangle {
     }
     function resetView(): void {
         fitView();
-        strokes = [];
+        strokes.clear();
         annotating = false;
         requestCanvasRepaint();
     }
@@ -117,8 +125,8 @@ Rectangle {
     function loadVideo(sourceUrl: string): void {
         if (!ZaloClient.multimediaAvailable) return;
         videoFetchError = false;
-        const lower = sourceUrl.toLowerCase();
-        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+        const lower = TextUtils.fold(sourceUrl);
+        if (TextUtils.startsWith(lower, "http://") || TextUtils.startsWith(lower, "https://")) {
             videoFetching = true;
             ZaloClient.prepareVideoPlayback(sourceUrl);
             return;
@@ -160,7 +168,7 @@ Rectangle {
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { saveDialog.open(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
             if (root.strokeCount > 0) {
-                root.strokes = root.strokes.slice(0, -1);
+                root.strokes.removeLast();
                 root.requestCanvasRepaint();
             }
             event.accepted = true;
@@ -171,7 +179,7 @@ Rectangle {
         id: videoPlayerComponent
         MediaPlayer {
             audioOutput: AudioOutput { muted: false }
-            videoOutput: videoOut.item ? videoOut.item.output : null
+            videoOutput: videoOut.item ? (videoOut.item as ZVideoView).output : null
         }
     }
 
@@ -211,7 +219,8 @@ Rectangle {
             visible: !root.isVideo
             width: stage.width
             height: stage.height
-            readonly property bool animReady: animPhoto.source.toString().length > 0 && animPhoto.status === Image.Ready
+            readonly property string animSourceText: TextUtils.urlText(animPhoto.source)
+            readonly property bool animReady: animSourceText.length > 0 && animPhoto.status === Image.Ready
             readonly property real paintedWidth: animReady ? animPhoto.paintedWidth : stillPhoto.paintedWidth
             readonly property real paintedHeight: animReady ? animPhoto.paintedHeight : stillPhoto.paintedHeight
             readonly property int status: animReady ? Image.Ready : stillPhoto.status
@@ -271,16 +280,16 @@ Rectangle {
                         var ctx = getContext("2d")
                         ctx.clearRect(0, 0, width, height)
                         for (var i = 0; i < root.strokeCount; i++) {
-                            var s = root.strokes[i]
+                            var s = root.strokes.at(i) as AnnotationStroke
                             ctx.strokeStyle = s.color
                             ctx.fillStyle = s.color
                             ctx.lineWidth = 3
                             ctx.lineCap = "round"
                             ctx.lineJoin = "round"
-                            if (s.type === "pen" && s.points && s.points.length > 1) {
+                            if (s.type === "pen" && s.pointCount > 1) {
                                 ctx.beginPath()
-                                ctx.moveTo(s.points[0].x, s.points[0].y)
-                                for (var j = 1; j < s.points.length; j++) ctx.lineTo(s.points[j].x, s.points[j].y)
+                                ctx.moveTo(s.pointX(0), s.pointY(0))
+                                for (var j = 1; j < s.pointCount; j++) ctx.lineTo(s.pointX(j), s.pointY(j))
                                 ctx.stroke()
                             } else if (s.type === "rect") {
                                 ctx.strokeRect(s.x, s.y, s.w, s.h)
@@ -308,10 +317,10 @@ Rectangle {
                             ctx.lineWidth = 3
                             ctx.lineCap = "round"
                             ctx.lineJoin = "round"
-                            if (cs.type === "pen" && cs.points && cs.points.length > 1) {
+                            if (cs.type === "pen" && cs.pointCount > 1) {
                                 ctx.beginPath()
-                                ctx.moveTo(cs.points[0].x, cs.points[0].y)
-                                for (var k = 1; k < cs.points.length; k++) ctx.lineTo(cs.points[k].x, cs.points[k].y)
+                                ctx.moveTo(cs.pointX(0), cs.pointY(0))
+                                for (var k = 1; k < cs.pointCount; k++) ctx.lineTo(cs.pointX(k), cs.pointY(k))
                                 ctx.stroke()
                             } else if (cs.type === "rect") {
                                 ctx.strokeRect(cs.x, cs.y, cs.w, cs.h)
@@ -332,11 +341,11 @@ Rectangle {
                         preventStealing: true
                         onPressed: function(mouse) {
                             if (root.currentDrawTool === "pen") {
-                                root.currentStroke = { type: "pen", color: root.drawColor.toString(), points: [{x: mouse.x, y: mouse.y}] }
+                                root.currentStroke = root.strokes.startStroke("pen", root.drawColor.toString(), mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "rect") {
-                                root.currentStroke = { type: "rect", color: root.drawColor.toString(), startX: mouse.x, startY: mouse.y, x: mouse.x, y: mouse.y, w: 0, h: 0 }
+                                root.currentStroke = root.strokes.startStroke("rect", root.drawColor.toString(), mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "arrow") {
-                                root.currentStroke = { type: "arrow", color: root.drawColor.toString(), x1: mouse.x, y1: mouse.y, x2: mouse.x, y2: mouse.y }
+                                root.currentStroke = root.strokes.startStroke("arrow", root.drawColor.toString(), mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "text") {
                                 textInputDialog.targetX = mouse.x;
                                 textInputDialog.targetY = mouse.y;
@@ -346,24 +355,17 @@ Rectangle {
                         onPositionChanged: function(mouse) {
                             if (!root.currentStroke) return
                             if (root.currentDrawTool === "pen") {
-                                const pts = root.currentStroke.points
-                                const last = pts[pts.length - 1]
-                                if (Math.abs(last.x - mouse.x) + Math.abs(last.y - mouse.y) < 2) return
-                                pts.push({x: mouse.x, y: mouse.y})
+                                root.currentStroke.addPoint(mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "rect") {
-                                root.currentStroke.x = Math.min(root.currentStroke.startX, mouse.x)
-                                root.currentStroke.y = Math.min(root.currentStroke.startY, mouse.y)
-                                root.currentStroke.w = Math.abs(mouse.x - root.currentStroke.startX)
-                                root.currentStroke.h = Math.abs(mouse.y - root.currentStroke.startY)
+                                root.currentStroke.dragRect(mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "arrow") {
-                                root.currentStroke.x2 = mouse.x
-                                root.currentStroke.y2 = mouse.y
+                                root.currentStroke.dragArrow(mouse.x, mouse.y)
                             }
                             drawCanvas.requestPaint()
                         }
                         onReleased: function(mouse) {
                             if (root.currentStroke) {
-                                root.strokes = root.strokes.concat([root.currentStroke])
+                                root.strokes.append(root.currentStroke)
                                 root.currentStroke = null
                                 drawCanvas.requestPaint()
                             }
@@ -435,26 +437,32 @@ Rectangle {
             }
         }
 
+        ListModel {
+            id: navStepModel
+            ListElement { step: -1; icon: "chevron_left"; atLeft: true }
+            ListElement { step: 1; icon: "chevron_right"; atLeft: false }
+        }
         Repeater {
-            model: [ { step: -1, icon: "chevron_left", left: true }, { step: 1, icon: "chevron_right", left: false } ]
+            model: navStepModel
             Rectangle {
                 id: navBtn
-                required property var modelData
+                required property int step
+                required property string icon
+                required property bool atLeft
                 visible: root.count > 1
                 width: Theme.dp(44)
                 height: Theme.dp(44)
                 radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.left: navBtn.modelData.left ? parent.left : undefined
-                anchors.right: navBtn.modelData.left ? undefined : parent.right
+                x: navBtn.atLeft ? 0 : parent.width - width
                 color: navMouse.containsMouse ? "#47FFFFFF" : "#24FFFFFF"
-                ZIcon { anchors.centerIn: parent; name: navBtn.modelData.icon; size: 24; color: "#FFFFFF" }
+                ZIcon { anchors.centerIn: parent; name: navBtn.icon; size: 24; color: "#FFFFFF" }
                 MouseArea {
                     id: navMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.go(navBtn.modelData.step)
+                    onClicked: root.go(navBtn.step)
                 }
             }
         }
@@ -513,7 +521,7 @@ Rectangle {
                 to: Math.max(1, root.videoDuration)
                 value: pressed ? value : root.videoPosition
                 onMoved: {
-                    if (root.videoSeekable) videoPlayer.position = value;
+                    if (root.videoSeekable) root.videoPlayer.position = value;
                 }
                 background: Rectangle {
                     x: seekSlider.leftPadding
@@ -557,7 +565,12 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: if (videoPlayer) videoPlayer.audioOutput.muted = !videoPlayer.audioOutput.muted
+                    onClicked: {
+                        if (root.videoPlayer) {
+                            const out = root.videoPlayer.audioOutput as AudioOutput;
+                            out.muted = !out.muted;
+                        }
+                    }
                 }
             }
         }
@@ -704,7 +717,7 @@ Rectangle {
                         onClicked: saveDialog.open()
                     }
                     ToolButtonIcon {
-                        visible: root.currentUrl.startsWith("http")
+                        visible: TextUtils.startsWith(root.currentUrl, "http")
                         icon: "open_external"
                         tip: root.isVideo ? I18n.t("Mở video trong trình duyệt", "Open video in browser")
                                           : I18n.t("Mở ảnh gốc trong trình duyệt", "Open original in browser")
@@ -746,14 +759,14 @@ Rectangle {
             Image {
                 anchors.fill: parent
                 anchors.margins: 2
-                source: MediaSource.toSource(thumbTile.modelData.thumb || thumbTile.modelData.url)
+                source: MediaSource.toSource(JsonField.str(thumbTile.modelData, "thumb") || JsonField.str(thumbTile.modelData, "url"))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.width: 112
                 sourceSize.height: 112
             }
             Rectangle {
-                visible: !!(thumbTile.modelData.isVideo)
+                visible: JsonField.flag(thumbTile.modelData, "isVideo")
                 anchors.centerIn: parent
                 width: Theme.dp(22)
                 height: Theme.dp(22)
@@ -780,15 +793,11 @@ Rectangle {
             : [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp *.gif)", "Images (*.jpg *.jpeg *.png *.webp *.gif)"),
                I18n.t("Tất cả tệp (*)", "All files (*)")]
         onAccepted: {
-            const dest = selectedFile.toString()
             if (root.strokeCount > 0 && !root.isVideo) {
-                photo.grabToImage(function(result) {
-                    const tempPath = ZaloClient.annotatedImageTempPath()
-                    if (result.saveToFile(tempPath)) ZaloClient.saveMediaTo("file://" + tempPath, dest)
-                    else ZaloClient.saveMediaTo(root.currentUrl, dest)
-                })
+                root.pendingSaveUrl = selectedFile.toString();
+                photo.grabToImage(root.grabForSave);
             } else {
-                ZaloClient.saveMediaTo(root.currentUrl, dest)
+                ZaloClient.saveMediaTo(root.currentUrl, selectedFile.toString())
             }
         }
     }
@@ -859,23 +868,32 @@ Rectangle {
 
                 Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }
 
+                ListModel {
+                    id: swatchModel
+                    ListElement { hex: "#FF3B30" }
+                    ListElement { hex: "#FFCC00" }
+                    ListElement { hex: "#34C759" }
+                    ListElement { hex: "#007AFF" }
+                    ListElement { hex: "#FFFFFF" }
+                }
+
                 Repeater {
-                    model: ["#FF3B30", "#FFCC00", "#34C759", "#007AFF", "#FFFFFF"]
+                    model: swatchModel
                     delegate: Rectangle {
                         id: swatchBtn
-                        required property string modelData
+                        required property string hex
                         y: Math.round((annotateRow.height - height) / 2)
                         width: Theme.dp(22)
                         height: Theme.dp(22)
                         radius: width / 2
-                        color: swatchBtn.modelData
-                        border.color: Qt.colorEqual(root.drawColor, swatchBtn.modelData) ? "#FFFFFF" : "#4C000000"
-                        border.width: Qt.colorEqual(root.drawColor, swatchBtn.modelData) ? 2 : 1
-                        scale: Qt.colorEqual(root.drawColor, swatchBtn.modelData) ? 1.15 : 1.0
+                        color: swatchBtn.hex
+                        border.color: Qt.colorEqual(root.drawColor, swatchBtn.hex) ? "#FFFFFF" : "#4C000000"
+                        border.width: Qt.colorEqual(root.drawColor, swatchBtn.hex) ? 2 : 1
+                        scale: Qt.colorEqual(root.drawColor, swatchBtn.hex) ? 1.15 : 1.0
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.drawColor = swatchBtn.modelData
+                            onClicked: root.drawColor = swatchBtn.hex
                         }
                     }
                 }
@@ -896,7 +914,7 @@ Rectangle {
                         enabled: root.strokeCount > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
-                            root.strokes = root.strokes.slice(0, -1)
+                            root.strokes.removeLast()
                             root.requestCanvasRepaint()
                         }
                         ZTip {
@@ -921,7 +939,7 @@ Rectangle {
                         enabled: root.strokeCount > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
-                            root.strokes = []
+                            root.strokes.clear()
                             root.requestCanvasRepaint()
                         }
                         ZTip {
@@ -950,14 +968,12 @@ Rectangle {
             onAccepted: textInputDialog.accept()
         }
         onAccepted: {
-            if (annotationField.text.trim().length > 0) {
-                root.strokes = root.strokes.concat([{
-                    type: "text",
-                    color: root.drawColor.toString(),
-                    text: annotationField.text.trim(),
-                    x: textInputDialog.targetX,
-                    y: textInputDialog.targetY
-                }])
+            const note = TextUtils.trimmed(annotationField.text);
+            if (!TextUtils.isBlank(note)) {
+                const posX = textInputDialog.targetX;
+                const posY = textInputDialog.targetY;
+                const drawHex = root.drawColor.toString();
+                root.strokes.appendText(drawHex, note, posX, posY)
                 root.requestCanvasRepaint()
             }
             annotationField.text = ""

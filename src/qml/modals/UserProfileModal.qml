@@ -104,47 +104,42 @@ Item {
         }
     }
 
-    function strField(obj: var, key: string): string {
-        return obj ? String(obj[key] || "") : "";
-    }
-
-    function numField(obj: var, key: string): real {
-        return obj ? Number(obj[key] || 0) : 0;
-    }
-
-    function boolField(obj: var, key: string): bool {
-        return !!(obj && obj[key]);
-    }
-
+    property list<var> profileImageItems: []
     function showProfileImage(url: string, senderName: string): void {
-        ImageViewerState.show([{
+        root.profileImageItems = [{
             url: url,
             thumb: url,
             senderName: senderName,
             isVideo: false
-        }], 0);
+        }];
+        ImageViewerState.show(root.profileImageItems, 0);
     }
 
     function formatPhone(raw: string): string {
-        var digits = "";
-        for (var i = 0; i < raw.length; i++) {
-            var c = raw.charAt(i);
+        let digits = "";
+        const rawLen = raw.length;
+        for (let i = 0; i < rawLen; i++) {
+            const c = TextUtils.substring(raw, i, i + 1);
             if (c >= "0" && c <= "9") digits += c;
         }
-        if (digits.length === 0) return raw;
-        var national = digits;
-        var prefix = "";
-        if (digits.substring(0, 2) === "84") {
+        const digitsLen = digits.length;
+        if (digitsLen === 0) return raw;
+        const head = TextUtils.substring(digits, 0, 2);
+        const firstDigit = TextUtils.substring(digits, 0, 1);
+        let national = digits;
+        let prefix = "";
+        if (head === "84") {
             prefix = "+84 ";
-            national = digits.substring(2);
-        } else if (digits.charAt(0) === "0") {
-            national = digits.substring(1);
+            national = TextUtils.substring(digits, 2, digitsLen);
+        } else if (firstDigit === "0") {
+            national = TextUtils.substring(digits, 1, digitsLen);
             prefix = "0";
         }
-        var grouped = "";
-        for (var j = 0; j < national.length; j++) {
-            if (j > 0 && (national.length - j) % 3 === 0) grouped += " ";
-            grouped += national.charAt(j);
+        const nationalLen = national.length;
+        let grouped = "";
+        for (let j = 0; j < nationalLen; j++) {
+            if (j > 0 && (nationalLen - j) % 3 === 0) grouped += " ";
+            grouped += TextUtils.substring(national, j, j + 1);
         }
         return prefix + grouped;
     }
@@ -373,7 +368,7 @@ Item {
             width: Theme.dp(28)
             height: Theme.dp(28)
             radius: width / 2
-            color: Qt.rgba(0, 0, 0, coverInfoMouse.containsMouse ? 0.55 : 0.4)
+            color: coverInfoMouse.containsMouse ? "#8C000000" : "#66000000"
             ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: "#FFFFFF" }
             MouseArea {
                 id: coverInfoMouse
@@ -461,7 +456,7 @@ Item {
             id: avatarDialog
             title: I18n.t("Chọn ảnh đại diện", "Choose your avatar")
             nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
-            onAccepted: ZaloClient.changeMyAvatar(selectedFile.toString())
+            onAccepted: ZaloClient.changeMyAvatar(TextUtils.urlText(selectedFile))
         }
 
         ZScrollView {
@@ -596,7 +591,7 @@ Item {
                                 selectByMouse: statusCard.hasStatus
                                 textFormat: statusCard.hasStatus ? TextEdit.RichText : TextEdit.PlainText
                                 text: statusCard.hasStatus
-                                      ? "<style>a{color:" + Theme.linkColor + ";text-decoration:none}</style>" + ZaloClient.linkifyText(ZaloClient.profileBio)
+                                      ? Theme.linkStyle + ZaloClient.linkifyText(ZaloClient.profileBio)
                                       : I18n.t("Thêm trạng thái để bạn bè biết bạn đang thế nào…",
                                                "Add a status so friends know how you're doing…")
                                 onLinkActivated: function(link) { ZaloClient.openLink(link); }
@@ -936,9 +931,9 @@ Item {
                             delegate: Item {
                                 id: avatarCell
                                 required property var modelData
-                                readonly property string photoThumb: root.strField(avatarCell.modelData, "thumb")
-                                readonly property string photoUrl: root.strField(avatarCell.modelData, "url")
-                                readonly property string photoIdStr: root.strField(avatarCell.modelData, "photoId")
+                                readonly property string photoThumb: JsonField.str(avatarCell.modelData, "thumb")
+                                readonly property string photoUrl: JsonField.str(avatarCell.modelData, "url")
+                                readonly property string photoIdStr: JsonField.str(avatarCell.modelData, "photoId")
                                 width: Theme.dp(60)
                                 height: Theme.dp(60)
                                 ZRoundedImage {
@@ -1069,16 +1064,16 @@ Item {
                                         spacing: Theme.dp(8)
                                         ZAvatar {
                                             size: 24
-                                            avatarUrl: root.strField(mutGrpRow.modelData, "avatar")
-                                            name: root.strField(mutGrpRow.modelData, "name")
+                                            avatarUrl: JsonField.str(mutGrpRow.modelData, "avatar")
+                                            name: JsonField.str(mutGrpRow.modelData, "name")
                                             isGroup: true
-                                            memberCount: root.numField(mutGrpRow.modelData, "memberCount")
-                                            memberAvatars: ZaloClient.groupComposite(root.strField(mutGrpRow.modelData, "id"), root.numField(mutGrpRow.modelData, "memberCount"))
+                                            memberCount: JsonField.num(mutGrpRow.modelData, "memberCount")
+                                            memberAvatars: ZaloClient.groupComposite(JsonField.str(mutGrpRow.modelData, "id"), JsonField.num(mutGrpRow.modelData, "memberCount"))
                                         }
                                         Text {
                                             textFormat: Text.PlainText
                                             Layout.fillWidth: true
-                                            text: root.strField(mutGrpRow.modelData, "name") || root.strField(mutGrpRow.modelData, "id")
+                                            text: JsonField.str(mutGrpRow.modelData, "name") || JsonField.str(mutGrpRow.modelData, "id")
                                             elide: Text.ElideRight
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
@@ -1093,7 +1088,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             ZaloClient.closeUserProfile();
-                                            ZaloClient.selectConversation(root.strField(mutGrpRow.modelData, "id"), root.strField(mutGrpRow.modelData, "name"), root.strField(mutGrpRow.modelData, "avatar"));
+                                            ZaloClient.selectConversation(JsonField.str(mutGrpRow.modelData, "id"), JsonField.str(mutGrpRow.modelData, "name"), JsonField.str(mutGrpRow.modelData, "avatar"));
                                         }
                                     }
                                 }
@@ -1314,49 +1309,21 @@ Item {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        Rectangle {
+                        ZButton {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 38
-                            radius: 6
-                            color: ThemeManager.hoverColor
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: I18n.t("Hủy", "Cancel")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.isEditing = false
-                            }
+                            variant: "secondary"
+                            text: I18n.t("Hủy", "Cancel")
+                            onClicked: root.isEditing = false
                         }
 
-                        Rectangle {
+                        ZButton {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 38
-                            radius: 6
-                            color: Theme.zaloBlue
-
-                            Text {
-                                anchors.centerIn: parent
-                                textFormat: Text.PlainText
-                                text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...") : I18n.t("Lưu thay đổi", "Save")
-                                font.family: Theme.fontFamily
-                                font.weight: Font.DemiBold
-                                font.pixelSize: Theme.fontBody
-                                color: "#FFFFFF"
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                enabled: !root.profileSaving
-                                onClicked: {
-                                    root.profileSaving = true;
-                                    ZaloClient.updateMyProfile(nameEdit.text, root.editGender, dobEdit.text, bioEdit.text);
-                                }
+                            variant: "primary"
+                            enabled: !root.profileSaving
+                            text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...") : I18n.t("Lưu thay đổi", "Save")
+                            onClicked: {
+                                root.profileSaving = true;
+                                ZaloClient.updateMyProfile(nameEdit.text, root.editGender, dobEdit.text, bioEdit.text);
                             }
                         }
                     }
@@ -1378,6 +1345,22 @@ Item {
         property int groupCount: 0
         property var picked: ({})
         property int pickedCount: 0
+        function matchingGroups(query: string): var {
+            const q = TextUtils.lower(TextUtils.trimmed(query));
+            if (q.length === 0) return groupPicker.groups;
+            const all = groupPicker.groups;
+            const count = all.length;
+            const matches = [];
+            let n = 0;
+            for (let i = 0; i < count; ++i) {
+                const name = JsonField.str(all[i], "name");
+                if (TextUtils.lower(name).indexOf(q) >= 0) {
+                    matches[n] = all[i];
+                    n++;
+                }
+            }
+            return matches;
+        }
         onAboutToShow: {
             groups = ZaloClient.groupsForInvite(ZaloClient.profileUserId);
             groupCount = groups.length;
@@ -1441,24 +1424,15 @@ Item {
                 Layout.fillHeight: true
                 clip: true
                 spacing: 2
-                model: {
-                    const q = groupSearch.text.trim().toLowerCase();
-                    if (q.length === 0) return groupPicker.groups;
-                    const all = groupPicker.groups;
-                    const matches = [];
-                    for (let i = 0; i < all.length; ++i) {
-                        if (all[i].name.toLowerCase().indexOf(q) >= 0) matches.push(all[i]);
-                    }
-                    return matches;
-                }
+                model: groupPicker.matchingGroups(groupSearch.text)
                 delegate: Rectangle {
                     id: groupRow
                     required property var modelData
-                    readonly property string groupId: root.strField(groupRow.modelData, "id")
-                    readonly property string groupName: root.strField(groupRow.modelData, "name")
-                    readonly property string groupAvatar: root.strField(groupRow.modelData, "avatar")
-                    readonly property bool groupIsMember: root.boolField(groupRow.modelData, "isMember")
-                    readonly property bool chosen: root.boolField(groupPicker.picked, groupRow.groupId)
+                    readonly property string groupId: JsonField.str(groupRow.modelData, "id")
+                    readonly property string groupName: JsonField.str(groupRow.modelData, "name")
+                    readonly property string groupAvatar: JsonField.str(groupRow.modelData, "avatar")
+                    readonly property bool groupIsMember: JsonField.flag(groupRow.modelData, "isMember")
+                    readonly property bool chosen: JsonField.flag(groupPicker.picked, groupRow.groupId)
                     width: groupList.width
                     height: Theme.dp(44)
                     radius: Theme.dp(6)
@@ -1466,11 +1440,11 @@ Item {
                     opacity: groupRow.groupIsMember ? 0.6 : 1.0
                     function flip(): void {
                         if (groupRow.groupIsMember) return;
-                        const next = Object.assign({}, groupPicker.picked);
-                        if (next[groupRow.groupId]) delete next[groupRow.groupId];
-                        else next[groupRow.groupId] = true;
+                        const current = groupPicker.picked;
+                        const groupKey = groupRow.groupId;
+                        const next = TextUtils.toggledKey(current, groupKey);
                         groupPicker.picked = next;
-                        groupPicker.pickedCount = Object.keys(next).length;
+                        groupPicker.pickedCount = TextUtils.keyCount(next);
                     }
                     MouseArea {
                         id: groupRowMouse
@@ -1495,8 +1469,8 @@ Item {
                             avatarUrl: groupRow.groupAvatar
                             name: groupRow.groupName
                             isGroup: true
-                            memberCount: root.numField(groupRow.modelData, "memberCount")
-                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, root.numField(groupRow.modelData, "memberCount"))
+                            memberCount: JsonField.num(groupRow.modelData, "memberCount")
+                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, JsonField.num(groupRow.modelData, "memberCount"))
                             showStatusDot: false
                         }
                         Text {
@@ -1540,7 +1514,7 @@ Item {
                     text: groupPicker.pickedCount > 0 ? I18n.t("Thêm (%1)", "Add (%1)").arg(groupPicker.pickedCount)
                                                       : I18n.t("Thêm", "Add")
                     onClicked: {
-                        ZaloClient.groupAdmin.inviteToGroups(ZaloClient.profileUserId, Object.keys(groupPicker.picked));
+                        ZaloClient.groupAdmin.inviteToGroups(ZaloClient.profileUserId, TextUtils.keysOf(groupPicker.picked));
                         groupPicker.close();
                     }
                 }

@@ -573,6 +573,19 @@ QVariantMap ThemeManager::computeSystemPreview() const {
     return out;
 }
 
+QColor ThemeManager::systemPreviewColor(const QString& role) const {
+    const QVariant v = systemPreview().value(role);
+    return v.canConvert<QColor>() ? v.value<QColor>() : QColor();
+}
+
+bool ThemeManager::systemPreviewDark() const {
+    return systemPreview().value(QStringLiteral("dark")).toBool();
+}
+
+QString ThemeManager::uiLinkColorHex() const {
+    return uiLinkColor().name(QColor::HexRgb);
+}
+
 QVariantMap ThemeManager::systemPreview() const {
     if (m_systemPreview.isEmpty()) m_systemPreview = computeSystemPreview();
     return m_systemPreview;
@@ -583,6 +596,72 @@ void ThemeManager::refreshSystemPreview() {
     if (next == m_systemPreview) return;
     m_systemPreview = std::move(next);
     emit systemPreviewChanged();
+}
+
+bool ThemeManager::hasSystemButtonColor() const {
+    return m_themeMode == 2 && m_systemPalette.color(QPalette::Button).isValid();
+}
+
+QColor ThemeManager::buttonFillColor() const {
+    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::Button) : accentColor();
+}
+
+QColor ThemeManager::buttonHoverColor() const {
+    return hasSystemButtonColor() ? buttonFillColor().darker(110) : accentHoverColor();
+}
+
+QColor ThemeManager::buttonTextColor() const {
+    if (!hasSystemButtonColor()) return QColor(QStringLiteral("#FFFFFF"));
+    return buttonFillColor().lightnessF() > 0.6 ? QColor(QStringLiteral("#1F1400")) : QColor(QStringLiteral("#FFFFFF"));
+}
+
+QColor ThemeManager::disabledButtonFillColor() const {
+    if (!hasSystemButtonColor()) return controlFillColor();
+    const QColor fill = m_systemPalette.color(QPalette::Disabled, QPalette::Button);
+    return fill.isValid() ? fill : m_systemPalette.color(QPalette::Button);
+}
+
+QColor ThemeManager::disabledButtonTextColor() const {
+    if (!hasSystemButtonColor()) return textColor();
+    const QColor text = m_systemPalette.color(QPalette::Disabled, QPalette::ButtonText);
+    return text.isValid() ? text : m_systemPalette.color(QPalette::ButtonText);
+}
+
+QColor ThemeManager::secondaryButtonFillColor() const {
+    if (hasSystemButtonColor()) return m_systemPalette.color(QPalette::Button);
+    return controlFillColor();
+}
+
+QColor ThemeManager::secondaryButtonHoverColor() const {
+    if (!hasSystemButtonColor()) return controlFillHoverColor();
+    const QColor base = m_systemPalette.color(QPalette::Button);
+    return base.lightnessF() > 0.5 ? base.darker(106) : base.lighter(120);
+}
+
+QColor ThemeManager::secondaryButtonBorderColor() const {
+    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::Mid) : controlBorderColor();
+}
+
+QColor ThemeManager::secondaryButtonTextColor() const {
+    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::ButtonText) : textColor();
+}
+
+QColor ThemeManager::tonalButtonFillColor() const {
+    if (!hasSystemButtonColor()) return accentTonalColor();
+    QColor fill = m_systemPalette.color(QPalette::Highlight);
+    fill.setAlpha(48);
+    return fill;
+}
+
+QColor ThemeManager::tonalButtonHoverColor() const {
+    if (!hasSystemButtonColor()) return accentTonalColor().darker(106);
+    QColor fill = m_systemPalette.color(QPalette::Highlight);
+    fill.setAlpha(80);
+    return fill;
+}
+
+QColor ThemeManager::tonalButtonTextColor() const {
+    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::Highlight) : accentTonalTextColor();
 }
 
 QColor ThemeManager::primaryColor() const {

@@ -9,8 +9,10 @@ Rectangle {
     id: root
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
+    readonly property real menuMaxWidth: (Window.window ? Window.window.width : 1000) - Theme.dp(16)
     readonly property int rowHeight: root.shortWindow ? Theme.dp(60) : Theme.dp(72)
     readonly property bool windowShowing: UiWindow.showing
+    readonly property real unboundedHeight: 1e9
     objectName: "sidebar"
     width: Theme.sidebarWidth
     color: ThemeManager.surfaceColor
@@ -22,11 +24,54 @@ Rectangle {
     property bool menuConvMarked: false
     property int menuConvLabelId: 0
     property bool menuConvRevealed: false
+    property string filterMode: "type"
 
+    function placeFilterMenu(menu: ZPopupMenu, anchor: Item): void {
+        const gap = Theme.menuGap;
+        const origin = anchor.mapToItem(root, 0, 0);
+        const h = Math.max(menu.height, menu.implicitHeight);
+        const w = menu.width;
+        const left = Math.max(8, Math.min(origin.x + anchor.width - w, root.width - w - Theme.menuGap));
+        let top = origin.y + anchor.height + gap;
+        if (top + h > root.height - 8) top = origin.y - h - gap;
+        top = Math.max(8, Math.min(top, root.height - h - 8));
+        menu.x = left - origin.x;
+        menu.y = top - origin.y;
+    }
+    function refreshFilterMenu(): void {
+        if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton);
+    }
+    Timer {
+        id: filterMenuRefreshTimer
+        interval: 0
+        onTriggered: root.refreshFilterMenu()
+    }
+    Connections {
+        target: ThemeManager
+        function onUiScaleChanged(): void { filterMenuRefreshTimer.restart(); }
+    }
+    Connections {
+        target: typeFilterButton
+        function onXChanged(): void { root.refreshFilterMenu(); }
+        function onYChanged(): void { root.refreshFilterMenu(); }
+        function onWidthChanged(): void { root.refreshFilterMenu(); }
+        function onHeightChanged(): void { root.refreshFilterMenu(); }
+    }
+    function openFilterMenu(mode: string): void {
+        root.filterMode = mode;
+        if (!typeFilterMenu.opened) {
+            root.placeFilterMenu(typeFilterMenu, typeFilterButton);
+            typeFilterMenu.open();
+        }
+    }
     function openConvMenuFor(id: string, revealed: bool, p: point): void {
-        const state = ZaloClient.conversationModel.menuState(id);
-        root.openConvMenu(id, state.pinned, state.muted, state.unread, ZaloClient.isMarkedUnread(id), state.labelId,
-                          revealed, p);
+        const state = (ZaloClient.menuStateOf(id) as ConversationMenuState);
+        const pinned = state.pinned;
+        const muted = state.muted;
+        const unread = state.unread;
+        const labelId = state.labelId;
+        const marked = ZaloClient.isMarkedUnread(id);
+        root.openConvMenu(id, pinned, muted, unread, marked, labelId, revealed, p);
     }
     function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, marked: bool, labelId: int,
                           revealed: bool, p: point): void {
@@ -38,13 +83,20 @@ Rectangle {
         root.menuConvLabelId = labelId;
         root.menuConvRevealed = revealed;
         root.menuRevision++;
-        const h = Math.max(convMenu.height, convMenu.implicitHeight);
-        convMenu.x = Math.max(8, Math.min(p.x, root.width - convMenu.width - 8));
-        convMenu.y = Math.max(8, p.y + h > root.height - 8 ? p.y - h : p.y);
+        root.placeConvMenu(p);
         convMenu.open();
     }
+    function placeConvMenu(p: point): void {
+        const h = Math.max(convMenu.height, convMenu.implicitHeight);
+        const w = convMenu.width;
+        const rootW = root.width;
+        const rootH = root.height;
+        convMenu.x = Math.max(8, Math.min(p.x, rootW - w - 8));
+        convMenu.y = Math.max(8, p.y + h > rootH - 8 ? p.y - h : p.y);
+    }
     property int menuRevision: 0
-    readonly property bool searching: ZaloClient.conversationModel.searchQuery.trim().length > 0
+    readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
+    readonly property bool searching: root.trimmedSearchQuery.length > 0
     property string searchTab: "chats"
     property bool searchTabPicked: false
     readonly property int searchChatCount: convList.count + ZaloClient.hiddenSearch.count
@@ -82,23 +134,24 @@ Rectangle {
             return;
         }
         if (root.searchTabPicked || root.searchTabCount(root.searchTab) > 0) return;
-        const order = ["chats", "people", "messages"];
-        for (let i = 0; i < order.length; ++i) {
-            if (root.searchTabCount(order[i]) > 0) {
-                root.searchTab = order[i];
-                return;
-            }
-        }
+        if (root.searchTabCount("chats") > 0) root.searchTab = "chats";
+        else if (root.searchTabCount("people") > 0) root.searchTab = "people";
+        else if (root.searchTabCount("messages") > 0) root.searchTab = "messages";
     }
     onSearchingChanged: root.pickSearchTab()
-    onSearchChatCountChanged: Qt.callLater(root.pickSearchTab)
+    Timer {
+        id: pickSearchTabTimer
+        interval: 0
+        onTriggered: root.pickSearchTab()
+    }
+    onSearchChatCountChanged: pickSearchTabTimer.restart()
     Connections {
         target: ZaloClient.peopleSearch
-        function onCountChanged(): void { Qt.callLater(root.pickSearchTab); }
+        function onCountChanged(): void { pickSearchTabTimer.restart(); }
     }
     Connections {
         target: ZaloClient.messageSearch
-        function onCountChanged(): void { Qt.callLater(root.pickSearchTab); }
+        function onCountChanged(): void { pickSearchTabTimer.restart(); }
     }
 
     component ViewCategoryTab: Item {
@@ -214,8 +267,8 @@ Rectangle {
     }
 
     Shortcut {
-        sequences: ZaloClient.shortcuts.keys("chat.search")
-        enabled: root.visible && mainWindow.shortcutsLive
+        sequences: ZaloClient.chatSearchShortcut.sequences
+        enabled: root.visible && (ZaloClient.isLoggedIn || ZaloClient.isOfflineMode)
         onActivated: { searchInput.forceActiveFocus(); searchInput.selectAll(); }
     }
 
@@ -302,7 +355,7 @@ Rectangle {
                             function effectiveQuery(): string {
                                 if (!searchInput.preeditText || searchInput.preeditText.length === 0) return searchInput.text;
                                 const pos = Math.max(0, Math.min(searchInput.cursorPosition, searchInput.text.length));
-                                return searchInput.text.substring(0, pos) + searchInput.preeditText + searchInput.text.substring(pos);
+                                return TextUtils.substring(searchInput.text, 0, pos) + searchInput.preeditText + TextUtils.substring(searchInput.text, pos, searchInput.text.length);
                             }
                             function syncQuery(): void {
                                 const q = searchInput.effectiveQuery();
@@ -318,8 +371,8 @@ Rectangle {
                             }
                             onTextChanged: syncQuery()
                             onPreeditTextChanged: syncQuery()
-                            Keys.onReturnPressed: function(event) { event.accepted = true; Qt.inputMethod.commit(); syncQuery(); root.openFirstPersonHit(); }
-                            Keys.onEnterPressed: function(event) { event.accepted = true; Qt.inputMethod.commit(); syncQuery(); root.openFirstPersonHit(); }
+                            Keys.onReturnPressed: function(event) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
+                            Keys.onEnterPressed: function(event) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
                             Timer {
                                 id: searchDebounce
                                 interval: 150
@@ -332,7 +385,7 @@ Rectangle {
                                 }
                             }
                             onActiveFocusChanged: if (activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
-                            Keys.onEscapePressed: { Qt.inputMethod.reset(); text = ""; focus = false; }
+                            Keys.onEscapePressed: { InputMethodControl.reset(); text = ""; focus = false; }
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -357,7 +410,7 @@ Rectangle {
                             iconColor: ThemeManager.secondaryTextColor
                             tooltip: I18n.t("Xóa tìm kiếm", "Clear search")
                             onClicked: {
-                                Qt.inputMethod.reset();
+                                InputMethodControl.reset();
                                 searchInput.text = "";
                                 searchInput.focus = false;
                             }
@@ -488,32 +541,9 @@ Rectangle {
             id: tabBar
             visible: !root.searching
             Layout.fillWidth: true
-            readonly property real controlsWidth: labelFilterButton.width + Theme.dp(4) + typeFilterButton.width + Theme.dp(10)
             readonly property list<string> tabTitles: [I18n.t("Tất cả", "All"), I18n.t("Chưa đọc", "Unread"),
                                                        I18n.t("Khác", "Other"), I18n.t("Nhắn tôi", "Direct")]
-            readonly property real tabsAvailable: Math.max(0, width - Theme.dp(14) - Theme.dp(6) - controlsWidth)
-            readonly property real tabsNaturalWidth: tabMeasure.implicitWidth + (tabTitles.length - 1) * (1 + Theme.dp(8))
-            readonly property real tabFit: tabsNaturalWidth > 0 ? Math.min(1, tabsAvailable / tabsNaturalWidth) : 1
-            readonly property int tabFontPx: Math.max(Theme.fontMicro, Math.floor(Theme.fontBody * tabFit))
-            readonly property int tabSpacing: Math.max(Theme.dp(3), Math.floor(Theme.dp(8) * tabFit))
             Layout.preferredHeight: Theme.dp(36)
-
-            Row {
-                id: tabMeasure
-                visible: false
-                spacing: Theme.dp(8)
-                Repeater {
-                    model: tabBar.tabTitles
-                    Text {
-                        required property string modelData
-                        text: modelData
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Theme.fontBody
-                    }
-                }
-            }
 
             Flickable {
                 anchors.left: parent.left
@@ -532,12 +562,11 @@ Rectangle {
                 Row {
                     id: tabRow
                     height: parent.height
-                    spacing: tabBar.tabSpacing
+                    spacing: Theme.dp(8)
 
                     ViewCategoryTab {
                         categoryKey: ""
                         title: tabBar.tabTitles[0]
-                        fontPx: tabBar.tabFontPx
                     }
 
                     TabDivider {}
@@ -545,7 +574,6 @@ Rectangle {
                     ViewCategoryTab {
                         categoryKey: "unread"
                         title: tabBar.tabTitles[1]
-                        fontPx: tabBar.tabFontPx
                     }
 
                     TabDivider {}
@@ -553,7 +581,6 @@ Rectangle {
                     ViewTab {
                         viewKey: "archived"
                         title: tabBar.tabTitles[2]
-                        fontPx: tabBar.tabFontPx
                         onClicked: ZaloClient.conversationModel.setViewMode("archived")
                     }
 
@@ -562,7 +589,6 @@ Rectangle {
                     ViewTab {
                         viewKey: "direct"
                         title: tabBar.tabTitles[3]
-                        fontPx: tabBar.tabFontPx
                         onClicked: ZaloClient.conversationModel.setViewMode("direct")
                     }
                 }
@@ -574,19 +600,18 @@ Rectangle {
                 anchors.right: typeFilterButton.left
                 anchors.rightMargin: Theme.dp(4)
                 y: Math.round((tabBar.height - height) / 2)
-                readonly property bool hasCurrent: currentText.length > 0
-                readonly property string currentText: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "text")
-                readonly property string currentColor: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "color")
-                function labelField(id: int, key: string): string {
-                    if (id === 0) return "";
-                    const list = ZaloClient.labels.labels;
-                    for (let i = 0; i < list.length; ++i) if (list[i].id === id) return String(list[i][key] || "");
-                    return "";
+                readonly property LabelView currentLabel: {
+                    ZaloClient.labelRows.revision;
+                    return ZaloClient.labelRows.labelById(ZaloClient.conversationModel.labelFilter);
                 }
+                readonly property bool hasCurrent: currentText.length > 0
+                readonly property string currentText: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.text : ""
+                readonly property color currentColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.dotColor : "transparent"
+                readonly property bool currentHasColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.hasColor : false
                 height: Theme.dp(26)
                 width: labelFilterRow.implicitWidth + Theme.dp(14)
                 radius: height / 2
-                color: labelFilterMouse.containsMouse || labelFilterMenu.opened ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                color: labelFilterMouse.containsMouse || (typeFilterMenu.opened && root.filterMode === "label") ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                 Row {
                     id: labelFilterRow
@@ -606,16 +631,10 @@ Rectangle {
                         name: "tag"
                         size: 15
                         color: labelFilterButton.hasCurrent
-                               ? (labelFilterButton.currentColor || Theme.zaloBlue)
+                               ? (labelFilterButton.currentHasColor ? labelFilterButton.currentColor : Theme.zaloBlue)
                                : (labelFilterMouse.containsMouse ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
                     }
 
-                    ZIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron_down"
-                        size: 10
-                        color: ThemeManager.secondaryTextColor
-                    }
                 }
 
                 MouseArea {
@@ -623,62 +642,25 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: labelFilterMenu.open()
+                    onClicked: root.openFilterMenu("label")
+                    Timer {
+                        id: labelOpenTimer
+                        interval: 180
+                        onTriggered: if (labelFilterMouse.containsMouse) root.openFilterMenu("label")
+                    }
+                    onContainsMouseChanged: {
+                        if (containsMouse) labelOpenTimer.restart();
+                        else {
+                            labelOpenTimer.stop();
+                            typeFilterMenu.scheduleClose();
+                        }
+                    }
                     ZTip {
-                        shown: labelFilterMouse.containsMouse && !labelFilterMenu.opened
+                        shown: labelFilterMouse.containsMouse
                         openDelay: 350
                         text: labelFilterButton.hasCurrent
                                   ? (I18n.t("Thẻ: ", "Label: ") + labelFilterButton.currentText)
                                   : I18n.t("Phân loại thẻ", "Filter by label")
-                    }
-                }
-                ZPopupMenu {
-                    id: labelFilterMenu
-                    objectName: "labelFilterMenu"
-                    y: parent.height + Theme.dp(4)
-                    x: parent.width - width
-                    height: Math.min(labelFilterCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(120), root.height - Theme.dp(32)))
-                    contentItem: Flickable {
-                        implicitWidth: labelFilterCol.implicitWidth
-                        clip: true
-                        contentWidth: width
-                        contentHeight: labelFilterCol.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        ColumnLayout {
-                            id: labelFilterCol
-                            width: parent.width
-                            spacing: Theme.dp(2)
-                        ZMenuRow {
-                            showDot: true
-                            checkable: true
-                            label: I18n.t("Tất cả hội thoại", "All conversations")
-                            checked: ZaloClient.conversationModel.labelFilter === 0
-                            onTriggered: { ZaloClient.conversationModel.setLabelFilter(0); labelFilterMenu.close(); }
-                        }
-                        Repeater {
-                            model: labelFilterMenu.opened ? ZaloClient.labels.labels : 0
-                            ZMenuRow {
-                                id: labelRow
-                                required property var modelData
-                                readonly property string dotCol: labelRow.modelData.color || ""
-                                readonly property string labelTitle: labelRow.modelData.text || ""
-                                readonly property int labelId: labelRow.modelData.id || 0
-                                showDot: true
-                                checkable: true
-                                dotColor: labelRow.dotCol
-                                label: labelRow.labelTitle
-                                checked: ZaloClient.conversationModel.labelFilter === labelRow.labelId
-                                onTriggered: { ZaloClient.conversationModel.setLabelFilter(labelRow.labelId); labelFilterMenu.close(); }
-                            }
-                        }
-                        ZMenuDivider {}
-                        ZMenuRow {
-                            icon: "edit"
-                            label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
-                            onTriggered: { labelFilterMenu.close(); ZaloClient.labels.manageOpen = true; }
-                        }
-                        }
                     }
                 }
             }
@@ -694,7 +676,7 @@ Rectangle {
                 radius: height / 2
                 readonly property string currentType: ZaloClient.conversationModel.typeFilter
                 readonly property bool hasCurrent: currentType !== "all"
-                color: typeFilterMenu.opened ? ThemeManager.selectedColor
+                color: (typeFilterMenu.opened && root.filterMode === "type") ? ThemeManager.selectedColor
                      : (hasCurrent ? Theme.zaloBlueLight
                      : (typeFilterMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor))
 
@@ -711,12 +693,6 @@ Rectangle {
                                ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                     }
 
-                    ZIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron_down"
-                        size: 10
-                        color: ThemeManager.secondaryTextColor
-                    }
                 }
 
                 MouseArea {
@@ -724,9 +700,13 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: typeFilterMenu.open()
+                    onClicked: root.openFilterMenu("type")
+                    onContainsMouseChanged: {
+                        if (containsMouse) root.openFilterMenu("type");
+                        else typeFilterMenu.scheduleClose();
+                    }
                     ZTip {
-                        shown: typeFilterMouse.containsMouse && !typeFilterMenu.opened
+                        shown: typeFilterMouse.containsMouse
                         openDelay: 350
                         text: typeFilterButton.currentType === "group"
                                   ? I18n.t("Phân loại hội thoại: Chỉ hội thoại nhóm", "Conversation filter: Groups only")
@@ -743,56 +723,134 @@ Rectangle {
                 ZPopupMenu {
                     id: typeFilterMenu
                     objectName: "typeFilterMenu"
-                    y: parent.height + Theme.dp(4)
-                    x: parent.width - width
-                    contentItem: ColumnLayout {
-                        id: typeFilterCol
-                        spacing: Theme.dp(2)
-                        ZMenuRow {
-                            showDot: true
-                            checkable: true
-                            label: I18n.t("Tất cả hội thoại", "All conversations")
-                            checked: typeFilterButton.currentType === "all"
-                            onTriggered: { ZaloClient.conversationModel.setTypeFilter("all"); typeFilterMenu.close(); }
+                    Timer {
+                        id: filterLeaveTimer
+                        interval: 220
+                        onTriggered: if (!typeFilterMouse.containsMouse && !labelFilterMouse.containsMouse && !filterMenuHover.hovered) typeFilterMenu.close()
+                    }
+                    function scheduleClose(): void {
+                        filterLeaveTimer.restart();
+                    }
+                    Connections {
+                        target: root
+                        function onWidthChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
+                        function onHeightChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
+                    }
+                    width: Math.max(Theme.dp(200), Math.min(root.menuMaxWidth, Math.max(labelProbe.item ? (labelProbe.item as Item).implicitWidth : 0, typeProbe.item ? (typeProbe.item as Item).implicitWidth : 0) + leftPadding + rightPadding))
+                    height: Math.min(filterLoader.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(120), root.height - Theme.dp(32)))
+                    contentItem: Flickable {
+                        implicitWidth: filterLoader.implicitWidth
+                        clip: true
+                        contentWidth: width
+                        contentHeight: filterLoader.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        HoverHandler {
+                            id: filterMenuHover
+                            onHoveredChanged: if (!hovered) filterLeaveTimer.restart()
                         }
-                        ZMenuRow {
-                            showDot: true
-                            checkable: true
-                            objectName: "typeFilterGroup"
-                            label: I18n.t("Chỉ hội thoại nhóm", "Groups only")
-                            checked: typeFilterButton.currentType === "group"
-                            onTriggered: { ZaloClient.conversationModel.setTypeFilter("group"); typeFilterMenu.close(); }
+
+                        Loader {
+                            id: filterLoader
+                            width: parent.width
+                            sourceComponent: root.filterMode === "label" ? labelFilterContent : typeFilterContent
                         }
-                        ZMenuRow {
-                            showDot: true
-                            checkable: true
-                            label: I18n.t("Chỉ hội thoại cá nhân", "Direct chats only")
-                            checked: typeFilterButton.currentType === "direct"
-                            onTriggered: { ZaloClient.conversationModel.setTypeFilter("direct"); typeFilterMenu.close(); }
+                        Loader {
+                            id: labelProbe
+                            visible: false
+                            sourceComponent: labelFilterContent
                         }
-                        ZMenuRow {
-                            showDot: true
-                            checkable: true
-                            objectName: "typeFilterFriend"
-                            label: I18n.t("Chỉ hội thoại bạn bè", "Friends only")
-                            checked: typeFilterButton.currentType === "friend"
-                            onTriggered: { ZaloClient.conversationModel.setTypeFilter("friend"); typeFilterMenu.close(); }
+                        Loader {
+                            id: typeProbe
+                            visible: false
+                            sourceComponent: typeFilterContent
                         }
-                        ZMenuRow {
-                            showDot: true
-                            checkable: true
-                            objectName: "typeFilterStranger"
-                            label: I18n.t("Chỉ hội thoại người lạ", "Strangers only")
-                            checked: typeFilterButton.currentType === "stranger"
-                            onTriggered: { ZaloClient.conversationModel.setTypeFilter("stranger"); typeFilterMenu.close(); }
+                    }
+
+                    Component {
+                        id: labelFilterContent
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: Theme.dp(2)
+                            ZMenuRow {
+                                showDot: true
+                                checkable: true
+                                label: I18n.t("Tất cả hội thoại", "All conversations")
+                                checked: ZaloClient.conversationModel.labelFilter === 0
+                                onTriggered: { ZaloClient.conversationModel.setLabelFilter(0); typeFilterMenu.close(); }
+                            }
+                            Repeater {
+                                model: ZaloClient.labelRows.rows
+                                ZMenuRow {
+                                    id: labelRow
+                                    required property LabelView modelData
+                                    showDot: true
+                                    checkable: true
+                                    dotColor: labelRow.modelData.dotColor
+                                    label: labelRow.modelData.text
+                                    checked: ZaloClient.conversationModel.labelFilter === labelRow.modelData.id
+                                    onTriggered: { ZaloClient.conversationModel.setLabelFilter(labelRow.modelData.id); typeFilterMenu.close(); }
+                                }
+                            }
+                            ZMenuDivider {}
+                            ZMenuRow {
+                                icon: "edit"
+                                label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
+                                onTriggered: { typeFilterMenu.close(); ZaloClient.labels.manageOpen = true; }
+                            }
                         }
-                        ZMenuDivider {}
-                        ZMenuRow {
-                            objectName: "markAllReadRow"
-                            enabled: ZaloClient.conversationModel.totalUnreadCount > 0
-                            icon: "check"
-                            label: I18n.t("Đánh dấu đã đọc", "Mark as read")
-                            onTriggered: { typeFilterMenu.close(); markAllReadDialog.open(); }
+                    }
+
+                    Component {
+                        id: typeFilterContent
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: Theme.dp(2)
+                            ZMenuRow {
+                                showDot: true
+                                checkable: true
+                                label: I18n.t("Tất cả hội thoại", "All conversations")
+                                checked: typeFilterButton.currentType === "all"
+                                onTriggered: { ZaloClient.conversationModel.setTypeFilter("all"); typeFilterMenu.close(); }
+                            }
+                            ZMenuRow {
+                                showDot: true
+                                checkable: true
+                                objectName: "typeFilterGroup"
+                                label: I18n.t("Chỉ hội thoại nhóm", "Groups only")
+                                checked: typeFilterButton.currentType === "group"
+                                onTriggered: { ZaloClient.conversationModel.setTypeFilter("group"); typeFilterMenu.close(); }
+                            }
+                            ZMenuRow {
+                                showDot: true
+                                checkable: true
+                                label: I18n.t("Chỉ hội thoại cá nhân", "Direct chats only")
+                                checked: typeFilterButton.currentType === "direct"
+                                onTriggered: { ZaloClient.conversationModel.setTypeFilter("direct"); typeFilterMenu.close(); }
+                            }
+                            ZMenuRow {
+                                showDot: true
+                                checkable: true
+                                objectName: "typeFilterFriend"
+                                label: I18n.t("Chỉ hội thoại bạn bè", "Friends only")
+                                checked: typeFilterButton.currentType === "friend"
+                                onTriggered: { ZaloClient.conversationModel.setTypeFilter("friend"); typeFilterMenu.close(); }
+                            }
+                            ZMenuRow {
+                                showDot: true
+                                checkable: true
+                                objectName: "typeFilterStranger"
+                                label: I18n.t("Chỉ hội thoại người lạ", "Strangers only")
+                                checked: typeFilterButton.currentType === "stranger"
+                                onTriggered: { ZaloClient.conversationModel.setTypeFilter("stranger"); typeFilterMenu.close(); }
+                            }
+                            ZMenuDivider {}
+                            ZMenuRow {
+                                objectName: "markAllReadRow"
+                                enabled: ZaloClient.conversationModel.totalUnreadCount > 0
+                                icon: "check"
+                                label: I18n.t("Đánh dấu đã đọc", "Mark as read")
+                                onTriggered: { typeFilterMenu.close(); markAllReadDialog.open(); }
+                            }
                         }
                     }
                 }
@@ -854,7 +912,7 @@ Rectangle {
             visible: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitList.contentHeight, Theme.dp(64) * 4) : Number.POSITIVE_INFINITY
+            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitList.contentHeight, Theme.dp(64) * 4) : root.unboundedHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: ZaloClient.hiddenSearch
@@ -916,27 +974,31 @@ Rectangle {
 
             property bool pinnedToTop: true
             onMovementEnded: convList.pinnedToTop = convList.atYBeginning
+            Timer {
+                id: beginningTimer
+                interval: 0
+                onTriggered: convList.positionViewAtBeginning()
+            }
             Connections {
                 target: ZaloClient.conversationModel
                 function onRowsMoved(parent: var, start: int, end: int, destination: var, row: int) {
-                    if (row === 0 && convList.pinnedToTop) Qt.callLater(() => convList.positionViewAtBeginning());
+                    if (row === 0 && convList.pinnedToTop) beginningTimer.restart();
                 }
                 function onRowsInserted(parent: var, first: int, last: int) {
-                    if (first === 0 && convList.pinnedToTop) Qt.callLater(() => convList.positionViewAtBeginning());
+                    if (first === 0 && convList.pinnedToTop) beginningTimer.restart();
                 }
             }
 
-            property double now: Date.now()
+            property double now: TextUtils.nowMs()
             Timer {
                 interval: 60000
                 running: convList.visible && root.windowShowing
                 repeat: true
-                onTriggered: convList.now = Date.now()
+                onTriggered: convList.now = TextUtils.nowMs()
             }
 
             function relativeTime(ts: real, fallback: string): string {
                 if (!ts || ts < 946684800000) return fallback || "";
-                var lang = I18n.currentLanguage;
                 var diffMin = Math.floor((convList.now - ts) / 60000);
                 if (diffMin < 1) return I18n.t("Vừa xong", "Now");
                 if (diffMin < 60) return diffMin + I18n.t(" phút", " min");
@@ -944,8 +1006,7 @@ Rectangle {
                 if (diffHour < 24) return diffHour + I18n.t(" giờ", " h");
                 var diffDay = Math.floor(diffHour / 24);
                 if (diffDay < 7) return diffDay + I18n.t(" ngày", " d");
-                var d = new Date(ts);
-                return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2);
+                return Qt.formatDate(new Date(ts), "dd/MM");
             }
 
             delegate: Rectangle {
@@ -1033,9 +1094,14 @@ Rectangle {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: function(mouse) {
                         if (mouse.button === Qt.RightButton) {
-                            root.openConvMenu(itemDelegate.id, itemDelegate.isPinned, itemDelegate.isMuted, itemDelegate.unreadCount > 0,
-                                              ZaloClient.isMarkedUnread(itemDelegate.id), itemDelegate.labelId, false,
-                                              mouseArea.mapToItem(root, mouse.x, mouse.y));
+                            const convId = itemDelegate.id;
+                            const pinned = itemDelegate.isPinned;
+                            const muted = itemDelegate.isMuted;
+                            const unread = itemDelegate.unreadCount > 0;
+                            const labelId = itemDelegate.labelId;
+                            const pos = mouseArea.mapToItem(root, mouse.x, mouse.y);
+                            const marked = ZaloClient.isMarkedUnread(convId);
+                            root.openConvMenu(convId, pinned, muted, unread, marked, labelId, false, pos);
                             return;
                         }
                         if (ZaloClient.needsHiddenPin(itemDelegate.id)) ZaloClient.requestHiddenFlow("open", itemDelegate.id, false);
@@ -1058,7 +1124,7 @@ Rectangle {
                         isGroup: itemDelegate.isGroup
                         isVerified: itemDelegate.isOfficial
                         memberCount: itemDelegate.memberCount
-                        memberAvatars: itemDelegate.memberAvatars || []
+                        memberAvatars: itemDelegate.memberAvatars
                         showStatusDot: !itemDelegate.isGroup && !itemDelegate.isOfficial
                     }
 
@@ -1106,11 +1172,11 @@ Rectangle {
                                     if (itemDelegate.isTyping) return I18n.t("Đang soạn tin...", "Typing...");
                                     if (ZaloClient.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
                                     if (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) {
-                                        return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/[\r\n\u2028\u2029]+/g, " ");
+                                        return I18n.t("[Bản nháp] ", "[Draft] ") + TextUtils.flattenLines(itemDelegate.draft);
                                     }
                                     if (itemDelegate.lastMessage && itemDelegate.lastMessage.length > 0) {
-                                        return ((itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage)
-                                               .replace(/[\r\n\u2028\u2029]+/g, " ");
+                                        return TextUtils.flattenLines(TextUtils.localizeNotice((itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage,
+                                                                                               I18n.currentLanguage === "en"));
                                     }
                                     if (itemDelegate.isGroup) {
                                         return itemDelegate.memberCount > 0
@@ -1302,8 +1368,10 @@ Rectangle {
                 TapHandler { onTapped: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId) }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: (point) => root.openHitMenu({ msgId: hitRow.msgId, convId: hitRow.convId, text: hitRow.text },
-                                                          hitRow.mapToItem(root, point.position.x, point.position.y))
+                    onTapped: function(point) {
+                        const pos = hitRow.mapToItem(root, point.position.x, point.position.y);
+                        root.openHitMenu(hitRow.msgId, hitRow.convId, hitRow.text, pos);
+                    }
                 }
                 SearchHitRow {
                     anchors.fill: parent
@@ -1339,13 +1407,23 @@ Rectangle {
         }
     }
 
-    property var menuHit: ({})
-    function openHitMenu(hit: var, p: point): void {
-        root.menuHit = hit;
-        const h = Math.max(hitMenu.height, hitMenu.implicitHeight);
-        hitMenu.x = Math.max(8, Math.min(p.x, root.width - hitMenu.width - 8));
-        hitMenu.y = Math.max(8, p.y + h > root.height - 8 ? p.y - h : p.y);
+    property string menuHitMsgId: ""
+    property string menuHitConvId: ""
+    property string menuHitText: ""
+    function openHitMenu(msgId: string, convId: string, text: string, p: point): void {
+        root.menuHitMsgId = msgId;
+        root.menuHitConvId = convId;
+        root.menuHitText = text;
+        root.placeHitMenu(p);
         hitMenu.open();
+    }
+    function placeHitMenu(p: point): void {
+        const h = Math.max(hitMenu.height, hitMenu.implicitHeight);
+        const w = hitMenu.width;
+        const rootW = root.width;
+        const rootH = root.height;
+        hitMenu.x = Math.max(8, Math.min(p.x, rootW - w - 8));
+        hitMenu.y = Math.max(8, p.y + h > rootH - 8 ? p.y - h : p.y);
     }
 
     ZPopupMenu {
@@ -1356,31 +1434,89 @@ Rectangle {
             ZMenuRow {
                 icon: "open_external"
                 label: I18n.t("Mở tin nhắn", "Open message")
-                onTriggered: { hitMenu.close(); ZaloClient.openMessageFromSearch(root.menuHit.convId, root.menuHit.msgId); }
+                onTriggered: { hitMenu.close(); ZaloClient.openMessageFromSearch(root.menuHitConvId, root.menuHitMsgId); }
             }
             ZMenuRow {
-                visible: root.menuHit.convId === ZaloClient.currentConversationId
+                visible: root.menuHitConvId === ZaloClient.currentConversationId
                 icon: "reply"
                 label: I18n.t("Trả lời", "Reply")
-                onTriggered: { hitMenu.close(); ZaloClient.setReplyTarget(root.menuHit.msgId); }
+                onTriggered: { hitMenu.close(); ZaloClient.setReplyTarget(root.menuHitMsgId); }
             }
             ZMenuRow {
-                visible: root.menuHit.convId === ZaloClient.currentConversationId
+                visible: root.menuHitConvId === ZaloClient.currentConversationId
                 icon: "forward"
                 label: I18n.t("Chuyển tiếp", "Forward")
-                onTriggered: { hitMenu.close(); ZaloClient.openForwardModal(root.menuHit.msgId, root.menuHit.text); }
+                onTriggered: { hitMenu.close(); ZaloClient.openForwardModal(root.menuHitMsgId, root.menuHitText); }
             }
             ZMenuRow {
-                visible: (root.menuHit.text || "").length > 0
+                visible: root.menuHitText.length > 0
                 icon: "copy"
                 label: I18n.t("Sao chép", "Copy")
-                onTriggered: { hitMenu.close(); ZaloClient.copyText(root.menuHit.text); }
+                onTriggered: { hitMenu.close(); ZaloClient.copyText(root.menuHitText); }
+            }
+        }
+    }
+
+    function openLabelSubMenu(): void {
+        const p = labelParentRow.mapToItem(root, 0, 0);
+        const gap = Theme.dp(4);
+        const dp6 = Theme.dp(6);
+        const rootW = root.width;
+        const rootH = root.height;
+        const parentX = convMenu.x;
+        const parentW = convMenu.width;
+        const subW = labelSubMenu.width;
+        const subH = labelSubMenu.height;
+        const subOpened = labelSubMenu.opened;
+        const rightX = parentX + parentW + gap;
+        labelSubMenu.x = rightX + subW <= rootW ? rightX : Math.max(8, parentX - subW - gap);
+        labelSubMenu.y = Math.max(8, Math.min(p.y - dp6, rootH - subH - 8));
+        if (!subOpened) labelSubMenu.open();
+    }
+
+    ZPopupMenu {
+        id: labelSubMenu
+        objectName: "labelSubMenu"
+
+        Timer {
+            id: labelSubLeaveTimer
+            interval: 220
+            onTriggered: if (!labelParentHover.hovered && !labelSubHover.hovered) labelSubMenu.close()
+        }
+        function scheduleClose(): void {
+            labelSubLeaveTimer.restart();
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Theme.dp(2)
+            HoverHandler {
+                id: labelSubHover
+                onHoveredChanged: if (!hovered) labelSubLeaveTimer.restart()
+            }
+            Repeater {
+                model: (labelSubMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labelRows.rows : 0
+                ZMenuRow {
+                    required property LabelView modelData
+                    showDot: true
+                    checkable: true
+                    dotColor: modelData.dotColor
+                    label: modelData.text
+                    checked: root.menuConvLabelId === modelData.id
+                    onTriggered: { ZaloClient.labels.assign(root.menuConvId, modelData.id); labelSubMenu.close(); convMenu.close(); }
+                }
+            }
+            ZMenuDivider {}
+            ZMenuRow {
+                icon: "edit"
+                label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
+                onTriggered: { labelSubMenu.close(); convMenu.close(); ZaloClient.labels.manageOpen = true; }
             }
         }
     }
 
     ZPopupMenu {
         id: convMenu
+        onClosed: labelSubMenu.close()
         height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), root.height - Theme.dp(24)))
 
         contentItem: Flickable {
@@ -1421,47 +1557,42 @@ Rectangle {
                 label: I18n.t("Bật thông báo", "Unmute")
                 onTriggered: { ZaloClient.muteConversationFor(root.menuConvId, 0); convMenu.close(); }
             }
+            ListModel {
+                id: muteOptionModel
+                ListElement { vi: "Tắt thông báo 1 giờ"; en: "Mute for 1 hour"; seconds: 3600 }
+                ListElement { vi: "Tắt thông báo 4 giờ"; en: "Mute for 4 hours"; seconds: 14400 }
+                ListElement { vi: "Tắt đến 8 giờ sáng"; en: "Mute until 8 AM"; seconds: -2 }
+                ListElement { vi: "Tắt cho đến khi mở lại"; en: "Mute until I turn it back on"; seconds: -1 }
+            }
             Repeater {
-                model: convMenu.opened ? [ { vi: "Tắt thông báo 1 giờ", en: "Mute for 1 hour", s: 3600 },
-                         { vi: "Tắt thông báo 4 giờ", en: "Mute for 4 hours", s: 14400 },
-                         { vi: "Tắt đến 8 giờ sáng", en: "Mute until 8 AM", s: -2 },
-                         { vi: "Tắt cho đến khi mở lại", en: "Mute until I turn it back on", s: -1 } ] : []
+                model: convMenu.opened ? muteOptionModel : null
                 ZMenuRow {
-                    required property var modelData
+                    required property string vi
+                    required property string en
+                    required property int seconds
                     visible: root.menuConvMuted !== true
                     icon: "bell_off"
-                    label: I18n.t(modelData.vi, modelData.en)
-                    onTriggered: { ZaloClient.muteConversationFor(root.menuConvId, modelData.s); convMenu.close(); }
+                    label: I18n.t(vi, en)
+                    onTriggered: { ZaloClient.muteConversationFor(root.menuConvId, seconds); convMenu.close(); }
                 }
             }
             ZMenuDivider {
                 visible: ZaloClient.labels.loaded
             }
-            Text {
-                visible: ZaloClient.labels.loaded
-                Layout.leftMargin: Theme.dp(10)
-                text: I18n.t("Phân loại", "Label")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
-            }
-            Repeater {
-                model: (convMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labels.labels : 0
-                ZMenuRow {
-                    required property var modelData
-                    showDot: true
-                    checkable: true
-                    dotColor: modelData.color
-                    label: modelData.text
-                    checked: root.menuConvLabelId === modelData.id
-                    onTriggered: { ZaloClient.labels.assign(root.menuConvId, modelData.id); convMenu.close(); }
-                }
-            }
             ZMenuRow {
+                id: labelParentRow
                 visible: ZaloClient.labels.loaded
-                icon: "edit"
-                label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
-                onTriggered: { convMenu.close(); ZaloClient.labels.manageOpen = true; }
+                icon: "label"
+                label: I18n.t("Phân loại", "Label")
+                hasSubmenu: true
+                onTriggered: root.openLabelSubMenu()
+                HoverHandler {
+                    id: labelParentHover
+                    onHoveredChanged: {
+                        if (hovered) root.openLabelSubMenu();
+                        else labelSubMenu.scheduleClose();
+                    }
+                }
             }
             ZMenuDivider {}
             ZMenuRow {

@@ -178,6 +178,13 @@ public:
     QHash<QString, qint64> syncCheckpoints();
     QSet<QString> existingMessageIds(const QStringList& ids);
     QString serverCopyOf(const QString& convId, const QString& cliMsgId, const QString& senderId, bool mine);
+    struct ServerCopyCandidate {
+        QString id;
+        bool mine{false};
+        QString senderId;
+    };
+    using ServerCopyMap = QHash<QString, QVector<ServerCopyCandidate>>;
+    ServerCopyMap serverCopiesFor(const QString& convId, const QStringList& cliIds);
     bool saveSyncCheckpoints(const QHash<QString, qint64>& checkpoints);
     struct UnreadReaction {
         QString msgId;

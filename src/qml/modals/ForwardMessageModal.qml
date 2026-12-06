@@ -12,12 +12,15 @@ Item {
 
     property string filterText: ""
     readonly property string mode: ZaloClient.ui.forwardMode
-    property var sentIds: ({})
+    readonly property IdSet sentIds: IdSet {}
+    MemberRoster {
+        id: friendRoster
+    }
 
     Timer {
         id: filterTimer
         interval: 150
-        onTriggered: root.filterText = filterInput.text.trim().toLowerCase()
+        onTriggered: root.filterText = ZaloClient.social.normalizedQuery(filterInput.text)
     }
 
     function closeModal(): void {
@@ -26,52 +29,52 @@ Item {
     }
 
 
-    property var pendingIds: ({})
+    readonly property IdSet pendingIds: IdSet {}
 
     Connections {
         target: ZaloClient
         function onForwardResult(threadId: string, ok: bool): void {
-            const pending = Object.assign({}, root.pendingIds);
-            delete pending[threadId];
-            root.pendingIds = pending;
+            root.pendingIds.toggle(threadId);
             if (!ok) return;
-            const next = Object.assign({}, root.sentIds);
-            next[threadId] = true;
-            root.sentIds = next;
+            root.sentIds.add(threadId);
         }
     }
 
     function sendTo(id: string, name: string): void {
-        if (id.length === 0 || root.sentIds[id] || root.pendingIds[id]) return;
+        if (id.length === 0 || root.sentIds.contains(id) || root.pendingIds.contains(id)) return;
         if (root.mode === "card") {
             ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
         } else if (root.mode === "pickContact") {
             ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
         } else {
-            const pending = Object.assign({}, root.pendingIds);
-            pending[id] = true;
-            root.pendingIds = pending;
+            root.pendingIds.add(id);
             if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
             else ZaloClient.forwardMessage(id, ZaloClient.ui.forwardSourceMsgId);
             return;
         }
-        const next = Object.assign({}, root.sentIds);
-        next[id] = true;
-        root.sentIds = next;
+        root.sentIds.add(id);
         if (root.mode === "pickContact") root.closeModal();
     }
 
+    onModeChanged: root.refreshAll()
+    onFilterTextChanged: root.refreshAll()
     Component.onCompleted: visibleChanged()
     onVisibleChanged: {
         if (visible) {
             filterTimer.stop()
             filterInput.text = ""
             root.filterText = ""
-            root.sentIds = ({})
+            root.sentIds.clear()
             filterInput.forceActiveFocus()
         } else {
             filterTimer.stop()
         }
+        root.refreshAll()
+    }
+
+    function refreshAll(): void {
+        ZaloClient.social.setForwardTargets(root.visible && root.mode !== "pickContact" ? ZaloClient.conversationsForForward(root.filterText) : ZaloClient.social.noMembers);
+        friendRoster.setShown(root.visible && root.mode === "pickContact" ? ZaloClient.friendsForCard(root.filterText) : ZaloClient.social.noMembers);
     }
 
     ZModalScrim {
@@ -218,7 +221,7 @@ Item {
                         selectByMouse: true
                         clip: true
                         onTextChanged: {
-                            if (text.trim().length === 0) {
+                            if (TextUtils.isBlank(text)) {
                                 filterTimer.stop()
                                 root.filterText = ""
                             } else {
@@ -268,11 +271,11 @@ Item {
                 property string rowAvatar: ""
                 property string rowSub: ""
                 property bool rowIsGroup: false
-                property var rowMembers: []
+                property var rowMembers: ZaloClient.social.noMembers
                 property int rowMemberCount: 0
                 property bool rowHidden: false
-                readonly property bool sent: root.sentIds[rowItem.rowId] === true
-                readonly property bool pending: root.pendingIds[rowItem.rowId] === true
+                readonly property bool sent: root.sentIds.count > 0 && root.sentIds.contains(rowItem.rowId)
+                readonly property bool pending: root.pendingIds.count > 0 && root.pendingIds.contains(rowItem.rowId)
                 radius: 8
                 color: rowHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 visible: !rowItem.rowHidden
@@ -307,7 +310,7 @@ Item {
                         Text {
                             visible: rowItem.rowSub.length > 0
                             Layout.fillWidth: true
-                            text: rowItem.rowSub.replace(/[\r\n\u2028\u2029]+/g, " ")
+                            text: TextUtils.flattenLines(rowItem.rowSub)
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
@@ -342,19 +345,19 @@ Item {
                     visible: root.mode !== "pickContact"
                     anchors.fill: parent
                     clip: true
-                    model: (root.visible && root.mode !== "pickContact") ? ZaloClient.conversationsForForward(root.filterText) : null
+                    model: ZaloClient.social.forwardTargets
                     spacing: 4
                     T.ScrollBar.vertical: ZScrollBar { active: true; width: 6 }
                     delegate: TargetRow {
-                        required property var modelData
+                        required property ForwardTargetView modelData
                         width: targetList.width
-                        rowId: modelData.id || ""
-                        rowName: modelData.name || (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                        rowAvatar: modelData.avatarUrl || ""
-                        rowIsGroup: !!modelData.isGroup
-                        rowMemberCount: modelData.memberCount || 0
-                        rowMembers: modelData.memberAvatars || []
-                        rowSub: modelData.lastMessage || (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
+                        rowId: modelData.id
+                        rowName: modelData.name.length > 0 ? modelData.name : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
+                        rowAvatar: modelData.avatarUrl
+                        rowIsGroup: modelData.isGroup
+                        rowMemberCount: modelData.memberCount
+                        rowMembers: modelData.memberAvatars
+                        rowSub: modelData.lastMessage.length > 0 ? modelData.lastMessage : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
                     }
                 }
 
@@ -371,15 +374,15 @@ Item {
                     visible: root.mode === "pickContact"
                     anchors.fill: parent
                     clip: true
-                    model: (root.visible && root.mode === "pickContact") ? ZaloClient.friendsForCard(root.filterText) : 0
+                    model: friendRoster.shown
                     spacing: 4
                     T.ScrollBar.vertical: ZScrollBar { active: true; width: 6 }
                     delegate: TargetRow {
-                        required property var modelData
+                        required property SocialMemberView modelData
                         width: friendList.width
                         rowId: modelData.id
                         rowName: modelData.name
-                        rowAvatar: modelData.avatar || ""
+                        rowAvatar: modelData.avatar
                     }
                 }
 
@@ -399,29 +402,10 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
-                    width: 80
-                    height: 32
-                    radius: 6
-                    color: closeBtnHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: I18n.t("Đóng", "Close")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
-                    }
-
-                    MouseArea {
-                        id: closeBtnHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.closeModal()
-                    }
+                ZButton {
+                    variant: "secondary"
+                    text: I18n.t("Đóng", "Close")
+                    onClicked: root.closeModal()
                 }
             }
         }

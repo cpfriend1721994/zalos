@@ -10,6 +10,7 @@ Rectangle {
     property bool headerOverflow: false
     property bool headerSearchOverflow: false
     property bool searchOpen: false
+    readonly property list<var> noMemberAvatars: []
     signal headerTargetRequested()
     signal searchToggled()
     signal moreRequested(Item anchor)
@@ -50,7 +51,7 @@ Rectangle {
             isGroup: ZaloClient.currentConversationIsGroup
             isVerified: ZaloClient.currentConversationIsOfficial || ZaloClient.currentConversationIsCloud
             memberCount: ZaloClient.currentConversationMemberCount
-            memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : []
+            memberAvatars: ZaloClient.currentConversationIsGroup ? ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount) : bar.noMemberAvatars
             showStatusDot: !ZaloClient.currentConversationIsGroup && !ZaloClient.currentConversationIsOfficial && !ZaloClient.currentConversationIsCloud
 
             MouseArea {
@@ -69,7 +70,7 @@ Rectangle {
 
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.maximumWidth: Number.POSITIVE_INFINITY
+            Layout.maximumWidth: 1 / 0
             spacing: 2
 
             Text {

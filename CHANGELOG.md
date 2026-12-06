@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.4] - 2026-12-07
+
+### Changed
+
+- **Recalled Messages Follow The Language:** a recalled message, its quote and its line in the conversation list show "Message recalled" or "Message deleted" in the language you chose, also in messages loaded before the change. The "You:" prefix in the conversation list follows the language too.
+- **Chat Status Follows The Language:** the status line in the chat header (for example "Active now" or "Last seen 5 minutes ago") changes language as soon as you switch, without opening the chat again.
+- **Faster Contacts and Phone Import:** the contact list no longer rebuilds when nothing changed, a phone history import looks up existing copies once per conversation instead of once per message, and large group read lists merge without repeated scans.
+- **Friend Request Tabs Show Counts:** the Received, Sent, Group invites and Recommended tabs show how many items each holds, and the "Received requests (n)" heading on the left is gone, since the tabs now show the counts.
+- **Sound Settings On One Row:** "Message sound" and "Incoming call ringtone" in Settings › Notifications sit side by side in a wide window, and stack when the window is narrow.
+- **Buttons Match Across Settings:** the "Start sync", "Cancel", "Close", "Cancel", "Save" and "Create group" buttons use the same button style, height and hover as the rest of the app.
+- **Start Sync Beside The Text:** the "Start sync" button in Settings › Sync sits on the same row as the description, centred vertically. In a narrow window it moves below the text.
+- **Auto-Save Media Order:** the auto-save switches in Settings › Sync follow the order of the backup card (Photos, Videos, Files, Voice), and the voice switch is labelled "Tin thoại".
+
+### Fixed
+
+- **Bank Logos On A White Plate:** the bank logo on a bank transfer card and in the bar above the message box sits on a white rounded plate, so it stays readable in dark mode.
+- **Emoji Picker Opens On The Right:** the emoji picker opens at the right edge of the chat, as in the compact composer, instead of the left edge.
+- **Tools Menu Stays In Place:** the "⋯" tools menu keeps its distance above the message box when you hover it, type more lines or zoom, instead of jumping to another corner.
+- **Stranger Call Notice In Vietnamese:** "… doesn't want to receive calls from strangers." and the matching message notice show in Vietnamese when the app language is Vietnamese.
+- **Group Calls In The Chat Look Like Calls:** the group call start and "Group call ended" entries show as call cards like one-to-one calls, with the time and the call back button, instead of plain text or a link card.
+- **System Theme Button Colour:** in the System theme, primary buttons use the button colour of the desktop theme, and fall back to the accent colour when the desktop provides none.
+- **Special Notices In Vietnamese:** Zalo's special notices, such as "… doesn't want to receive calls from strangers." and the birthday and card fallbacks, show in Vietnamese when the app language is Vietnamese and a known text exists. Other English text from Zalo is kept as Zalo sent it.
+- **Internal Names Hidden:** special messages no longer show Zalo's internal names, such as "sendBubbleMessage" or "sendGroupCallMessage", as their text; the description is shown instead.
+- **Menus Open On Hover:** the label filter, conversation filter, account and zBusiness menus open when the pointer rests on their button, and close shortly after the pointer leaves both the button and the menu. Clicking still opens them.
+- **Filter Menus Stay In The Window:** the label and conversation filter menus stay inside the window and open upwards when there is no room below.
+- **zBusiness Tools Corners:** the top corners of the zBusiness tools window are rounded again; its header and tab bar no longer paint square corners over the rounding.
+- **Label And Type Filter In One Menu:** hovering the label button or the conversation filter button opens the same menu, which shows the labels or the conversation filters for the button you hover. The menu keeps the same gap from the top and from the right edge.
+- **Storage Section Order:** call recordings sit above the temporary cache, and each block in Data & storage starts with a short note.
+- **Contacts Category Switch Fix:** switching the contact category (for example to Friend requests) no longer closes the app.
+- **Like Reaction Color:** the default like reaction shows the colored thumbs-up emoji in the composer and the quick-react button again.
+- **System Theme Buttons:** in the system theme, every button type takes its fill, border, hover, text and disabled colors from the system palette; danger buttons keep the Zalos red because the system palette has no warning or error role.
+- **Filter Tabs Keep Their Size:** the conversation tabs (All, Unread, Other, Direct) keep the normal font size and spacing; when they do not fit the row scrolls, and the label and conversation filter buttons no longer show a down arrow.
+- **Message Box Setting In Chat:** the classic message box switch moved from Appearance to the Chat settings tab.
+- **Menu Gap Matches Everywhere:** the label and filter menu, the composer tool menu and the emoji, sticker and GIF picker keep one 10 dp gap from their anchor and from the window edge. In the classic message box the emoji picker opens at the left corner.
+- **Label Submenu In Chat Menu:** the conversation right-click menu shows Label as one row; hovering or clicking it opens the label list beside the menu.
+- **Friend Requests Without Reload:** the empty friend request list no longer shows a Reload button, since requests refresh on their own.
+- **Sound Preview Icon:** the message and ringtone pickers in Notifications show a speaker button right after the sound list; it switches to a stop icon while the sound plays.
+- **Poll Voters Page Redesign:** the voters view groups people under each option with a count pill and a share bar, shows avatars with names, marks your own vote with a "Bạn" tag and keeps an empty-state line for options nobody picked.
+- **Emoji Search Placeholder Fits:** the emoji search hint stays inside the picker at 125 % and 150 % zoom instead of running past its right edge.
+- **Type Filter Button Highlight:** the conversation filter button lights up only while its own menu is open, not while the label menu is open from the label button.
+- **Reaction Bar Stays Still:** the quick reaction bar keeps its buttons while the pointer moves over it and clicks, instead of rebuilding them on every hover.
+- **Filter Menu Fits Long Labels:** the merged label and conversation filter menu grows to fit the longest label, also at 125 % and 150 % zoom, instead of cutting the text with an ellipsis.
+- **Filter Menu Same Width:** the label and conversation filter lists share one menu width, wide enough for the longest label or filter text, and the menu's right edge lines up with the filter button.
+- **Filter Tooltips Stay Visible:** hovering the label or filter button shows its name above the button, also while the menu is open.
+- **Clear And Delete Buttons:** "Clear archive", "Clear now" and "Clear all" in Storage, the clear buttons in cache details, "Clear all" for composer drafts, "Delete conversation" and group invite deletion use the filled red style, so the destructive action is easy to spot.
+- **Send Buttons:** the bank card send button and "Message" on a shared contact card use the filled blue style.
+
+---
+
 ## [1.4.3] - 2026-12-06
 
 ### Added

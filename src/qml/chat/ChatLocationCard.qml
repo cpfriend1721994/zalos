@@ -14,9 +14,9 @@ ColumnLayout {
     property string senderName
     property string text
     spacing: 8
-    readonly property bool hasCoords: !!(locCard.extra && locCard.extra.hasCoords)
-    readonly property real lat: locCard.hasCoords ? Number(locCard.extra.lat || 0) : 0
-    readonly property real lng: locCard.hasCoords ? Number(locCard.extra.lng || 0) : 0
+    readonly property bool hasCoords: JsonField.flag(locCard.extra, "hasCoords")
+    readonly property real lat: locCard.hasCoords ? JsonField.num(locCard.extra, "lat") : 0
+    readonly property real lng: locCard.hasCoords ? JsonField.num(locCard.extra, "lng") : 0
     readonly property bool hasThumb: locCard.mediaUrl.length > 0
     property bool thumbFailed: false
     readonly property string thumbKey: locCard.mediaUrl
@@ -84,7 +84,7 @@ ColumnLayout {
                     height: 256
                     asynchronous: true
                     cache: true
-                    source: onMap ? "image://media/" + encodeURIComponent(
+                    source: onMap ? "image://media/" + TextUtils.urlEncode(
                         "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png") : ""
                 }
             }
@@ -178,7 +178,7 @@ ColumnLayout {
             Text {
                 visible: text.length > 0
                 Layout.fillWidth: true
-                text: locCard.isLocation ? (locCard.extra.desc || locCard.extra.coords || "") : ""
+                text: locCard.isLocation ? (JsonField.str(locCard.extra, "desc") || JsonField.str(locCard.extra, "coords")) : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 maximumLineCount: 2

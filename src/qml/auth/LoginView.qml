@@ -58,12 +58,16 @@ Rectangle {
     readonly property bool isWide: root.width >= 680
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
     readonly property bool qrReady: ((ZaloClient.qrImageUrl.length > 0) || ZaloClient.qrSize > 0) && ZaloClient.qrSecondsRemaining > 0
-    readonly property bool phoneFormValid: phoneInput.text.trim().length >= 8 && passInput.text.length >= 6
+    readonly property bool phoneFormValid: root.trimmedText(phoneInput.text).length >= 8 && passInput.text.length >= 6
 
     onQrReadyChanged: if (!qrReady) qrZoomOpen = false
     onQrZoomOpenChanged: {
         if (qrZoomOpen) qrZoomPopup.open();
         else qrZoomPopup.close();
+    }
+
+    function trimmedText(value: string): string {
+        return TextUtils.trimmed(value);
     }
 
     function switchTab(tab: int): void {
@@ -154,7 +158,7 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: parent.activated()
+            onClicked: (parent as LinkText).activated()
         }
     }
 
@@ -790,7 +794,7 @@ Rectangle {
                                             if (!root.phoneFormValid || ZaloClient.isLoggingIn) {
                                                 return;
                                             }
-                                            ZaloClient.loginWithPhone(phoneInput.text.trim(), passInput.text, root.rememberLogin);
+                                            ZaloClient.loginWithPhone(TextUtils.trimmed(phoneInput.text), passInput.text, root.rememberLogin);
                                         }
                                     }
                                 }

@@ -15,7 +15,7 @@ Rectangle {
     readonly property bool compact: width < Theme.railWidth
     readonly property int buttonSize: compact ? Theme.dp(40) : Theme.dp(48)
     readonly property int iconSize: compact ? 22 : 24
-    readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labels.labels.length > 0
+    readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labelRows.count > 0
 
     component RailButton: Rectangle {
         id: btn
@@ -23,6 +23,7 @@ Rectangle {
         property string tip: ""
         property bool active: false
         property int badge: 0
+        readonly property bool hovered: btnMouse.containsMouse
         signal clicked()
 
         Layout.alignment: Qt.AlignHCenter
@@ -42,7 +43,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: btn.radius
-            color: Qt.rgba(1, 1, 1, ThemeManager.isDarkMode ? 0.10 : 0.20)
+            color: ThemeManager.isDarkMode ? "#1AFFFFFF" : "#33FFFFFF"
             opacity: btnMouse.containsMouse && !btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -50,7 +51,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: btn.radius
-            color: ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.26) : "#F2FFFFFF"
+            color: ThemeManager.isDarkMode ? Qt.alpha(Theme.zaloBlue, 0.26) : "#F2FFFFFF"
             opacity: btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -108,26 +109,9 @@ Rectangle {
 
     component LabelFolder: Item {
         id: folder
-        property int labelId: 0
-        property string labelName: ""
-        property color dot: "transparent"
+        required property LabelView row
         property bool active: false
         signal clicked()
-
-        readonly property bool lightDot: (0.299 * folder.dot.r + 0.587 * folder.dot.g + 0.114 * folder.dot.b) > 0.62
-
-        function initials(text: string): string {
-            var t = (text || "").trim();
-            if (typeof t.normalize === "function") t = t.normalize("NFC");
-            if (t.length === 0) return "#";
-            var words = t.split(/\s+/);
-            if (words.length === 1) {
-                return Array.from(words[0]).slice(0, 2).join("").toUpperCase();
-            }
-            var first = Array.from(words[0])[0] || "";
-            var last = Array.from(words[words.length - 1])[0] || "";
-            return (first + last).toUpperCase();
-        }
 
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
@@ -140,11 +124,10 @@ Rectangle {
             height: width
             radius: width / 2
             color: ThemeManager.isDarkMode
-                   ? (folder.active ? Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.42)
-                      : (folderMouse.containsMouse ? Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.28)
-                                                   : Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0)))
-                   : (folderMouse.containsMouse ? Qt.lighter(folder.dot, 1.12) : folder.dot)
-            border.color: folder.active ? "#FFFFFF" : (!ThemeManager.isDarkMode ? Qt.rgba(1, 1, 1, 0.35) : "transparent")
+                   ? (folder.active ? folder.row.dotFillStrong
+                      : (folderMouse.containsMouse ? folder.row.dotFillSoft : folder.row.dotFillClear))
+                   : (folderMouse.containsMouse ? folder.row.dotLighter : folder.row.dotColor)
+            border.color: folder.active ? "#FFFFFF" : (!ThemeManager.isDarkMode ? "#59FFFFFF" : "transparent")
             border.width: folder.active ? 2 : (!ThemeManager.isDarkMode ? 1 : 0)
             Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -153,9 +136,9 @@ Rectangle {
                 width: folderDisc.width - 6
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                text: folder.initials(folder.labelName)
+                text: folder.row.initials
                 textFormat: Text.PlainText
-                color: ThemeManager.isDarkMode ? folder.dot : (folder.lightDot ? "#1F2937" : "#FFFFFF")
+                color: ThemeManager.isDarkMode ? folder.row.dotColor : (folder.row.lightDot ? "#1F2937" : "#FFFFFF")
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(11, Math.floor(folderDisc.width * 0.34))
                 font.weight: Font.Medium
@@ -173,7 +156,7 @@ Rectangle {
         ZTip {
             shown: folderMouse.containsMouse
             openDelay: 400
-            text: folder.labelName
+            text: folder.row.text
         }
     }
 
@@ -203,7 +186,16 @@ Rectangle {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
-                onClicked: accountMenu.toggle()
+                onClicked: {
+                    if (!accountMenu.opened) accountMenu.open();
+                }
+                onContainsMouseChanged: {
+                    if (containsMouse) {
+                        if (!accountMenu.opened) accountMenu.open();
+                    } else {
+                        accountMenu.scheduleClose();
+                    }
+                }
             }
             ZTip {
                 shown: avatarMouse.containsMouse && !accountMenu.opened && ZaloClient.currentUserName.length > 0
@@ -246,7 +238,7 @@ Rectangle {
         RailButton {
             id: snipButton
             icon: "screenshot"
-            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.shortcuts.keySequences("app.screenshot").length > 0 ? " (" + ZaloClient.shortcuts.keySequences("app.screenshot")[0] + ")" : "")
+            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
             active: snipMenu.opened
             onClicked: snipMenu.toggle()
         }
@@ -275,16 +267,14 @@ Rectangle {
                 width: parent.width
                 spacing: 4
                 Repeater {
-                    model: ZaloClient.labels.labels
+                    model: ZaloClient.labelRows.rows
                     LabelFolder {
-                        required property var modelData
-                        labelId: modelData.id
-                        labelName: modelData.text
-                        dot: modelData.color
-                        active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === labelId
+                        required property LabelView modelData
+                        row: modelData
+                        active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id
                         onClicked: {
                             ZaloClient.setCurrentNavigationTab("messages");
-                            ZaloClient.conversationModel.setLabelFilter(labelId);
+                            ZaloClient.conversationModel.setLabelFilter(modelData.id);
                         }
                     }
                 }
@@ -310,7 +300,16 @@ Rectangle {
             icon: "biz_tools"
             tip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: bizMenu.opened
-            onClicked: bizMenu.toggle()
+            onHoveredChanged: {
+                if (hovered) {
+                    if (!bizMenu.opened) bizMenu.open();
+                } else {
+                    bizMenu.scheduleClose();
+                }
+            }
+            onClicked: {
+                if (!bizMenu.opened) bizMenu.open();
+            }
         }
     }
 
@@ -320,8 +319,21 @@ Rectangle {
         x: root.width + Theme.dp(6)
         y: Theme.dp(12)
 
+        Timer {
+            id: accountLeaveTimer
+            interval: 220
+            onTriggered: if (!avatarMouse.containsMouse && !accountMenuHover.hovered) accountMenu.close()
+        }
+        function scheduleClose(): void {
+            accountLeaveTimer.restart();
+        }
+
         contentItem: ColumnLayout {
             spacing: Theme.dp(2)
+            HoverHandler {
+                id: accountMenuHover
+                onHoveredChanged: if (!hovered) accountLeaveTimer.restart()
+            }
 
                 Rectangle {
                     id: accountHeader
@@ -464,8 +476,21 @@ Rectangle {
         x: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
 
+        Timer {
+            id: bizLeaveTimer
+            interval: 220
+            onTriggered: if (!bizButton.hovered && !bizMenuHover.hovered) bizMenu.close()
+        }
+        function scheduleClose(): void {
+            bizLeaveTimer.restart();
+        }
+
         contentItem: ColumnLayout {
             spacing: Theme.dp(2)
+            HoverHandler {
+                id: bizMenuHover
+                onHoveredChanged: if (!hovered) bizLeaveTimer.restart()
+            }
 
                 ZMenuHeader {
                     text: I18n.t("Công cụ zBusiness", "zBusiness Tools")

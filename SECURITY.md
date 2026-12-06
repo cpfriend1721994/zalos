@@ -35,4 +35,4 @@ available.
 
 Zalos handles personal messages and local data. Issues that are in scope include memory-safety problems,
 mishandling of local credentials or message data, and anything that could expose a user's data to another party.
-Your conversations and keys are processed locally on your machine.
+Zalos has no servers of its own. Your session and local message database stay on your machine. The app connects to Zalo's servers, to GitHub to check for updates, and to OpenStreetMap for location previews.

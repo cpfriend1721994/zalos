@@ -13,20 +13,21 @@ T.Button {
     hoverEnabled: true
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
-    opacity: enabled ? 1.0 : 0.5
+    readonly property bool themedDisabled: !control.enabled && ThemeManager.systemButtonStyle && control.variant !== "danger"
+    opacity: enabled || control.themedDisabled ? 1.0 : 0.5
 
     background: Rectangle {
         radius: Theme.radiusSmall
         color: {
+            if (control.themedDisabled) return ThemeManager.disabledButtonFillColor;
             switch (control.variant) {
             case "danger": return control.hovered || control.pressed ? Qt.darker(Theme.badgeRed, 1.1) : Theme.badgeRed;
-            case "secondary": return control.pressed ? ThemeManager.selectedColor
-                                   : control.hovered ? ThemeManager.controlFillHoverColor : ThemeManager.controlFillColor;
-            case "tonal": return control.hovered || control.pressed ? Qt.darker(Theme.zaloBlueLight, 1.06) : Theme.zaloBlueLight;
+            case "secondary": return control.pressed || control.hovered ? ThemeManager.secondaryButtonHoverColor : ThemeManager.secondaryButtonFillColor;
+            case "tonal": return control.hovered || control.pressed ? ThemeManager.tonalButtonHoverColor : ThemeManager.tonalButtonFillColor;
             }
-            return control.hovered || control.pressed ? Theme.zaloBlueHover : Theme.zaloBlue;
+            return control.hovered || control.pressed ? ThemeManager.buttonHoverColor : ThemeManager.buttonFillColor;
         }
-        border.color: control.variant === "secondary" ? ThemeManager.controlBorderColor : "transparent"
+        border.color: control.variant === "secondary" ? ThemeManager.secondaryButtonBorderColor : "transparent"
         border.width: control.variant === "secondary" ? 1 : 0
         Behavior on color { ColorAnimation { duration: 120 } }
     }
@@ -51,8 +52,11 @@ T.Button {
                 anchors.verticalCenter: parent.verticalCenter
                 text: control.text
                 font: control.font
-                color: control.filled ? "#FFFFFF"
-                     : control.variant === "tonal" ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                color: control.themedDisabled ? ThemeManager.disabledButtonTextColor
+                     : control.variant === "primary" ? ThemeManager.buttonTextColor
+                     : control.filled ? Theme.textOnColor
+                     : control.variant === "tonal" ? ThemeManager.tonalButtonTextColor
+                     : ThemeManager.secondaryButtonTextColor
             }
         }
     }

@@ -344,6 +344,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             const int total = baseSize + appended.size();
             for (int i = total - 1; i >= 0; --i) {
                 const MessageItem& cand = at(i);
+                if (i < baseSize && cand.ts < m.ts - 120000) break;
                 if (cand.messageType == QLatin1String("call")
                     && cand.id.startsWith(QLatin1String("local-call-"))
                     && qAbs(cand.ts - m.ts) <= 120000) {
@@ -356,6 +357,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             const int total = baseSize + appended.size();
             for (int i = total - 1; i >= 0; --i) {
                 const MessageItem& cand = at(i);
+                if (i < baseSize && cand.ts < m.ts - 300000) break;
                 if (cand.messageType != QLatin1String("bankcard") || !cand.id.startsWith(QLatin1String("local-"))
                     || qAbs(cand.ts - m.ts) > 300000) continue;
                 const QString account = cand.extra.value(QStringLiteral("accountNumber")).toString();
@@ -371,6 +373,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             qint64 bestDelta = 300001;
             for (int i = total - 1; i >= 0; --i) {
                 const MessageItem& cand = at(i);
+                if (i < baseSize && cand.ts < m.ts - 300000) break;
                 if (cand.messageType != QLatin1String("bankcard") || !cand.id.startsWith(QLatin1String("local-"))) continue;
                 const qint64 delta = qAbs(cand.ts - m.ts);
                 if (delta <= 300000 && delta < bestDelta) {
@@ -395,8 +398,12 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 merged.status = QStringLiteral("delivered");
             }
             if (merged.reaction.isEmpty()) merged.reaction = existing.reaction;
+            QSet<QString> seenHave(merged.seenUids.cbegin(), merged.seenUids.cend());
             for (const QString& u : existing.seenUids) {
-                if (!merged.seenUids.contains(u)) merged.seenUids.append(u);
+                if (!seenHave.contains(u)) {
+                    seenHave.insert(u);
+                    merged.seenUids.append(u);
+                }
             }
             if (existing.isRecalled) {
                 merged.isRecalled = true;
@@ -675,12 +682,13 @@ void MessageModel::setReaction(const QString& convId, const QString& msgId, cons
                [&](MessageItem& m) { m.reaction = summary; }, this, {ReactionRole});
 }
 
-void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder) {
+void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder, const QString& kind) {
     ++m_richTextRev;
     m_richTextLru.clear();
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
+        m.extra.insert(QStringLiteral("recall"), kind);
         m.messageType = "text";
         m.mediaUrl.clear();
         m.reaction.clear();

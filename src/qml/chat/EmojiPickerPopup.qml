@@ -7,6 +7,7 @@ import Zalos
 Rectangle {
     id: root
     readonly property bool windowShowing: UiWindow.showing
+    readonly property bool searchFocused: emojiSearch.activeFocus || gifSearch.activeFocus || stickerSearch.activeFocus
     width: parent ? Math.min(Theme.dp(380), parent.width - Theme.dp(32)) : Theme.dp(380)
     height: Math.min(parent ? parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
     radius: Theme.dp(12)
@@ -21,16 +22,29 @@ Rectangle {
 
     property int tab: 0
 
+    function tabTitle(index: int): string {
+        switch (index) {
+        case 0: return I18n.t("Biểu tượng cảm xúc", "Emoji");
+        case 1: return I18n.t("Sticker", "Sticker");
+        default: return I18n.t("GIF", "GIF");
+        }
+    }
+
     Component.onCompleted: {
         if (ZaloClient.emojis.searchQuery.length > 0) ZaloClient.emojis.search("");
         if (ZaloClient.stickers.searchQuery.length > 0) ZaloClient.stickers.search("");
-        if (ZaloClient.gifKeyword().length > 0) ZaloClient.loadGifs("");
+        if (ZaloClient.gifKeyword() !== "") ZaloClient.loadGifs("");
     }
 
     onVisibleChanged: {
         if (!visible) return;
         if (root.tab === 0) emojiSectionList.positionViewAtBeginning();
         else if (root.tab === 1) ZaloClient.stickers.load();
+    }
+
+    StickerCategoryList {
+        id: stickerCategories
+        source: ZaloClient.stickers.categories
     }
 
     ColumnLayout {
@@ -43,11 +57,11 @@ Rectangle {
             spacing: 16
 
             Repeater {
-                model: [I18n.t("Biểu tượng cảm xúc", "Emoji"), I18n.t("Sticker", "Sticker"), I18n.t("GIF", "GIF")]
+                model: 3
                 Item {
                     id: tabItem
                     required property int index
-                    required property string modelData
+                    readonly property string title: root.tabTitle(tabItem.index)
                     readonly property bool current: root.tab === tabItem.index
                     implicitWidth: tabLabel.implicitWidth
                     implicitHeight: 28
@@ -56,7 +70,7 @@ Rectangle {
                         textFormat: Text.PlainText
                         id: tabLabel
                         anchors.centerIn: parent
-                        text: tabItem.modelData
+                        text: tabItem.title
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBody
                         font.weight: tabItem.current ? Font.DemiBold : Font.Normal
@@ -77,7 +91,7 @@ Rectangle {
                                 ZaloClient.stickers.load();
                                 stickerSearch.forceActiveFocus();
                             } else if (tabItem.index === 2) {
-                                if (ZaloClient.gifResults.length === 0) ZaloClient.loadGifs(gifSearch.text.trim());
+                                if (ZaloClient.gifResults.length === 0) ZaloClient.loadGifs(TextUtils.trimmed(gifSearch.text));
                                 gifSearch.forceActiveFocus();
                             }
                         }
@@ -122,6 +136,11 @@ Rectangle {
             readonly property int columns: Math.max(6, Math.floor((width - 8) / 42))
             readonly property int cellSize: Math.floor((width - 8) / columns)
 
+            EmojiRowList {
+                id: emojiRows
+                source: ZaloClient.emojis.flatRows(emojiListContainer.columns, ZaloClient.emojis.revision)
+            }
+
             ListView {
                 id: emojiSectionList
                 anchors.fill: parent
@@ -129,17 +148,16 @@ Rectangle {
                 spacing: 0
                 cacheBuffer: 80
                 reuseItems: true
-                model: ZaloClient.emojis.flatRows(emojiListContainer.columns, ZaloClient.emojis.revision)
+                model: emojiRows.rows
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 property string hoveredCode: ""
 
                 delegate: Item {
                     id: rowDelegate
-                    required property var modelData
-                    readonly property bool isHeader: Boolean(rowDelegate.modelData.isHeader)
-                    readonly property string nameVi: rowDelegate.modelData.nameVi || ""
-                    readonly property string nameEn: rowDelegate.modelData.nameEn || ""
-                    readonly property var rowItems: rowDelegate.modelData.items || []
+                    required property EmojiRowView modelData
+                    readonly property bool isHeader: rowDelegate.modelData.isHeader
+                    readonly property string nameVi: rowDelegate.modelData.nameVi
+                    readonly property string nameEn: rowDelegate.modelData.nameEn
                     width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
                     height: isHeader ? 24 : 40
 
@@ -160,15 +178,14 @@ Rectangle {
                         anchors.fill: parent
 
                         Repeater {
-                            model: rowDelegate.isHeader ? 0 : rowDelegate.rowItems.length
+                            model: rowDelegate.modelData.cells
                             delegate: Rectangle {
                                 id: emojiCell
-                                required property int index
-                                readonly property var cellData: rowDelegate.rowItems[emojiCell.index] || ({})
-                                readonly property string glyph: emojiCell.cellData.glyph || ""
-                                readonly property string code: emojiCell.cellData.code || ""
-                                readonly property string insertText: emojiCell.cellData.insert || emojiCell.glyph
-                                readonly property string icon: emojiCell.cellData.icon || ""
+                                required property EmojiCellView modelData
+                                readonly property string glyph: emojiCell.modelData.glyph
+                                readonly property string code: emojiCell.modelData.code
+                                readonly property string insertText: emojiCell.modelData.insertText
+                                readonly property string icon: emojiCell.modelData.icon
                                 width: emojiListContainer.cellSize
                                 height: Theme.dp(40)
                                 radius: Theme.dp(8)
@@ -208,8 +225,8 @@ Rectangle {
                     }
                 }
                 ZTip {
-                    shown: hoveredCode.length > 0
-                    text: hoveredCode
+                    shown: emojiSectionList.hoveredCode.length > 0
+                    text: emojiSectionList.hoveredCode
                 }
             }
 
@@ -231,12 +248,12 @@ Rectangle {
             onTextChanged: gifSearchTimer.restart()
             onAccepted: {
                 gifSearchTimer.stop();
-                ZaloClient.loadGifs(text.trim());
+                ZaloClient.loadGifs(TextUtils.trimmed(text));
             }
             Timer {
                 id: gifSearchTimer
                 interval: 400
-                onTriggered: ZaloClient.loadGifs(gifSearch.text.trim())
+                onTriggered: ZaloClient.loadGifs(TextUtils.trimmed(gifSearch.text))
             }
         }
 
@@ -267,7 +284,7 @@ Rectangle {
                     AnimatedImage {
                         anchors.fill: parent
                         anchors.margins: 4
-                        source: gifCell.modelData.preview
+                        source: JsonField.str(gifCell.modelData, "preview")
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: false
@@ -278,7 +295,7 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.gifSelected(gifCell.modelData.url)
+                        onClicked: root.gifSelected(JsonField.str(gifCell.modelData, "url"))
                     }
                 }
             }
@@ -301,10 +318,10 @@ Rectangle {
             placeholderText: I18n.t("Tìm sticker (ví dụ: chào, cảm ơn, haha)", "Search stickers (e.g. hello, thanks)")
             onAccepted: {
                 stickerSearchTimer.stop()
-                ZaloClient.stickers.search(text.trim())
+                ZaloClient.stickers.search(TextUtils.trimmed(text))
             }
             onTextChanged: {
-                if (text.trim().length === 0) {
+                if (TextUtils.isBlank(text)) {
                     stickerSearchTimer.stop()
                     if (ZaloClient.stickers.searchQuery.length > 0)
                         ZaloClient.stickers.search("")
@@ -315,7 +332,7 @@ Rectangle {
             Timer {
                 id: stickerSearchTimer
                 interval: 300
-                onTriggered: ZaloClient.stickers.search(stickerSearch.text.trim())
+                onTriggered: ZaloClient.stickers.search(TextUtils.trimmed(stickerSearch.text))
             }
         }
 
@@ -399,13 +416,13 @@ Rectangle {
             orientation: ListView.Horizontal
             spacing: Theme.dp(4)
             clip: true
-            model: ZaloClient.stickers.categories
+            model: stickerCategories.categories
             delegate: Rectangle {
                 id: pack
-                required property var modelData
-                readonly property int packId: pack.modelData.id !== undefined ? pack.modelData.id : -1
-                readonly property string packIconUrl: pack.modelData.iconUrl || ""
-                readonly property string packName: pack.modelData.name || ""
+                required property StickerCategoryView modelData
+                readonly property int packId: pack.modelData.packId
+                readonly property string packIconUrl: pack.modelData.iconUrl
+                readonly property string packName: pack.modelData.name
                 readonly property bool active: ZaloClient.stickers.searchQuery.length === 0 && ZaloClient.stickers.currentCategory === pack.packId
                 width: Theme.dp(40)
                 height: Theme.dp(40)

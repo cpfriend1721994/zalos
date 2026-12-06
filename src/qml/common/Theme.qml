@@ -21,11 +21,12 @@ QtObject {
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: "#FFFFFF"
     readonly property color textOnWarning: "#1F1400"
+    readonly property color logoPlate: "#FFFFFF"
     readonly property color linkColor: ThemeManager.uiLinkColor
-    readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColor + ";text-decoration:none}</style>"
+    readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColorHex() + ";text-decoration:none}</style>"
     readonly property color mediaPlaceholder: ThemeManager.mediaPlaceholderColor
-    readonly property color mediaHover: Qt.rgba(0, 0, 0, 0.2)
-    readonly property color timestampPill: _dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.5)
+    readonly property color mediaHover: "#33000000"
+    readonly property color timestampPill: _dark ? "#0DFFFFFF" : "#80000000"
     readonly property color reactionBackground: ThemeManager.reactionSurfaceColor
     readonly property color dropOverlay: ThemeManager.dropOverlayColor
     readonly property color downloadedGreen: "#2B974F"
@@ -36,6 +37,8 @@ QtObject {
     function dp(px: int): int {
         return px <= 0 ? 0 : Math.max(1, Math.round(px * root.uiScale));
     }
+
+    readonly property int menuGap: root.dp(10)
 
     function emojiPx(px: int): int {
         const v = Math.max(12, Math.round(px * root.uiScale));

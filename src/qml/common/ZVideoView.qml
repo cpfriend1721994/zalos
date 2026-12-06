@@ -8,7 +8,9 @@ Item {
     property int fillMode: VideoOutput.PreserveAspectFit
     readonly property bool useSoftware: ZaloClient.softwareRenderer || GraphicsInfo.api === GraphicsInfo.Software
     readonly property QtObject output: viewLoader.item
-    readonly property QtObject videoSink: viewLoader.item ? viewLoader.item.videoSink : null
+    readonly property VideoOutput hardwareOutput: viewLoader.item as VideoOutput
+    readonly property ZSoftwareVideoItem softwareOutput: viewLoader.item as ZSoftwareVideoItem
+    readonly property QtObject videoSink: root.hardwareOutput ? root.hardwareOutput.videoSink : root.softwareOutput ? root.softwareOutput.videoSink : null
 
     Loader {
         id: viewLoader

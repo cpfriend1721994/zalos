@@ -24,6 +24,13 @@ class QNetworkAccessManager;
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
+#include "models/poll_view.h"
+#include "views/label_views.h"
+#include "views/bank_views.h"
+#include "views/social_views.h"
+#include "views/chat_pin_views.h"
+#include "views/chat_reaction_views.h"
+#include "views/chat_suggest_views.h"
 
 #include "call/call_bridge.h"
 #include "offline/offline_store.h"
@@ -74,6 +81,11 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Offline::DataTransfer* dataTransfer READ dataTransfer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::GroupAdmin* groupAdmin READ groupAdmin CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::LabelRowsView* labelRows READ labelRows CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* screenshotShortcut READ screenshotShortcut CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* chatSearchShortcut READ chatSearchShortcut CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::BankAccountListView* bankAccountList READ bankAccountList CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Views::SocialViews* social READ social CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::UiState* ui READ ui CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BusinessTools* business READ business CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BankDirectory* bankDirectory READ bankDirectory CONSTANT FINAL)
@@ -331,6 +343,12 @@ public:
     Offline::DataTransfer* dataTransfer() const { return m_dataTransfer; }
     GroupAdmin* groupAdmin() const { return m_groupAdmin; }
     LabelManager* labels() const { return m_labelManager; }
+    Zalos::Core::Views::LabelRowsView* labelRows() const { return m_labelRows; }
+    Zalos::Core::Views::ShortcutKeysView* screenshotShortcut() const { return m_screenshotShortcut; }
+    Zalos::Core::Views::ShortcutKeysView* chatSearchShortcut() const { return m_chatSearchShortcut; }
+    Zalos::Core::Views::BankAccountListView* bankAccountList() const { return m_bankAccountList; }
+    Zalos::Core::Views::SocialViews* social() const { return m_social; }
+    Q_INVOKABLE Zalos::Core::Views::ConversationMenuState* menuStateOf(const QString& convId);
     Platform::UiState* ui() const { return m_ui; }
     BusinessTools* business() const { return m_business; }
     StickerStore* stickers() const { return m_stickerStore; }
@@ -424,6 +442,7 @@ public:
     Q_INVOKABLE void openPollDialog(qint64 pollId, const QString& groupId, bool voters = false);
     Q_INVOKABLE void closePollDialog();
     Q_INVOKABLE QVariantMap pollView(qint64 pollId) const;
+    Q_INVOKABLE Zalos::Core::Models::PollView* pollObject(qint64 pollId);
     qint64 pollDialogId() const { return m_pollDialogId; }
     QString pollDialogGroupId() const { return m_pollDialogGroupId; }
     bool pollDialogVoters() const { return m_pollDialogVoters; }
@@ -742,6 +761,13 @@ public:
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
     Q_INVOKABLE QVariantList reactionList() const;
+    Q_INVOKABLE Zalos::Core::Views::PinDetailView* pinDetailView(const QString& topicId);
+    Q_INVOKABLE int pinPreviewCount(const QString& topicId) const;
+    Q_INVOKABLE QString pinPreviewUrl(const QString& topicId) const;
+    Q_INVOKABLE Zalos::Core::Views::ReactionDetailView* reactionDetailView(const QString& msgId);
+    Q_INVOKABLE Zalos::Core::Views::ChatSuggestView* chatSuggestView();
+    Q_INVOKABLE QString primaryShortcutKey(const QString& command) const;
+    Q_INVOKABLE void markMediaBrokenLater(const QString& url);
     Q_INVOKABLE QVariantList systemSounds() const;
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
@@ -891,6 +917,7 @@ public:
     Q_INVOKABLE void updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank);
     Q_INVOKABLE void deleteBankAccount(int accountId, bool isDefault);
     Q_INVOKABLE QVariantList bankHintsForText(const QString& text) const;
+    Q_INVOKABLE int bankHintCount(const QString& text) const;
     Q_INVOKABLE QVariantMap bankQrModules(int bin, const QString& account, const QString& holder, qint64 amount, const QString& purpose) const;
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     Q_INVOKABLE void fetchConversationSharedMedia(const QString& convId);
@@ -1254,6 +1281,17 @@ private:
     QString m_pollDialogGroupId;
     bool m_pollDialogVoters{false};
     int m_pollRevision{0};
+    Zalos::Core::Views::LabelRowsView* m_labelRows{nullptr};
+    Zalos::Core::Views::ShortcutKeysView* m_screenshotShortcut{nullptr};
+    Zalos::Core::Views::ShortcutKeysView* m_chatSearchShortcut{nullptr};
+    Zalos::Core::Views::ConversationMenuState* m_menuState{nullptr};
+    Zalos::Core::Views::BankAccountListView* m_bankAccountList{nullptr};
+    Zalos::Core::Views::SocialViews* m_social{nullptr};
+    Zalos::Core::Views::PinDetailView* m_pinDetailView{nullptr};
+    Zalos::Core::Views::ReactionDetailView* m_reactionDetailView{nullptr};
+    Zalos::Core::Views::ChatSuggestView* m_chatSuggestView{nullptr};
+    QHash<qint64, Models::PollView*> m_pollObjects;
+    void refreshPollObjects();
     void storePollDetail(qint64 pollId, const QJsonObject& detail);
     bool canManagePoll(qint64 pollId, const QJsonObject& detail) const;
     QString pollErrorText(const QString& prefix, const QString& err, int code) const;

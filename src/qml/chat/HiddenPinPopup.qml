@@ -45,10 +45,15 @@ ZPopup {
         root.open();
     }
 
+    Timer {
+        id: focusPinTimer
+        interval: 0
+        onTriggered: pinInput.forceActiveFocus()
+    }
     function goTo(next: string): void {
         root.step = next;
         pinInput.text = "";
-        if (root.pinStep) Qt.callLater(() => pinInput.forceActiveFocus());
+        if (root.pinStep) focusPinTimer.restart();
     }
 
     function fail(message: string): void {
@@ -213,7 +218,10 @@ ZPopup {
                 opacity: 0
                 maximumLength: 4
                 inputMethodHints: Qt.ImhDigitsOnly
-                validator: RegularExpressionValidator { regularExpression: /[0-9]{0,4}/ }
+                validator: IntValidator {
+                    bottom: 0
+                    top: 9999
+                }
                 enabled: !root.busy
                 onTextChanged: if (pinInput.text.length === 4) root.submit(pinInput.text)
             }
@@ -224,6 +232,7 @@ ZPopup {
                 Repeater {
                     model: 4
                     Rectangle {
+                        id: pinSlot
                         required property int index
                         width: 44
                         height: 52
@@ -237,7 +246,7 @@ ZPopup {
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             anchors.centerIn: parent
-                            text: index < pinInput.text.length ? "●" : ""
+                            text: pinSlot.index < pinInput.text.length ? "●" : ""
                             font.pixelSize: Theme.fontTitleLarge
                             color: ThemeManager.textColor
                         }

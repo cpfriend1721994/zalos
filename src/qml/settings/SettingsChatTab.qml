@@ -116,7 +116,7 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 2
                 source: ZaloClient.currentConversationBackground.length > 0
-                        ? "image://cover/" + encodeURIComponent(ZaloClient.currentConversationBackground) : ""
+                        ? "image://cover/" + TextUtils.urlEncode(ZaloClient.currentConversationBackground) : ""
                 sourceSize.width: 160
                 fillMode: Image.PreserveAspectCrop
                 smooth: true
@@ -127,16 +127,16 @@ ColumnLayout {
                 id: mouseAreaTip1
                 anchors.fill: parent
                 hoverEnabled: true
+                readonly property list<var> viewerItems: [{
+                    url: ZaloClient.currentConversationBackground,
+                    thumb: ZaloClient.currentConversationBackground,
+                    senderName: I18n.t("Hình nền trò chuyện", "Chat background"),
+                    isVideo: false
+                }]
                 cursorShape: ZaloClient.currentConversationBackground.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
-                    if (ZaloClient.currentConversationBackground.length > 0) {
-                        ImageViewerState.show([{
-                            url: ZaloClient.currentConversationBackground,
-                            thumb: ZaloClient.currentConversationBackground,
-                            senderName: I18n.t("Hình nền trò chuyện", "Chat background"),
-                            isVideo: false
-                        }], 0);
-                    }
+                    if (ZaloClient.currentConversationBackground.length > 0)
+                        ImageViewerState.show(mouseAreaTip1.viewerItems, 0);
                 }
                 ZTip {
                     shown: mouseAreaTip1.containsMouse && ZaloClient.currentConversationBackground.length > 0
@@ -166,7 +166,7 @@ ColumnLayout {
             id: chatBackgroundDialog
             title: I18n.t("Chọn ảnh nền trò chuyện", "Choose chat background image")
             nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
-            onAccepted: ZaloClient.setChatBackgroundImage(selectedFile.toString())
+            onAccepted: ZaloClient.setChatBackgroundImage(TextUtils.urlText(selectedFile))
         }
     }
 
@@ -200,13 +200,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
+        ListModel {
+            id: reactionOptionsModel
+            Component.onCompleted: {
+                const options = ZaloClient.defaultReactionOptions();
+                for (let i = 0; i < options.length; ++i)
+                    reactionOptionsModel.append({ reactionKey: String(options[i].key || ""), reactionEmoji: String(options[i].emoji || "") });
+            }
+        }
+
         Repeater {
-            model: ZaloClient.defaultReactionOptions()
+            model: reactionOptionsModel
             delegate: Rectangle {
                 id: reactionOption
-                required property var modelData
-                readonly property string reactionKey: String(reactionOption.modelData.key || "")
-                readonly property string reactionEmoji: String(reactionOption.modelData.emoji || "")
+                required property string reactionKey
+                required property string reactionEmoji
                 readonly property bool selected: ZaloClient.defaultReaction === reactionKey
                 width: Theme.dp(36)
                 height: Theme.dp(36)
@@ -238,5 +246,28 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    Text {
+        Layout.fillWidth: true
+        text: I18n.t("Ô soạn tin", "Message box")
+        font.family: Theme.fontFamily
+        font.weight: Font.DemiBold
+        font.pixelSize: Theme.fontBodyLarge
+        color: ThemeManager.textColor
+    }
+
+    SettingsToggleRow {
+        title: I18n.t("Chuyển về thanh chat kiểu cũ", "Use the classic message box")
+        subtitle: I18n.t("Tắt để dùng thanh chat kiểu mới: một hàng gồm công cụ, ô nhập, cảm xúc và gửi. Bật để quay về thanh kiểu cũ có thanh công cụ",
+                         "Off uses the new one-row message box: tools, input, emoji and send. On returns to the classic message box with its toolbar")
+        checked: !ZaloClient.composerCompact
+        onToggled: (value) => ZaloClient.composerCompact = !value
     }
 }

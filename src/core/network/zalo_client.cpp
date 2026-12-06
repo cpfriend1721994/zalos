@@ -44,6 +44,7 @@ ZaloClient::ZaloClient(QObject* parent)
             "Couldn't open the file chooser. Install the xdg-desktop-portal-gtk, zenity or kdialog package and try again."));
     });
     m_conversationModel = new Models::ConversationModel(this);
+    m_menuState = new Views::ConversationMenuState(this);
     m_conversationModel->setCategoryFilter(QString());
     m_messageModel = new Models::MessageModel(this);
     m_contactModel = new Models::ContactModel(this);
@@ -247,6 +248,10 @@ ZaloClient::ZaloClient(QObject* parent)
     });
 
     m_shortcuts = new Platform::ShortcutMap(this);
+    m_screenshotShortcut = new Views::ShortcutKeysView(this);
+    m_screenshotShortcut->apply(m_shortcuts->keys(QStringLiteral("app.screenshot")));
+    m_chatSearchShortcut = new Views::ShortcutKeysView(this);
+    m_chatSearchShortcut->apply(m_shortcuts->keys(QStringLiteral("chat.search")));
     m_appLock = new Platform::AppLock(this);
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::flushPendingDeepLink);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::flushPendingDeepLink, Qt::QueuedConnection);
@@ -328,6 +333,14 @@ ZaloClient::ZaloClient(QObject* parent)
             selectConversation(id, name, avatar);
         };
         m_groupAdmin = new GroupAdmin(std::move(hooks), this);
+    m_social = new Views::SocialViews(this);
+    connect(this, &ZaloClient::sentFriendRequestsChanged, this, [this] { m_social->setSentRequests(m_sentFriendRequests); });
+    connect(this, &ZaloClient::groupInvitesChanged, this, [this] { m_social->setGroupInvites(m_groupInvites); });
+    connect(this, &ZaloClient::friendRecommendationsChanged, this, [this] { m_social->setFriendRecommendations(m_friendRecommendations); });
+    connect(m_groupAdmin, &GroupAdmin::pendingChanged, this, [this] { m_social->setGroupPending(m_groupAdmin->pending()); });
+    connect(m_groupAdmin, &GroupAdmin::blockedChanged, this, [this] { m_social->setGroupBlocked(m_groupAdmin->blocked()); });
+    connect(m_groupAdmin, &GroupAdmin::joinChanged, this, [this] { m_social->setGroupPreview(m_groupAdmin->preview()); });
+    connect(m_groupAdmin, &GroupAdmin::settingsChanged, this, [this] { m_social->setGroupSettings(m_groupAdmin->settings()); });
     }
     m_composer = new Models::RichComposer(this);
     {
@@ -346,8 +359,10 @@ ZaloClient::ZaloClient(QObject* parent)
             }
         };
         m_labelManager = new LabelManager(std::move(hooks), this);
+    m_labelRows = new Views::LabelRowsView(m_labelManager, this);
     }
     m_bankDirectory = new BankDirectory(this);
+    m_bankAccountList = new Views::BankAccountListView(this);
     {
         BusinessTools::Hooks hooks;
         hooks.session = sessionHook;
@@ -1036,6 +1051,7 @@ void ZaloClient::logout(bool clearMedia) {
     ++m_fileStateRevision;
     m_pendingAttachments = 0;
     m_bankAccounts.clear();
+    m_bankAccountList->apply(QVariantList{});
     m_gifResults.clear();
     m_gifKeyword.clear();
     m_gifLoading = false;
@@ -1139,6 +1155,9 @@ void ZaloClient::logout(bool clearMedia) {
     m_linkedDevicesFetchedMs = 0;
     m_linkedDevicesLoading = false;
     m_sentFriendRequests.clear();
+    m_social->setSentRequests({});
+    m_social->setGroupInvites({});
+    m_social->setFriendRecommendations({});
     m_myAvatarHistory.clear();
     m_mutedIds.clear();
     m_muteUntil.clear();
@@ -2347,6 +2366,7 @@ void ZaloClient::rebuildContactsNow() {
         c.id = uid;
         c.name = displayNameOf(uid);
         c.avatarUrl = p.avatar;
+        c.isOnline = m_onlineIds.contains(uid);
         c.category = "friends";
         items.append(c);
     }
@@ -2357,10 +2377,14 @@ void ZaloClient::rebuildContactsNow() {
         c.avatarUrl = it->avatar;
         c.isGroup = true;
         c.memberCount = it->memberCount;
+        c.isOnline = m_onlineIds.contains(c.id);
         c.category = "groups";
         items.append(c);
     }
-    items += m_friendRequests;
+    for (Models::ContactItem c : m_friendRequests) {
+        c.isOnline = m_onlineIds.contains(c.id);
+        items.append(c);
+    }
     m_contactModel->setContacts(items);
     m_contactModel->setOnlineIds(m_onlineIds);
     syncFriendContext();

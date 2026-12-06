@@ -1,0 +1,284 @@
+#include "views/media_views.h"
+
+#include <cmath>
+#include <utility>
+
+namespace Zalos::Core::Views {
+
+namespace {
+
+bool truthy(const QVariant& value) {
+    if (!value.isValid() || value.isNull()) return false;
+    switch (value.typeId()) {
+    case QMetaType::Bool:
+        return value.toBool();
+    case QMetaType::QString:
+        return !value.toString().isEmpty();
+    case QMetaType::Int:
+    case QMetaType::UInt:
+    case QMetaType::LongLong:
+    case QMetaType::ULongLong:
+    case QMetaType::Double:
+    case QMetaType::Float: {
+        const double number = value.toDouble();
+        return number != 0.0 && !std::isnan(number);
+    }
+    default:
+        return true;
+    }
+}
+
+QString textOf(const QVariantMap& map, const QString& key) {
+    const QVariant value = map.value(key);
+    return truthy(value) ? value.toString() : QString();
+}
+
+bool flagOf(const QVariantMap& map, const QString& key) {
+    return truthy(map.value(key));
+}
+
+double numberOf(const QVariantMap& map, const QString& key) {
+    const QVariant value = map.value(key);
+    return truthy(value) ? value.toDouble() : 0.0;
+}
+
+int intOr(const QVariantMap& map, const QString& key, int fallback) {
+    const QVariant value = map.value(key);
+    if (!truthy(value)) return fallback;
+    const double number = value.toDouble();
+    return std::isfinite(number) ? static_cast<int>(number) : fallback;
+}
+
+bool isAnimatedUrl(const QString& url) {
+    if (url.isEmpty()) return false;
+    qsizetype cut = url.indexOf(QLatin1Char('?'));
+    QString clean = cut >= 0 ? url.left(cut) : url;
+    cut = clean.indexOf(QLatin1Char('#'));
+    if (cut >= 0) clean.truncate(cut);
+    clean = clean.toLower();
+    return clean.endsWith(QStringLiteral(".gif")) || clean.endsWith(QStringLiteral("_gif"))
+        || clean.contains(QStringLiteral("zgif")) || clean.contains(QStringLiteral("zalo-gif"));
+}
+
+template <typename T>
+qsizetype listCount(QQmlListProperty<T>* property) {
+    return static_cast<QList<T*>*>(property->data)->size();
+}
+
+template <typename T>
+T* listAt(QQmlListProperty<T>* property, qsizetype index) {
+    return static_cast<QList<T*>*>(property->data)->at(index);
+}
+
+template <typename T>
+void resizeObjects(QList<T*>& items, QObject* parent, qsizetype count) {
+    while (items.size() > count) items.takeLast();
+    while (items.size() < count) items.append(new T(parent));
+}
+
+}
+
+EmojiCellView::EmojiCellView(QObject* parent) : QObject(parent) {}
+
+void EmojiCellView::apply(const QVariantMap& map) {
+    m_glyph = textOf(map, QStringLiteral("glyph"));
+    m_code = textOf(map, QStringLiteral("code"));
+    const QString insert = textOf(map, QStringLiteral("insert"));
+    m_insertText = insert.isEmpty() ? m_glyph : insert;
+    m_icon = textOf(map, QStringLiteral("icon"));
+    emit changed();
+}
+
+EmojiRowView::EmojiRowView(QObject* parent) : QObject(parent) {}
+
+void EmojiRowView::apply(const QVariantMap& map) {
+    m_isHeader = flagOf(map, QStringLiteral("isHeader"));
+    m_nameVi = textOf(map, QStringLiteral("nameVi"));
+    m_nameEn = textOf(map, QStringLiteral("nameEn"));
+    const QVariantList items = map.value(QStringLiteral("items")).toList();
+    resizeObjects(m_cells, this, items.size());
+    for (qsizetype i = 0; i < items.size(); ++i) m_cells[i]->apply(items.at(i).toMap());
+    emit changed();
+}
+
+QQmlListProperty<EmojiCellView> EmojiRowView::cells() {
+    return QQmlListProperty<EmojiCellView>(this, &m_cells, &listCount<EmojiCellView>, &listAt<EmojiCellView>);
+}
+
+EmojiRowList::EmojiRowList(QObject* parent) : QObject(parent) {}
+
+void EmojiRowList::setSource(const QVariantList& value) {
+    m_source = value;
+    resizeObjects(m_rows, this, value.size());
+    for (qsizetype i = 0; i < value.size(); ++i) m_rows[i]->apply(value.at(i).toMap());
+    emit changed();
+}
+
+QQmlListProperty<EmojiRowView> EmojiRowList::rows() {
+    return QQmlListProperty<EmojiRowView>(this, &m_rows, &listCount<EmojiRowView>, &listAt<EmojiRowView>);
+}
+
+StickerCategoryView::StickerCategoryView(QObject* parent) : QObject(parent) {}
+
+void StickerCategoryView::apply(const QVariantMap& map) {
+    m_packId = map.contains(QStringLiteral("id")) ? map.value(QStringLiteral("id")).toInt() : -1;
+    m_iconUrl = textOf(map, QStringLiteral("iconUrl"));
+    m_name = textOf(map, QStringLiteral("name"));
+    emit changed();
+}
+
+StickerCategoryList::StickerCategoryList(QObject* parent) : QObject(parent) {}
+
+void StickerCategoryList::setSource(const QVariantList& value) {
+    m_source = value;
+    resizeObjects(m_categories, this, value.size());
+    for (qsizetype i = 0; i < value.size(); ++i) m_categories[i]->apply(value.at(i).toMap());
+    emit changed();
+}
+
+QQmlListProperty<StickerCategoryView> StickerCategoryList::categories() {
+    return QQmlListProperty<StickerCategoryView>(this, &m_categories, &listCount<StickerCategoryView>, &listAt<StickerCategoryView>);
+}
+
+StickerInfoView::StickerInfoView(QObject* parent) : QObject(parent) {}
+
+void StickerInfoView::setSource(const QVariant& value) {
+    m_source = value;
+    const QVariantMap map = value.toMap();
+    m_url = textOf(map, QStringLiteral("url"));
+    m_animatedUrl = textOf(map, QStringLiteral("animatedUrl"));
+    m_spriteUrl = textOf(map, QStringLiteral("spriteUrl"));
+    m_frames = intOr(map, QStringLiteral("frames"), 1);
+    m_duration = intOr(map, QStringLiteral("duration"), 100);
+    emit changed();
+}
+
+ImageViewerEntry::ImageViewerEntry(QObject* parent) : QObject(parent) {}
+
+void ImageViewerEntry::apply(const QVariantMap& map) {
+    m_url = textOf(map, QStringLiteral("url"));
+    m_thumb = textOf(map, QStringLiteral("thumb"));
+    m_isVideo = flagOf(map, QStringLiteral("isVideo"));
+    m_isAnimated = !m_isVideo && (flagOf(map, QStringLiteral("animated")) || isAnimatedUrl(m_url));
+    m_senderName = textOf(map, QStringLiteral("senderName"));
+    m_isMine = flagOf(map, QStringLiteral("isMine"));
+    m_ts = numberOf(map, QStringLiteral("ts"));
+    emit changed();
+}
+
+ImageViewerEntries::ImageViewerEntries(QObject* parent) : QObject(parent) {}
+
+QVariantList ImageViewerEntries::items() const {
+    QVariantList out;
+    out.reserve(m_items.size());
+    for (ImageViewerEntry* entry : m_items) out.append(QVariant::fromValue<QObject*>(entry));
+    return out;
+}
+
+ImageViewerEntry* ImageViewerEntries::at(int index) const {
+    if (index < 0 || index >= m_items.size()) return nullptr;
+    return m_items.at(index);
+}
+
+void ImageViewerEntries::assign(const QVariant& list) {
+    const QVariantList entries = list.toList();
+    resizeObjects(m_items, this, entries.size());
+    for (qsizetype i = 0; i < entries.size(); ++i) m_items[i]->apply(entries.at(i).toMap());
+    emit changed();
+}
+
+void ImageViewerEntries::clear() {
+    resizeObjects(m_items, this, 0);
+    emit changed();
+}
+
+AnnotationStroke::AnnotationStroke(QObject* parent) : QObject(parent) {}
+
+void AnnotationStroke::start(const QString& type, const QString& color, qreal posX, qreal posY) {
+    m_type = type;
+    m_color = color;
+    if (type == QStringLiteral("pen")) {
+        m_points.clear();
+        m_points.append(QPointF(posX, posY));
+    } else if (type == QStringLiteral("rect")) {
+        m_startX = posX;
+        m_startY = posY;
+        m_x = posX;
+        m_y = posY;
+    } else if (type == QStringLiteral("arrow")) {
+        m_x1 = posX;
+        m_y1 = posY;
+        m_x2 = posX;
+        m_y2 = posY;
+    }
+}
+
+void AnnotationStroke::startText(const QString& color, const QString& text, qreal posX, qreal posY) {
+    m_type = QStringLiteral("text");
+    m_color = color;
+    m_text = text;
+    m_x = posX;
+    m_y = posY;
+}
+
+void AnnotationStroke::addPoint(qreal posX, qreal posY) {
+    if (!m_points.isEmpty()) {
+        const QPointF last = m_points.constLast();
+        if (qAbs(last.x() - posX) + qAbs(last.y() - posY) < 2) return;
+    }
+    m_points.append(QPointF(posX, posY));
+    emit changed();
+}
+
+void AnnotationStroke::dragRect(qreal posX, qreal posY) {
+    m_x = qMin(m_startX, posX);
+    m_y = qMin(m_startY, posY);
+    m_w = qAbs(posX - m_startX);
+    m_h = qAbs(posY - m_startY);
+    emit changed();
+}
+
+void AnnotationStroke::dragArrow(qreal posX, qreal posY) {
+    m_x2 = posX;
+    m_y2 = posY;
+    emit changed();
+}
+
+AnnotationStrokes::AnnotationStrokes(QObject* parent) : QObject(parent) {}
+
+AnnotationStroke* AnnotationStrokes::at(int index) const {
+    if (index < 0 || index >= m_strokes.size()) return nullptr;
+    return m_strokes.at(index);
+}
+
+AnnotationStroke* AnnotationStrokes::startStroke(const QString& type, const QString& color, qreal posX, qreal posY) {
+    auto* stroke = new AnnotationStroke(this);
+    stroke->start(type, color, posX, posY);
+    return stroke;
+}
+
+void AnnotationStrokes::appendText(const QString& color, const QString& text, qreal posX, qreal posY) {
+    auto* stroke = new AnnotationStroke(this);
+    stroke->startText(color, text, posX, posY);
+    m_strokes.append(stroke);
+    emit changed();
+}
+
+void AnnotationStrokes::append(AnnotationStroke* stroke) {
+    if (!stroke) return;
+    m_strokes.append(stroke);
+    emit changed();
+}
+
+void AnnotationStrokes::removeLast() {
+    if (m_strokes.isEmpty()) return;
+    m_strokes.takeLast();
+    emit changed();
+}
+
+void AnnotationStrokes::clear() {
+    m_strokes.clear();
+    emit changed();
+}
+
+}

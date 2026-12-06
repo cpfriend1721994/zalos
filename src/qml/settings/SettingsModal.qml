@@ -20,32 +20,76 @@ Item {
 
     property string pendingSection: ""
 
+    ListModel {
+        id: navTabsModel
+        ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General" }
+        ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện"; en: "Appearance" }
+        ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings" }
+        ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications" }
+        ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy" }
+        ListElement { key: "security"; iconName: "shield"; vi: "Bảo mật"; en: "Security" }
+        ListElement { key: "storage"; iconName: "download"; vi: "Dữ liệu & bộ nhớ"; en: "Data & storage" }
+        ListElement { key: "sync"; iconName: "refresh"; vi: "Đồng bộ & sao lưu"; en: "Sync & backup" }
+        ListElement { key: "about"; iconName: "info"; vi: "Về ứng dụng"; en: "About" }
+    }
+
     function normalizeTab(key: string): string {
-        const tab = key.split(":")[0];
-        return tabKeys.indexOf(tab) >= 0 ? tab : "general";
+        for (let i = 0; i < tabKeys.length; ++i) {
+            const tab = tabKeys[i];
+            if (key === tab || TextUtils.startsWith(key, tab + ":"))
+                return tab;
+        }
+        return "general";
+    }
+
+    function sectionOf(key: string): string {
+        let first = -1;
+        for (let i = 0; i < key.length; ++i) {
+            if (TextUtils.substring(key, i, i + 1) !== ":")
+                continue;
+            if (first < 0) {
+                if (i === 0)
+                    return "";
+                first = i + 1;
+            } else {
+                return TextUtils.substring(key, first, i);
+            }
+        }
+        return first < 0 ? "" : TextUtils.substring(key, first, key.length);
     }
 
     function applyInitialTab(): void {
         const key = ZaloClient.ui.settingsInitialTab;
         currentTab = normalizeTab(key);
-        pendingSection = key.indexOf(":") > 0 ? key.split(":")[1] : "";
+        pendingSection = sectionOf(key);
         scrollToPendingSection(0);
+    }
+
+    property int pendingScrollAttempt: 0
+    Timer {
+        id: pendingScrollTimer
+        interval: 0
+        onTriggered: root.scrollToPendingSection(root.pendingScrollAttempt)
     }
 
     function scrollToPendingSection(attempt: int): void {
         if (pendingSection.length === 0) return;
-        const page = currentTab === "sync" ? syncTabLoader.item : null;
+        const page = currentTab === "sync" ? (syncTabLoader.item as SettingsSyncTab) : null;
         const target = page && pendingSection === "backup" ? page.backupSectionItem : null;
         if (!target || target.height <= 0) {
-            if (attempt < 8) Qt.callLater(() => root.scrollToPendingSection(attempt + 1));
+            if (attempt < 8) {
+                root.pendingScrollAttempt = attempt + 1;
+                pendingScrollTimer.restart();
+            }
             return;
         }
-        const flick = settingsScroll.contentItem;
+        const flick = (settingsScroll.contentItem as Flickable);
         const y = target.mapToItem(contentContainer, 0, 0).y - contentContainer.contentPadding;
         const maxY = flick.contentHeight - flick.height;
         flick.contentY = Math.max(0, Math.min(y, maxY));
         if (y > maxY && attempt < 8) {
-            Qt.callLater(() => root.scrollToPendingSection(attempt + 1));
+            root.pendingScrollAttempt = attempt + 1;
+            pendingScrollTimer.restart();
             return;
         }
         pendingSection = "";
@@ -233,26 +277,17 @@ Item {
                             spacing: Theme.dp(2)
 
                             Repeater {
-                                model: [
-                                    { key: "general", label: I18n.t("Cài đặt chung", "General"), icon: "settings" },
-                                    { key: "appearance", label: I18n.t("Giao diện", "Appearance"), icon: "palette" },
-                                    { key: "chat", label: I18n.t("Trò chuyện", "Chat Settings"), icon: "chat" },
-                                    { key: "notifications", label: I18n.t("Thông báo", "Notifications"), icon: "bell" },
-                                    { key: "privacy", label: I18n.t("Quyền riêng tư", "Privacy"), icon: "lock" },
-                                    { key: "security", label: I18n.t("Bảo mật", "Security"), icon: "shield" },
-                                    { key: "storage", label: I18n.t("Dữ liệu & bộ nhớ", "Data & storage"), icon: "download" },
-                                    { key: "sync", label: I18n.t("Đồng bộ & sao lưu", "Sync & backup"), icon: "refresh" },
-                                    { key: "about", label: I18n.t("Về ứng dụng", "About"), icon: "info" }
-                                ]
+                                model: navTabsModel
 
                                 Rectangle {
                                     id: tabItem
                                     objectName: "settingsNavTab"
-                                    required property var modelData
-                                    readonly property string tabKey: tabItem.modelData.key || ""
-                                    readonly property string tabIconName: tabItem.modelData.icon || ""
-                                    readonly property string tabLabel: tabItem.modelData.label || ""
-                                    readonly property bool active: root.currentTab === tabItem.tabKey
+                                    required property string key
+                                    required property string iconName
+                                    required property string vi
+                                    required property string en
+                                    readonly property string tabLabel: I18n.t(tabItem.vi, tabItem.en)
+                                    readonly property bool active: root.currentTab === tabItem.key
 
                                     TextMetrics {
                                         id: tabMetrics
@@ -276,7 +311,7 @@ Item {
                                         objectName: "settingsNavIcon"
                                         x: root.compact ? Math.round((parent.width - width) / 2) : Theme.dp(12)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        name: tabItem.tabIconName
+                                        name: tabItem.iconName
                                         size: 18
                                         color: tabItem.active ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                                     }
@@ -303,13 +338,13 @@ Item {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         hoverEnabled: true
-                                        onClicked: root.currentTab = tabItem.modelData.key
+                                        onClicked: root.currentTab = tabItem.key
                                     }
 
                                     ZTip {
                                         shown: root.compact && tabMouse.containsMouse
                                         openDelay: 400
-                                        text: tabItem.modelData.label
+                                        text: tabItem.tabLabel
                                     }
                                 }
                             }

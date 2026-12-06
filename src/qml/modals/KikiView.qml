@@ -12,36 +12,39 @@ Rectangle {
         id: kikiChatModel
     }
 
+    Timer {
+        id: scrollToEndTimer
+        interval: 0
+        onTriggered: chatListView.positionViewAtEnd()
+    }
+
     function useTemplate(cardTitle: string, userPrompt: string, templateBody: string): void {
         kikiChatModel.append({
             isUser: true,
             text: userPrompt,
             isNotice: false,
-            templateTitle: "",
-            time: Qt.formatTime(new Date(), "HH:mm")
+            templateTitle: ""
         });
 
         kikiChatModel.append({
             isUser: false,
             text: templateBody,
             isNotice: false,
-            templateTitle: cardTitle,
-            time: Qt.formatTime(new Date(), "HH:mm")
+            templateTitle: cardTitle
         });
 
-        Qt.callLater(() => chatListView.positionViewAtEnd());
+        scrollToEndTimer.restart();
     }
 
     function askKiki(query: string): void {
-        const q = query.trim();
-        if (q.length === 0) return;
+        if (TextUtils.isBlank(query)) return;
+        const q = TextUtils.trimmed(query);
 
         kikiChatModel.append({
             isUser: true,
             text: q,
             isNotice: false,
-            templateTitle: "",
-            time: Qt.formatTime(new Date(), "HH:mm")
+            templateTitle: ""
         });
 
         let reply = "";
@@ -57,11 +60,10 @@ Rectangle {
             isUser: false,
             text: reply,
             isNotice: true,
-            templateTitle: "",
-            time: Qt.formatTime(new Date(), "HH:mm")
+            templateTitle: ""
         });
 
-        Qt.callLater(() => chatListView.positionViewAtEnd());
+        scrollToEndTimer.restart();
     }
 
     ColumnLayout {
@@ -347,18 +349,20 @@ Rectangle {
 
                 delegate: ColumnLayout {
                     id: msgDelegate
-                    required property var model
+                    required property bool isUser
+                    required property bool isNotice
+                    required property string text
                     required property int index
                     width: chatListView.width
                     spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.alignment: msgDelegate.model.isUser ? Qt.AlignRight : Qt.AlignLeft
+                        Layout.alignment: msgDelegate.isUser ? Qt.AlignRight : Qt.AlignLeft
                         spacing: 10
 
                         Rectangle {
-                            visible: !msgDelegate.model.isUser
+                            visible: !msgDelegate.isUser
                             Layout.alignment: Qt.AlignTop
                             implicitWidth: Theme.dp(32)
                             implicitHeight: Theme.dp(32)
@@ -378,8 +382,8 @@ Rectangle {
                             implicitWidth: Math.min(Math.max(80, bubbleContent.implicitWidth + 28), Math.min(chatListView.width * 0.78, 560))
                             implicitHeight: bubbleContent.implicitHeight + 20
                             radius: 12
-                            color: msgDelegate.model.isUser ? Theme.zaloBlue : ThemeManager.surfaceColor
-                            border.color: msgDelegate.model.isUser ? "transparent" : ThemeManager.borderColor
+                            color: msgDelegate.isUser ? Theme.zaloBlue : ThemeManager.surfaceColor
+                            border.color: msgDelegate.isUser ? "transparent" : ThemeManager.borderColor
                             border.width: 1
 
                             ColumnLayout {
@@ -391,9 +395,9 @@ Rectangle {
                                 Text {
                                     id: bubbleText
                                     Layout.fillWidth: true
-                                    text: ZaloClient.linkifyText(msgDelegate.model.text)
+                                    text: ZaloClient.linkifyText(msgDelegate.text)
                                     textFormat: Text.StyledText
-                                    linkColor: msgDelegate.model.isUser ? "#FFFFFF" : Theme.linkColor
+                                    linkColor: msgDelegate.isUser ? "#FFFFFF" : Theme.linkColor
                                     onLinkActivated: function(link) { ZaloClient.openLink(link); }
                                     HoverHandler { cursorShape: bubbleText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                     wrapMode: Text.WordWrap
@@ -401,14 +405,14 @@ Rectangle {
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBody
                                     lineHeight: 1.35
-                                    color: msgDelegate.model.isUser ? "#FFFFFF" : ThemeManager.textColor
+                                    color: msgDelegate.isUser ? "#FFFFFF" : ThemeManager.textColor
                                 }
                             }
                         }
                     }
 
                     RowLayout {
-                        visible: !msgDelegate.model.isUser && !msgDelegate.model.isNotice
+                        visible: !msgDelegate.isUser && !msgDelegate.isNotice
                         Layout.leftMargin: 42
                         spacing: 8
 
@@ -437,7 +441,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.copyText(msgDelegate.model.text)
+                                onClicked: ZaloClient.copyText(msgDelegate.text)
                             }
                         }
 
@@ -468,10 +472,10 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    const msgText = msgDelegate.model.text || "";
+                                    const msgText = msgDelegate.text || "";
                                     if (ZaloClient.currentConversationId.length > 0) {
                                         const existing = ZaloClient.draftFor(ZaloClient.currentConversationId);
-                                        const combined = existing.length > 0 ? existing + "\n" + msgText : msgText;
+                                        const combined = existing !== "" ? existing + "\n" + msgText : msgText;
                                         ZaloClient.setDraft(ZaloClient.currentConversationId, combined);
                                         ZaloClient.setCurrentNavigationTab("messages");
                                     } else {
@@ -537,16 +541,16 @@ Rectangle {
                             width: 28
                             height: 28
                             radius: 14
-                            readonly property bool hasDraft: inputField.text.trim().length > 0 || inputField.preeditText.trim().length > 0
+                            readonly property bool hasDraft: !TextUtils.isBlank(inputField.text) || !TextUtils.isBlank(inputField.preeditText)
                             color: hasDraft ? Theme.zaloBlue : ThemeManager.hoverClearColor
                             visible: hasDraft
 
                             function send(): void {
-                                Qt.inputMethod.commit();
+                                InputMethodControl.commit();
                                 const raw = inputField.preeditText.length > 0 ? inputField.text + inputField.preeditText : inputField.text;
-                                if (raw.trim().length === 0) return;
-                                const t = raw.trim();
-                                Qt.inputMethod.reset();
+                                if (TextUtils.isBlank(raw)) return;
+                                const t = TextUtils.trimmed(raw);
+                                InputMethodControl.reset();
                                 inputField.text = "";
                                 root.askKiki(t);
                             }

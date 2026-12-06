@@ -1,6 +1,7 @@
 #include "pc_backup.h"
 #include "offline_store.h"
 #include "media_archive.h"
+#include "core/network/json_view.h"
 #include "core/network/url_policy.h"
 #include "core/fs/file_utils.h"
 #include <QDateTime>
@@ -17,6 +18,8 @@
 #include <QUuid>
 
 namespace Zalos::Core::Offline::PcBackup {
+
+using Zalos::Core::Network::jsonObjectOf;
 namespace {
 QString id(const QJsonValue& v) { return v.toVariant().toString(); }
 bool fail(QString* error, const QString& message) { if (error) *error = message; return false; }
@@ -48,9 +51,6 @@ QString first(const QJsonObject& object, std::initializer_list<const char*> keys
     for (const char* key : keys) { const auto v = object.value(QLatin1String(key)).toString(); if (!v.isEmpty()) return v; }
     return {};
 }
-QJsonObject object(const QJsonValue& value) {
-    return value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object() : value.toObject();
-}
 Models::MessageItem stored(const QJsonObject& wire, const QString& uid, bool english) {
     Models::MessageItem item;
     item.id = id(wire.value("msgId"));
@@ -63,8 +63,8 @@ Models::MessageItem stored(const QJsonObject& wire, const QString& uid, bool eng
     item.timeStr = QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm");
     item.status = item.isMine ? QStringLiteral("sent") : QString();
     const auto content = wire.value("content");
-    const auto body = object(content);
-    const auto params = object(body.value("params"));
+    const auto body = jsonObjectOf(content);
+    const auto params = jsonObjectOf(body.value("params"));
     const auto type = wire.value("msgType").toString();
     item.text = content.isString() ? content.toString() : first(body, {"title", "description"});
     item.href = first(body, {"href", "oriUrl", "hdUrl", "normalUrl", "url"});
@@ -183,7 +183,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"
             : item.messageType == "file" ? "files" : item.messageType == "voice" ? "voice" : "";
         if (kind.isEmpty()) return save();
-        const auto body = object(row.value("message"));
+        const auto body = jsonObjectOf(row.value("message"));
         QStringList urls{body.value("oriUrl").toString(), body.value("hdUrl").toString(), body.value("normalUrl").toString()};
         if (kind == "videos") {
             urls << body.value("href").toString();
@@ -212,7 +212,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
             } else if (kind == "voice" || kind == "videos") {
                 candidates << downloads + (kind == "voice" ? "voice/" : "video/") + (group ? "group/" : "") + item.id;
             } else if (kind == "files") {
-                const QString checksum = object(body.value("params")).value("checksum").toString();
+                const QString checksum = jsonObjectOf(body.value("params")).value("checksum").toString();
                 if (!checksum.isEmpty()) for (const auto& folder : {"file/", "fileNoise/"})
                     candidates << downloads + folder + (group ? "group/" : "") + checksum;
             }
@@ -270,7 +270,7 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         const bool replacePreview = !has(item.mediaUrl);
         if (!replaceHref && !replacePreview) return save();
         const auto contentValue = wire.value("content");
-        QJsonObject contentObject = object(contentValue);
+        QJsonObject contentObject = jsonObjectOf(contentValue);
         if (replaceHref) {
             item.href = full;
             if (contentObject.contains("href")) contentObject["href"] = full;

@@ -64,6 +64,19 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor accentHoverColor READ accentHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentTonalColor READ accentTonalColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentTonalTextColor READ accentTonalTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor buttonFillColor READ buttonFillColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor buttonHoverColor READ buttonHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor buttonTextColor READ buttonTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(bool systemButtonStyle READ hasSystemButtonColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor disabledButtonFillColor READ disabledButtonFillColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor disabledButtonTextColor READ disabledButtonTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor secondaryButtonFillColor READ secondaryButtonFillColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor secondaryButtonHoverColor READ secondaryButtonHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor secondaryButtonBorderColor READ secondaryButtonBorderColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor secondaryButtonTextColor READ secondaryButtonTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor tonalButtonFillColor READ tonalButtonFillColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor tonalButtonHoverColor READ tonalButtonHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor tonalButtonTextColor READ tonalButtonTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor linkColor READ linkColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor badgeColor READ badgeColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor successColor READ successColor NOTIFY themeColorsChanged FINAL)
@@ -141,6 +154,9 @@ public:
     static int normalizeVariant(int variant);
     Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
     QVariantMap systemPreview() const;
+    Q_INVOKABLE QColor systemPreviewColor(const QString& role) const;
+    Q_INVOKABLE bool systemPreviewDark() const;
+    Q_INVOKABLE QString uiLinkColorHex() const;
 
     QString systemFontFamily() const { return m_systemFontFamily; }
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
@@ -204,6 +220,19 @@ public:
     QColor placeholderColor() const;
     QColor iconColor() const;
     QColor accentColor() const;
+    bool hasSystemButtonColor() const;
+    QColor buttonFillColor() const;
+    QColor buttonHoverColor() const;
+    QColor buttonTextColor() const;
+    QColor disabledButtonFillColor() const;
+    QColor disabledButtonTextColor() const;
+    QColor secondaryButtonFillColor() const;
+    QColor secondaryButtonHoverColor() const;
+    QColor secondaryButtonBorderColor() const;
+    QColor secondaryButtonTextColor() const;
+    QColor tonalButtonFillColor() const;
+    QColor tonalButtonHoverColor() const;
+    QColor tonalButtonTextColor() const;
     QColor accentHoverColor() const;
     QColor accentTonalColor() const;
     QColor accentTonalTextColor() const;

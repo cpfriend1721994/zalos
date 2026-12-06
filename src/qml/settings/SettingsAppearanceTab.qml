@@ -8,6 +8,30 @@ ColumnLayout {
     property bool compact: false
     spacing: 18
 
+    OptionListModel { id: fontOptions }
+
+    function refreshFontOptions(): void {
+        fontOptions.clear();
+        const desktop = ThemeManager.desktopFontFamily;
+        fontOptions.append("", I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily), ThemeManager.defaultFontFamily);
+        fontOptions.append(":desktop", desktop.length > 0 ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
+                                                          : I18n.t("Theo hệ thống", "Follow system"), desktop);
+        fontOptions.appendFontFamilies(ThemeManager.availableFontFamilies(), ThemeManager.fontChoice);
+    }
+
+    Component.onCompleted: appearanceTab.refreshFontOptions()
+
+    Connections {
+        target: ThemeManager
+        function onDesktopFontFamilyChanged(): void { appearanceTab.refreshFontOptions() }
+        function onFontChoiceChanged(): void { appearanceTab.refreshFontOptions() }
+    }
+
+    Connections {
+        target: I18n
+        function onLanguageChanged(): void { appearanceTab.refreshFontOptions() }
+    }
+
     SettingsSectionTitle { text: I18n.t("Giao diện", "Appearance") }
 
     ColumnLayout {
@@ -24,7 +48,8 @@ ColumnLayout {
                 label: I18n.t("Zalo Sáng", "Zalo Light")
                 selected: ThemeManager.themeMode === 0
                 objectName: "lightThemeOption"
-                previewColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "surface")
+                readonly property color lightFrameColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "surface")
+                previewColor: lightFrameColor
                 onChosen: ThemeManager.setThemeMode(0)
 
                 Rectangle {
@@ -32,7 +57,8 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "rail")
+                    readonly property color lightRailColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "rail")
+                    color: lightRailColor
 
                     Rectangle {
                         width: 10; height: 10; radius: 5
@@ -48,11 +74,13 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "chat")
+                    readonly property color lightChatColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "chat")
+                    color: lightChatColor
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "bubbleMine")
+                        readonly property color lightBubbleColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "bubbleMine")
+                        color: lightBubbleColor
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
                         anchors.right: parent.right
@@ -65,7 +93,8 @@ ColumnLayout {
                 label: I18n.t("Zalo Tối", "Zalo Dark")
                 selected: ThemeManager.themeMode === 1
                 objectName: "darkThemeOption"
-                previewColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "surface")
+                readonly property color darkFrameColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "surface")
+                previewColor: darkFrameColor
                 onChosen: ThemeManager.setThemeMode(1)
 
                 Rectangle {
@@ -73,7 +102,8 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "rail")
+                    readonly property color darkRailColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "rail")
+                    color: darkRailColor
 
                     Rectangle {
                         width: 10; height: 10; radius: 5
@@ -89,11 +119,13 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "chat")
+                    readonly property color darkChatColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "chat")
+                    color: darkChatColor
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "bubbleMine")
+                        readonly property color darkBubbleColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "bubbleMine")
+                        color: darkBubbleColor
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
                         anchors.right: parent.right
@@ -104,11 +136,11 @@ ColumnLayout {
 
             SettingsPreviewOption {
                 id: systemOption
-                readonly property var sample: ThemeManager.systemPreview
                 label: I18n.t("Theo hệ thống", "System Theme")
                 selected: ThemeManager.themeMode === 2
                 objectName: "systemThemeOption"
-                previewColor: systemOption.sample.surface
+                readonly property color systemFrameColor: ThemeManager.systemPreviewColor("surface")
+                previewColor: systemFrameColor
                 onChosen: ThemeManager.setThemeMode(2)
 
                 Rectangle {
@@ -116,11 +148,12 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    color: systemOption.sample.rail
+                    readonly property color systemRailColor: ThemeManager.systemPreviewColor("rail")
+                    color: systemRailColor
 
                     Rectangle {
                         width: 10; height: 10; radius: 5
-                        color: systemOption.sample.dark ? "#64748B" : "#FFFFFF"
+                        color: ThemeManager.systemPreviewDark() ? "#64748B" : "#FFFFFF"
                         anchors.top: parent.top
                         anchors.topMargin: 4
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -132,11 +165,13 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    color: systemOption.sample.chat
+                    readonly property color systemChatColor: ThemeManager.systemPreviewColor("chat")
+                    color: systemChatColor
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        color: systemOption.sample.bubbleMine
+                        readonly property color systemBubbleColor: ThemeManager.systemPreviewColor("bubbleMine")
+                        color: systemBubbleColor
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
                         anchors.right: parent.right
@@ -299,9 +334,25 @@ ColumnLayout {
             id: interfaceScaleBox
             objectName: "interfaceScaleBox"
             Layout.preferredWidth: Theme.dp(160)
-            readonly property var scales: [80, 90, 100, 110, 125, 150]
-            model: scales.map(v => v + "%")
-            currentIndex: Math.max(0, scales.indexOf(ZaloClient.interfaceScale))
+            readonly property list<int> scales: [80, 90, 100, 110, 125, 150]
+            ListModel {
+                id: scaleLabelModel
+                ListElement { label: "80%" }
+                ListElement { label: "90%" }
+                ListElement { label: "100%" }
+                ListElement { label: "110%" }
+                ListElement { label: "125%" }
+                ListElement { label: "150%" }
+            }
+            model: scaleLabelModel
+            textRole: "label"
+            currentIndex: Math.max(0, interfaceScaleBox.scaleIndexOf(ZaloClient.interfaceScale))
+            function scaleIndexOf(value: int): int {
+                for (let i = 0; i < scales.length; ++i) {
+                    if (scales[i] === value) return i;
+                }
+                return -1;
+            }
             onActivated: (index) => ZaloClient.interfaceScale = scales[index]
         }
     }
@@ -326,32 +377,9 @@ ColumnLayout {
             measureLabels: false
             textRole: "label"
             fontFamilyRole: "family"
-            model: {
-                const desktop = ThemeManager.desktopFontFamily;
-                const items = [
-                    { label: I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily),
-                      value: "", family: ThemeManager.defaultFontFamily },
-                    { label: desktop.length > 0 ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
-                                                : I18n.t("Theo hệ thống", "Follow system"),
-                      value: ":desktop", family: desktop }
-                ];
-                const families = ThemeManager.availableFontFamilies();
-                const choice = ThemeManager.fontChoice;
-                if (choice.length > 0 && choice !== ":desktop" && families.indexOf(choice) < 0)
-                    items.push({ label: choice, value: choice, family: choice });
-                for (let i = 0; i < families.length; ++i)
-                    items.push({ label: families[i], value: families[i], family: families[i] });
-                return items;
-            }
-            currentIndex: {
-                const choice = ThemeManager.fontChoice;
-                for (let i = 0; i < model.length; ++i) {
-                    if (model[i].value === choice)
-                        return i;
-                }
-                return 0;
-            }
-            onActivated: (index) => ThemeManager.fontChoice = fontChoiceBox.model[index].value
+            model: fontOptions
+            currentIndex: fontOptions.count > 0 ? fontOptions.indexOfValue(ThemeManager.fontChoice) : 0
+            onActivated: (index) => ThemeManager.fontChoice = fontOptions.valueAt(index)
         }
     }
 
@@ -403,28 +431,5 @@ ColumnLayout {
                 onToggled: (value) => ZaloClient.showKikiButton = value
             }
         }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
-    Text {
-        Layout.fillWidth: true
-        text: I18n.t("Ô soạn tin", "Message box")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
-    }
-
-    SettingsToggleRow {
-        title: I18n.t("Chuyển về thanh chat kiểu cũ", "Use the classic message box")
-        subtitle: I18n.t("Tắt để dùng thanh chat kiểu mới: một hàng gồm công cụ, ô nhập, cảm xúc và gửi. Bật để quay về thanh kiểu cũ có thanh công cụ",
-                         "Off uses the new one-row message box: tools, input, emoji and send. On returns to the classic message box with its toolbar")
-        checked: !ZaloClient.composerCompact
-        onToggled: (value) => ZaloClient.composerCompact = !value
     }
 }

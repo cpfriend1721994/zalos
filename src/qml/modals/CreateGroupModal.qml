@@ -10,11 +10,13 @@ Item {
     anchors.fill: parent
     z: 200
 
-    property var selectedMembers: ({})
-    property int selectedCount: 0
+    readonly property IdSet selectedMembers: IdSet {}
+    readonly property int selectedCount: root.selectedMembers.count
+    MemberRoster {
+        id: friendRoster
+    }
     property string filterText: ""
-    property var friendList: []
-    property var filteredFriends: []
+    readonly property int friendCount: friendRoster.allCount
     property bool creating: false
     property string resultMessage: ""
     property bool resultOk: false
@@ -24,35 +26,23 @@ Item {
     readonly property bool canCreate: root.selectedCount >= root.minMembers && !root.creating
 
     function updateFilteredFriends(): void {
-        var q = root.filterText.trim();
-        root.filteredFriends = q.length === 0 ? (root.friendList || []) : ZaloClient.friendsForCard(q, root.addGroupId);
-    }
-
-    function isMemberSelected(id: string): bool {
-        return Boolean(root.selectedMembers && root.selectedMembers[id]);
+        if (TextUtils.isBlank(root.filterText)) friendRoster.showAll();
+        else friendRoster.setShown(ZaloClient.friendsForCard(TextUtils.trimmed(root.filterText), root.addGroupId));
     }
 
     function toggleMember(id: string): void {
-        var s = Object.assign({}, root.selectedMembers || {});
-        if (s[id]) {
-            delete s[id];
-        } else {
-            s[id] = true;
-        }
-        root.selectedMembers = s;
-        root.selectedCount = Object.keys(s).length;
+        root.selectedMembers.toggle(id);
     }
 
     function resetState(): void {
-        root.selectedMembers = ({});
-        root.selectedCount = 0;
+        root.selectedMembers.clear();
         root.filterText = "";
         root.creating = false;
         root.resultMessage = "";
         root.resultOk = false;
         groupNameInput.text = "";
         memberSearchInput.text = "";
-        root.friendList = ZaloClient.friendsForCard("", root.addGroupId);
+        friendRoster.setAll(ZaloClient.friendsForCard("", root.addGroupId));
         root.updateFilteredFriends();
     }
 
@@ -67,9 +57,9 @@ Item {
         root.creating = true;
         root.resultMessage = "";
         if (root.addMode)
-            ZaloClient.addMembersToGroup(root.addGroupId, Object.keys(root.selectedMembers));
+            ZaloClient.addMembersToGroup(root.addGroupId, root.selectedMembers.ids());
         else
-            ZaloClient.createGroup(groupNameInput.text.trim(), Object.keys(root.selectedMembers));
+            ZaloClient.createGroup(TextUtils.trimmed(groupNameInput.text), root.selectedMembers.ids());
     }
 
     Component.onCompleted: visibleChanged()
@@ -318,16 +308,16 @@ Item {
                     anchors.fill: parent
                     clip: true
                     spacing: 2
-                    model: root.filteredFriends
+                    model: friendRoster.shown
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
 
                     delegate: Rectangle {
                         id: memberRow
-                        required property var modelData
-                        readonly property string memberId: modelData.id || ""
-                        readonly property string memberName: modelData.name || ""
-                        readonly property string memberAvatar: modelData.avatar || ""
-                        readonly property bool selected: root.isMemberSelected(memberRow.memberId)
+                        required property SocialMemberView modelData
+                        readonly property string memberId: modelData.id
+                        readonly property string memberName: modelData.name
+                        readonly property string memberAvatar: modelData.avatar
+                        readonly property bool selected: root.selectedMembers.count > 0 && root.selectedMembers.contains(memberRow.memberId)
                         width: memberListView.width
                         height: Math.max(Theme.dp(52), memberRowLayout.implicitHeight + Theme.dp(10))
                         radius: Theme.dp(8)
@@ -389,11 +379,11 @@ Item {
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 32, 320)
-                    iconName: (root.friendList && root.friendList.length === 0) ? "user_add" : "search"
-                    title: (root.friendList && root.friendList.length === 0)
+                    iconName: root.friendCount === 0 ? "user_add" : "search"
+                    title: root.friendCount === 0
                            ? I18n.t("Chưa có bạn bè nào", "No friends yet")
                            : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
-                    subtitle: (root.friendList && root.friendList.length === 0)
+                    subtitle: root.friendCount === 0
                               ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
                 }
             }
@@ -431,59 +421,18 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: cancelLabel.implicitWidth + 28
-                    Layout.preferredHeight: 36
-                    radius: 8
-                    color: btnCancelMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    Text {
-                        id: cancelLabel
-                        anchors.centerIn: parent
-                        text: I18n.t("Hủy", "Cancel")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
-                    }
-
-                    MouseArea {
-                        id: btnCancelMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.closeModal()
-                    }
+                ZButton {
+                    variant: "secondary"
+                    text: I18n.t("Hủy", "Cancel")
+                    onClicked: root.closeModal()
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: submitLabel.implicitWidth + 28
-                    Layout.preferredHeight: 36
-                    radius: 8
-                    color: root.canCreate ? (btnSubmitMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue)
-                                          : (ThemeManager.dividerColor)
-
-                    Text {
-                        textFormat: Text.PlainText
-                        id: submitLabel
-                        anchors.centerIn: parent
-                        text: root.creating ? (root.addMode ? I18n.t("Đang thêm...", "Adding...") : I18n.t("Đang tạo...", "Creating..."))
-                                             : (root.addMode ? I18n.t("Thêm", "Add") : I18n.t("Tạo nhóm", "Create group"))
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        color: root.canCreate ? "#FFFFFF" : "#94A3B8"
-                    }
-
-                    MouseArea {
-                        id: btnSubmitMouse
-                        anchors.fill: parent
-                        enabled: root.canCreate
-                        hoverEnabled: true
-                        cursorShape: root.canCreate ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.submit()
-                    }
+                ZButton {
+                    variant: "primary"
+                    enabled: root.canCreate
+                    text: root.creating ? (root.addMode ? I18n.t("Đang thêm...", "Adding...") : I18n.t("Đang tạo...", "Creating..."))
+                                        : (root.addMode ? I18n.t("Thêm", "Add") : I18n.t("Tạo nhóm", "Create group"))
+                    onClicked: root.submit()
                 }
             }
         }

@@ -18,6 +18,7 @@
 #include <QVideoSink>
 #include <QPointer>
 #include "camera_sender.h"
+#include "call_views.h"
 
 #include <atomic>
 #include <functional>
@@ -52,6 +53,14 @@ class CallBridge : public QObject {
     Q_PROPERTY(QVariantMap statusParams READ statusParams NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString noticeCode READ noticeCode NOTIFY stateChanged FINAL)
     Q_PROPERTY(QVariantMap noticeParams READ noticeParams NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString statusInviter READ statusInviter NOTIFY stateChanged FINAL)
+    Q_PROPERTY(double statusCount READ statusCount NOTIFY stateChanged FINAL)
+    Q_PROPERTY(double statusDuration READ statusDuration NOTIFY stateChanged FINAL)
+    Q_PROPERTY(int statusNameCount READ statusNameCount NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString noticeInviter READ noticeInviter NOTIFY stateChanged FINAL)
+    Q_PROPERTY(double noticeCount READ noticeCount NOTIFY stateChanged FINAL)
+    Q_PROPERTY(double noticeDuration READ noticeDuration NOTIFY stateChanged FINAL)
+    Q_PROPERTY(int noticeNameCount READ noticeNameCount NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool plainMedia READ plainMedia NOTIFY stateChanged FINAL)
     Q_PROPERTY(qint64 since READ since NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool muted READ muted NOTIFY stateChanged FINAL)
@@ -60,13 +69,13 @@ class CallBridge : public QObject {
     Q_PROPERTY(bool canAnswer READ canAnswer NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool isVideo READ isVideo NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool isGroup READ isGroup NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QVariantList groupMembers READ groupMembers NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallMemberView> groupMembers READ groupMembers NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool cameraOn READ cameraOn NOTIFY cameraStateChanged FINAL)
     Q_PROPERTY(bool cameraAvailable READ cameraAvailable NOTIFY cameraStateChanged FINAL)
     Q_PROPERTY(bool screenShareOn READ screenShareOn NOTIFY cameraStateChanged FINAL)
     Q_PROPERTY(bool screenSharePending READ screenSharePending NOTIFY cameraStateChanged FINAL)
     Q_PROPERTY(bool screenShareAvailable READ screenShareAvailable NOTIFY cameraStateChanged FINAL)
-    Q_PROPERTY(QVariantList screenSources READ screenSources NOTIFY screenSourcesChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallScreenSourceView> screenSources READ screenSources NOTIFY screenSourcesChanged FINAL)
     Q_PROPERTY(bool screenPickerOpen READ screenPickerOpen NOTIFY screenPickerChanged FINAL)
     Q_PROPERTY(QString cameraError READ cameraError NOTIFY cameraStateChanged FINAL)
     Q_PROPERTY(bool peerCamOff READ peerCamOff NOTIFY stateChanged FINAL)
@@ -74,16 +83,16 @@ class CallBridge : public QObject {
     Q_PROPERTY(bool videoSupported READ videoSupported CONSTANT FINAL)
     Q_PROPERTY(bool peerVideoActive READ peerVideoActive NOTIFY peerVideoChanged FINAL)
     Q_PROPERTY(bool recording READ recording NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QVariantList groupVideoSources READ groupVideoSources NOTIFY groupVideoChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallVideoSourceView> groupVideoSources READ groupVideoSources NOTIFY groupVideoChanged FINAL)
     Q_PROPERTY(int micVolume READ micVolume NOTIFY micStateChanged FINAL)
     Q_PROPERTY(bool micAutoGain READ micAutoGain NOTIFY micStateChanged FINAL)
     Q_PROPERTY(int micLevel READ micLevel NOTIFY micStateChanged FINAL)
     Q_PROPERTY(QString selectedMicId READ selectedMicId NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QString selectedSpeakerId READ selectedSpeakerId NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QString selectedCameraId READ selectedCameraId NOTIFY devicesChanged FINAL)
-    Q_PROPERTY(QVariantList audioInputDeviceList READ audioInputDevices NOTIFY devicesChanged FINAL)
-    Q_PROPERTY(QVariantList audioOutputDeviceList READ audioOutputDevices NOTIFY devicesChanged FINAL)
-    Q_PROPERTY(QVariantList cameraDeviceList READ cameraDevices NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> audioInputDeviceList READ audioInputDeviceViews NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> audioOutputDeviceList READ audioOutputDeviceViews NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> cameraDeviceList READ cameraDeviceViews NOTIFY devicesChanged FINAL)
 
 public:
     explicit CallBridge(Network::ZaloSession* session, QObject* parent = nullptr);
@@ -99,6 +108,16 @@ public:
     QVariantMap statusParams() const { return m_ui.value("statusParams").toObject().toVariantMap(); }
     QString noticeCode() const { return m_ui.value("noticeCode").toString(); }
     QVariantMap noticeParams() const { return m_ui.value("noticeParams").toObject().toVariantMap(); }
+    QString statusInviter() const { return paramValue("statusParams", "inviter").toString(); }
+    double statusCount() const { return paramValue("statusParams", "count").toDouble(); }
+    double statusDuration() const { return paramValue("statusParams", "duration").toDouble(); }
+    int statusNameCount() const { return static_cast<int>(paramValue("statusParams", "names").toArray().size()); }
+    Q_INVOKABLE QString statusNameAt(int index) const { return nameAt("statusParams", index); }
+    QString noticeInviter() const { return paramValue("noticeParams", "inviter").toString(); }
+    double noticeCount() const { return paramValue("noticeParams", "count").toDouble(); }
+    double noticeDuration() const { return paramValue("noticeParams", "duration").toDouble(); }
+    int noticeNameCount() const { return static_cast<int>(paramValue("noticeParams", "names").toArray().size()); }
+    Q_INVOKABLE QString noticeNameAt(int index) const { return nameAt("noticeParams", index); }
     bool plainMedia() const { return m_ui.value("plainMedia").toBool(); }
     qint64 since() const { return m_ui.value("since").toVariant().toLongLong(); }
     bool muted() const { return m_ui.value("muted").toBool(); }
@@ -107,13 +126,13 @@ public:
     bool canAnswer() const { return phase() == "incoming" && !m_ui.value("noAnswer").toBool(); }
     bool isVideo() const { return m_ui.value("video").toBool() || m_isVideoMode; }
     bool isGroup() const { return m_ui.value("group").toBool() || m_isGroupMode; }
-    QVariantList groupMembers() const { return m_ui.value("members").toArray().toVariantList(); }
+    QQmlListProperty<CallMemberView> groupMembers() { return viewList(this, &m_memberViews); }
     bool cameraOn() const { return m_cameraOn; }
     bool cameraAvailable() const;
     bool screenShareOn() const { return m_screenShareOn; }
     bool screenSharePending() const { return m_screenSharePending; }
     bool screenShareAvailable() const;
-    QVariantList screenSources() const { return m_screenSources; }
+    QQmlListProperty<CallScreenSourceView> screenSources() { return viewList(this, &m_screenViews); }
     bool screenPickerOpen() const { return m_screenPickerOpen; }
     QString cameraError() const { return m_cameraError; }
     Q_INVOKABLE void setLocalVideoSink(QVideoSink* sink);
@@ -132,6 +151,9 @@ public:
     Q_INVOKABLE QVariantList audioInputDevices() const;
     Q_INVOKABLE QVariantList audioOutputDevices() const;
     Q_INVOKABLE QVariantList cameraDevices() const;
+    QQmlListProperty<CallDeviceView> audioInputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioInputViews); }
+    QQmlListProperty<CallDeviceView> audioOutputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioOutputViews); }
+    QQmlListProperty<CallDeviceView> cameraDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_cameraViews); }
     Q_INVOKABLE void refreshDevicesAsync();
     Q_INVOKABLE void selectAudioDevice(const QString& kind, const QString& id);
     Q_INVOKABLE void selectCameraDevice(const QString& id);
@@ -140,7 +162,7 @@ public:
 
     Q_INVOKABLE void setPeerVideoSink(QVideoSink* sink);
     Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
-    QVariantList groupVideoSources() const;
+    QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
 
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);
@@ -263,6 +285,12 @@ private:
     bool m_screenSharePending{false};
     bool m_screenPickerOpen{false};
     QVariantList m_screenSources;
+    QList<CallMemberView*> m_memberViews;
+    QList<CallVideoSourceView*> m_groupVideoViews;
+    QList<CallScreenSourceView*> m_screenViews;
+    QList<CallDeviceView*> m_audioInputViews;
+    QList<CallDeviceView*> m_audioOutputViews;
+    QList<CallDeviceView*> m_cameraViews;
     bool m_cameraOffAnnounced{false};
     QString m_cameraError;
     CameraSender* m_cameraSender{nullptr};
@@ -275,6 +303,16 @@ private:
     void runQueuedStart();
     bool deferUntilEngineRetired(std::function<void()> start);
     void flushMicVolume();
+    void requestDevicesIfNeeded();
+    void syncStateViews();
+    void syncGroupVideoViews();
+    void syncScreenSourceViews();
+    void syncDeviceViews();
+    QJsonValue paramValue(const char* group, const char* key) const { return m_ui.value(group).toObject().value(key); }
+    QString nameAt(const char* group, int index) const {
+        const QJsonArray names = paramValue(group, "names").toArray();
+        return index >= 0 && index < names.size() ? names.at(index).toString() : QString();
+    }
     QThread* m_videoThread{nullptr};
     PeerVideoDecoder* m_videoDecoder{nullptr};
     QPointer<QVideoSink> m_peerSink;

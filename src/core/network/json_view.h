@@ -26,6 +26,16 @@ inline QString compactJsonArray(const QJsonArray& arr) {
     return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
 }
 
+inline QString jsonIdText(const QJsonValue& value) {
+    if (value.isString()) return value.toString();
+    if (value.isDouble()) return QString::number(qint64(value.toDouble()));
+    return {};
+}
+
+inline QJsonObject jsonObjectOf(const QJsonValue& value) {
+    return value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object() : value.toObject();
+}
+
 inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {
     if (!value.isString()) return value;
     const QJsonDocument doc = QJsonDocument::fromJson(value.toString().toUtf8());

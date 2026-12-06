@@ -12,68 +12,35 @@ Item {
     z: 200
 
     readonly property int maxOthers: 7
-    property var members: []
-    property var filteredMembers: []
-    property var selectedMembers: ({})
-    property int selectedCount: 0
+    readonly property int memberCount: memberRoster.allCount
+    readonly property IdSet selectedMembers: IdSet {}
+    readonly property int selectedCount: root.selectedMembers.count
+    MemberRoster {
+        id: memberRoster
+    }
     property string filterText: ""
     readonly property bool canCall: root.selectedCount > 0
 
-    function foldText(t: string): string {
-        return (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
-    }
-
     function loadMembers(): void {
-        var all = ZaloClient.groupMembers(root.groupId) || [];
-        var others = [];
-        for (var i = 0; i < all.length; ++i) {
-            if (!all[i].isMe && all[i].id) others.push(all[i]);
-        }
-        root.members = others;
+        memberRoster.setAll(ZaloClient.groupMembers(root.groupId));
         root.updateFilter();
     }
 
     function updateFilter(): void {
-        var q = root.foldText(root.filterText.trim());
-        if (q.length === 0) {
-            root.filteredMembers = root.members;
-            return;
-        }
-        var out = [];
-        for (var i = 0; i < root.members.length; ++i) {
-            var m = root.members[i];
-            var folded = m.foldedName !== undefined && m.foldedName !== null ? m.foldedName : root.foldText(m.name);
-            if (folded.indexOf(q) >= 0) out.push(m);
-        }
-        root.filteredMembers = out;
-    }
-
-    function isSelected(id: string): bool {
-        return Boolean(root.selectedMembers && root.selectedMembers[id]);
+        memberRoster.filterByName(root.filterText);
     }
 
     function toggleMember(id: string): void {
-        var s = Object.assign({}, root.selectedMembers || {});
-        if (s[id]) {
-            delete s[id];
-        } else {
-            if (Object.keys(s).length >= root.maxOthers) return;
-            s[id] = true;
-        }
-        root.selectedMembers = s;
-        root.selectedCount = Object.keys(s).length;
+        if (!root.selectedMembers.contains(id) && root.selectedCount >= root.maxOthers) return;
+        root.selectedMembers.toggle(id);
     }
 
     function resetState(): void {
         root.filterText = "";
         searchInput.text = "";
         root.loadMembers();
-        var s = {};
-        if (root.members.length <= root.maxOthers) {
-            for (var i = 0; i < root.members.length; ++i) s[root.members[i].id] = true;
-        }
-        root.selectedMembers = s;
-        root.selectedCount = Object.keys(s).length;
+        if (memberRoster.allCount <= root.maxOthers) root.selectedMembers.replace(memberRoster.ids());
+        else root.selectedMembers.clear();
     }
 
     function closeModal(): void {
@@ -83,7 +50,7 @@ Item {
     function submit(): void {
         if (!root.canCall) return;
         var gid = root.groupId;
-        var ids = Object.keys(root.selectedMembers);
+        var ids = root.selectedMembers.ids();
         root.closeModal();
         ZaloClient.startGroupCallWith(gid, ids);
     }
@@ -227,16 +194,16 @@ Item {
                     anchors.fill: parent
                     clip: true
                     spacing: 2
-                    model: root.filteredMembers
+                    model: memberRoster.shown
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
 
                     delegate: Rectangle {
                         id: memberRow
-                        required property var modelData
-                        readonly property string memberId: modelData.id || ""
-                        readonly property string memberName: modelData.name || ""
-                        readonly property string memberAvatar: modelData.avatar || ""
-                        readonly property bool selected: root.isSelected(memberRow.memberId)
+                        required property SocialMemberView modelData
+                        readonly property string memberId: modelData.id
+                        readonly property string memberName: modelData.name
+                        readonly property string memberAvatar: modelData.avatar
+                        readonly property bool selected: root.selectedMembers.count > 0 && root.selectedMembers.contains(memberRow.memberId)
                         readonly property bool blocked: !memberRow.selected && root.selectedCount >= root.maxOthers
                         width: memberListView.width
                         height: Math.max(Theme.dp(52), memberRowLayout.implicitHeight + Theme.dp(10))
@@ -300,8 +267,8 @@ Item {
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 32, 320)
-                    iconName: root.members.length === 0 ? "group_add" : "search"
-                    title: root.members.length === 0
+                    iconName: root.memberCount === 0 ? "group_add" : "search"
+                    title: root.memberCount === 0
                            ? I18n.t("Đang tải danh sách thành viên", "Loading members")
                            : I18n.t("Không tìm thấy thành viên phù hợp", "No matching members")
                 }
@@ -328,60 +295,18 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: cancelLabel.implicitWidth + 28
-                    Layout.preferredHeight: 36
-                    radius: 8
-                    color: btnCancelMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    Text {
-                        id: cancelLabel
-                        anchors.centerIn: parent
-                        text: I18n.t("Hủy", "Cancel")
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
-                    }
-
-                    MouseArea {
-                        id: btnCancelMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.closeModal()
-                    }
+                ZButton {
+                    variant: "secondary"
+                    text: I18n.t("Hủy", "Cancel")
+                    onClicked: root.closeModal()
                 }
 
-                Rectangle {
+                ZButton {
                     objectName: "groupCallPickerSubmit"
-                    Layout.preferredWidth: submitLabel.implicitWidth + 28
-                    Layout.preferredHeight: 36
-                    radius: 8
-                    color: root.canCall ? (btnSubmitMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue)
-                                        : ThemeManager.dividerColor
-
-                    Text {
-                        id: submitLabel
-                        anchors.centerIn: parent
-                        text: I18n.t("Gọi video", "Video call")
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        color: root.canCall ? "#FFFFFF" : "#94A3B8"
-                    }
-
-                    MouseArea {
-                        id: btnSubmitMouse
-                        anchors.fill: parent
-                        enabled: root.canCall
-                        hoverEnabled: true
-                        cursorShape: root.canCall ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.submit()
-                    }
+                    variant: "primary"
+                    enabled: root.canCall
+                    text: I18n.t("Gọi video", "Video call")
+                    onClicked: root.submit()
                 }
             }
         }

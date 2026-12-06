@@ -9,7 +9,7 @@ ZPopupMenu {
     property string messageId: ""
     property string messageText: ""
     property bool messageIsMine: false
-    readonly property int bankHintCount: /\d{6}/.test(messageText) ? ZaloClient.bankHintsForText(messageText).length : 0
+    readonly property int bankHintCount: /\d{6}/.test(messageText) ? ZaloClient.bankHintCount(messageText) : 0
     property string messageType: ""
     property string messageUrl: ""
     signal viewerRequested(string msgId)
@@ -78,13 +78,13 @@ ZPopupMenu {
                     height: Theme.dp(32)
                     radius: width / 2
                     color: reactMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    Text { anchors.centerIn: parent; text: reactItem.modelData.emoji; font.family: Theme.fontFamily; font.pixelSize: Theme.fontTitle }
+                    Text { anchors.centerIn: parent; text: JsonField.str(reactItem.modelData, "emoji"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontTitle }
                     MouseArea {
                         id: reactMouse
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { ZaloClient.reactToMessage(messageMenu.msgId, reactItem.modelData.key); messageMenu.close(); }
+                        onClicked: { ZaloClient.reactToMessage(messageMenu.msgId, JsonField.str(reactItem.modelData, "key")); messageMenu.close(); }
                     }
                 }
             }

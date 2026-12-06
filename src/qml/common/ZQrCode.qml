@@ -6,11 +6,12 @@ import Zalos
 
 Rectangle {
     id: root
-    property var modules: []
+    property list<bool> modules: []
     property int dim: 0
     property int quietZone: 2
     property bool zoomable: false
     property string zoomCaption: ""
+    readonly property int moduleCount: root.modules.length
 
     implicitWidth: Theme.dp(96)
     implicitHeight: implicitWidth
@@ -30,7 +31,7 @@ Rectangle {
             ctx.fillStyle = "#FFFFFF";
             ctx.fillRect(0, 0, width, height);
             const n = root.dim;
-            if (n <= 0 || root.modules.length < n * n) return;
+            if (n <= 0 || root.moduleCount < n * n) return;
             const cell = width / (n + root.quietZone * 2);
             ctx.fillStyle = "#000000";
             for (let y = 0; y < n; ++y) {
@@ -97,7 +98,7 @@ Rectangle {
                             ctx.fillStyle = "#FFFFFF";
                             ctx.fillRect(0, 0, width, height);
                             const n = root.dim;
-                            if (n <= 0 || root.modules.length < n * n) return;
+                            if (n <= 0 || root.moduleCount < n * n) return;
                             const cell = width / (n + 3 * 2);
                             ctx.fillStyle = "#000000";
                             for (let y = 0; y < n; ++y) {

@@ -39,9 +39,9 @@ ColumnLayout {
     }
     Text {
         id: linkCardDesc
-        visible: card.isLink && (card.extra.desc || "").length > 0
+        visible: card.isLink && JsonField.str(card.extra, "desc").length > 0
         Layout.fillWidth: true
-        text: !card.isLink ? "" : (card.href.length > 0 ? (card.extra.desc || "") : ZaloClient.linkifyText(card.extra.desc || ""))
+        text: !card.isLink ? "" : (card.href.length > 0 ? JsonField.str(card.extra, "desc") : ZaloClient.linkifyText(JsonField.str(card.extra, "desc")))
         textFormat: card.href.length > 0 ? Text.PlainText : Text.StyledText
         linkColor: Theme.linkColor
         onLinkActivated: function(link) { ZaloClient.openLink(link); }
@@ -56,7 +56,7 @@ ColumnLayout {
     Text {
         visible: card.href.length > 0
         Layout.fillWidth: true
-        text: card.isLink ? (card.extra.domain || card.href) : ""
+        text: card.isLink ? (JsonField.str(card.extra, "domain") || card.href) : ""
         textFormat: Text.PlainText
         elide: Text.ElideRight
         font.family: Theme.fontFamily

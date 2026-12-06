@@ -7,7 +7,6 @@ import Zalos
 Item {
     id: root
     anchors.fill: parent
-    readonly property var labelList: ZaloClient.labels.labels
     property int editingId: 0
     property string newColor: ZaloClient.labels.palette[0]
     property string editColor: ""
@@ -39,6 +38,7 @@ Item {
         Repeater {
             model: ZaloClient.labels.palette
             Rectangle {
+                id: swatch
                 required property string modelData
                 width: Theme.dp(22)
                 height: Theme.dp(22)
@@ -48,7 +48,7 @@ Item {
                 border.width: 2
                 ZIcon {
                     anchors.centerIn: parent
-                    visible: swatches.selected === parent.modelData
+                    visible: swatches.selected === swatch.modelData
                     name: "check"
                     size: 12
                     color: "#FFFFFF"
@@ -56,7 +56,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: swatches.picked(parent.modelData)
+                    onClicked: swatches.picked(swatch.modelData)
                 }
             }
         }
@@ -145,15 +145,15 @@ Item {
                 Layout.fillHeight: true
                 clip: true
                 spacing: 2
-                model: root.labelList
+                model: ZaloClient.labelRows.rows
                 delegate: Rectangle {
                     id: labelRow
-                    required property var modelData
+                    required property LabelView modelData
                     required property int index
-                    readonly property int labelRowId: labelRow.modelData.id || 0
-                    readonly property string labelRowColor: labelRow.modelData.color || ""
-                    readonly property string labelRowText: labelRow.modelData.text || ""
-                    readonly property int labelRowCount: labelRow.modelData.count || 0
+                    readonly property int labelRowId: labelRow.modelData.id
+                    readonly property string labelRowColor: labelRow.modelData.color
+                    readonly property string labelRowText: labelRow.modelData.text
+                    readonly property int labelRowCount: labelRow.modelData.count
                     readonly property bool editing: root.editingId === labelRow.labelRowId
                     width: list.width
                     height: editing ? editCol.implicitHeight + 16 : 44
@@ -192,7 +192,7 @@ Item {
                         IconAction {
                             icon: "arrow_down"
                             tip: I18n.t("Xuống", "Down")
-                            enabled: labelRow.index < root.labelList.length - 1 && !ZaloClient.labels.busy
+                            enabled: labelRow.index < ZaloClient.labelRows.count - 1 && !ZaloClient.labels.busy
                             onTriggered: ZaloClient.labels.move(labelRow.labelRowId, 1)
                         }
                         IconAction {
@@ -227,10 +227,10 @@ Item {
                         ZTextField {
                             id: editName
                             Layout.fillWidth: true
-                            text: labelRow.modelData.text
+                            text: labelRow.labelRowText
                             maximumLength: ZaloClient.labels.maxNameLength
                             onAccepted: root.saveEdit(text)
-                            onVisibleChanged: if (visible) { text = labelRow.modelData.text; forceActiveFocus(); }
+                            onVisibleChanged: if (visible) { text = labelRow.labelRowText; forceActiveFocus(); }
                         }
                         Swatches {
                             selected: root.editColor
@@ -258,7 +258,7 @@ Item {
 
             Text {
                 text: I18n.t("Thêm thẻ phân loại", "Add label")
-                      + " (" + root.labelList.length + "/" + ZaloClient.labels.maxLabels + ")"
+                      + " (" + ZaloClient.labelRows.count + "/" + ZaloClient.labels.maxLabels + ")"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
@@ -272,12 +272,12 @@ Item {
                     Layout.fillWidth: true
                     placeholderText: I18n.t("Tên thẻ phân loại", "Label name")
                     maximumLength: ZaloClient.labels.maxNameLength
-                    enabled: ZaloClient.labels.loaded && root.labelList.length < ZaloClient.labels.maxLabels
+                    enabled: ZaloClient.labels.loaded && ZaloClient.labelRows.count < ZaloClient.labels.maxLabels
                     onAccepted: root.addLabel()
                 }
                 ZButton {
                     text: I18n.t("Thêm", "Add")
-                    enabled: newName.enabled && newName.text.trim().length > 0 && !ZaloClient.labels.busy
+                    enabled: newName.enabled && !TextUtils.isBlank(newName.text) && !ZaloClient.labels.busy
                     onClicked: root.addLabel()
                 }
             }

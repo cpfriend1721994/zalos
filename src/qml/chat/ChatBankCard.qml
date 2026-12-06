@@ -9,10 +9,10 @@ ColumnLayout {
     property bool isBankCard
     property string text
     spacing: 8
-    readonly property string bankName: (bankCardBox.isBankCard && bankCardBox.extra.bankName) ? String(bankCardBox.extra.bankName) : ""
-    readonly property int binBank: (bankCardBox.isBankCard && bankCardBox.extra.binBank) ? Number(bankCardBox.extra.binBank) : 0
-    readonly property string accNum: (bankCardBox.isBankCard && bankCardBox.extra.accountNumber) ? String(bankCardBox.extra.accountNumber) : ""
-    readonly property string accHolder: (bankCardBox.isBankCard && bankCardBox.extra.accountHolder) ? String(bankCardBox.extra.accountHolder) : ""
+    readonly property string bankName: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "bankName") : ""
+    readonly property int binBank: bankCardBox.isBankCard ? JsonField.num(bankCardBox.extra, "binBank") : 0
+    readonly property string accNum: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "accountNumber") : ""
+    readonly property string accHolder: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "accountHolder") : ""
     readonly property bool hasDetails: accNum.length > 0
     readonly property string shortBankName: {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.shortName(bankCardBox.binBank) : "";
@@ -22,9 +22,12 @@ ColumnLayout {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.fullName(bankCardBox.binBank) : "";
         return fromDirectory.length > 0 ? fromDirectory : bankCardBox.bankName;
     }
-    readonly property var qr: bankCardBox.hasDetails && bankCardBox.binBank > 0
-                              ? ZaloClient.bankQrModules(bankCardBox.binBank, bankCardBox.accNum, bankCardBox.accHolder, 0, "")
-                              : ({ size: 0, modules: [] })
+    BankQrView {
+        id: bankQr
+        bin: bankCardBox.binBank
+        account: bankCardBox.accNum
+        holder: bankCardBox.accHolder
+    }
 
     RowLayout {
         Layout.fillWidth: true
@@ -32,16 +35,17 @@ ColumnLayout {
 
         ZQrCode {
             objectName: "bankCardQr"
-            visible: bankCardBox.qr.size > 0
+            visible: bankQr.size > 0
             zoomable: true
             zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
             Layout.alignment: Qt.AlignTop
-            implicitWidth: Theme.dp(96)
-            modules: bankCardBox.qr.modules
-            dim: bankCardBox.qr.size
+            implicitWidth: detailsCol.implicitHeight
+            modules: bankQr.modules
+            dim: bankQr.size
         }
 
         ColumnLayout {
+            id: detailsCol
             Layout.fillWidth: true
             spacing: 4
 
@@ -154,7 +158,7 @@ ColumnLayout {
                 textFormat: Text.PlainText
                 visible: !bankCardBox.hasDetails
                 Layout.fillWidth: true
-                text: bankCardBox.isBankCard ? (bankCardBox.extra.desc || "") : ""
+                text: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "desc") : ""
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall

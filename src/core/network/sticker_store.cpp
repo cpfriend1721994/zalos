@@ -1,5 +1,6 @@
 #include "sticker_store.h"
 
+#include "json_view.h"
 #include "zalo_session.h"
 
 #include <QDir>
@@ -20,16 +21,10 @@ namespace {
 
 constexpr int kMaxStickerInfo = 2000;
 
-QString idText(const QJsonValue& v) {
-    if (v.isString()) return v.toString();
-    if (v.isDouble()) return QString::number(qint64(v.toDouble()));
-    return {};
-}
-
 }
 
 QVariantMap StickerStore::describe(const QJsonObject& d) {
-    const QString id = idText(d.value("id").isUndefined() ? d.value("sticker_id") : d.value("id"));
+    const QString id = jsonIdText(d.value("id").isUndefined() ? d.value("sticker_id") : d.value("id"));
     if (id.isEmpty() || id == "0") return {};
     const QString still = d.value("stickerUrl").toString();
     const QString sprite = d.value("stickerSpriteUrl").toString();

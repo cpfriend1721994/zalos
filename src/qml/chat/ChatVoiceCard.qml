@@ -31,6 +31,7 @@ RowLayout {
         }
     }
     Item {
+        id: voiceSeek
         objectName: "voiceSeekBar"
         Layout.preferredWidth: Theme.dp(140)
         Layout.preferredHeight: Theme.dp(24)
@@ -43,7 +44,7 @@ RowLayout {
             radius: 2
             color: ThemeManager.dividerColor
             Rectangle {
-                width: parent.width * parent.parent.progress
+                width: parent.width * voiceSeek.progress
                 height: parent.height
                 radius: 2
                 color: Theme.zaloBlue
@@ -60,9 +61,9 @@ RowLayout {
         textFormat: Text.PlainText
         readonly property int secs: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
             ? Math.round(ZaloClient.voicePlayback.voicePosition / 1000)
-            : (voiceRow.isVoice ? Math.round((voiceRow.extra.durationMs || 0) / 1000) : 0)
+            : (voiceRow.isVoice ? Math.round(JsonField.num(voiceRow.extra, "durationMs") / 1000) : 0)
         visible: secs > 0 || voiceRow.playing
-        text: Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
+        text: Math.floor(secs / 60) + ":" + TextUtils.padTwo(secs % 60)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor

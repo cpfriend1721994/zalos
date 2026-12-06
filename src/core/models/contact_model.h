@@ -70,6 +70,7 @@ signals:
     void countChanged();
 
 private:
+    bool sameContacts(const QVector<ContactItem>& items) const;
     void applyFilter();
     void publishFiltered(QVector<ContactItem> next);
     void recomputeCounts();

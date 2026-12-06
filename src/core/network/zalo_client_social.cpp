@@ -1586,6 +1586,7 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         emit appLanguageChanged();
         emit m_updates->updateCheckChanged();
         emit composerStateChanged();
+        emit conversationStatusChanged();
     }
 }
 
@@ -1829,6 +1830,7 @@ void ZaloClient::refreshBankAccounts() {
             });
         }
         guard->m_bankAccounts = accounts;
+        guard->m_bankAccountList->apply(accounts);
         emit guard->bankDataChanged();
     });
 }
@@ -1885,6 +1887,52 @@ void ZaloClient::deleteBankAccount(int accountId, bool isDefault) {
 
 QVariantMap ZaloClient::bankQrModules(int bin, const QString& account, const QString& holder, qint64 amount, const QString& purpose) const {
     return qrModules(VietQr::buildBankPayload(bin, account, holder, amount, purpose));
+}
+
+Zalos::Core::Views::PinDetailView* ZaloClient::pinDetailView(const QString& topicId) {
+    if (!m_pinDetailView) m_pinDetailView = new Views::PinDetailView(this);
+    m_pinDetailView->apply(m_pinBoard ? m_pinBoard->detail(topicId) : QVariantMap());
+    return m_pinDetailView;
+}
+
+int ZaloClient::pinPreviewCount(const QString& topicId) const {
+    return m_pinBoard ? static_cast<int>(m_pinBoard->previewUrls(topicId).size()) : 0;
+}
+
+QString ZaloClient::pinPreviewUrl(const QString& topicId) const {
+    if (!m_pinBoard) return {};
+    for (const QString& url : m_pinBoard->previewUrls(topicId)) {
+        if (!isMediaBroken(url)) return url;
+    }
+    return {};
+}
+
+Zalos::Core::Views::ReactionDetailView* ZaloClient::reactionDetailView(const QString& msgId) {
+    if (!m_reactionDetailView) m_reactionDetailView = new Views::ReactionDetailView(this);
+    m_reactionDetailView->apply(msgId.isEmpty() ? QVariantMap() : reactionDetails(msgId));
+    return m_reactionDetailView;
+}
+
+Zalos::Core::Views::ChatSuggestView* ZaloClient::chatSuggestView() {
+    if (!m_chatSuggestView) m_chatSuggestView = new Views::ChatSuggestView(this);
+    return m_chatSuggestView;
+}
+
+QString ZaloClient::primaryShortcutKey(const QString& command) const {
+    return m_shortcuts ? m_shortcuts->keys(command).value(0) : QString();
+}
+
+void ZaloClient::markMediaBrokenLater(const QString& url) {
+    QMetaObject::invokeMethod(this, [this, url] { markMediaBroken(url); }, Qt::QueuedConnection);
+}
+
+Zalos::Core::Views::ConversationMenuState* ZaloClient::menuStateOf(const QString& convId) {
+    m_menuState->apply(m_conversationModel->menuState(convId));
+    return m_menuState;
+}
+
+int ZaloClient::bankHintCount(const QString& text) const {
+    return static_cast<int>(BankCatalog::findHints(text, m_bankDirectory->banks()).size());
 }
 
 QVariantList ZaloClient::bankHintsForText(const QString& text) const {

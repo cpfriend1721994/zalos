@@ -35,14 +35,15 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showBusinessToolsModal
                                       || ZaloClient.ui.showBankAccountsModal
                                       || ZaloClient.showSyncPrompt
-    readonly property real callBarInset: callOverlayLoader.item && !callOverlayLoader.item.minimized ? callOverlayLoader.item.controlBarHeight : 0
+    readonly property CallOverlay callOverlay: callOverlayLoader.item as CallOverlay
+    readonly property real callBarInset: callOverlay && !callOverlay.minimized ? callOverlay.controlBarHeight : 0
     function closeTopModal(): void {
         if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
         else if (ZaloClient.ui.showUserProfileModal) {
-            if (!(profileOverlay.item && profileOverlay.item.cancelEditing())) ZaloClient.closeUserProfile();
+            if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
         }
         else if (ZaloClient.pollDialogId > 0) {
-            if (pollOverlay.item) pollOverlay.item.requestClose();
+            if (pollOverlay.item) (pollOverlay.item as PollVoteDialog).requestClose();
             else ZaloClient.closePollDialog();
         }
         else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
@@ -108,7 +109,7 @@ T.ApplicationWindow {
     function ensureLoginWindowHeight(): void {
         if (!loginLoader.active || !loginLoader.item) return;
         if (mainWindow.visibility !== Window.Windowed && mainWindow.visibility !== Window.AutomaticVisibility) return;
-        var needed = loginLoader.item.requiredContentHeight || 0;
+        var needed = (loginLoader.item as LoginView).requiredContentHeight || 0;
         var avail = Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 40 : needed;
         var target = Math.min(needed, avail);
         if (target > mainWindow.height) {
@@ -210,7 +211,7 @@ T.ApplicationWindow {
             mainWindow.hideToTray();
         } else {
             mainWindow.recordGeometry();
-            if (callOverlayLoader.item) callOverlayLoader.item.minimized = true;
+            if (callOverlay) callOverlay.minimized = true;
             mainWindow.showMinimized();
         }
     }
@@ -533,7 +534,7 @@ T.ApplicationWindow {
 
     Connections {
         target: ZaloClient
-        function onNotice(message) {
+        function onNotice(message: string): void {
             noticeText.text = message;
             noticeBox.visible = true;
             noticeTimer.interval = 4000;
@@ -658,11 +659,11 @@ T.ApplicationWindow {
         target: ZaloClient
         function onAppOnlyLinkRequested(url: string, title: string, thumb: string) {
             appLinkPopupLoader.active = true;
-            appLinkPopupLoader.item.show(url, title, thumb);
+            (appLinkPopupLoader.item as AppLinkPopup).show(url, title, thumb);
         }
         function onHiddenFlowRequested(flow: string, convId: string, convName: string, bypass: bool) {
             hiddenPinPopupLoader.active = true;
-            hiddenPinPopupLoader.item.start(flow, convId, convName, bypass);
+            (hiddenPinPopupLoader.item as HiddenPinPopup).start(flow, convId, convName, bypass);
         }
     }
 
@@ -690,15 +691,8 @@ T.ApplicationWindow {
         target: ZaloClient.appLock
         function onLockedChanged(): void {
             if (!ZaloClient.appLock.locked) return;
-            if (appLinkPopupLoader.item && typeof appLinkPopupLoader.item.close === "function") appLinkPopupLoader.item.close();
-            if (hiddenPinPopupLoader.item && typeof hiddenPinPopupLoader.item.close === "function") hiddenPinPopupLoader.item.close();
-            const overlay = mainWindow.overlay;
-            if (overlay) {
-                for (let i = 0; i < overlay.children.length; ++i) {
-                    const ch = overlay.children[i];
-                    if (ch && typeof ch.close === "function") ch.close();
-                }
-            }
+            if (appLinkPopupLoader.item) (appLinkPopupLoader.item as AppLinkPopup).close();
+            if (hiddenPinPopupLoader.item) (hiddenPinPopupLoader.item as HiddenPinPopup).close();
         }
     }
 

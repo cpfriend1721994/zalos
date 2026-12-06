@@ -27,7 +27,7 @@
 **Zalos** is an open-source native Linux client for Zalo, built with C++20 and Qt 6 QML
 with a lean, purpose-built architecture:
 
-- **Self-contained & lightweight:** Compact packages (`~26 MB` `.deb`, `~26 MB` `.rpm`, `~32 MB` `AppImage`) bundling their own Qt 6.11.3 runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
+- **Self-contained & lightweight:** Compact packages (`~25 MB` `.deb`, `~25 MB` `.rpm`, `~31 MB` `AppImage`) bundling their own Qt 6.11.3 runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
 - **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled CBDT fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 7.1.6 LGPL playback (H.264/AAC/MP3).
 - **Linux native:** Wayland & X11 support with system theme synchronization (light/dark), native desktop notifications, and Fcitx5 / IBus Vietnamese input.
 
@@ -36,7 +36,7 @@ with a lean, purpose-built architecture:
 | Metric | Zalos (C++20 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Runtime Memory (RAM)** | **~40 – 65 MB** (self-managed, >90% lighter) | 450 – 1,800+ MB (multiple Chromium processes) |
-| **Package / Binary Size** | **~26 MB (`.deb`) · ~26 MB (`.rpm`) · ~32 MB (AppImage, incl. Qt 6.11.3)** | > 150 – 250 MB (bundled browser runtime) |
+| **Package / Binary Size** | **~25 MB (`.deb`) · ~25 MB (`.rpm`) · ~31 MB (AppImage, incl. Qt 6.11.3)** | > 150 – 250 MB (bundled browser runtime) |
 | **Cold Startup Time** | **< 0.5s** (instantaneous launch) | 3 – 8s (V8 engine & browser init) |
 | **UI Rendering** | **Native Qt Quick (software by default, optional GPU)** | Web DOM / Chromium compositor |
 | **Architecture** | **Pure Native C++20 & QML** | Electron / Node.js + Web wrapper |
@@ -47,13 +47,13 @@ with a lean, purpose-built architecture:
 
 - **High performance & QML AOT** — sub-second startup (<0.5s), 60 FPS QML AOT-compiled UI on bundled Qt 6.11.3, built-in `MultiEffect` + color emoji fallback, and minimal RAM usage (~40–65 MB).
 - **Wayland & X11** — runs on both, with native window controls on GNOME and KDE. Rendering uses software by default for stability; GPU acceleration can be turned on in Settings (with a choice of OpenGL or Vulkan, Vulkan listed only when it works on your machine) and falls back to software automatically if the graphics driver fails.
-- **Automatic light/dark theme & font choice** — follows your system colour scheme in real time across GNOME and KDE; the interface uses the built-in Noto Sans by default, or the desktop font (kept in sync) or any installed font that displays Vietnamese.
+- **Automatic light/dark theme & font choice** — follows your system colour scheme in real time across GNOME and KDE (every button type, including disabled ones, takes the system palette); the interface uses the built-in Noto Sans by default, or the desktop font (kept in sync) or any installed font that displays Vietnamese.
 - **Messaging** — one-to-one and group chats, animated Stickers & GIFs, emoji, 54 Zalo reactions, rich formatting (with indent), replies,
   forwards, bank cards, Zalo-style location map previews (with avatar pins), full-width wide images, pinned messages, instant cached labels, conversation filters (All / Groups / Direct / Friends / Strangers), an option to hide strangers from the main list, and full-history search;
   read state syncs with your phone and other devices (see Read state below for what is not synced yet).
 - **Polls like Zalo PC** — poll cards and activity lines in chat, a full vote dialog (single/multiple choice, change or remove votes,
   add options, see who voted), every creation setting (pin, deadline, hide results, hide voters) and closing polls for creators/admins.
-- **Phone history sync** — detects empty group histories on sign-in and offers encrypted phone history sync (v1, with automatic v2 fallback); the import brings history into this computer only.
+- **Phone history sync** — detects empty group histories on sign-in and offers encrypted phone history sync (v1, with automatic v2 fallback); the import brings history into this computer only. Not yet verified against live Zalo accounts.
 - **Voice & video calls** — 1-1 voice/video calls with OpenH264 video encoding, in-call screen sharing (X11 & Wayland), floating PiP minimize mode, and in-call device picker with mic volume slider & Auto/Manual gain toggle, ring-ping keepalive, and automatic P2P/relay network handover. Group calls start as video calls from the chat or Contacts: pick up to 7 members, see every member in a grid with camera and screen-share icons, and share your screen. Incoming group calls are not verified against live group calls yet. Calls can be recorded (audio only, saved as WAV on this computer; nothing is sent to the other people).
 - **My Documents** — the personal storage thread with instant filters for photos, videos, files and links.
 - **Desktop utilities** — screenshot capture (`Ctrl+Alt+S`), configurable Kiki assistant and live zBusiness tools (read-only profile lookup, server-synced product catalogs, auto-reply rules, and quick messages).
@@ -147,7 +147,9 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-The AppImage (~32 MB) bundles its own Qt 6.11.3 runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 7.1.6 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
+The AppImage (~31 MB) bundles its own Qt 6.11.3 runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 7.1.6 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
+
+More AppImage usage notes (Firejail sandboxing, updating with AppImageUpdate, menu integration with appimaged) are on the AppImage hub page: https://appimage.github.io/Zalos/
 
 ### Arch Linux & other distributions
 No prebuilt native package is published for Arch Linux. Use **Snap**, the portable **AppImage** above, or build from source — clone this repository and
@@ -172,6 +174,7 @@ follow [Building from source](#️-building-from-source).
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`
+* Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): source of the colour emoji fallback `assets/fonts/ZalosEmoji-CBDT.ttf`, rebuilt by `scripts/build-emoji-font.py`
 
 ---
 
@@ -186,14 +189,12 @@ cd zalos
 docker compose run --rm build
 docker compose run --rm test
 docker compose run --rm gui-check
-
 docker compose run --rm package-appimage
-docker compose run --rm package-deb
-docker compose run --rm package-rpm
-docker compose run --rm package-nix
 ```
 
-Pushing a semantic tag (`git tag v1.4.3 && git push origin v1.4.3`) builds the full package set and publishes
+The AppImage is written to `dist/`. The `.deb`, `.rpm`, Snap and Nix packages are built by CI when a version tag is pushed.
+
+Pushing a semantic tag (`git tag v1.4.4 && git push origin v1.4.4`) builds the full package set and publishes
 a GitHub Release.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.

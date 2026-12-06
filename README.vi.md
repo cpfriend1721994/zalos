@@ -26,16 +26,16 @@
 
 **Zalos** là ứng dụng mã nguồn mở dành cho Zalo trên Linux, được xây dựng bằng C++20 và Qt 6 QML, kết hợp giữa **hiệu năng cao** (high performance) và **dung lượng siêu nhẹ** (ultra-lightweight):
 
-- **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~26 MB` `.deb`, `~26 MB` `.rpm`, `~32 MB` `AppImage`) kèm sẵn runtime Qt 6.11.3 biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
+- **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~25 MB` `.deb`, `~25 MB` `.rpm`, `~31 MB` `AppImage`) kèm sẵn runtime Qt 6.11.3 biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
 - **Hiệu năng cao (High performance):** Khởi động tức thì dưới 0,5 giây, giao diện QML biên dịch trước thành mã máy C++ (`-DZALOS_QML_AOT=ON`), hiển thị đủ emoji màu (font fallback CBDT tích hợp) và hiệu ứng bo góc/làm mờ `MultiEffect`, giải mã mã hóa đa luồng C++ và phát đa phương tiện FFmpeg 7.1.6 LGPL tối giản (H.264/AAC/MP3) tích hợp sẵn.
-- **Tự nhiên trên Linux:** Chạy mượt mà trên cả Wayland và X11, tự động đồng bộ giao diện sáng/tối theo hệ thống, tích hợp khay hệ thống và hỗ trợ bộ gõ tiếng Việt Fcitx5 / IBus.
+- **Tự nhiên trên Linux:** Chạy mượt mà trên cả Wayland và X11, tự động đồng bộ giao diện sáng/tối theo hệ thống (kể cả các loại nút, cả trạng thái vô hiệu hóa), tích hợp khay hệ thống và hỗ trợ bộ gõ tiếng Việt Fcitx5 / IBus.
 
 ### ⚡ So sánh hiệu năng & tài nguyên thực tế
 
 | Tiêu chí kỹ thuật | Zalos (C++20 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Bộ nhớ RAM hoạt động** | **~40 – 65 MB** (tự giải phóng, nhẹ hơn 90%) | 450 – 1.800+ MB (nhiều tiến trình Chromium) |
-| **Dung lượng gói cài đặt** | **~26 MB (`.deb`) · ~26 MB (`.rpm`) · ~32 MB (AppImage, gồm sẵn Qt 6.11.3)** | > 150 – 250 MB (kèm nguyên trình duyệt) |
+| **Dung lượng gói cài đặt** | **~25 MB (`.deb`) · ~25 MB (`.rpm`) · ~31 MB (AppImage, gồm sẵn Qt 6.11.3)** | > 150 – 250 MB (kèm nguyên trình duyệt) |
 | **Tốc độ khởi động nguội** | **< 0,5s** (mở tức thì trong chớp mắt) | 3 – 8s (chờ tải runtime Node/Chromium) |
 | **Kết xuất đồ họa UI** | **Qt Quick Native (mặc định phần mềm, tùy chọn GPU)** | Web DOM / Chromium compositor |
 | **Kiến trúc mã nguồn** | **C++20 & QML thuần native** | Electron / Node.js + Web wrapper |
@@ -44,23 +44,25 @@
 
 ## ✨ Tính năng
 
-- **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.11.3 đóng gói sẵn (~26–32 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
+- **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.11.3 đóng gói sẵn (~25–31 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
 - **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt (chọn OpenGL hoặc Vulkan; Vulkan chỉ hiện khi máy chạy được) và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
 - **Tự đổi giao diện sáng/tối & chọn phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
   thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), tùy chọn ẩn người lạ khỏi danh sách chính, và tìm kiếm toàn bộ lịch sử;
-  trạng thái đã đọc đồng bộ với điện thoại và các thiết bị khác cho chat 1-1 và nhóm; Official Account và chat phụ chưa được đồng bộ.
+  trạng thái đã đọc được đồng bộ với điện thoại và các thiết bị khác (xem **Trạng thái đã đọc** bên dưới để biết phần chưa đồng bộ).
 - **Bình chọn như Zalo PC** — thẻ bình chọn và dòng hoạt động ngay trong chat, cửa sổ bình chọn đầy đủ (chọn một/nhiều, đổi hoặc bỏ bình chọn,
   thêm phương án, xem ai đã chọn), đủ thiết lập khi tạo (ghim, thời hạn, ẩn kết quả, ẩn người bình chọn) và khóa bình chọn cho người tạo/quản trị viên.
-- **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại.
+- **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại; việc nhập chỉ đưa lịch sử vào máy tính này. Chưa được kiểm chứng với tài khoản Zalo thực tế.
 - **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, lưới thành viên hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Cuộc gọi nhóm đến chưa được kiểm chứng với cuộc gọi nhóm thực tế. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
 - **My Documents** — luồng lưu trữ cá nhân với bộ lọc nhanh ảnh, video, tệp và liên kết.
-- **Tiện ích máy tính** — chụp màn hình (`Ctrl+Alt+S`), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness đầy đủ API (tra cứu hồ sơ, quản lý danh mục & sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
+- **Tiện ích máy tính** — chụp màn hình (`Ctrl+Alt+S`), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness trực tiếp (tra cứu hồ sơ chỉ đọc, danh mục và sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
 - **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
 - **An toàn & thiết bị** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), báo cáo vi phạm từ tin nhắn/hồ sơ và xem thiết bị liên kết trong Cài đặt.
 - **Cảm xúc (Reactions)** — thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn (tắt được trong Cài đặt), và nút trên khung chat để lần lượt đi tới các tin có cảm xúc chưa xem, từ cũ đến mới.
   - Thông báo chỉ hiện khi Zalos đang chạy và cửa sổ không ở tiêu điểm; cảm xúc nhận khi Zalos đã đóng sẽ không có thông báo.
   - Việc báo cho máy chủ rằng bạn đã xem cảm xúc là best-effort và chưa được kiểm chứng với tài khoản Zalo thực tế.
+- **Trạng thái đã đọc** — gửi xác nhận đã đọc cho chat 1-1 và nhóm; điểm đã đọc từ điện thoại và các thiết bị khác được áp dụng theo từng hội thoại và giữ nguyên sau khi khởi động lại.
+  - Chưa đồng bộ: trạng thái đã đọc của Official Account và chat phụ, các mục này bị bỏ qua.
 - **Hộp thoại chọn tệp gốc** — chọn ảnh, tệp, ảnh đại diện, ảnh nền và nơi lưu mở hộp thoại của chính desktop qua XDG portal (dự phòng `zenity`/`kdialog`).
 - **Khay hệ thống** — hiển thị số tin chưa đọc, huy hiệu trạng thái gọi và menu điều khiển cuộc gọi (tắt mic, loa, camera, chia sẻ màn hình, kết thúc) kèm cơ chế tự thu nhỏ khi desktop không hỗ trợ khay.
 - **Lịch sử ngoại tuyến** — xem lại hội thoại cả khi không có kết nối.
@@ -140,7 +142,9 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-AppImage (~32 MB) đóng gói sẵn runtime Qt 6.11.3 biên dịch QML AOT, font emoji màu fallback và FFmpeg 7.1.6 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
+AppImage (~31 MB) đóng gói sẵn runtime Qt 6.11.3 biên dịch QML AOT, font emoji màu fallback và FFmpeg 7.1.6 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
+
+Ghi chú thêm về cách dùng AppImage (sandbox Firejail, cập nhật bằng AppImageUpdate, tích hợp menu qua appimaged) có tại trang AppImage hub: https://appimage.github.io/Zalos/
 
 ### Arch Linux & các bản phân phối khác
 Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể dùng **Snap**, **AppImage** di động ở trên, hoặc **tự build từ mã nguồn** — clone kho này và làm theo
@@ -165,6 +169,7 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
+* Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): nguồn của font emoji màu dự phòng `assets/fonts/ZalosEmoji-CBDT.ttf`, dựng lại bằng `scripts/build-emoji-font.py`
 
 ---
 
@@ -179,14 +184,12 @@ cd zalos
 docker compose run --rm build
 docker compose run --rm test
 docker compose run --rm gui-check
-
 docker compose run --rm package-appimage
-docker compose run --rm package-deb
-docker compose run --rm package-rpm
-docker compose run --rm package-nix
 ```
 
-Đẩy một tag theo chuẩn semantic (`git tag v1.4.3 && git push origin v1.4.3`) sẽ build toàn bộ gói và phát hành
+Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix do CI build khi đẩy tag phiên bản.
+
+Đẩy một tag theo chuẩn semantic (`git tag v1.4.4 && git push origin v1.4.4`) sẽ build toàn bộ gói và phát hành
 một GitHub Release.
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.

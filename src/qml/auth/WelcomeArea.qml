@@ -17,13 +17,17 @@ Rectangle {
     readonly property bool showChevrons: width >= 480
     readonly property int sideMargin: showChevrons ? 80 : 16
 
+    function shortcutText(command: string): string {
+        return ZaloClient.shortcuts.primaryText(command);
+    }
+
     function keyText(command: string): string {
-        const keys = ZaloClient.shortcuts.primaryText(command);
+        const keys = root.shortcutText(command);
         return keys.length > 0 ? keys : "—";
     }
 
     function keyParts(command: string): var {
-        const keys = ZaloClient.shortcuts.primaryText(command);
+        const keys = root.shortcutText(command);
         return keys.length > 0 ? keys.split("+") : [];
     }
 
@@ -506,6 +510,7 @@ Rectangle {
                 Repeater {
                     model: root.totalSlides
                     Rectangle {
+                        id: slideDot
                         required property int index
                         Layout.preferredWidth: 7
                         Layout.preferredHeight: 7
@@ -516,7 +521,7 @@ Rectangle {
                             anchors.fill: parent
                             anchors.margins: -4
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.currentSlide = parent.index
+                            onClicked: root.currentSlide = slideDot.index
                         }
                     }
                 }

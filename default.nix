@@ -2,10 +2,13 @@
 
 pkgs.stdenv.mkDerivation rec {
   pname = "zalos";
-  version = "1.4.3";
+  version = "1.4.4";
 
   src = pkgs.lib.cleanSourceWith {
-    src = ./.;
+    src = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.unions [ ./CMakeLists.txt ./src ./engines ./assets ./tests ];
+    };
     filter = path: type:
       let
         base = baseNameOf (toString path);

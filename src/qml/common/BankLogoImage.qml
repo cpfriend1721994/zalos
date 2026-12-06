@@ -13,9 +13,16 @@ Item {
     implicitWidth: logoHeight * 2.6
     visible: logoUrl.length > 0 && picture.status === Image.Ready
 
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.dp(4)
+        color: Theme.logoPlate
+    }
+
     Image {
         id: picture
         anchors.fill: parent
+        anchors.margins: Theme.dp(2)
         source: root.logoUrl
         fillMode: Image.PreserveAspectFit
         asynchronous: true

@@ -11,17 +11,12 @@ Rectangle {
     signal activated()
     signal moreClicked(Item anchorItem)
 
-    readonly property int topicType: topicRow.topic.type || 2
-    readonly property var thumbUrls: ZaloClient.pins.pins.length >= 0 ? ZaloClient.pins.previewUrls(topicRow.topic.id || "") : []
-    readonly property string thumb: ZaloClient.brokenMediaRevision >= 0 ? topicRow.firstUsable(topicRow.thumbUrls) : ""
-    readonly property bool thumbShown: topicThumb.status === Image.Ready && topicThumb.source.toString().length > 0
+    readonly property int topicType: JsonField.num(topicRow.topic, "type") || 2
+    readonly property string senderName: JsonField.str(topicRow.topic, "senderName")
+    readonly property int thumbCount: ZaloClient.pins.pinLimit >= 0 ? ZaloClient.pinPreviewCount(JsonField.str(topicRow.topic, "id")) : 0
+    readonly property string thumb: ZaloClient.brokenMediaRevision >= 0 ? ZaloClient.pinPreviewUrl(JsonField.str(topicRow.topic, "id")) : ""
+    readonly property bool thumbShown: topicThumb.status === Image.Ready && TextUtils.urlText(topicThumb.source) !== ""
 
-    function firstUsable(urls: var): string {
-        for (let i = 0; i < urls.length; ++i) {
-            if (!ZaloClient.isMediaBroken(urls[i])) return urls[i];
-        }
-        return "";
-    }
     function typeTitle(): string {
         if (topicRow.topicType === 1) return I18n.t("Ghi chú", "Note");
         if (topicRow.topicType === 3) return I18n.t("Bình chọn", "Poll");
@@ -33,9 +28,9 @@ Rectangle {
         return Theme.zaloBlue;
     }
     function contentText(): string {
-        const title = topicRow.topic.title || "";
+        const title = JsonField.str(topicRow.topic, "title");
         let tag = "";
-        switch (topicRow.topic.msgType || 0) {
+        switch (JsonField.num(topicRow.topic, "msgType")) {
         case 31: tag = I18n.t("[Tin nhắn thoại]", "[Voice message]"); break;
         case 32: tag = I18n.t("[Hình ảnh]", "[Photo]"); break;
         case 36: tag = I18n.t("[Sticker]", "[Sticker]"); break;
@@ -86,7 +81,7 @@ Rectangle {
                 Text {
                     visible: text.length > 0
                     Layout.maximumWidth: 160
-                    text: topicRow.topic.senderName ? topicRow.topic.senderName + ":" : ""
+                    text: topicRow.senderName.length > 0 ? topicRow.senderName + ":" : ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -95,7 +90,7 @@ Rectangle {
                 }
                 Rectangle {
                     objectName: "pinTopicThumb"
-                    visible: topicRow.thumbUrls.length > 0
+                    visible: topicRow.thumbCount > 0
                     Layout.preferredWidth: Theme.dp(18)
                     Layout.preferredHeight: Theme.dp(18)
                     radius: Theme.dp(4)
@@ -118,11 +113,7 @@ Rectangle {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         visible: topicRow.thumbShown
-                        onStatusChanged: {
-                            if (status !== Image.Error) return;
-                            const failed = topicRow.thumb;
-                            Qt.callLater(() => ZaloClient.markMediaBroken(failed));
-                        }
+                        onStatusChanged: if (status === Image.Error) ZaloClient.markMediaBrokenLater(topicRow.thumb)
                     }
                 }
                 Text {

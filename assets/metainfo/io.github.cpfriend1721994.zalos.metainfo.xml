@@ -7,17 +7,17 @@
   <summary>Ultra-lightweight native Qt6 desktop client for Zalo on Linux</summary>
   <description>
     <p>
-      Zalos is an open-source, ultra-lightweight native Linux messaging client for Zalo built with Qt6 (C++17 and QML).
+      Zalos is an open-source, ultra-lightweight native Linux messaging client for Zalo built with Qt6 (C++20 and QML).
       It delivers a tiny memory footprint (~40-65MB RAM), sub-second cold startup, smooth 60 FPS graphics (software renderer by default, optional GPU acceleration),
-      native Wayland and X11 support, adaptive system theming, and local End-to-End Encryption (E2EE) database synchronization.
+      native Wayland and X11 support, adaptive system theming, and phone history sync into a local message database.
     </p>
     <ul>
-      <li>Native Wayland and Xorg dual-engine support with smooth Client-Side Decorations (CSD).</li>
+      <li>Native Wayland and X11 support with the desktop's own window decorations by default.</li>
       <li>Adaptive Dark/Light theme following GNOME (Adwaita) and KDE (Breeze) desktop settings.</li>
-      <li>Native C++ cryptographic verification for E2EE message history (db-cross-v4).</li>
+      <li>Encrypted phone history sync, offered when group chat histories are empty.</li>
       <li>StatusNotifierItem system tray integration with dynamic unread message badge count.</li>
       <li>Ultra-low resource consumption: starts instantaneously with minimal CPU and RAM usage (~40–65 MB).</li>
-      <li>1-1 and group voice/video calling engine with OpenH264 video encoding.</li>
+      <li>1-1 voice and video calls with OpenH264 video encoding, and group video calls that you start.</li>
       <li>Desktop utilities: screenshot capture (Ctrl+Alt+S), file transfer, location map previews, zBusiness tools, Kiki assistant and My Documents browser.</li>
     </ul>
   </description>
@@ -39,6 +39,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.4.4" date="2026-12-07">
+      <description>
+        <p>System theme now gives every button type the desktop palette, and primary buttons use the desktop button colour. Label and conversation filter menus open on hover, share one width that fits long labels at any zoom, and stay inside the window. Group calls show as call cards in chats. Recalled messages, chat status, special notices and the stranger call notice follow the app language. Friend requests show counts per tab and no longer need a Reload button. Message and ringtone pickers have a preview button, and the poll voters view is redesigned. Clear and delete buttons use the filled red style, and send buttons use the filled blue style. Start sync sits beside its description, auto-save switches follow the backup order, storage sections are reordered, the classic message box switch moved to Chat settings, and the default like reaction shows in colour again. Switching contact categories no longer closes the app.</p>
+      </description>
+    </release>
     <release version="1.4.3" date="2026-12-05">
       <description>
         <p>Shows the message and ringtone sound lists in Settings › Notifications again.</p>

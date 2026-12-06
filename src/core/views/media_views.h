@@ -1,0 +1,287 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QPointF>
+#include <QQmlListProperty>
+#include <QString>
+#include <QVariant>
+#include <QVariantList>
+#include <QVariantMap>
+
+namespace Zalos::Core::Views {
+
+class EmojiCellView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString glyph READ glyph NOTIFY changed FINAL)
+    Q_PROPERTY(QString code READ code NOTIFY changed FINAL)
+    Q_PROPERTY(QString insertText READ insertText NOTIFY changed FINAL)
+    Q_PROPERTY(QString icon READ icon NOTIFY changed FINAL)
+
+public:
+    explicit EmojiCellView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    QString glyph() const { return m_glyph; }
+    QString code() const { return m_code; }
+    QString insertText() const { return m_insertText; }
+    QString icon() const { return m_icon; }
+
+signals:
+    void changed();
+
+private:
+    QString m_glyph;
+    QString m_code;
+    QString m_insertText;
+    QString m_icon;
+};
+
+class EmojiRowView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool isHeader READ isHeader NOTIFY changed FINAL)
+    Q_PROPERTY(QString nameVi READ nameVi NOTIFY changed FINAL)
+    Q_PROPERTY(QString nameEn READ nameEn NOTIFY changed FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::EmojiCellView> cells READ cells NOTIFY changed FINAL)
+
+public:
+    explicit EmojiRowView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    bool isHeader() const { return m_isHeader; }
+    QString nameVi() const { return m_nameVi; }
+    QString nameEn() const { return m_nameEn; }
+    QQmlListProperty<EmojiCellView> cells();
+
+signals:
+    void changed();
+
+private:
+    bool m_isHeader{false};
+    QString m_nameVi;
+    QString m_nameEn;
+    QList<EmojiCellView*> m_cells;
+};
+
+class EmojiRowList : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY changed FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::EmojiRowView> rows READ rows NOTIFY changed FINAL)
+
+public:
+    explicit EmojiRowList(QObject* parent = nullptr);
+    QVariantList source() const { return m_source; }
+    void setSource(const QVariantList& value);
+    QQmlListProperty<EmojiRowView> rows();
+
+signals:
+    void changed();
+
+private:
+    QVariantList m_source;
+    QList<EmojiRowView*> m_rows;
+};
+
+class StickerCategoryView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int packId READ packId NOTIFY changed FINAL)
+    Q_PROPERTY(QString iconUrl READ iconUrl NOTIFY changed FINAL)
+    Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
+
+public:
+    explicit StickerCategoryView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    int packId() const { return m_packId; }
+    QString iconUrl() const { return m_iconUrl; }
+    QString name() const { return m_name; }
+
+signals:
+    void changed();
+
+private:
+    int m_packId{-1};
+    QString m_iconUrl;
+    QString m_name;
+};
+
+class StickerCategoryList : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY changed FINAL)
+    Q_PROPERTY(QQmlListProperty<Zalos::Core::Views::StickerCategoryView> categories READ categories NOTIFY changed FINAL)
+
+public:
+    explicit StickerCategoryList(QObject* parent = nullptr);
+    QVariantList source() const { return m_source; }
+    void setSource(const QVariantList& value);
+    QQmlListProperty<StickerCategoryView> categories();
+
+signals:
+    void changed();
+
+private:
+    QVariantList m_source;
+    QList<StickerCategoryView*> m_categories;
+};
+
+class StickerInfoView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
+    Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
+    Q_PROPERTY(QString animatedUrl READ animatedUrl NOTIFY changed FINAL)
+    Q_PROPERTY(QString spriteUrl READ spriteUrl NOTIFY changed FINAL)
+    Q_PROPERTY(int frames READ frames NOTIFY changed FINAL)
+    Q_PROPERTY(int duration READ duration NOTIFY changed FINAL)
+
+public:
+    explicit StickerInfoView(QObject* parent = nullptr);
+    QVariant source() const { return m_source; }
+    void setSource(const QVariant& value);
+    QString url() const { return m_url; }
+    QString animatedUrl() const { return m_animatedUrl; }
+    QString spriteUrl() const { return m_spriteUrl; }
+    int frames() const { return m_frames; }
+    int duration() const { return m_duration; }
+
+signals:
+    void changed();
+
+private:
+    QVariant m_source;
+    QString m_url;
+    QString m_animatedUrl;
+    QString m_spriteUrl;
+    int m_frames{1};
+    int m_duration{100};
+};
+
+class ImageViewerEntry : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
+    Q_PROPERTY(QString thumb READ thumb NOTIFY changed FINAL)
+    Q_PROPERTY(bool isVideo READ isVideo NOTIFY changed FINAL)
+    Q_PROPERTY(bool isAnimated READ isAnimated NOTIFY changed FINAL)
+    Q_PROPERTY(QString senderName READ senderName NOTIFY changed FINAL)
+    Q_PROPERTY(bool isMine READ isMine NOTIFY changed FINAL)
+    Q_PROPERTY(double ts READ ts NOTIFY changed FINAL)
+
+public:
+    explicit ImageViewerEntry(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    QString url() const { return m_url; }
+    QString thumb() const { return m_thumb; }
+    bool isVideo() const { return m_isVideo; }
+    bool isAnimated() const { return m_isAnimated; }
+    QString senderName() const { return m_senderName; }
+    bool isMine() const { return m_isMine; }
+    double ts() const { return m_ts; }
+
+signals:
+    void changed();
+
+private:
+    QString m_url;
+    QString m_thumb;
+    bool m_isVideo{false};
+    bool m_isAnimated{false};
+    QString m_senderName;
+    bool m_isMine{false};
+    double m_ts{0.0};
+};
+
+class ImageViewerEntries : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList items READ items NOTIFY changed FINAL)
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+
+public:
+    explicit ImageViewerEntries(QObject* parent = nullptr);
+    QVariantList items() const;
+    int count() const { return static_cast<int>(m_items.size()); }
+    Q_INVOKABLE Zalos::Core::Views::ImageViewerEntry* at(int index) const;
+    Q_INVOKABLE void assign(const QVariant& list);
+    Q_INVOKABLE void clear();
+
+signals:
+    void changed();
+
+private:
+    QList<ImageViewerEntry*> m_items;
+};
+
+class AnnotationStroke : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString type READ type NOTIFY changed FINAL)
+    Q_PROPERTY(QString color READ color NOTIFY changed FINAL)
+    Q_PROPERTY(QString text READ text NOTIFY changed FINAL)
+    Q_PROPERTY(int pointCount READ pointCount NOTIFY changed FINAL)
+    Q_PROPERTY(qreal x READ x NOTIFY changed FINAL)
+    Q_PROPERTY(qreal y READ y NOTIFY changed FINAL)
+    Q_PROPERTY(qreal w READ w NOTIFY changed FINAL)
+    Q_PROPERTY(qreal h READ h NOTIFY changed FINAL)
+    Q_PROPERTY(qreal x1 READ x1 NOTIFY changed FINAL)
+    Q_PROPERTY(qreal y1 READ y1 NOTIFY changed FINAL)
+    Q_PROPERTY(qreal x2 READ x2 NOTIFY changed FINAL)
+    Q_PROPERTY(qreal y2 READ y2 NOTIFY changed FINAL)
+
+public:
+    explicit AnnotationStroke(QObject* parent = nullptr);
+    void start(const QString& type, const QString& color, qreal posX, qreal posY);
+    void startText(const QString& color, const QString& text, qreal posX, qreal posY);
+    QString type() const { return m_type; }
+    QString color() const { return m_color; }
+    QString text() const { return m_text; }
+    int pointCount() const { return static_cast<int>(m_points.size()); }
+    qreal x() const { return m_x; }
+    qreal y() const { return m_y; }
+    qreal w() const { return m_w; }
+    qreal h() const { return m_h; }
+    qreal x1() const { return m_x1; }
+    qreal y1() const { return m_y1; }
+    qreal x2() const { return m_x2; }
+    qreal y2() const { return m_y2; }
+    Q_INVOKABLE qreal pointX(int index) const { return m_points.value(index).x(); }
+    Q_INVOKABLE qreal pointY(int index) const { return m_points.value(index).y(); }
+    Q_INVOKABLE void addPoint(qreal posX, qreal posY);
+    Q_INVOKABLE void dragRect(qreal posX, qreal posY);
+    Q_INVOKABLE void dragArrow(qreal posX, qreal posY);
+
+signals:
+    void changed();
+
+private:
+    QString m_type;
+    QString m_color;
+    QString m_text;
+    QList<QPointF> m_points;
+    qreal m_startX{0.0};
+    qreal m_startY{0.0};
+    qreal m_x{0.0};
+    qreal m_y{0.0};
+    qreal m_w{0.0};
+    qreal m_h{0.0};
+    qreal m_x1{0.0};
+    qreal m_y1{0.0};
+    qreal m_x2{0.0};
+    qreal m_y2{0.0};
+};
+
+class AnnotationStrokes : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+
+public:
+    explicit AnnotationStrokes(QObject* parent = nullptr);
+    int count() const { return static_cast<int>(m_strokes.size()); }
+    Q_INVOKABLE Zalos::Core::Views::AnnotationStroke* at(int index) const;
+    Q_INVOKABLE Zalos::Core::Views::AnnotationStroke* startStroke(const QString& type, const QString& color, qreal posX, qreal posY);
+    Q_INVOKABLE void appendText(const QString& color, const QString& text, qreal posX, qreal posY);
+    Q_INVOKABLE void append(Zalos::Core::Views::AnnotationStroke* stroke);
+    Q_INVOKABLE void removeLast();
+    Q_INVOKABLE void clear();
+
+signals:
+    void changed();
+
+private:
+    QList<AnnotationStroke*> m_strokes;
+};
+
+}

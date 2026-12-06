@@ -91,6 +91,10 @@ QProcessEnvironment CallBridge::engineEnvironment(QProcessEnvironment base, cons
 
 CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     : QObject(parent), m_session(session) {
+    connect(this, &CallBridge::stateChanged, this, &CallBridge::syncStateViews);
+    connect(this, &CallBridge::groupVideoChanged, this, &CallBridge::syncGroupVideoViews);
+    connect(this, &CallBridge::screenSourcesChanged, this, &CallBridge::syncScreenSourceViews);
+    connect(this, &CallBridge::devicesChanged, this, &CallBridge::syncDeviceViews);
     QSettings settings;
     m_selectedMicId = settings.value(QStringLiteral("call/micDevice")).toString();
     m_selectedSpeakerId = settings.value(QStringLiteral("call/speakerDevice")).toString();
@@ -191,10 +195,26 @@ void CallBridge::setMemberVideoSink(int src, QVideoSink* sink) {
     else m_memberSinks.remove(src);
 }
 
-QVariantList CallBridge::groupVideoSources() const {
-    QVariantList out;
-    for (auto it = m_groupVideoSeen.cbegin(); it != m_groupVideoSeen.cend(); ++it) out.append(it.key());
-    return out;
+void CallBridge::syncStateViews() {
+    syncViews(m_memberViews, this, m_ui.value(QStringLiteral("members")).toArray().toVariantList());
+}
+
+void CallBridge::syncGroupVideoViews() {
+    QVariantList rows;
+    for (auto it = m_groupVideoSeen.cbegin(); it != m_groupVideoSeen.cend(); ++it) {
+        rows.append(QVariantMap{{QStringLiteral("src"), it.key()}});
+    }
+    syncViews(m_groupVideoViews, this, rows);
+}
+
+void CallBridge::syncScreenSourceViews() {
+    syncViews(m_screenViews, this, m_screenSources);
+}
+
+void CallBridge::syncDeviceViews() {
+    syncViews(m_audioInputViews, this, m_cachedAudioInputs);
+    syncViews(m_audioOutputViews, this, m_cachedAudioOutputs);
+    syncViews(m_cameraViews, this, m_cachedCameras);
 }
 
 void CallBridge::noteGroupVideo(int src) {
@@ -1532,6 +1552,11 @@ QVariantList CallBridge::cameraDevices() const {
     if (!Platform::MultimediaSupport::available()) return {};
     if (!m_devicesCached) const_cast<CallBridge*>(this)->refreshDevicesAsync();
     return m_cachedCameras;
+}
+
+void CallBridge::requestDevicesIfNeeded() {
+    if (!Platform::MultimediaSupport::available() || m_devicesCached) return;
+    refreshDevicesAsync();
 }
 
 void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {

@@ -1,5 +1,6 @@
 #include "pin_board.h"
 
+#include "json_view.h"
 #include "url_policy.h"
 #include "zalo_session.h"
 
@@ -11,18 +12,6 @@ namespace Zalos::Core::Network {
 
 namespace {
 
-QString idString(const QJsonValue& v) {
-    if (v.isString()) return v.toString();
-    if (v.isDouble()) return QString::number(qint64(v.toDouble()));
-    return {};
-}
-
-QJsonObject asObject(const QJsonValue& v) {
-    if (v.isObject()) return v.toObject();
-    if (v.isString()) return QJsonDocument::fromJson(v.toString().toUtf8()).object();
-    return {};
-}
-
 const QSet<QString>& pinActs() {
     static const QSet<QString> acts{"pin_topic", "unpin_topic", "update_pin_topic", "reorder_pin_topic"};
     return acts;
@@ -33,16 +22,16 @@ const QSet<QString>& pinActs() {
 PinBoard::PinBoard(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {}
 
 QVariantMap PinBoard::normalizeTopic(const QJsonValue& raw) {
-    QJsonObject o = asObject(raw);
+    QJsonObject o = jsonObjectOf(raw);
     const int boardType = o.value("boardType").toVariant().toInt();
-    if (o.contains("data") && !o.contains("params")) o = asObject(o.value("data"));
+    if (o.contains("data") && !o.contains("params")) o = jsonObjectOf(o.value("data"));
     const qint64 pollId = o.value("poll_id").toVariant().toLongLong();
-    QString id = idString(o.contains("id") ? o.value("id") : o.value("topicId"));
+    QString id = jsonIdText(o.contains("id") ? o.value("id") : o.value("topicId"));
     if (id.isEmpty() && pollId > 0) id = QStringLiteral("poll-%1").arg(pollId);
     if (id.isEmpty()) return {};
     int type = (o.contains("type") ? o.value("type") : o.value("topicType")).toVariant().toInt();
     if (type == 0 && (boardType == 3 || pollId > 0)) type = 3;
-    const QJsonObject p = asObject(o.value("params"));
+    const QJsonObject p = jsonObjectOf(o.value("params"));
     QString title = p.value("title").toString();
     if (title.isEmpty()) title = p.value("linkCaption").toString();
     if (title.isEmpty()) title = o.value("question").toString();
@@ -50,10 +39,10 @@ QVariantMap PinBoard::normalizeTopic(const QJsonValue& raw) {
             {"pollId", pollId > 0 ? pollId : p.value("pollId").toVariant().toLongLong()},
             {"type", type},
             {"title", title},
-            {"senderUid", idString(p.value("senderUid"))},
+            {"senderUid", jsonIdText(p.value("senderUid"))},
             {"senderName", p.value("senderName").toString()},
-            {"msgId", idString(p.value("global_msg_id"))},
-            {"cliMsgId", idString(p.value("client_msg_id"))},
+            {"msgId", jsonIdText(p.value("global_msg_id"))},
+            {"cliMsgId", jsonIdText(p.value("client_msg_id"))},
             {"msgType", p.value("msg_type").toVariant().toInt()},
             {"thumb", UrlPolicy::sanitizeRemoteReference(p.value("thumb").toString())},
             {"href", UrlPolicy::sanitizeRemoteReference(p.value("href").toString())}};
@@ -111,7 +100,7 @@ QStringList PinBoard::mediaCandidates(const QVariantMap& topic, const QJsonObjec
     const bool picture = type == 32 || type == 37 || type == 49;
     const QJsonValue content = rawMessage.value("content");
     const QJsonObject c = content.isObject() ? content.toObject() : QJsonObject();
-    const QJsonObject extra = asObject(c.value("params"));
+    const QJsonObject extra = jsonObjectOf(c.value("params"));
     const auto addLarge = [&]() {
         if (!picture) return;
         for (const char* key : {"hdUrl", "href", "normalUrl", "oriUrl"}) add(c.value(QLatin1String(key)).toString());
@@ -154,11 +143,11 @@ QVariantList PinBoard::parseList(const QJsonObject& data, bool isGroup, qint64* 
 }
 
 QJsonObject PinBoard::topicForMessage(const QJsonObject& msg, const QString& myUid, const QString& senderName) {
-    QString sender = idString(msg.value("uidFrom"));
+    QString sender = jsonIdText(msg.value("uidFrom"));
     if (sender.isEmpty() || sender == "0") sender = myUid;
     const QString type = msg.value("msgType").toString();
-    QJsonObject params{{"client_msg_id", idString(msg.value("cliMsgId"))},
-                       {"global_msg_id", idString(msg.value("msgId"))},
+    QJsonObject params{{"client_msg_id", jsonIdText(msg.value("cliMsgId"))},
+                       {"global_msg_id", jsonIdText(msg.value("msgId"))},
                        {"senderUid", sender},
                        {"senderName", senderName},
                        {"msg_type", ZaloSession::clientMessageType(type)}};
@@ -256,7 +245,7 @@ void PinBoard::pinMessage(const QString& msgId) {
         notice(t("Tin nhắn này đã được ghim", "This message is already pinned"));
         return;
     }
-    QString senderUid = idString(raw.value("uidFrom"));
+    QString senderUid = jsonIdText(raw.value("uidFrom"));
     const QString me = m_hooks.myUid ? m_hooks.myUid() : QString();
     QString senderName = raw.value("dName").toString();
     if (senderUid.isEmpty() || senderUid == "0" || senderUid == me) senderName = m_hooks.myName ? m_hooks.myName() : QString();
@@ -329,10 +318,10 @@ void PinBoard::moveToTop(const QString& topicId) {
 
 bool PinBoard::handleControl(const QString& act, const QJsonValue& data) {
     if (!pinActs().contains(act)) return false;
-    const QJsonObject d = asObject(data);
+    const QJsonObject d = jsonObjectOf(data);
     QString convId;
     for (const char* key : {"groupId", "grid", "conversationId", "userId", "toid", "uidTo", "fromUid"}) {
-        convId = idString(d.value(QLatin1String(key)));
+        convId = jsonIdText(d.value(QLatin1String(key)));
         if (!convId.isEmpty()) break;
     }
     if (convId.startsWith('g') && convId.size() > 1 && convId.at(1).isDigit()) convId = convId.mid(1);

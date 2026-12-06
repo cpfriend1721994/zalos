@@ -22,9 +22,9 @@ Item {
     readonly property bool screenPickerOpen: !!(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
 
     function firstScreenSourceId(): string {
-        if (!ZaloClient.calls || !ZaloClient.calls.screenSources) return "";
-        var list = ZaloClient.calls.screenSources;
-        if (list.length > 0 && list[0] && list[0].id) return String(list[0].id);
+        if (!ZaloClient.calls) return "";
+        const list = ZaloClient.calls.screenSources;
+        if (list.length > 0 && list[0].sourceId.length > 0) return list[0].sourceId;
         return "";
     }
 
@@ -36,8 +36,8 @@ Item {
         }
     }
     readonly property bool groupVideoShown: !!(ZaloClient.calls && ZaloClient.calls.isGroup
-                                               && ((ZaloClient.calls.groupMembers && ZaloClient.calls.groupMembers.length > 0)
-                                                   || (ZaloClient.calls.groupVideoSources && ZaloClient.calls.groupVideoSources.length > 0)))
+                                               && ((ZaloClient.calls.groupMembers.length > 0)
+                                                   || (ZaloClient.calls.groupVideoSources.length > 0)))
     readonly property bool peerVideoShown: root.groupVideoShown
                                            || !!(ZaloClient.calls && ZaloClient.calls.peerVideoActive
                                                  && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
@@ -64,44 +64,53 @@ Item {
     }
     onMinimizedChanged: if (minimized) root.deviceMenuOpen = false
 
-    property double now: Date.now()
+    property double now: TextUtils.nowMs()
     Timer {
         interval: 1000
         repeat: true
         running: root.phase === "connected" && root.windowShowing
         triggeredOnStart: true
-        onTriggered: root.now = Date.now()
+        onTriggered: root.now = TextUtils.nowMs()
+    }
+
+    function twoDigits(n: real): string {
+        const v = n % 100;
+        return v < 10 ? "0" + v : "" + v;
     }
 
     function durationText(): string {
         if (!ZaloClient.calls || ZaloClient.calls.since <= 0) return "";
-        var s = Math.max(0, Math.floor((root.now - ZaloClient.calls.since) / 1000));
-        var m = Math.floor(s / 60);
-        return ("0" + m).slice(-2) + ":" + ("0" + (s % 60)).slice(-2);
+        const s = Math.max(0, Math.floor((root.now - ZaloClient.calls.since) / 1000));
+        const m = Math.floor(s / 60);
+        return root.twoDigits(m) + ":" + root.twoDigits(s % 60);
     }
 
     function clockText(seconds: int): string {
-        var s = Math.max(0, seconds);
-        var m = Math.floor(s / 60);
-        return ("0" + m).slice(-2) + ":" + ("0" + (s % 60)).slice(-2);
+        const s = Math.max(0, seconds);
+        const m = Math.floor(s / 60);
+        return root.twoDigits(m) + ":" + root.twoDigits(s % 60);
     }
 
-    function joinNames(list: var): string {
-        var out = [];
-        if (list) {
-            for (var i = 0; i < list.length; ++i)
-                out.push(list[i] ? String(list[i]) : I18n.t("Thành viên", "Participant"));
+    function joinNames(count: int, notice: bool): string {
+        let out = "";
+        for (let i = 0; i < count; ++i) {
+            const name = notice ? ZaloClient.calls.noticeNameAt(i) : ZaloClient.calls.statusNameAt(i);
+            if (i > 0) out += ", ";
+            out += name.length > 0 ? name : I18n.t("Thành viên", "Participant");
         }
-        return out.join(", ");
+        return out;
     }
 
-    function statusLabel(code: string, params: var): string {
-        var p = params || {};
-        var inviter = p.inviter ? String(p.inviter) : I18n.t("Ai đó", "Someone");
+    function statusLabel(code: string, notice: bool): string {
+        const inviterName = notice ? ZaloClient.calls.noticeInviter : ZaloClient.calls.statusInviter;
+        const count = notice ? ZaloClient.calls.noticeCount : ZaloClient.calls.statusCount;
+        const duration = notice ? ZaloClient.calls.noticeDuration : ZaloClient.calls.statusDuration;
+        const nameCount = notice ? ZaloClient.calls.noticeNameCount : ZaloClient.calls.statusNameCount;
+        const inviter = inviterName.length > 0 ? inviterName : I18n.t("Ai đó", "Someone");
         switch (code) {
         case "ringing":
         case "groupRinging": return I18n.t("Đang đổ chuông...", "Ringing...");
-        case "endedWithDuration": return I18n.t("Cuộc gọi đã kết thúc", "Call ended") + " · " + clockText(Number(p.duration || 0));
+        case "endedWithDuration": return I18n.t("Cuộc gọi đã kết thúc", "Call ended") + " · " + clockText(duration);
         case "disconnected": return I18n.t("Mất kết nối với bộ gọi điện", "Lost connection to the call engine");
         case "recipientUnreachable": return I18n.t("Người nhận không liên lạc được", "The recipient can't be reached");
         case "recipientNoAnswer": return I18n.t("Người nhận không trả lời", "No answer");
@@ -119,7 +128,7 @@ Item {
         case "groupCancelled": return I18n.t("Đã hủy cuộc gọi nhóm", "Group call cancelled");
         case "groupWaitingOthers": return I18n.t("Đang chờ người khác...", "Waiting for others...");
         case "groupParticipants":
-            return I18n.t("%1 người: Bạn, %2", "%1 people: You, %2").arg(Number(p.count || 0)).arg(joinNames(p.names));
+            return I18n.t("%1 người: Bạn, %2", "%1 people: You, %2").arg(count).arg(joinNames(nameCount, notice));
         case "incomingGroupInvite": return I18n.t("%1 mời bạn vào cuộc gọi nhóm", "%1 invited you to a group call").arg(inviter);
         case "incomingGroupUnsupported":
             return I18n.t("%1 đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
@@ -144,7 +153,7 @@ Item {
         var isVid = !!(ZaloClient.calls && ZaloClient.calls.isVideo);
         var isGrp = !!(ZaloClient.calls && ZaloClient.calls.isGroup);
         if (root.phase === "connected" && !isGrp) return "";
-        var label = ZaloClient.calls && ZaloClient.calls.statusCode.length > 0 ? statusLabel(ZaloClient.calls.statusCode, ZaloClient.calls.statusParams) : "";
+        var label = ZaloClient.calls && ZaloClient.calls.statusCode.length > 0 ? statusLabel(ZaloClient.calls.statusCode, false) : "";
         if (label.length > 0) return label;
         switch (root.phase) {
         case "outgoing":
@@ -220,9 +229,9 @@ Item {
                 onClicked: pbRoot.clicked()
             }
             ZTip {
-                shown: pbMouse.containsMouse && tip.length > 0
+                shown: pbMouse.containsMouse && pbRoot.tip.length > 0
                 openDelay: 400
-                text: tip
+                text: pbRoot.tip
             }
         }
     }
@@ -308,10 +317,11 @@ Item {
         property string tip: ""
         property color tint: "#E5383B"
         signal clicked()
+        readonly property color hoverTint: (Qt.lighter(rb.tint, 1.15) as color)
         width: Theme.dp(56)
         height: Theme.dp(56)
         radius: width / 2
-        color: rbMouse.containsMouse ? Qt.lighter(rb.tint, 1.15) : rb.tint
+        color: rbMouse.containsMouse ? rb.hoverTint : rb.tint
         ZIcon {
             anchors.centerIn: parent
             name: rb.icon
@@ -326,9 +336,9 @@ Item {
             onClicked: rb.clicked()
         }
         ZTip {
-            shown: rbMouse.containsMouse && tip.length > 0
+            shown: rbMouse.containsMouse && rb.tip.length > 0
             openDelay: 400
-            text: tip
+            text: rb.tip
         }
     }
 
@@ -357,17 +367,17 @@ Item {
             property real startPipX: 0
             property real startPipY: 0
             onPressed: function(mouse) {
-                const pt = mapToItem(root, mouse.x, mouse.y);
                 startPipX = callCard.x;
                 startPipY = callCard.y;
-                pressMouseX = pt.x;
-                pressMouseY = pt.y;
+                pressMouseX = callCard.x + mouse.x;
+                pressMouseY = callCard.y + mouse.y;
             }
             onPositionChanged: function(mouse) {
                 if (!pressed || !root.minimized) return;
-                const pt = mapToItem(root, mouse.x, mouse.y);
-                root.pipX = Math.max(8, Math.min(startPipX + (pt.x - pressMouseX), root.width - callCard.width - 8));
-                root.pipY = Math.max(8, Math.min(startPipY + (pt.y - pressMouseY), root.height - callCard.height - 8));
+                const ptX = callCard.x + mouse.x;
+                const ptY = callCard.y + mouse.y;
+                root.pipX = Math.max(8, Math.min(startPipX + (ptX - pressMouseX), root.width - callCard.width - 8));
+                root.pipY = Math.max(8, Math.min(startPipY + (ptY - pressMouseY), root.height - callCard.height - 8));
             }
             onDoubleClicked: if (root.minimized) root.minimized = false
         }
@@ -395,7 +405,7 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     source: (!root.minimized && !root.peerVideoShown && root.visible && root.phase !== ""
                              && root.phase !== "ended" && ZaloClient.calls && ZaloClient.calls.peerAvatar.length > 0)
-                            ? "image://avatar/" + encodeURIComponent(ZaloClient.calls.peerAvatar) : ""
+                            ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : ""
                     sourceSize.width: 256
                     sourceSize.height: 256
                     visible: !ZaloClient.effectsAvailable || blurLoader.status !== Loader.Ready
@@ -407,7 +417,11 @@ Item {
                             && bgAvatar.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
                     visible: active && status === Loader.Ready
                     source: "../common/ZBlurEffect.qml"
-                    onLoaded: blurLoader.item.source = bgAvatar
+                    Binding {
+                        target: blurLoader.item
+                        property: "source"
+                        value: bgAvatar
+                    }
                 }
             }
 
@@ -438,48 +452,52 @@ Item {
                 visible: !root.minimized && groupTiles.count > 0
                 columns: Math.max(1, Math.ceil(Math.sqrt(groupTiles.count)))
                 spacing: Theme.dp(4)
-                property string lastKey: ""
+                property string lastSids: ""
 
                 ListModel {
                     id: groupTiles
                 }
 
+                function putTile(index: int, sid: int, name: string, avatar: string, hasVideo: bool, camOff: bool, shared: bool, sameLayout: bool): void {
+                    const row = { sid: sid, name: name, avatar: avatar, hasVideo: hasVideo, camOff: camOff, shared: shared };
+                    if (sameLayout) groupTiles.set(index, row);
+                    else groupTiles.append(row);
+                }
+
                 function rebuildTiles(): void {
-                    const members = ZaloClient.calls && ZaloClient.calls.groupMembers ? ZaloClient.calls.groupMembers : [];
-                    const videos = ZaloClient.calls && ZaloClient.calls.groupVideoSources ? ZaloClient.calls.groupVideoSources : [];
+                    if (!ZaloClient.calls) return;
+                    const members = ZaloClient.calls.groupMembers;
+                    const videos = ZaloClient.calls.groupVideoSources;
                     const live = {};
-                    for (let v = 0; v < videos.length; ++v) live[String(videos[v])] = true;
-                    const rows = [];
+                    for (let v = 0; v < videos.length; ++v) live["" + videos[v].src] = true;
                     const seen = {};
+                    let sids = "";
+                    let total = members.length;
                     for (let i = 0; i < members.length; ++i) {
-                        const m = members[i];
-                        const key = String(m.src);
-                        seen[key] = true;
-                        rows.push({ sid: Number(m.src), name: m.name || "", avatar: m.avatar || "",
-                                    hasVideo: !!live[key] && m.camOff !== true, camOff: m.camOff === true, shared: false });
+                        seen["" + members[i].src] = true;
+                        sids += members[i].src + ",";
                     }
                     for (let j = 0; j < videos.length; ++j) {
-                        const s = String(videos[j]);
-                        if (!seen[s]) rows.push({ sid: Number(videos[j]), name: "", avatar: "", hasVideo: true, camOff: false, shared: true });
-                    }
-                    const key = JSON.stringify(rows);
-                    if (key === groupVideoGrid.lastKey) return;
-                    groupVideoGrid.lastKey = key;
-                    let sameLayout = groupTiles.count === rows.length;
-                    for (let k = 0; sameLayout && k < rows.length; ++k) {
-                        if (groupTiles.get(k).sid !== rows[k].sid) sameLayout = false;
-                    }
-                    if (sameLayout) {
-                        for (let k = 0; k < rows.length; ++k) {
-                            const current = groupTiles.get(k);
-                            for (const field in rows[k]) {
-                                if (current[field] !== rows[k][field]) groupTiles.setProperty(k, field, rows[k][field]);
-                            }
+                        if (!seen["" + videos[j].src]) {
+                            sids += videos[j].src + ",";
+                            total += 1;
                         }
-                        return;
                     }
-                    groupTiles.clear();
-                    for (let r = 0; r < rows.length; ++r) groupTiles.append(rows[r]);
+                    const sameLayout = groupVideoGrid.lastSids === sids && groupTiles.count === total;
+                    groupVideoGrid.lastSids = sids;
+                    if (!sameLayout) groupTiles.clear();
+                    let index = 0;
+                    for (let i = 0; i < members.length; ++i) {
+                        const m = members[i];
+                        putTile(index, m.src, m.name, m.avatar, !!live["" + m.src] && !m.camOff, m.camOff, false, sameLayout);
+                        index += 1;
+                    }
+                    for (let j = 0; j < videos.length; ++j) {
+                        if (!seen["" + videos[j].src]) {
+                            putTile(index, videos[j].src, "", "", true, false, true, sameLayout);
+                            index += 1;
+                        }
+                    }
                 }
 
                 Connections {
@@ -721,7 +739,7 @@ Item {
             Rectangle {
                 id: noticeStrip
                 readonly property string label: ZaloClient.calls && ZaloClient.calls.noticeCode.length > 0 && root.phase !== "ended"
-                                                ? root.statusLabel(ZaloClient.calls.noticeCode, ZaloClient.calls.noticeParams) : ""
+                                                ? root.statusLabel(ZaloClient.calls.noticeCode, true) : ""
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: Math.min(420, root.width - 32)
                 Layout.preferredWidth: noticeText.implicitWidth + 24
@@ -784,13 +802,15 @@ Item {
                 Layout.maximumWidth: parent.width
                 clip: true
                 spacing: 12
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isGroup && ZaloClient.calls.groupMembers && ZaloClient.calls.groupMembers.length > 0)
+                visible: !!(ZaloClient.calls && ZaloClient.calls.isGroup && ZaloClient.calls.groupMembers.length > 0)
 
                 Repeater {
-                    model: ZaloClient.calls && ZaloClient.calls.groupMembers ? ZaloClient.calls.groupMembers.slice(0, 6) : 0
+                    model: ZaloClient.calls ? ZaloClient.calls.groupMembers : 0
                     delegate: Column {
                         id: partCol
-                        required property var modelData
+                        required property int index
+                        required property CallMemberView modelData
+                        visible: partCol.index < 6
                         spacing: Theme.dp(4)
                         Item {
                             width: Theme.dp(48)
@@ -799,8 +819,8 @@ Item {
                             ZAvatar {
                                 anchors.fill: parent
                                 size: 48
-                                avatarUrl: partCol.modelData.avatar || ""
-                                name: partCol.modelData.name || ""
+                                avatarUrl: partCol.modelData.avatar
+                                name: partCol.modelData.name
                             }
                             Rectangle {
                                 width: Theme.dp(14)
@@ -817,7 +837,7 @@ Item {
                             font.family: Theme.fontFamily
                             textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: (partCol.modelData.name || "").split(" ").slice(-1)[0]
+                            text: partCol.modelData.lastWord
                             font.pixelSize: Theme.fontCaption
                             color: "#FFFFFF"
                             elide: Text.ElideRight
@@ -856,12 +876,12 @@ Item {
                 onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(null)
                 source: active ? "../common/ZVideoView.qml" : ""
                 transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls && ZaloClient.calls.screenShareOn ? 1 : -1 }
-                onLoaded: {
-                    selfVideo.item.fillMode = Qt.binding(function() {
-                        return ZaloClient.calls && ZaloClient.calls.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop;
-                    });
-                    if (ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(selfVideo.item.videoSink);
+                Binding {
+                    target: selfVideo.item
+                    property: "fillMode"
+                    value: ZaloClient.calls && ZaloClient.calls.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop
                 }
+                onLoaded: if (ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(selfVideo.item.videoSink);
             }
             Connections {
                 target: selfVideo.item
@@ -1198,11 +1218,11 @@ Item {
                     model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : 0
                     delegate: DeviceOptionRow {
                         id: micOpt
-                        required property var modelData
+                        required property CallDeviceView modelData
                         Layout.fillWidth: true
-                        labelText: String(micOpt.modelData.name || "")
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedMicId === String(micOpt.modelData.id || "") : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", String(micOpt.modelData.id || ""))
+                        labelText: micOpt.modelData.name
+                        selected: ZaloClient.calls ? ZaloClient.calls.selectedMicId === micOpt.modelData.deviceId : false
+                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", micOpt.modelData.deviceId)
                     }
                 }
 
@@ -1256,7 +1276,7 @@ Item {
                     }
                     Text {
                         textFormat: Text.PlainText
-                        text: String(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
+                        text: TextUtils.numberText(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
@@ -1362,11 +1382,11 @@ Item {
                     model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : 0
                     delegate: DeviceOptionRow {
                         id: spkOpt
-                        required property var modelData
+                        required property CallDeviceView modelData
                         Layout.fillWidth: true
-                        labelText: String(spkOpt.modelData.name || "")
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId === String(spkOpt.modelData.id || "") : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", String(spkOpt.modelData.id || ""))
+                        labelText: spkOpt.modelData.name
+                        selected: ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId === spkOpt.modelData.deviceId : false
+                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", spkOpt.modelData.deviceId)
                     }
                 }
 
@@ -1404,14 +1424,14 @@ Item {
 
                 Repeater {
                     model: (root.deviceMenuOpen && ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
-                           ? ZaloClient.calls.cameraDeviceList : []
+                           ? ZaloClient.calls.cameraDeviceList : 0
                     delegate: DeviceOptionRow {
                         id: camOpt
-                        required property var modelData
+                        required property CallDeviceView modelData
                         Layout.fillWidth: true
-                        labelText: String(camOpt.modelData.name || "")
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedCameraId === String(camOpt.modelData.id || "") : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(String(camOpt.modelData.id || ""))
+                        labelText: camOpt.modelData.name
+                        selected: ZaloClient.calls ? ZaloClient.calls.selectedCameraId === camOpt.modelData.deviceId : false
+                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(camOpt.modelData.deviceId)
                     }
                 }
             }
@@ -1601,16 +1621,16 @@ Item {
                         model: root.screenPickerOpen && ZaloClient.calls ? ZaloClient.calls.screenSources : 0
                         delegate: Rectangle {
                             id: srcCard
-                            required property var modelData
-                            readonly property string sourceId: String(srcCard.modelData.id || "")
+                            required property CallScreenSourceView modelData
+                            readonly property string sourceId: srcCard.modelData.sourceId
                             readonly property bool isSelected: root.selectedScreenId === sourceId
-                            readonly property string previewUrl: String(srcCard.modelData.preview || "")
-                            readonly property bool isAll: !!srcCard.modelData.isAll
-                            readonly property int screenIdx: Number(srcCard.modelData.index || 0) + 1
-                            readonly property int screenCount: Number(srcCard.modelData.screenCount || 0)
-                            readonly property int w: Number(srcCard.modelData.width || 0)
-                            readonly property int h: Number(srcCard.modelData.height || 0)
-                            readonly property string monName: String(srcCard.modelData.name || "")
+                            readonly property string previewUrl: srcCard.modelData.preview
+                            readonly property bool isAll: srcCard.modelData.isAll
+                            readonly property int screenIdx: srcCard.modelData.index + 1
+                            readonly property int screenCount: srcCard.modelData.screenCount
+                            readonly property int w: srcCard.modelData.width
+                            readonly property int h: srcCard.modelData.height
+                            readonly property string monName: srcCard.modelData.name
                             objectName: "screenSourceCard_" + sourceId
                             width: pickerGrid.columns > 1 ? Math.floor((pickerGrid.width - pickerGrid.spacing) / pickerGrid.columns) : pickerGrid.width
                             height: Math.round(width * 0.56) + 54

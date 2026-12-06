@@ -92,7 +92,7 @@ Rectangle {
                     width: pinPanelList.width
                     height: Theme.dp(56)
                     topic: pinPanelRow.modelData
-                    onActivated: overlay.pinActivated(pinPanelRow.modelData.id || "")
+                    onActivated: overlay.pinActivated(JsonField.str(pinPanelRow.modelData, "id"))
                     onMoreClicked: function(anchorItem) {
                         overlay.pinMenuRequested(pinPanelRow.modelData, pinPanelRow.index, anchorItem);
                     }

@@ -4,7 +4,7 @@ import Zalos
 
 Rectangle {
     id: root
-    color: Qt.rgba(0, 0, 0, 0.45)
+    color: "#73000000"
 
     MouseArea { anchors.fill: parent }
 

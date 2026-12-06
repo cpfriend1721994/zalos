@@ -27,16 +27,24 @@ ZPopup {
     function nextAt(hour: int): real {
         var d = new Date();
         d.setHours(hour, 0, 0, 0);
-        if (d.getTime() <= Date.now() + 60000) d.setDate(d.getDate() + 1);
+        if (d.getTime() <= TextUtils.nowMs() + 60000) d.setDate(d.getDate() + 1);
         return d.getTime();
     }
 
     function schedule(atMs: real): void {
         if (ZaloClient.scheduleMessage(scheduleContentInput.text, atMs)) {
-            if (scheduleContentInput.text.trim() === reminderPopup.input.text.trim()) reminderPopup.input.text = "";
+            if ((TextUtils.trimmed(scheduleContentInput.text) as string) === (TextUtils.trimmed(reminderPopup.input.text) as string)) reminderPopup.input.text = "";
             scheduleContentInput.text = "";
             reminderPopup.close();
         }
+    }
+
+    ListModel {
+        id: schedPresets
+        ListElement { vi: "Sau 15 phút"; en: "In 15 minutes"; offset: 900000; hour: -1 }
+        ListElement { vi: "Sau 1 giờ"; en: "In 1 hour"; offset: 3600000; hour: -1 }
+        ListElement { vi: "18:00"; en: "6:00 PM"; offset: 0; hour: 18 }
+        ListElement { vi: "08:00 sáng"; en: "8:00 AM"; offset: 0; hour: 8 }
     }
 
     contentItem: Flickable {
@@ -88,19 +96,17 @@ ZPopup {
             rowSpacing: 6
 
             Repeater {
-                model: [
-                    { vi: "Sau 15 phút", en: "In 15 minutes", offset: 15 * 60000, hour: -1 },
-                    { vi: "Sau 1 giờ", en: "In 1 hour", offset: 3600000, hour: -1 },
-                    { vi: "18:00", en: "6:00 PM", offset: 0, hour: 18 },
-                    { vi: "08:00 sáng", en: "8:00 AM", offset: 0, hour: 8 }
-                ]
+                model: schedPresets
                 delegate: Rectangle {
                     id: schedPresetRow
-                    required property var modelData
+                    required property string vi
+                    required property string en
+                    required property real offset
+                    required property int hour
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(28)
                     radius: Theme.dp(4)
-                    enabled: scheduleContentInput.text.trim().length > 0
+                    enabled: !TextUtils.isBlank(scheduleContentInput.text)
                     opacity: enabled ? 1 : 0.5
                     color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                     border.color: ThemeManager.borderColor
@@ -108,7 +114,7 @@ ZPopup {
 
                     Text {
                         anchors.centerIn: parent
-                        text: I18n.t(schedPresetRow.modelData.vi, schedPresetRow.modelData.en)
+                        text: I18n.t(schedPresetRow.vi, schedPresetRow.en)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.textColor
@@ -119,8 +125,8 @@ ZPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: reminderPopup.schedule(schedPresetRow.modelData.hour >= 0 ? reminderPopup.nextAt(schedPresetRow.modelData.hour)
-                                                                              : Date.now() + schedPresetRow.modelData.offset)
+                        onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? reminderPopup.nextAt(schedPresetRow.hour)
+                                                                              : TextUtils.nowMs() + schedPresetRow.offset)
                     }
                 }
             }

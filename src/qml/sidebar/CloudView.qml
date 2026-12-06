@@ -37,18 +37,6 @@ Rectangle {
         return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
     }
 
-    function strField(obj: var, key: string): string {
-        return obj ? String(obj[key] || "") : "";
-    }
-
-    function numField(obj: var, key: string): real {
-        return obj ? Number(obj[key] || 0) : 0;
-    }
-
-    function boolField(obj: var, key: string): bool {
-        return !!(obj && obj[key]);
-    }
-
     function formatItemTime(ts: real, timeStr: string): string {
         if (timeStr && timeStr.length > 0) return timeStr;
         if (!ts || ts <= 0) return "";
@@ -341,10 +329,11 @@ Rectangle {
                             Image {
                                 id: cloudThumb
                                 anchors.fill: parent
-                                readonly property bool shown: status === Image.Ready && source.toString().length > 0
+                                readonly property string sourceText: TextUtils.urlText(source)
+                                readonly property bool shown: status === Image.Ready && sourceText.length > 0
                                 visible: shown
-                                source: root.strField(itemCard.modelData, "itemType") === "media" && root.strField(itemCard.modelData, "thumb").length > 0
-                                        ? MediaSource.toSource(root.strField(itemCard.modelData, "thumb")) : ""
+                                source: JsonField.str(itemCard.modelData, "itemType") === "media" && JsonField.str(itemCard.modelData, "thumb").length > 0
+                                        ? MediaSource.toSource(JsonField.str(itemCard.modelData, "thumb")) : ""
                                 sourceSize.width: 84
                                 sourceSize.height: 84
                                 asynchronous: true
@@ -354,8 +343,8 @@ Rectangle {
                             ZIcon {
                                 anchors.centerIn: parent
                                 visible: !cloudThumb.shown
-                                name: root.strField(itemCard.modelData, "itemType") === "file" ? "file"
-                                      : (root.strField(itemCard.modelData, "itemType") === "link" ? "link" : "image")
+                                name: JsonField.str(itemCard.modelData, "itemType") === "file" ? "file"
+                                      : (JsonField.str(itemCard.modelData, "itemType") === "link" ? "link" : "image")
                                 size: 20
                                 color: Theme.zaloBlue
                             }
@@ -366,7 +355,7 @@ Rectangle {
                                 height: Theme.dp(22)
                                 radius: width / 2
                                 color: "#99000000"
-                                visible: root.strField(itemCard.modelData, "itemType") === "media" && root.boolField(itemCard.modelData, "isVideo")
+                                visible: JsonField.str(itemCard.modelData, "itemType") === "media" && JsonField.flag(itemCard.modelData, "isVideo")
 
                                 ZIcon {
                                     anchors.centerIn: parent
@@ -383,7 +372,7 @@ Rectangle {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: root.strField(itemCard.modelData, "title") || root.strField(itemCard.modelData, "url")
+                                text: JsonField.str(itemCard.modelData, "title") || JsonField.str(itemCard.modelData, "url")
                                 textFormat: Text.PlainText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
@@ -396,15 +385,15 @@ Rectangle {
                                 spacing: 8
                                 Text {
                                     textFormat: Text.PlainText
-                                    text: root.formatItemTime(root.numField(itemCard.modelData, "ts"), root.strField(itemCard.modelData, "timeStr"))
+                                    text: root.formatItemTime(JsonField.num(itemCard.modelData, "ts"), JsonField.str(itemCard.modelData, "timeStr"))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
                                 Text {
                                     textFormat: Text.PlainText
-                                    visible: root.numField(itemCard.modelData, "fileSize") > 0
-                                    text: "• " + root.formatFileSize(root.numField(itemCard.modelData, "fileSize"))
+                                    visible: JsonField.num(itemCard.modelData, "fileSize") > 0
+                                    text: "• " + root.formatFileSize(JsonField.num(itemCard.modelData, "fileSize"))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
@@ -420,7 +409,7 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                name: root.strField(itemCard.modelData, "itemType") === "link" ? "link" : "file"
+                                name: JsonField.str(itemCard.modelData, "itemType") === "link" ? "link" : "file"
                                 size: 16
                                 color: ThemeManager.secondaryTextColor
                             }
@@ -431,10 +420,10 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (root.strField(itemCard.modelData, "itemType") === "link") {
-                                        ZaloClient.openLink(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
+                                    if (JsonField.str(itemCard.modelData, "itemType") === "link") {
+                                        ZaloClient.openLink(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
                                     } else {
-                                        ZaloClient.openFileMessage(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
+                                        ZaloClient.openFileMessage(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
                                     }
                                 }
                             }
@@ -447,10 +436,10 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (root.strField(itemCard.modelData, "itemType") === "link") {
-                                ZaloClient.openLink(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
+                            if (JsonField.str(itemCard.modelData, "itemType") === "link") {
+                                ZaloClient.openLink(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
                             } else {
-                                ZaloClient.openFileMessage(root.strField(itemCard.modelData, "url"), root.strField(itemCard.modelData, "title"));
+                                ZaloClient.openFileMessage(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
                             }
                         }
                     }

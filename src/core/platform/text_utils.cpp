@@ -1,0 +1,214 @@
+#include "text_utils.h"
+
+#include "../models/text_fold.h"
+
+#include <QDate>
+#include <QDateTime>
+#include <QRegularExpression>
+#include <QUrl>
+#include <QtMath>
+#include <algorithm>
+#include <QTimeZone>
+
+namespace Zalos::Core::Platform {
+
+TextUtils::TextUtils(QObject* parent) : QObject(parent) {
+    s_instance = this;
+}
+
+QString TextUtils::fold(const QString& text) const {
+    return Zalos::Core::Models::foldForSearch(text);
+}
+
+bool TextUtils::isBlank(const QString& text) const {
+    return text.trimmed().isEmpty();
+}
+
+QString TextUtils::dayLabel(double ts, bool english) const {
+    if (ts <= 0 || ts < 946684800000.0) return {};
+    const QDate day = QDateTime::fromMSecsSinceEpoch(qint64(ts)).date();
+    const qint64 diff = day.daysTo(QDate::currentDate());
+    if (diff == 0) return english ? QStringLiteral("Today") : QStringLiteral("Hôm nay");
+    if (diff == 1) return english ? QStringLiteral("Yesterday") : QStringLiteral("Hôm qua");
+    return day.toString(QStringLiteral("dd/MM/yyyy"));
+}
+
+QString TextUtils::dateLabel(double ts, bool english) const {
+    if (ts <= 0 || ts < 946684800000.0) return {};
+    const QDateTime when = QDateTime::fromMSecsSinceEpoch(qint64(ts));
+    return when.toString(QStringLiteral("HH:mm")) + QLatin1Char(' ') + dayLabel(ts, english);
+}
+
+QString TextUtils::searchDate(double ts) const {
+    if (ts < 946684800000.0) return {};
+    const QDateTime when = QDateTime::fromMSecsSinceEpoch(qint64(ts));
+    if (when.date() == QDate::currentDate()) return when.toString(QStringLiteral("HH:mm"));
+    return when.date().toString(QStringLiteral("dd/MM/yy"));
+}
+
+QString TextUtils::localizeNotice(const QString& text, bool english) const {
+    static const QStringList undoTexts{QStringLiteral("Tin nhắn đã thu hồi"), QStringLiteral("Tin nhắn đã được thu hồi"),
+                                       QStringLiteral("Message recalled")};
+    static const QStringList deleteTexts{QStringLiteral("Tin nhắn đã bị xóa"), QStringLiteral("Message deleted")};
+    QString body = text;
+    QString prefix;
+    for (const QString& candidate : {QStringLiteral("Bạn: "), QStringLiteral("You: ")}) {
+        if (body.startsWith(candidate)) {
+            prefix = candidate;
+            body = body.mid(candidate.size());
+            break;
+        }
+    }
+    const bool bracketed = body.size() >= 2 && body.startsWith(QLatin1Char('[')) && body.endsWith(QLatin1Char(']'));
+    const QString bare = bracketed ? body.mid(1, body.size() - 2) : body;
+    QString out = body;
+    if (undoTexts.contains(bare)) out = english ? QStringLiteral("Message recalled") : QStringLiteral("Tin nhắn đã thu hồi");
+    else if (deleteTexts.contains(bare)) out = english ? QStringLiteral("Message deleted") : QStringLiteral("Tin nhắn đã bị xóa");
+    if (bracketed && out != body) out = QStringLiteral("[") + out + QStringLiteral("]");
+    const QString localizedPrefix = prefix.isEmpty() ? QString()
+                                    : (english ? QStringLiteral("You: ") : QStringLiteral("Bạn: "));
+    return localizedPrefix + out;
+}
+
+QString TextUtils::flattenLines(const QString& text) const {
+    static const QRegularExpression lineBreaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
+    QString out = text;
+    out.replace(lineBreaks, QStringLiteral(" "));
+    return out;
+}
+
+QString TextUtils::trimmed(const QString& text) const {
+    return text.trimmed();
+}
+
+bool TextUtils::startsWith(const QString& text, const QString& prefix) const {
+    return text.startsWith(prefix);
+}
+
+QString TextUtils::substring(const QString& text, int from, int to) const {
+    const int size = int(text.size());
+    int a = qBound(0, from, size);
+    int b = qBound(0, to, size);
+    if (a > b) std::swap(a, b);
+    return text.mid(a, b - a);
+}
+
+QString TextUtils::upper(const QString& text) const {
+    return text.toUpper();
+}
+
+QString TextUtils::numberText(double value) const {
+    if (value == qFloor(value) && qAbs(value) < 1e15) return QString::number(qint64(value));
+    return QString::number(value, 'g', 15);
+}
+
+QString TextUtils::padTwo(int value) const {
+    return QStringLiteral("%1").arg(value, 2, 10, QLatin1Char('0'));
+}
+
+double TextUtils::nowMs() const {
+    return double(QDateTime::currentMSecsSinceEpoch());
+}
+
+QString TextUtils::urlEncode(const QString& text) const {
+    static const QByteArray unreserved("-_.!~*'()");
+    QString out;
+    for (const unsigned char byte : text.toUtf8()) {
+        const bool plain = (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z') || (byte >= '0' && byte <= '9')
+                           || unreserved.contains(char(byte));
+        if (plain) {
+            out.append(QLatin1Char(char(byte)));
+        } else {
+            out.append(QStringLiteral("%%1").arg(byte, 2, 16, QLatin1Char('0')).toUpper());
+        }
+    }
+    return out;
+}
+
+QString TextUtils::urlText(const QVariant& url) const {
+    if (url.canConvert<QUrl>()) return url.value<QUrl>().toString();
+    return url.toString();
+}
+
+QVariantList TextUtils::sliceList(const QVariantList& list, int from, int to) const {
+    const int size = int(list.size());
+    int a = from < 0 ? qMax(0, size + from) : qMin(from, size);
+    int b = to < 0 ? qMax(0, size + to) : qMin(to, size);
+    QVariantList out;
+    for (int i = a; i < b; ++i) out.append(list.at(i));
+    return out;
+}
+
+QVariantMap TextUtils::toggledKey(const QVariantMap& map, const QString& key) const {
+    QVariantMap next;
+    for (auto it = map.cbegin(); it != map.cend(); ++it) {
+        if (it.key() != key && it.value().toBool()) next.insert(it.key(), it.value());
+    }
+    if (!map.value(key).toBool()) next.insert(key, true);
+    return next;
+}
+
+int TextUtils::keyCount(const QVariantMap& map) const {
+    return int(map.size());
+}
+
+double TextUtils::reminderMs(const QString& dateText, const QString& timeText) const {
+    static const QRegularExpression dateRe(QStringLiteral("^(\\d{1,2})/(\\d{1,2})/(\\d{4})$"));
+    static const QRegularExpression timeRe(QStringLiteral("^(\\d{1,2}):(\\d{2})$"));
+    const QRegularExpressionMatch dm = dateRe.match(dateText.trimmed());
+    const QRegularExpressionMatch tm = timeRe.match(timeText.trimmed());
+    if (!dm.hasMatch() || !tm.hasMatch()) return -1;
+    const int day = dm.captured(1).toInt();
+    const int month = dm.captured(2).toInt();
+    const int year = dm.captured(3).toInt();
+    const int hour = tm.captured(1).toInt();
+    const int minute = tm.captured(2).toInt();
+    if (month < 1 || month > 12 || hour > 23 || minute > 59) return -1;
+    const QDateTime when(QDate(year, month, day), QTime(hour, minute), QTimeZone::systemTimeZone());
+    if (!when.isValid() || when.date().day() != day || when.date().month() != month) return -1;
+    const double ms = double(when.toMSecsSinceEpoch());
+    return ms > double(QDateTime::currentMSecsSinceEpoch()) ? ms : -1;
+}
+
+QString TextUtils::dueLabel(double ms, bool english) const {
+    if (ms <= 0) return {};
+    const QDateTime when = QDateTime::fromMSecsSinceEpoch(qint64(ms));
+    const QString text = when.toString(QStringLiteral("dd/MM HH:mm"));
+    const bool overdue = ms < double(QDateTime::currentMSecsSinceEpoch());
+    if (english) return (overdue ? QStringLiteral("Overdue ") : QStringLiteral("Due ")) + text;
+    return (overdue ? QStringLiteral("Quá hạn ") : QStringLiteral("Hạn ")) + text;
+}
+
+QString TextUtils::lower(const QString& text) const {
+    return text.toLower();
+}
+
+QStringList TextUtils::keysOf(const QVariantMap& map) const {
+    QStringList out;
+    for (auto it = map.cbegin(); it != map.cend(); ++it) out.append(it.key());
+    return out;
+}
+
+QString TextUtils::localDateText(qint64 ms) const {
+    return QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("dd/MM/yyyy"));
+}
+
+QString TextUtils::localTimeText(qint64 ms) const {
+    return QDateTime::fromMSecsSinceEpoch(ms).toString(QStringLiteral("HH:mm"));
+}
+
+int TextUtils::paletteIndex(const QString& name) const {
+    int hash = 0;
+    for (const QChar ch : name) hash = (hash * 31 + int(ch.unicode())) % 7;
+    return hash;
+}
+
+QString TextUtils::fileSize(double bytes, bool english) const {
+    if (bytes <= 0) return english ? QStringLiteral("Attachment") : QStringLiteral("Tệp đính kèm");
+    if (bytes < 1024) return QString::number(qint64(bytes)) + QStringLiteral(" B");
+    if (bytes < 1048576) return QString::number(bytes / 1024, 'f', 1) + QStringLiteral(" KB");
+    if (bytes < 1073741824) return QString::number(bytes / 1048576, 'f', 1) + QStringLiteral(" MB");
+    return QString::number(bytes / 1073741824, 'f', 2) + QStringLiteral(" GB");
+}
+
+}

@@ -19,34 +19,14 @@ Item {
     property bool selectionMode: false
     property bool selected: false
 
-    function dateLabel(ts: real): string {
-        if (!ts || ts < 946684800000) return "";
-        const d = new Date(ts);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const day = new Date(d);
-        day.setHours(0, 0, 0, 0);
-        const diff = Math.round((today - day) / 86400000);
-        const hm = Qt.formatTime(d, "HH:mm");
-        if (diff === 0) return hm + " " + I18n.t("Hôm nay", "Today");
-        if (diff === 1) return hm + " " + I18n.t("Hôm qua", "Yesterday");
-        return hm + " " + Qt.formatDate(d, "dd/MM/yyyy");
-    }
-
     function fullTimestamp(ts: real, fallback: string): string {
         if (ts && ts >= 946684800000) {
             const d = new Date(ts);
-            return Qt.formatTime(d, "HH:mm:ss") + " " + Qt.formatDate(d, "dd/MM/yyyy");
+            const clock = Qt.formatTime(d, "HH:mm:ss");
+            const day = Qt.formatDate(d, "dd/MM/yyyy");
+            return clock + " " + day;
         }
         return fallback || "";
-    }
-
-    function fileSizeText(bytes: real): string {
-        if (!bytes || bytes <= 0) return I18n.t("Tệp đính kèm", "Attachment");
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
-        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB";
-        return (bytes / 1073741824).toFixed(2) + " GB";
     }
 
     function fileColor(ext: string): color {
@@ -69,23 +49,13 @@ Item {
         return I18n.t("Đã gửi", "Sent");
     }
 
-    function seenTooltipText(seenUids: var): string {
-        if (!seenUids || seenUids.length === 0) return "";
-        const names = [];
-        for (let i = 0; i < seenUids.length; ++i) {
-            const uid = seenUids[i];
-            const name = ZaloClient.displayNameOf(uid);
-            names.push(name && name.length > 0 ? name : uid);
-        }
-        return I18n.t("Đã xem: ", "Seen by: ") + names.join(", ");
-    }
     id: msgRow
     objectName: "messageRow"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
     readonly property real rowGap: Theme.dp(14)
     height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
-    readonly property bool hasAnimatedMedia: msgRow.extra.animatedUrl ? true : false
+    readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
     readonly property bool inViewport: {
         if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
                 && !(msgRow.isMine && ZaloClient.currentUnreadReactionIds.length > 0)) return true;
@@ -96,9 +66,29 @@ Item {
                                                && ZaloClient.currentUnreadReactionIds.indexOf(msgRow.msgId) >= 0
                                                && msgRow.visible && msgRow.inViewport && msgRow.Window.active
     onUnseenReactionShownChanged: {
-        if (!unseenReactionShown) return;
-        const seenId = msgRow.msgId;
-        Qt.callLater(function() { ZaloClient.markReactionsSeen(seenId); });
+        if (msgRow.unseenReactionShown) {
+            reactionSeenTimer.pendingMsgId = msgRow.msgId;
+            reactionSeenTimer.restart();
+        }
+    }
+    Timer {
+        id: reactionSeenTimer
+        property string pendingMsgId: ""
+        interval: 0
+        onTriggered: ZaloClient.markReactionsSeen(reactionSeenTimer.pendingMsgId)
+    }
+    MessageExtraView {
+        id: extraView
+        source: msgRow.extra
+        fallbackStickers: ZaloClient.stickers.birthdayStickers
+    }
+    MediaRunView {
+        id: runView
+        source: msgRow.mediaRun
+    }
+    MediaTileView {
+        id: stickerEntry
+        source: ({ msgId: msgRow.msgId, mediaUrl: msgRow.mediaUrl, senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts })
     }
 
     required property string messageType
@@ -139,7 +129,7 @@ Item {
 
     property bool reusing: false
     property bool quickReactBarOpen: false
-    readonly property bool isLocal: msgRow.msgId.startsWith("local-")
+    readonly property bool isLocal: TextUtils.startsWith(msgRow.msgId, "local-")
     ListView.onPooled: {
         msgRow.reusing = true;
         msgRow.quickReactBarOpen = false;
@@ -154,7 +144,7 @@ Item {
     readonly property bool mine: isMine
     readonly property bool isPhoto: messageType === "image" || messageType === "video"
     readonly property bool isSticker: messageType === "sticker"
-    readonly property bool runHead: mediaRun.length > 1
+    readonly property bool runHead: runView.count > 1
     readonly property bool isFile: messageType === "file"
     readonly property bool isSystem: messageType === "system"
     readonly property bool isEcard: messageType === "ecard"
@@ -251,7 +241,7 @@ Item {
                         textFormat: Text.PlainText
                         id: dateText
                         anchors.centerIn: parent
-                        text: msgRow.dateLabel(msgRow.ts)
+                        text: TextUtils.dateLabel(msgRow.ts, I18n.currentLanguage === "en")
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
@@ -290,7 +280,7 @@ Item {
             MouseArea {
                 id: systemLinkMouse
                 anchors.fill: parent
-                enabled: msgRow.isSystem && !!msgRow.extra.reminderEventId
+                enabled: msgRow.isSystem && extraView.hasReminderEvent
                 hoverEnabled: true
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: ZaloClient.ui.showConversationInfo = true
@@ -301,9 +291,9 @@ Item {
             id: waveButton
             objectName: "groupWaveButton"
             property bool waved: false
-            readonly property var waveIds: msgRow.isSystem && msgRow.extra.waveIds ? msgRow.extra.waveIds : []
-            readonly property var waveNames: msgRow.isSystem && msgRow.extra.waveNames ? msgRow.extra.waveNames : []
-            visible: waveButton.waveIds.length > 0 && waveButton.waveIds.length === waveButton.waveNames.length
+            readonly property int waveCount: msgRow.isSystem ? extraView.waveCount : 0
+            readonly property int waveNameCount: msgRow.isSystem ? extraView.waveNameCount : 0
+            visible: waveButton.waveCount > 0 && waveButton.waveCount === waveButton.waveNameCount
                      && !waveButton.waved && ZaloClient.composerLockReason === ""
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 4
@@ -316,15 +306,7 @@ Item {
             border.width: 1
 
             function sendWave(): void {
-                var text = "";
-                var mentions = [];
-                for (var i = 0; i < waveButton.waveIds.length; ++i) {
-                    var label = "@" + waveButton.waveNames[i];
-                    mentions.push({ uid: String(waveButton.waveIds[i]), pos: text.length, len: label.length });
-                    text += label + " ";
-                }
-                text += "👋";
-                ZaloClient.sendMessageWithMentions(text, mentions);
+                ZaloClient.sendMessageWithMentions(extraView.waveText(), extraView.waveMentions());
                 waveButton.waved = true;
             }
 
@@ -355,11 +337,10 @@ Item {
             Layout.bottomMargin: 4
             sourceComponent: Rectangle {
                 id: ecardCard
-                readonly property bool suggest: msgRow.extra.suggestStickers === true
-                readonly property var stickers: (msgRow.extra.stickers && msgRow.extra.stickers.length > 0)
-                                                ? msgRow.extra.stickers
-                                                : (ecardCard.suggest ? ZaloClient.stickers.birthdayStickers : [])
-                readonly property string desc: ecardCard.suggest && ecardCard.stickers.length === 0 ? "" : (msgRow.extra.desc || "")
+                readonly property bool suggest: extraView.suggestStickers
+                readonly property var stickers: extraView.stickers
+                readonly property int stickerCount: extraView.stickerCount
+                readonly property string desc: extraView.desc
                 implicitWidth: Math.min(340, msgRow.listWidth - 48)
                 implicitHeight: ecardCol.implicitHeight + 24
                 radius: 12
@@ -368,13 +349,13 @@ Item {
                 border.width: 1
                 function prefetch(): void {
                     if (ecardCard.suggest) ZaloClient.stickers.loadBirthdayStickers();
-                    else if (ecardCard.stickers.length > 0) ZaloClient.prefetchStickers(ecardCard.stickers);
+                    else if (ecardCard.stickerCount > 0) ZaloClient.prefetchStickers(ecardCard.stickers);
                 }
                 readonly property string cardMsgId: msgRow.msgId
                 Component.onCompleted: ecardCard.prefetch()
                 onCardMsgIdChanged: ecardCard.prefetch()
                 onSuggestChanged: ecardCard.prefetch()
-                onStickersChanged: if (!ecardCard.suggest && ecardCard.stickers.length > 0) ZaloClient.prefetchStickers(ecardCard.stickers)
+                onStickersChanged: if (!ecardCard.suggest && ecardCard.stickerCount > 0) ZaloClient.prefetchStickers(ecardCard.stickers)
 
                 ColumnLayout {
                     id: ecardCol
@@ -422,17 +403,17 @@ Item {
 
                     ListView {
                         id: ecardStickers
-                        visible: ecardCard.stickers.length > 0
+                        visible: ecardCard.stickerCount > 0
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(64)
                         orientation: ListView.Horizontal
                         spacing: Theme.dp(6)
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        model: ecardCard.stickers
+                        model: extraView.stickerViews
                         delegate: Rectangle {
                             id: ecardSticker
-                            required property var modelData
+                            required property StickerEntryView modelData
                             width: Theme.dp(64)
                             height: Theme.dp(64)
                             radius: Theme.dp(8)
@@ -449,8 +430,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.sendStickerItem(Number(ecardSticker.modelData.id), Number(ecardSticker.modelData.cateId),
-                                                                      Number(ecardSticker.modelData.type))
+                                onClicked: ZaloClient.sendStickerItem(ecardSticker.modelData.numericId, ecardSticker.modelData.cateId, ecardSticker.modelData.type)
                             }
                         }
                     }
@@ -525,8 +505,9 @@ Item {
                 spacing: 0
 
                 Rectangle {
+                    id: urgencyBadge
                     objectName: "urgencyLabel"
-                    readonly property int urgency: msgRow.extra.urgency ? msgRow.extra.urgency : 0
+                    readonly property int urgency: extraView.urgency
                     visible: urgency > 0
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
                     Layout.bottomMargin: 4
@@ -538,11 +519,11 @@ Item {
                         textFormat: Text.PlainText
                         id: urgencyText
                         anchors.centerIn: parent
-                        text: parent.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
+                        text: urgencyBadge.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
-                        color: parent.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
+                        color: urgencyBadge.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
                     }
                 }
 
@@ -578,8 +559,8 @@ Item {
                     sourceComponent: Item {
                         id: mediaBox
                         readonly property bool hasVideoSource: msgRow.messageType === "video" && msgRow.href.length > 0
-                        readonly property real declW: msgRow.extra.mediaW ? msgRow.extra.mediaW : 0
-                        readonly property real declH: msgRow.extra.mediaH ? msgRow.extra.mediaH : 0
+                        readonly property real declW: extraView.mediaWidth
+                        readonly property real declH: extraView.mediaHeight
                         property real imgW: 0
                         property real imgH: 0
                         readonly property string sizeKey: msgRow.mediaUrl
@@ -611,7 +592,7 @@ Item {
                             errorGlyph: false
                             animate: msgRow.inViewport
                             source: msgRow.mediaUrl
-                            animatedSource: msgRow.extra.animatedUrl ? msgRow.extra.animatedUrl : ""
+                            animatedSource: extraView.animatedUrl
                             fillMode: Image.PreserveAspectFit
                             sourceSize.width: 640
                             sourceSize.height: 480
@@ -692,7 +673,7 @@ Item {
                         ZSticker {
                             id: stickerImage
                             anchors.fill: parent
-                            info: msgRow.extra.sticker ? msgRow.extra.sticker : ({})
+                            info: extraView.stickerInfo
                             fallbackUrl: msgRow.mediaUrl
                             playing: msgRow.visible && msgRow.inViewport
                         }
@@ -725,8 +706,7 @@ Item {
                                 if (mouse.button === Qt.RightButton) {
                                     msgRow.openMessageMenuRequested(stickerBox, msgRow.menuInfo(), mouse.x, mouse.y);
                                 } else if (stickerImage.status === Image.Ready) {
-                                    ImageViewerState.show([{ msgId: msgRow.msgId, url: msgRow.mediaUrl, thumb: msgRow.mediaUrl,
-                                                             senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts }], 0);
+                                    ImageViewerState.show(stickerEntry.viewerItems, 0);
                                 }
                             }
                         }
@@ -747,19 +727,14 @@ Item {
                         spacing: 4
                         layoutDirection: msgRow.mine ? Qt.RightToLeft : Qt.LeftToRight
                         readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 140))
-                        readonly property real naturalW: {
-                            let w = 0;
-                            for (let i = 0; i < msgRow.mediaRun.length; ++i)
-                                w += (msgRow.mediaRun[i].messageType === "sticker" ? 130 : 150) + (i > 0 ? spacing : 0);
-                            return w;
-                        }
+                        readonly property real naturalW: runView.count > 0 ? runView.baseWidth + (runView.count - 1) * runFlow.spacing : 0
                         Repeater {
-                            model: msgRow.mediaRun
+                            model: runView.tiles
                             delegate: Item {
                                 id: tile
                                 objectName: "mediaRunTile"
-                                required property var modelData
-                                readonly property bool sticker: tile.modelData.messageType === "sticker"
+                                required property MediaTileView modelData
+                                readonly property bool sticker: tile.modelData.isSticker
                                 width: tile.sticker ? 130 : 150
                                 height: tile.sticker ? 130 : 150
                                 ZRoundedImage {
@@ -769,7 +744,7 @@ Item {
                                     cache: false
                                     animate: msgRow.inViewport
                                     source: tile.sticker ? "" : tile.modelData.mediaUrl
-                                    animatedSource: !tile.sticker && tile.modelData.animatedUrl ? tile.modelData.animatedUrl : ""
+                                    animatedSource: tile.sticker ? "" : tile.modelData.animatedUrl
                                     errorGlyph: false
                                     sourceSize.width: 320
                                 }
@@ -798,7 +773,7 @@ Item {
                                     id: tileSticker
                                     visible: tile.sticker
                                     anchors.fill: parent
-                                    info: tile.sticker && tile.modelData.sticker ? tile.modelData.sticker : ({})
+                                    info: tile.modelData.stickerInfo
                                     fallbackUrl: tile.sticker ? tile.modelData.mediaUrl : ""
                                     playing: visible && msgRow.inViewport
                                 }
@@ -822,16 +797,13 @@ Item {
                                     cursorShape: Qt.PointingHandCursor
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onClicked: function(mouse) {
-                                        const t = tile.modelData;
                                         if (mouse.button === Qt.RightButton) {
-                                            msgRow.openMessageMenuRequested(tile, { id: t.msgId, text: "", isMine: t.isMine, messageType: t.messageType,
-                                                                         url: t.href.length > 0 ? t.href : t.mediaUrl }, mouse.x, mouse.y);
+                                            msgRow.openMessageMenuRequested(tile, tile.modelData.menuInfo, mouse.x, mouse.y);
                                         } else if (tile.sticker) {
                                             if (tileSticker.status === Image.Ready)
-                                                ImageViewerState.show([{ msgId: t.msgId, url: t.mediaUrl, thumb: t.mediaUrl,
-                                                                         senderName: t.senderName, isMine: t.isMine, ts: t.ts }], 0);
+                                                ImageViewerState.show(tile.modelData.viewerItems, 0);
                                         } else {
-                                            msgRow.openViewerRequested(t.msgId);
+                                            msgRow.openViewerRequested(tile.modelData.msgId);
                                         }
                                     }
                                 }
@@ -859,7 +831,7 @@ Item {
                         visible: msgRow.isPhoto
                         width: parent.width
                         height: Theme.dp(8)
-                        color: parent.color
+                        color: bubbleRect.color
                     }
 
                     MouseArea {
@@ -908,7 +880,7 @@ Item {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: msgRow.quoteText
+                                        text: TextUtils.localizeNotice(msgRow.quoteText, I18n.currentLanguage === "en")
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
@@ -977,7 +949,7 @@ Item {
                                         anchors.centerIn: parent
                                         width: parent.width - 4
                                         horizontalAlignment: Text.AlignHCenter
-                                        text: (fileCard.ext || "file").toUpperCase().substring(0, 4)
+                                        text: TextUtils.substring(TextUtils.upper(fileCard.ext || "file"), 0, 4)
                                         color: "#FFFFFF"
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTiny
@@ -1002,23 +974,23 @@ Item {
                                     Text {
                                         textFormat: Text.PlainText
                                         Layout.fillWidth: true
-                                        text: fileCard.fileState.downloading
-                                              ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round((fileCard.fileState.progress || 0) * 100))
-                                              : (fileCard.fileState.path ? msgRow.fileSizeText(msgRow.fileSize) + I18n.t(" · Đã tải", " · Downloaded")
-                                                                     : msgRow.fileSizeText(msgRow.fileSize))
+                                        text: JsonField.flag(fileCard.fileState, "downloading")
+                                              ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(JsonField.num(fileCard.fileState, "progress") * 100))
+                                              : (JsonField.flag(fileCard.fileState, "path") ? TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
+                                                                     : TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en"))
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
                                     Rectangle {
                                         objectName: "fileProgressBar"
-                                        visible: fileCard.fileState.downloading === true
+                                        visible: JsonField.flag(fileCard.fileState, "downloading")
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 3
                                         radius: 1.5
                                         color: ThemeManager.dividerColor
                                         Rectangle {
-                                            width: parent.width * (fileCard.fileState.progress || 0)
+                                            width: parent.width * JsonField.num(fileCard.fileState, "progress")
                                             height: parent.height
                                             radius: 1.5
                                             color: Theme.zaloBlue
@@ -1027,7 +999,7 @@ Item {
                                 }
                                 Rectangle {
                                     objectName: "fileRevealButton"
-                                    visible: !!fileCard.fileState.path
+                                    visible: JsonField.flag(fileCard.fileState, "path")
                                     Layout.preferredWidth: Theme.dp(32)
                                     Layout.preferredHeight: Theme.dp(32)
                                     radius: Theme.dp(4)
@@ -1039,7 +1011,7 @@ Item {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.revealFile(fileCard.fileState.path)
+                                        onClicked: ZaloClient.revealFile(JsonField.str(fileCard.fileState, "path"))
                                         ZTip {
                                             shown: fileRevealMouse.containsMouse
                                             openDelay: 500
@@ -1171,9 +1143,9 @@ Item {
                             color: ThemeManager.textColor
                             selectionColor: Theme.zaloBlueLight
                             selectedTextColor: ThemeManager.textColor
-                            onLinkActivated: function(link) {
-                                if (link.startsWith("zalos-mention:")) {
-                                    const uid = link.substring(14);
+                            onLinkActivated: function(link: string) {
+                                if (TextUtils.startsWith(link, "zalos-mention:")) {
+                                    const uid = TextUtils.substring(link, 14, link.length);
                                     if (uid !== "-1") ZaloClient.viewProfile(uid);
                                 } else {
                                     ZaloClient.scanAndOpenUrl(link);
@@ -1184,7 +1156,11 @@ Item {
                         Text {
                             textFormat: Text.PlainText
                             visible: msgRow.isRecalled
-                            text: msgRow.text
+                            text: extraView.recall === "delete"
+                                  ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
+                                  : (extraView.recall === "undo"
+                                     ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
+                                     : TextUtils.localizeNotice(msgRow.text, I18n.currentLanguage === "en"))
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBodyLarge
                             font.italic: true
@@ -1262,21 +1238,11 @@ Item {
                                     textFormat: Text.PlainText
                                     objectName: "quickReactEmoji"
                                     anchors.centerIn: parent
-                                    visible: !quickLikeIcon.visible
                                     opacity: quickLikeMouse.containsMouse ? 1.0 : 0.45
                                     text: ZaloClient.defaultReactionEmoji
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     renderType: Text.NativeRendering
-                                }
-                                ZIcon {
-                                    id: quickLikeIcon
-                                    objectName: "quickReactIdleIcon"
-                                    anchors.centerIn: parent
-                                    visible: ZaloClient.defaultReaction === "like" && !quickLikeMouse.containsMouse
-                                    name: "thumbs_up"
-                                    size: 13
-                                    color: ThemeManager.iconColor
                                 }
                                 MouseArea {
                                     id: quickLikeMouse
@@ -1313,11 +1279,13 @@ Item {
                                         spacing: Theme.dp(2)
                                         HoverHandler { id: quickReactBarHover }
                                         Repeater {
-                                            model: quickReactBar.visible ? ZaloClient.defaultReactionOptions().slice(0, 6) : 0
+                                            model: ZaloClient.defaultReactionOptions()
                                             delegate: Rectangle {
                                                 id: quickReactItem
+                                                required property int index
                                                 required property var modelData
                                                 objectName: "quickReactOption"
+                                                visible: quickReactItem.index < 6
                                                 width: Theme.dp(32)
                                                 height: Theme.dp(32)
                                                 radius: width / 2
@@ -1325,7 +1293,7 @@ Item {
                                                 Text {
                                                     textFormat: Text.PlainText
                                                     anchors.centerIn: parent
-                                                    text: quickReactItem.modelData.emoji
+                                                    text: JsonField.str(quickReactItem.modelData, "emoji")
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: Theme.fontTitle
                                                     scale: quickReactItemMouse.containsMouse ? 1.2 : 1.0
@@ -1337,7 +1305,7 @@ Item {
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: {
-                                                        ZaloClient.reactToMessage(msgRow.msgId, quickReactItem.modelData.key);
+                                                        ZaloClient.reactToMessage(msgRow.msgId, JsonField.str(quickReactItem.modelData, "key"));
                                                         quickReactBar.close();
                                                     }
                                                 }
@@ -1387,19 +1355,36 @@ Item {
                             sourceComponent: Component {
                                 Row {
                                     id: groupSeenRow
-                                    readonly property var rawUids: msgRow.seenUids ? msgRow.seenUids : []
-                                    readonly property var uids: msgRow.mine && ZaloClient.currentConversationIsGroup && rawUids.length > 0
-                                                                ? rawUids.slice().reverse() : []
-                                    visible: msgRow.mine && ZaloClient.currentConversationIsGroup && groupSeenRow.uids.length > 0
+                                    readonly property bool seenActive: msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
+                                    readonly property int uidCount: groupSeenRow.seenActive ? msgRow.seenUids.length : 0
+                                    visible: groupSeenRow.seenActive
+                                    function uidAt(index: int): string {
+                                        return msgRow.seenUids[msgRow.seenUids.length - 1 - index];
+                                    }
+                                    function reversedSeenUids(): var {
+                                        const out = [];
+                                        for (let i = 0; i < groupSeenRow.uidCount; ++i) out.push(groupSeenRow.uidAt(i));
+                                        return out;
+                                    }
+                                    function seenTooltipText(): string {
+                                        if (groupSeenRow.uidCount === 0) return "";
+                                        let text = I18n.t("Đã xem: ", "Seen by: ");
+                                        for (let i = 0; i < groupSeenRow.uidCount; ++i) {
+                                            const uid = groupSeenRow.uidAt(i);
+                                            const name = ZaloClient.displayNameOf(uid);
+                                            text += (i > 0 ? ", " : "") + (name ? name : uid);
+                                        }
+                                        return text;
+                                    }
                                     spacing: -Theme.dp(6)
                                     Layout.alignment: Qt.AlignVCenter
                                     height: Theme.dp(16)
 
                                     Repeater {
-                                        model: Math.min(4, groupSeenRow.uids.length)
+                                        model: Math.min(4, groupSeenRow.uidCount)
                                         delegate: Rectangle {
                                             id: seenAvatarItem
-                                            readonly property string uid: groupSeenRow.uids[seenAvatarItem.index] || ""
+                                            readonly property string uid: groupSeenRow.uidAt(seenAvatarItem.index) || ""
                                             required property int index
                                             readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
                                             z: 10 - index
@@ -1413,7 +1398,7 @@ Item {
                                             Image {
                                                 anchors.fill: parent
                                                 source: seenAvatarItem.avatarUrl.length > 0
-                                                    ? "image://avatar/" + encodeURIComponent(seenAvatarItem.avatarUrl) : ""
+                                                    ? "image://avatar/" + TextUtils.urlEncode(seenAvatarItem.avatarUrl) : ""
                                                 sourceSize.width: 16
                                                 sourceSize.height: 16
                                                 fillMode: Image.PreserveAspectCrop
@@ -1430,7 +1415,7 @@ Item {
                                     }
 
                                     Rectangle {
-                                        visible: groupSeenRow.uids.length > 4
+                                        visible: groupSeenRow.uidCount > 4
                                         z: 20
                                         width: 16
                                         height: 16
@@ -1442,7 +1427,7 @@ Item {
                                             textFormat: Text.PlainText
                                             font.family: Theme.fontFamily
                                             anchors.centerIn: parent
-                                            text: "+" + Math.max(0, groupSeenRow.uids.length - 4)
+                                            text: "+" + Math.max(0, groupSeenRow.uidCount - 4)
                                             font.pixelSize: Theme.fontMicro
                                             font.weight: Font.DemiBold
                                             color: ThemeManager.textColor
@@ -1455,13 +1440,13 @@ Item {
                                     }
 
                                     TapHandler {
-                                        onTapped: msgRow.openSeenDetailsRequested(groupSeenRow.uids)
+                                        onTapped: msgRow.openSeenDetailsRequested(groupSeenRow.reversedSeenUids())
                                     }
 
                                     ZTip {
                                         shown: groupSeenHover.hovered
                                         openDelay: 200
-                                        text: groupSeenHover.hovered ? msgRow.seenTooltipText(groupSeenRow.uids) : ""
+                                        text: groupSeenHover.hovered ? groupSeenRow.seenTooltipText() : ""
                                     }
                             }
                             }
@@ -1507,32 +1492,36 @@ Item {
                 id: actionRow
                 anchors.centerIn: parent
                 spacing: Theme.dp(2)
+                ListModel {
+                    id: actionModel
+                    ListElement { icon: "reply"; vi: "Trả lời"; en: "Reply"; act: "reply" }
+                    ListElement { icon: "forward"; vi: "Chuyển tiếp"; en: "Forward"; act: "forward" }
+                    ListElement { icon: "more_horiz"; vi: "Thêm"; en: "More"; act: "more" }
+                }
                 Repeater {
-                    model: {
-                        const actions = [];
-                        if (msgRow.canReply) actions.push({ icon: "reply", vi: "Trả lời", en: "Reply", act: "reply" });
-                        if (msgRow.canForward) actions.push({ icon: "forward", vi: "Chuyển tiếp", en: "Forward", act: "forward" });
-                        actions.push({ icon: "more_horiz", vi: "Thêm", en: "More", act: "more" });
-                        return actions;
-                    }
+                    model: actionModel
                     Rectangle {
                         id: actionBtn
-                        required property var modelData
+                        required property string icon
+                        required property string vi
+                        required property string en
+                        required property string act
+                        visible: actionBtn.act === "more" || (actionBtn.act === "reply" ? msgRow.canReply : msgRow.canForward)
                         width: Theme.dp(26)
                         height: Theme.dp(24)
                         radius: Theme.dp(4)
                         color: actMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                        ZIcon { anchors.centerIn: parent; name: actionBtn.modelData.icon; size: 16; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.centerIn: parent; name: actionBtn.icon; size: 16; color: ThemeManager.secondaryTextColor }
                         MouseArea {
                             id: actMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: function(mouse) {
-                                if (actionBtn.modelData.act === "reply") {
+                                if (actionBtn.act === "reply") {
                                     ZaloClient.setReplyTarget(msgRow.msgId);
                                     msgRow.focusComposerRequested();
-                                } else if (actionBtn.modelData.act === "forward") {
+                                } else if (actionBtn.act === "forward") {
                                     ZaloClient.openForwardModal(msgRow.msgId, msgRow.text);
                                 } else {
                                     msgRow.openMessageMenuRequested(actMouse, msgRow.menuInfo(), mouse.x, mouse.y);
@@ -1541,7 +1530,7 @@ Item {
                             ZTip {
                                 shown: actMouse.containsMouse
                                 openDelay: 400
-                                text: I18n.t(actionBtn.modelData.vi, actionBtn.modelData.en)
+                                text: I18n.t(actionBtn.vi, actionBtn.en)
                             }
                         }
                     }

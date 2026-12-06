@@ -23,7 +23,7 @@ Item {
     property bool cache: true
     property bool errorGlyph: true
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
-    readonly property bool ready: (img.status === Image.Ready && img.source.toString().length > 0) || root.animReady
+    readonly property bool ready: (img.status === Image.Ready && TextUtils.urlText(img.source) !== "") || root.animReady
     readonly property real screenDpr: Screen.devicePixelRatio || 1
     function decodeEdge(px: real): int {
         return Math.min(2048, Math.max(128, Math.ceil(px / 128) * 128));
@@ -96,7 +96,7 @@ Item {
         Loader {
             id: animLoader
             anchors.fill: parent
-            active: root.animatedSource.toString().length > 0
+            active: TextUtils.urlText(root.animatedSource) !== ""
             sourceComponent: AnimatedImage {
                 source: root.animatedSource
                 cache: false
@@ -147,8 +147,9 @@ Item {
         visible: root.ready
         source: "ZMaskEffect.qml"
         onLoaded: {
-            maskLoader.item.source = contentLayer;
-            maskLoader.item.maskSource = maskLayer;
+            const effect = maskLoader.item as ZMaskEffect;
+            effect.source = contentLayer;
+            effect.maskSource = maskLayer;
             if (!contentLayer.live) contentLayer.scheduleUpdate();
             maskLayer.scheduleUpdate();
         }
