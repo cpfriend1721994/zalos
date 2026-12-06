@@ -175,25 +175,97 @@ ColumnLayout {
                      "Automatically save photos, voice messages, videos and files into a local archive so they stay viewable even after links expire.")
     }
 
-    SettingsToggleRow {
-        title: I18n.t("Tự lưu hình ảnh", "Auto-save photos")
-        checked: ZaloClient.mediaArchive.autoSavePhotos
-        onToggled: (v) => ZaloClient.mediaArchive.autoSavePhotos = v
-    }
-    SettingsToggleRow {
-        title: I18n.t("Tự lưu tin nhắn thoại", "Auto-save voice messages")
-        checked: ZaloClient.mediaArchive.autoSaveVoice
-        onToggled: (v) => ZaloClient.mediaArchive.autoSaveVoice = v
-    }
-    SettingsToggleRow {
-        title: I18n.t("Tự lưu video", "Auto-save videos")
-        checked: ZaloClient.mediaArchive.autoSaveVideos
-        onToggled: (v) => ZaloClient.mediaArchive.autoSaveVideos = v
-    }
-    SettingsToggleRow {
-        title: I18n.t("Tự lưu tệp tin", "Auto-save files")
-        checked: ZaloClient.mediaArchive.autoSaveFiles
-        onToggled: (v) => ZaloClient.mediaArchive.autoSaveFiles = v
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: autoSaveCardCol.implicitHeight + Theme.dp(24)
+        radius: Theme.dp(10)
+        color: ThemeManager.cardBackgroundColor
+        border.color: ThemeManager.borderColor
+        border.width: 1
+
+        ColumnLayout {
+            id: autoSaveCardCol
+            anchors.fill: parent
+            anchors.margins: Theme.dp(12)
+            spacing: Theme.dp(10)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(12)
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: I18n.t("Tự lưu hình ảnh", "Auto-save photos")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                    color: ThemeManager.textColor
+                    wrapMode: Text.WordWrap
+                }
+
+                ZSwitch {
+                    checked: ZaloClient.mediaArchive.autoSavePhotos
+                    onToggled: (v) => ZaloClient.mediaArchive.autoSavePhotos = v
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(12)
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: I18n.t("Tự lưu tin nhắn thoại", "Auto-save voice messages")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                    color: ThemeManager.textColor
+                    wrapMode: Text.WordWrap
+                }
+
+                ZSwitch {
+                    checked: ZaloClient.mediaArchive.autoSaveVoice
+                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveVoice = v
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(12)
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: I18n.t("Tự lưu video", "Auto-save videos")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                    color: ThemeManager.textColor
+                    wrapMode: Text.WordWrap
+                }
+
+                ZSwitch {
+                    checked: ZaloClient.mediaArchive.autoSaveVideos
+                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveVideos = v
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(12)
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: I18n.t("Tự lưu tệp tin", "Auto-save files")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                    color: ThemeManager.textColor
+                    wrapMode: Text.WordWrap
+                }
+
+                ZSwitch {
+                    checked: ZaloClient.mediaArchive.autoSaveFiles
+                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveFiles = v
+                }
+            }
+        }
     }
     SettingsRow {
         outlined: true
