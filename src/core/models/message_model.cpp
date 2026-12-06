@@ -445,10 +445,12 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     bool pureAppend = !needSort;
     QVector<MessageItem> sorted;
     if (needSort) {
+        const auto byTs = [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; };
+        std::stable_sort(appended.begin(), appended.end(), byTs);
         sorted.reserve(baseSize + appended.size());
-        sorted = m_items;
+        sorted.append(m_items);
         sorted.append(appended);
-        std::stable_sort(sorted.begin(), sorted.end(), [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; });
+        std::inplace_merge(sorted.begin(), sorted.begin() + baseSize, sorted.end(), byTs);
         pureAppend = std::equal(m_items.cbegin(), m_items.cend(), sorted.cbegin(),
                                 [](const MessageItem& a, const MessageItem& b) { return a.id == b.id; });
     }

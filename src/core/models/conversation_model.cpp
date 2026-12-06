@@ -104,7 +104,18 @@ void ConversationModel::beginBatch() {
 
 void ConversationModel::endBatch() {
     if (m_batchDepth == 0 || --m_batchDepth > 0) return;
-    if (m_filterDirty) applyFilter();
+    if (m_filterDirty) {
+        applyFilter();
+    } else if (!m_pendingFilterIds.isEmpty()) {
+        const QSet<QString> ids = std::move(m_pendingFilterIds);
+        m_pendingFilterIds.clear();
+        constexpr int kMaxIncrementalFilterIds = 16;
+        if (ids.size() > kMaxIncrementalFilterIds) {
+            applyFilter();
+        } else {
+            for (const QString& id : ids) applyFilterFor(id);
+        }
+    }
     if (m_unreadDirty) emitUnreadChanged();
 }
 
@@ -159,6 +170,7 @@ void ConversationModel::applyFilter() {
         return;
     }
     m_filterDirty = false;
+    m_pendingFilterIds.clear();
     QVector<ConversationItem> next;
     next.reserve(m_allItems.size());
 
@@ -253,6 +265,10 @@ void ConversationModel::publishFiltered(QVector<ConversationItem> next) {
 }
 
 void ConversationModel::applyFilterFor(const QString& convId) {
+    if (m_batchDepth > 0 && !m_resetPending && !m_filterDirty && indexOf(convId) >= 0) {
+        m_pendingFilterIds.insert(convId);
+        return;
+    }
     if (m_batchDepth > 0 || m_resetPending || m_filterDirty) {
         applyFilter();
         return;
@@ -768,6 +784,7 @@ void ConversationModel::clearAll() {
     m_viewMode = QStringLiteral("normal");
     m_batchDepth = 0;
     m_filterDirty = false;
+    m_pendingFilterIds.clear();
     m_resetPending = false;
     m_unreadDirty = false;
     endResetModel();

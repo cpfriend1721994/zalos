@@ -418,9 +418,10 @@ Item {
                 width: root.isSplitActive && !root.splitStacked ? stage.width / 2 : stage.width
                 height: root.isSplitActive && root.splitStacked ? stage.height / 2 : stage.height
                 visible: root.peerVideoShown
-                active: ZaloClient.multimediaAvailable
+                active: ZaloClient.multimediaAvailable && root.peerVideoShown
                 source: active ? "../common/ZVideoView.qml" : ""
                 onLoaded: if (ZaloClient.calls) ZaloClient.calls.setPeerVideoSink(peerVideo.item.videoSink)
+                onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setPeerVideoSink(null)
             }
             Connections {
                 target: peerVideo.item
@@ -851,7 +852,8 @@ Item {
             Loader {
                 id: selfVideo
                 anchors.fill: parent
-                active: ZaloClient.multimediaAvailable
+                active: ZaloClient.multimediaAvailable && root.hasLocalVideo
+                onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(null)
                 source: active ? "../common/ZVideoView.qml" : ""
                 transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls && ZaloClient.calls.screenShareOn ? 1 : -1 }
                 onLoaded: {

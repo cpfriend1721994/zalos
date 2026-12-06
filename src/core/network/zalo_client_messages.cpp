@@ -2459,7 +2459,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     }, [this, url](qint64 received, qint64 total) {
         if (total <= 0) return;
         const double ratio = qBound(0.0, double(received) / double(total), 1.0);
-        if (int(ratio * 100) == int(m_downloadProgress.value(url, -1.0) * 100)) return;
+        if (int(ratio * 20) == int(m_downloadProgress.value(url, -1.0) * 20)) return;
         m_downloadProgress.insert(url, ratio);
         bumpFileStates();
     });

@@ -40,6 +40,10 @@ T.ToolTip {
         else close();
     }
 
+    Component.onCompleted: {
+        if (shown && text.length > 0) openTimer.restart();
+    }
+
     Timer {
         id: openTimer
         interval: pop.openDelay

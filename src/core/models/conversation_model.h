@@ -156,6 +156,7 @@ private:
     void emitUnreadChanged();
     int m_batchDepth{0};
     bool m_filterDirty{false};
+    QSet<QString> m_pendingFilterIds;
     bool m_resetPending{false};
     QHash<QString, int> m_index;
     QHash<QString, int> m_filteredRow;

@@ -2301,9 +2301,12 @@ void ZaloClient::resolveUnknownUsers() {
 
 void ZaloClient::queueUnknownSenders(int first, int last) {
     bool queued = false;
+    QSet<QString> checked;
     auto maybeQueue = [&](const QString& uid) {
         if (uid.isEmpty() || uid == QLatin1String("0") || uid == QLatin1String("-1")
             || uid == QLatin1String("system") || uid == m_myUid) return;
+        if (checked.contains(uid)) return;
+        checked.insert(uid);
         if (!displayNameOf(uid).isEmpty() || m_groupIds.contains(uid) || m_unresolvedMembers.contains(uid)) return;
         m_pendingUserLookups.insert(uid);
         queued = true;
@@ -2316,8 +2319,10 @@ void ZaloClient::queueUnknownSenders(int first, int last) {
             maybeQueue(men.uid);
         }
         if (!m_rawMessages.isEmpty()) {
-            const QJsonObject raw = m_rawMessages.value(item.id);
-            if (!raw.isEmpty()) maybeQueue(idOf(raw.value("quote").toObject().value("ownerId")));
+            const auto raw = m_rawMessages.constFind(item.id);
+            if (raw != m_rawMessages.constEnd() && !raw->isEmpty()) {
+                maybeQueue(idOf(raw->value("quote").toObject().value("ownerId")));
+            }
         }
     }
     if (queued && m_isLoggedIn) m_userLookupTimer->start();

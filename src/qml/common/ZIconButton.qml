@@ -64,10 +64,14 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onPressed: root.pressStarted()
         onClicked: root.clicked()
-        ZTip {
-            shown: mouse.containsMouse && root.tooltip.length > 0
-            openDelay: root.tooltipDelay
-            text: root.tooltip
+        Loader {
+            anchors.fill: parent
+            active: mouse.containsMouse && root.tooltip.length > 0
+            sourceComponent: ZTip {
+                shown: true
+                openDelay: root.tooltipDelay
+                text: root.tooltip
+            }
         }
     }
 }
