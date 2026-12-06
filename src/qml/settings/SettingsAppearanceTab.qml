@@ -298,7 +298,7 @@ ColumnLayout {
         ZComboBox {
             id: interfaceScaleBox
             objectName: "interfaceScaleBox"
-            width: Theme.dp(160)
+            Layout.preferredWidth: Theme.dp(160)
             readonly property var scales: [80, 90, 100, 110, 125, 150]
             model: scales.map(v => v + "%")
             currentIndex: Math.max(0, scales.indexOf(ZaloClient.interfaceScale))
@@ -321,7 +321,8 @@ ColumnLayout {
         ZComboBox {
             id: fontChoiceBox
             objectName: "fontChoiceBox"
-            width: Theme.dp(260)
+            Layout.fillWidth: true
+            Layout.maximumWidth: Theme.dp(420)
             measureLabels: false
             textRole: "label"
             fontFamilyRole: "family"
@@ -369,33 +370,38 @@ ColumnLayout {
         color: ThemeManager.textColor
     }
 
-    Flow {
-        id: navRow
+    ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.dp(8)
 
         SettingsToggleRow {
-            width: Math.min(navRow.width, Math.max(Theme.dp(220), (navRow.width - 2 * navRow.spacing) / 3))
+            Layout.fillWidth: true
             singleLine: true
             title: I18n.t("Phân loại thành thư mục", "Labels as folders")
             checked: ZaloClient.showLabelFolders
             onToggled: (value) => ZaloClient.showLabelFolders = value
         }
 
-        SettingsToggleRow {
-            width: Math.min(navRow.width, Math.max(Theme.dp(220), (navRow.width - 2 * navRow.spacing) / 3))
-            singleLine: true
-            title: I18n.t("Công cụ zBusiness", "zBusiness tools")
-            checked: ZaloClient.showBusinessButton
-            onToggled: (value) => ZaloClient.showBusinessButton = value
-        }
+        Flow {
+            id: navPairRow
+            Layout.fillWidth: true
+            spacing: Theme.dp(8)
 
-        SettingsToggleRow {
-            width: Math.min(navRow.width, Math.max(Theme.dp(220), (navRow.width - 2 * navRow.spacing) / 3))
-            singleLine: true
-            title: I18n.t("Trợ lý Kiki", "Kiki assistant")
-            checked: ZaloClient.showKikiButton
-            onToggled: (value) => ZaloClient.showKikiButton = value
+            SettingsToggleRow {
+                width: Math.min(navPairRow.width, Math.max(Theme.dp(220), (navPairRow.width - navPairRow.spacing) / 2))
+                singleLine: true
+                title: I18n.t("Công cụ zBusiness", "zBusiness tools")
+                checked: ZaloClient.showBusinessButton
+                onToggled: (value) => ZaloClient.showBusinessButton = value
+            }
+
+            SettingsToggleRow {
+                width: Math.min(navPairRow.width, Math.max(Theme.dp(220), (navPairRow.width - navPairRow.spacing) / 2))
+                singleLine: true
+                title: I18n.t("Trợ lý Kiki", "Kiki assistant")
+                checked: ZaloClient.showKikiButton
+                onToggled: (value) => ZaloClient.showKikiButton = value
+            }
         }
     }
 
@@ -415,10 +421,10 @@ ColumnLayout {
     }
 
     SettingsToggleRow {
-        title: I18n.t("Ô soạn tin gọn một dòng", "Compact one-line message box")
-        subtitle: I18n.t("Khi chưa dùng, ô soạn tin chỉ cao một dòng. Bấm vào ô hoặc bắt đầu gõ để mở rộng",
-                         "When unused, the message box is one line high. Click into it or start typing to expand")
-        checked: ZaloClient.composerCompact
-        onToggled: (value) => ZaloClient.composerCompact = value
+        title: I18n.t("Chuyển về thanh chat kiểu cũ", "Use the classic message box")
+        subtitle: I18n.t("Tắt để dùng thanh chat kiểu mới: một hàng gồm công cụ, ô nhập, cảm xúc và gửi. Bật để quay về thanh kiểu cũ có thanh công cụ",
+                         "Off uses the new one-row message box: tools, input, emoji and send. On returns to the classic message box with its toolbar")
+        checked: !ZaloClient.composerCompact
+        onToggled: (value) => ZaloClient.composerCompact = !value
     }
 }

@@ -77,6 +77,12 @@ Rectangle {
     readonly property bool composerCompact: ZaloClient.composerCompact
     readonly property bool hasComposerDraft: !root.isBlankText(msgInput.text) || !root.isBlankText(msgInput.preeditText) || draftAttachmentsModel.count > 0
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
+    TextMetrics {
+        id: composerHintMetrics
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSubtitle
+        text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
+    }
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property alias searchHits: chatSearchBar.hits
     property alias searchHitDetails: chatSearchBar.hitDetails
@@ -199,9 +205,14 @@ Rectangle {
     }
     function openComposerMore(anchor: Item): void {
         const menu = root.composerMorePopup();
-        const p = root.mapFromItem(anchor, 0, 0);
         const menuHeight = Math.max(menu.height, menu.implicitHeight);
-        root.placePopup(menu, p.x, p.y - menuHeight - 4);
+        if (root.composerCompact) {
+            menu.x = Theme.dp(12);
+            menu.y = composerBox.y - menuHeight - Theme.dp(8);
+        } else {
+            const p = root.mapFromItem(anchor, 0, 0);
+            root.placePopup(menu, p.x, p.y - menuHeight - 4);
+        }
         menu.open();
     }
 
@@ -1723,7 +1734,7 @@ Rectangle {
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
                 : Math.max(root.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
-                           Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + Theme.dp(16)))
+                           Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
             readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0)
             readonly property real calculatedHeight: root.composerCompact ? barsHeight + textAreaHeight + Theme.dp(4) : Theme.dp(32) + 1 + barsHeight + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
@@ -1798,8 +1809,9 @@ Rectangle {
                     visible: root.composerCompact
                     Layout.alignment: Qt.AlignVCenter
                     Layout.leftMargin: Theme.dp(6)
-                    iconName: "clip"
-                    tooltip: I18n.t("Đính kèm", "Attach")
+                    iconName: "more_horiz"
+                    iconFilled: false
+                    tooltip: I18n.t("Công cụ và đính kèm", "Tools and attachments")
                     onClicked: root.openComposerMore(attachButton)
                 }
 
@@ -2052,7 +2064,7 @@ Rectangle {
                             anchors.topMargin: Theme.dp(6)
                             anchors.bottomMargin: Theme.dp(4)
                             contentWidth: width
-                            contentHeight: msgInput.implicitHeight
+                            contentHeight: msgInput.contentHeight
                             clip: true
 
                             T.TextArea.flickable: ZTextArea {
@@ -2082,7 +2094,9 @@ Rectangle {
                                 onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
                                 padding: 0
                                 background: null
-                                placeholderText: I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
+                                placeholderText: root.composerCompact
+                                    ? (msgInput.width > composerHintMetrics.advanceWidth + Theme.dp(8) ? composerHintMetrics.text : "")
+                                    : I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
                                 placeholderTextColor: ThemeManager.placeholderColor
 
                                 Keys.onPressed: function(event) {

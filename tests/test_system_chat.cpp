@@ -1049,6 +1049,7 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
+        client.setComposerCompact(false);
         client.setLoggedInForTesting(true);
         QImage pic(480, 640, QImage::Format_RGB32);
         pic.fill(qRgb(90, 120, 160));
@@ -1527,12 +1528,16 @@ private slots:
     }
 
     void testComposerCompactSetting() {
+        {
+            QSettings settings;
+            settings.remove(QStringLiteral("settings/composerCompact"));
+        }
         ZaloClient client;
-        QCOMPARE(client.composerCompact(), false);
-        client.setComposerCompact(true);
         QCOMPARE(client.composerCompact(), true);
         client.setComposerCompact(false);
         QCOMPARE(client.composerCompact(), false);
+        client.setComposerCompact(true);
+        QCOMPARE(client.composerCompact(), true);
     }
 
     void testBatchOneMessageTypesAndRoster() {
@@ -2238,6 +2243,7 @@ private slots:
 
     void testAuthenticUserAccountSessionAndResponsiveLayout() {
         ZaloClient client;
+        client.setComposerCompact(false);
 
         client.logout();
         QCOMPARE(client.isLoggedIn(), false);
@@ -2680,10 +2686,26 @@ private slots:
             auto compactBox = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(compactBox != nullptr);
             QVERIFY2(compactBox->height() <= 64, qPrintable(QString::number(compactBox->height())));
+            auto compactInput = window->findChild<QQuickItem*>("msgInput");
+            QVERIFY(compactInput != nullptr);
+            const double oneLineHeight = compactBox->height();
+            compactInput->setProperty("text", QStringLiteral("first line\nsecond line\nthird line\nfourth line"));
+            QTest::qWait(250);
+            QVERIFY2(compactBox->height() > oneLineHeight + 20,
+                     qPrintable(QStringLiteral("compact box did not grow: %1 -> %2").arg(oneLineHeight).arg(compactBox->height())));
+            compactInput->setProperty("text", QString());
+            QTest::qWait(250);
             auto compactAttach = window->findChild<QQuickItem*>("composerAttachButton");
             QVERIFY(compactAttach != nullptr && compactAttach->isVisible());
             QVERIFY(window->findChild<QQuickItem*>("composerEmojiButton") != nullptr);
-            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_compact.png");
+            themeMgr.setThemeMode(0);
+            QTest::qWait(250);
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_light.png");
+            themeMgr.setThemeMode(1);
+            QTest::qWait(250);
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_dark.png");
+            themeMgr.setThemeMode(0);
+            QTest::qWait(150);
             client.setComposerCompact(false);
             QTest::qWait(100);
 

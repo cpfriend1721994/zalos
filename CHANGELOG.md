@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Built-in Bank List:** Zalos knows the 76 Vietnamese banks (BIN, short name and full name) without an internet connection, and uses them to recognise bank names in text.
 - **Bank Details In Text:** typing an account number with a bank name, such as "ACB 9489627", shows a bar above the message box with the bank, the number, and the buttons "Gửi thẻ" (send card) and "Lưu tài khoản" (save account). The bar grows with the text.
 - **More Banks Recognised:** bank names, short names and common nicknames are recognised in pasted or typed text; amounts such as "1.000.000" and phone numbers are not taken for account numbers.
-- **Hide Strangers From the Main List:** Settings › Privacy › "Hide strangers from the main list", or the tray menu's "Hide strangers", keeps chats with people you haven't added out of the main list. They still appear in search and under the Strangers filter, and friends are not affected. Off by default; unread counts and notifications are unchanged.
-- **Compact Message Box:** Settings › Appearance › "Compact one-line message box" puts the attach button, the message field, the emoji button and the send button on one row, like Telegram Desktop. The field is one line high when empty and grows as you type, up to 8 lines. Off by default.
+- **Hide Strangers From the Main List:** Settings › Privacy › "Hide strangers from the main list", or the tray menu's "Hide strangers", keeps chats with people you haven't added out of the main list. They still appear in search and under the Strangers filter, and friends are not affected. Off by default; unread counts and notifications are unchanged. (#63, thanks @nguyenphivn)
+- **New Message Box:** the message box is one row by default: a tools button on the left (it opens the attach, send image and file, mention, reminder and other tools), the input in the middle, then emoji and send. It is one line high when empty and grows as you type, up to 8 lines. Settings › Appearance › "Use the classic message box" brings back the classic box with its toolbar. (#64, thanks @nguyenphivn)
 
 ### Changed
 
@@ -67,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Saved Bank Accounts Show Their Details:** the saved bank accounts list could show empty numbers and names, because it read different field names from the ones Zalo sends.
 - **Notification and Ringtone Sound Lists:** Settings › Notifications showed only the Preview button for "Message sound" and "Incoming call ringtone", with no list to pick a sound from; the lists are visible again.
-- **Group History Pages From This Computer:** when Zalo cannot return a group's older messages, scrolling up keeps loading older messages saved on this computer instead of stopping at the latest 200. Cloud history for that group stays off until you sign in again. (#61, thanks @nguyenphivn)
+- **Group History Pages From This Computer:** when Zalo cannot return a group's older messages, scrolling up keeps loading older messages saved on this computer instead of stopping at the latest 200. Cloud history for that group stays off until you sign in again. (#60, #61, thanks @nguyenphivn)
 
 ---
 

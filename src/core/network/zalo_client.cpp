@@ -726,7 +726,7 @@ void ZaloClient::loadSession() {
     if (m_chatBackgroundMode == QLatin1String("custom") && m_chatBackgroundImage.isEmpty())
         m_chatBackgroundMode = QStringLiteral("none");
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
-    m_composerCompact = settings.value("settings/composerCompact", false).toBool();
+    m_composerCompact = settings.value("settings/composerCompact", true).toBool();
     m_showBusinessButton = settings.value("settings/showBusinessButton", true).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", true).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();

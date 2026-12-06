@@ -1411,7 +1411,7 @@ private:
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
-    bool m_composerCompact{false};
+    bool m_composerCompact{true};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};
     bool m_hardwareAcceleration{false};
