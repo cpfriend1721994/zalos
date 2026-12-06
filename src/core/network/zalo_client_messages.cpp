@@ -1043,11 +1043,10 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                     return;
                 }
                 if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
-                if (!initialOpen) {
-                    m_cloudPageState[convId].cloudFailed = true;
-                    if (current && loadOlderFromCache(convId)) return;
-                }
-                if (!initialOpen && session->isRealtimeConnected()) {
+                if (initialOpen) return;
+                m_cloudPageState[convId].cloudFailed = true;
+                if (!current || loadOlderFromCache(convId)) return;
+                if (session->isRealtimeConnected()) {
                     session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
                 }
                 return;
