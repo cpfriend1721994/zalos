@@ -123,6 +123,8 @@ bool ConversationModel::passesFilter(const ConversationItem& item, const QString
     const bool isHidden = m_hiddenIds.contains(item.id);
     if (isHidden && (!searching || m_hiddenPinReveal)) return false;
     auto typeFiltered = [&]() {
+        if (m_hideStrangers && !searching && m_typeFilter != QLatin1String("stranger") && !m_strangerOnly
+            && strangerId(item.id, item.isGroup) && !isSystemOrOfficial(item)) return true;
         if (m_labelFilter > 0 && item.labelId != m_labelFilter) return true;
         if (m_typeFilter == QLatin1String("group") && !item.isGroup) return true;
         if (m_typeFilter == QLatin1String("direct") && item.isGroup) return true;
@@ -546,6 +548,13 @@ void ConversationModel::setStrangerOnly(bool on) {
     emit filterChanged();
 }
 
+void ConversationModel::setHideStrangers(bool on) {
+    if (on == m_hideStrangers) return;
+    m_hideStrangers = on;
+    refilter();
+    emit filterChanged();
+}
+
 void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials,
                                          const QString& myUid, bool known) {
     if (friends == m_friendIds && officials == m_officialIds && myUid == m_myUid && known == m_friendsKnown) return;
@@ -553,7 +562,7 @@ void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSe
     m_officialIds = officials;
     m_myUid = myUid;
     m_friendsKnown = known;
-    if (m_strangerOnly || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
+    if (m_hideStrangers || m_strangerOnly || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
         refilter();
     } else if (!m_filteredItems.isEmpty()) {
         emit dataChanged(index(0), index(m_filteredItems.size() - 1), {IsOfficialRole});

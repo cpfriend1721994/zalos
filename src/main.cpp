@@ -534,14 +534,18 @@ int main(int argc, char* argv[]) {
 
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::antiPeekingToggled,
                      zaloClient, &Zalos::Core::Network::ZaloClient::setAntiPeeking);
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::hideStrangersToggled,
+                     zaloClient, &Zalos::Core::Network::ZaloClient::setHideStrangers);
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::notificationsToggled,
                      zaloClient, &Zalos::Core::Network::ZaloClient::setNotifyNewMessage);
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController,
                      [zaloClient, trayController]() {
         trayController->setAntiPeeking(zaloClient->antiPeeking());
+        trayController->setHideStrangers(zaloClient->hideStrangers());
         trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
     });
     trayController->setAntiPeeking(zaloClient->antiPeeking());
+    trayController->setHideStrangers(zaloClient->hideStrangers());
     trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::appLanguageChanged, trayController,
                      [zaloClient, trayController]() { trayController->setLanguage(zaloClient->appLanguage()); });

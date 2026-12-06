@@ -193,6 +193,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(bool notifySound READ notifySound WRITE setNotifySound NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool hideStrangers READ hideStrangers WRITE setHideStrangers NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReactionEmoji READ defaultReactionEmoji NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY settingsChanged FINAL)
@@ -205,6 +206,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
     Q_PROPERTY(bool showLabelFolders READ showLabelFolders WRITE setShowLabelFolders NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
@@ -477,6 +479,8 @@ public:
     bool notifySound() const { return m_notifySound; }
     bool antiPeeking() const { return m_antiPeeking; }
     Q_INVOKABLE void setAntiPeeking(bool val);
+    bool hideStrangers() const { return m_hideStrangers; }
+    Q_INVOKABLE void setHideStrangers(bool val);
     QVariantMap replyTarget() const { return m_replyTarget; }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
@@ -491,6 +495,8 @@ public:
     Q_INVOKABLE void setChatBackgroundImage(const QString& urlOrPath);
     Q_INVOKABLE void clearChatBackgroundImage();
     bool showLabelFolders() const { return m_showLabelFolders; }
+    bool composerCompact() const { return m_composerCompact; }
+    Q_INVOKABLE void setComposerCompact(bool val);
     void setShowLabelFolders(bool val);
     bool showBusinessButton() const { return m_showBusinessButton; }
     void setShowBusinessButton(bool val);
@@ -1400,10 +1406,12 @@ private:
     static constexpr qint64 kReactionNotifyWindowMs = 120000;
     bool m_notifySound{false};
     bool m_antiPeeking{false};
+    bool m_hideStrangers{false};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
+    bool m_composerCompact{false};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};
     bool m_hardwareAcceleration{false};

@@ -726,6 +726,7 @@ void ZaloClient::loadSession() {
     if (m_chatBackgroundMode == QLatin1String("custom") && m_chatBackgroundImage.isEmpty())
         m_chatBackgroundMode = QStringLiteral("none");
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
+    m_composerCompact = settings.value("settings/composerCompact", false).toBool();
     m_showBusinessButton = settings.value("settings/showBusinessButton", true).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", true).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
@@ -750,6 +751,8 @@ void ZaloClient::loadSession() {
     m_startHiddenInTray = settings.value("settings/startHiddenInTray", false).toBool();
     m_closeToTray = settings.value("settings/closeToTray", true).toBool();
     m_antiPeeking = settings.value("settings/antiPeeking", false).toBool();
+    m_hideStrangers = settings.value("settings/hideStrangers", false).toBool();
+    m_conversationModel->setHideStrangers(m_hideStrangers);
 
     m_blockTyping = settings.value("privacy/blockTyping", false).toBool();
     m_blockDelivered = settings.value("privacy/blockDelivered", false).toBool();
@@ -776,6 +779,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/notifyReactions", m_notifyReactions);
     settings.setValue("settings/notifySound", m_notifySound);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
+    settings.setValue("settings/hideStrangers", m_hideStrangers);
     settings.setValue("settings/defaultReaction", m_defaultReaction);
     settings.setValue("appearance/interfaceScale", m_interfaceScale);
     settings.setValue("settings/chatBackgroundMode", m_chatBackgroundMode);
@@ -783,6 +787,7 @@ void ZaloClient::saveSession() {
     settings.remove(QLatin1String("settings/useAvatarAsChatBackground"));
     settings.setValue("settings/chatBackgroundImage", m_chatBackgroundImage);
     settings.setValue("settings/showLabelFolders", m_showLabelFolders);
+    settings.setValue("settings/composerCompact", m_composerCompact);
     settings.setValue("settings/showBusinessButton", m_showBusinessButton);
     settings.setValue("settings/showKikiButton", m_showKikiButton);
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);

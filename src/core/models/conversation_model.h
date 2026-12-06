@@ -97,6 +97,7 @@ public:
     void setArchivedThreads(const QSet<QString>& ids);
     bool strangerOnly() const { return m_strangerOnly; }
     Q_INVOKABLE void setStrangerOnly(bool on);
+    void setHideStrangers(bool on);
     void setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials, const QString& myUid, bool known);
     Q_INVOKABLE bool isStranger(const QString& convId) const;
     Q_INVOKABLE QVariantMap menuState(const QString& convId) const;
@@ -174,6 +175,7 @@ private:
     bool m_hiddenPinReveal{false};
     QSet<QString> m_archivedIds;
     bool m_strangerOnly{false};
+    bool m_hideStrangers{false};
     bool m_friendsKnown{false};
     QSet<QString> m_friendIds;
     QSet<QString> m_officialIds;

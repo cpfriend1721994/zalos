@@ -1068,6 +1068,14 @@ void ZaloClient::setAntiPeeking(bool val) {
     emit settingsChanged();
 }
 
+void ZaloClient::setHideStrangers(bool val) {
+    if (m_hideStrangers == val) return;
+    m_hideStrangers = val;
+    m_conversationModel->setHideStrangers(val);
+    saveSession();
+    emit settingsChanged();
+}
+
 void ZaloClient::setNotifySound(bool val) {
     if (m_notifySound != val) {
         m_notifySound = val;
@@ -1150,6 +1158,14 @@ void ZaloClient::clearChatBackgroundImage() {
 void ZaloClient::setShowLabelFolders(bool val) {
     if (m_showLabelFolders != val) {
         m_showLabelFolders = val;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+void ZaloClient::setComposerCompact(bool val) {
+    if (m_composerCompact != val) {
+        m_composerCompact = val;
         saveSession();
         emit settingsChanged();
     }

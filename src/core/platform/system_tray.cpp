@@ -431,6 +431,9 @@ void SystemTrayController::setupMenu() {
     m_antiPeekAction = addAct(true);
     connect(m_antiPeekAction, &QAction::triggered, this, &SystemTrayController::antiPeekingToggled);
 
+    m_hideStrangersAction = addAct(true);
+    connect(m_hideStrangersAction, &QAction::triggered, this, &SystemTrayController::hideStrangersToggled);
+
     m_separator2 = addSep();
 
     m_quitAction = addAct();
@@ -636,6 +639,7 @@ void SystemTrayController::retranslate() {
     if (m_settingsAction) m_settingsAction->setText(L(QStringLiteral("Cài đặt"), QStringLiteral("Settings")));
     if (m_notificationsAction) m_notificationsAction->setText(L(QStringLiteral("Thông báo"), QStringLiteral("Notifications")));
     if (m_antiPeekAction) m_antiPeekAction->setText(L(QStringLiteral("Chống nhìn lén"), QStringLiteral("Anti-peeking")));
+    if (m_hideStrangersAction) m_hideStrangersAction->setText(L(QStringLiteral("Ẩn người lạ"), QStringLiteral("Hide strangers")));
     if (m_quitAction) m_quitAction->setText(L(QStringLiteral("Thoát hoàn toàn"), QStringLiteral("Quit")));
     notifyMenuChanged();
     refreshIconAndTooltip();
@@ -739,6 +743,13 @@ void SystemTrayController::setAntiPeeking(bool on) {
     if (m_antiPeeking == on) return;
     m_antiPeeking = on;
     refreshIconAndTooltip();
+}
+
+void SystemTrayController::setHideStrangers(bool on) {
+    if (m_hideStrangersAction && m_hideStrangersAction->isChecked() != on) {
+        m_hideStrangersAction->setChecked(on);
+        notifyMenuChanged();
+    }
 }
 
 void SystemTrayController::setNotificationsEnabled(bool on) {

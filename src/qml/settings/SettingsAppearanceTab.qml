@@ -435,4 +435,27 @@ ColumnLayout {
         checked: ZaloClient.showKikiButton
         onToggled: (value) => ZaloClient.showKikiButton = value
     }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    Text {
+        Layout.fillWidth: true
+        text: I18n.t("Ô soạn tin", "Message box")
+        font.family: Theme.fontFamily
+        font.weight: Font.DemiBold
+        font.pixelSize: Theme.fontBodyLarge
+        color: ThemeManager.textColor
+    }
+
+    SettingsToggleRow {
+        title: I18n.t("Ô soạn tin gọn một dòng", "Compact one-line message box")
+        subtitle: I18n.t("Khi chưa dùng, ô soạn tin chỉ cao một dòng. Bấm vào ô hoặc bắt đầu gõ để mở rộng",
+                         "When unused, the message box is one line high. Click into it or start typing to expand")
+        checked: ZaloClient.composerCompact
+        onToggled: (value) => ZaloClient.composerCompact = value
+    }
 }

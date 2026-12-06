@@ -938,6 +938,51 @@ private slots:
         QCOMPARE(model.rowCount(), 4);
     }
 
+    void testHideStrangersKeepsStrangersOutOfMainList() {
+        ConversationModel model;
+        ConversationItem direct;
+        direct.id = QStringLiteral("u-1");
+        direct.name = QStringLiteral("Fixture Direct");
+        ConversationItem stranger;
+        stranger.id = QStringLiteral("u-2");
+        stranger.name = QStringLiteral("Fixture Stranger");
+        ConversationItem myDocs;
+        myDocs.id = QStringLiteral("u-docs");
+        myDocs.name = QStringLiteral("My Documents");
+        ConversationItem group;
+        group.id = QStringLiteral("g-1");
+        group.name = QStringLiteral("Fixture Group");
+        group.isGroup = true;
+        model.setFriendContext({QStringLiteral("u-1")}, {}, QStringLiteral("u-me"), true);
+        model.setConversations({direct, stranger, myDocs, group});
+        QCOMPARE(model.rowCount(), 4);
+
+        model.setHideStrangers(true);
+        QCOMPARE(model.rowCount(), 3);
+        QCOMPARE(model.isStranger(QStringLiteral("u-2")), true);
+
+        model.setTypeFilter(QStringLiteral("direct"));
+        QCOMPARE(model.rowCount(), 2);
+        model.setTypeFilter(QStringLiteral("stranger"));
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.data(model.index(0, 0), ConversationModel::IdRole).toString(), QStringLiteral("u-2"));
+        model.setTypeFilter(QStringLiteral("all"));
+        QCOMPARE(model.rowCount(), 3);
+
+        model.setSearchFilter(QStringLiteral("stranger"));
+        QCOMPARE(model.rowCount(), 1);
+        model.setSearchFilter(QString());
+        QCOMPARE(model.rowCount(), 3);
+
+        model.setFriendContext({QStringLiteral("u-1"), QStringLiteral("u-2")}, {}, QStringLiteral("u-me"), true);
+        QCOMPARE(model.rowCount(), 4);
+        model.setFriendContext({QStringLiteral("u-1")}, {}, QStringLiteral("u-me"), true);
+        QCOMPARE(model.rowCount(), 3);
+
+        model.setHideStrangers(false);
+        QCOMPARE(model.rowCount(), 4);
+    }
+
     void testShowStatusAndEmoticonsAndStyledHtml() {
         MessageModel model;
         model.loadConversation("c1");

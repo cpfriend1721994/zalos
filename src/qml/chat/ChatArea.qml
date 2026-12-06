@@ -73,6 +73,7 @@ Rectangle {
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 600 : 520)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
+    readonly property real composerOneLineHeight: composerLineHeight + Theme.dp(16)
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property alias searchHits: chatSearchBar.hits
@@ -1685,7 +1686,8 @@ Rectangle {
             Layout.fillWidth: true
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
-                : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + Theme.dp(16)))
+                : Math.max(ZaloClient.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
+                           Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + Theme.dp(16)))
             readonly property real calculatedHeight: Theme.dp(32) + 1 + (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0) + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
             implicitHeight: calculatedHeight

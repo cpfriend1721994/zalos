@@ -1514,6 +1514,27 @@ private slots:
         QCOMPARE(client.antiPeeking(), false);
     }
 
+    void testHideStrangersQuickSwitch() {
+        ZaloClient client;
+        SystemTrayController tray;
+        QObject::connect(&tray, &SystemTrayController::hideStrangersToggled, &client, &ZaloClient::setHideStrangers);
+        QObject::connect(&client, &ZaloClient::settingsChanged, &tray, [&]() { tray.setHideStrangers(client.hideStrangers()); });
+        QCOMPARE(client.hideStrangers(), false);
+        emit tray.hideStrangersToggled(true);
+        QCOMPARE(client.hideStrangers(), true);
+        client.setHideStrangers(false);
+        QCOMPARE(client.hideStrangers(), false);
+    }
+
+    void testComposerCompactSetting() {
+        ZaloClient client;
+        QCOMPARE(client.composerCompact(), false);
+        client.setComposerCompact(true);
+        QCOMPARE(client.composerCompact(), true);
+        client.setComposerCompact(false);
+        QCOMPARE(client.composerCompact(), false);
+    }
+
     void testBatchOneMessageTypesAndRoster() {
         ZaloClient client;
         client.setMyUidForTesting("u-me");

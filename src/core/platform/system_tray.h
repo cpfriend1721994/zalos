@@ -195,6 +195,7 @@ public:
     static QStringList launcherDesktopFiles();
     static QImage dimmedImage(const QImage& source);
     void setAntiPeeking(bool on);
+    void setHideStrangers(bool on);
     void setNotificationsEnabled(bool on);
     void setLocked(bool locked);
     void setLanguage(const QString& lang);
@@ -232,6 +233,7 @@ signals:
     void quitRequested();
     void markAllReadRequested();
     void antiPeekingToggled(bool on);
+    void hideStrangersToggled(bool on);
     void notificationsToggled(bool on);
     void openSettingsRequested();
     void showCallWindowRequested();
@@ -303,6 +305,7 @@ private:
     QAction* m_callHangupAction{nullptr};
     QAction* m_callSeparator{nullptr};
     QAction* m_antiPeekAction{nullptr};
+    QAction* m_hideStrangersAction{nullptr};
     QAction* m_openAction{nullptr};
     QAction* m_markAllReadAction{nullptr};
     QAction* m_settingsAction{nullptr};

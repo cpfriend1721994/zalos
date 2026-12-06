@@ -42,6 +42,14 @@ ColumnLayout {
         onToggled: (value) => ZaloClient.setAntiPeeking(value)
     }
 
+    SettingsToggleRow {
+        title: I18n.t("Ẩn người lạ khỏi danh sách chính", "Hide strangers from the main list")
+        subtitle: I18n.t("Trò chuyện với người chưa kết bạn không hiện trong danh sách chính. Vẫn tìm thấy khi tìm kiếm và trong bộ lọc Người lạ",
+                         "Chats with people you haven't added stay out of the main list. They still appear in search and the Strangers filter")
+        checked: ZaloClient.hideStrangers
+        onToggled: (value) => ZaloClient.setHideStrangers(value)
+    }
+
     SettingsSectionTitle { text: I18n.t("Quyền riêng tư (đồng bộ máy chủ)", "Privacy (synced with server)") }
     SettingsSectionHint {
         text: I18n.t("Các thiết lập này được lưu trên máy chủ Zalo và áp dụng cho mọi thiết bị của bạn.",
