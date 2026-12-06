@@ -23,12 +23,18 @@ T.TextField {
         border.width: 1
     }
 
-    ZEditMenu {
-        id: editMenu
-        target: control
+    Loader {
+        id: editMenuLoader
+        active: false
+        sourceComponent: ZEditMenu {
+            target: control
+        }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: (point) => editMenu.openAt(point.position)
+        onTapped: (point) => {
+            editMenuLoader.active = true;
+            editMenuLoader.item.openAt(point.position);
+        }
     }
 }

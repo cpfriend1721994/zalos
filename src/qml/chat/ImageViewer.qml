@@ -376,7 +376,7 @@ Rectangle {
             id: videoOut
             visible: root.isVideo
             anchors.fill: parent
-            active: ZaloClient.multimediaAvailable
+            active: root.isVideo && ZaloClient.multimediaAvailable
             source: active ? "../common/ZVideoView.qml" : ""
         }
 

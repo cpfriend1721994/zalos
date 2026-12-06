@@ -1379,83 +1379,91 @@ Item {
                                 text: timeHoverArea.containsMouse ? msgRow.fullTimestamp(msgRow.ts, msgRow.time) : ""
                             }
                         }
-                        Row {
-                            id: groupSeenRow
-                            readonly property var rawUids: msgRow.seenUids ? msgRow.seenUids : []
-                            readonly property var uids: msgRow.mine && ZaloClient.currentConversationIsGroup && rawUids.length > 0
-                                                        ? rawUids.slice().reverse() : []
-                            visible: msgRow.mine && ZaloClient.currentConversationIsGroup && groupSeenRow.uids.length > 0
-                            spacing: -Theme.dp(6)
+                        Loader {
+                            active: msgRow.mine && ZaloClient.currentConversationIsGroup
+                            visible: active
                             Layout.alignment: Qt.AlignVCenter
-                            height: Theme.dp(16)
-
-                            Repeater {
-                                model: Math.min(4, groupSeenRow.uids.length)
-                                delegate: Rectangle {
-                                    id: seenAvatarItem
-                                    readonly property string uid: groupSeenRow.uids[seenAvatarItem.index] || ""
-                                    required property int index
-                                    readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
-                                    z: 10 - index
-                                    width: Theme.dp(16)
+                            Layout.preferredHeight: Theme.dp(16)
+                            sourceComponent: Component {
+                                Row {
+                                    id: groupSeenRow
+                                    readonly property var rawUids: msgRow.seenUids ? msgRow.seenUids : []
+                                    readonly property var uids: msgRow.mine && ZaloClient.currentConversationIsGroup && rawUids.length > 0
+                                                                ? rawUids.slice().reverse() : []
+                                    visible: msgRow.mine && ZaloClient.currentConversationIsGroup && groupSeenRow.uids.length > 0
+                                    spacing: -Theme.dp(6)
+                                    Layout.alignment: Qt.AlignVCenter
                                     height: Theme.dp(16)
-                                    radius: width / 2
-                                    color: ThemeManager.chatBubbleMine
-                                    border.color: ThemeManager.surfaceColor
-                                    border.width: 1
-                                    clip: true
-                                    Image {
-                                        anchors.fill: parent
-                                        source: seenAvatarItem.avatarUrl.length > 0
-                                            ? "image://avatar/" + encodeURIComponent(seenAvatarItem.avatarUrl) : ""
-                                        sourceSize.width: 16
-                                        sourceSize.height: 16
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
+
+                                    Repeater {
+                                        model: Math.min(4, groupSeenRow.uids.length)
+                                        delegate: Rectangle {
+                                            id: seenAvatarItem
+                                            readonly property string uid: groupSeenRow.uids[seenAvatarItem.index] || ""
+                                            required property int index
+                                            readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
+                                            z: 10 - index
+                                            width: Theme.dp(16)
+                                            height: Theme.dp(16)
+                                            radius: width / 2
+                                            color: ThemeManager.chatBubbleMine
+                                            border.color: ThemeManager.surfaceColor
+                                            border.width: 1
+                                            clip: true
+                                            Image {
+                                                anchors.fill: parent
+                                                source: seenAvatarItem.avatarUrl.length > 0
+                                                    ? "image://avatar/" + encodeURIComponent(seenAvatarItem.avatarUrl) : ""
+                                                sourceSize.width: 16
+                                                sourceSize.height: 16
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                            }
+                                            ZIcon {
+                                                anchors.centerIn: parent
+                                                visible: seenAvatarItem.avatarUrl.length === 0
+                                                name: "user"
+                                                size: 10
+                                                color: ThemeManager.textColor
+                                            }
+                                        }
                                     }
-                                    ZIcon {
-                                        anchors.centerIn: parent
-                                        visible: seenAvatarItem.avatarUrl.length === 0
-                                        name: "user"
-                                        size: 10
-                                        color: ThemeManager.textColor
+
+                                    Rectangle {
+                                        visible: groupSeenRow.uids.length > 4
+                                        z: 20
+                                        width: 16
+                                        height: 16
+                                        radius: 8
+                                        color: ThemeManager.hoverColor
+                                        border.color: ThemeManager.surfaceColor
+                                        border.width: 1
+                                        Text {
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            anchors.centerIn: parent
+                                            text: "+" + Math.max(0, groupSeenRow.uids.length - 4)
+                                            font.pixelSize: Theme.fontMicro
+                                            font.weight: Font.DemiBold
+                                            color: ThemeManager.textColor
+                                        }
                                     }
-                                }
-                            }
 
-                            Rectangle {
-                                visible: groupSeenRow.uids.length > 4
-                                z: 20
-                                width: 16
-                                height: 16
-                                radius: 8
-                                color: ThemeManager.hoverColor
-                                border.color: ThemeManager.surfaceColor
-                                border.width: 1
-                                Text {
-                                    textFormat: Text.PlainText
-                                    font.family: Theme.fontFamily
-                                    anchors.centerIn: parent
-                                    text: "+" + Math.max(0, groupSeenRow.uids.length - 4)
-                                    font.pixelSize: Theme.fontMicro
-                                    font.weight: Font.DemiBold
-                                    color: ThemeManager.textColor
-                                }
-                            }
+                                    HoverHandler {
+                                        id: groupSeenHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
 
-                            HoverHandler {
-                                id: groupSeenHover
-                                cursorShape: Qt.PointingHandCursor
-                            }
+                                    TapHandler {
+                                        onTapped: msgRow.openSeenDetailsRequested(groupSeenRow.uids)
+                                    }
 
-                            TapHandler {
-                                onTapped: msgRow.openSeenDetailsRequested(groupSeenRow.uids)
+                                    ZTip {
+                                        shown: groupSeenHover.hovered
+                                        openDelay: 200
+                                        text: groupSeenHover.hovered ? msgRow.seenTooltipText(groupSeenRow.uids) : ""
+                                    }
                             }
-
-                            ZTip {
-                                shown: groupSeenHover.hovered
-                                openDelay: 200
-                                text: groupSeenHover.hovered ? msgRow.seenTooltipText(groupSeenRow.uids) : ""
                             }
                         }
                         Text {
