@@ -118,7 +118,7 @@ sudo dnf install "$URL"
 ```
 
 ### Snap
-Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64` ([Snap Store](https://snapcraft.io/zalos)):
+Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64` [![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos):
 ```bash
 sudo snap install zalos
 # Cấp quyền camera & micro cho cuộc gọi nếu chưa tự kết nối:

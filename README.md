@@ -121,7 +121,11 @@ sudo dnf install "$URL"
 ```
 
 ### Snap
-Available on `amd64`, `arm64`, `armhf`, and `riscv64` ([Snap Store](https://snapcraft.io/zalos)):
+
+Available on the Snap Store for `amd64`, `arm64`, `armhf`, and `riscv64` architectures.
+
+[![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos)
+
 ```bash
 sudo snap install zalos
 # Allow mic & camera permissions for calls if not auto-connected:
