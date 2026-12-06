@@ -174,6 +174,8 @@ Rectangle {
     property ZPopupMenu fontSizePopupItem: null
     property ZPopupMenu textColorPopupItem: null
     property ZConfirmDialog deleteEveryoneDialogItem: null
+    property var quickMsgPopupItem: null
+    property var reminderPopupItem: null
     property ZConfirmDialog deleteSelectedDialogItem: null
 
     function headerMorePopup(): ZPopupMenu {
@@ -199,6 +201,14 @@ Rectangle {
     function textColorMenu(): ZPopupMenu {
         if (!root.textColorPopupItem) root.textColorPopupItem = textColorPopupComponent.createObject(root, { parent: root }) as ZPopupMenu;
         return root.textColorPopupItem;
+    }
+    function openQuickMessage(): void {
+        if (!root.quickMsgPopupItem) root.quickMsgPopupItem = quickMsgPopupComponent.createObject(root, { parent: root });
+        root.quickMsgPopupItem.open();
+    }
+    function openReminder(): void {
+        if (!root.reminderPopupItem) root.reminderPopupItem = reminderPopupComponent.createObject(root, { parent: root });
+        root.reminderPopupItem.open();
     }
     function deleteEveryonePopup(): ZConfirmDialog {
         if (!root.deleteEveryoneDialogItem) root.deleteEveryoneDialogItem = deleteEveryoneDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
@@ -1799,8 +1809,8 @@ Rectangle {
                             msgInput.forceActiveFocus();
                             msgInput.insert(msgInput.cursorPosition, "@");
                         }
-                        onReminderRequested: reminderPopup.open()
-                        onQuickMessageRequested: quickMsgPopup.open()
+                        onReminderRequested: root.openReminder()
+                        onQuickMessageRequested: root.openQuickMessage()
                         onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
                         onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
                         onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
@@ -2757,7 +2767,7 @@ Rectangle {
                     label: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
                     onTriggered: {
                         composerMoreMenu.close();
-                        reminderPopup.open();
+                        root.openReminder();
                     }
                 }
                 ZMenuRow {
@@ -2765,7 +2775,7 @@ Rectangle {
                     label: I18n.t("Tin nhắn nhanh", "Quick message")
                     onTriggered: {
                         composerMoreMenu.close();
-                        quickMsgPopup.open();
+                        root.openQuickMessage();
                     }
                 }
                 ZMenuRow {
@@ -3143,16 +3153,20 @@ Rectangle {
         }
     }
 
-    ChatQuickMessagePopup {
-        id: quickMsgPopup
-        host: root
-        input: msgInput
+    Component {
+        id: quickMsgPopupComponent
+        ChatQuickMessagePopup {
+            host: root
+            input: msgInput
+        }
     }
 
-    ChatReminderPopup {
-        id: reminderPopup
-        host: root
-        input: msgInput
+    Component {
+        id: reminderPopupComponent
+        ChatReminderPopup {
+            host: root
+            input: msgInput
+        }
     }
 
     ChatMessageMenu {

@@ -3275,6 +3275,7 @@ private slots:
         QTest::qWait(600);
         auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
         QVERIFY(chatArea != nullptr);
+        QMetaObject::invokeMethod(chatArea, "openQuickMessage");
         QObject* popup = chatArea->findChild<QObject*>(QStringLiteral("quickMsgPopup"));
         QObject* keyword = chatArea->findChild<QObject*>(QStringLiteral("qmKeywordField"));
         QObject* content = chatArea->findChild<QObject*>(QStringLiteral("qmTextField"));
