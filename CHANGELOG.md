@@ -19,10 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bank Details In Text:** typing an account number with a bank name, such as "ACB 9489627", shows a bar above the message box with the bank, the number, and the buttons "Gửi thẻ" (send card) and "Lưu tài khoản" (save account). The bar grows with the text.
 - **More Banks Recognised:** bank names, short names and common nicknames are recognised in pasted or typed text; amounts such as "1.000.000" and phone numbers are not taken for account numbers.
 - **Hide Strangers From the Main List:** Settings › Privacy › "Hide strangers from the main list", or the tray menu's "Hide strangers", keeps chats with people you haven't added out of the main list. They still appear in search and under the Strangers filter, and friends are not affected. Off by default; unread counts and notifications are unchanged.
-- **Compact Message Box:** Settings › Appearance › "Compact one-line message box" makes the message box one line high when empty and grows it as you type, up to 8 lines, like Telegram Desktop. Off by default.
+- **Compact Message Box:** Settings › Appearance › "Compact one-line message box" puts the attach button, the message field, the emoji button and the send button on one row, like Telegram Desktop. The field is one line high when empty and grows as you type, up to 8 lines. Off by default.
 
 ### Changed
 
+- **Navigation Bar Options In One Row:** the three navigation bar options in Settings › Appearance sit on one line, so the section takes less space.
+- **Interface Scale and Font In One Row Each:** Settings › Appearance shows "Interface scale" and "Font" as rows like General settings, with the choice on the right, so they take less space.
 - **Confirm Before Blocking or Reporting:** blocking someone, reporting a message, deleting a group reminder and deleting a previous profile picture now ask first.
 - **Confirm With Enter:** Enter confirms the open dialog; for a delete or report, press Ctrl+Enter so a stray Enter cannot remove anything.
 - **Passcode Entered Twice:** setting or changing the app passcode asks you to type the new one again, so a typo cannot lock you out.
@@ -48,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fewer Photo Decodes in Runs:** a run of photos sent together decodes only the photos on screen; hidden photos in the run are no longer loaded.
 - **GIFs Pause Off-Screen:** animated GIFs stop animating when scrolled out of view.
 - **Lighter Message Rows:** the group "seen by" avatars on your messages no longer rebuild on every update.
+- **Lighter Message Rows and Inputs:** the group "seen by" row, the video player in the photo viewer and the text field right-click menu are created only when they are needed.
 - **Faster Realtime Events:** large realtime events are read on a background thread before they reach the interface.
 - **Smaller Sidebar Previews:** a long last message keeps only its first 200 characters for the sidebar.
 - **Location Map Loads Less:** the map only loads the tiles that are visible.

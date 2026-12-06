@@ -289,61 +289,21 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    Text {
-        Layout.fillWidth: true
-        text: I18n.t("Tỉ lệ giao diện", "Interface scale")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
-    }
+    SettingsRow {
+        objectName: "interfaceScaleRow"
+        title: I18n.t("Tỉ lệ giao diện", "Interface scale")
+        subtitle: I18n.t("Áp dụng ngay không cần khởi động lại (hiện tại %1%).",
+                         "Applied immediately without restarting (currently %1%).").arg(ThemeManager.effectiveInterfaceScale)
 
-    GridLayout {
-        Layout.fillWidth: true
-        columns: appearanceTab.compact ? 3 : 6
-        columnSpacing: Theme.dp(6)
-        rowSpacing: Theme.dp(6)
-
-        SettingsSegmentedOption {
-            label: "80%"
-            selected: ZaloClient.interfaceScale === 80
-            onChosen: ZaloClient.interfaceScale = 80
+        ZComboBox {
+            id: interfaceScaleBox
+            objectName: "interfaceScaleBox"
+            width: Theme.dp(160)
+            readonly property var scales: [80, 90, 100, 110, 125, 150]
+            model: scales.map(v => v + "%")
+            currentIndex: Math.max(0, scales.indexOf(ZaloClient.interfaceScale))
+            onActivated: (index) => ZaloClient.interfaceScale = scales[index]
         }
-
-        SettingsSegmentedOption {
-            label: "90%"
-            selected: ZaloClient.interfaceScale === 90
-            onChosen: ZaloClient.interfaceScale = 90
-        }
-
-        SettingsSegmentedOption {
-            label: "100%"
-            selected: ZaloClient.interfaceScale === 100
-            onChosen: ZaloClient.interfaceScale = 100
-        }
-
-        SettingsSegmentedOption {
-            label: "110%"
-            selected: ZaloClient.interfaceScale === 110
-            onChosen: ZaloClient.interfaceScale = 110
-        }
-
-        SettingsSegmentedOption {
-            label: "125%"
-            selected: ZaloClient.interfaceScale === 125
-            onChosen: ZaloClient.interfaceScale = 125
-        }
-
-        SettingsSegmentedOption {
-            label: "150%"
-            selected: ZaloClient.interfaceScale === 150
-            onChosen: ZaloClient.interfaceScale = 150
-        }
-    }
-
-    SettingsSectionHint {
-        text: I18n.t("Áp dụng ngay không cần khởi động lại (hiện tại %1%).",
-                     "Applied immediately without restarting (currently %1%).").arg(ThemeManager.effectiveInterfaceScale)
     }
 
     Rectangle {
@@ -352,56 +312,47 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    Text {
-        Layout.fillWidth: true
-        text: I18n.t("Phông chữ", "Font")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
-    }
+    SettingsRow {
+        objectName: "fontChoiceRow"
+        title: I18n.t("Phông chữ", "Font")
+        subtitle: I18n.t("Mặc định dùng phông có sẵn trong Zalos. Danh sách chỉ gồm các phông trên máy hiển thị được tiếng Việt có dấu.",
+                         "Zalos uses its built-in font by default. The list only shows fonts on this computer that can display Vietnamese.")
 
-    ZComboBox {
-        id: fontChoiceBox
-        objectName: "fontChoiceBox"
-        Layout.fillWidth: true
-        Layout.maximumWidth: Theme.dp(360)
-        measureLabels: false
-        textRole: "label"
-        fontFamilyRole: "family"
-        model: {
-            const desktop = ThemeManager.desktopFontFamily;
-            const items = [
-                { label: I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily),
-                  value: "", family: ThemeManager.defaultFontFamily },
-                { label: desktop.length > 0 ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
-                                            : I18n.t("Theo hệ thống", "Follow system"),
-                  value: ":desktop", family: desktop }
-            ];
-            const families = ThemeManager.availableFontFamilies();
-            const choice = ThemeManager.fontChoice;
-            if (choice.length > 0 && choice !== ":desktop" && families.indexOf(choice) < 0)
-                items.push({ label: choice, value: choice, family: choice });
-            for (let i = 0; i < families.length; ++i)
-                items.push({ label: families[i], value: families[i], family: families[i] });
-            return items;
-        }
-        currentIndex: {
-            const choice = ThemeManager.fontChoice;
-            for (let i = 0; i < model.length; ++i) {
-                if (model[i].value === choice)
-                    return i;
+        ZComboBox {
+            id: fontChoiceBox
+            objectName: "fontChoiceBox"
+            width: Theme.dp(260)
+            measureLabels: false
+            textRole: "label"
+            fontFamilyRole: "family"
+            model: {
+                const desktop = ThemeManager.desktopFontFamily;
+                const items = [
+                    { label: I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily),
+                      value: "", family: ThemeManager.defaultFontFamily },
+                    { label: desktop.length > 0 ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
+                                                : I18n.t("Theo hệ thống", "Follow system"),
+                      value: ":desktop", family: desktop }
+                ];
+                const families = ThemeManager.availableFontFamilies();
+                const choice = ThemeManager.fontChoice;
+                if (choice.length > 0 && choice !== ":desktop" && families.indexOf(choice) < 0)
+                    items.push({ label: choice, value: choice, family: choice });
+                for (let i = 0; i < families.length; ++i)
+                    items.push({ label: families[i], value: families[i], family: families[i] });
+                return items;
             }
-            return 0;
+            currentIndex: {
+                const choice = ThemeManager.fontChoice;
+                for (let i = 0; i < model.length; ++i) {
+                    if (model[i].value === choice)
+                        return i;
+                }
+                return 0;
+            }
+            onActivated: (index) => ThemeManager.fontChoice = fontChoiceBox.model[index].value
         }
-        onActivated: (index) => ThemeManager.fontChoice = fontChoiceBox.model[index].value
     }
-
-    SettingsSectionHint {
-        text: I18n.t("Mặc định dùng phông có sẵn trong Zalos. Danh sách chỉ gồm các phông trên máy hiển thị được tiếng Việt có dấu.",
-                     "Zalos uses its built-in font by default. The list only shows fonts on this computer that can display Vietnamese.")
-    }
-
 
     Rectangle {
         Layout.fillWidth: true
@@ -418,22 +369,34 @@ ColumnLayout {
         color: ThemeManager.textColor
     }
 
-    SettingsToggleRow {
-        title: I18n.t("Hiển thị phân loại như thư mục", "Show labels as folders")
-        checked: ZaloClient.showLabelFolders
-        onToggled: (value) => ZaloClient.showLabelFolders = value
-    }
+    Flow {
+        id: navRow
+        Layout.fillWidth: true
+        spacing: Theme.dp(8)
 
-    SettingsToggleRow {
-        title: I18n.t("Hiển thị công cụ zBusiness", "Show zBusiness tools")
-        checked: ZaloClient.showBusinessButton
-        onToggled: (value) => ZaloClient.showBusinessButton = value
-    }
+        SettingsToggleRow {
+            width: Math.min(navRow.width, Math.max(Theme.dp(220), (navRow.width - 2 * navRow.spacing) / 3))
+            singleLine: true
+            title: I18n.t("Phân loại thành thư mục", "Labels as folders")
+            checked: ZaloClient.showLabelFolders
+            onToggled: (value) => ZaloClient.showLabelFolders = value
+        }
 
-    SettingsToggleRow {
-        title: I18n.t("Hiển thị trợ lý Kiki", "Show Kiki assistant")
-        checked: ZaloClient.showKikiButton
-        onToggled: (value) => ZaloClient.showKikiButton = value
+        SettingsToggleRow {
+            width: Math.min(navRow.width, Math.max(Theme.dp(220), (navRow.width - 2 * navRow.spacing) / 3))
+            singleLine: true
+            title: I18n.t("Công cụ zBusiness", "zBusiness tools")
+            checked: ZaloClient.showBusinessButton
+            onToggled: (value) => ZaloClient.showBusinessButton = value
+        }
+
+        SettingsToggleRow {
+            width: Math.min(navRow.width, Math.max(Theme.dp(220), (navRow.width - 2 * navRow.spacing) / 3))
+            singleLine: true
+            title: I18n.t("Trợ lý Kiki", "Kiki assistant")
+            checked: ZaloClient.showKikiButton
+            onToggled: (value) => ZaloClient.showKikiButton = value
+        }
     }
 
     Rectangle {

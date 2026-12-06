@@ -2675,6 +2675,18 @@ private slots:
             chatArea->setProperty("isFormattingActive", false);
             QTest::qWait(100);
 
+            client.setComposerCompact(true);
+            QTest::qWait(250);
+            auto compactBox = window->findChild<QQuickItem*>("composerBox");
+            QVERIFY(compactBox != nullptr);
+            QVERIFY2(compactBox->height() <= 64, qPrintable(QString::number(compactBox->height())));
+            auto compactAttach = window->findChild<QQuickItem*>("composerAttachButton");
+            QVERIFY(compactAttach != nullptr && compactAttach->isVisible());
+            QVERIFY(window->findChild<QQuickItem*>("composerEmojiButton") != nullptr);
+            window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_compact.png");
+            client.setComposerCompact(false);
+            QTest::qWait(100);
+
             themeMgr.setThemeMode(0);
             const QString peer = client.currentConversationId();
             const QString nowTs = QString::number(QDateTime::currentMSecsSinceEpoch());

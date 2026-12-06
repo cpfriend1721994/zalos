@@ -74,6 +74,8 @@ Rectangle {
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
     readonly property real composerOneLineHeight: composerLineHeight + Theme.dp(16)
+    readonly property bool composerCompact: ZaloClient.composerCompact
+    readonly property bool hasComposerDraft: !root.isBlankText(msgInput.text) || !root.isBlankText(msgInput.preeditText) || draftAttachmentsModel.count > 0
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
     property alias searchHits: chatSearchBar.hits
@@ -178,6 +180,14 @@ Rectangle {
         if (!root.headerMoreMenuItem) root.headerMoreMenuItem = headerMoreMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
         return root.headerMoreMenuItem;
     }
+    function openComposerMore(anchor: Item): void {
+        const menu = root.composerMorePopup();
+        const p = root.mapFromItem(anchor, 0, 0);
+        const menuHeight = Math.max(menu.height, menu.implicitHeight);
+        root.placePopup(menu, p.x, p.y - menuHeight - 4);
+        menu.open();
+    }
+
     function composerMorePopup(): ZPopupMenu {
         if (!root.composerMoreMenuItem) root.composerMoreMenuItem = composerMoreMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
         return root.composerMoreMenuItem;
@@ -1686,9 +1696,10 @@ Rectangle {
             Layout.fillWidth: true
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
-                : Math.max(ZaloClient.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
+                : Math.max(root.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
                            Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + Theme.dp(16)))
-            readonly property real calculatedHeight: Theme.dp(32) + 1 + (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0) + textAreaHeight + Theme.dp(32)
+            readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0)
+            readonly property real calculatedHeight: root.composerCompact ? barsHeight + textAreaHeight + Theme.dp(4) : Theme.dp(32) + 1 + barsHeight + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1751,560 +1762,525 @@ Rectangle {
                 }
             }
 
-            ColumnLayout {
+            RowLayout {
                 anchors.fill: parent
                 spacing: 0
 
-                ChatComposerToolbar {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(32)
-                    overflow: root.composerOverflow
-                    emojiPickerOpen: root.emojiPickerOpen
-                    emojiPickerTab: root.emojiPickerTab
-                    formattingActive: root.isFormattingActive
-                    editorExpanded: root.isEditorExpanded
-                    moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
-                    onEmojiPickerRequested: (tab) => root.openEmojiPicker(tab)
-                    onImageRequested: imageFileDialog.open()
-                    onFileRequested: documentFileDialog.open()
-                    onMentionRequested: {
-                        msgInput.forceActiveFocus();
-                        msgInput.insert(msgInput.cursorPosition, "@");
-                    }
-                    onReminderRequested: reminderPopup.open()
-                    onQuickMessageRequested: quickMsgPopup.open()
-                    onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
-                    onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
-                    onMoreRequested: function(anchor: Item) {
-                        const menu = root.composerMorePopup();
-                        const p = root.mapFromItem(anchor, 0, 0);
-                        const menuHeight = Math.max(menu.height, menu.implicitHeight);
-                        root.placePopup(menu, p.x, p.y - menuHeight - 4);
-                        menu.open();
-                    }
+                ZIconButton {
+                    id: attachButton
+                    objectName: "composerAttachButton"
+                    visible: root.composerCompact
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.leftMargin: Theme.dp(6)
+                    iconName: "clip"
+                    tooltip: I18n.t("Đính kèm", "Attach")
+                    onClicked: root.openComposerMore(attachButton)
                 }
 
-                Item {
-                    id: bankChipBar
-                    objectName: "bankChip"
-                    visible: root.bankHintNumber.length > 0
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(12)
-                    Layout.rightMargin: Theme.dp(12)
-                    Layout.topMargin: Theme.dp(4)
-                    implicitHeight: bankRow.implicitHeight + Theme.dp(14)
-                    Layout.preferredHeight: visible ? implicitHeight : 0
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.dp(10)
-                        color: ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.16)
-                                                       : Theme.zaloBlueLight
-                        border.color: ThemeManager.controlBorderColor
-                        border.width: 1
-                    }
-
-                    RowLayout {
-                        id: bankRow
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(12)
-                        anchors.rightMargin: Theme.dp(8)
-                        spacing: Theme.dp(10)
-
-                        BankLogoImage {
-                            bin: root.bankHintBin
-                            logoHeight: Theme.dp(22)
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            spacing: 0
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                text: root.bankHintName.length > 0 ? root.bankHintName
-                                                                   : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontCaption
-                                font.weight: Font.DemiBold
-                                color: Theme.zaloBlueTonalText
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                text: root.bankHintNumber
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.Bold
-                                color: ThemeManager.textColor
-                            }
-                        }
-
-                        ZButton {
-                            objectName: "bankChipSend"
-                            variant: "tonal"
-                            iconName: "send"
-                            enabled: root.bankHintBin > 0 && ZaloClient.currentConversationId.length > 0
-                            text: I18n.t("Gửi thẻ", "Send card")
-                            onClicked: {
-                                ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
-                                msgInput.clear();
-                            }
-                        }
-                        ZButton {
-                            objectName: "bankChipSave"
-                            variant: "secondary"
-                            text: I18n.t("Lưu tài khoản", "Save account")
-                            onClicked: ZaloClient.ui.openBankAccounts(msgInput.text)
-                        }
-                    }
-                }
-
-                Rectangle {
-                    objectName: "urgencyChip"
-                    visible: ZaloClient.composerUrgency > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 26 : 0
-                    color: "transparent"
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 12
-                        spacing: 6
-                        Rectangle {
-                            implicitWidth: urgencyChipText.implicitWidth + 12
-                            implicitHeight: 20
-                            radius: 10
-                            color: ZaloClient.composerUrgency === 2 ? Theme.badgeRed : "#F59E0B"
-                            Text {
-                                textFormat: Text.PlainText
-                                id: urgencyChipText
-                                anchors.centerIn: parent
-                                text: ZaloClient.composerUrgency === 2 ? I18n.t("Tin nhắn Khẩn cấp", "Urgent message")
-                                                                       : I18n.t("Tin nhắn Quan trọng", "Important message")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontCaption
-                                font.weight: Font.DemiBold
-                                color: ZaloClient.composerUrgency === 2 ? Theme.textOnColor : Theme.textOnWarning
-                            }
-                        }
-                        ZIconButton {
-                            iconName: "close"
-                            iconSize: 12
-                            tooltip: I18n.t("Bỏ đánh dấu", "Remove mark")
-                            onClicked: ZaloClient.setComposerUrgency(0)
-                        }
-                        Item { Layout.fillWidth: true }
-                    }
-                }
-
-                Rectangle {
-                    id: rtfToolbar
-                    objectName: "formatToolbar"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: root.isFormattingActive ? Theme.dp(34) : 0
-                    visible: root.isFormattingActive || Layout.preferredHeight > 0
-                    clip: true
-                    color: ThemeManager.cardBackgroundColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-
-                    Behavior on Layout.preferredHeight {
-                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(10)
-                        anchors.rightMargin: Theme.dp(10)
-                        spacing: Theme.dp(4)
-
-                        Repeater {
-                            model: fmtToolbarModel
-                            delegate: Rectangle {
-                                id: fmtButton
-                                required property string st
-                                required property string icon
-                                required property string vi
-                                required property string en
-                                readonly property var fmtState: ZaloClient.composer.active
-                                readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
-                                                           ? fmtButton.fmtState.list === fmtButton.st
-                                                           : fmtButton.st === "ind_inc" ? Number(fmtButton.fmtState.indent || 0) > 0
-                                                           : fmtButton.st === "size" ? (fmtButton.fmtState.size || "").length > 0
-                                                           : fmtButton.st === "color" ? (fmtButton.fmtState.color || "").length > 0
-                                                           : fmtButton.fmtState[fmtButton.st] === true
-                                Layout.preferredWidth: Theme.dp(26)
-                                Layout.preferredHeight: Theme.dp(26)
-                                radius: Theme.dp(4)
-                                color: fmtButton.on ? ThemeManager.selectedColor
-                                       : fmtMouse.pressed ? ThemeManager.selectedColor
-                                       : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: fmtButton.icon
-                                    size: 16
-                                    color: fmtButton.st === "color" && (fmtButton.fmtState.color || "").length > 2
-                                           ? "#" + fmtButton.fmtState.color.substring(2)
-                                           : (fmtButton.on ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
-                                }
-                                MouseArea {
-                                    id: fmtMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        const st = fmtButton.st;
-                                        if (st === "size") root.openFormatPopup(root.fontSizeMenu(), fmtButton);
-                                        else if (st === "color") root.openFormatPopup(root.textColorMenu(), fmtButton);
-                                        else if (st === "lst_1" || st === "lst_2") root.toggleList(st);
-                                        else if (st === "ind_inc") root.changeIndent(1);
-                                        else if (st === "ind_dec") root.changeIndent(-1);
-                                        else if (st === "undo") { msgInput.undo(); msgInput.forceActiveFocus(); }
-                                        else if (st === "redo") { msgInput.redo(); msgInput.forceActiveFocus(); }
-                                        else if (st === "clear") root.clearFormatting();
-                                        else root.applyStyle(st);
-                                    }
-                                    ZTip {
-                                        shown: fmtMouse.containsMouse
-                                        openDelay: 300
-                                        text: I18n.t(fmtButton.vi, fmtButton.en)
-                                    }
-                                }
-                            }
-                        }
-
-                        Item { Layout.fillWidth: true }
-                    }
-                }
-
-                Item {
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    spacing: 0
 
-                    MouseArea {
-                        objectName: "msgInputPadding"
-                        anchors.fill: parent
-                        cursorShape: Qt.IBeamCursor
-                        acceptedButtons: Qt.LeftButton
-                        onPressed: {
-                            if (!msgInput.activeFocus) msgInput.cursorPosition = msgInput.length;
+                    ChatComposerToolbar {
+                        visible: !root.composerCompact
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.dp(32)
+                        overflow: root.composerOverflow
+                        emojiPickerOpen: root.emojiPickerOpen
+                        emojiPickerTab: root.emojiPickerTab
+                        formattingActive: root.isFormattingActive
+                        editorExpanded: root.isEditorExpanded
+                        moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
+                        onEmojiPickerRequested: (tab) => root.openEmojiPicker(tab)
+                        onImageRequested: imageFileDialog.open()
+                        onFileRequested: documentFileDialog.open()
+                        onMentionRequested: {
                             msgInput.forceActiveFocus();
+                            msgInput.insert(msgInput.cursorPosition, "@");
                         }
+                        onReminderRequested: reminderPopup.open()
+                        onQuickMessageRequested: quickMsgPopup.open()
+                        onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
+                        onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
+                        onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
                     }
 
-                    Flickable {
-                        id: flickArea
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(12)
-                        anchors.rightMargin: Theme.dp(12)
-                        anchors.topMargin: Theme.dp(6)
-                        anchors.bottomMargin: Theme.dp(4)
-                        contentWidth: width
-                        contentHeight: msgInput.implicitHeight
-                        clip: true
+                    Item {
+                        id: bankChipBar
+                        objectName: "bankChip"
+                        visible: root.bankHintNumber.length > 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.dp(12)
+                        Layout.rightMargin: Theme.dp(12)
+                        Layout.topMargin: Theme.dp(4)
+                        implicitHeight: bankRow.implicitHeight + Theme.dp(14)
+                        Layout.preferredHeight: visible ? implicitHeight : 0
 
-                        T.TextArea.flickable: ZTextArea {
-                            id: msgInput
-                            ZEditMenu {
-                                id: msgInputEditMenu
-                                target: msgInput
-                            }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: (point) => msgInputEditMenu.openAt(point.position)
-                            }
-                            objectName: "msgInput"
-                            wrapMode: TextEdit.Wrap
-                            color: ThemeManager.textColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSubtitle
-                            persistentSelection: true
-                            Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
-                            onCursorRectangleChanged: {
-                                const r = msgInput.cursorRectangle;
-                                if (r.y < flickArea.contentY) flickArea.contentY = r.y;
-                                else if (r.y + r.height > flickArea.contentY + flickArea.height)
-                                    flickArea.contentY = r.y + r.height - flickArea.height;
-                            }
-                            onSelectionStartChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                            onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                            padding: 0
-                            background: null
-                            placeholderText: I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
-                            placeholderTextColor: ThemeManager.placeholderColor
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.dp(10)
+                            color: ThemeManager.isDarkMode ? Qt.rgba(Theme.zaloBlue.r, Theme.zaloBlue.g, Theme.zaloBlue.b, 0.16)
+                                                           : Theme.zaloBlueLight
+                            border.color: ThemeManager.controlBorderColor
+                            border.width: 1
+                        }
 
-                            Keys.onPressed: function(event) {
-                                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
-                                    if (ZaloClient.pasteClipboardToDraft()) {
-                                        event.accepted = true;
-                                        return;
-                                    }
-                                } else if (event.key === Qt.Key_Escape && draftAttachmentsModel.count > 0) {
-                                    draftAttachmentsModel.clear();
-                                    event.accepted = true;
-                                    return;
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
-                                    event.accepted = true;
-                                    root.applyStyle("b");
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_I) {
-                                    event.accepted = true;
-                                    root.applyStyle("i");
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_U) {
-                                    event.accepted = true;
-                                    root.applyStyle("u");
-                                } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
-                                    event.accepted = true;
-                                    root.applyStyle("s");
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
-                                    event.accepted = true;
-                                    msgInput.undo();
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
-                                    event.accepted = true;
-                                    msgInput.redo();
+                        RowLayout {
+                            id: bankRow
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(12)
+                            anchors.rightMargin: Theme.dp(8)
+                            spacing: Theme.dp(10)
+
+                            BankLogoImage {
+                                bin: root.bankHintBin
+                                logoHeight: Theme.dp(22)
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 0
+                                Text {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    text: root.bankHintName.length > 0 ? root.bankHintName
+                                                                       : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontCaption
+                                    font.weight: Font.DemiBold
+                                    color: Theme.zaloBlueTonalText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    text: root.bankHintNumber
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontBody
+                                    font.weight: Font.Bold
+                                    color: ThemeManager.textColor
                                 }
                             }
 
-                            onTextChanged: {
-                                root.updateSuggestions();
-                                root.refreshBankHint();
-                                if (!root.loadingDraft) {
-                                    draftSaveTimer.restart();
-                                    if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {
+                            ZButton {
+                                objectName: "bankChipSend"
+                                variant: "tonal"
+                                iconName: "send"
+                                enabled: root.bankHintBin > 0 && ZaloClient.currentConversationId.length > 0
+                                text: I18n.t("Gửi thẻ", "Send card")
+                                onClicked: {
+                                    ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
+                                    msgInput.clear();
+                                }
+                            }
+                            ZButton {
+                                objectName: "bankChipSave"
+                                variant: "secondary"
+                                text: I18n.t("Lưu tài khoản", "Save account")
+                                onClicked: ZaloClient.ui.openBankAccounts(msgInput.text)
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        objectName: "urgencyChip"
+                        visible: ZaloClient.composerUrgency > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: visible ? 26 : 0
+                        color: "transparent"
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 12
+                            spacing: 6
+                            Rectangle {
+                                implicitWidth: urgencyChipText.implicitWidth + 12
+                                implicitHeight: 20
+                                radius: 10
+                                color: ZaloClient.composerUrgency === 2 ? Theme.badgeRed : "#F59E0B"
+                                Text {
+                                    textFormat: Text.PlainText
+                                    id: urgencyChipText
+                                    anchors.centerIn: parent
+                                    text: ZaloClient.composerUrgency === 2 ? I18n.t("Tin nhắn Khẩn cấp", "Urgent message")
+                                                                           : I18n.t("Tin nhắn Quan trọng", "Important message")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontCaption
+                                    font.weight: Font.DemiBold
+                                    color: ZaloClient.composerUrgency === 2 ? Theme.textOnColor : Theme.textOnWarning
+                                }
+                            }
+                            ZIconButton {
+                                iconName: "close"
+                                iconSize: 12
+                                tooltip: I18n.t("Bỏ đánh dấu", "Remove mark")
+                                onClicked: ZaloClient.setComposerUrgency(0)
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+
+                    Rectangle {
+                        id: rtfToolbar
+                        objectName: "formatToolbar"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.isFormattingActive ? Theme.dp(34) : 0
+                        visible: root.isFormattingActive || Layout.preferredHeight > 0
+                        clip: true
+                        color: ThemeManager.cardBackgroundColor
+                        border.color: ThemeManager.borderColor
+                        border.width: 1
+
+                        Behavior on Layout.preferredHeight {
+                            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(10)
+                            anchors.rightMargin: Theme.dp(10)
+                            spacing: Theme.dp(4)
+
+                            Repeater {
+                                model: fmtToolbarModel
+                                delegate: Rectangle {
+                                    id: fmtButton
+                                    required property string st
+                                    required property string icon
+                                    required property string vi
+                                    required property string en
+                                    readonly property var fmtState: ZaloClient.composer.active
+                                    readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
+                                                               ? fmtButton.fmtState.list === fmtButton.st
+                                                               : fmtButton.st === "ind_inc" ? Number(fmtButton.fmtState.indent || 0) > 0
+                                                               : fmtButton.st === "size" ? (fmtButton.fmtState.size || "").length > 0
+                                                               : fmtButton.st === "color" ? (fmtButton.fmtState.color || "").length > 0
+                                                               : fmtButton.fmtState[fmtButton.st] === true
+                                    Layout.preferredWidth: Theme.dp(26)
+                                    Layout.preferredHeight: Theme.dp(26)
+                                    radius: Theme.dp(4)
+                                    color: fmtButton.on ? ThemeManager.selectedColor
+                                           : fmtMouse.pressed ? ThemeManager.selectedColor
+                                           : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                    ZIcon {
+                                        anchors.centerIn: parent
+                                        name: fmtButton.icon
+                                        size: 16
+                                        color: fmtButton.st === "color" && (fmtButton.fmtState.color || "").length > 2
+                                               ? "#" + fmtButton.fmtState.color.substring(2)
+                                               : (fmtButton.on ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
+                                    }
+                                    MouseArea {
+                                        id: fmtMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            const st = fmtButton.st;
+                                            if (st === "size") root.openFormatPopup(root.fontSizeMenu(), fmtButton);
+                                            else if (st === "color") root.openFormatPopup(root.textColorMenu(), fmtButton);
+                                            else if (st === "lst_1" || st === "lst_2") root.toggleList(st);
+                                            else if (st === "ind_inc") root.changeIndent(1);
+                                            else if (st === "ind_dec") root.changeIndent(-1);
+                                            else if (st === "undo") { msgInput.undo(); msgInput.forceActiveFocus(); }
+                                            else if (st === "redo") { msgInput.redo(); msgInput.forceActiveFocus(); }
+                                            else if (st === "clear") root.clearFormatting();
+                                            else root.applyStyle(st);
+                                        }
+                                        ZTip {
+                                            shown: fmtMouse.containsMouse
+                                            openDelay: 300
+                                            text: I18n.t(fmtButton.vi, fmtButton.en)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        MouseArea {
+                            objectName: "msgInputPadding"
+                            anchors.fill: parent
+                            cursorShape: Qt.IBeamCursor
+                            acceptedButtons: Qt.LeftButton
+                            onPressed: {
+                                if (!msgInput.activeFocus) msgInput.cursorPosition = msgInput.length;
+                                msgInput.forceActiveFocus();
+                            }
+                        }
+
+                        Flickable {
+                            id: flickArea
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(12)
+                            anchors.rightMargin: Theme.dp(12)
+                            anchors.topMargin: Theme.dp(6)
+                            anchors.bottomMargin: Theme.dp(4)
+                            contentWidth: width
+                            contentHeight: msgInput.implicitHeight
+                            clip: true
+
+                            T.TextArea.flickable: ZTextArea {
+                                id: msgInput
+                                ZEditMenu {
+                                    id: msgInputEditMenu
+                                    target: msgInput
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: (point) => msgInputEditMenu.openAt(point.position)
+                                }
+                                objectName: "msgInput"
+                                wrapMode: TextEdit.Wrap
+                                color: ThemeManager.textColor
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSubtitle
+                                persistentSelection: true
+                                Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
+                                onCursorRectangleChanged: {
+                                    const r = msgInput.cursorRectangle;
+                                    if (r.y < flickArea.contentY) flickArea.contentY = r.y;
+                                    else if (r.y + r.height > flickArea.contentY + flickArea.height)
+                                        flickArea.contentY = r.y + r.height - flickArea.height;
+                                }
+                                onSelectionStartChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
+                                onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
+                                padding: 0
+                                background: null
+                                placeholderText: I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
+                                placeholderTextColor: ThemeManager.placeholderColor
+
+                                Keys.onPressed: function(event) {
+                                    if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
+                                        if (ZaloClient.pasteClipboardToDraft()) {
+                                            event.accepted = true;
+                                            return;
+                                        }
+                                    } else if (event.key === Qt.Key_Escape && draftAttachmentsModel.count > 0) {
+                                        draftAttachmentsModel.clear();
+                                        event.accepted = true;
+                                        return;
+                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
+                                        event.accepted = true;
+                                        root.applyStyle("b");
+                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_I) {
+                                        event.accepted = true;
+                                        root.applyStyle("i");
+                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_U) {
+                                        event.accepted = true;
+                                        root.applyStyle("u");
+                                    } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
+                                        event.accepted = true;
+                                        root.applyStyle("s");
+                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
+                                        event.accepted = true;
+                                        msgInput.undo();
+                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
+                                        event.accepted = true;
+                                        msgInput.redo();
+                                    }
+                                }
+
+                                onTextChanged: {
+                                    root.updateSuggestions();
+                                    root.refreshBankHint();
+                                    if (!root.loadingDraft) {
+                                        draftSaveTimer.restart();
+                                        if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {
+                                            ZaloClient.notifyTyping();
+                                        }
+                                    }
+                                }
+                                onPreeditTextChanged: {
+                                    root.updateSuggestions();
+                                    if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText.length > 0) {
                                         ZaloClient.notifyTyping();
                                     }
                                 }
-                            }
-                            onPreeditTextChanged: {
-                                root.updateSuggestions();
-                                if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText.length > 0) {
-                                    ZaloClient.notifyTyping();
+                                onCursorPositionChanged: {
+                                    ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
+                                    if (root.suggestMode !== "") root.updateSuggestions();
+                                }
+                                Keys.onUpPressed: function(event) {
+                                    if (root.suggestCount === 0) { event.accepted = false; return; }
+                                    root.suggestIndex = (root.suggestIndex + root.suggestCount - 1) % root.suggestCount;
+                                }
+                                Keys.onDownPressed: function(event) {
+                                    if (root.suggestCount === 0) { event.accepted = false; return; }
+                                    root.suggestIndex = (root.suggestIndex + 1) % root.suggestCount;
+                                }
+                                Keys.onTabPressed: function(event) {
+                                    if (root.suggestCount === 0) { event.accepted = false; return; }
+                                    root.acceptSuggestion(root.suggestIndex);
+                                }
+
+                                Keys.onReturnPressed: function(event) {
+                                    root.handleComposerReturn(event);
+                                }
+                                Keys.onEnterPressed: function(event) {
+                                    root.handleComposerReturn(event);
+                                }
+                                Keys.onEscapePressed: function(event) {
+                                    if (root.suggestCount > 0) {
+                                        event.accepted = true;
+                                        root.closeSuggestions();
+                                        return;
+                                    }
+                                    event.accepted = root.handleEscape();
                                 }
                             }
-                            onCursorPositionChanged: {
-                                ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
-                                if (root.suggestMode !== "") root.updateSuggestions();
-                            }
-                            Keys.onUpPressed: function(event) {
-                                if (root.suggestCount === 0) { event.accepted = false; return; }
-                                root.suggestIndex = (root.suggestIndex + root.suggestCount - 1) % root.suggestCount;
-                            }
-                            Keys.onDownPressed: function(event) {
-                                if (root.suggestCount === 0) { event.accepted = false; return; }
-                                root.suggestIndex = (root.suggestIndex + 1) % root.suggestCount;
-                            }
-                            Keys.onTabPressed: function(event) {
-                                if (root.suggestCount === 0) { event.accepted = false; return; }
-                                root.acceptSuggestion(root.suggestIndex);
-                            }
-
-                            Keys.onReturnPressed: function(event) {
-                                root.handleComposerReturn(event);
-                            }
-                            Keys.onEnterPressed: function(event) {
-                                root.handleComposerReturn(event);
-                            }
-                            Keys.onEscapePressed: function(event) {
-                                if (root.suggestCount > 0) {
-                                    event.accepted = true;
-                                    root.closeSuggestions();
-                                    return;
-                                }
-                                event.accepted = root.handleEscape();
-                            }
                         }
-                    }
 
-                    ZPopup {
-                        id: suggestPopup
-                        margins: Theme.dp(8)
-                        visible: root.suggestCount > 0 && msgInput.activeFocus
-                        x: Theme.dp(12)
-                        y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
-                        width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
-                        height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), root.height - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
-                        padding: Theme.dp(4)
-                        focus: false
-                        closePolicy: T.Popup.NoAutoClose
-                        background: Rectangle {
-                            color: ThemeManager.surfaceColor
-                            border.color: ThemeManager.borderColor
-                            border.width: 1
-                            radius: Theme.dp(8)
-                        }
-                        ListView {
-                            id: suggestList
-                            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                            anchors.fill: parent
-                            clip: true
-                            interactive: true
-                            boundsBehavior: Flickable.StopAtBounds
-                            model: root.suggestItems
-                            currentIndex: root.suggestIndex
-                            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-                            delegate: Rectangle {
-                                id: sugRow
-                                required property var modelData
-                                required property int index
-                                width: suggestList.width
-                                height: Theme.dp(44)
+                        ZPopup {
+                            id: suggestPopup
+                            margins: Theme.dp(8)
+                            visible: root.suggestCount > 0 && msgInput.activeFocus
+                            x: Theme.dp(12)
+                            y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
+                            width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
+                            height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), root.height - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
+                            padding: Theme.dp(4)
+                            focus: false
+                            closePolicy: T.Popup.NoAutoClose
+                            background: Rectangle {
+                                color: ThemeManager.surfaceColor
+                                border.color: ThemeManager.borderColor
+                                border.width: 1
+                                radius: Theme.dp(8)
+                            }
+                            ListView {
+                                id: suggestList
+                                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                                anchors.fill: parent
                                 clip: true
-                                radius: Theme.dp(6)
-                                color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.dp(8)
-                                    anchors.rightMargin: Theme.dp(8)
-                                    spacing: Theme.dp(8)
-                                    ZAvatar {
-                                        visible: root.suggestMode === "mention"
-                                        size: 28
-                                        avatarUrl: sugRow.modelData.avatar || ""
-                                        name: sugRow.modelData.name || ""
-                                        showStatusDot: false
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: root.suggestMode === "mention" ? "@" + sugRow.modelData.name : "/" + sugRow.modelData.keyword
-                                            textFormat: Text.PlainText
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontBody
-                                            font.weight: (root.suggestMode === "quick") ? Font.DemiBold : Font.Normal
-                                            color: root.suggestMode === "quick" ? Theme.zaloBlue : ThemeManager.textColor
-                                            elide: Text.ElideRight
+                                interactive: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                model: root.suggestItems
+                                currentIndex: root.suggestIndex
+                                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                                delegate: Rectangle {
+                                    id: sugRow
+                                    required property var modelData
+                                    required property int index
+                                    width: suggestList.width
+                                    height: Theme.dp(44)
+                                    clip: true
+                                    radius: Theme.dp(6)
+                                    color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.dp(8)
+                                        anchors.rightMargin: Theme.dp(8)
+                                        spacing: Theme.dp(8)
+                                        ZAvatar {
+                                            visible: root.suggestMode === "mention"
+                                            size: 28
+                                            avatarUrl: sugRow.modelData.avatar || ""
+                                            name: sugRow.modelData.name || ""
+                                            showStatusDot: false
                                         }
-                                        Text {
-                                            visible: text.length > 0
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "") : ((sugRow.modelData && sugRow.modelData.preview) || "")
-                                            textFormat: Text.PlainText
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontCaption
-                                            color: ThemeManager.secondaryTextColor
-                                            wrapMode: Text.NoWrap
-                                            maximumLineCount: 1
-                                            elide: Text.ElideRight
+                                            spacing: 0
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: root.suggestMode === "mention" ? "@" + sugRow.modelData.name : "/" + sugRow.modelData.keyword
+                                                textFormat: Text.PlainText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.fontBody
+                                                font.weight: (root.suggestMode === "quick") ? Font.DemiBold : Font.Normal
+                                                color: root.suggestMode === "quick" ? Theme.zaloBlue : ThemeManager.textColor
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                visible: text.length > 0
+                                                Layout.fillWidth: true
+                                                text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "") : ((sugRow.modelData && sugRow.modelData.preview) || "")
+                                                textFormat: Text.PlainText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.fontCaption
+                                                color: ThemeManager.secondaryTextColor
+                                                wrapMode: Text.NoWrap
+                                                maximumLineCount: 1
+                                                elide: Text.ElideRight
+                                            }
                                         }
                                     }
-                                }
-                                MouseArea {
-                                    id: sugMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.acceptSuggestion(sugRow.index)
+                                    MouseArea {
+                                        id: sugMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.acceptSuggestion(sugRow.index)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.dividerColor
-                }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: !root.composerCompact
+                        Layout.preferredHeight: 1
+                        color: ThemeManager.dividerColor
+                    }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(32)
-                    color: "transparent"
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: !root.composerCompact
+                        Layout.preferredHeight: Theme.dp(32)
+                        color: "transparent"
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(12)
-                        anchors.rightMargin: Theme.dp(12)
-                        spacing: Theme.dp(8)
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontCaption
-                            color: ThemeManager.secondaryTextColor
-                            visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            visible: root.isBlankText(msgInput.text) && root.isBlankText(msgInput.preeditText) && draftAttachmentsModel.count === 0
-                            width: Theme.dp(30)
-                            height: Theme.dp(30)
-                            radius: Theme.dp(15)
-                            color: "transparent"
-                            scale: likeBtnMouse.pressed ? 0.88 : (likeBtnMouse.containsMouse ? 1.1 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
-
-                            ZIcon {
-                                visible: ZaloClient.defaultReaction === "like"
-                                anchors.centerIn: parent
-                                name: "thumbs_up"
-                                size: 18
-                                color: Theme.zaloBlue
-                            }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(12)
+                            anchors.rightMargin: Theme.dp(12)
+                            spacing: Theme.dp(8)
 
                             Text {
-                                textFormat: Text.PlainText
-                                visible: ZaloClient.defaultReaction !== "like"
-                                anchors.centerIn: parent
-                                text: ZaloClient.defaultReactionEmoji
+                                Layout.fillWidth: true
+                                text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
+                                elide: Text.ElideRight
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontTitleLarge
-                                renderType: Text.NativeRendering
+                                font.pixelSize: Theme.fontCaption
+                                color: ThemeManager.secondaryTextColor
+                                visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
                             }
 
-                            MouseArea {
-                                id: likeBtnMouse
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                hoverEnabled: true
-                                onClicked: ZaloClient.sendMessage(ZaloClient.defaultReactionEmoji)
-                                ZTip {
-                                    shown: likeBtnMouse.containsMouse
-                                    openDelay: 350
-                                    text: I18n.t("Gửi nhanh", "Quick send") + " " + ZaloClient.defaultReactionEmoji
-                                }
-                            }
-                        }
+                            Item { Layout.fillWidth: true }
 
-                        Rectangle {
-                            visible: !root.isBlankText(msgInput.text) || !root.isBlankText(msgInput.preeditText) || draftAttachmentsModel.count > 0
-                            width: Theme.dp(30)
-                            height: Theme.dp(30)
-                            radius: Theme.dp(15)
-                            color: "transparent"
-                            scale: sendBtnMouse.pressed ? 0.88 : (sendBtnMouse.containsMouse ? 1.1 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
-
-                            ZIcon {
-                                anchors.centerIn: parent
-                                name: "send"
-                                size: 20
-                                color: sendBtnMouse.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
-                            }
-
-                            MouseArea {
-                                id: sendBtnMouse
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                hoverEnabled: true
-                                onClicked: root.sendComposer()
-                                ZTip {
-                                    shown: sendBtnMouse.containsMouse
-                                    openDelay: 350
-                                    text: I18n.t("Gửi tin nhắn", "Send message")
-                                }
+                            ComposerSendButtons {
+                                hasDraft: root.hasComposerDraft
+                                onSendRequested: root.sendComposer()
                             }
                         }
                     }
+                }
+
+                ZIconButton {
+                    objectName: "composerEmojiButton"
+                    visible: root.composerCompact
+                    Layout.alignment: Qt.AlignVCenter
+                    iconName: "sticker"
+                    tooltip: I18n.t("Biểu tượng cảm xúc", "Emoji")
+                    onClicked: root.openEmojiPicker(0)
+                }
+
+                ComposerSendButtons {
+                    visible: root.composerCompact
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.rightMargin: Theme.dp(6)
+                    hasDraft: root.hasComposerDraft
+                    onSendRequested: root.sendComposer()
                 }
             }
         }
@@ -2705,6 +2681,22 @@ Rectangle {
             objectName: "composerMoreMenu"
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
+                ZMenuRow {
+                    icon: "image"
+                    label: I18n.t("Gửi ảnh", "Send image")
+                    onTriggered: {
+                        composerMoreMenu.close();
+                        imageFileDialog.open();
+                    }
+                }
+                ZMenuRow {
+                    icon: "clip"
+                    label: I18n.t("Gửi tệp", "Send file")
+                    onTriggered: {
+                        composerMoreMenu.close();
+                        documentFileDialog.open();
+                    }
+                }
                 ZMenuRow {
                     icon: "snip"
                     label: I18n.t("Chụp ảnh màn hình", "Capture screenshot")

@@ -295,6 +295,7 @@ qt_add_qml_module(zalos_app
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
         src/qml/chat/ChatComposerToolbar.qml
+        src/qml/chat/ComposerSendButtons.qml
         src/qml/chat/ChatHeaderBar.qml
         src/qml/chat/ChatPinOverlay.qml
         src/qml/chat/ChatSearchBar.qml

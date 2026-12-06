@@ -8,6 +8,7 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property bool checked: false
+    property bool singleLine: false
     signal toggled(bool value)
 
     Layout.fillWidth: true
@@ -36,7 +37,8 @@ Rectangle {
                 font.weight: (toggleRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
                 font.pixelSize: Theme.fontBody
                 color: ThemeManager.textColor
-                wrapMode: Text.WordWrap
+                wrapMode: toggleRow.singleLine ? Text.NoWrap : Text.WordWrap
+                elide: toggleRow.singleLine ? Text.ElideRight : Text.ElideNone
             }
 
             Text {
