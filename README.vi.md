@@ -48,7 +48,7 @@
 - **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt (chọn OpenGL hoặc Vulkan; Vulkan chỉ hiện khi máy chạy được) và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
 - **Tự đổi giao diện sáng/tối & chọn phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
-  thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), và tìm kiếm toàn bộ lịch sử;
+  thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), tùy chọn ẩn người lạ khỏi danh sách chính, và tìm kiếm toàn bộ lịch sử;
   trạng thái đã đọc đồng bộ với điện thoại và các thiết bị khác cho chat 1-1 và nhóm; Official Account và chat phụ chưa được đồng bộ.
 - **Bình chọn như Zalo PC** — thẻ bình chọn và dòng hoạt động ngay trong chat, cửa sổ bình chọn đầy đủ (chọn một/nhiều, đổi hoặc bỏ bình chọn,
   thêm phương án, xem ai đã chọn), đủ thiết lập khi tạo (ghim, thời hạn, ẩn kết quả, ẩn người bình chọn) và khóa bình chọn cho người tạo/quản trị viên.

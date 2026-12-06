@@ -49,7 +49,7 @@ with a lean, purpose-built architecture:
 - **Wayland & X11** — runs on both, with native window controls on GNOME and KDE. Rendering uses software by default for stability; GPU acceleration can be turned on in Settings (with a choice of OpenGL or Vulkan, Vulkan listed only when it works on your machine) and falls back to software automatically if the graphics driver fails.
 - **Automatic light/dark theme & font choice** — follows your system colour scheme in real time across GNOME and KDE; the interface uses the built-in Noto Sans by default, or the desktop font (kept in sync) or any installed font that displays Vietnamese.
 - **Messaging** — one-to-one and group chats, animated Stickers & GIFs, emoji, 54 Zalo reactions, rich formatting (with indent), replies,
-  forwards, bank cards, Zalo-style location map previews (with avatar pins), full-width wide images, pinned messages, instant cached labels, conversation filters (All / Groups / Direct / Friends / Strangers), and full-history search;
+  forwards, bank cards, Zalo-style location map previews (with avatar pins), full-width wide images, pinned messages, instant cached labels, conversation filters (All / Groups / Direct / Friends / Strangers), an option to hide strangers from the main list, and full-history search;
   read state syncs with your phone and other devices (see Read state below for what is not synced yet).
 - **Polls like Zalo PC** — poll cards and activity lines in chat, a full vote dialog (single/multiple choice, change or remove votes,
   add options, see who voted), every creation setting (pin, deadline, hide results, hide voters) and closing polls for creators/admins.

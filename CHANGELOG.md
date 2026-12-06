@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.4.3] - 2026-12-05
+## [1.4.3] - 2026-12-06
 
 ### Added
 
@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Built-in Bank List:** Zalos knows the 76 Vietnamese banks (BIN, short name and full name) without an internet connection, and uses them to recognise bank names in text.
 - **Bank Details In Text:** typing an account number with a bank name, such as "ACB 9489627", shows a bar above the message box with the bank, the number, and the buttons "Gửi thẻ" (send card) and "Lưu tài khoản" (save account). The bar grows with the text.
 - **More Banks Recognised:** bank names, short names and common nicknames are recognised in pasted or typed text; amounts such as "1.000.000" and phone numbers are not taken for account numbers.
+- **Hide Strangers From the Main List:** Settings › Privacy › "Hide strangers from the main list", or the tray menu's "Hide strangers", keeps chats with people you haven't added out of the main list. They still appear in search and under the Strangers filter, and friends are not affected. Off by default; unread counts and notifications are unchanged.
+- **Compact Message Box:** Settings › Appearance › "Compact one-line message box" makes the message box one line high when empty and grows it as you type, up to 8 lines, like Telegram Desktop. Off by default.
 
 ### Changed
 
@@ -39,7 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bank Transfer Preview In Sidebar:** the conversation list shows only the bank name and account number for a bank transfer, without "[Bank transfer]" or "You:".
 - **Labelled Bank Fields:** each field in the bank accounts window has a title, so it is clear what to enter.
 - **Consistent Empty States:** empty lists across the app use the same empty-state design, with the same icon, title and text style.
-
 - **Smaller Packages:** the JPEG XL image plugin only reads images now, about 2 MB smaller unpacked.
 
 ### Performance
@@ -54,12 +55,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster Saves:** saving conversations and profiles reuses prepared database statements.
 - **Smoother Calls:** incoming call video frames and their control messages are read without repeatedly moving the rest of the buffer.
 - **Faster Conversation List:** updating a conversation (its name, mute, typing or draft) no longer scans the whole list, so it stays fast with many chats.
+- **Smoother Scrolling in Busy Chats:** saving media details for new and older messages no longer scans the whole conversation, removing short freezes while scrolling. (#59, thanks @nguyenphivn)
 
 ### Fixed
+
 - **Drafts Show In The Message Box After Sign-In:** a draft you left in a conversation shows in the message box again after you sign in; before, the sidebar kept the draft while the box stayed empty.
 
 - **Saved Bank Accounts Show Their Details:** the saved bank accounts list could show empty numbers and names, because it read different field names from the ones Zalo sends.
 - **Notification and Ringtone Sound Lists:** Settings › Notifications showed only the Preview button for "Message sound" and "Incoming call ringtone", with no list to pick a sound from; the lists are visible again.
+- **Group History Pages From This Computer:** when Zalo cannot return a group's older messages, scrolling up keeps loading older messages saved on this computer instead of stopping at the latest 200. Cloud history for that group stays off until you sign in again. (#61, thanks @nguyenphivn)
 
 ---
 
