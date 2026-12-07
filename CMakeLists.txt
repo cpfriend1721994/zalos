@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.4.4 LANGUAGES CXX)
+project(zalos VERSION 1.4.5 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
@@ -256,6 +256,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/business_tools.cpp
     src/core/platform/ui_state.h
     src/core/platform/ui_state.cpp
+    src/core/platform/screenshot_service.h
+    src/core/platform/screenshot_service.cpp
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
     src/core/network/pin_board.h
@@ -363,6 +365,7 @@ qt_add_qml_module(zalos_app
         src/qml/modals/AddFriendModal.qml
         src/qml/modals/CreateGroupModal.qml
         src/qml/modals/GroupCallPickerModal.qml
+        src/qml/modals/ScreenshotPreviewModal.qml
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactsView.qml

@@ -55,8 +55,8 @@
 - **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại; việc nhập chỉ đưa lịch sử vào máy tính này. Chưa được kiểm chứng với tài khoản Zalo thực tế.
 - **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, lưới thành viên hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Cuộc gọi nhóm đến chưa được kiểm chứng với cuộc gọi nhóm thực tế. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
 - **My Documents** — luồng lưu trữ cá nhân với bộ lọc nhanh ảnh, video, tệp và liên kết.
-- **Tiện ích máy tính** — chụp màn hình (`Ctrl+Alt+S`), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness trực tiếp (tra cứu hồ sơ chỉ đọc, danh mục và sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
-- **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
+- **Tiện ích máy tính** — chụp màn hình đa chế độ (`Ctrl+Alt+S` vùng màn hình, `Ctrl+Shift+S` cửa sổ Zalos, chụp vùng cửa sổ Zalos, chụp khung chat, che mờ thông tin, cắt ảnh, khung bo góc), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness trực tiếp (tra cứu hồ sơ chỉ đọc, danh mục và sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
+- **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; thông báo và huy hiệu khi có lời mời kết bạn mới; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
 - **An toàn & thiết bị** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), báo cáo vi phạm từ tin nhắn/hồ sơ và xem thiết bị liên kết trong Cài đặt.
 - **Cảm xúc (Reactions)** — thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn (tắt được trong Cài đặt), và nút trên khung chat để lần lượt đi tới các tin có cảm xúc chưa xem, từ cũ đến mới.
   - Thông báo chỉ hiện khi Zalos đang chạy và cửa sổ không ở tiêu điểm; cảm xúc nhận khi Zalos đã đóng sẽ không có thông báo.
@@ -189,7 +189,7 @@ docker compose run --rm package-appimage
 
 Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix do CI build khi đẩy tag phiên bản.
 
-Đẩy một tag theo chuẩn semantic (`git tag v1.4.4 && git push origin v1.4.4`) sẽ build toàn bộ gói và phát hành
+Đẩy một tag theo chuẩn semantic (`git tag v1.4.5 && git push origin v1.4.5 sẽ build toàn bộ gói và phát hành
 một GitHub Release.
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.

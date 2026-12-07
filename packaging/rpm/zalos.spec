@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.4.4
+Version:        1.4.5
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -89,6 +89,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Mon Dec 07 2026 Zalos Team <dev@zalos.local> - 1.4.5-1
+- Add 5% interface scale slider (80%-150%) in Settings > Appearance (related to #67).
+- Add Zalos window, Zalos window region, and chat-area screenshot capture with blur redaction, crop, and styled-frame preview studio.
+- Add incoming friend request notifications, in-app toast, and Contacts badges; fix Received tab overlap and friend-accepted system notices.
+- Fix dark/system theme button and dropdown selection contrast, photo forward/backup URL leaks, and .ubuntu24.04 .deb release naming (fixes #68).
+
 * Mon Dec 07 2026 Zalos Team <dev@zalos.local> - 1.4.4-1
 - System theme gives every button type the desktop palette; danger buttons keep Zalos red.
 - Label and conversation filter menus open on hover, fit long labels at any zoom and stay in the window.

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.5] - 2026-12-08
+
+### Added
+
+- **5% Interface Scale Slider:** Settings › Appearance now offers a continuous slider from `80%` to `150%` in `5%` increments (with clickable milestones, arrow-key and mouse-wheel testing inside Settings, plus `Ctrl++`/`Ctrl+-`/`Ctrl+0` and `Ctrl+Scroll` anywhere) (related to [#67](https://github.com/cpfriend1721994/zalos/issues/67), thanks [@runguyenhuu](https://github.com/runguyenhuu)).
+- **Screenshot Studio & Zalos Window Capture:** Added direct Zalos window capture (`Ctrl+Shift+S`), Zalos window region capture, chat-area-only capture, and a preview studio with info blur/mosaic redaction, crop, rounded styled-frame toggle, undo/reset, copy to clipboard, add to composer draft, save, and send.
+- **Friend Request Notifications & Badges:** Incoming friend requests show a desktop notification (with quick open/accept actions), an in-app toast, a badge on Contacts in the navigation rail, and a pending-request banner inside Contacts (toggleable in Settings › Notifications). Opening Friend requests clears the navigation rail badge and returns the Contacts request count to normal text until new requests arrive.
+
+### Changed
+
+- **Visual Message Box Style Picker:** Settings › Chat › Message box now shows two side-by-side live-themed preview cards (**Compact (1 row)** and **Classic (toolbar)**) instead of a plain toggle switch.
+
+### Fixed
+
+- **System & Dark Theme Button/Selection Contrast:** Fixed unreadable black text on disabled/system buttons (such as "Set passcode" / "Đặt mã" in Security) and selected dropdown rows (such as Interface scale and sound pickers) by verifying dark/light palette polarity, reading KDE `[Colors:Button]`, and enforcing WCAG contrast on system links, tonal text, and selection text.
+- **Friend Accepted System Notices:** Messages such as "Bạn vừa kết bạn với …" (`msginfo.actionlist` and friend-accepted notices) now render centered as system notices instead of chat bubbles or link cards.
+- **Friend Requests "Received" Tab Layout:** Stopped alphabetical section letters from overlapping the "Received" ("Đã nhận") tab bar and invite rows, scaled sub-tab chips cleanly, and showed the true received invite count.
+- **Photo Forward & Backup URL Leak:** Forwarding/sharing backed-up or older photos now checks the local media archive first instead of falling back to sending raw CDN URLs as text, and caption/backup/sync parsers strip bare image/CDN URLs and leaked phone/desktop local file paths (such as `/storage/emulated/0/...`) so links and device paths no longer appear under photos.
+- **In-App `.deb` Update Verification:** `.deb` release packages now use `.ubuntu24.04` instead of `~ubuntu24.04` so the filename matches `SHA256SUMS` after upload to GitHub Releases, fixing in-app `.deb` update verification (fixes [#68](https://github.com/cpfriend1721994/zalos/issues/68), thanks [@midori-suzune](https://github.com/midori-suzune)).
+
+---
+
 ## [1.4.4] - 2026-12-07
 
 ### Changed

@@ -39,6 +39,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.4.5" date="2026-12-07">
+      <description>
+        <p>Adds a 5% step interface scale slider (80%-150%), Zalos window, window-region and chat-area screenshot capture with blur redaction, crop and styled-frame preview, and friend request desktop notifications and badges. Fixes black text on system/disabled buttons and dropdown selections, overlapping section headers on the Received friend requests tab, friend-accepted system notices, raw CDN URL leaks when sharing backed-up photos, and in-app .deb update verification.</p>
+      </description>
+    </release>
     <release version="1.4.4" date="2026-12-07">
       <description>
         <p>System theme now gives every button type the desktop palette, and primary buttons use the desktop button colour. Label and conversation filter menus open on hover, share one width that fits long labels at any zoom, and stay inside the window. Group calls show as call cards in chats. Recalled messages, chat status, special notices and the stranger call notice follow the app language. Friend requests show counts per tab and no longer need a Reload button. Message and ringtone pickers have a preview button, and the poll voters view is redesigned. Clear and delete buttons use the filled red style, and send buttons use the filled blue style. Start sync sits beside its description, auto-save switches follow the backup order, storage sections are reordered, the classic message box switch moved to Chat settings, and the default like reaction shows in colour again. Switching contact categories no longer closes the app.</p>
