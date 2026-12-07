@@ -718,9 +718,12 @@ private slots:
                 },
             });
             for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "storage", "sync"}) {
+                const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
+                if (restoreLabelFolders) client.setShowLabelFolders(true);
                 client.openSettings(tab);
                 shot(QString("settings_%1_%2").arg(tab, suffix));
                 client.ui()->setShowSettingsModal(false);
+                if (restoreLabelFolders) client.setShowLabelFolders(false);
             }
             client.ui()->openAddFriend();
             shot("add_friend_" + suffix);
@@ -3460,8 +3463,11 @@ private slots:
                 client.ui()->setShowConversationInfo(false);
                 for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy",
                                         "security", "storage", "sync", "about"}) {
+                    const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
+                    if (restoreLabelFolders) client.setShowLabelFolders(true);
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);
+                    if (restoreLabelFolders) client.setShowLabelFolders(false);
                 }
                 client.ui()->setShowSettingsModal(false);
             }

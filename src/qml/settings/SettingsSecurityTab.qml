@@ -482,7 +482,7 @@ ColumnLayout {
 
                 SectionBadge {
                     iconName: "laptop"
-                    accent: true
+                    accent: false
                 }
 
                 ColumnLayout {
@@ -617,16 +617,6 @@ ColumnLayout {
 
             Text {
                 textFormat: Text.PlainText
-                Layout.fillWidth: true
-                text: I18n.t("Các thiết bị khác trong tài khoản", "Other devices on this account")
-                font.family: Theme.fontFamily
-                font.weight: Font.DemiBold
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.textColor
-            }
-
-            Text {
-                textFormat: Text.PlainText
                 visible: otherDevicesModel.count === 0
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -746,40 +736,6 @@ ColumnLayout {
                                 color: ThemeManager.secondaryTextColor
                             }
                         }
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: deviceNoteRow.implicitHeight + Theme.dp(16)
-                radius: Theme.radiusSmall
-                color: ThemeManager.infoBackgroundColor
-
-                RowLayout {
-                    id: deviceNoteRow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Theme.dp(10)
-                    spacing: Theme.dp(8)
-
-                    ZIcon {
-                        Layout.alignment: Qt.AlignTop
-                        name: "info"
-                        size: 16
-                        color: Theme.zaloBlueTonalText
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: I18n.t("Zalo chỉ cho phép ngắt liên kết thiết bị khác từ điện thoại chính. Mở Zalo trên điện thoại › Cá nhân › Cài đặt › Tài khoản và bảo mật › Thiết bị đăng nhập.",
-                                     "Zalo only allows unlinking other devices from your primary phone. Open Zalo on your phone › Me › Settings › Account & security › Logged-in devices.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.textColor
                     }
                 }
             }
