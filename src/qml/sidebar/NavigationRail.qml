@@ -16,6 +16,9 @@ Rectangle {
     readonly property int buttonSize: compact ? Theme.dp(40) : Theme.dp(48)
     readonly property int iconSize: compact ? 22 : 24
     readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labelRows.count > 0
+    readonly property string folderStyle: ZaloClient.labelFolderStyle
+    readonly property string folderBadge: ZaloClient.labelFolderBadge
+    readonly property bool folderShowCount: ZaloClient.labelFolderShowCount
 
     component RailButton: Rectangle {
         id: btn
@@ -109,6 +112,7 @@ Rectangle {
 
     component LabelFolder: Item {
         id: folder
+        objectName: "labelFolderItem"
         required property LabelView row
         property bool active: false
         signal clicked()
@@ -118,30 +122,118 @@ Rectangle {
         Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
 
         Rectangle {
+            visible: root.folderStyle === "squircle" && (folder.active || folderMouse.containsMouse)
+            anchors.left: parent.left
+            anchors.leftMargin: root.compact ? -Theme.dp(4) : -Theme.dp(8)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.dp(3)
+            height: folder.active ? Theme.dp(20) : Theme.dp(10)
+            radius: width / 2
+            color: ThemeManager.railForegroundColor
+            Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+
+        Rectangle {
             id: folderDisc
             anchors.centerIn: parent
             width: root.compact ? Theme.dp(40) : Theme.dp(44)
             height: width
-            radius: width / 2
-            color: ThemeManager.isDarkMode
-                   ? (folder.active ? folder.row.dotFillStrong
-                      : (folderMouse.containsMouse ? folder.row.dotFillSoft : folder.row.dotFillClear))
-                   : (folderMouse.containsMouse ? folder.row.dotLighter : folder.row.dotColor)
-            border.color: folder.active ? "#FFFFFF" : (!ThemeManager.isDarkMode ? "#59FFFFFF" : "transparent")
-            border.width: folder.active ? 2 : (!ThemeManager.isDarkMode ? 1 : 0)
+            radius: root.folderStyle === "squircle" ? Theme.dp(12) : width / 2
+            color: {
+                if (root.folderStyle === "outline")
+                    return folder.active ? ThemeManager.railSurfaceActiveTint : (folderMouse.containsMouse ? ThemeManager.railSurfaceTint : ThemeManager.railHoverClearColor);
+                if (root.folderStyle === "glass")
+                    return folder.active ? ThemeManager.railSurfaceActiveTint : (folderMouse.containsMouse ? ThemeManager.railSurfaceTint : ThemeManager.railHoverClearColor);
+                if (root.folderStyle === "squircle") {
+                    if (folder.active) return ThemeManager.isDarkMode ? folder.row.dotOnDark : folder.row.dotColor;
+                    return folderMouse.containsMouse ? ThemeManager.railSurfaceActiveTint : ThemeManager.railSurfaceTint;
+                }
+                return ThemeManager.isDarkMode
+                       ? (folder.active ? folder.row.dotFillStrong
+                          : (folderMouse.containsMouse ? folder.row.dotFillSoft : folder.row.dotFillClear))
+                       : (folderMouse.containsMouse ? folder.row.dotLighter : folder.row.dotColor);
+            }
+            border.color: {
+                if (root.folderStyle === "outline")
+                    return ThemeManager.railIsLight ? folder.row.dotColor : (ThemeManager.isDarkMode ? folder.row.dotOnDark : folder.row.dotOnRail);
+                if (root.folderStyle === "glass")
+                    return folder.active ? ThemeManager.railForegroundColor : ThemeManager.railSurfaceTint;
+                return folder.active ? ThemeManager.railForegroundColor : (!ThemeManager.railIsLight ? "#59FFFFFF" : "#33000000");
+            }
+            border.width: {
+                if (root.folderStyle === "outline") return folder.active ? Theme.dp(3) : Theme.dp(2);
+                if (root.folderStyle === "glass") return folder.active ? 2 : 1;
+                return folder.active ? 2 : (root.folderStyle === "classic" && !ThemeManager.isDarkMode ? 1 : 0);
+            }
             Behavior on color { ColorAnimation { duration: 140 } }
 
+            readonly property color fgColor: {
+                if (root.folderStyle === "classic")
+                    return ThemeManager.isDarkMode ? folder.row.dotOnDark : (folder.row.lightDot ? "#1F2937" : "#FFFFFF");
+                if (root.folderStyle === "squircle")
+                    return folder.active ? (folder.row.lightDot ? "#1F2937" : "#FFFFFF") : ThemeManager.railForegroundColor;
+                if (root.folderStyle === "outline")
+                    return ThemeManager.railIsLight ? folder.row.dotColor : (ThemeManager.isDarkMode ? folder.row.dotOnDark : ThemeManager.railForegroundColor);
+                return ThemeManager.railForegroundColor;
+            }
+
             Text {
+                visible: root.folderBadge === "initials"
                 anchors.centerIn: parent
                 width: folderDisc.width - 6
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: folder.row.initials
                 textFormat: Text.PlainText
-                color: ThemeManager.isDarkMode ? folder.row.dotColor : (folder.row.lightDot ? "#1F2937" : "#FFFFFF")
+                color: folderDisc.fgColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(11, Math.floor(folderDisc.width * 0.34))
                 font.weight: Font.Medium
+            }
+
+            ZIcon {
+                visible: root.folderBadge !== "initials"
+                anchors.centerIn: parent
+                name: root.folderBadge === "folder" ? "folder" : "label"
+                size: root.compact ? 18 : 20
+                color: folderDisc.fgColor
+            }
+        }
+
+        Rectangle {
+            visible: root.folderStyle === "glass"
+            anchors.right: folderDisc.right
+            anchors.bottom: folderDisc.bottom
+            width: Theme.dp(11)
+            height: Theme.dp(11)
+            radius: width / 2
+            color: ThemeManager.isDarkMode ? folder.row.dotOnDark : folder.row.dotColor
+            border.width: 1.5
+            border.color: ThemeManager.railBackgroundColor
+        }
+
+        Rectangle {
+            visible: root.folderShowCount && folder.row.count > 0
+            anchors.top: folderDisc.top
+            anchors.right: folderDisc.right
+            anchors.topMargin: -Theme.dp(2)
+            anchors.rightMargin: -Theme.dp(2)
+            height: Theme.dp(16)
+            width: Math.max(Theme.dp(16), folderCountText.implicitWidth + Theme.dp(8))
+            radius: Theme.dp(8)
+            color: ThemeManager.surfaceColor
+            border.color: ThemeManager.railBackgroundColor
+            border.width: 1
+
+            Text {
+                id: folderCountText
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: folder.row.count > 99 ? "99+" : String(folder.row.count)
+                color: ThemeManager.textColor
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontMicro
+                font.weight: Font.DemiBold
             }
         }
 
@@ -156,7 +248,7 @@ Rectangle {
         ZTip {
             shown: folderMouse.containsMouse
             openDelay: 400
-            text: folder.row.text
+            text: folder.row.count > 0 ? folder.row.text + " (" + folder.row.count + ")" : folder.row.text
         }
     }
 

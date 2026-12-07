@@ -222,6 +222,10 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
     Q_PROPERTY(bool showLabelFolders READ showLabelFolders WRITE setShowLabelFolders NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString labelFolderStyle READ labelFolderStyle WRITE setLabelFolderStyle NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString labelFolderBadge READ labelFolderBadge WRITE setLabelFolderBadge NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool labelFolderShowCount READ labelFolderShowCount WRITE setLabelFolderShowCount NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString currentDeviceSummary READ currentDeviceSummary CONSTANT FINAL)
     Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY settingsChanged FINAL)
@@ -525,6 +529,13 @@ public:
     Q_INVOKABLE void setChatBackgroundImage(const QString& urlOrPath);
     Q_INVOKABLE void clearChatBackgroundImage();
     bool showLabelFolders() const { return m_showLabelFolders; }
+    QString labelFolderStyle() const { return m_labelFolderStyle; }
+    void setLabelFolderStyle(const QString& style);
+    QString labelFolderBadge() const { return m_labelFolderBadge; }
+    void setLabelFolderBadge(const QString& badge);
+    bool labelFolderShowCount() const { return m_labelFolderShowCount; }
+    void setLabelFolderShowCount(bool val);
+    QString currentDeviceSummary() const;
     bool composerCompact() const { return m_composerCompact; }
     Q_INVOKABLE void setComposerCompact(bool val);
     void setShowLabelFolders(bool val);
@@ -919,7 +930,8 @@ public:
     Q_INVOKABLE void refreshFriendRecommendations();
     Q_INVOKABLE void refreshCloseFriends();
     Q_INVOKABLE bool isCloseFriend(const QString& uid) const { return m_closeFriendIds.contains(uid); }
-    Q_INVOKABLE void refreshLinkedDevices();
+    Q_INVOKABLE void refreshLinkedDevices(bool force = false);
+    void setLinkedDevicesForTesting(const QVariantList& devices);
     Q_INVOKABLE void refreshBlockedUsers();
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
@@ -1478,6 +1490,9 @@ private:
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
+    QString m_labelFolderStyle{QStringLiteral("classic")};
+    QString m_labelFolderBadge{QStringLiteral("initials")};
+    bool m_labelFolderShowCount{false};
     bool m_composerCompact{true};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};

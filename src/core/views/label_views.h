@@ -23,6 +23,8 @@ class LabelView : public QObject {
     Q_PROPERTY(bool hasColor READ hasColor NOTIFY changed FINAL)
     Q_PROPERTY(QColor dotColor READ dotColor NOTIFY changed FINAL)
     Q_PROPERTY(QColor dotLighter READ dotLighter NOTIFY changed FINAL)
+    Q_PROPERTY(QColor dotOnDark READ dotOnDark NOTIFY changed FINAL)
+    Q_PROPERTY(QColor dotOnRail READ dotOnRail NOTIFY changed FINAL)
     Q_PROPERTY(QColor dotFillStrong READ dotFillStrong NOTIFY changed FINAL)
     Q_PROPERTY(QColor dotFillSoft READ dotFillSoft NOTIFY changed FINAL)
     Q_PROPERTY(QColor dotFillClear READ dotFillClear NOTIFY changed FINAL)
@@ -40,6 +42,8 @@ public:
     bool hasColor() const { return !m_color.isEmpty(); }
     QColor dotColor() const { return m_dotColor; }
     QColor dotLighter() const { return m_dotLighter; }
+    QColor dotOnDark() const { return m_dotOnDark; }
+    QColor dotOnRail() const { return m_dotOnRail; }
     QColor dotFillStrong() const { return m_dotFillStrong; }
     QColor dotFillSoft() const { return m_dotFillSoft; }
     QColor dotFillClear() const { return m_dotFillClear; }
@@ -57,6 +61,8 @@ private:
     QString m_color;
     QColor m_dotColor;
     QColor m_dotLighter;
+    QColor m_dotOnDark;
+    QColor m_dotOnRail;
     QColor m_dotFillStrong;
     QColor m_dotFillSoft;
     QColor m_dotFillClear;

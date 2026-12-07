@@ -13,7 +13,7 @@ Item {
     z: 998
 
     readonly property var systemSounds: ZaloClient.cachedSystemSounds
-    readonly property list<string> tabKeys: ["general", "appearance", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
+    readonly property list<string> tabKeys: ["general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
     property string currentTab: normalizeTab(ZaloClient.ui.settingsInitialTab)
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
@@ -24,6 +24,7 @@ Item {
         id: navTabsModel
         ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General" }
         ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện"; en: "Appearance" }
+        ListElement { key: "navigation"; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar" }
         ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings" }
         ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications" }
         ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy" }
@@ -372,6 +373,7 @@ Item {
                         function activeTabHeight(): real {
                             switch (root.currentTab) {
                             case "appearance": return appearanceTabLoader.implicitHeight;
+                            case "navigation": return navigationTabLoader.implicitHeight;
                             case "chat": return chatTabLoader.implicitHeight;
                             case "notifications": return notificationsTabLoader.implicitHeight;
                             case "privacy": return privacyTabLoader.implicitHeight;
@@ -399,6 +401,15 @@ Item {
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
                             sourceComponent: SettingsAppearanceTab { compact: root.compact }
+                        }
+
+                        Loader {
+                            id: navigationTabLoader
+                            active: root.currentTab === "navigation"
+                            x: contentContainer.contentPadding
+                            y: contentContainer.contentPadding
+                            width: contentContainer.width - 2 * contentContainer.contentPadding
+                            sourceComponent: SettingsNavigationTab { compact: root.compact }
                         }
 
                         Loader {

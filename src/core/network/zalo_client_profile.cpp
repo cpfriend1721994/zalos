@@ -6,6 +6,7 @@
 #include "platform/vulkan_probe.h"
 
 #include <QCollator>
+#include <QSysInfo>
 #include <algorithm>
 
 namespace Zalos::Core::Network {
@@ -1180,6 +1181,47 @@ void ZaloClient::setShowLabelFolders(bool val) {
         saveSession();
         emit settingsChanged();
     }
+}
+
+void ZaloClient::setLabelFolderStyle(const QString& style) {
+    if (style != QLatin1String("classic") && style != QLatin1String("squircle")
+        && style != QLatin1String("outline") && style != QLatin1String("glass")) {
+        return;
+    }
+    if (m_labelFolderStyle != style) {
+        m_labelFolderStyle = style;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+void ZaloClient::setLabelFolderBadge(const QString& badge) {
+    if (badge != QLatin1String("initials") && badge != QLatin1String("folder")
+        && badge != QLatin1String("tag")) {
+        return;
+    }
+    if (m_labelFolderBadge != badge) {
+        m_labelFolderBadge = badge;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+void ZaloClient::setLabelFolderShowCount(bool val) {
+    if (m_labelFolderShowCount != val) {
+        m_labelFolderShowCount = val;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+QString ZaloClient::currentDeviceSummary() const {
+    const QString os = QSysInfo::prettyProductName().trimmed();
+    const QString host = QSysInfo::machineHostName().trimmed();
+    if (!os.isEmpty() && !host.isEmpty()) return os + QStringLiteral(" · ") + host;
+    if (!os.isEmpty()) return os;
+    if (!host.isEmpty()) return host;
+    return QStringLiteral("Linux");
 }
 
 void ZaloClient::setComposerCompact(bool val) {

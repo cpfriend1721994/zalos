@@ -37,6 +37,10 @@ class ThemeManager : public QObject {
     Q_PROPERTY(bool isGtkEnvironment READ isGtkEnvironment CONSTANT FINAL)
     Q_PROPERTY(QColor primaryColor READ primaryColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railBackgroundColor READ railBackgroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(bool railIsLight READ railIsLight NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railForegroundColor READ railForegroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railSurfaceTint READ railSurfaceTint NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railSurfaceActiveTint READ railSurfaceActiveTint NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatBackgroundColor READ chatBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY themeColorsChanged FINAL)
@@ -200,6 +204,10 @@ public:
 
     QColor primaryColor() const;
     QColor railBackgroundColor() const;
+    bool railIsLight() const;
+    QColor railForegroundColor() const;
+    QColor railSurfaceTint() const;
+    QColor railSurfaceActiveTint() const;
     QColor chatBackgroundColor() const;
     QColor backgroundColor() const;
     QColor surfaceColor() const;

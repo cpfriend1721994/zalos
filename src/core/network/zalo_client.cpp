@@ -805,6 +805,21 @@ void ZaloClient::loadSession() {
     if (m_chatBackgroundMode == QLatin1String("custom") && m_chatBackgroundImage.isEmpty())
         m_chatBackgroundMode = QStringLiteral("none");
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
+    const QString folderStyle = settings.value("settings/labelFolderStyle", QStringLiteral("classic")).toString();
+    if (folderStyle == QLatin1String("classic") || folderStyle == QLatin1String("squircle")
+        || folderStyle == QLatin1String("outline") || folderStyle == QLatin1String("glass")) {
+        m_labelFolderStyle = folderStyle;
+    } else {
+        m_labelFolderStyle = QStringLiteral("classic");
+    }
+    const QString folderBadge = settings.value("settings/labelFolderBadge", QStringLiteral("initials")).toString();
+    if (folderBadge == QLatin1String("initials") || folderBadge == QLatin1String("folder")
+        || folderBadge == QLatin1String("tag")) {
+        m_labelFolderBadge = folderBadge;
+    } else {
+        m_labelFolderBadge = QStringLiteral("initials");
+    }
+    m_labelFolderShowCount = settings.value("settings/labelFolderShowCount", false).toBool();
     m_composerCompact = settings.value("settings/composerCompact", true).toBool();
     m_showBusinessButton = settings.value("settings/showBusinessButton", true).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", true).toBool();
@@ -867,6 +882,9 @@ void ZaloClient::saveSession() {
     settings.remove(QLatin1String("settings/useAvatarAsChatBackground"));
     settings.setValue("settings/chatBackgroundImage", m_chatBackgroundImage);
     settings.setValue("settings/showLabelFolders", m_showLabelFolders);
+    settings.setValue("settings/labelFolderStyle", m_labelFolderStyle);
+    settings.setValue("settings/labelFolderBadge", m_labelFolderBadge);
+    settings.setValue("settings/labelFolderShowCount", m_labelFolderShowCount);
     settings.setValue("settings/composerCompact", m_composerCompact);
     settings.setValue("settings/showBusinessButton", m_showBusinessButton);
     settings.setValue("settings/showKikiButton", m_showKikiButton);

@@ -886,6 +886,26 @@ QColor ThemeManager::railBackgroundColor() const {
     return accentColor().darker(115);
 }
 
+bool ThemeManager::railIsLight() const {
+    return relativeLuminance(railBackgroundColor()) > 0.45;
+}
+
+QColor ThemeManager::railForegroundColor() const {
+    return railIsLight() ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#FFFFFF"));
+}
+
+QColor ThemeManager::railSurfaceTint() const {
+    QColor c = railForegroundColor();
+    c.setAlphaF(0.16f);
+    return c;
+}
+
+QColor ThemeManager::railSurfaceActiveTint() const {
+    QColor c = railForegroundColor();
+    c.setAlphaF(0.28f);
+    return c;
+}
+
 QColor ThemeManager::chatBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->chat);
     if (m_isDarkMode) {

@@ -3657,8 +3657,8 @@ private slots:
             findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
             findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
             return icons.size();
-        }()), 9, 2000);
-        QCOMPARE(labels.size(), 9);
+        }()), 10, 2000);
+        QCOMPARE(labels.size(), 10);
 
         for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {
             themeMgr.setInterfaceScalePercent(pct);
@@ -3670,8 +3670,8 @@ private slots:
             labels.clear();
             findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
             findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-            QCOMPARE(icons.size(), 9);
-            QCOMPARE(labels.size(), 9);
+            QCOMPARE(icons.size(), 10);
+            QCOMPARE(labels.size(), 10);
 
             for (QQuickItem* icon : std::as_const(icons)) {
                 QVERIFY2(qAbs(icon->width() - icon->height()) <= 0.5,
@@ -3709,8 +3709,8 @@ private slots:
         labels.clear();
         findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
         findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-        QCOMPARE(icons.size(), 9);
-        QCOMPARE(labels.size(), 9);
+        QCOMPARE(icons.size(), 10);
+        QCOMPARE(labels.size(), 10);
         for (QQuickItem* label : std::as_const(labels)) {
             QVERIFY2(!label->property("truncated").toBool(),
                      qPrintable(QStringLiteral("800px/150%% nav label '%1' truncated")

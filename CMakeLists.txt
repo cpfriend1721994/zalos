@@ -349,6 +349,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsAboutTab.qml
         src/qml/settings/SettingsGeneralTab.qml
         src/qml/settings/SettingsAppearanceTab.qml
+        src/qml/settings/SettingsNavigationTab.qml
         src/qml/settings/SettingsChatTab.qml
         src/qml/settings/SettingsNotificationsTab.qml
         src/qml/settings/SettingsPrivacyTab.qml
