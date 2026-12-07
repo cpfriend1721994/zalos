@@ -836,4 +836,13 @@ T.ApplicationWindow {
         }
         onAccepted: ZaloClient.logout(clearMediaOnLogoutCheck.checked)
     }
+
+    Connections {
+        target: ZaloClient.ui
+        function onLogoutConfirmRequested() {
+            ZaloClient.ui.closeSettings();
+            clearMediaOnLogoutCheck.checked = false;
+            logoutConfirmDialog.open();
+        }
+    }
 }

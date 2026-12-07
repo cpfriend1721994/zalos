@@ -686,7 +686,38 @@ private slots:
                 client.pins()->applyListForTesting(conv, QJsonObject{{"version", 4}, {"data", QJsonArray{}}}, false);
                 QVERIFY(!bar->property("visible").toBool());
             }
-            for (const char* tab : {"general", "appearance", "notifications", "privacy", "security", "storage", "sync"}) {
+            client.setLinkedDevicesForTesting(QVariantList{
+                QVariantMap{
+                    {"id", "master-phone-1"},
+                    {"isCompanion", false},
+                    {"platformKind", "mobile"},
+                    {"statusKind", "active"},
+                    {"deviceName", "Fixture Phone"},
+                    {"isCurrent", false},
+                    {"timeText", "08/12/2026 09:00"},
+                },
+                QVariantMap{
+                    {"id", "101"},
+                    {"isCompanion", true},
+                    {"platformKind", "pc"},
+                    {"statusKind", "active"},
+                    {"deviceName", ""},
+                    {"isCurrent", false},
+                    {"timeText", "08/12/2026 09:05"},
+                    {"expireText", "08/03/2027"},
+                },
+                QVariantMap{
+                    {"id", "102"},
+                    {"isCompanion", true},
+                    {"platformKind", "web"},
+                    {"statusKind", "stale"},
+                    {"deviceName", ""},
+                    {"isCurrent", false},
+                    {"timeText", ""},
+                    {"expireText", "01/02/2027"},
+                },
+            });
+            for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "storage", "sync"}) {
                 client.openSettings(tab);
                 shot(QString("settings_%1_%2").arg(tab, suffix));
                 client.ui()->setShowSettingsModal(false);
@@ -857,12 +888,22 @@ private slots:
         }
 
         client.setShowLabelFolders(true);
+        client.setLabelFolderShowCount(true);
         client.setCurrentNavigationTab("messages");
         window->resize(1100, 760);
         themeMgr.setThemeMode(1);
         shot("rail_dark");
+        client.setLabelFolderStyle(QStringLiteral("squircle"));
+        shot("rail_squircle_dark");
+        client.setLabelFolderStyle(QStringLiteral("glass"));
+        shot("rail_glass_dark");
         themeMgr.setThemeMode(0);
+        client.setLabelFolderStyle(QStringLiteral("classic"));
         shot("rail_light");
+        client.setLabelFolderStyle(QStringLiteral("outline"));
+        shot("rail_outline_light");
+        client.setLabelFolderStyle(QStringLiteral("classic"));
+        client.setLabelFolderShowCount(false);
         client.setShowLabelFolders(false);
 
         themeMgr.setThemeMode(0);
@@ -1267,6 +1308,9 @@ private slots:
         settings.remove(QStringLiteral("settings/showBusinessButton"));
         settings.remove(QStringLiteral("settings/showKikiButton"));
         settings.remove(QStringLiteral("settings/showLabelFolders"));
+        settings.remove(QStringLiteral("settings/labelFolderStyle"));
+        settings.remove(QStringLiteral("settings/labelFolderBadge"));
+        settings.remove(QStringLiteral("settings/labelFolderShowCount"));
         settings.remove(QStringLiteral("render/hardwareAcceleration"));
 
         {
@@ -1274,6 +1318,11 @@ private slots:
             writer.setShowBusinessButton(false);
             writer.setShowKikiButton(false);
             writer.setShowLabelFolders(true);
+            writer.setLabelFolderStyle(QStringLiteral("squircle"));
+            writer.setLabelFolderStyle(QStringLiteral("invalid-style"));
+            writer.setLabelFolderBadge(QStringLiteral("folder"));
+            writer.setLabelFolderBadge(QStringLiteral("invalid-badge"));
+            writer.setLabelFolderShowCount(true);
             writer.setHardwareAcceleration(true);
         }
 
@@ -1282,11 +1331,22 @@ private slots:
             QCOMPARE(reader.showBusinessButton(), false);
             QCOMPARE(reader.showKikiButton(), false);
             QCOMPARE(reader.showLabelFolders(), true);
+            QCOMPARE(reader.labelFolderStyle(), QStringLiteral("squircle"));
+            QCOMPARE(reader.labelFolderBadge(), QStringLiteral("folder"));
+            QCOMPARE(reader.labelFolderShowCount(), true);
+            QVERIFY(!reader.currentDeviceSummary().isEmpty());
             QCOMPARE(reader.hardwareAcceleration(), true);
             reader.setShowBusinessButton(true);
             reader.setShowKikiButton(true);
             reader.setShowLabelFolders(false);
+            reader.setLabelFolderStyle(QStringLiteral("classic"));
+            reader.setLabelFolderBadge(QStringLiteral("initials"));
+            reader.setLabelFolderShowCount(false);
             reader.setHardwareAcceleration(false);
+
+            QSignalSpy logoutSpy(reader.ui(), &Zalos::Core::Platform::UiState::logoutConfirmRequested);
+            reader.ui()->requestLogoutConfirm();
+            QCOMPARE(logoutSpy.count(), 1);
 
             QSignalSpy noticeSpy(&reader, &Zalos::Core::Network::ZaloClient::notice);
             reader.openExternalUrl(QStringLiteral("javascript:alert(1)"));
@@ -3395,7 +3455,7 @@ private slots:
                 client.ui()->setShowConversationInfo(true);
                 audit(QStringLiteral("chat-info"), pct, size);
                 client.ui()->setShowConversationInfo(false);
-                for (const char* tab : {"general", "appearance", "chat", "notifications", "privacy",
+                for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy",
                                         "security", "storage", "sync", "about"}) {
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);

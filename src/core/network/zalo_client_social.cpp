@@ -1849,15 +1849,23 @@ void ZaloClient::refreshCloseFriends() {
     });
 }
 
-void ZaloClient::refreshLinkedDevices() {
+void ZaloClient::setLinkedDevicesForTesting(const QVariantList& devices) {
+    m_linkedDevices = devices;
+    m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
+    m_linkedDevicesLoading = false;
+    emit linkedDevicesChanged();
+}
+
+void ZaloClient::refreshLinkedDevices(bool force) {
     constexpr qint64 kLinkedDevicesTtlMs = 2 * 60 * 1000;
     if (!m_isLoggedIn || !m_apiClient->session() || m_linkedDevicesLoading) return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (m_linkedDevicesFetchedMs > 0 && now - m_linkedDevicesFetchedMs < kLinkedDevicesTtlMs) return;
+    if (!force && m_linkedDevicesFetchedMs > 0 && now - m_linkedDevicesFetchedMs < kLinkedDevicesTtlMs) return;
     m_linkedDevicesLoading = true;
     emit linkedDevicesChanged();
     const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchLinkedDevices([this, gen](bool ok, const QJsonValue& data, const QString& err, int code) {
+    const QString currentImei = m_apiClient->session()->imei();
+    m_apiClient->session()->fetchLinkedDevices([this, gen, currentImei](bool ok, const QJsonValue& data, const QString& err, int code) {
         if (gen != m_logoutGen) return;
         m_linkedDevicesLoading = false;
         if (!ok) {
@@ -1868,15 +1876,60 @@ void ZaloClient::refreshLinkedDevices() {
         m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
         const QJsonValue devsVal = data.toObject().value("devices");
         QVariantList out;
-        auto appendDevice = [&out](const QJsonObject& d, bool isCompanion) {
+        auto normalizePlatform = [](const QJsonValue& v, bool isCompanion) -> QString {
+            if (!isCompanion) return QStringLiteral("mobile");
+            if (v.isDouble()) {
+                const int codeNum = v.toInt(-1);
+                if (codeNum == 0) return QStringLiteral("mobile");
+                if (codeNum == 1) return QStringLiteral("web");
+                if (codeNum == 2) return QStringLiteral("pc");
+            }
+            const QString s = v.toVariant().toString().trimmed().toLower();
+            if (s == QLatin1String("0") || s == QLatin1String("mobile") || s == QLatin1String("ios") || s == QLatin1String("android"))
+                return QStringLiteral("mobile");
+            if (s == QLatin1String("1") || s == QLatin1String("web"))
+                return QStringLiteral("web");
+            if (s == QLatin1String("2") || s == QLatin1String("pc") || s == QLatin1String("windows")
+                || s == QLatin1String("darwin") || s == QLatin1String("macos") || s == QLatin1String("linux"))
+                return QStringLiteral("pc");
+            return QStringLiteral("unknown");
+        };
+        auto normalizeStatus = [](const QJsonValue& v) -> QString {
+            if (v.isUndefined() || v.isNull()) return QStringLiteral("active");
+            if (v.isDouble()) {
+                const int s = v.toInt(1);
+                if (s == 0) return QStringLiteral("stale");
+                if (s == 2) return QStringLiteral("deactivated");
+                return QStringLiteral("active");
+            }
+            const QString s = v.toVariant().toString().trimmed().toLower();
+            if (s == QLatin1String("0") || s == QLatin1String("stale")) return QStringLiteral("stale");
+            if (s == QLatin1String("2") || s == QLatin1String("deactivated")) return QStringLiteral("deactivated");
+            return QStringLiteral("active");
+        };
+        auto appendDevice = [&out, &currentImei, &normalizePlatform, &normalizeStatus](const QJsonObject& d, bool isCompanion) {
             const qint64 ts = d.value("lastUpdateTs").toVariant().toLongLong();
-            const QString id = d.value("masterId").toString(d.value("deviceId").toString(d.value("id").toString()));
+            const qint64 expireTs = d.value("expireTs").toVariant().toLongLong();
+            QString id = d.value("masterId").toVariant().toString().trimmed();
+            if (id.isEmpty()) id = d.value("deviceId").toVariant().toString().trimmed();
+            if (id.isEmpty()) id = d.value("id").toVariant().toString().trimmed();
             if (id.isEmpty() && d.isEmpty()) return;
+            const QString platformKind = normalizePlatform(d.value("platform"), isCompanion);
+            const QString statusKind = normalizeStatus(d.value("status"));
+            QString deviceName = d.value("deviceName").toString().trimmed();
+            if (deviceName.isEmpty()) deviceName = d.value("name").toString().trimmed();
+            const bool isCurrent = d.value("isCurrent").toBool(false)
+                                   || (!currentImei.isEmpty() && !id.isEmpty() && id.compare(currentImei, Qt::CaseInsensitive) == 0);
             out.append(QVariantMap{
                 {"id", id.isEmpty() ? QStringLiteral("Zalo") : id},
                 {"isCompanion", isCompanion},
+                {"platformKind", platformKind},
+                {"statusKind", statusKind},
+                {"deviceName", deviceName},
+                {"isCurrent", isCurrent},
                 {"lastUpdateTs", ts},
                 {"timeText", ts > 0 ? QDateTime::fromMSecsSinceEpoch(epochMs(ts)).toString("dd/MM/yyyy HH:mm") : QString()},
+                {"expireText", expireTs > 0 ? QDateTime::fromMSecsSinceEpoch(epochMs(expireTs)).toString("dd/MM/yyyy") : QString()},
                 {"companionsCount", d.value("companions").toArray().size()},
             });
         };
@@ -1886,7 +1939,16 @@ void ZaloClient::refreshLinkedDevices() {
             for (const QJsonValue& c : master.value("companions").toArray()) {
                 if (c.isObject()) appendDevice(c.toObject(), true);
                 else if (!c.toString().isEmpty()) {
-                    out.append(QVariantMap{{"id", c.toString()}, {"isCompanion", true}, {"timeText", QString()}});
+                    out.append(QVariantMap{
+                        {"id", c.toString()},
+                        {"isCompanion", true},
+                        {"platformKind", QStringLiteral("unknown")},
+                        {"statusKind", QStringLiteral("active")},
+                        {"deviceName", QString()},
+                        {"isCurrent", false},
+                        {"timeText", QString()},
+                        {"expireText", QString()},
+                    });
                 }
             }
         } else if (devsVal.isArray()) {

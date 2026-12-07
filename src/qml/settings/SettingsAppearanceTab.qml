@@ -586,11 +586,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: I18n.t(
-                    "Nhấn vào khung để thử nhanh bằng phím ↑ / ↓, ← / → hoặc cuộn chuột. Ngoài Cài đặt: dùng %1 / %2, %3 hoặc Ctrl + cuộn chuột.",
-                    "Click here to test with ↑ / ↓, ← / → or the mouse wheel. Outside Settings: use %1 / %2, %3, or Ctrl + scroll."
-                ).arg(ZaloClient.shortcuts.primaryText("app.zoomIn"))
-                 .arg(ZaloClient.shortcuts.primaryText("app.zoomOut"))
-                 .arg(ZaloClient.shortcuts.primaryText("app.zoomReset"))
+                    "Phóng to hoặc thu nhỏ toàn bộ chữ, biểu tượng và khung giao diện Zalos.",
+                    "Adjust the size of text, icons, and layout across Zalos."
+                )
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor

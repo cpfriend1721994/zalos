@@ -91,6 +91,7 @@ public:
     QString groupCallPickerId() const { return m_groupCallPickerId; }
     Q_INVOKABLE void openGroupCallPicker(const QString& groupId);
     Q_INVOKABLE void closeGroupCallPicker();
+    Q_INVOKABLE void requestLogoutConfirm();
 
     void reset();
 
@@ -105,6 +106,7 @@ signals:
     void businessToolsModalChanged();
     void bankAccountsModalChanged();
     void groupCallPickerChanged();
+    void logoutConfirmRequested();
 
 private:
     bool m_showSettingsModal{false};

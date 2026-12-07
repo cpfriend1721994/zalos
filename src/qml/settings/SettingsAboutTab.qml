@@ -7,25 +7,6 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
-    ListModel {
-        id: linkedDevicesModel
-        Component.onCompleted: aboutTab.syncLinkedDevices()
-    }
-
-    function syncLinkedDevices(): void {
-        linkedDevicesModel.clear();
-        const devices = ZaloClient.linkedDevices;
-        for (let i = 0; i < devices.length; ++i)
-            linkedDevicesModel.append({ isCompanion: !!devices[i].isCompanion, timeText: String(devices[i].timeText || "") });
-    }
-
-    Connections {
-        target: ZaloClient
-        function onLinkedDevicesChanged() {
-            aboutTab.syncLinkedDevices();
-        }
-    }
-
     SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
 
     Rectangle {
@@ -331,70 +312,6 @@ ColumnLayout {
             iconName: "help"
             text: I18n.t("Báo lỗi", "Report issue")
             onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues")
-        }
-    }
-
-    ColumnLayout {
-        visible: ZaloClient.isLoggedIn
-        Layout.fillWidth: true
-        spacing: 8
-        Component.onCompleted: if (visible) ZaloClient.refreshLinkedDevices()
-        onVisibleChanged: if (visible) ZaloClient.refreshLinkedDevices()
-
-        Text {
-            Layout.fillWidth: true
-            text: I18n.t("Thiết bị liên kết", "Linked devices")
-            font.family: Theme.fontFamily
-            font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
-        }
-
-        Text {
-            textFormat: Text.PlainText
-            visible: ZaloClient.linkedDevices.length === 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: ZaloClient.linkedDevicesLoading
-                  ? I18n.t("Đang tải danh sách thiết bị…", "Loading devices…")
-                  : I18n.t("Chưa có dữ liệu thiết bị liên kết.", "No linked device data returned.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
-        }
-
-        Repeater {
-            model: linkedDevicesModel
-            delegate: Rectangle {
-                id: devRow
-                required property bool isCompanion
-                required property string timeText
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(38)
-                radius: Theme.radiusMedium
-                color: ThemeManager.cardBackgroundColor
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.fillWidth: true
-                        text: I18n.t("Thiết bị Zalo", "Zalo device") + (devRow.isCompanion ? " (" + I18n.t("đi kèm", "companion") + ")" : "")
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.textColor
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        text: devRow.timeText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-                }
-            }
         }
     }
 }

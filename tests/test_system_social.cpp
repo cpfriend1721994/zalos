@@ -1482,6 +1482,66 @@ private slots:
         };
         checkChildren(contentItem);
     }
+
+    void testLinkedDevicesParsingAndAextFallback() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/devices/linked"))) return TestSupport::jsonEnvelope(1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{
+                {"devices", QJsonObject{
+                    {"masterId", QStringLiteral("master-1")},
+                    {"lastUpdateTs", 1735689600000LL},
+                    {"companions", QJsonArray{
+                        QJsonObject{{"id", 42}, {"platform", 2}, {"status", 1}, {"expireTs", 1767225600000LL}},
+                        QJsonObject{{"id", 43}, {"platform", 1}, {"status", 0}, {"expireTs", 1767225600000LL}},
+                        QJsonObject{{"id", 44}, {"platform", 0}, {"status", 2}},
+                    }},
+                }},
+            });
+        });
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QJsonObject info = api.loginInfo(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(info);
+
+        QJsonObject noAextInfo = info;
+        QJsonObject svcMap = noAextInfo.value(QStringLiteral("zpw_service_map_v3")).toObject();
+        svcMap.remove(QStringLiteral("aext"));
+        noAextInfo.insert(QStringLiteral("zpw_service_map_v3"), svcMap);
+        client.apiClient()->session()->setLoginInfoForTesting(noAextInfo);
+        const QStringList aextFallback = client.apiClient()->session()->serviceUrls(QStringLiteral("aext"));
+        QCOMPARE(aextFallback, QStringList{QStringLiteral("https://aextra-wpa.chat.zalo.me")});
+
+        client.apiClient()->session()->setLoginInfoForTesting(info);
+        client.refreshLinkedDevices(false);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/devices/linked")), 1, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.linkedDevices().size(), 4, 3000);
+
+        const QVariantList devs = client.linkedDevices();
+        QCOMPARE(devs.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("master-1"));
+        QCOMPARE(devs.at(0).toMap().value(QStringLiteral("isCompanion")).toBool(), false);
+        QCOMPARE(devs.at(0).toMap().value(QStringLiteral("platformKind")).toString(), QStringLiteral("mobile"));
+
+        QCOMPARE(devs.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("42"));
+        QCOMPARE(devs.at(1).toMap().value(QStringLiteral("isCompanion")).toBool(), true);
+        QCOMPARE(devs.at(1).toMap().value(QStringLiteral("platformKind")).toString(), QStringLiteral("pc"));
+        QCOMPARE(devs.at(1).toMap().value(QStringLiteral("statusKind")).toString(), QStringLiteral("active"));
+        QVERIFY(!devs.at(1).toMap().value(QStringLiteral("expireText")).toString().isEmpty());
+
+        QCOMPARE(devs.at(2).toMap().value(QStringLiteral("platformKind")).toString(), QStringLiteral("web"));
+        QCOMPARE(devs.at(2).toMap().value(QStringLiteral("statusKind")).toString(), QStringLiteral("stale"));
+
+        QCOMPARE(devs.at(3).toMap().value(QStringLiteral("platformKind")).toString(), QStringLiteral("mobile"));
+        QCOMPARE(devs.at(3).toMap().value(QStringLiteral("statusKind")).toString(), QStringLiteral("deactivated"));
+
+        client.refreshLinkedDevices(false);
+        QTest::qWait(50);
+        QCOMPARE(api.count(QStringLiteral("/api/devices/linked")), 1);
+
+        client.refreshLinkedDevices(true);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/devices/linked")), 2, 3000);
+    }
 };
 
 int runSocialTests(int argc, char** argv) {

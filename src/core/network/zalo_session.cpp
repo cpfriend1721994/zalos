@@ -524,6 +524,9 @@ QStringList ZaloSession::serviceUrls(const QString& service) const {
     if (urls.isEmpty() && service == QLatin1String("settings")) {
         urls = QJsonArray{QStringLiteral("https://wpa.chat.zalo.me")};
     }
+    if (urls.isEmpty() && service == QLatin1String("aext")) {
+        urls = QJsonArray{QStringLiteral("https://aextra-wpa.chat.zalo.me")};
+    }
     QStringList out;
     for (const QJsonValue& v : urls) {
         const QString url = v.toString();
