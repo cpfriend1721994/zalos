@@ -1502,16 +1502,23 @@ void ZaloClient::hideConversation(const QString& id, bool hide) {
 
 void ZaloClient::archiveConversation(const QString& id, bool archive) {
     if (id.isEmpty()) return;
+    const bool wasArchived = m_archivedThreads.contains(id);
+    if (wasArchived == archive) return;
+    const quint64 opGen = ++m_archiveOpGen[id];
+    if (archive) m_archivedThreads.insert(id);
+    else m_archivedThreads.remove(id);
+    m_conversationModel->setArchivedThreads(m_archivedThreads);
+    emit conversationFlagsChanged();
+    QPointer<ZaloClient> self(this);
     m_apiClient->session()->setArchivedChat(id, isGroupThread(id), archive,
-                                            [this, id, archive](bool ok, const QJsonValue&, const QString& error, int) {
-        if (!ok) {
-            emit notice(L("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ") + friendlyError(error));
-            return;
-        }
-        if (archive) m_archivedThreads.insert(id);
-        else m_archivedThreads.remove(id);
-        m_conversationModel->setArchivedThreads(m_archivedThreads);
-        emit conversationFlagsChanged();
+                                            [self, id, wasArchived, opGen](bool ok, const QJsonValue&, const QString& error, int) {
+        if (!self) return;
+        if (ok || self->m_archiveOpGen.value(id) != opGen) return;
+        if (wasArchived) self->m_archivedThreads.insert(id);
+        else self->m_archivedThreads.remove(id);
+        self->m_conversationModel->setArchivedThreads(self->m_archivedThreads);
+        emit self->conversationFlagsChanged();
+        emit self->notice(self->L("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ") + self->friendlyError(error));
     });
 }
 

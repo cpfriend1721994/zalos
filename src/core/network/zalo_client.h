@@ -285,6 +285,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool receiveStrangerMessage READ receiveStrangerMessage NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool acceptStrangerCall READ acceptStrangerCall NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(int viewBirthday READ viewBirthday NOTIFY serverSettingsChanged FINAL)
+    Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(QVariantList reminders READ reminders NOTIFY remindersChanged FINAL)
     Q_PROPERTY(bool isLoadingReminders READ isLoadingReminders NOTIFY remindersChanged FINAL)
     Q_PROPERTY(QVariantList sentFriendRequests READ sentFriendRequests NOTIFY sentFriendRequestsChanged FINAL)
@@ -519,6 +520,8 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     bool hideStrangers() const { return m_hideStrangers; }
     Q_INVOKABLE void setHideStrangers(bool val);
+    bool splitPriorityInbox() const { return m_serverSettings.value(QStringLiteral("archivedChatStatus"), 1) != 0; }
+    void setSplitPriorityInbox(bool enabled);
     QVariantMap replyTarget() const { return m_replyTarget; }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
@@ -922,6 +925,7 @@ public:
     Q_INVOKABLE void hideWindowToTray();
 
     Q_INVOKABLE bool generateThumbnail(const QString& inputPath, const QString& outputPath, int width = 256, int height = 256);
+    Q_INVOKABLE QString cachedVideoThumbnail(const QString& key) const;
     Q_INVOKABLE void syncOfflineData();
 
     Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);
@@ -1291,6 +1295,7 @@ private:
     HiddenChats* m_hiddenChats{nullptr};
     QTimer* m_expiryTimer{nullptr};
     QSet<QString> m_archivedThreads;
+    QHash<QString, quint64> m_archiveOpGen;
     QHash<QString, qint64> m_autoDeleteTtl;
     QSet<QString> m_historyLoaded;
     QString m_myUid;

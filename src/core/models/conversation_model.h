@@ -46,6 +46,7 @@ class ConversationModel : public QAbstractListModel {
     Q_PROPERTY(bool strangerOnly READ strangerOnly WRITE setStrangerOnly NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY filterChanged FINAL)
     Q_PROPERTY(int totalUnreadCount READ totalUnreadCount NOTIFY unreadCountChanged FINAL)
+    Q_PROPERTY(int archivedUnreadCount READ archivedUnreadCount NOTIFY unreadCountChanged FINAL)
 
 public:
     enum Roles {
@@ -95,6 +96,8 @@ public:
     void setHiddenPinReveal(bool reveal);
     bool hiddenPinReveal() const { return m_hiddenPinReveal; }
     void setArchivedThreads(const QSet<QString>& ids);
+    void setSplitPriorityInbox(bool enabled);
+    bool splitPriorityInbox() const { return m_splitPriorityInbox; }
     bool strangerOnly() const { return m_strangerOnly; }
     Q_INVOKABLE void setStrangerOnly(bool on);
     void setHideStrangers(bool on);
@@ -103,6 +106,7 @@ public:
     Q_INVOKABLE QVariantMap menuState(const QString& convId) const;
     void applyLabels(const QHash<QString, QVariantMap>& labels);
     Q_INVOKABLE int totalUnreadCount() const;
+    Q_INVOKABLE int archivedUnreadCount() const;
     Q_INVOKABLE bool hasAnyUnreadMention() const;
     Q_INVOKABLE bool allUnreadMuted() const;
 
@@ -175,6 +179,7 @@ private:
     QSet<QString> m_hiddenIds;
     bool m_hiddenPinReveal{false};
     QSet<QString> m_archivedIds;
+    bool m_splitPriorityInbox{true};
     bool m_strangerOnly{false};
     bool m_hideStrangers{false};
     bool m_friendsKnown{false};

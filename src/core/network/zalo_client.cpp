@@ -1242,6 +1242,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_strangerLocks.clear();
     if (m_strangerUnlockTimer) m_strangerUnlockTimer->stop();
     m_archivedThreads.clear();
+    m_archiveOpGen.clear();
     m_autoDeleteTtl.clear();
     m_pollFetchedAt.clear();
     m_pollDetails.clear();
@@ -2226,7 +2227,12 @@ void ZaloClient::applyServerSettings(const QJsonValue& data) {
     for (auto it = parsed.constBegin(); it != parsed.constEnd(); ++it) {
         m_serverSettings[it.key()] = it.value();
     }
+    if (m_conversationModel) m_conversationModel->setSplitPriorityInbox(splitPriorityInbox());
     emit serverSettingsChanged();
+}
+
+void ZaloClient::setSplitPriorityInbox(bool enabled) {
+    setServerSetting(QStringLiteral("archivedChatStatus"), enabled ? 1 : 0);
 }
 
 void ZaloClient::loadServerSettings() {
@@ -2247,6 +2253,9 @@ void ZaloClient::setServerSetting(const QString& type, int value) {
     const bool hadPrevious = m_serverSettings.contains(type);
     const int previous = m_serverSettings.value(type);
     m_serverSettings[type] = value;
+    if (m_conversationModel && type == QLatin1String("archivedChatStatus")) {
+        m_conversationModel->setSplitPriorityInbox(value != 0);
+    }
     emit serverSettingsChanged();
     QPointer<ZaloClient> self(this);
     m_apiClient->session()->updateSetting(type, value, [self, type, hadPrevious, previous](bool ok, const QJsonValue&, const QString& error, int) {
@@ -2254,6 +2263,9 @@ void ZaloClient::setServerSetting(const QString& type, int value) {
         if (ok) return;
         if (hadPrevious) self->m_serverSettings[type] = previous;
         else self->m_serverSettings.remove(type);
+        if (self->m_conversationModel && type == QLatin1String("archivedChatStatus")) {
+            self->m_conversationModel->setSplitPriorityInbox(self->splitPriorityInbox());
+        }
         emit self->serverSettingsChanged();
         emit self->notice(self->L("Không thể cập nhật cài đặt: ", "Couldn't update setting: ") + self->friendlyError(error));
     });

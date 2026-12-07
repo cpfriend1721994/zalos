@@ -90,7 +90,7 @@ private:
     static constexpr const char* kServices[] = {
         "profile", "chat", "group", "group_poll", "group_board", "group_cloud_message", "friend", "friend_board",
         "alias", "sticker", "file", "message", "zimsg", "reaction", "label", "conversation", "quick_message",
-        "catalog", "auto_reply", "aext"};
+        "catalog", "auto_reply", "aext", "settings"};
 
     static int contentLength(const QByteArray& headers) {
         for (const QByteArray& line : headers.split('\n')) {

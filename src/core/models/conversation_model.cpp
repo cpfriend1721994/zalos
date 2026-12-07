@@ -130,7 +130,7 @@ void ConversationModel::emitUnreadChanged() {
 
 bool ConversationModel::passesFilter(const ConversationItem& item, const QStringList& terms) const {
     const bool searching = !terms.isEmpty();
-    const bool isArchived = m_archivedIds.contains(item.id);
+    const bool isArchived = m_splitPriorityInbox && m_archivedIds.contains(item.id);
     const bool isHidden = m_hiddenIds.contains(item.id);
     if (isHidden && (!searching || m_hiddenPinReveal)) return false;
     auto typeFiltered = [&]() {
@@ -554,6 +554,18 @@ void ConversationModel::setArchivedThreads(const QSet<QString>& ids) {
     if (ids == m_archivedIds) return;
     m_archivedIds = ids;
     refilter();
+    emitUnreadChanged();
+    emit filterChanged();
+}
+
+void ConversationModel::setSplitPriorityInbox(bool enabled) {
+    if (enabled == m_splitPriorityInbox) return;
+    m_splitPriorityInbox = enabled;
+    if (!m_splitPriorityInbox && m_viewMode == QLatin1String("archived")) {
+        m_viewMode = QStringLiteral("normal");
+    }
+    refilter();
+    emitUnreadChanged();
     emit filterChanged();
 }
 
@@ -742,6 +754,17 @@ int ConversationModel::totalUnreadCount() const {
     return total;
 }
 
+int ConversationModel::archivedUnreadCount() const {
+    if (!m_splitPriorityInbox) return 0;
+    int total = 0;
+    for (const auto& item : m_allItems) {
+        if (!m_hiddenIds.contains(item.id) && m_archivedIds.contains(item.id)) {
+            total += item.unreadCount;
+        }
+    }
+    return total;
+}
+
 bool ConversationModel::allUnreadMuted() const {
     bool anyUnread = false;
     for (const auto& item : m_allItems) {
@@ -771,6 +794,7 @@ void ConversationModel::clearAll() {
     m_hiddenIds.clear();
     m_hiddenPinReveal = false;
     m_archivedIds.clear();
+    m_splitPriorityInbox = true;
     m_strangerOnly = false;
     m_friendsKnown = false;
     m_friendIds.clear();

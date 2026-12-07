@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "media/media_utils.h"
 
 class TestSystemSocial : public QObject {
     Q_OBJECT
@@ -1616,6 +1617,62 @@ private slots:
         client.clearSidebarLookup();
         QCOMPARE(client.sidebarLookupHasResult(), false);
         QVERIFY(client.sidebarLookupUser()->uid().isEmpty());
+    }
+
+    void testPriorityInboxAndVideoThumbCache() {
+        bool archiveShouldFail = true;
+        TestSupport::LoopbackApi api([&archiveShouldFail](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/archivedchat/update"))) {
+                return archiveShouldFail ? TestSupport::jsonEnvelope(1)
+                                         : TestSupport::jsonEnvelope(0);
+            }
+            if (r.target.contains(QStringLiteral("/api/setting/update"))) {
+                return TestSupport::jsonEnvelope(0);
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+
+        ConversationItem conv1;
+        conv1.id = QStringLiteral("u-other-1");
+        conv1.name = QStringLiteral("Other User");
+        conv1.unreadCount = 4;
+        client.conversationModel()->upsertConversation(conv1);
+
+        QCOMPARE(client.splitPriorityInbox(), true);
+        client.archiveConversation(QStringLiteral("u-other-1"), true);
+        QCOMPARE(client.isConversationArchived(QStringLiteral("u-other-1")), true);
+        QCOMPARE(client.conversationModel()->archivedUnreadCount(), 4);
+
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/archivedchat/update")), 1, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.isConversationArchived(QStringLiteral("u-other-1")), false, 3000);
+        QCOMPARE(client.conversationModel()->archivedUnreadCount(), 0);
+
+        archiveShouldFail = false;
+        client.archiveConversation(QStringLiteral("u-other-1"), true);
+        QCOMPARE(client.isConversationArchived(QStringLiteral("u-other-1")), true);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/archivedchat/update")), 2, 3000);
+        QCOMPARE(client.isConversationArchived(QStringLiteral("u-other-1")), true);
+        QCOMPARE(client.conversationModel()->archivedUnreadCount(), 4);
+
+        client.applyServerSettingsForTesting(QJsonObject{{"archivedChatStatus", 0}});
+        QCOMPARE(client.splitPriorityInbox(), false);
+        QCOMPARE(client.conversationModel()->archivedUnreadCount(), 0);
+
+        client.setSplitPriorityInbox(true);
+        QCOMPARE(client.splitPriorityInbox(), true);
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/setting/update")), 1, 3000);
+
+        const QString key = QStringLiteral("https://example.invalid/video-thumb-test.mp4");
+        const QByteArray fakePng("fake-png-data");
+        const QString saved = Zalos::Core::Media::MediaUtils::saveVideoThumbCache(key, fakePng);
+        QVERIFY(!saved.isEmpty());
+        QCOMPARE(client.cachedVideoThumbnail(key), saved);
+        QFile::remove(saved);
     }
 };
 

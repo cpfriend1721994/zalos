@@ -2868,8 +2868,8 @@ private slots:
                     if (QQuickItem* hit = findFirst(child, pred)) return hit;
                 return nullptr;
             };
-        const QStringList titles{QStringLiteral("Tất cả"), QStringLiteral("Chưa đọc"), QStringLiteral("Khác"), QStringLiteral("Nhắn tôi")};
-        const QStringList englishTitles{QStringLiteral("All"), QStringLiteral("Unread"), QStringLiteral("Other"), QStringLiteral("Direct")};
+        const QStringList titles{QStringLiteral("Ưu tiên"), QStringLiteral("Chưa đọc"), QStringLiteral("Khác"), QStringLiteral("Nhắn tôi")};
+        const QStringList englishTitles{QStringLiteral("Priority"), QStringLiteral("Unread"), QStringLiteral("Other"), QStringLiteral("Direct")};
 
         QStringList report;
         for (const int pct : {80, 90, 100, 110, 125, 150}) {

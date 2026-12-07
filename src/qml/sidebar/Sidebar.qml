@@ -273,20 +273,43 @@ Rectangle {
         id: vtab
         property string viewKey: ""
         property string title: ""
+        property int badgeCount: 0
         property int fontPx: Theme.fontBody
         readonly property bool selected: ZaloClient.conversationModel.viewMode === vtab.viewKey
         signal clicked()
         height: parent ? parent.height : 36
-        width: vtabLabel.implicitWidth
-        Text {
-            textFormat: Text.PlainText
-            id: vtabLabel
+        width: vtabRow.implicitWidth
+        Row {
+            id: vtabRow
             anchors.centerIn: parent
-            text: vtab.title
-            font.family: Theme.fontFamily
-            font.weight: vtab.selected ? Font.DemiBold : Font.Normal
-            font.pixelSize: vtab.fontPx
-            color: vtab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            spacing: Theme.dp(4)
+            Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: vtab.title
+                font.family: Theme.fontFamily
+                font.weight: vtab.selected ? Font.DemiBold : Font.Normal
+                font.pixelSize: vtab.fontPx
+                color: vtab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            }
+            Rectangle {
+                visible: vtab.badgeCount > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(Theme.dp(16), vtabBadgeText.implicitWidth + Theme.dp(8))
+                height: Theme.dp(15)
+                radius: height / 2
+                color: Theme.badgeRed
+                Text {
+                    id: vtabBadgeText
+                    textFormat: Text.PlainText
+                    anchors.centerIn: parent
+                    text: vtab.badgeCount > 99 ? "99+" : String(vtab.badgeCount)
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: Theme.fontMicro
+                    color: Theme.textOnColor
+                }
+            }
         }
         Rectangle {
             anchors.bottom: parent.bottom
@@ -755,8 +778,12 @@ Rectangle {
             id: tabBar
             visible: !root.searching
             Layout.fillWidth: true
-            readonly property list<string> tabTitles: [I18n.t("Tất cả", "All"), I18n.t("Chưa đọc", "Unread"),
-                                                       I18n.t("Khác", "Other"), I18n.t("Nhắn tôi", "Direct")]
+            readonly property list<string> tabTitles: [
+                ZaloClient.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All"),
+                I18n.t("Chưa đọc", "Unread"),
+                I18n.t("Khác", "Other"),
+                I18n.t("Nhắn tôi", "Direct")
+            ]
             Layout.preferredHeight: Theme.dp(36)
 
             Flickable {
@@ -790,11 +817,13 @@ Rectangle {
                         title: tabBar.tabTitles[1]
                     }
 
-                    TabDivider {}
+                    TabDivider { visible: ZaloClient.splitPriorityInbox }
 
                     ViewTab {
+                        visible: ZaloClient.splitPriorityInbox
                         viewKey: "archived"
                         title: tabBar.tabTitles[2]
+                        badgeCount: ZaloClient.conversationModel.archivedUnreadCount
                         onClicked: ZaloClient.conversationModel.setViewMode("archived")
                     }
 
@@ -1826,8 +1855,9 @@ Rectangle {
                     }
                 }
             }
-            ZMenuDivider {}
+            ZMenuDivider { visible: ZaloClient.splitPriorityInbox }
             ZMenuRow {
+                visible: ZaloClient.splitPriorityInbox
                 readonly property bool archived: (root.menuRevision >= 0 && ZaloClient.isConversationArchived(root.menuConvId))
                 icon: "archive"
                 label: archived ? I18n.t("Đưa về hội thoại chính", "Move back to main chats")
