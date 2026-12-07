@@ -1,5 +1,6 @@
 #include "pc_backup.h"
 #include "core/network/url_policy.h"
+#include "core/network/json_view.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
@@ -63,19 +64,51 @@ QJsonValue sanitizeReferenceValues(const QJsonValue& value, const QString& key =
 }
 
 QJsonObject toWire(const QJsonObject& input) {
+    auto resolvedType = [](const QJsonObject& obj) -> QString {
+        const QString origin = obj.value("originMsgType").toString().trimmed();
+        if (!origin.isEmpty()) return origin;
+        const QJsonValue mv = obj.value("msgType");
+        bool numeric = mv.isDouble();
+        qint64 code = numeric ? qint64(mv.toDouble()) : 0;
+        if (mv.isString()) code = mv.toString().trimmed().toLongLong(&numeric);
+        if (numeric) {
+            switch (code) {
+            case 2: case 32: return QStringLiteral("chat.photo");
+            case 3: case 5: case 31: return QStringLiteral("chat.voice");
+            case 4: case 36: return QStringLiteral("chat.sticker");
+            case 6: case 38: return QStringLiteral("chat.contact");
+            case 7: return QStringLiteral("chat.gif");
+            case 17: return QStringLiteral("chat.location.new");
+            case 18: case 44: return QStringLiteral("chat.video.msg");
+            case 19: case 46: return QStringLiteral("share.file");
+            case 20: return QStringLiteral("chat.undo");
+            case 21: return QStringLiteral("chat.list.action");
+            case 25: return QStringLiteral("chat.ecard");
+            case 26: return QStringLiteral("group.poll");
+            case 52: return QStringLiteral("chat.webcontent");
+            case 53: return QStringLiteral("chat.webcontent.v2");
+            case 2506: return QStringLiteral("chat.todo");
+            case -27: return QStringLiteral("chat.delete.everyone");
+            case 1:
+            default: return QStringLiteral("webchat");
+            }
+        }
+        const QString ms = mv.toString().trimmed();
+        return ms.isEmpty() ? QStringLiteral("webchat") : ms;
+    };
+    const QString type = resolvedType(input);
     auto record = sanitizeReferenceValues(input).toObject();
-    if (input.value("originMsgType").toString("webchat") == "webchat" && input.value("message").isString())
+    if (type == "webchat" && input.value("message").isString())
         record["message"] = input.value("message");
     QJsonObject wire = record;
     wire["_zaloPcRecord"] = record;
     wire["uidFrom"] = record.value("fromUid");
     wire["idTo"] = record.value("toUid");
     wire["content"] = record.value("message");
-    wire["msgType"] = record.value("originMsgType").toString("webchat");
+    wire["msgType"] = type;
     if (record.contains("properties")) wire["propertyExt"] = record.value("properties");
-    const QString type = wire.value("msgType").toString();
     if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" || type == "chat.video.msg") {
-        auto body = record.value("message").toObject();
+        auto body = Network::jsonObjectOf(record.value("message"));
         QString href = body.value("oriUrl").toString();
         if (href.isEmpty()) href = body.value("hdUrl").toString();
         if (href.isEmpty()) href = body.value("normalUrl").toString();

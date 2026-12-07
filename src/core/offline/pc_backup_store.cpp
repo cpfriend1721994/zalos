@@ -3,6 +3,7 @@
 #include "media_archive.h"
 #include "core/network/json_view.h"
 #include "core/network/url_policy.h"
+#include "core/network/media_caption.h"
 #include "core/fs/file_utils.h"
 #include <QDateTime>
 #include <algorithm>
@@ -83,6 +84,11 @@ Models::MessageItem stored(const QJsonObject& wire, const QString& uid, bool eng
     item.quoteText = quote.value("msg").toString();
     item.expireOn = ZaloOfflineStore::expiryOf(wire, item.ts);
     Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+    if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle" || type == "chat.video.msg"
+        || item.messageType == "image" || item.messageType == "video") {
+        const QString rawCaption = content.isString() ? content.toString() : first(body, {"title", "description", "caption"});
+        item.text = Network::sanitizeMediaCaption(rawCaption, {item.mediaUrl, item.href});
+    }
     const int pcType = wire.value("_zaloPcRecord").toObject().value("msgType").toInt();
     if (type == "chat.undo" || type == "chat.delete.everyone" || pcType == 20 || pcType == -27) {
         item.isRecalled = true;
@@ -177,7 +183,12 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
         if (item.ts >= c.lastTs) {
             static const QRegularExpression breaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
             c.lastTs = item.ts;
-            c.lastMessage = QString(item.text).replace(breaks, QStringLiteral(" "));
+            QString preview = QString(item.text).replace(breaks, QStringLiteral(" "));
+            if (preview.isEmpty()) {
+                if (item.messageType == QLatin1String("image")) preview = QStringLiteral("[Hình ảnh]");
+                else if (item.messageType == QLatin1String("video")) preview = QStringLiteral("[Video]");
+            }
+            c.lastMessage = preview;
             c.timestampStr = item.timeStr;
         }
         const QString kind = item.messageType == "image" ? "photos" : item.messageType == "video" ? "videos"

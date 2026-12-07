@@ -63,6 +63,15 @@ QString localizedServerNotice(const QString& text, bool english) {
                    : QStringLiteral("%1 không muốn nhận tin nhắn từ người lạ.").arg(who);
 }
 
+bool isFriendSystemNoticeText(const QString& text) {
+    const QString t = text.trimmed();
+    if (t.isEmpty() || t.size() > 120 || t.contains(QLatin1Char('\n'))) return false;
+    static const QRegularExpression re(
+        QStringLiteral(R"(^(?:B\x{1EA1}n v\x{1EEB}a k\x{1EBF}t b\x{1EA1}n v\x{1EDB}i .+|You just became friends with .+|B\x{1EA1}n v\x{E0} .+ \x{0111}\x{E3} tr\x{1EDF} th\x{E0}nh b\x{1EA1}n b\x{E8}\.?|You and .+ are now friends\.?|.+ \x{0111}\x{E3} \x{0111}\x{1ED3}ng \x{FD} k\x{1EBF}t b\x{1EA1}n\.?|.+ accepted your friend request\.?)$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    return re.match(t).hasMatch();
+}
+
 QJsonObject parseNestedJsonObject(const QJsonValue& raw) {
     if (raw.isObject()) return raw.toObject();
     if (!raw.isString()) return {};
@@ -155,7 +164,7 @@ QString cleanQuoteText(const QString& raw) {
 
 QString quoteCaption(const QString& raw) {
     const QString t = cleanQuoteText(raw);
-    if (t.isEmpty() || isWebUrl(t) || isImageUrlOrName(t)) return {};
+    if (t.isEmpty() || isWebUrl(t) || isImageUrlOrName(t) || Zalos::Core::Network::isBareLocalMediaPath(t)) return {};
     if (t.size() > 20 && !t.contains(QLatin1Char(' ')) && !t.contains(QLatin1Char('.'))) return {};
     return t;
 }
@@ -330,12 +339,16 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
 
     const QString type = msg.value("msgType").toString();
     QJsonValue content = msg.value("content");
-    if (content.isString() && !type.isEmpty() && type != QLatin1String("webchat")) {
+    if (content.isString() && !type.isEmpty()) {
         const QString trimmed = content.toString().trimmed();
         if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
             const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
-            if (doc.isObject()) content = doc.object();
-            else if (doc.isArray()) content = doc.array();
+            if (type != QLatin1String("webchat")) {
+                if (doc.isObject()) content = doc.object();
+                else if (doc.isArray()) content = doc.array();
+            } else if (doc.isObject() && jsonStringIs(doc.object().value(QLatin1String("action")), QLatin1StringView("msginfo.actionlist"))) {
+                content = doc.object();
+            }
         }
     }
     const QJsonObject obj = content.toObject();
@@ -345,6 +358,9 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     if (content.isString()) {
         item.text = content.toString();
         label = item.text;
+        if (!msg.contains(QLatin1String("quote")) && isFriendSystemNoticeText(item.text)) {
+            item.messageType = QStringLiteral("system");
+        }
         for (const char* key : {"textProperties", "params", "propertyExt"}) {
             const QJsonObject props = parseNestedJsonObject(msg.value(QLatin1String(key)));
             QVariantList styles;
@@ -360,6 +376,28 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
                 break;
             }
         }
+    } else if (!obj.isEmpty() && jsonStringIs(obj.value("action"), QLatin1StringView("msginfo.actionlist"))) {
+        item.messageType = QStringLiteral("system");
+        const QJsonObject msgMap = objParams.value(QLatin1String("msg")).toObject().isEmpty()
+            ? objParams.value(QLatin1String("customMsg")).toObject().value(QLatin1String("msg")).toObject()
+            : objParams.value(QLatin1String("msg")).toObject();
+        const QString langKey = m_appLanguage == QLatin1String("en") ? QStringLiteral("en") : QStringLiteral("vi");
+        QString localized = msgMap.value(langKey).toString();
+        if (localized.isEmpty()) localized = msgMap.value(QStringLiteral("vi")).toString(msgMap.value(QStringLiteral("en")).toString());
+        if (!localized.isEmpty()) {
+            const QJsonArray hl = !objParams.value(QLatin1String("highLightsV2")).toArray().isEmpty()
+                ? objParams.value(QLatin1String("highLightsV2")).toArray()
+                : (!objParams.value(QLatin1String("highLights")).toArray().isEmpty()
+                       ? objParams.value(QLatin1String("highLights")).toArray()
+                       : objParams.value(QLatin1String("customMsg")).toObject().value(QLatin1String("highLightsV2")).toArray());
+            localized = fillHighlights(localized, hl);
+        }
+        QString text = localized.trimmed();
+        if (text.isEmpty()) text = obj.value(QLatin1String("title")).toString().trimmed();
+        if (text.isEmpty()) text = obj.value(QLatin1String("description")).toString().trimmed();
+        item.text = displayServerText(localizedServerNotice(text, m_appLanguage == QLatin1String("en")));
+        if (item.text.isEmpty()) item.text = L("Thông báo hệ thống", "System notice");
+        label = item.text;
     } else if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle") {
         item.messageType = QStringLiteral("image");
         item.mediaUrl = pickString(obj, {"thumb", "thumbUrl", "hd"});
@@ -564,6 +602,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
                           {"suggestStickers", true}};
             label = L("[Sinh nhật] ", "[Birthday] ") + item.text;
         } else if (!localized.isEmpty() && !isGroup && webType != 9
+                   && !isFriendSystemNoticeText(localized)
                    && params.value("customMsg").toObject().value("highLightsV2").toArray().isEmpty()
                    && templateId != QLatin1String("templateId=11366") && templateId != QLatin1String("templateId=10709")
                    && templateId != QLatin1String("templateId=10667")) {
@@ -606,7 +645,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             const QString desc = obj.value("description").toString();
             item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}};
             label = L("[Liên kết] ", "[Link] ") + item.text;
-        } else if (!isGroup && webType != 6 && webType != 16 && webType != 19) {
+        } else if (!isGroup && webType != 6 && webType != 16 && webType != 19 && !isFriendSystemNoticeText(title)) {
             item.messageType = QStringLiteral("link");
             item.mediaUrl = obj.value("thumb").toString();
             const QString desc = webType == 34 && !title.isEmpty() ? title : obj.value("description").toString();
@@ -1867,7 +1906,12 @@ void ZaloClient::migrateCachedParses() {
     const QString owner = m_offlineStore->ownerUid();
     const Offline::ZaloOfflineStore::StoredReparseFn parse =
         [this](const QJsonObject& raw, bool isGroup, Models::MessageItem* out) {
-            if (!isReparsedOnLoad(raw.value("msgType").toString()) && !raw.contains("quote")
+            const QString msgType = raw.value("msgType").toString();
+            const QJsonValue content = raw.value("content");
+            const bool webchatNotice = msgType == QLatin1String("webchat")
+                && (content.isObject() || (content.isString() && (content.toString().trimmed().startsWith(QLatin1Char('{'))
+                                                                  || isFriendSystemNoticeText(content.toString()))));
+            if (!isReparsedOnLoad(msgType) && !webchatNotice && !raw.contains("quote")
                 && !raw.contains("mentions")) return false;
             QString thread, preview;
             *out = toMessageItem(raw, isGroup, &thread, &preview);
@@ -2646,6 +2690,16 @@ QString ZaloClient::uniqueFilePath(const QString& dir, const QString& fileName) 
 
 void ZaloClient::downloadToFile(const QString& url, const QString& path, std::function<void(const QString& error)> done,
                                 std::function<void(qint64, qint64)> progress) {
+    if (m_mediaArchive) {
+        const QString archived = m_mediaArchive->localPathForUrl(url);
+        if (!archived.isEmpty() && QFile::exists(archived)) {
+            QFile::remove(path);
+            const bool copied = QFile::copy(archived, path)
+                && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+            done(copied ? QString() : QStringLiteral("local_file_error"));
+            return;
+        }
+    }
     const QUrl u(url);
     if (u.isLocalFile()) {
         QFile::remove(path);
@@ -3475,6 +3529,15 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
         QTimer::singleShot(300, this, [self, convId, msgId]() {
             if (self && self->m_currentConvId == convId) emit self->reactionJumpRequested(msgId);
         });
+        return;
+    }
+    if (key.startsWith(QLatin1String("friend_request:"))) {
+        const QString uid = key.mid(15);
+        if (action == QLatin1String("accept") && !locked && !uid.isEmpty()) {
+            acceptFriendRequest(uid);
+        }
+        openFriendRequests();
+        emit windowActivationRequested(activationToken);
         return;
     }
     if (!key.startsWith(QLatin1String("thread:"))) return;

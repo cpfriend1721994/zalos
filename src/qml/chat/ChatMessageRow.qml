@@ -275,7 +275,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
-            color: systemLinkMouse.enabled ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            color: systemLinkMouse.enabled ? Theme.linkColor : ThemeManager.secondaryTextColor
 
             MouseArea {
                 id: systemLinkMouse

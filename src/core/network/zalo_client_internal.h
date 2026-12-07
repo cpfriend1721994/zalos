@@ -16,6 +16,7 @@
 #include "network/zalo_session.h"
 #include "network/error_catalog.h"
 #include "network/url_policy.h"
+#include "network/media_caption.h"
 #include "network/message_scheduler.h"
 #include "platform/desktop_notifications.h"
 #include "media/voice_recorder.h"
@@ -139,14 +140,16 @@ inline QString pickString(const QJsonObject& obj, std::initializer_list<const ch
 
 inline QString captionOf(const QJsonObject& attach) {
     static const QRegularExpression placeholder(QStringLiteral("^\\[[^\\]]{1,24}\\]$"));
+    QStringList mediaUrls;
+    for (const char* key : {"href", "thumb", "thumbUrl", "hd", "hdUrl", "oriUrl", "normalUrl", "url"}) {
+        const QString u = attach.value(QLatin1String(key)).toString().trimmed();
+        if (!u.isEmpty()) mediaUrls.append(u);
+    }
     for (const char* key : {"title", "description", "caption"}) {
         const QString candidate = attach.value(QLatin1String(key)).toString().trimmed();
         if (candidate.isEmpty() || placeholder.match(candidate).hasMatch()) continue;
-        if (candidate.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-            || candidate.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
-            continue;
-        }
-        return candidate;
+        const QString clean = Zalos::Core::Network::sanitizeMediaCaption(candidate, mediaUrls);
+        if (!clean.isEmpty()) return clean;
     }
     return {};
 }
