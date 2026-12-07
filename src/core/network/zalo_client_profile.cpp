@@ -1637,6 +1637,10 @@ bool ZaloClient::generateThumbnail(const QString& inputPath, const QString& outp
     return Media::MediaUtils::generateThumbnailFs(inputPath, outputPath, width, height);
 }
 
+QString ZaloClient::cachedVideoThumbnail(const QString& key) const {
+    return Media::MediaUtils::cachedVideoThumbPath(key);
+}
+
 void ZaloClient::syncOfflineData() {
     m_offlineStore->startSyncRecovery();
     if (m_isLoggedIn) m_apiClient->session()->probeRealtime();

@@ -114,6 +114,20 @@ Rectangle {
         if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
         else videoPlayer.play();
     }
+    function retryCurrentMedia(): void {
+        if (root.currentUrl.length === 0) return;
+        if (root.isVideo) {
+            root.releaseVideo();
+            root.loadVideo();
+            return;
+        }
+        stillPhoto.source = "";
+        stillPhoto.source = MediaSource.toSource(root.currentUrl);
+        if (root.isAnimated) {
+            animPhoto.source = "";
+            animPhoto.source = root.currentUrl;
+        }
+    }
     function stopVideo(): void { if (videoPlayer) videoPlayer.stop(); }
     function releaseVideo(): void {
         videoFetching = false;
@@ -428,6 +442,14 @@ Rectangle {
                 color: "#CFD3D8"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
+            }
+            ZButton {
+                objectName: "imageViewerRetryButton"
+                visible: (!root.isVideo || ZaloClient.multimediaAvailable) && root.currentUrl.length > 0
+                variant: "primary"
+                Layout.alignment: Qt.AlignHCenter
+                text: I18n.t("Thử lại", "Retry")
+                onClicked: root.retryCurrentMedia()
             }
             ZButton {
                 visible: root.isVideo && root.currentUrl.length > 0
