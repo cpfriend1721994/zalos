@@ -1542,6 +1542,65 @@ private slots:
         client.refreshLinkedDevices(true);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/devices/linked")), 2, 3000);
     }
+
+    void testSmartUserSearchAndSidebarLookup() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friend/profile/get"))) {
+                if (r.target.contains(QStringLiteral("limit"))) {
+                    return TestSupport::jsonEnvelope(312);
+                }
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"uid", QStringLiteral("u-phone-99")},
+                    {"displayName", QStringLiteral("Fixture Phone User")},
+                    {"avatar", QString()},
+                });
+            }
+            if (r.target.contains(QStringLiteral("/api/friend/search/by-user-name"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"uid", QStringLiteral("u-uname-99")},
+                    {"displayName", QStringLiteral("Fixture Username User")},
+                    {"avatar", QString()},
+                });
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+
+        QVERIFY(client.social()->looksLikePhone(QStringLiteral("0901234567")));
+        QVERIFY(client.social()->looksLikePhone(QStringLiteral("+84 90-123-4567")));
+        QVERIFY(!client.social()->looksLikePhone(QStringLiteral("12345")));
+        QVERIFY(!client.social()->looksLikePhone(QStringLiteral("Nguyen Van A")));
+        QCOMPARE(client.social()->normalizeUsernameQuery(QStringLiteral("  @@alice_dev ")), QStringLiteral("alice_dev"));
+
+        client.setUserForTesting(QStringLiteral("u-fr-1"), QString::fromUtf8("Nguyễn Văn An"), QString());
+        client.setUserForTesting(QStringLiteral("u-fr-hidden"), QString::fromUtf8("Nguyễn Ẩn"), QString());
+        client.setFriendsForTesting(QSet<QString>{QStringLiteral("u-fr-1"), QStringLiteral("u-fr-hidden")});
+        client.setHiddenThreadsForTesting(QSet<QString>{QStringLiteral("u-fr-hidden")});
+        const QVariantList localHits = client.searchLocalPeople(QStringLiteral("nguyen van"));
+        QCOMPARE(localHits.size(), 1);
+        QCOMPARE(localHits.first().toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-fr-1"));
+        QCOMPARE(localHits.first().toMap().value(QStringLiteral("isFriend")).toBool(), true);
+
+        QSignalSpy searchSpy(&client, &ZaloClient::userSearchFinished);
+        client.findUserByUsername(QStringLiteral("@alice_dev"));
+        QTRY_COMPARE_WITH_TIMEOUT(searchSpy.count(), 1, 3000);
+        QCOMPARE(searchSpy.last().at(0).toBool(), true);
+        QCOMPARE(searchSpy.last().at(1).toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-uname-99"));
+        QCOMPARE(searchSpy.last().at(1).toMap().value(QStringLiteral("subtitle")).toString(), QStringLiteral("@alice_dev"));
+
+        client.lookupSidebarUser(QStringLiteral("0901234567"));
+        QTRY_COMPARE_WITH_TIMEOUT(client.sidebarLookupHasResult(), true, 3000);
+        QCOMPARE(client.sidebarLookupUser()->uid(), QStringLiteral("u-phone-99"));
+        QCOMPARE(client.sidebarLookupUser()->name(), QStringLiteral("Fixture Phone User"));
+
+        client.clearSidebarLookup();
+        QCOMPARE(client.sidebarLookupHasResult(), false);
+        QVERIFY(client.sidebarLookupUser()->uid().isEmpty());
+    }
 };
 
 int runSocialTests(int argc, char** argv) {

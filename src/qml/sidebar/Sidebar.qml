@@ -97,12 +97,19 @@ Rectangle {
     property int menuRevision: 0
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
     readonly property bool searching: root.trimmedSearchQuery.length > 0
+    readonly property bool lookupEligible: root.searching && (ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
+                                                              || TextUtils.startsWith(root.trimmedSearchQuery, "@"))
     property string searchTab: "chats"
     property bool searchTabPicked: false
     readonly property int searchChatCount: convList.count + ZaloClient.hiddenSearch.count
     property bool pendingFirstHit: false
 
     function openFirstPersonHit(): void {
+        if (root.lookupEligible && root.searchTabCount(root.searchTab) === 0
+            && !ZaloClient.sidebarLookupHasResult && !ZaloClient.sidebarLookupBusy) {
+            ZaloClient.lookupSidebarUser(root.trimmedSearchQuery);
+            return;
+        }
         if (!root.searching || root.searchTab !== "people") {
             root.pendingFirstHit = false;
             return;
@@ -192,33 +199,61 @@ Rectangle {
         }
     }
 
-    component SearchTab: Item {
+    component SearchTab: Rectangle {
         id: stab
         property string tabKey: ""
         property string title: ""
         readonly property bool selected: root.searchTab === stab.tabKey
         readonly property int hits: root.searchTabCount(stab.tabKey)
         objectName: "searchTab_" + stab.tabKey
-        height: parent ? parent.height : 36
-        width: stabLabel.implicitWidth
-        Text {
-            textFormat: Text.PlainText
-            id: stabLabel
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        height: Theme.dp(28)
+        width: stabRow.implicitWidth + Theme.dp(18)
+        radius: Theme.radiusRound
+        color: stab.selected ? Theme.zaloBlueLight : (stabMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+        border.width: stab.selected ? 1 : 0
+        border.color: stab.selected ? Theme.zaloBlue : ThemeManager.borderColor
+
+        Row {
+            id: stabRow
             anchors.centerIn: parent
-            text: stab.hits > 0 ? stab.title + " (" + stab.hits + ")" : stab.title
-            font.family: Theme.fontFamily
-            font.weight: stab.selected ? Font.DemiBold : Font.Normal
-            font.pixelSize: Theme.fontBody
-            color: stab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            spacing: Theme.dp(5)
+
+            Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: stab.title
+                font.family: Theme.fontFamily
+                font.weight: stab.selected ? Font.DemiBold : Font.Normal
+                font.pixelSize: Theme.fontSmall
+                color: stab.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
+            }
+
+            Rectangle {
+                visible: stab.hits > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(Theme.dp(18), stabHitText.implicitWidth + Theme.dp(8))
+                height: Theme.dp(16)
+                radius: Theme.radiusRound
+                color: stab.selected ? Theme.zaloBlue : ThemeManager.controlFillColor
+
+                Text {
+                    id: stabHitText
+                    textFormat: Text.PlainText
+                    anchors.centerIn: parent
+                    text: stab.hits > 99 ? "99+" : String(stab.hits)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontMicro
+                    font.weight: Font.DemiBold
+                    color: stab.selected ? "#FFFFFF" : ThemeManager.secondaryTextColor
+                }
+            }
         }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 2
-            color: stab.selected ? Theme.zaloBlue : "transparent"
-        }
+
         MouseArea {
+            id: stabMouse
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 root.searchTab = stab.tabKey;
@@ -359,6 +394,7 @@ Rectangle {
                             }
                             function syncQuery(): void {
                                 const q = searchInput.effectiveQuery();
+                                ZaloClient.clearSidebarLookup();
                                 if (q.length === 0) {
                                     searchDebounce.stop();
                                     ZaloClient.conversationModel.setSearchFilter("");
@@ -389,6 +425,9 @@ Rectangle {
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
                                 text: I18n.t("Tìm kiếm", "Search")
                                 color: ThemeManager.secondaryTextColor
                                 font.family: Theme.fontFamily
@@ -514,25 +553,200 @@ Rectangle {
             Row {
                 id: searchTabRow
                 height: parent.height
-                spacing: 8
+                spacing: Theme.dp(6)
 
                 SearchTab {
                     tabKey: "chats"
                     title: I18n.t("Trò chuyện", "Chats")
                 }
 
-                TabDivider {}
-
                 SearchTab {
                     tabKey: "people"
                     title: I18n.t("Liên hệ & nhóm", "Contacts & groups")
                 }
 
-                TabDivider {}
-
                 SearchTab {
                     tabKey: "messages"
                     title: I18n.t("Tin nhắn", "Messages")
+                }
+            }
+        }
+
+        Rectangle {
+            id: sidebarQuickLookupCard
+            objectName: "sidebarQuickLookupCard"
+            visible: root.lookupEligible
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.dp(12)
+            Layout.rightMargin: Theme.dp(12)
+            Layout.topMargin: Theme.dp(6)
+            Layout.bottomMargin: Theme.dp(4)
+            implicitHeight: lookupCardCol.implicitHeight + Theme.dp(20)
+            radius: Theme.radiusMedium
+            color: ThemeManager.cardBackgroundColor
+            border.color: ZaloClient.sidebarLookupHasResult ? Theme.zaloBlue : ThemeManager.borderColor
+            border.width: 1
+
+            readonly property bool phoneQuery: ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
+
+            ColumnLayout {
+                id: lookupCardCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: Theme.dp(10)
+                spacing: Theme.dp(8)
+
+                RowLayout {
+                    visible: !ZaloClient.sidebarLookupHasResult && !ZaloClient.sidebarLookupBusy
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(8)
+
+                    Rectangle {
+                        Layout.preferredWidth: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp(32)
+                        radius: Theme.radiusSmall
+                        color: Theme.zaloBlueLight
+
+                        ZIcon {
+                            anchors.centerIn: parent
+                            name: sidebarQuickLookupCard.phoneQuery ? "phone" : "user"
+                            size: 16
+                            color: Theme.zaloBlueTonalText
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(1)
+
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: sidebarQuickLookupCard.phoneQuery
+                                  ? I18n.t("Tìm số điện thoại trên Zalo", "Find phone on Zalo")
+                                  : I18n.t("Tìm tên người dùng trên Zalo", "Find username on Zalo")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            font.weight: Font.DemiBold
+                            color: ThemeManager.textColor
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: root.trimmedSearchQuery
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontCaption
+                            color: ThemeManager.secondaryTextColor
+                        }
+                    }
+
+                    ZButton {
+                        objectName: "sidebarLookupTriggerButton"
+                        variant: "tonal"
+                        implicitHeight: Theme.dp(28)
+                        text: I18n.t("Tìm", "Find")
+                        onClicked: ZaloClient.lookupSidebarUser(root.trimmedSearchQuery)
+                    }
+                }
+
+                RowLayout {
+                    visible: ZaloClient.sidebarLookupBusy
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(8)
+
+                    ZBusyIndicator {
+                        Layout.preferredWidth: Theme.dp(20)
+                        Layout.preferredHeight: Theme.dp(20)
+                        running: ZaloClient.sidebarLookupBusy && root.windowShowing
+                    }
+
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: I18n.t("Đang tìm trên Zalo…", "Searching on Zalo…")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        color: ThemeManager.secondaryTextColor
+                    }
+                }
+
+                Text {
+                    visible: ZaloClient.sidebarLookupError.length > 0 && !ZaloClient.sidebarLookupBusy
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: ZaloClient.sidebarLookupError
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
+                    color: Theme.badgeRed
+                }
+
+                RowLayout {
+                    visible: ZaloClient.sidebarLookupHasResult
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(10)
+
+                    ZAvatar {
+                        size: 38
+                        avatarUrl: ZaloClient.sidebarLookupUser.avatar
+                        name: ZaloClient.sidebarLookupUser.name
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(2)
+
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: ZaloClient.sidebarLookupUser.name
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                            font.weight: Font.DemiBold
+                            color: ThemeManager.textColor
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: ZaloClient.sidebarLookupUser.isFriend
+                                  ? I18n.t("Bạn bè", "Friend")
+                                  : (ZaloClient.sidebarLookupUser.subtitle.length > 0
+                                     ? ZaloClient.sidebarLookupUser.subtitle
+                                     : I18n.t("Người dùng Zalo", "Zalo user"))
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontCaption
+                            color: ThemeManager.secondaryTextColor
+                        }
+                    }
+
+                    ZButton {
+                        variant: "primary"
+                        implicitHeight: Theme.dp(28)
+                        text: I18n.t("Nhắn tin", "Chat")
+                        onClicked: {
+                            ZaloClient.openConversationWithContact(
+                                ZaloClient.sidebarLookupUser.uid,
+                                ZaloClient.sidebarLookupUser.name,
+                                ZaloClient.sidebarLookupUser.avatar
+                            );
+                            searchInput.text = "";
+                        }
+                    }
+
+                    ZIconButton {
+                        iconName: "user"
+                        iconSize: 16
+                        tooltip: I18n.t("Xem hồ sơ", "View profile")
+                        onClicked: ZaloClient.viewProfile(ZaloClient.sidebarLookupUser.uid)
+                    }
                 }
             }
         }
@@ -1389,20 +1603,38 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ZEmptyState {
-                objectName: "conversationsEmptyState"
+            ColumnLayout {
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 32, 260)
-                busy: ZaloClient.isSyncing
-                iconName: ZaloClient.conversationModel.searchQuery.length > 0 ? "search" : "chat"
-                title: ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
-                       : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
-                       : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
-                       : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
-                       : I18n.tr("no_conversations")
-                subtitle: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
-                          : ZaloClient.conversationModel.searchQuery.length > 0 ? ""
-                          : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting")
+                width: Math.min(parent.width - Theme.dp(32), Theme.dp(270))
+                spacing: Theme.dp(10)
+
+                ZEmptyState {
+                    objectName: "conversationsEmptyState"
+                    Layout.fillWidth: true
+                    busy: ZaloClient.isSyncing
+                    iconName: ZaloClient.conversationModel.searchQuery.length > 0 ? "search" : "chat"
+                    title: ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                           : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
+                           : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
+                           : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
+                           : I18n.tr("no_conversations")
+                    subtitle: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
+                              : (ZaloClient.conversationModel.searchQuery.length > 0
+                                 ? (root.lookupEligible
+                                    ? ""
+                                    : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
+                                             "Enter a phone number or @username to find new people on Zalo."))
+                                 : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
+                }
+
+                ZButton {
+                    visible: root.searching && !root.lookupEligible && ZaloClient.isLoggedIn
+                    Layout.alignment: Qt.AlignHCenter
+                    variant: "tonal"
+                    iconName: "user_add"
+                    text: I18n.t("Tìm & thêm bạn", "Find & add people")
+                    onClicked: ZaloClient.ui.openAddFriend()
+                }
             }
         }
     }

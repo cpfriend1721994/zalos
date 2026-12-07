@@ -46,6 +46,8 @@ class SocialUserView : public QObject {
     Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
     Q_PROPERTY(QString message READ message NOTIFY changed FINAL)
     Q_PROPERTY(bool isSent READ isSent NOTIFY changed FINAL)
+    Q_PROPERTY(bool isFriend READ isFriend NOTIFY changed FINAL)
+    Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed FINAL)
 
 public:
     explicit SocialUserView(QObject* parent = nullptr);
@@ -57,6 +59,8 @@ public:
     QString avatar() const { return m_avatar; }
     QString message() const { return m_message; }
     bool isSent() const { return m_isSent; }
+    bool isFriend() const { return m_isFriend; }
+    QString subtitle() const { return m_subtitle; }
 
 signals:
     void changed();
@@ -67,6 +71,8 @@ private:
     QString m_avatar;
     QString m_message;
     bool m_isSent{false};
+    bool m_isFriend{false};
+    QString m_subtitle;
 };
 
 class GroupInviteView : public QObject {
@@ -274,6 +280,8 @@ public:
     Q_INVOKABLE QString normalizedQuery(const QString& text) const { return text.trimmed().toLower(); }
     Q_INVOKABLE QString phoneDigits(const QString& text) const;
     Q_INVOKABLE int phoneDigitCount(const QString& text) const;
+    Q_INVOKABLE bool looksLikePhone(const QString& text) const;
+    Q_INVOKABLE QString normalizeUsernameQuery(const QString& text) const;
     void setSentRequests(const QVariantList& rows);
     void setGroupInvites(const QVariantList& rows);
     void setFriendRecommendations(const QVariantList& rows);

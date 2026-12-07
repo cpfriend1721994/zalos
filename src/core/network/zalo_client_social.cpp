@@ -256,7 +256,7 @@ void ZaloClient::changeMyAvatar(const QString& fileUrlOrPath) {
 }
 
 void ZaloClient::findUserByUsername(const QString& username) {
-    const QString uname = username.trimmed();
+    const QString uname = m_social->normalizeUsernameQuery(username);
     if (!m_isLoggedIn) {
         emit userSearchFinished(false, {}, L("Bạn cần đăng nhập trước.", "Please sign in first."));
         return;
@@ -265,23 +265,173 @@ void ZaloClient::findUserByUsername(const QString& username) {
         emit userSearchFinished(false, {}, L("Nhập tên người dùng để tìm.", "Enter a username to search."));
         return;
     }
-    m_apiClient->session()->findUserByUsername(uname, [this](bool ok, const QJsonValue& data, const QString& error, int code) {
+    m_apiClient->session()->findUserByUsername(uname, [this, uname](bool ok, const QJsonValue& data, const QString& error, int code) {
         const QJsonObject obj = data.toObject();
         const QString uid = idOf(obj.value("uid"));
         if (!ok || uid.isEmpty()) {
             emit userSearchFinished(false, {}, code == 216 || ok
                 ? L("Không tìm thấy người dùng với tên này.", "No user found with this username.")
-                : L("Không tìm được: ", "Search failed: ") + friendlyError(error));
+                : L("Không tìm được: ", "Search failed: ") + friendlyError(error, code));
             return;
         }
         QVariantMap profile;
         profile["uid"] = uid;
         profile["name"] = pickName(obj);
         profile["avatar"] = obj.value("avatar").toString();
+        profile["isFriend"] = m_friendIds.contains(uid);
+        profile["subtitle"] = QStringLiteral("@") + uname;
         m_users[uid] = {profile["name"].toString(), profile["avatar"].toString(), 0};
         noteAccountFlags(uid, obj);
         emit userSearchFinished(true, profile, QString());
     });
+}
+
+QVariantList ZaloClient::searchLocalPeople(const QString& query) const {
+    QVariantList out;
+    const QStringList terms = Models::foldTerms(query);
+    if (terms.isEmpty()) return out;
+
+    struct Candidate {
+        QString uid;
+        QString name;
+        QString avatar;
+        bool isFriend{false};
+        QString subtitle;
+    };
+    QList<Candidate> found;
+    QSet<QString> seen;
+
+    auto tryAdd = [&](const QString& uid, const QString& name, const QString& avatar, bool isFriend, const QString& subtitle) {
+        if (uid.isEmpty() || name.isEmpty() || uid == m_myUid || seen.contains(uid)) return;
+        if (m_hiddenChats && m_hiddenChats->contains(uid)) return;
+        if (!Models::containsAllTerms(Models::foldForSearch(name), terms)) return;
+        seen.insert(uid);
+        found.append({uid, name, avatar, isFriend, subtitle});
+    };
+
+    for (const QString& uid : std::as_const(m_friendIds)) {
+        const Profile p = m_users.value(uid);
+        tryAdd(uid, p.name, p.avatar, true, L("Bạn bè", "Friend"));
+    }
+
+    for (const Models::ConversationItem& c : m_conversationModel->conversations()) {
+        if (c.isGroup || c.id.isEmpty()) continue;
+        const bool isFr = m_friendIds.contains(c.id);
+        tryAdd(c.id, c.name, c.avatarUrl, isFr, isFr ? L("Bạn bè", "Friend") : L("Đã trò chuyện", "Recent chat"));
+    }
+
+    for (auto it = m_users.cbegin(); it != m_users.cend(); ++it) {
+        const bool isFr = m_friendIds.contains(it.key());
+        tryAdd(it.key(), it.value().name, it.value().avatar, isFr, isFr ? L("Bạn bè", "Friend") : L("Người dùng đã biết", "Known user"));
+    }
+
+    std::stable_sort(found.begin(), found.end(), [](const Candidate& a, const Candidate& b) {
+        if (a.isFriend != b.isFriend) return a.isFriend;
+        return QString::localeAwareCompare(a.name, b.name) < 0;
+    });
+
+    const int limit = qMin(found.size(), 12);
+    for (int i = 0; i < limit; ++i) {
+        const Candidate& c = found.at(i);
+        out.append(QVariantMap{
+            {"uid", c.uid},
+            {"name", c.name},
+            {"avatar", c.avatar},
+            {"isFriend", c.isFriend},
+            {"subtitle", c.subtitle},
+        });
+    }
+    return out;
+}
+
+void ZaloClient::clearSidebarLookup() {
+    ++m_sidebarLookupGen;
+    const bool hadChange = m_sidebarLookupBusy || m_sidebarLookupHasResult || !m_sidebarLookupError.isEmpty();
+    m_sidebarLookupBusy = false;
+    m_sidebarLookupHasResult = false;
+    m_sidebarLookupError.clear();
+    if (m_sidebarLookupUser) m_sidebarLookupUser->clear();
+    if (hadChange) emit sidebarLookupChanged();
+}
+
+void ZaloClient::lookupSidebarUser(const QString& query) {
+    const QString trimmed = query.trimmed();
+    if (trimmed.isEmpty()) {
+        clearSidebarLookup();
+        return;
+    }
+    if (!m_isLoggedIn || !m_apiClient->session()) {
+        ++m_sidebarLookupGen;
+        m_sidebarLookupBusy = false;
+        m_sidebarLookupHasResult = false;
+        if (m_sidebarLookupUser) m_sidebarLookupUser->clear();
+        m_sidebarLookupError = L("Bạn cần đăng nhập trước.", "Please sign in first.");
+        emit sidebarLookupChanged();
+        return;
+    }
+
+    const bool byPhone = m_social->looksLikePhone(trimmed);
+    const QString uname = m_social->normalizeUsernameQuery(trimmed);
+    if (!byPhone && uname.isEmpty()) {
+        clearSidebarLookup();
+        return;
+    }
+
+    const quint64 lookupGen = ++m_sidebarLookupGen;
+    const quint64 logoutGen = m_logoutGen;
+    m_sidebarLookupBusy = true;
+    m_sidebarLookupHasResult = false;
+    m_sidebarLookupError.clear();
+    if (m_sidebarLookupUser) m_sidebarLookupUser->clear();
+    emit sidebarLookupChanged();
+
+    auto handleReply = [this, lookupGen, logoutGen, byPhone, trimmed, uname](bool ok, const QJsonValue& data, const QString& error, int code) {
+        if (lookupGen != m_sidebarLookupGen || logoutGen != m_logoutGen) return;
+        m_sidebarLookupBusy = false;
+        const QJsonObject obj = data.toObject();
+        const QString uid = idOf(obj.value("uid"));
+        if (!ok || uid.isEmpty()) {
+            m_sidebarLookupHasResult = false;
+            if (m_sidebarLookupUser) m_sidebarLookupUser->clear();
+            if (byPhone && (code == 312 || code == 313)) {
+                m_sidebarLookupError = L("Bạn đã vượt quá giới hạn tìm kiếm theo số điện thoại trong giờ. Vui lòng thử lại sau.",
+                                         "Hourly phone search limit reached. Please try again later.");
+            } else if (code == 216 || ok) {
+                m_sidebarLookupError = byPhone
+                    ? L("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.",
+                        "This number isn't on Zalo or doesn't allow search.")
+                    : L("Không tìm thấy người dùng với tên này.", "No user found with this username.");
+            } else {
+                m_sidebarLookupError = L("Không tìm được: ", "Search failed: ") + friendlyError(error, code);
+            }
+            emit sidebarLookupChanged();
+            return;
+        }
+
+        const QString name = pickName(obj);
+        const QString avatar = obj.value("avatar").toString();
+        const bool isFr = m_friendIds.contains(uid);
+        m_users[uid] = {name, avatar, 0};
+        noteAccountFlags(uid, obj);
+        if (m_sidebarLookupUser) {
+            m_sidebarLookupUser->apply(QVariantMap{
+                {"uid", uid},
+                {"name", name},
+                {"avatar", avatar},
+                {"isFriend", isFr},
+                {"subtitle", byPhone ? trimmed : (QStringLiteral("@") + uname)},
+            });
+        }
+        m_sidebarLookupHasResult = true;
+        m_sidebarLookupError.clear();
+        emit sidebarLookupChanged();
+    };
+
+    if (byPhone) {
+        m_apiClient->session()->findUserByPhone(m_social->phoneDigits(trimmed), handleReply);
+    } else {
+        m_apiClient->session()->findUserByUsername(uname, handleReply);
+    }
 }
 
 void ZaloClient::forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId) {

@@ -55,6 +55,8 @@ void SocialUserView::apply(const QVariantMap& map) {
     m_avatar = map.value(QStringLiteral("avatar")).toString();
     m_message = map.value(QStringLiteral("message")).toString();
     m_isSent = map.value(QStringLiteral("isSent")).toBool();
+    m_isFriend = map.value(QStringLiteral("isFriend")).toBool();
+    m_subtitle = map.value(QStringLiteral("subtitle")).toString();
     emit changed();
 }
 
@@ -279,6 +281,30 @@ int SocialViews::phoneDigitCount(const QString& text) const {
         if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) ++count;
     }
     return count;
+}
+
+bool SocialViews::looksLikePhone(const QString& text) const {
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 25) return false;
+    int digits = 0;
+    for (const QChar ch : trimmed) {
+        if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) {
+            ++digits;
+            continue;
+        }
+        if (ch == QLatin1Char('+') || ch == QLatin1Char('-') || ch == QLatin1Char('.')
+            || ch == QLatin1Char('(') || ch == QLatin1Char(')') || ch.isSpace()) {
+            continue;
+        }
+        return false;
+    }
+    return digits >= 9 && digits <= 15;
+}
+
+QString SocialViews::normalizeUsernameQuery(const QString& text) const {
+    QString out = text.trimmed();
+    while (out.startsWith(QLatin1Char('@'))) out.remove(0, 1);
+    return out.trimmed();
 }
 
 void SocialViews::setGroupPreview(const QVariantMap& map) {

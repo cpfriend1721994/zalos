@@ -397,6 +397,7 @@ ZaloClient::ZaloClient(QObject* parent)
         };
         m_groupAdmin = new GroupAdmin(std::move(hooks), this);
     m_social = new Views::SocialViews(this);
+    m_sidebarLookupUser = new Views::SocialUserView(this);
     connect(this, &ZaloClient::sentFriendRequestsChanged, this, [this] { m_social->setSentRequests(m_sentFriendRequests); });
     connect(this, &ZaloClient::groupInvitesChanged, this, [this] { m_social->setGroupInvites(m_groupInvites); });
     connect(this, &ZaloClient::friendRecommendationsChanged, this, [this] { m_social->setFriendRecommendations(m_friendRecommendations); });
@@ -475,17 +476,28 @@ ZaloClient::ZaloClient(QObject* parent)
             QVector<Models::MessageSearchModel::Hit> out;
             const QStringList terms = Models::foldTerms(query);
             if (terms.isEmpty()) return out;
-            auto add = [&](const QString& id, const Profile& p, bool isGroup) {
-                if (id.isEmpty() || p.name.isEmpty() || m_hiddenChats->contains(id)) return;
+            auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
+                if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenChats->contains(id)) return;
                 if (!m_conversationModel->conversation(id).id.isEmpty()) return;
                 if (!Models::containsAllTerms(Models::foldForSearch(p.name), terms)) return;
                 const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
                                                                  : L("Nhóm", "Group"))
-                                            : L("Bạn bè", "Friend");
+                                            : label;
                 out.append({QString(), id, p.name, p.avatar, isGroup, QString(), sub, 0});
             };
-            for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) add(it.key(), it.value(), true);
-            for (const QString& uid : std::as_const(m_friendIds)) add(uid, m_users.value(uid), false);
+            QSet<QString> seen;
+            for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {
+                seen.insert(it.key());
+                add(it.key(), it.value(), true, QString());
+            }
+            for (const QString& uid : std::as_const(m_friendIds)) {
+                seen.insert(uid);
+                add(uid, m_users.value(uid), false, L("Bạn bè", "Friend"));
+            }
+            for (auto it = m_users.cbegin(); it != m_users.cend(); ++it) {
+                if (seen.contains(it.key())) continue;
+                add(it.key(), it.value(), false, L("Người dùng đã biết", "Known user"));
+            }
             std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
                 if (a.isGroup != b.isGroup) return a.isGroup;
                 return QString::localeAwareCompare(a.convName, b.convName) < 0;
@@ -1129,6 +1141,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_pendingDraftAttachments.clear();
     m_seenFriendRequestIds.clear();
     m_seenFriendRequestsLoaded = false;
+    clearSidebarLookup();
     if (m_unreadFriendRequestCount != 0) {
         m_unreadFriendRequestCount = 0;
         emit unreadFriendRequestCountChanged();

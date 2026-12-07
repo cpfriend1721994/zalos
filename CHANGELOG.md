@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **5% Interface Scale Slider:** Settings › Appearance now offers a continuous slider from `80%` to `150%` in `5%` increments (with clickable milestones, arrow-key and mouse-wheel testing inside Settings, plus `Ctrl++`/`Ctrl+-`/`Ctrl+0` and `Ctrl+Scroll` anywhere) (related to [#67](https://github.com/cpfriend1721994/zalos/issues/67), thanks [@runguyenhuu](https://github.com/runguyenhuu)).
 - **Navigation Bar Settings & Folder Themes:** Separated navigation-bar toggles into a dedicated **Settings › Navigation bar** tab and added four theme-safe label folder styles (**Classic**, **Modern squircle**, **Minimal ring**, and **Frosted dot**), folder content options (**Initials**, **Folder icon**, **Tag icon**), and an optional chat-count badge that adapt to Light, Dark, High-Contrast, and System themes.
-- **Screenshot Studio & Zalos Window Capture:** Added direct Zalos window capture (`Ctrl+Shift+S`), Zalos window region capture, chat-area-only capture, and a preview studio with info blur/mosaic redaction, crop, rounded styled-frame toggle, undo/reset, copy to clipboard, add to composer draft, save, and send.
+- **Smart Name, Phone & Username Search:** Redesigned the sidebar search chips and **Find & add people** modal with an automatic mode that filters friends and shared-group contacts by name in real time, offers one-click Zalo lookup for phone numbers and `@username` queries directly from the sidebar or modal, and shows clear hourly rate-limit feedback.
+- **Screenshot Studio & Zalos Window Capture:** Added direct Zalos window capture (`Ctrl+Shift+S`), chat-area-only capture, screen-region capture (with or without Zalos), and a preview studio with info blur/mosaic redaction, crop, rounded styled-frame toggle, undo/reset, copy to clipboard, add to composer draft, save, and send.
 - **Friend Request Notifications & Badges:** Incoming friend requests show a desktop notification (with quick open/accept actions), an in-app toast, a badge on Contacts in the navigation rail, and a pending-request banner inside Contacts (toggleable in Settings › Notifications). Opening Friend requests clears the navigation rail badge and returns the Contacts request count to normal text until new requests arrive.
 
 ### Changed
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Screenshot Preview Dimensions & Region Icon:** Fixed duplicate dimensions (`W × H · W × H`) in the screenshot preview header for non-standard aspect ratios, removed the redundant Zalos-window region menu item, and updated screen-region capture rows to use the crop icon.
 - **System & Dark Theme Button/Selection Contrast:** Fixed unreadable black text on disabled/system buttons (such as "Set passcode" / "Đặt mã" in Security) and selected dropdown rows (such as Interface scale and sound pickers) by verifying dark/light palette polarity, reading KDE `[Colors:Button]`, and enforcing WCAG contrast on system links, tonal text, and selection text.
 - **Friend Accepted System Notices:** Messages such as "Bạn vừa kết bạn với …" (`msginfo.actionlist` and friend-accepted notices) now render centered as system notices instead of chat bubbles or link cards.
 - **Friend Requests "Received" Tab Layout:** Stopped alphabetical section letters from overlapping the "Received" ("Đã nhận") tab bar and invite rows, scaled sub-tab chips cleanly, and showed the true received invite count.

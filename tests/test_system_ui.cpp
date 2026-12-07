@@ -722,6 +722,9 @@ private slots:
                 shot(QString("settings_%1_%2").arg(tab, suffix));
                 client.ui()->setShowSettingsModal(false);
             }
+            client.ui()->openAddFriend();
+            shot("add_friend_" + suffix);
+            client.ui()->closeAddFriend();
             client.ui()->openCreateGroup();
             shot("create_group_" + suffix);
             client.ui()->closeCreateGroup();

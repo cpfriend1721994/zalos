@@ -714,21 +714,27 @@ Rectangle {
 
                         section.property: "name"
                         section.criteria: ViewSection.FirstCharacter
-                        section.delegate: Text {
-                            objectName: "contactSectionHeader"
-                            textFormat: Text.PlainText
+                        section.delegate: Item {
+                            id: sectionHost
                             required property string section
-                            visible: root.activeCategory !== "invites"
-                            clip: true
                             width: contactsList.width
-                            height: visible ? Theme.dp(32) : 0
-                            leftPadding: Theme.dp(8)
-                            verticalAlignment: Text.AlignVCenter
-                            text: visible ? TextUtils.upper(section) : ""
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
+                            height: root.activeCategory !== "invites" ? Theme.dp(32) : 0
+                            clip: true
+
+                            Text {
+                                objectName: "contactSectionHeader"
+                                textFormat: Text.PlainText
+                                visible: root.activeCategory !== "invites"
+                                width: sectionHost.width
+                                height: visible ? Theme.dp(32) : 0
+                                leftPadding: Theme.dp(8)
+                                verticalAlignment: Text.AlignVCenter
+                                text: visible ? TextUtils.upper(sectionHost.section) : ""
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.DemiBold
+                                color: ThemeManager.textColor
+                            }
                         }
 
                         delegate: Rectangle {

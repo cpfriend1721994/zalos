@@ -97,6 +97,10 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* messageSearch READ messageSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
+    Q_PROPERTY(bool sidebarLookupBusy READ sidebarLookupBusy NOTIFY sidebarLookupChanged FINAL)
+    Q_PROPERTY(QString sidebarLookupError READ sidebarLookupError NOTIFY sidebarLookupChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::SocialUserView* sidebarLookupUser READ sidebarLookupUser CONSTANT FINAL)
+    Q_PROPERTY(bool sidebarLookupHasResult READ sidebarLookupHasResult NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(Zalos::Core::Network::HiddenChats* hiddenChats READ hiddenChats CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
     Q_PROPERTY(bool showSyncPrompt READ showSyncPrompt NOTIFY syncPromptChanged FINAL)
@@ -749,6 +753,13 @@ public:
     Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
     Q_INVOKABLE void findUserByPhone(const QString& phone);
     Q_INVOKABLE void findUserByUsername(const QString& username);
+    Q_INVOKABLE QVariantList searchLocalPeople(const QString& query) const;
+    bool sidebarLookupBusy() const { return m_sidebarLookupBusy; }
+    QString sidebarLookupError() const { return m_sidebarLookupError; }
+    Zalos::Core::Views::SocialUserView* sidebarLookupUser() const { return m_sidebarLookupUser; }
+    bool sidebarLookupHasResult() const { return m_sidebarLookupHasResult; }
+    Q_INVOKABLE void lookupSidebarUser(const QString& query);
+    Q_INVOKABLE void clearSidebarLookup();
     Q_INVOKABLE void sendFriendRequest(const QString& uid, const QString& message);
     Q_INVOKABLE void createGroup(const QString& name, const QStringList& members);
     Q_INVOKABLE void openMyCloud();
@@ -1017,6 +1028,7 @@ signals:
     void historyLoadingChanged();
     void syncStateChanged();
     void userSearchFinished(bool ok, const QVariantMap& profile, const QString& message);
+    void sidebarLookupChanged();
     void friendRequestFinished(bool ok, const QString& message);
     void groupCreateFinished(bool ok, const QString& message);
     void groupMembersAddFinished(bool ok, const QString& message);
@@ -1410,6 +1422,11 @@ private:
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
+    Views::SocialUserView* m_sidebarLookupUser{nullptr};
+    bool m_sidebarLookupBusy{false};
+    bool m_sidebarLookupHasResult{false};
+    QString m_sidebarLookupError;
+    quint64 m_sidebarLookupGen{0};
     QString m_screenshotRequest;
     QString m_screenshotTarget;
     Models::RichComposer* m_composer{nullptr};
