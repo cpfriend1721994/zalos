@@ -526,10 +526,10 @@ ColumnLayout {
             Rectangle {
                 objectName: "currentZalosDeviceRow"
                 Layout.fillWidth: true
-                implicitHeight: currentDevRow.implicitHeight + Theme.dp(20)
-                radius: Theme.radiusMedium
-                color: Theme.zaloBlueLight
-                border.color: Theme.zaloBlue
+                implicitHeight: currentDevRow.implicitHeight + Theme.dp(16)
+                radius: Theme.radiusSmall
+                color: ThemeManager.surfaceColor
+                border.color: ThemeManager.borderColor
                 border.width: 1
 
                 RowLayout {
@@ -537,22 +537,20 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Theme.dp(12)
+                    anchors.margins: Theme.dp(10)
                     spacing: Theme.dp(10)
 
                     Rectangle {
-                        Layout.preferredWidth: Theme.dp(36)
-                        Layout.preferredHeight: Theme.dp(36)
+                        Layout.preferredWidth: Theme.dp(32)
+                        Layout.preferredHeight: Theme.dp(32)
                         radius: Theme.radiusSmall
-                        color: Theme.logoPlate
+                        color: ThemeManager.hoverColor
 
-                        Image {
+                        ZIcon {
                             anchors.centerIn: parent
-                            width: Theme.dp(24)
-                            height: Theme.dp(24)
-                            source: "qrc:/Zalos/assets/icons/zalos.svg"
-                            sourceSize.width: Math.ceil(Theme.dp(24) * Screen.devicePixelRatio)
-                            sourceSize.height: Math.ceil(Theme.dp(24) * Screen.devicePixelRatio)
+                            name: "zalos"
+                            size: 17
+                            color: ThemeManager.secondaryTextColor
                         }
                     }
 

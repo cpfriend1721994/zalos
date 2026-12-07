@@ -92,7 +92,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 * Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.5-1
 - Add 5% interface scale slider (80%-150%), dedicated Navigation bar tab with 4 label tag themes, and smart name/phone/@username search (related to #67).
 - Add Zalos window, chat-area, and screen-region screenshot studio with blur redaction, crop, and styled-frame preview.
-- Add friend request notifications/badges, visual message box previews in Chat settings, and redesigned Security settings with linked devices.
+- Add friend request notifications/badges, 2-way synced Priority/Other inbox with Other unread badge, media viewer retry, visual message box previews, and redesigned Security settings with linked devices.
 - Fix dark/system theme button and selection contrast, Received tab layout, friend-accepted notices, photo URL/path leaks, and .ubuntu24.04 .deb release naming (fixes #68).
 
 * Mon Dec 07 2026 Zalos Team <dev@zalos.local> - 1.4.4-1

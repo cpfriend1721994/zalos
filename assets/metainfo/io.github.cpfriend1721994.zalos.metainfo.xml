@@ -41,7 +41,7 @@
   <releases>
     <release version="1.4.5" date="2026-12-08">
       <description>
-        <p>Adds a 5% interface scale slider (80%-150%), a dedicated Navigation bar settings tab with four label tag themes, smart name, phone (with or without leading 0), and @username search, Zalos window, chat-area, and screen-region screenshot capture with blur redaction, crop, and styled-frame preview, and friend request desktop notifications and badges. Redesigns Chat settings with visual message box previews and Security settings with linked devices highlighting Zalos. Fixes dark/system theme button and selection contrast, friend-accepted system notices, Received tab layout, photo forward/backup URL and device path leaks, and .ubuntu24.04 .deb update verification.</p>
+        <p>Adds a 5% interface scale slider (80%-150%), a dedicated Navigation bar settings tab with four label tag themes, smart name, phone (with or without leading 0), and @username search, 2-way synced Priority/Other inbox with Other unread badge and optimistic archive, Zalos window, chat-area, and screen-region screenshot capture with blur redaction, crop, and styled-frame preview, media viewer retry with disk video thumbnail cache, and friend request desktop notifications and badges. Redesigns Chat settings with visual message box previews and Security settings with linked devices highlighting Zalos. Fixes dark/system theme button and selection contrast, friend-accepted system notices, Received tab layout, photo forward/backup URL and device path leaks, and .ubuntu24.04 .deb update verification.</p>
       </description>
     </release>
     <release version="1.4.4" date="2026-12-07">
