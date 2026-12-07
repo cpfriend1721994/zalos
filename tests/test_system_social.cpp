@@ -1247,6 +1247,241 @@ private slots:
         client.closeUserProfile();
         themeMgr.setInterfaceScalePercent(100);
     }
+
+    void testFriendRequestNotificationsAndContactsUi() {
+        QJsonArray items;
+        TestSupport::LoopbackApi api([&items](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/friend/recommendsv2/list"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{{QStringLiteral("recommItems"), items}});
+            }
+            return TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QSettings().remove(QStringLiteral("friendRequests/seen/u-me"));
+        client.setNotifyFriendRequests(true);
+
+        QSignalSpy arrivedSpy(&client, &ZaloClient::friendRequestArrived);
+        QSignalSpy openedSpy(&client, &ZaloClient::friendRequestsOpened);
+
+        items = QJsonArray{
+            QJsonObject{
+                {QStringLiteral("recommType"), 2},
+                {QStringLiteral("dataInfo"), QJsonObject{
+                    {QStringLiteral("userId"), QStringLiteral("u-seed")},
+                    {QStringLiteral("displayName"), QStringLiteral("Fixture Seed")},
+                    {QStringLiteral("recommType"), 2},
+                    {QStringLiteral("recommInfo"), QJsonObject{{QStringLiteral("message"), QStringLiteral("Xin chào")}}}
+                }}
+            }
+        };
+        client.refreshFriendRequests();
+        QTRY_COMPARE_WITH_TIMEOUT(client.contactModel()->inviteCount(), 1, 3000);
+        QCOMPARE(arrivedSpy.count(), 0);
+        QCOMPARE(client.unreadFriendRequestCount(), 1);
+        client.markFriendRequestsSeen();
+        QCOMPARE(client.unreadFriendRequestCount(), 0);
+        QCOMPARE(client.contactModel()->inviteCount(), 1);
+
+        items.append(QJsonObject{
+            {QStringLiteral("recommType"), 2},
+            {QStringLiteral("dataInfo"), QJsonObject{
+                {QStringLiteral("userId"), QStringLiteral("u-req")},
+                {QStringLiteral("displayName"), QStringLiteral("Fixture Requester")},
+                {QStringLiteral("recommType"), 2},
+                {QStringLiteral("recommInfo"), QJsonObject{{QStringLiteral("message"), QStringLiteral("Kết bạn nhé")}}}
+            }}
+        });
+        client.refreshFriendRequests();
+        QTRY_COMPARE_WITH_TIMEOUT(arrivedSpy.count(), 1, 3000);
+        QCOMPARE(client.contactModel()->inviteCount(), 2);
+        QCOMPARE(client.unreadFriendRequestCount(), 1);
+        QCOMPARE(arrivedSpy.last().at(0).toString(), QStringLiteral("u-req"));
+        QCOMPARE(arrivedSpy.last().at(1).toString(), QStringLiteral("Fixture Requester"));
+
+        client.triggerNotificationActionForTesting(QStringLiteral("friend_request:u-req"), QStringLiteral("default"), QString());
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("contacts"));
+        QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("invites"));
+        QCOMPARE(openedSpy.count(), 1);
+        QCOMPARE(client.unreadFriendRequestCount(), 0);
+        QCOMPARE(client.contactModel()->inviteCount(), 2);
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> viewObj(comp.create());
+        auto* viewItem = qobject_cast<QQuickItem*>(viewObj.get());
+        QVERIFY(viewItem != nullptr);
+        viewItem->setWidth(720);
+        viewItem->setHeight(600);
+        auto* contactsList = viewItem->findChild<QQuickItem*>(QStringLiteral("contactsList"));
+        QVERIFY(contactsList != nullptr);
+        QCOMPARE(contactsList->property("section").value<QObject*>()->property("property").toString(), QStringLiteral("name"));
+        auto* catBadge = viewItem->findChild<QQuickItem*>(QStringLiteral("catBadge_invites"));
+        auto* catCount = viewItem->findChild<QQuickItem*>(QStringLiteral("catCountText_invites"));
+        QVERIFY(catBadge != nullptr && catCount != nullptr);
+        QVERIFY(!catBadge->isVisible());
+        QVERIFY(catCount->isVisible());
+        QCOMPARE(catCount->property("text").toString(), QStringLiteral("2"));
+        int subCount = -1;
+        QMetaObject::invokeMethod(viewItem, "subTabCount", Q_RETURN_ARG(int, subCount), Q_ARG(QString, QStringLiteral("received")));
+        QCOMPARE(subCount, 2);
+        QSettings().remove(QStringLiteral("friendRequests/seen/u-me"));
+    }
+
+    void testContactsCategorySwitchDoesNotCrash() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+
+        QVector<Zalos::Core::Models::ContactItem> baseContacts;
+        for (int i = 0; i < 30; ++i) {
+            Zalos::Core::Models::ContactItem c;
+            c.id = QStringLiteral("u-f-%1").arg(i);
+            c.name = QString(QChar('A' + (i % 26))) + QStringLiteral(" Friend %1").arg(i);
+            c.category = QStringLiteral("friends");
+            baseContacts.append(c);
+        }
+        for (int i = 0; i < 10; ++i) {
+            Zalos::Core::Models::ContactItem c;
+            c.id = QStringLiteral("g-c-%1").arg(i);
+            c.name = QStringLiteral("Group %1").arg(i);
+            c.isGroup = true;
+            c.memberCount = 5;
+            c.category = QStringLiteral("groups");
+            baseContacts.append(c);
+        }
+        client.contactModel()->setContacts(baseContacts);
+        client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+
+        QQuickWindow win;
+        win.setWidth(960);
+        win.setHeight(640);
+        std::unique_ptr<QObject> viewObj(comp.create());
+        auto* viewItem = qobject_cast<QQuickItem*>(viewObj.get());
+        QVERIFY(viewItem != nullptr);
+        viewItem->setParentItem(win.contentItem());
+        viewItem->setWidth(win.width());
+        viewItem->setHeight(win.height());
+        QObject::connect(&win, &QQuickWindow::widthChanged, viewItem, [viewItem](int w) { viewItem->setWidth(w); });
+        QObject::connect(&win, &QQuickWindow::heightChanged, viewItem, [viewItem](int h) { viewItem->setHeight(h); });
+
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QCoreApplication::processEvents();
+
+        auto findVisual = [](QQuickItem* root, const QString& name) -> QQuickItem* {
+            std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* item) -> QQuickItem* {
+                if (!item) return nullptr;
+                if (item->objectName() == name) return item;
+                for (QQuickItem* child : item->childItems()) {
+                    if (auto* found = walk(child)) return found;
+                }
+                return nullptr;
+            };
+            return walk(root);
+        };
+        auto clickItem = [&](const QString& name) {
+            QQuickItem* item = findVisual(viewItem, name);
+            QVERIFY2(item != nullptr, qPrintable(QStringLiteral("Missing item %1").arg(name)));
+            QVERIFY2(item->isVisible(), qPrintable(QStringLiteral("Hidden item %1").arg(name)));
+            const QPoint pt = item->mapToScene(QPointF(item->width() * 0.5, item->height() * 0.5)).toPoint();
+            QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, pt);
+            QCoreApplication::processEvents();
+        };
+
+        auto* contactsList = findVisual(viewItem, QStringLiteral("contactsList"));
+        QVERIFY(contactsList != nullptr);
+        contactsList->setProperty("contentY", 400.0);
+        QTest::qWait(50);
+        contactsList->setProperty("contentY", 0.0);
+        QTest::qWait(50);
+
+        clickItem(QStringLiteral("contactCategory_invites"));
+        QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("invites"));
+
+        QVector<Zalos::Core::Models::ContactItem> withInvites = baseContacts;
+        for (int i = 0; i < 5; ++i) {
+            Zalos::Core::Models::ContactItem c;
+            c.id = QStringLiteral("u-inv-%1").arg(i);
+            c.name = QString(QChar('A' + i)) + QStringLiteral(" Inviter %1").arg(i);
+            c.category = QStringLiteral("invites");
+            c.subtitle = QStringLiteral("Xin chào");
+            withInvites.append(c);
+        }
+        client.contactModel()->setContacts(withInvites);
+
+        clickItem(QStringLiteral("contactCategory_friends"));
+        QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("friends"));
+        contactsList->setProperty("contentY", 400.0);
+        QTest::qWait(50);
+        contactsList->setProperty("contentY", 0.0);
+        QTest::qWait(50);
+
+        clickItem(QStringLiteral("contactCategory_invites"));
+        QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("invites"));
+
+        clickItem(QStringLiteral("contactCategory_groups"));
+        clickItem(QStringLiteral("contactCategory_invites"));
+        clickItem(QStringLiteral("contactCategory_friends"));
+        clickItem(QStringLiteral("contactCategory_invites"));
+
+        for (const QString& tab : {QStringLiteral("sent"), QStringLiteral("group_invites"),
+                                   QStringLiteral("recommended"), QStringLiteral("received")}) {
+            clickItem(QStringLiteral("inviteSubTab_") + tab);
+        }
+
+        win.resize(480, 640);
+        QCoreApplication::processEvents();
+        QTest::qWait(50);
+        clickItem(QStringLiteral("contactCategoryChip_friends"));
+        clickItem(QStringLiteral("contactCategoryChip_invites"));
+        QCOMPARE(client.contactModel()->activeCategory(), QStringLiteral("invites"));
+
+        QCOMPARE(contactsList->property("section").value<QObject*>()->property("property").toString(),
+                 QStringLiteral("name"));
+
+        auto* contentItem = contactsList->property("contentItem").value<QQuickItem*>();
+        QVERIFY(contentItem != nullptr);
+        auto* subTabsBar = findVisual(viewItem, QStringLiteral("inviteSubTabsBar"));
+        QVERIFY(subTabsBar != nullptr);
+        const qreal barBottom = subTabsBar->mapToScene(QPointF(0, subTabsBar->height())).y();
+
+        std::function<void(QQuickItem*)> checkChildren = [&](QQuickItem* item) {
+            if (!item) return;
+            if (item->objectName() == QLatin1String("contactSectionHeader")) {
+                QVERIFY(!item->isVisible());
+                QCOMPARE(item->height(), 0.0);
+                QVERIFY(item->property("text").toString().isEmpty());
+            } else if (item->objectName() == QLatin1String("contactListRow") && item->isVisible()) {
+                const qreal rowTop = item->mapToScene(QPointF(0, 0)).y();
+                QVERIFY2(rowTop >= barBottom - 1.0,
+                         qPrintable(QStringLiteral("Invite row top %1 overlaps subTabsBar bottom %2").arg(rowTop).arg(barBottom)));
+            }
+            for (QQuickItem* child : item->childItems()) checkChildren(child);
+        };
+        checkChildren(contentItem);
+    }
 };
 
 int runSocialTests(int argc, char** argv) {

@@ -149,6 +149,15 @@ ColumnLayout {
         onToggled: function(value) { ZaloClient.setNotifyReactions(value); }
     }
 
+    SettingsToggleRow {
+        objectName: "notifyFriendRequestsToggle"
+        title: I18n.t("Lời mời kết bạn mới", "New friend requests")
+        subtitle: I18n.t("Thông báo khi có người gửi lời mời kết bạn",
+                         "Notify when someone sends you a friend request")
+        checked: ZaloClient.notifyFriendRequests
+        onToggled: function(value) { ZaloClient.notifyFriendRequests = value; }
+    }
+
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 1

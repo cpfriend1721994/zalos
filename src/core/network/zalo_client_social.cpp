@@ -712,6 +712,13 @@ void ZaloClient::setNotifyReactions(bool on) {
     emit settingsChanged();
 }
 
+void ZaloClient::setNotifyFriendRequests(bool on) {
+    if (on == m_notifyFriendRequests) return;
+    m_notifyFriendRequests = on;
+    saveSession();
+    emit settingsChanged();
+}
+
 QVector<Offline::ZaloOfflineStore::ReactionEvent>& ZaloClient::eventsOf(const QString& msgId) {
     auto it = m_reactions.find(msgId);
     if (it == m_reactions.end()) {
@@ -1374,9 +1381,11 @@ void ZaloClient::setConversationAutoDelete(const QString& id, qint64 ttl) {
 
 void ZaloClient::refreshFriendRequests() {
     if (!m_isLoggedIn) return;
-    m_apiClient->session()->fetchFriendRecommendations([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchFriendRecommendations([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok || gen != m_logoutGen || !m_isLoggedIn) return;
         m_friendRequests.clear();
+        QSet<QString> currentIds;
         for (const QJsonValue& v : data.toObject().value("recommItems").toArray()) {
             const QJsonObject info = v.toObject().value("dataInfo").toObject();
             if (info.value("recommType").toInt() != 2) continue;
@@ -1388,9 +1397,151 @@ void ZaloClient::refreshFriendRequests() {
             c.subtitle = info.value("recommInfo").toObject().value("message").toString();
             m_friendRequests.append(c);
             m_users[c.id] = {c.name, c.avatarUrl, 0};
+            if (!c.id.isEmpty()) currentIds.insert(c.id);
         }
+        if (!m_friendRequestsSeeded) {
+            for (const auto& c : std::as_const(m_friendRequests)) {
+                if (c.id.isEmpty()) continue;
+                if (m_pendingFriendRequestNotifyUids.remove(c.id)) {
+                    notifyIncomingFriendRequest(c.id, c.name, c.avatarUrl, c.subtitle);
+                } else {
+                    m_knownFriendRequestIds.insert(c.id);
+                }
+            }
+            m_friendRequestsSeeded = true;
+        } else {
+            for (auto it = m_knownFriendRequestIds.begin(); it != m_knownFriendRequestIds.end();) {
+                if (!currentIds.contains(*it)) it = m_knownFriendRequestIds.erase(it);
+                else ++it;
+            }
+            for (const auto& c : std::as_const(m_friendRequests)) {
+                if (c.id.isEmpty()) continue;
+                m_pendingFriendRequestNotifyUids.remove(c.id);
+                if (!m_knownFriendRequestIds.contains(c.id)) {
+                    notifyIncomingFriendRequest(c.id, c.name, c.avatarUrl, c.subtitle);
+                }
+            }
+        }
+        m_pendingFriendRequestNotifyUids.clear();
+        loadSeenFriendRequests();
+        bool pruned = false;
+        for (auto it = m_seenFriendRequestIds.begin(); it != m_seenFriendRequestIds.end();) {
+            if (!currentIds.contains(*it)) {
+                it = m_seenFriendRequestIds.erase(it);
+                pruned = true;
+            } else {
+                ++it;
+            }
+        }
+        if (pruned) saveSeenFriendRequests();
+        recomputeUnreadFriendRequests();
         rebuildContacts();
     });
+}
+
+void ZaloClient::loadSeenFriendRequests() {
+    if (m_seenFriendRequestsLoaded) return;
+    const QString uid = !m_cachedUid.isEmpty() ? m_cachedUid
+        : (m_apiClient && m_apiClient->session() ? m_apiClient->session()->uid() : QString());
+    if (uid.isEmpty()) return;
+    m_seenFriendRequestsLoaded = true;
+    const QStringList list = Platform::AppSettings::value(QStringLiteral("friendRequests/seen/") + uid).toStringList();
+    m_seenFriendRequestIds = QSet<QString>(list.cbegin(), list.cend());
+}
+
+void ZaloClient::saveSeenFriendRequests() const {
+    const QString uid = !m_cachedUid.isEmpty() ? m_cachedUid
+        : (m_apiClient && m_apiClient->session() ? m_apiClient->session()->uid() : QString());
+    if (uid.isEmpty()) return;
+    QStringList list(m_seenFriendRequestIds.cbegin(), m_seenFriendRequestIds.cend());
+    list.sort();
+    Platform::AppSettings::setValue(QStringLiteral("friendRequests/seen/") + uid, list);
+}
+
+void ZaloClient::recomputeUnreadFriendRequests() {
+    loadSeenFriendRequests();
+    const bool viewingInvites = m_currentNavigationTab == QLatin1String("contacts")
+        && m_contactModel && m_contactModel->activeCategory() == QLatin1String("invites");
+    if (viewingInvites) {
+        bool added = false;
+        for (const auto& c : std::as_const(m_friendRequests)) {
+            if (!c.id.isEmpty() && !m_seenFriendRequestIds.contains(c.id)) {
+                m_seenFriendRequestIds.insert(c.id);
+                added = true;
+            }
+        }
+        if (added) saveSeenFriendRequests();
+    }
+    int unseen = 0;
+    for (const auto& c : std::as_const(m_friendRequests)) {
+        if (!c.id.isEmpty() && !m_seenFriendRequestIds.contains(c.id)) ++unseen;
+    }
+    if (unseen != m_unreadFriendRequestCount) {
+        m_unreadFriendRequestCount = unseen;
+        emit unreadFriendRequestCountChanged();
+    }
+}
+
+void ZaloClient::markFriendRequestsSeen() {
+    loadSeenFriendRequests();
+    bool added = false;
+    for (const auto& c : std::as_const(m_friendRequests)) {
+        if (!c.id.isEmpty() && !m_seenFriendRequestIds.contains(c.id)) {
+            m_seenFriendRequestIds.insert(c.id);
+            added = true;
+        }
+    }
+    if (added) saveSeenFriendRequests();
+    if (m_unreadFriendRequestCount != 0) {
+        m_unreadFriendRequestCount = 0;
+        emit unreadFriendRequestCountChanged();
+    }
+}
+
+void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& name, const QString& avatar, const QString& message) {
+    if (!m_isLoggedIn || uid.isEmpty()) return;
+    if (m_knownFriendRequestIds.contains(uid)) return;
+    m_knownFriendRequestIds.insert(uid);
+    if (!m_notifyFriendRequests) return;
+
+    const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+    const bool focused = app && app->focusWindow();
+    const bool callRinging = m_calls
+        && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
+    if (m_notifySound && !focused && !callRinging && m_sound) {
+        m_sound->play("notification", m_selectedNotiSound);
+    }
+
+    const bool hide = m_antiPeeking || (m_appLock && m_appLock->locked());
+    const QString sender = name.trimmed().isEmpty() ? displayNameOf(uid) : name.trimmed();
+    const QString displaySender = hide ? L("Có lời mời kết bạn mới", "New friend request")
+                                       : (sender.isEmpty() ? uid : sender);
+    const QString trimmedMsg = message.simplified();
+    const QString displayMsg = hide ? QString()
+                                    : (trimmedMsg.isEmpty() ? L("Đã gửi lời mời kết bạn", "Sent you a friend request")
+                                                            : trimmedMsg);
+
+    if (m_notifications) {
+        Platform::DesktopNotifications::Request request;
+        request.title = hide ? QStringLiteral("Zalos") : displaySender;
+        request.body = hide ? L("Có lời mời kết bạn mới", "New friend request") : displayMsg;
+        request.category = QStringLiteral("im.received");
+        request.actions = {{QStringLiteral("default"), L("Xem lời mời", "View request")}};
+        if (!hide) {
+            request.actions.append({QStringLiteral("accept"), L("Chấp nhận", "Accept")});
+        }
+        m_notifications->show(QStringLiteral("friend_request:") + uid, request);
+    }
+
+    emit friendRequestArrived(uid, displaySender, hide ? QString() : avatar, displayMsg);
+}
+
+void ZaloClient::openFriendRequests() {
+    setCurrentNavigationTab(QStringLiteral("contacts"));
+    if (m_contactModel) m_contactModel->setCategoryFilter(QStringLiteral("invites"));
+    markFriendRequestsSeen();
+    refreshFriendRequests();
+    emit friendRequestsOpened();
 }
 
 void ZaloClient::acceptFriendRequest(const QString& uid) {
@@ -1400,10 +1551,14 @@ void ZaloClient::acceptFriendRequest(const QString& uid) {
             return;
         }
         emit notice(L("Đã trở thành bạn bè.", "You are now friends."));
+        if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + uid);
+        m_knownFriendRequestIds.remove(uid);
+        if (m_seenFriendRequestIds.remove(uid)) saveSeenFriendRequests();
         m_friendIds.insert(uid);
         m_friendRequests.erase(std::remove_if(m_friendRequests.begin(), m_friendRequests.end(),
                                               [&](const Models::ContactItem& c) { return c.id == uid; }),
                                m_friendRequests.end());
+        recomputeUnreadFriendRequests();
         rebuildContacts();
     });
 }
@@ -1414,9 +1569,13 @@ void ZaloClient::rejectFriendRequest(const QString& uid) {
             emit notice(L("Không từ chối được lời mời: ", "Couldn't decline the request: ") + friendlyError(error));
             return;
         }
+        if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + uid);
+        m_knownFriendRequestIds.remove(uid);
+        if (m_seenFriendRequestIds.remove(uid)) saveSeenFriendRequests();
         m_friendRequests.erase(std::remove_if(m_friendRequests.begin(), m_friendRequests.end(),
                                               [&](const Models::ContactItem& c) { return c.id == uid; }),
                                m_friendRequests.end());
+        recomputeUnreadFriendRequests();
         rebuildContacts();
     });
 }

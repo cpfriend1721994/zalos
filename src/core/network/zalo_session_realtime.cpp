@@ -681,7 +681,18 @@ void ZaloSession::handleControls(const QJsonArray& controls) {
                 }
                 emit controlReceived("pin_board", act, cdata);
             } else if (act != "req") {
-                emit friendEventReceived(act, content.value("data"));
+                QJsonValue parsedData = content.value("data");
+                if (parsedData.isString()) {
+                    const QString raw = parsedData.toString().trimmed();
+                    if (raw.startsWith('{') || raw.startsWith('[')) {
+                        QJsonParseError err;
+                        const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8(), &err);
+                        if (err.error == QJsonParseError::NoError && !doc.isNull()) {
+                            parsedData = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
+                        }
+                    }
+                }
+                emit friendEventReceived(act, parsedData);
             }
         } else if (!type.isEmpty()) {
             QJsonValue data = content.value("data");
