@@ -6,11 +6,13 @@ T.Button {
     id: control
     property string variant: "primary"
     property string iconName: ""
+    property bool active: false
     readonly property bool filled: variant === "primary" || variant === "danger"
 
     implicitHeight: Theme.dp(34)
-    implicitWidth: Math.max(Theme.dp(72), label.implicitWidth + (iconName.length > 0 ? Theme.dp(22) : 0) + Theme.dp(28))
+    implicitWidth: Math.max(Theme.dp(72), row.implicitWidth + Theme.dp(24))
     hoverEnabled: true
+    HoverHandler { cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     readonly property bool themedDisabled: !control.enabled && ThemeManager.systemButtonStyle && control.variant !== "danger"
@@ -27,8 +29,10 @@ T.Button {
             }
             return control.hovered || control.pressed ? ThemeManager.buttonHoverColor : ThemeManager.buttonFillColor;
         }
-        border.color: control.variant === "secondary" ? ThemeManager.secondaryButtonBorderColor : "transparent"
-        border.width: control.variant === "secondary" ? 1 : 0
+        border.color: control.active && control.variant === "tonal"
+                      ? Theme.zaloBlue
+                      : (control.variant === "secondary" ? ThemeManager.secondaryButtonBorderColor : "transparent")
+        border.width: (control.active && control.variant === "tonal") || control.variant === "secondary" ? 1 : 0
         Behavior on color { ColorAnimation { duration: 120 } }
     }
 

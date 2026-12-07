@@ -7,7 +7,7 @@ T.TextArea {
     color: ThemeManager.textColor
     placeholderTextColor: ThemeManager.placeholderColor
     selectionColor: ThemeManager.accentColor
-    selectedTextColor: "#FFFFFF"
+    selectedTextColor: ThemeManager.selectionTextColor
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     wrapMode: TextEdit.Wrap

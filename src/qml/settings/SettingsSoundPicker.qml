@@ -123,19 +123,22 @@ Rectangle {
                     delegate: T.ItemDelegate {
                         id: soundDel
                         required property string label
+                        required property int index
                         width: soundCombo.width - Theme.dp(8)
                         height: Theme.dp(32)
+                        highlighted: soundCombo.highlightedIndex === soundDel.index
                         contentItem: Text {
                             textFormat: Text.PlainText
                             text: soundDel.label
-                            color: ThemeManager.textColor
+                            color: soundCombo.currentIndex === soundDel.index ? Theme.zaloBlueTonalText : ThemeManager.textColor
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             verticalAlignment: Text.AlignVCenter
                         }
                         background: Rectangle {
                             radius: Theme.dp(4)
-                            color: soundDel.highlighted ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                            color: soundDel.highlighted ? ThemeManager.hoverColor
+                                 : (soundCombo.currentIndex === soundDel.index ? ThemeManager.selectedColor : ThemeManager.hoverClearColor)
                         }
                     }
                 }

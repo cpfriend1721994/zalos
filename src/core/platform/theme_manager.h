@@ -67,6 +67,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor buttonFillColor READ buttonFillColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor buttonHoverColor READ buttonHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor buttonTextColor READ buttonTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor selectionTextColor READ selectionTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(bool systemButtonStyle READ hasSystemButtonColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor disabledButtonFillColor READ disabledButtonFillColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor disabledButtonTextColor READ disabledButtonTextColor NOTIFY themeColorsChanged FINAL)
@@ -176,6 +177,9 @@ public:
     static QString chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
                                 const QString& fallback);
     static void applyEmojiFallbackToFamily(const QString& family);
+    static constexpr int kMinInterfaceScale = 80;
+    static constexpr int kMaxInterfaceScale = 150;
+    static constexpr int kInterfaceScaleStep = 5;
     static int normalizeScalePercent(int pct);
 
     qreal uiScale() const { return m_uiScale; }
@@ -224,6 +228,7 @@ public:
     QColor buttonFillColor() const;
     QColor buttonHoverColor() const;
     QColor buttonTextColor() const;
+    QColor selectionTextColor() const;
     QColor disabledButtonFillColor() const;
     QColor disabledButtonTextColor() const;
     QColor secondaryButtonFillColor() const;

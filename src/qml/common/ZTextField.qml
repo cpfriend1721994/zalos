@@ -14,7 +14,7 @@ T.TextField {
     color: ThemeManager.textColor
     placeholderTextColor: ThemeManager.placeholderColor
     selectionColor: Theme.zaloBlue
-    selectedTextColor: "#FFFFFF"
+    selectedTextColor: ThemeManager.selectionTextColor
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     background: Rectangle {

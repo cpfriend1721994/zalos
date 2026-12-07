@@ -422,7 +422,6 @@ void ThemeManager::syncApplicationPalette() {
     pal.setColor(QPalette::HighlightedText, Qt::white);
     pal.setColor(QPalette::ToolTipBase, m_isDarkMode ? QColor("#2B2E33") : QColor("#FFFFFF"));
     pal.setColor(QPalette::ToolTipText, txt);
-    pal.setColor(QPalette::Mid, borderColor());
 
     const QColor disabledTxt = m_isDarkMode ? QColor("#666D77") : QColor("#9AA4B2");
     pal.setColor(QPalette::Disabled, QPalette::WindowText, disabledTxt);
@@ -599,7 +598,10 @@ void ThemeManager::refreshSystemPreview() {
 }
 
 bool ThemeManager::hasSystemButtonColor() const {
-    return m_themeMode == 2 && m_systemPalette.color(QPalette::Button).isValid();
+    return m_themeMode == SystemTheme
+           && m_systemPalette.color(QPalette::Button).isValid()
+           && paletteIsDark(m_systemPalette) == m_isDarkMode
+           && !m_isGtkEnv;
 }
 
 QColor ThemeManager::buttonFillColor() const {
@@ -611,20 +613,38 @@ QColor ThemeManager::buttonHoverColor() const {
 }
 
 QColor ThemeManager::buttonTextColor() const {
-    if (!hasSystemButtonColor()) return QColor(QStringLiteral("#FFFFFF"));
-    return buttonFillColor().lightnessF() > 0.6 ? QColor(QStringLiteral("#1F1400")) : QColor(QStringLiteral("#FFFFFF"));
+    const QColor fill = buttonFillColor();
+    const QColor white(QStringLiteral("#FFFFFF"));
+    const QColor dark(QStringLiteral("#111827"));
+    return contrastRatio(white, fill) >= contrastRatio(dark, fill) ? white : dark;
+}
+
+QColor ThemeManager::selectionTextColor() const {
+    const QColor bg = accentColor();
+    const QColor white(QStringLiteral("#FFFFFF"));
+    const QColor dark(QStringLiteral("#111827"));
+    return contrastRatio(white, bg) >= contrastRatio(dark, bg) ? white : dark;
 }
 
 QColor ThemeManager::disabledButtonFillColor() const {
     if (!hasSystemButtonColor()) return controlFillColor();
-    const QColor fill = m_systemPalette.color(QPalette::Disabled, QPalette::Button);
-    return fill.isValid() ? fill : m_systemPalette.color(QPalette::Button);
+    QColor fill = m_systemPalette.color(QPalette::Disabled, QPalette::Button);
+    if (!fill.isValid()) fill = m_systemPalette.color(QPalette::Button);
+    const bool fillDark = fill.isValid() && (0.299 * fill.red() + 0.587 * fill.green() + 0.114 * fill.blue() < 128.0);
+    if (!fill.isValid() || fillDark != m_isDarkMode) return controlFillColor();
+    return fill;
 }
 
 QColor ThemeManager::disabledButtonTextColor() const {
-    if (!hasSystemButtonColor()) return textColor();
-    const QColor text = m_systemPalette.color(QPalette::Disabled, QPalette::ButtonText);
-    return text.isValid() ? text : m_systemPalette.color(QPalette::ButtonText);
+    const QColor fill = disabledButtonFillColor();
+    QColor text = secondaryTextColor();
+    if (hasSystemButtonColor()) {
+        QColor sysText = m_systemPalette.color(QPalette::Disabled, QPalette::ButtonText);
+        if (!sysText.isValid()) sysText = m_systemPalette.color(QPalette::ButtonText);
+        const bool textDark = sysText.isValid() && (0.299 * sysText.red() + 0.587 * sysText.green() + 0.114 * sysText.blue() < 128.0);
+        if (sysText.isValid() && textDark == !m_isDarkMode) text = sysText;
+    }
+    return ensureContrast(text, fill, 3.0, m_isDarkMode);
 }
 
 QColor ThemeManager::secondaryButtonFillColor() const {
@@ -639,11 +659,13 @@ QColor ThemeManager::secondaryButtonHoverColor() const {
 }
 
 QColor ThemeManager::secondaryButtonBorderColor() const {
-    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::Mid) : controlBorderColor();
+    return controlBorderColor();
 }
 
 QColor ThemeManager::secondaryButtonTextColor() const {
-    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::ButtonText) : textColor();
+    const QColor fill = secondaryButtonFillColor();
+    const QColor candidate = hasSystemButtonColor() ? m_systemPalette.color(QPalette::ButtonText) : textColor();
+    return ensureContrast(candidate.isValid() ? candidate : textColor(), fill, 4.5, m_isDarkMode);
 }
 
 QColor ThemeManager::tonalButtonFillColor() const {
@@ -658,10 +680,6 @@ QColor ThemeManager::tonalButtonHoverColor() const {
     QColor fill = m_systemPalette.color(QPalette::Highlight);
     fill.setAlpha(80);
     return fill;
-}
-
-QColor ThemeManager::tonalButtonTextColor() const {
-    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::Highlight) : accentTonalTextColor();
 }
 
 QColor ThemeManager::primaryColor() const {
@@ -743,17 +761,9 @@ bool oklabToLinearRgb(double L, double a, double b, double* outR, double* outG, 
 }
 
 int ThemeManager::normalizeScalePercent(int pct) {
-    switch (pct) {
-    case 80:
-    case 90:
-    case 100:
-    case 110:
-    case 125:
-    case 150:
-        return pct;
-    default:
-        return 100;
-    }
+    if (pct < kMinInterfaceScale || pct > kMaxInterfaceScale) return 100;
+    return std::clamp(((pct + 2) / kInterfaceScaleStep) * kInterfaceScaleStep,
+                      kMinInterfaceScale, kMaxInterfaceScale);
 }
 
 void ThemeManager::setInterfaceScalePercent(int pct) {
@@ -854,7 +864,17 @@ QColor ThemeManager::accentTonalColor() const {
 
 QColor ThemeManager::accentTonalTextColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accentTonalText);
-    return accentColor();
+    const QColor effectiveBg = compositeOver(accentTonalColor(), cardBackgroundColor());
+    return ensureContrast(accentColor(), effectiveBg, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::tonalButtonTextColor() const {
+    if (!hasSystemButtonColor()) {
+        if (zaloPalette()) return accentTonalTextColor();
+    }
+    const QColor effectiveBg = compositeOver(tonalButtonFillColor(), cardBackgroundColor());
+    const QColor candidate = hasSystemButtonColor() ? m_systemPalette.color(QPalette::Highlight) : accentColor();
+    return ensureContrast(candidate.isValid() ? candidate : accentColor(), effectiveBg, 4.5, m_isDarkMode);
 }
 
 QColor ThemeManager::railBackgroundColor() const {
@@ -902,7 +922,8 @@ QColor ThemeManager::cardBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->card);
     const QColor surf = surfaceColor();
     const QColor alt = systemPaletteColor(QPalette::AlternateBase);
-    if (alt.isValid() && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.03) return alt;
+    const bool altMatchesMode = m_isDarkMode ? (oklabLightness(alt) < 0.5) : (oklabLightness(alt) > 0.5);
+    if (alt.isValid() && altMatchesMode && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.03) return alt;
     return liftLightness(surf, -0.035);
 }
 
@@ -974,7 +995,8 @@ QColor ThemeManager::inputFillColor() const {
         return oklabLightness(surf) >= 0.22 ? liftLightness(surf, -0.05) : liftLightness(surf, 0.055);
     }
     const QColor alt = systemPaletteColor(QPalette::AlternateBase);
-    if (alt.isValid() && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.04) return alt;
+    const bool altMatchesMode = m_isDarkMode ? (oklabLightness(alt) < 0.5) : (oklabLightness(alt) > 0.5);
+    if (alt.isValid() && altMatchesMode && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.04) return alt;
     return liftLightness(surf, -0.055);
 }
 
@@ -1032,8 +1054,13 @@ QColor ThemeManager::iconColor() const {
 
 QColor ThemeManager::linkColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->link);
-    QColor l = systemPaletteColor(QPalette::Link);
-    return l.isValid() ? l : accentColor();
+    const QColor l = systemPaletteColor(QPalette::Link);
+    const QColor candidate = l.isValid() ? l : accentColor();
+    QColor out = ensureContrast(candidate, surfaceColor(), 4.5, m_isDarkMode);
+    if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
+        out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+    }
+    return out;
 }
 
 QColor ThemeManager::badgeColor() const {
@@ -1091,8 +1118,13 @@ QColor ThemeManager::activenessColor() const {
 
 QColor ThemeManager::uiLinkColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->uiLink);
-    QColor l = systemPaletteColor(QPalette::Link);
-    return l.isValid() ? l : accentColor();
+    const QColor l = systemPaletteColor(QPalette::Link);
+    const QColor candidate = l.isValid() ? l : accentColor();
+    QColor out = ensureContrast(candidate, surfaceColor(), 4.5, m_isDarkMode);
+    if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
+        out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+    }
+    return out;
 }
 
 QColor ThemeManager::reactionSurfaceColor() const {
@@ -1592,12 +1624,19 @@ void ThemeManager::detectKdeTheme() {
     const QColor viewBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("BackgroundNormal")));
     const QColor viewAlt = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("BackgroundAlternate")));
     const QColor viewMuted = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("ForegroundInactive")));
+    const QColor btnBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Button"), QStringLiteral("BackgroundNormal")));
+    const QColor btnFg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Button"), QStringLiteral("ForegroundNormal")));
+    const QColor btnMuted = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Button"), QStringLiteral("ForegroundInactive")));
     if (winBg.isValid()) m_systemPalette.setColor(QPalette::Window, winBg);
     if (winFg.isValid()) m_systemPalette.setColor(QPalette::WindowText, winFg);
     if (viewBg.isValid()) m_systemPalette.setColor(QPalette::Base, viewBg);
     if (viewAlt.isValid()) m_systemPalette.setColor(QPalette::AlternateBase, viewAlt);
     if (viewMuted.isValid()) m_systemPalette.setColor(QPalette::PlaceholderText, viewMuted);
-    if (winBg.isValid() || winFg.isValid() || viewBg.isValid() || viewAlt.isValid() || viewMuted.isValid()) {
+    if (btnBg.isValid()) m_systemPalette.setColor(QPalette::Button, btnBg);
+    if (btnFg.isValid()) m_systemPalette.setColor(QPalette::ButtonText, btnFg);
+    if (btnMuted.isValid()) m_systemPalette.setColor(QPalette::Disabled, QPalette::ButtonText, btnMuted);
+    if (winBg.isValid() || winFg.isValid() || viewBg.isValid() || viewAlt.isValid() || viewMuted.isValid()
+        || btnBg.isValid() || btnFg.isValid() || btnMuted.isValid()) {
         m_hasExplicitSystemPalette = true;
     }
     if (known) {

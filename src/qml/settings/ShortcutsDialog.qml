@@ -43,6 +43,7 @@ Item {
         case "app.zoomReset": return I18n.t("Đặt lại tỉ lệ giao diện (100%)", "Reset interface scale (100%)");
         case "app.lock": return I18n.t("Khóa Zalos", "Lock Zalos");
         case "app.screenshot": return I18n.t("Chụp màn hình", "Take a screenshot");
+        case "app.screenshotWindow": return I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window");
         case "app.hide": return I18n.t("Ẩn cửa sổ", "Hide window");
         case "app.quit": return I18n.t("Thoát Zalos", "Quit Zalos");
         case "app.shortcuts": return I18n.t("Xem phím tắt", "Show keyboard shortcuts");

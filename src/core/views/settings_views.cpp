@@ -32,7 +32,7 @@ const QList<GroupSpec>& groupSpecs() {
         {QStringLiteral("interface"),
          {QStringLiteral("privacy.antiPeeking"), QStringLiteral("app.zoomIn"), QStringLiteral("app.zoomOut"),
           QStringLiteral("app.zoomReset"), QStringLiteral("app.lock"), QStringLiteral("app.screenshot"),
-          QStringLiteral("app.hide"), QStringLiteral("app.quit"), QStringLiteral("app.shortcuts")}},
+          QStringLiteral("app.screenshotWindow"), QStringLiteral("app.hide"), QStringLiteral("app.quit"), QStringLiteral("app.shortcuts")}},
     };
     return specs;
 }

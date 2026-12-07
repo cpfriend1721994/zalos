@@ -254,20 +254,229 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    Text {
+    ColumnLayout {
         Layout.fillWidth: true
-        text: I18n.t("Ô soạn tin", "Message box")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
+        spacing: Theme.dp(4)
+        SettingsSectionTitle { text: I18n.t("Ô soạn tin", "Message box") }
+        SettingsSectionHint {
+            text: I18n.t("Chọn kiểu hiển thị ô nhập tin nhắn ở cuối khung trò chuyện",
+                         "Choose how the message box appears at the bottom of a chat")
+        }
     }
 
-    SettingsToggleRow {
-        title: I18n.t("Chuyển về thanh chat kiểu cũ", "Use the classic message box")
-        subtitle: I18n.t("Tắt để dùng thanh chat kiểu mới: một hàng gồm công cụ, ô nhập, cảm xúc và gửi. Bật để quay về thanh kiểu cũ có thanh công cụ",
-                         "Off uses the new one-row message box: tools, input, emoji and send. On returns to the classic message box with its toolbar")
-        checked: !ZaloClient.composerCompact
-        onToggled: (value) => ZaloClient.composerCompact = !value
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.dp(12)
+
+        SettingsPreviewOption {
+            objectName: "composerCompactOption"
+            label: I18n.t("Gọn (1 hàng)", "Compact (1 row)")
+            selected: ZaloClient.composerCompact
+            previewColor: ThemeManager.chatBackgroundColor
+            onChosen: ZaloClient.composerCompact = true
+
+            Item {
+                anchors.fill: parent
+
+                Rectangle {
+                    x: Theme.dp(10)
+                    y: Theme.dp(10)
+                    width: Theme.dp(62)
+                    height: Theme.dp(16)
+                    radius: Theme.dp(6)
+                    color: ThemeManager.chatBubbleTheir
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.dp(6)
+                        width: Theme.dp(38)
+                        height: Theme.dp(4)
+                        radius: Theme.dp(2)
+                        color: ThemeManager.secondaryTextColor
+                        opacity: 0.45
+                    }
+                }
+
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.dp(10)
+                    y: Theme.dp(30)
+                    width: Theme.dp(56)
+                    height: Theme.dp(16)
+                    radius: Theme.dp(6)
+                    color: ThemeManager.chatBubbleMine
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.dp(6)
+                        width: Theme.dp(34)
+                        height: Theme.dp(4)
+                        radius: Theme.dp(2)
+                        color: Theme.zaloBlue
+                        opacity: 0.45
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: Theme.dp(26)
+                    color: ThemeManager.surfaceColor
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 1
+                        color: ThemeManager.borderColor
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.dp(6)
+                        anchors.rightMargin: Theme.dp(6)
+                        spacing: Theme.dp(4)
+
+                        ZIcon { name: "more_horiz"; size: 11; color: ThemeManager.secondaryTextColor }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.dp(14)
+                            radius: Theme.dp(7)
+                            color: ThemeManager.inputFillColor
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.dp(6)
+                                width: Theme.dp(32)
+                                height: Theme.dp(3)
+                                radius: 1
+                                color: ThemeManager.placeholderColor
+                                opacity: 0.55
+                            }
+                        }
+
+                        ZIcon { name: "sticker"; size: 11; color: ThemeManager.secondaryTextColor }
+                        ZIcon { name: "send"; size: 11; color: Theme.zaloBlue }
+                    }
+                }
+            }
+        }
+
+        SettingsPreviewOption {
+            objectName: "composerClassicOption"
+            label: I18n.t("Cổ điển (thanh công cụ)", "Classic (toolbar)")
+            selected: !ZaloClient.composerCompact
+            previewColor: ThemeManager.chatBackgroundColor
+            onChosen: ZaloClient.composerCompact = false
+
+            Item {
+                anchors.fill: parent
+
+                Rectangle {
+                    x: Theme.dp(10)
+                    y: Theme.dp(8)
+                    width: Theme.dp(58)
+                    height: Theme.dp(13)
+                    radius: Theme.dp(5)
+                    color: ThemeManager.chatBubbleTheir
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.dp(6)
+                        width: Theme.dp(34)
+                        height: Theme.dp(3)
+                        radius: 1
+                        color: ThemeManager.secondaryTextColor
+                        opacity: 0.45
+                    }
+                }
+
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.dp(10)
+                    y: Theme.dp(24)
+                    width: Theme.dp(50)
+                    height: Theme.dp(13)
+                    radius: Theme.dp(5)
+                    color: ThemeManager.chatBubbleMine
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.dp(6)
+                        width: Theme.dp(28)
+                        height: Theme.dp(3)
+                        radius: 1
+                        color: Theme.zaloBlue
+                        opacity: 0.45
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: Theme.dp(44)
+                    color: ThemeManager.surfaceColor
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 1
+                        color: ThemeManager.borderColor
+                    }
+
+                    Row {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.dp(6)
+                        height: Theme.dp(17)
+                        spacing: Theme.dp(5)
+
+                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "sticker"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "clip"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "snip"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "format_text"; size: 10; color: ThemeManager.secondaryTextColor }
+                    }
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.topMargin: Theme.dp(17)
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 1
+                        color: ThemeManager.dividerColor
+                    }
+
+                    RowLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.top: parent.top
+                        anchors.topMargin: Theme.dp(18)
+                        anchors.leftMargin: Theme.dp(6)
+                        anchors.rightMargin: Theme.dp(6)
+                        spacing: Theme.dp(4)
+
+                        Rectangle {
+                            Layout.preferredWidth: Theme.dp(46)
+                            Layout.preferredHeight: Theme.dp(3)
+                            radius: 1
+                            color: ThemeManager.placeholderColor
+                            opacity: 0.55
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        ZIcon { name: "send"; size: 11; color: Theme.zaloBlue }
+                    }
+                }
+            }
+        }
+
+        Item { Layout.fillWidth: true }
     }
 }

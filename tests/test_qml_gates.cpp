@@ -20,7 +20,9 @@
 
 namespace {
 
-const QString kBareControls = QStringLiteral("Button|TextField|ComboBox|TextArea|Switch|CheckBox|RadioButton|SpinBox|Slider|ToolButton|RoundButton");
+const QString kBareControls = QStringLiteral(
+    "Button|TextField|ComboBox|TextArea|Switch|CheckBox|RadioButton|SpinBox|Slider|ToolButton|RoundButton|"
+    "ScrollView|ScrollBar|Popup|Dialog|ToolTip|BusyIndicator|ProgressBar|ItemDelegate|TabBar|TabButton|Drawer|Page");
 
 QStringList readLines(const QString& path) {
     QFile file(path);
@@ -86,21 +88,48 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression clearToken(QStringLiteral(R"re(ThemeManager\.(\w+)ClearColor\b)re"));
     const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
     const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
-    const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(Text|TextEdit)\s*\{\s*$)re"));
+    const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(Text|TextEdit|TextInput)\s*\{\s*$)re"));
     const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
     const QRegularExpression bareMenu(QStringLiteral(R"re(^\s*(Menu|MenuItem|MenuSeparator)\s*\{)re"));
     const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
+    const QRegularExpression versionedImport(QStringLiteral(R"re(^import\s+Qt[A-Za-z.]+\s+[0-9])re"));
+    const QRegularExpression bannedDialogRe(QStringLiteral(R"re(import\s+QtQuick\.Dialogs|\b(FileDialog|FolderDialog|MessageDialog)\b)re"));
+    const QRegularExpression boundTriggerRe(QStringLiteral(R"re(\bdelegate:|^\s*component\s+|\bRepeater\s*\{)re"));
+    const QRegularExpression r18BanRe(QStringLiteral(R"re(qsTr\(|qsTranslate\(|qsTrId\(|console\.(log|debug|info|warn|error)\(|Qt\.callLater\(|font\.pointSize:|\bToolTip\.|\bmodel\.[a-zA-Z_])re"));
+    const QRegularExpression sourceCompEffectRe(QStringLiteral(R"re(sourceComponent:.*\b(ZBlurEffect|ZMaskEffect|ZVideoView)\b)re"));
+    const QRegularExpression sectionPropRe(QStringLiteral(R"re(^\s*section\.property\s*:\s*(.+)$)re"));
+    const QRegularExpression staticStringLitRe(QStringLiteral(R"re(^"[^"]*"$)re"));
 
     QStringList errors;
     for (const QString& name : qmlFiles(qmlDir)) {
         const QStringList lines = readLines(qmlDir + QLatin1Char('/') + name);
         const QString base = name.mid(name.lastIndexOf(QLatin1Char('/')) + 1);
+        const QString fullText = lines.join(QLatin1Char('\n'));
+        if (boundTriggerRe.match(fullText).hasMatch() && !fullText.contains(QStringLiteral("pragma ComponentBehavior: Bound")))
+            errors << QStringLiteral("%1: R17 missing pragma ComponentBehavior: Bound").arg(name);
         for (int i = 0; i < lines.size(); ++i) {
             const QString& line = lines[i];
             const QString where = QStringLiteral("%1:%2").arg(name).arg(i + 1);
 
             if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Controls")))
                 errors << QStringLiteral("%1: R14 QtQuick.Controls import (Z-kit is built on QtQuick.Templates)").arg(where);
+            if (versionedImport.match(line.trimmed()).hasMatch() || bannedDialogRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: R16 versioned Qt import or banned QtQuick.Dialogs").arg(where);
+            if (r18BanRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: R18 banned QML pattern").arg(where);
+            if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Effects"))
+                && name != QLatin1String("common/ZBlurEffect.qml") && name != QLatin1String("common/ZMaskEffect.qml"))
+                errors << QStringLiteral("%1: R19 QtQuick.Effects import outside ZBlurEffect/ZMaskEffect").arg(where);
+            if (line.trimmed().startsWith(QStringLiteral("import QtMultimedia"))
+                && name != QLatin1String("call/CallOverlay.qml")
+                && name != QLatin1String("chat/ImageViewer.qml")
+                && name != QLatin1String("common/ZVideoView.qml"))
+                errors << QStringLiteral("%1: R19 QtMultimedia import outside allowed files").arg(where);
+            if (sourceCompEffectRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: R19 sourceComponent loading Effects/Multimedia wrapper").arg(where);
+            if (const QRegularExpressionMatch sp = sectionPropRe.match(line); sp.hasMatch()
+                && !staticStringLitRe.match(sp.captured(1).trimmed()).hasMatch())
+                errors << QStringLiteral("%1: R22 dynamic section.property binding (crashes ListView with reuseItems; keep static and hide section.delegate)").arg(where);
             const QRegularExpressionMatch control = bareControl.match(line);
             if (control.hasMatch() && !base.startsWith(QLatin1Char('Z'))) {
                 bool hasBackground = false;
@@ -191,6 +220,8 @@ void TestQmlGates::qmlStyle() {
                 if (!binding.isEmpty() && !body.contains(QStringLiteral("textFormat"))
                     && !staticText.match(binding).hasMatch())
                     errors << QStringLiteral("%1: R12 dynamic text without textFormat (use Text.PlainText)").arg(where);
+                if (!body.contains(QStringLiteral("font.family")) && !body.contains(QStringLiteral("font:")))
+                    errors << QStringLiteral("%1: R20 Text/TextEdit/TextInput missing font.family or font:").arg(where);
             }
 
             if (base != QLatin1String("Theme.qml") && fontLiteral.match(line).hasMatch())
@@ -295,6 +326,7 @@ void TestQmlGates::textInvariants() {
         R"re((I18n\.t\(|\bL\(|^\s*(text|title|placeholderText|label|tooltip|ToolTip\.text)\s*:))re"));
     const QRegularExpression singleI18nRe(QStringLiteral(R"re(I18n\.t\(\s*"[^"]*"\s*\))re"));
     const QRegularExpression singleLRe(QStringLiteral(R"re(\bL\(\s*(QStringLiteral\(\s*"[^"]*"\s*\)|"[^"]*")\s*\))re"));
+    const QRegularExpression vnTypoRe(QStringLiteral(R"re(Huỷ|Xoá)re"));
 
     QStringList errors;
     const QStringList dirs{root + QStringLiteral("/src"), root + QStringLiteral("/tests")};
@@ -314,6 +346,8 @@ void TestQmlGates::textInvariants() {
                     errors << QStringLiteral("%1: R2 jargon in user-visible text").arg(where);
                 if (singleI18nRe.match(line).hasMatch() || singleLRe.match(line).hasMatch())
                     errors << QStringLiteral("%1: R1 user-visible text without a second language").arg(where);
+                if (vnTypoRe.match(line).hasMatch() && rel.startsWith(QLatin1String("src/")))
+                    errors << QStringLiteral("%1: R21 Vietnamese tone-mark typo (use Hủy / Xóa)").arg(where);
             }
         }
     }
@@ -333,6 +367,7 @@ void TestQmlGates::cppInvariants() {
     const QRegularExpression leakedCookieRe(QStringLiteral(R"re(\b(zpw_sek|zpsid)=[A-Za-z0-9._+/=-]{8,})re"));
     const QRegularExpression absHomeRe(QStringLiteral("/home/nnmt"));
     const QRegularExpression glibcxx20Re(QStringLiteral(R"re(#\s*include\s*<format>|\bstd::chrono::tzdb\b)re"));
+    const QRegularExpression unsafePaletteRe(QStringLiteral(R"re(QPalette::(Light|Midlight|Mid|Dark|Shadow|BrightText)\b)re"));
 
     QStringList errors;
 
@@ -357,6 +392,8 @@ void TestQmlGates::cppInvariants() {
                 errors << QStringLiteral("%1: C3 direct QDesktopServices::openUrl (use Fs::FileUtils::openLocalPath)").arg(where);
             if (absHomeRe.match(line).hasMatch() || leakedCookieRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: C5 hardcoded home path or raw session cookie").arg(where);
+            if (unsafePaletteRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: C7 unsafe QPalette role (use surface/border/text roles)").arg(where);
         }
     }
 
@@ -388,6 +425,8 @@ void TestQmlGates::cppInvariants() {
                 errors << QStringLiteral("%1: C2 HACK/WORKAROUND comment").arg(where);
             if (absHomeRe.match(line).hasMatch() || leakedCookieRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: C5 hardcoded home path or raw session cookie").arg(where);
+            if (unsafePaletteRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: C7 unsafe QPalette role (use surface/border/text roles)").arg(where);
         }
     }
 

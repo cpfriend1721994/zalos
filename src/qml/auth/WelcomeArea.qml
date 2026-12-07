@@ -31,11 +31,11 @@ Rectangle {
         return keys.length > 0 ? keys.split("+") : [];
     }
 
-    function nextSlide() {
+    function nextSlide(): void {
         currentSlide = (currentSlide + 1) % totalSlides;
     }
 
-    function prevSlide() {
+    function prevSlide(): void {
         currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
     }
 

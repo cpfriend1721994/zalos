@@ -79,7 +79,7 @@ Rectangle {
             opacity: row.checked ? 1.0 : 0.0
             name: "check"
             size: 14
-            color: Theme.zaloBlue
+            color: Theme.linkColor
         }
         ZIcon {
             visible: row.hasSubmenu

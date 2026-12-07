@@ -56,7 +56,7 @@ Rectangle {
                 Layout.topMargin: 2
                 name: root.showWhatsNew || root.restart ? "check" : (root.failed ? "info" : "download")
                 size: 16
-                color: root.failed ? Theme.badgeRed : Theme.zaloBlue
+                color: root.failed ? Theme.badgeRed : Theme.zaloBlueTonalText
             }
 
             ColumnLayout {

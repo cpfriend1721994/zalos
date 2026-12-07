@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -200,7 +201,7 @@ ColumnLayout {
             objectName: "themeVariantSection"
             readonly property bool dark: ThemeManager.themeMode === 1
             readonly property int current: dark ? ThemeManager.darkVariant : ThemeManager.lightVariant
-            function choose(variant: int) {
+            function choose(variant: int): void {
                 if (variantSection.dark) ThemeManager.setDarkVariant(variant)
                 else ThemeManager.setLightVariant(variant)
             }
@@ -324,36 +325,276 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SettingsRow {
+    Rectangle {
+        id: scaleCard
         objectName: "interfaceScaleRow"
-        title: I18n.t("Tỉ lệ giao diện", "Interface scale")
-        subtitle: I18n.t("Áp dụng ngay không cần khởi động lại (hiện tại %1%).",
-                         "Applied immediately without restarting (currently %1%).").arg(ThemeManager.effectiveInterfaceScale)
+        Layout.fillWidth: true
+        implicitHeight: scaleCol.implicitHeight + Theme.dp(24)
+        radius: Theme.radiusMedium
+        color: ThemeManager.cardBackgroundColor
+        activeFocusOnTab: true
+        readonly property bool cardFocused: scaleCard.activeFocus || scaleSlider.activeFocus
+        border.color: scaleCard.cardFocused ? Theme.activeness : ThemeManager.borderColor
+        border.width: scaleCard.cardFocused ? 2 : 1
+        property real wheelDeltaAccum: 0
 
-        ZComboBox {
-            id: interfaceScaleBox
-            objectName: "interfaceScaleBox"
-            Layout.preferredWidth: Theme.dp(160)
-            readonly property list<int> scales: [80, 90, 100, 110, 125, 150]
-            ListModel {
-                id: scaleLabelModel
-                ListElement { label: "80%" }
-                ListElement { label: "90%" }
-                ListElement { label: "100%" }
-                ListElement { label: "110%" }
-                ListElement { label: "125%" }
-                ListElement { label: "150%" }
-            }
-            model: scaleLabelModel
-            textRole: "label"
-            currentIndex: Math.max(0, interfaceScaleBox.scaleIndexOf(ZaloClient.interfaceScale))
-            function scaleIndexOf(value: int): int {
-                for (let i = 0; i < scales.length; ++i) {
-                    if (scales[i] === value) return i;
+        MouseArea {
+            anchors.fill: parent
+            z: -1
+            onClicked: scaleSlider.forceActiveFocus()
+        }
+
+        HoverHandler { id: scaleHover }
+
+        WheelHandler {
+            enabled: scaleCard.cardFocused || scaleHover.hovered
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: (event) => {
+                scaleCard.wheelDeltaAccum += event.angleDelta.y;
+                if (Math.abs(scaleCard.wheelDeltaAccum) >= 120) {
+                    const steps = scaleCard.wheelDeltaAccum > 0 ? 1 : -1;
+                    scaleCard.wheelDeltaAccum = 0;
+                    ZaloClient.stepInterfaceScale(steps);
                 }
-                return -1;
+                event.accepted = true;
             }
-            onActivated: (index) => ZaloClient.interfaceScale = scales[index]
+        }
+
+        Keys.onUpPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+        Keys.onRightPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+        Keys.onDownPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+        Keys.onLeftPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+
+        ColumnLayout {
+            id: scaleCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Theme.dp(14)
+            spacing: Theme.dp(10)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    text: I18n.t("Tỉ lệ giao diện", "Interface scale")
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: Theme.fontBody
+                    color: ThemeManager.textColor
+                }
+
+                TextMetrics {
+                    id: scalePillMetrics
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: Theme.fontSmall
+                    text: "150%"
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: Math.ceil(scalePillMetrics.advanceWidth) + Theme.dp(16)
+                    Layout.preferredHeight: Theme.dp(24)
+                    radius: Theme.radiusRound
+                    color: Theme.zaloBlueLight
+
+                    Text {
+                        textFormat: Text.PlainText
+                        anchors.centerIn: parent
+                        text: Math.round(scaleSlider.value) + "%"
+                        font.family: Theme.fontFamily
+                        font.weight: Font.DemiBold
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.zaloBlueTonalText
+                    }
+                }
+
+                ZButton {
+                    objectName: "interfaceScaleResetButton"
+                    variant: "tonal"
+                    implicitHeight: Theme.dp(26)
+                    visible: ZaloClient.interfaceScale !== 100
+                    enabled: ZaloClient.interfaceScale !== 100
+                    text: I18n.t("Đặt lại", "Reset")
+                    onClicked: ZaloClient.interfaceScale = 100
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+
+                ZIconButton {
+                    objectName: "interfaceScaleZoomOut"
+                    iconName: "zoom_out"
+                    iconSize: 18
+                    enabled: ZaloClient.interfaceScale > 80
+                    opacity: enabled ? 1.0 : 0.4
+                    tooltip: I18n.t("Thu nhỏ", "Zoom out")
+                    onClicked: {
+                        scaleSlider.forceActiveFocus();
+                        ZaloClient.stepInterfaceScale(-1);
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(4)
+
+                    T.Slider {
+                        id: scaleSlider
+                        objectName: "interfaceScaleSlider"
+                        Layout.fillWidth: true
+                        implicitHeight: Theme.dp(24)
+                        from: 80
+                        to: 150
+                        stepSize: 5
+                        snapMode: T.Slider.SnapAlways
+                        live: true
+                        value: ZaloClient.interfaceScale
+
+                        onPressedChanged: {
+                            if (pressed) {
+                                scaleSlider.forceActiveFocus();
+                            } else {
+                                const next = Math.round(scaleSlider.value);
+                                if (ZaloClient.interfaceScale !== next)
+                                    ZaloClient.interfaceScale = next;
+                            }
+                        }
+
+                        onMoved: {
+                            if (!pressed) {
+                                const next = Math.round(scaleSlider.value);
+                                if (ZaloClient.interfaceScale !== next)
+                                    ZaloClient.interfaceScale = next;
+                            }
+                        }
+
+                        Keys.onUpPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+                        Keys.onRightPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+                        Keys.onDownPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+                        Keys.onLeftPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+
+                        background: Item {
+                            x: scaleSlider.leftPadding
+                            y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - height / 2
+                            width: scaleSlider.availableWidth
+                            height: Theme.dp(12)
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                height: Theme.dp(4)
+                                radius: height / 2
+                                color: ThemeManager.controlBorderColor
+
+                                Rectangle {
+                                    width: scaleSlider.visualPosition * parent.width
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: Theme.zaloBlue
+                                }
+                            }
+
+                            Repeater {
+                                model: 15
+                                Rectangle {
+                                    required property int index
+                                    readonly property real ratio: index / 14.0
+                                    x: Math.round(ratio * (parent.width - width))
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: index % 5 === 0 ? Theme.dp(3) : Theme.dp(2)
+                                    height: index % 5 === 0 ? Theme.dp(10) : Theme.dp(6)
+                                    radius: width / 2
+                                    color: ratio <= scaleSlider.visualPosition ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                                    opacity: ratio <= scaleSlider.visualPosition ? 0.9 : 0.45
+                                }
+                            }
+                        }
+
+                        handle: Rectangle {
+                            x: scaleSlider.leftPadding + scaleSlider.visualPosition * (scaleSlider.availableWidth - width)
+                            y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - height / 2
+                            width: Theme.dp(16)
+                            height: Theme.dp(16)
+                            radius: width / 2
+                            color: scaleSlider.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
+                            border.color: ThemeManager.surfaceColor
+                            border.width: 2
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: Theme.dp(18)
+
+                        Repeater {
+                            model: [80, 100, 125, 150]
+                            Item {
+                                id: milestoneItem
+                                required property int modelData
+                                readonly property real posRatio: (modelData - 80) / 70.0
+                                readonly property bool isCurrent: Math.round(scaleSlider.value) === modelData
+                                x: Math.max(0, Math.min(parent.width - width, posRatio * parent.width - width / 2))
+                                width: milestoneLabel.implicitWidth + Theme.dp(8)
+                                height: parent.height
+
+                                Text {
+                                    id: milestoneLabel
+                                    textFormat: Text.PlainText
+                                    anchors.centerIn: parent
+                                    text: milestoneItem.modelData + "%"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontCaption
+                                    font.weight: milestoneItem.isCurrent ? Font.DemiBold : Font.Normal
+                                    color: milestoneItem.isCurrent ? Theme.linkColor : ThemeManager.secondaryTextColor
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        scaleSlider.forceActiveFocus();
+                                        ZaloClient.interfaceScale = milestoneItem.modelData;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ZIconButton {
+                    objectName: "interfaceScaleZoomIn"
+                    iconName: "zoom_in"
+                    iconSize: 18
+                    enabled: ZaloClient.interfaceScale < 150
+                    opacity: enabled ? 1.0 : 0.4
+                    tooltip: I18n.t("Phóng to", "Zoom in")
+                    onClicked: {
+                        scaleSlider.forceActiveFocus();
+                        ZaloClient.stepInterfaceScale(1);
+                    }
+                }
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: I18n.t(
+                    "Nhấn vào khung để thử nhanh bằng phím ↑ / ↓, ← / → hoặc cuộn chuột. Ngoài Cài đặt: dùng %1 / %2, %3 hoặc Ctrl + cuộn chuột.",
+                    "Click here to test with ↑ / ↓, ← / → or the mouse wheel. Outside Settings: use %1 / %2, %3, or Ctrl + scroll."
+                ).arg(ZaloClient.shortcuts.primaryText("app.zoomIn"))
+                 .arg(ZaloClient.shortcuts.primaryText("app.zoomOut"))
+                 .arg(ZaloClient.shortcuts.primaryText("app.zoomReset"))
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontCaption
+                color: ThemeManager.secondaryTextColor
+            }
         }
     }
 

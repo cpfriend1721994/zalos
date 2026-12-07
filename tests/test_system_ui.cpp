@@ -1771,6 +1771,9 @@ private slots:
             nearBlack.setColor(QPalette::Base, QColor(QStringLiteral("#0F0F12")));
             nearBlack.setColor(QPalette::WindowText, QColor(QStringLiteral("#E8E8EC")));
             nearBlack.setColor(QPalette::Text, QColor(QStringLiteral("#E8E8EC")));
+            nearBlack.setColor(QPalette::Button, QColor(QStringLiteral("#EFEFEF")));
+            nearBlack.setColor(QPalette::ButtonText, QColor(QStringLiteral("#000000")));
+            nearBlack.setColor(QPalette::Disabled, QPalette::ButtonText, QColor(QStringLiteral("#000000")));
             nearBlack.setColor(QPalette::Highlight, QColor(QStringLiteral("#0068FF")));
             nearBlack.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
             tm.setSystemPaletteForTesting(nearBlack);
@@ -1786,7 +1789,29 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.buttonTextColor(), tm.buttonFillColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.disabledButtonTextColor(), tm.disabledButtonFillColor()) >= 3.0);
+            QVERIFY(ThemeManager::contrastRatio(tm.secondaryButtonTextColor(), tm.secondaryButtonFillColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.linkColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.uiLinkColor(), tm.surfaceColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.selectionTextColor(), tm.accentColor()) >= 4.5);
         }
+
+        for (int mode : {0, 1}) {
+            tm.setThemeMode(mode);
+            for (int variant : {0, 1, 2}) {
+                if (mode == 0) tm.setLightVariant(variant);
+                else tm.setDarkVariant(variant);
+                QVERIFY(ThemeManager::contrastRatio(tm.buttonTextColor(), tm.buttonFillColor()) >= 4.5);
+                QVERIFY(ThemeManager::contrastRatio(tm.disabledButtonTextColor(), tm.disabledButtonFillColor()) >= 3.0);
+                QVERIFY(ThemeManager::contrastRatio(tm.secondaryButtonTextColor(), tm.secondaryButtonFillColor()) >= 4.5);
+                QVERIFY(ThemeManager::contrastRatio(tm.linkColor(), tm.surfaceColor()) >= 4.5);
+                QVERIFY(ThemeManager::contrastRatio(tm.selectionTextColor(), tm.accentColor()) >= 4.5);
+            }
+        }
+        tm.setLightVariant(0);
+        tm.setDarkVariant(0);
+        tm.setThemeMode(2);
 
         {
             QPalette midDark;
@@ -2198,6 +2223,18 @@ private slots:
         QCOMPARE(avItem->width(), 44.0);
         QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(22, 22));
         QCOMPARE(avImg->property("sourceSize").toSize(), QSize(44, 44));
+
+        themeMgr.setInterfaceScalePercent(85);
+        QTRY_COMPARE(iconItem->width(), 17.0);
+        QCOMPARE(avItem->width(), 34.0);
+
+        themeMgr.setInterfaceScalePercent(115);
+        QTRY_COMPARE(iconItem->width(), 23.0);
+        QCOMPARE(avItem->width(), 46.0);
+
+        themeMgr.setInterfaceScalePercent(135);
+        QTRY_COMPARE(iconItem->width(), 27.0);
+        QCOMPARE(avItem->width(), 54.0);
 
         themeMgr.setInterfaceScalePercent(125);
         QObject* dlgScaled = root->findChild<QObject*>(QStringLiteral("testDlg"));
@@ -3463,15 +3500,13 @@ private slots:
         client.setInterfaceScale(100);
         client.setLoggedInForTesting(true);
 
-        QCOMPARE(client.stepInterfaceScale(1), 110);
-        QCOMPARE(client.stepInterfaceScale(1), 125);
+        for (int expected = 105; expected <= 150; expected += 5) {
+            QCOMPARE(client.stepInterfaceScale(1), expected);
+        }
         QCOMPARE(client.stepInterfaceScale(1), 150);
-        QCOMPARE(client.stepInterfaceScale(1), 150);
-        QCOMPARE(client.stepInterfaceScale(-1), 125);
-        QCOMPARE(client.stepInterfaceScale(-1), 110);
-        QCOMPARE(client.stepInterfaceScale(-1), 100);
-        QCOMPARE(client.stepInterfaceScale(-1), 90);
-        QCOMPARE(client.stepInterfaceScale(-1), 80);
+        for (int expected = 145; expected >= 80; expected -= 5) {
+            QCOMPARE(client.stepInterfaceScale(-1), expected);
+        }
         QCOMPARE(client.stepInterfaceScale(-1), 80);
         QCOMPARE(client.resetInterfaceScale(), 100);
 
@@ -3500,24 +3535,49 @@ private slots:
         QWheelEvent zoomInWheel(QPointF(200, 200), QPointF(200, 200), {}, {0, 120},
                                 Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(window, &zoomInWheel);
-        QCOMPARE(client.interfaceScale(), 110);
-        QCOMPARE(themeMgr.effectiveInterfaceScale(), 110);
+        QCOMPARE(client.interfaceScale(), 105);
+        QCOMPARE(themeMgr.effectiveInterfaceScale(), 105);
         QTRY_VERIFY_WITH_TIMEOUT(noticeBox->isVisible(), 1000);
-        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("110%")));
+        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("105%")));
 
         QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
-        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 125, 1000);
-        QCOMPARE(themeMgr.effectiveInterfaceScale(), 125);
-        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("125%")));
-
-        QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
         QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 110, 1000);
         QCOMPARE(themeMgr.effectiveInterfaceScale(), 110);
+        QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("110%")));
+
+        QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
+        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 105, 1000);
+        QCOMPARE(themeMgr.effectiveInterfaceScale(), 105);
 
         QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
         QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 100, 1000);
         QCOMPARE(themeMgr.effectiveInterfaceScale(), 100);
         QVERIFY(noticeText->property("text").toString().contains(QStringLiteral("100%")));
+
+        client.openSettings(QStringLiteral("appearance"));
+        auto findByObj = [](QQuickItem* rootItem, const QString& name) -> QQuickItem* {
+            std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {
+                if (!node) return nullptr;
+                if (node->objectName() == name) return node;
+                for (QQuickItem* ch : node->childItems()) {
+                    if (QQuickItem* hit = walk(ch)) return hit;
+                }
+                return nullptr;
+            };
+            return walk(rootItem);
+        };
+        QQuickItem* scaleSlider = nullptr;
+        QQuickItem* scaleRow = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((scaleSlider = findByObj(window->contentItem(), QStringLiteral("interfaceScaleSlider"))) != nullptr
+                                 && (scaleRow = findByObj(window->contentItem(), QStringLiteral("interfaceScaleRow"))) != nullptr,
+                                 2000);
+        scaleSlider->forceActiveFocus();
+        QTRY_VERIFY_WITH_TIMEOUT(scaleSlider->hasActiveFocus(), 1000);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 105, 1000);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE_WITH_TIMEOUT(client.interfaceScale(), 100, 1000);
+        client.ui()->closeSettings();
 
         QVERIFY(client.appLock()->setPasscode(QString(), QStringLiteral("4321")));
         client.appLock()->lock();

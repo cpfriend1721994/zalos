@@ -114,7 +114,7 @@ ColumnLayout {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
-                    color: ZaloClient.hardwareAcceleration ? Theme.zaloBlue : ThemeManager.textColor
+                    color: ZaloClient.hardwareAcceleration ? Theme.linkColor : ThemeManager.textColor
                 }
             }
 
@@ -273,7 +273,7 @@ ColumnLayout {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.weight: ZaloClient.updates.updateAvailable ? Font.DemiBold : Font.Normal
-            color: ZaloClient.updates.updateAvailable ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            color: ZaloClient.updates.updateAvailable ? Theme.linkColor : ThemeManager.secondaryTextColor
         }
 
         Text {

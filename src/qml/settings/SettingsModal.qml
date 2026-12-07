@@ -313,7 +313,7 @@ Item {
                                         anchors.verticalCenter: parent.verticalCenter
                                         name: tabItem.iconName
                                         size: 18
-                                        color: tabItem.active ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                                        color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                                     }
 
                                     Text {
@@ -329,7 +329,7 @@ Item {
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBody
                                         font.weight: tabItem.active ? Font.DemiBold : Font.Normal
-                                        color: tabItem.active ? Theme.zaloBlue : ThemeManager.textColor
+                                        color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                         elide: Text.ElideRight
                                     }
 

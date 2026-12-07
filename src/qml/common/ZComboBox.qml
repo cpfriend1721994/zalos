@@ -8,6 +8,11 @@ T.ComboBox {
     id: control
     property bool measureLabels: true
     property string fontFamilyRole: ""
+    function labelOf(item: var): string {
+        return control.textRole.length > 0 && typeof item === "object" && item !== null
+               ? String(item[control.textRole])
+               : String(item);
+    }
     Item {
         visible: false
         Repeater {
@@ -17,7 +22,8 @@ T.ComboBox {
                 textFormat: Text.PlainText
                 required property var modelData
                 font: control.font
-                text: String(control.textRole.length > 0 ? modelData[control.textRole] : modelData)
+                color: ThemeManager.textColor
+                text: control.labelOf(modelData)
             }
         }
     }
@@ -81,8 +87,8 @@ T.ComboBox {
         highlighted: control.highlightedIndex === row.index
         contentItem: Text {
             textFormat: Text.PlainText
-            text: control.textRole.length > 0 ? row.modelData[control.textRole] : row.modelData
-            color: control.currentIndex === row.index ? Theme.zaloBlue : ThemeManager.textColor
+            text: control.labelOf(row.modelData)
+            color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.textColor
             font.family: control.fontFamilyRole.length > 0 && (row.highlighted || control.currentIndex === row.index)
                          && row.modelData[control.fontFamilyRole] ? row.modelData[control.fontFamilyRole] : control.font.family
             font.pixelSize: control.font.pixelSize
@@ -93,7 +99,8 @@ T.ComboBox {
         rightPadding: Theme.dp(10)
         background: Rectangle {
             radius: Theme.radiusSmall
-            color: row.highlighted ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+            color: row.highlighted ? ThemeManager.hoverColor
+                 : (control.currentIndex === row.index ? ThemeManager.selectedColor : ThemeManager.hoverClearColor)
         }
     }
 }
