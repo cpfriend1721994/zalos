@@ -1570,7 +1570,18 @@ private slots:
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
 
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("0901234567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("901234567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("(090) 123-4567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("901 234 567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("+84 901 234 567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("+84 0901234567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("84901234567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("0084901234567")), QStringLiteral("84901234567"));
+        QCOMPARE(ZaloSession::normalizePhoneForSearch(QStringLiteral("+1 555 123 4567")), QStringLiteral("15551234567"));
+
         QVERIFY(client.social()->looksLikePhone(QStringLiteral("0901234567")));
+        QVERIFY(client.social()->looksLikePhone(QStringLiteral("901234567")));
         QVERIFY(client.social()->looksLikePhone(QStringLiteral("+84 90-123-4567")));
         QVERIFY(!client.social()->looksLikePhone(QStringLiteral("12345")));
         QVERIFY(!client.social()->looksLikePhone(QStringLiteral("Nguyen Van A")));
@@ -1596,6 +1607,11 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(client.sidebarLookupHasResult(), true, 3000);
         QCOMPARE(client.sidebarLookupUser()->uid(), QStringLiteral("u-phone-99"));
         QCOMPARE(client.sidebarLookupUser()->name(), QStringLiteral("Fixture Phone User"));
+
+        client.lookupSidebarUser(QStringLiteral("901234567"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/friend/profile/get")), 2, 3000);
+        QCOMPARE(client.sidebarLookupHasResult(), true);
+        QCOMPARE(client.sidebarLookupUser()->uid(), QStringLiteral("u-phone-99"));
 
         client.clearSidebarLookup();
         QCOMPARE(client.sidebarLookupHasResult(), false);

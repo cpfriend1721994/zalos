@@ -337,7 +337,7 @@ Item {
                             enabled: !root.searching
                             inputMethodHints: root.searchMode === "phone" ? Qt.ImhDialableCharactersOnly : Qt.ImhNone
                             placeholderText: root.searchMode === "phone"
-                                             ? I18n.t("Nhập số điện thoại (vd: 0901234567)", "Enter phone number")
+                                             ? I18n.t("Nhập số điện thoại (vd: 0901234567 hoặc 901234567)", "Enter phone number")
                                              : (root.searchMode === "username"
                                                 ? I18n.t("Nhập tên người dùng (@username)", "Enter username (@username)")
                                                 : I18n.t("Tên, số điện thoại hoặc @username", "Name, phone number, or @username"))

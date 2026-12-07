@@ -226,11 +226,33 @@ void ZaloSession::sendText(const QString& threadId, bool isGroup, const QString&
     }
 }
 
+QString ZaloSession::normalizePhoneForSearch(const QString& phone) {
+    const QString trimmed = phone.trimmed();
+    const bool hadPlus = trimmed.startsWith(QLatin1Char('+'));
+    bool hadInternationalPrefix = false;
+    QString digits;
+    digits.reserve(trimmed.size());
+    for (const QChar ch : trimmed) {
+        if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) digits.append(ch);
+    }
+    if (!hadPlus && digits.startsWith(QLatin1String("00")) && digits.size() > 11) {
+        digits.remove(0, 2);
+        hadInternationalPrefix = true;
+    }
+    if (digits.startsWith(QLatin1String("840")) && digits.size() == 12) {
+        return QStringLiteral("84") + digits.mid(3);
+    }
+    if (!hadPlus && !hadInternationalPrefix && digits.startsWith(QLatin1Char('0')) && digits.size() >= 9 && digits.size() <= 11) {
+        return QStringLiteral("84") + digits.mid(1);
+    }
+    if (!hadPlus && !hadInternationalPrefix && !digits.startsWith(QLatin1Char('0')) && digits.size() == 9) {
+        return QStringLiteral("84") + digits;
+    }
+    return digits;
+}
+
 void ZaloSession::findUserByPhone(const QString& phone, Callback cb) {
-    QString normalized = phone;
-    normalized.remove(' ').remove('-').remove('.');
-    if (normalized.startsWith('+')) normalized.remove(0, 1);
-    if (normalized.startsWith('0') && m_language == "vi") normalized = "84" + normalized.mid(1);
+    const QString normalized = normalizePhoneForSearch(phone);
     apiGet("friend", "/api/friend/profile/get",
            {{"phone", normalized}, {"avatar_size", 240}, {"language", m_language}, {"imei", m_imei}, {"reqSrc", 40}},
            cb);
