@@ -78,9 +78,9 @@ jobs:
           - target: nix-aarch64
             base_path: zalos-nix:latest
             platform: linux/amd64
-            build: "ZALOS_NIX_SYSTEM=aarch64-linux ZALOS_EMULATED=1 bash packaging/nix/build-nix.sh"
+            build: "ZALOS_NIX_SYSTEM=aarch64-linux ZALOS_NIX_HYBRID_CROSS=1 bash packaging/nix/build-nix.sh"
             wrap: 'no'
-            need_binfmt: 'yes'
+            need_binfmt: 'no'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,6 +93,14 @@ jobs:
         with:
           path: dist
           key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}
+      - name: Restore ccache for ${{ matrix.target }}
+        if: startsWith(matrix.target, 'nix-') && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: zalos-ccache-${{ matrix.target }}-${{ github.sha }}
+          restore-keys: |
+            zalos-ccache-${{ matrix.target }}-
       - name: Use a job-private DOCKER_CONFIG
         if: steps.cache.outputs.cache-hit != 'true'
         run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
@@ -127,6 +135,8 @@ jobs:
         run: docker run --privileged --rm tonistiigi/binfmt --install arm64 || true
       - name: Build ${{ matrix.target }}
         if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          ZALOS_CCACHE_HOST_DIR: ${{ startsWith(matrix.target, 'nix-') && format('{0}/.ccache', github.workspace) || '' }}
         run: bash scripts/ci-package.sh "zalos-base-${{ matrix.target }}" "${{ matrix.platform }}" "${{ matrix.build }}"
       - name: Cross-package AppImages on the host (container fallback)
         if: matrix.wrap == 'yes' && steps.cache.outputs.cache-hit != 'true'

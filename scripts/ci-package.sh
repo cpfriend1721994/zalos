@@ -37,8 +37,20 @@ fi
 echo "==> Target arch ${WANT_ARCH} on host $(uname -m): emulated=${EMULATED}"
 
 echo "==> Running ${BUILD_SCRIPT}..."
-"${DOCKER}" run --name "${CONTAINER}" --platform "${PLATFORM}" -u 0:0 -e HOME=/tmp -e ZALOS_EMULATED="${EMULATED}" "${IMAGE}" \
-    bash -eo pipefail -c "cd /workspace && ${BUILD_SCRIPT}"
+CCACHE_ARGS=()
+if [ -n "${ZALOS_CCACHE_HOST_DIR:-}" ]; then
+    mkdir -p "${ZALOS_CCACHE_HOST_DIR}"
+    CCACHE_ARGS=(-e ZALOS_CCACHE_DIR=/tmp/ccache)
+fi
+"${DOCKER}" create --name "${CONTAINER}" --platform "${PLATFORM}" -u 0:0 -e HOME=/tmp -e ZALOS_EMULATED="${EMULATED}" "${CCACHE_ARGS[@]}" "${IMAGE}" \
+    bash -eo pipefail -c "cd /workspace && ${BUILD_SCRIPT}" >/dev/null
+if [ -n "${ZALOS_CCACHE_HOST_DIR:-}" ]; then
+    "${DOCKER}" cp "${ZALOS_CCACHE_HOST_DIR}/." "${CONTAINER}:/tmp/ccache/" >/dev/null 2>&1 || true
+fi
+"${DOCKER}" start -a "${CONTAINER}"
+if [ -n "${ZALOS_CCACHE_HOST_DIR:-}" ]; then
+    "${DOCKER}" cp "${CONTAINER}:/tmp/ccache/." "${ZALOS_CCACHE_HOST_DIR}/" >/dev/null 2>&1 || true
+fi
 
 echo "==> Copying /workspace/dist out of the container..."
 mkdir -p "${DIST_DIR}"

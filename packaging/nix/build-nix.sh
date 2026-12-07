@@ -72,12 +72,114 @@ stalled-download-timeout = 300
 EOF
 
 echo "==> Building Zalos package via default.nix (${NIX_SYSTEM})..."
+if [ -n "${ZALOS_CCACHE_DIR:-}" ]; then
+    mkdir -p "${ZALOS_CCACHE_DIR}"
+    export CCACHE_DIR="${ZALOS_CCACHE_DIR}"
+    export CCACHE_BASEDIR="${WORKSPACE_DIR}"
+    export CCACHE_SLOPPINESS="time_macros,include_file_mtime"
+fi
 if command -v nix &>/dev/null; then
     NIXPKGS_REV=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev')
     NIXPKGS_HASH=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.narHash')
     echo "==> nixpkgs ${NIXPKGS_REV}"
-    nix-build -o /tmp/nix-result -E "import ./default.nix { pkgs = import (builtins.fetchTarball {
-        url = \"https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz\"; sha256 = \"${NIXPKGS_HASH}\"; }) { ${PKGS_ARGS} }; }"
+    if [ "${ZALOS_NIX_HYBRID_CROSS:-0}" = "1" ] && [ "${NIX_SYSTEM}" = "aarch64-linux" ] && [ "${HOST_SYSTEM}" = "x86_64-linux" ]; then
+        echo "==> Hybrid cross-compiling aarch64-linux on x86_64-linux (zero QEMU)..."
+        NIXPKGS_TARBALL="https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz"
+        read -r HOST_TOOLS_JSON < <(nix eval --json --impure --expr "
+            let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; };
+            in {
+                cmake = \"\${pkgs.cmake}\";
+                ninja = \"\${pkgs.ninja}\";
+                mold = \"\${pkgs.mold}\";
+                ccache = \"\${pkgs.ccache}\";
+                pkgConfig = \"\${pkgs.pkg-config}\";
+                qtHost = \"\${pkgs.qt6.qtbase}\";
+                qtDeclHost = \"\${pkgs.qt6.qtdeclarative}\";
+                crossGcc = \"\${pkgs.pkgsCross.aarch64-multiplatform.buildPackages.gcc}\";
+                bash = \"\${pkgs.bash}\";
+                makeWrapper = \"\${pkgs.makeWrapper}\";
+            }
+        ")
+        nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in with pkgs; [ cmake ninja mold ccache pkg-config qt6.qtbase qt6.qtdeclarative pkgsCross.aarch64-multiplatform.buildPackages.gcc makeWrapper ]" >/dev/null
+        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; in drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ]")
+        TARGET_PATHS_ARR=()
+        while IFS= read -r p; do [ -n "${p}" ] && TARGET_PATHS_ARR+=("${p}"); done <<< "${TARGET_PATHS}"
+        eval "$(python3 -c '
+import json, sys
+d = json.loads(sys.argv[1])
+for k, v in d.items():
+    print(f"HOST_{k.upper()}={v}")
+' "${HOST_TOOLS_JSON}")"
+        export PATH="${HOST_CCACHE}/bin:${HOST_CMAKE}/bin:${HOST_NINJA}/bin:${HOST_MOLD}/bin:${HOST_PKGCONFIG}/bin:${HOST_CROSSGCC}/bin:${HOST_QTDECLHOST}/libexec:${HOST_QTHOST}/libexec:${PATH}"
+        ROOT_PATHS=""
+        PKG_DIRS=""
+        OPENH264_LIB=""
+        PULSE_BIN=""
+        PULSE_LIB=""
+        QT_PLUGINS=""
+        QML_IMPORTS=""
+        for p in "${TARGET_PATHS_ARR[@]}"; do
+            ROOT_PATHS="${ROOT_PATHS} ${p}"
+            [ -d "${p}/lib/pkgconfig" ] && PKG_DIRS="${PKG_DIRS:+${PKG_DIRS}:}${p}/lib/pkgconfig"
+            [ -d "${p}/share/pkgconfig" ] && PKG_DIRS="${PKG_DIRS:+${PKG_DIRS}:}${p}/share/pkgconfig"
+            [ -f "${p}/lib/libopenh264.so" ] && OPENH264_LIB="${p}/lib/libopenh264.so"
+            [ -d "${p}/lib/qt-6/plugins" ] && QT_PLUGINS="${QT_PLUGINS:+${QT_PLUGINS}:}${p}/lib/qt-6/plugins"
+            [ -d "${p}/lib/qt-6/qml" ] && QML_IMPORTS="${QML_IMPORTS:+${QML_IMPORTS}:}${p}/lib/qt-6/qml"
+            [ -x "${p}/bin/pactl" ] && PULSE_BIN="${PULSE_BIN:+${PULSE_BIN}:}${p}/bin"
+            [ -d "${p}/lib" ] && [[ "${p}" == *pulseaudio* ]] && PULSE_LIB="${PULSE_LIB:+${PULSE_LIB}:}${p}/lib"
+        done
+        export PKG_CONFIG_LIBDIR="${PKG_DIRS}"
+        TOOLCHAIN_FILE="/tmp/nix-aarch64-toolchain.cmake"
+        cat << TCEOF > "${TOOLCHAIN_FILE}"
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_C_COMPILER aarch64-unknown-linux-gnu-gcc)
+set(CMAKE_CXX_COMPILER aarch64-unknown-linux-gnu-g++)
+set(CMAKE_AR aarch64-unknown-linux-gnu-ar CACHE FILEPATH "" FORCE)
+set(CMAKE_RANLIB aarch64-unknown-linux-gnu-ranlib CACHE FILEPATH "" FORCE)
+set(CMAKE_STRIP aarch64-unknown-linux-gnu-strip CACHE FILEPATH "" FORCE)
+set(QT_HOST_PATH "${HOST_QTHOST}" CACHE PATH "")
+set(QT_HOST_PATH_CMAKE_DIR "${HOST_QTHOST}/lib/cmake" CACHE PATH "")
+set(CMAKE_PREFIX_PATH "${ROOT_PATHS// /;}" CACHE PATH "")
+set(CMAKE_FIND_ROOT_PATH ${ROOT_PATHS})
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+TCEOF
+        CCACHE_FLAGS=()
+        if [ -n "${ZALOS_CCACHE_DIR:-}" ]; then
+            CCACHE_FLAGS=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+        fi
+        rm -rf /tmp/nix-cross-build /tmp/nix-result
+        cmake -S "${WORKSPACE_DIR}" -B /tmp/nix-cross-build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN_FILE}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/tmp/nix-result \
+            -DBUILD_TESTING=OFF \
+            -DZALOS_QML_AOT=ON \
+            -DZALOS_SYSTEM_OPUS=ON \
+            "${CCACHE_FLAGS[@]}"
+        cmake --build /tmp/nix-cross-build -j "$(nproc)"
+        cmake --install /tmp/nix-cross-build
+        if [ -x /tmp/nix-result/bin/zalos ]; then
+            mv /tmp/nix-result/bin/zalos /tmp/nix-result/bin/.zalos-wrapped
+            cat << WEOF > /tmp/nix-result/bin/zalos
+#!/bin/sh
+export ZALOS_OPENH264="\${ZALOS_OPENH264:-${OPENH264_LIB}}"
+export QT_PLUGIN_PATH="${QT_PLUGINS}\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
+export QML2_IMPORT_PATH="${QML_IMPORTS}\${QML2_IMPORT_PATH:+:\$QML2_IMPORT_PATH}"
+export QML_IMPORT_PATH="${QML_IMPORTS}\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
+${PULSE_BIN:+export PATH="${PULSE_BIN}\${PATH:+:\$PATH}"}
+${PULSE_LIB:+export LD_LIBRARY_PATH="${PULSE_LIB}\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"}
+exec "\$(dirname "\$0")/.zalos-wrapped" "\$@"
+WEOF
+            chmod +x /tmp/nix-result/bin/zalos
+        fi
+    else
+        nix-build -o /tmp/nix-result -E "import ./default.nix { pkgs = import (builtins.fetchTarball {
+            url = \"https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz\"; sha256 = \"${NIXPKGS_HASH}\"; }) { ${PKGS_ARGS} }; }"
+    fi
     OUT_ARCH="${NIX_SYSTEM%-linux}"
     tar -czf "${OUTPUT_DIR}/zalos-${VERSION}-${OUT_ARCH}-nixos.tar.gz" -C /tmp/nix-result .
     echo "✅ Nix package archive saved: dist/zalos-${VERSION}-${OUT_ARCH}-nixos.tar.gz"
