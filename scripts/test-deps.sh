@@ -19,7 +19,7 @@ libwayland-egl1 libSM6 libICE6 libpng16-16 libbrotlidec1 libzstd1 krb5 libudev1 
 ZALOS=""
 case "${TARGET}" in
 deb)
-    DEB_FILE=$(ls -v /workspace/dist/zalos_*~ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
+    DEB_FILE=$(ls -v /workspace/dist/zalos_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
     [ -n "${DEB_FILE}" ] || { echo "❌ No .deb in dist/ (podman compose run --rm package-deb)"; exit 1; }
     cp "${DEB_FILE}" /tmp/zalos.deb
     export DEBIAN_FRONTEND=noninteractive

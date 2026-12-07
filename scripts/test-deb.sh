@@ -6,7 +6,7 @@ echo "=========================================================="
 echo "🧪 Testing Zalos .deb on clean ${PRETTY_NAME}"
 echo "=========================================================="
 
-DEB_FILE=$(ls -v /workspace/dist/zalos_*~ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
+DEB_FILE=$(ls -v /workspace/dist/zalos_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
 if [ -z "${DEB_FILE}" ]; then
     echo "❌ No .deb found in dist/. Build it first: podman compose run --rm package-deb"
     exit 1

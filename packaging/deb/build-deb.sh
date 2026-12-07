@@ -9,7 +9,7 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 BUILD_DIR="${WORKSPACE_DIR}/build-deb"
 PKG_DIR="${BUILD_DIR}/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
-ZALOS_VERSION="1.4.4"
+ZALOS_VERSION="1.4.5"
 REVISION="1"
 case "${ZALOS_TARGET_ARCH:-$(dpkg --print-architecture)}" in
     aarch64|arm64) ARCH="arm64" ;;
@@ -17,7 +17,7 @@ case "${ZALOS_TARGET_ARCH:-$(dpkg --print-architecture)}" in
     *) ARCH="$(dpkg --print-architecture)" ;;
 esac
 . /etc/os-release
-DEB_NAME="zalos_${ZALOS_VERSION}-${REVISION}~ubuntu${VERSION_ID}_${ARCH}.deb"
+DEB_NAME="zalos_${ZALOS_VERSION}-${REVISION}.ubuntu${VERSION_ID}_${ARCH}.deb"
 QT_ROOT="${QT_ROOT:-/opt/qt6}"
 
 mkdir -p "${OUTPUT_DIR}"
@@ -66,7 +66,7 @@ libicu76 | libicu74 | libicu72 | libicu71 | libicu70 | libicu78 | libicu77 | lib
     mkdir -p "${PKG_DIR}/DEBIAN"
     cat > "${PKG_DIR}/DEBIAN/control" <<CONTROL
 Package: zalos
-Version: ${ZALOS_VERSION}-${REVISION}~ubuntu${VERSION_ID}
+Version: ${ZALOS_VERSION}-${REVISION}.ubuntu${VERSION_ID}
 Architecture: ${ARCH}
 Maintainer: Zalos Developers <noreply@zalos.invalid>
 Installed-Size: ${INSTALLED_SIZE}

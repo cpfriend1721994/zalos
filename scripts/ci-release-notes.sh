@@ -39,7 +39,7 @@ PREV="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
     echo "| Format | For | Asset |"
     echo "|---|---|---|"
     echo "| AppImage | openSUSE, Debian, Arch and most other distros | \`Zalos-${VERSION}-x86_64.AppImage\` · \`Zalos-${VERSION}-aarch64.AppImage\` |"
-    echo "| .deb | Ubuntu 24.04+ and derivatives | \`zalos_${VERSION}-1~ubuntu24.04_amd64.deb\` · \`..._arm64.deb\` |"
+    echo "| .deb | Ubuntu 24.04+ and derivatives | \`zalos_${VERSION}-1.ubuntu24.04_amd64.deb\` · \`..._arm64.deb\` |"
     echo "| RPM | Fedora 43+ | \`zalos-${VERSION}-1.fc43.x86_64.rpm\` · \`zalos-${VERSION}-1.fc43.aarch64.rpm\` |"
     echo "| Nix | NixOS / any distro with Nix | \`zalos-${VERSION}-x86_64-nixos.tar.gz\` · \`...-aarch64-nixos.tar.gz\` |"
     echo

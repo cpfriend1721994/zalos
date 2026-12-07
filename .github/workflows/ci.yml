@@ -219,6 +219,14 @@ jobs:
       - name: SHA256 checksums
         run: |
           cd release
+          for f in *; do
+            case "$f" in
+              *[!A-Za-z0-9._-]*)
+                echo "Release asset name contains characters GitHub Releases rewrites: $f" >&2
+                exit 1
+                ;;
+            esac
+          done
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
       - name: Build release notes from CHANGELOG.md
