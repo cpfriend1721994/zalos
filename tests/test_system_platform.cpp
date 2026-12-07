@@ -1255,6 +1255,199 @@ private slots:
         }
     }
 
+    void testScreenshotServiceModes() {
+        using Zalos::Core::Platform::ScreenshotService;
+        ScreenshotService svc;
+        QVERIFY(!svc.busy());
+        QVERIFY(!svc.previewOpen());
+
+        QQuickWindow win;
+        win.resize(480, 320);
+        win.setColor(Qt::darkBlue);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        QQuickItem chatItem(win.contentItem());
+        chatItem.setPosition(QPointF(80, 40));
+        chatItem.setSize(QSizeF(300, 200));
+
+        svc.registerWindow(&win);
+        svc.registerChatItem(&chatItem);
+
+        svc.captureZalosWindow(0);
+        QVERIFY(svc.busy());
+        svc.captureChatArea(0);
+        QTRY_VERIFY_WITH_TIMEOUT(svc.previewOpen(), 3000);
+        QVERIFY(!svc.busy());
+        QCOMPARE(svc.captureMode(), QStringLiteral("window"));
+        QVERIFY(svc.imageWidth() > 0 && svc.imageHeight() > 0);
+        QCOMPARE(svc.imageWidth() * 2, svc.imageHeight() * 3);
+        const QString firstPath = svc.previewPath();
+        QVERIFY(QFile::exists(firstPath));
+
+        const QImage beforeMosaic(svc.previewPath());
+        svc.addMosaicRect(0.1, 0.1, 0.3, 0.3);
+        QCOMPARE(svc.mosaicCount(), 1);
+        QVERIFY(svc.canUndo());
+
+        svc.applyCrop(0.1, 0.1, 0.5, 0.5);
+        QVERIFY(svc.hasCrop());
+        QCOMPARE(svc.imageWidth(), qRound(beforeMosaic.width() * 0.5));
+        QCOMPARE(svc.imageHeight(), qRound(beforeMosaic.height() * 0.5));
+
+        const int preStyledW = svc.imageWidth();
+        const int preStyledH = svc.imageHeight();
+        svc.setStyledFrame(true);
+        QVERIFY(svc.styledFrame());
+        QVERIFY(svc.canReset());
+        QVERIFY(svc.imageWidth() > preStyledW);
+        QVERIFY(svc.imageHeight() > preStyledH);
+
+        const QImage beforeStyledMosaic(svc.previewPath());
+        svc.addMosaicRect(0.25, 0.25, 0.4, 0.4);
+        const QImage afterStyledMosaic(svc.previewPath());
+        QCOMPARE(afterStyledMosaic.size(), beforeStyledMosaic.size());
+
+        QTemporaryDir saveDir;
+        QVERIFY(saveDir.isValid());
+        const QString baseSavePath = saveDir.path() + QStringLiteral("/custom_shot");
+        QVERIFY(svc.saveToFile(QUrl::fromLocalFile(baseSavePath).toString()));
+        const QString expectedPng = baseSavePath + QStringLiteral(".png");
+        QVERIFY(QFile::exists(expectedPng));
+        const QImage savedDiskImg(expectedPng);
+        QCOMPARE(savedDiskImg.size(), afterStyledMosaic.size());
+
+        svc.undoEdit();
+        QCOMPARE(svc.mosaicCount(), 1);
+        svc.undoEdit();
+        QVERIFY(!svc.hasCrop());
+        QCOMPARE(svc.mosaicCount(), 1);
+
+        svc.resetEdits();
+        QCOMPARE(svc.mosaicCount(), 0);
+        QVERIFY(!svc.canUndo());
+        QVERIFY(!svc.styledFrame());
+        QVERIFY(!svc.canReset());
+
+        svc.closePreview();
+        QVERIFY(!svc.previewOpen());
+        QVERIFY(!QFile::exists(firstPath));
+
+        svc.captureZalosWindowRegion();
+        QTRY_VERIFY_WITH_TIMEOUT(svc.previewOpen(), 3000);
+        QCOMPARE(svc.captureMode(), QStringLiteral("window_region"));
+        svc.closePreview();
+
+        svc.captureChatArea(0);
+        QTRY_VERIFY_WITH_TIMEOUT(svc.previewOpen(), 3000);
+        QCOMPARE(svc.captureMode(), QStringLiteral("chat"));
+        QCOMPARE(svc.imageWidth() * 2, svc.imageHeight() * 3);
+        svc.closePreview();
+
+        QImage synthetic(480, 300, QImage::Format_ARGB32_Premultiplied);
+        synthetic.fill(QColor(QStringLiteral("#2563EB")));
+        {
+            QPainter p(&synthetic);
+            p.fillRect(40, 40, 200, 120, QColor(QStringLiteral("#FFFFFF")));
+            p.fillRect(260, 80, 160, 140, QColor(QStringLiteral("#10B981")));
+        }
+        svc.captureFromImageForTesting(synthetic, QStringLiteral("region"));
+        QVERIFY(svc.previewOpen());
+        QCOMPARE(svc.imageWidth(), 480);
+        QCOMPARE(svc.imageHeight(), 300);
+        svc.closePreview();
+
+        {
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.selectConversation(QStringLiteral("u-shot"), QStringLiteral("Fixture Shot"), QString());
+            client.setCurrentNavigationTab(QStringLiteral("contacts"));
+            client.screenshot()->captureFromImageForTesting(synthetic, QStringLiteral("window"));
+            client.screenshot()->addToDraft();
+            QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
+            const QVariantList pending = client.takePendingDraftAttachments();
+            QCOMPARE(pending.size(), 1);
+            const QVariantMap m1 = pending.first().toMap();
+            QVERIFY(m1.value(QStringLiteral("url")).toString().startsWith(QStringLiteral("file://")));
+            QCOMPARE(m1.value(QStringLiteral("isImage")).toBool(), true);
+            QVERIFY(m1.value(QStringLiteral("size")).toLongLong() > 0);
+
+            QSignalSpy clipSpy(&client, &ZaloClient::clipboardAttachmentsReady);
+            client.screenshot()->captureFromImageForTesting(synthetic, QStringLiteral("window"));
+            client.screenshot()->addToDraft();
+            QCOMPARE(clipSpy.count(), 1);
+            const QVariantList emitted = clipSpy.last().at(0).toList();
+            QCOMPARE(emitted.size(), 1);
+            QVERIFY(emitted.first().toMap().value(QStringLiteral("url")).toString().startsWith(QStringLiteral("file://")));
+        }
+
+        {
+            Zalos::Core::Platform::ThemeManager theme;
+            theme.setThemeMode(0);
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.selectConversation(QStringLiteral("u-shot"), QStringLiteral("Fixture Shot"), QString());
+            client.screenshot()->captureFromImageForTesting(synthetic, QStringLiteral("window_region"));
+
+            QQmlEngine engine;
+            engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+            engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+            engine.addImportPath(QStringLiteral("qrc:/"));
+            engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+            engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+
+            QQmlComponent comp(&engine);
+            comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ScreenshotPreviewModal"));
+            QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+
+            QQuickWindow modalWin;
+            modalWin.setWidth(960);
+            modalWin.setHeight(720);
+            std::unique_ptr<QObject> modalObj(comp.create());
+            auto* modalItem = qobject_cast<QQuickItem*>(modalObj.get());
+            QVERIFY(modalItem != nullptr);
+            modalItem->setParentItem(modalWin.contentItem());
+            modalItem->setWidth(modalWin.width());
+            modalItem->setHeight(modalWin.height());
+
+            modalWin.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&modalWin));
+            QCoreApplication::processEvents();
+
+            QCOMPARE(modalItem->property("mode").toString(), QStringLiteral("crop"));
+
+            auto* card = modalItem->findChild<QQuickItem*>(QStringLiteral("screenshotPreviewCard"));
+            QVERIFY(card != nullptr);
+            const QRectF cardRect = card->mapRectToScene(QRectF(0, 0, card->width(), card->height()));
+            for (const QString& btnName : {QStringLiteral("screenshotMosaicButton"),
+                                           QStringLiteral("screenshotCropButton"),
+                                           QStringLiteral("screenshotFrameButton"),
+                                           QStringLiteral("screenshotUndoButton"),
+                                           QStringLiteral("screenshotResetButton"),
+                                           QStringLiteral("screenshotCopyButton"),
+                                           QStringLiteral("screenshotSaveButton"),
+                                           QStringLiteral("screenshotDraftButton"),
+                                           QStringLiteral("screenshotSendButton")}) {
+                auto* btn = modalItem->findChild<QQuickItem*>(btnName);
+                QVERIFY2(btn != nullptr, qPrintable(btnName));
+                QVERIFY2(btn->isVisible(), qPrintable(btnName));
+                QVERIFY(btn->width() >= 72.0 && btn->height() >= 34.0);
+                const QRectF r = btn->mapRectToScene(QRectF(0, 0, btn->width(), btn->height()));
+                QVERIFY2(cardRect.contains(r.adjusted(1, 1, -1, -1)),
+                         qPrintable(QStringLiteral("%1 overflows card").arg(btnName)));
+            }
+
+            const QString outDir = QStringLiteral(ZALOS_BUILD_DIR);
+            modalWin.grabWindow().save(outDir + QStringLiteral("/ui_screenshot_preview_light.png"));
+
+            theme.setThemeMode(1);
+            client.screenshot()->setStyledFrame(true);
+            QCoreApplication::processEvents();
+            QTest::qWait(200);
+            modalWin.grabWindow().save(outDir + QStringLiteral("/ui_screenshot_preview_dark.png"));
+        }
+    }
+
 };
 
 int runPlatformTests(int argc, char** argv) {

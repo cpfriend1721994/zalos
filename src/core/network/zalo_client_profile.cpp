@@ -578,6 +578,10 @@ QVariantMap ZaloClient::fileInfoForUrl(const QString& fileUrlOrPath) {
     return item;
 }
 
+QVariantList ZaloClient::takePendingDraftAttachments() {
+    return std::exchange(m_pendingDraftAttachments, {});
+}
+
 QVariantList ZaloClient::getClipboardAttachments() {
     QVariantList list;
     QClipboard* clip = QGuiApplication::clipboard();
@@ -918,14 +922,34 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     };
 
     if (msgType == "image" || msgType == "file" || msgType == "video") {
+        const QString href = item.value("href").toString();
+        const QString cleanCaption = msgType == QLatin1String("file")
+            ? QString()
+            : sanitizeMediaCaption(text, {mediaUrl, href});
         const QString localPath = item.value("isMine").toBool() ? forwardableLocalPath(mediaUrl) : QString();
+        const QString sourceUrl = ((msgType == QLatin1String("file") || msgType == QLatin1String("image") || msgType == QLatin1String("video"))
+                                   && href.startsWith(QLatin1String("http")))
+            ? href
+            : mediaUrl;
+        QString archivedPath;
+        if (localPath.isEmpty() && m_mediaArchive) {
+            archivedPath = m_mediaArchive->localPathForUrl(sourceUrl);
+            if (archivedPath.isEmpty() && !mediaUrl.isEmpty() && mediaUrl != sourceUrl) {
+                archivedPath = m_mediaArchive->localPathForUrl(mediaUrl);
+            }
+            if (!archivedPath.isEmpty() && !QFileInfo::exists(archivedPath)) {
+                archivedPath.clear();
+            }
+        }
         if (!localPath.isEmpty()) {
-            m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, text,
+            m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
                 cliId);
-        } else if (!mediaUrl.isEmpty() && (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://"))) {
-            const QString href = item.value("href").toString();
-            const QString sourceUrl = msgType == QLatin1String("file") && href.startsWith(QLatin1String("http")) ? href : mediaUrl;
+        } else if (!archivedPath.isEmpty()) {
+            m_apiClient->session()->sendAttachment(targetThreadId, isGroup, archivedPath, cleanCaption,
+                [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+                cliId);
+        } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
             if (name.isEmpty()) name = suggestedMediaFileName(sourceUrl);
             if (QFileInfo(name).suffix().isEmpty()) {
@@ -937,18 +961,10 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                         .filePath(QStringLiteral("zalos_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
-            const QString caption = msgType == QLatin1String("file") ? QString() : text;
-            downloadToFile(sourceUrl, tempPath, [this, targetThreadId, isGroup, text, caption, mediaUrl, tempDir, tempPath, cliId, finish](const QString& err) {
+            downloadToFile(sourceUrl, tempPath, [this, targetThreadId, isGroup, cleanCaption, tempDir, tempPath, cliId, finish](const QString& err) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
-                    const QString forwardContent = text.isEmpty() ? mediaUrl : (text + "\n" + mediaUrl);
-                    if (!m_apiClient || !m_apiClient->session()) {
-                        finish(false, {}, err);
-                        return;
-                    }
-                    m_apiClient->session()->sendText(targetThreadId, isGroup, forwardContent,
-                        [finish](bool ok, const QJsonValue& res, const QString& sErr, int) { finish(ok, res, sErr); },
-                        cliId);
+                    finish(false, {}, err);
                     return;
                 }
                 if (!m_apiClient || !m_apiClient->session()) {
@@ -956,17 +972,20 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                     finish(false, {}, QStringLiteral("not_logged_in"));
                     return;
                 }
-                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, tempPath, caption,
+                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, tempPath, cleanCaption,
                     [finish, tempDir](bool ok, const QJsonValue& res, const QString& sErr, int) {
                         QDir(tempDir).removeRecursively();
                         finish(ok, res, sErr);
                     },
                     cliId);
             });
-        } else {
-            m_apiClient->session()->sendText(targetThreadId, isGroup, text.isEmpty() ? mediaUrl : text,
+        } else if (msgType == QLatin1String("file") && !text.trimmed().isEmpty()
+                   && !isBareMediaUrl(text.trimmed()) && !isBareLocalMediaPath(text.trimmed())) {
+            m_apiClient->session()->sendText(targetThreadId, isGroup, text.trimmed(),
                 [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
                 cliId);
+        } else {
+            finish(false, {}, QStringLiteral("media_unavailable"));
         }
         } else {
         const QString href = item.value("href").toString().trimmed();
@@ -1305,17 +1324,7 @@ QVariantList ZaloClient::defaultReactionOptions() const {
 }
 
 int ZaloClient::normalizeInterfaceScale(int pct) {
-    switch (pct) {
-    case 80:
-    case 90:
-    case 100:
-    case 110:
-    case 125:
-    case 150:
-        return pct;
-    default:
-        return 100;
-    }
+    return Platform::ThemeManager::normalizeScalePercent(pct);
 }
 
 void ZaloClient::setInterfaceScale(int pct) {
@@ -1334,18 +1343,11 @@ void ZaloClient::setInterfaceScale(int pct) {
 }
 
 int ZaloClient::stepInterfaceScale(int delta) {
-    static constexpr int kSteps[] = {80, 90, 100, 110, 125, 150};
-    static constexpr int kCount = sizeof(kSteps) / sizeof(kSteps[0]);
-    int index = 2;
-    for (int i = 0; i < kCount; ++i) {
-        if (kSteps[i] == m_interfaceScale) {
-            index = i;
-            break;
-        }
-    }
     const int dir = delta > 0 ? 1 : (delta < 0 ? -1 : 0);
-    const int nextIndex = std::clamp(index + dir, 0, kCount - 1);
-    setInterfaceScale(kSteps[nextIndex]);
+    const int next = std::clamp(m_interfaceScale + dir * Platform::ThemeManager::kInterfaceScaleStep,
+                                Platform::ThemeManager::kMinInterfaceScale,
+                                Platform::ThemeManager::kMaxInterfaceScale);
+    setInterfaceScale(next);
     return m_interfaceScale;
 }
 
@@ -1674,198 +1676,7 @@ void ZaloClient::notifyIncomingCallDbus(const QString& callerName) {
 }
 
 void ZaloClient::requestScreenshot(bool hideWindow) {
-    if (m_currentConvId.isEmpty()) {
-        const QString cloudId = myCloudId();
-        if (!cloudId.isEmpty()) {
-            openMyCloud();
-        } else if (!m_conversationModel->conversations().isEmpty()) {
-            const auto first = m_conversationModel->conversations().first();
-            selectConversation(first.id, first.name, first.avatarUrl);
-        }
-    }
-    m_screenshotTarget = m_currentConvId;
-    if (hideWindow) {
-        emit requestHideForScreenshot();
-        QTimer::singleShot(350, this, [this]() { executeScreenshotCapture(); });
-        return;
-    }
-    executeScreenshotCapture();
-}
-
-void ZaloClient::executeScreenshotCapture() {
-    const QString tempPath = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
-
-    auto onFinishedCapture = [this, tempPath](bool ok) {
-        emit requestRestoreAfterScreenshot();
-        if (ok && QFile::exists(tempPath) && QFileInfo(tempPath).size() > 500) {
-            if (m_screenshotTarget.isEmpty()) m_screenshotTarget = m_currentConvId;
-            if (m_screenshotTarget != m_currentConvId && !m_screenshotTarget.isEmpty()) {
-                const auto conv = m_conversationModel->conversation(m_screenshotTarget);
-                selectConversation(m_screenshotTarget, conv.name, conv.avatarUrl);
-            }
-            sendFile(tempPath);
-            emit notice(L("Đã chụp và gửi ảnh màn hình thành công", "Screenshot captured and sent successfully"));
-        }
-    };
-
-    auto runCapture = [this, onFinishedCapture](const QString& program, const QStringList& args) {
-        auto* proc = new QProcess(this);
-        proc->setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
-        auto settled = std::make_shared<bool>(false);
-        connect(proc, &QProcess::errorOccurred, this, [proc, onFinishedCapture, settled](QProcess::ProcessError) {
-            if (*settled) return;
-            *settled = true;
-            proc->deleteLater();
-            onFinishedCapture(false);
-        });
-        connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-                [proc, onFinishedCapture, settled](int exitCode, QProcess::ExitStatus status) {
-            if (*settled) return;
-            *settled = true;
-            proc->deleteLater();
-            onFinishedCapture(status == QProcess::NormalExit && exitCode == 0);
-        });
-        proc->start(program, args);
-    };
-
-    const QString spectacle = QStandardPaths::findExecutable(QStringLiteral("spectacle"));
-    if (!spectacle.isEmpty()) {
-        runCapture(spectacle, {QStringLiteral("-r"), QStringLiteral("-b"), QStringLiteral("-n"), QStringLiteral("-o"), tempPath});
-        return;
-    }
-
-    const QString gnomeShot = QStandardPaths::findExecutable(QStringLiteral("gnome-screenshot"));
-    if (!gnomeShot.isEmpty()) {
-        runCapture(gnomeShot, {QStringLiteral("-a"), QStringLiteral("-f"), tempPath});
-        return;
-    }
-
-    const QString flameshot = QStandardPaths::findExecutable(QStringLiteral("flameshot"));
-    if (!flameshot.isEmpty()) {
-        runCapture(flameshot, {QStringLiteral("gui"), QStringLiteral("-r"), QStringLiteral("-p"), tempPath});
-        return;
-    }
-
-    const QString grim = QStandardPaths::findExecutable(QStringLiteral("grim"));
-    const QString slurp = QStandardPaths::findExecutable(QStringLiteral("slurp"));
-    if (!grim.isEmpty()) {
-        if (!slurp.isEmpty()) {
-            runCapture(QStringLiteral("sh"),
-                       {QStringLiteral("-c"), QStringLiteral("geom=$(\"$1\") || exit 1; exec \"$2\" -g \"$geom\" \"$3\""),
-                        QStringLiteral("sh"), slurp, grim, tempPath});
-        } else {
-            runCapture(grim, {tempPath});
-        }
-        return;
-    }
-
-    const QString maim = QStandardPaths::findExecutable(QStringLiteral("maim"));
-    if (!maim.isEmpty()) {
-        runCapture(maim, {QStringLiteral("-s"), tempPath});
-        return;
-    }
-
-    if (QGuiApplication::platformName().contains(QLatin1String("xcb"))) {
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                onFinishedCapture(true);
-                return;
-            }
-        }
-    }
-
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) {
-        emit requestRestoreAfterScreenshot();
-        emit notice(L("Không tìm thấy công cụ chụp màn hình (cài đặt spectacle, gnome-screenshot hoặc flameshot)",
-                      "No screenshot utility found (please install spectacle, gnome-screenshot, or flameshot)"));
-        return;
-    }
-    if (!m_screenshotRequest.isEmpty())
-        bus.disconnect(QStringLiteral("org.freedesktop.portal.Desktop"), m_screenshotRequest,
-                       QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                       this, SLOT(onScreenshotResponse(uint,QVariantMap)));
-    const QString token = QStringLiteral("zalos_shot_%1").arg(QDateTime::currentMSecsSinceEpoch());
-    QString sender = bus.baseService().mid(1);
-    sender.replace('.', '_');
-    m_screenshotRequest = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
-    bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), m_screenshotRequest,
-                QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                this, SLOT(onScreenshotResponse(uint,QVariantMap)));
-
-    QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
-                                                      QStringLiteral("/org/freedesktop/portal/desktop"),
-                                                      QStringLiteral("org.freedesktop.portal.Screenshot"),
-                                                      QStringLiteral("Screenshot"));
-    QVariantMap options{{QStringLiteral("interactive"), true}, {QStringLiteral("modal"), true}, {QStringLiteral("handle_token"), token}};
-    msg << QString() << options;
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, tempPath](QDBusPendingCallWatcher* w) {
-        w->deleteLater();
-        if (!w->isError()) {
-            QDBusPendingReply<QDBusObjectPath> reply = *w;
-            if (reply.isValid() && !reply.value().path().isEmpty()) {
-                const QString actualPath = reply.value().path();
-                if (actualPath != m_screenshotRequest) {
-                    QDBusConnection bus = QDBusConnection::sessionBus();
-                    bus.disconnect(QStringLiteral("org.freedesktop.portal.Desktop"), m_screenshotRequest,
-                                   QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                                   this, SLOT(onScreenshotResponse(uint,QVariantMap)));
-                    m_screenshotRequest = actualPath;
-                    bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), m_screenshotRequest,
-                                QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                                this, SLOT(onScreenshotResponse(uint,QVariantMap)));
-                }
-            }
-            return;
-        }
-
-        m_screenshotRequest.clear();
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                emit requestRestoreAfterScreenshot();
-                sendFile(tempPath);
-                emit notice(L("Đã chụp và gửi ảnh màn hình toàn cảnh", "Captured and sent full screen screenshot"));
-                return;
-            }
-        }
-        emit requestRestoreAfterScreenshot();
-        emit notice(L("Không mở được công cụ chụp màn hình (hãy cài đặt spectacle, gnome-screenshot hoặc xdg-desktop-portal)",
-                      "Couldn't open screenshot tool (needs spectacle, gnome-screenshot, or xdg-desktop-portal)"));
-    });
-}
-
-void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results) {
-    QDBusConnection::sessionBus().disconnect(QStringLiteral("org.freedesktop.portal.Desktop"), m_screenshotRequest,
-                                             QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"), this,
-                                             SLOT(onScreenshotResponse(uint,QVariantMap)));
-    m_screenshotRequest.clear();
-    emit requestRestoreAfterScreenshot();
-    if (response == 1) return;
-    if (response != 0) {
-        const QString tempPath = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                sendFile(tempPath);
-                emit notice(L("Đã chụp và gửi ảnh màn hình toàn cảnh", "Captured and sent full screen screenshot"));
-                return;
-            }
-        }
-        return;
-    }
-    const QString uri = results.value(QStringLiteral("uri")).toString();
-    if (uri.isEmpty() || m_screenshotTarget.isEmpty()) return;
-    if (m_screenshotTarget != m_currentConvId) {
-        emit notice(L("Đã chuyển hội thoại nên ảnh chụp chưa được gửi", "The conversation changed; the screenshot was not sent"));
-        return;
-    }
-    sendFile(uri);
+    if (m_screenshot) m_screenshot->captureRegion(hideWindow, 0);
 }
 
 void ZaloClient::sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl) {

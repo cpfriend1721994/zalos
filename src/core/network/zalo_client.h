@@ -53,6 +53,7 @@ class QNetworkAccessManager;
 #include "platform/app_lock.h"
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
+#include "platform/screenshot_service.h"
 #include "platform/ui_state.h"
 #include "network/business_tools.h"
 #include "network/bank_directory.h"
@@ -87,6 +88,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Views::BankAccountListView* bankAccountList READ bankAccountList CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::SocialViews* social READ social CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::UiState* ui READ ui CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Platform::ScreenshotService* screenshot READ screenshot CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BusinessTools* business READ business CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BankDirectory* bankDirectory READ bankDirectory CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::StickerStore* stickers READ stickers CONSTANT FINAL)
@@ -200,6 +202,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool historyExhausted READ historyExhausted NOTIFY historyLoadingChanged FINAL)
     Q_PROPERTY(bool notifyNewMessage READ notifyNewMessage WRITE setNotifyNewMessage NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool notifyReactions READ notifyReactions WRITE setNotifyReactions NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool notifyFriendRequests READ notifyFriendRequests WRITE setNotifyFriendRequests NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(int unreadFriendRequestCount READ unreadFriendRequestCount NOTIFY unreadFriendRequestCountChanged FINAL)
     Q_PROPERTY(QStringList currentUnreadReactionIds READ currentUnreadReactionIds NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
@@ -350,6 +354,7 @@ public:
     Zalos::Core::Views::SocialViews* social() const { return m_social; }
     Q_INVOKABLE Zalos::Core::Views::ConversationMenuState* menuStateOf(const QString& convId);
     Platform::UiState* ui() const { return m_ui; }
+    Platform::ScreenshotService* screenshot() const { return m_screenshot; }
     BusinessTools* business() const { return m_business; }
     StickerStore* stickers() const { return m_stickerStore; }
     Models::EmojiCatalog* emojis() const { return m_emojiCatalog; }
@@ -391,7 +396,7 @@ public:
 
     Q_INVOKABLE void openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl);
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
-    static constexpr int kCacheParseVersion = 7;
+    static constexpr int kCacheParseVersion = 9;
     ZaloApiClient* apiClient() const { return m_apiClient; }
 
 
@@ -464,6 +469,7 @@ public:
     Q_INVOKABLE bool tryPasteClipboardImage();
     Q_INVOKABLE bool pasteClipboardToDraft();
     Q_INVOKABLE QVariantList getClipboardAttachments();
+    Q_INVOKABLE QVariantList takePendingDraftAttachments();
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
 
     bool hasPinnedMessage() const;
@@ -488,6 +494,11 @@ public:
     bool notifyNewMessage() const { return m_notifyNewMessage; }
     bool notifyReactions() const { return m_notifyReactions; }
     Q_INVOKABLE void setNotifyReactions(bool on);
+    bool notifyFriendRequests() const { return m_notifyFriendRequests; }
+    Q_INVOKABLE void setNotifyFriendRequests(bool on);
+    Q_INVOKABLE void openFriendRequests();
+    int unreadFriendRequestCount() const { return m_unreadFriendRequestCount; }
+    Q_INVOKABLE void markFriendRequestsSeen();
     QStringList currentUnreadReactionIds() const { return m_currentUnreadReactionIds; }
     int currentUnreadReactionCount() const { return int(m_currentUnreadReactionIds.size()); }
     QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
@@ -876,6 +887,9 @@ public:
 
     void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit settingsChanged(); }
+    void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
+        onNotificationAction(key, action, token);
+    }
     Q_INVOKABLE void answerCall(bool withCamera = true);
     Q_INVOKABLE void declineCall();
     Q_INVOKABLE void requestScreenshot(bool hideWindow = false);
@@ -884,7 +898,6 @@ public:
     Q_INVOKABLE void saveWindowGeometry(int x, int y, int width, int height, bool maximized);
     Q_INVOKABLE void notifyWindowVisibility(bool visible);
     Q_INVOKABLE void hideWindowToTray();
-    Q_SLOT void onScreenshotResponse(uint response, const QVariantMap& results);
 
     Q_INVOKABLE bool generateThumbnail(const QString& inputPath, const QString& outputPath, int width = 256, int height = 256);
     Q_INVOKABLE void syncOfflineData();
@@ -1005,6 +1018,9 @@ signals:
     void scheduledMessagesChanged();
     void requestHideForScreenshot();
     void requestRestoreAfterScreenshot();
+    void friendRequestsOpened();
+    void unreadFriendRequestCountChanged();
+    void friendRequestArrived(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void groupInvitesChanged();
     void friendRecommendationsChanged();
     void linkedDevicesChanged();
@@ -1037,7 +1053,7 @@ private:
     void flushPendingDeepLink();
     void openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone);
     void notifyIncomingCallDbus(const QString& callerName);
-    void executeScreenshotCapture();
+    void notifyIncomingFriendRequest(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void saveSession();
     void loadSession();
     void generateQrMatrix();
@@ -1214,6 +1230,15 @@ private:
     bool m_windowVisible{true};
     QTimer* m_typingTimer{nullptr};
     QVector<Models::ContactItem> m_friendRequests;
+    bool m_friendRequestsSeeded{false};
+    QSet<QString> m_knownFriendRequestIds;
+    QSet<QString> m_pendingFriendRequestNotifyUids;
+    QSet<QString> m_seenFriendRequestIds;
+    bool m_seenFriendRequestsLoaded{false};
+    int m_unreadFriendRequestCount{0};
+    void loadSeenFriendRequests();
+    void saveSeenFriendRequests() const;
+    void recomputeUnreadFriendRequests();
     QVariantList m_sentFriendRequests;
     QVariantList m_myAvatarHistory;
     Platform::SoundEngine* m_sound{nullptr};
@@ -1351,6 +1376,7 @@ private:
     Models::ConversationItem m_pendingDeleteItem;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
     QTimer* m_pendingDeleteTimer{nullptr};
+    QVariantList m_pendingDraftAttachments;
     Platform::BackgroundPortal* m_backgroundPortal{nullptr};
     Platform::PrintPortal* m_printPortal{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
@@ -1364,6 +1390,7 @@ private:
     GroupAdmin* m_groupAdmin{nullptr};
     LabelManager* m_labelManager{nullptr};
     Platform::UiState* m_ui{nullptr};
+    Platform::ScreenshotService* m_screenshot{nullptr};
     BusinessTools* m_business{nullptr};
     StickerStore* m_stickerStore{nullptr};
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
@@ -1440,6 +1467,7 @@ private:
 
     bool m_notifyNewMessage{true};
     bool m_notifyReactions{true};
+    bool m_notifyFriendRequests{true};
     QStringList m_currentUnreadReactionIds;
     QString m_currentUnreadReactionIcon;
     static constexpr qint64 kReactionNotifyWindowMs = 120000;

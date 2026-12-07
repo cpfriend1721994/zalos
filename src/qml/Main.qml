@@ -35,10 +35,12 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showBusinessToolsModal
                                       || ZaloClient.ui.showBankAccountsModal
                                       || ZaloClient.showSyncPrompt
+                                      || ZaloClient.screenshot.previewOpen
     readonly property CallOverlay callOverlay: callOverlayLoader.item as CallOverlay
     readonly property real callBarInset: callOverlay && !callOverlay.minimized ? callOverlay.controlBarHeight : 0
     function closeTopModal(): void {
-        if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
+        if (ZaloClient.screenshot.previewOpen) ZaloClient.screenshot.closePreview();
+        else if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
         else if (ZaloClient.ui.showUserProfileModal) {
             if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
         }
@@ -59,7 +61,7 @@ T.ApplicationWindow {
         else if (ZaloClient.ui.showBankAccountsModal) ZaloClient.ui.closeBankAccounts();
         else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
     }
-    readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked
+    readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked || ZaloClient.screenshot.previewOpen
     function showScaleNotice(pct: int): void {
         noticeText.text = I18n.t("Tỉ lệ giao diện: %1%", "Interface scale: %1%").arg(pct);
         noticeBox.visible = true;
@@ -93,6 +95,7 @@ T.ApplicationWindow {
 
     Component.onCompleted: {
         UiWindow.window = mainWindow
+        ZaloClient.screenshot.registerWindow(mainWindow)
         I18n.setLanguage(ZaloClient.appLanguage)
         var geom = ZaloClient.windowGeometry()
         if (geom.width && geom.width >= minimumWidth) mainWindow.width = geom.width
@@ -505,6 +508,11 @@ T.ApplicationWindow {
         onActivated: ZaloClient.requestScreenshot(false)
     }
     Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.screenshotWindow")
+        enabled: mainWindow.shortcutsLive
+        onActivated: ZaloClient.screenshot.captureZalosWindow(0)
+    }
+    Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.shortcuts")
         enabled: !ZaloClient.appLock.locked && (mainWindow.shortcutsLive || mainWindow.shortcutsHelpOpen)
         onActivated: mainWindow.shortcutsHelpOpen = !mainWindow.shortcutsHelpOpen
@@ -542,6 +550,97 @@ T.ApplicationWindow {
         }
         function onInterfaceZoomRequested(delta: int): void {
             mainWindow.applyZoomStep(delta);
+        }
+        function onFriendRequestArrived(uid: string, name: string, avatar: string, message: string): void {
+            friendToast.senderName = name;
+            friendToast.requestMessage = message;
+            friendToast.visible = true;
+            friendToastTimer.restart();
+        }
+    }
+
+    Rectangle {
+        id: friendToast
+        objectName: "friendRequestToast"
+        property string senderName: ""
+        property string requestMessage: ""
+        visible: false
+        z: 2502
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.dp(16)
+        anchors.top: parent.top
+        anchors.topMargin: Theme.dp(16)
+        width: Math.min(parent.width - Theme.dp(32), Theme.dp(360))
+        height: friendToastRow.implicitHeight + Theme.dp(18)
+        radius: Theme.radiusMedium
+        color: ThemeManager.surfaceColor
+        border.color: Theme.zaloBlue
+        border.width: 1
+
+        RowLayout {
+            id: friendToastRow
+            anchors.fill: parent
+            anchors.leftMargin: Theme.dp(12)
+            anchors.rightMargin: Theme.dp(10)
+            spacing: Theme.dp(10)
+
+            ZIcon {
+                name: "user_add"
+                size: 20
+                color: Theme.zaloBlueTonalText
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(2)
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    text: friendToast.senderName.length > 0
+                          ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
+                          : I18n.t("Có lời mời kết bạn mới", "New friend request")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.textColor
+                    elide: Text.ElideRight
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    visible: friendToast.requestMessage.length > 0
+                    Layout.fillWidth: true
+                    text: friendToast.requestMessage
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
+                    elide: Text.ElideRight
+                }
+            }
+            ZButton {
+                objectName: "friendToastViewButton"
+                variant: "tonal"
+                text: I18n.t("Xem", "View")
+                onClicked: {
+                    friendToast.visible = false;
+                    friendToastTimer.stop();
+                    ZaloClient.openFriendRequests();
+                }
+            }
+            ZIconButton {
+                iconName: "close"
+                width: Theme.dp(24)
+                height: Theme.dp(24)
+                iconSize: 14
+                tooltip: I18n.t("Đóng", "Close")
+                onClicked: {
+                    friendToast.visible = false;
+                    friendToastTimer.stop();
+                }
+            }
+        }
+        Timer {
+            id: friendToastTimer
+            interval: 6000
+            onTriggered: friendToast.visible = false
         }
     }
 
@@ -675,6 +774,13 @@ T.ApplicationWindow {
     }
 
     LazyOverlay {
+        z: 1550
+        active: ZaloClient.screenshot.previewOpen
+        source: active ? Qt.resolvedUrl("modals/ScreenshotPreviewModal.qml") : ""
+        onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
+    }
+
+    LazyOverlay {
         id: callOverlayLoader
         z: 2000
         active: !!(ZaloClient.calls && ZaloClient.calls.phase.length > 0)
@@ -693,6 +799,7 @@ T.ApplicationWindow {
             if (!ZaloClient.appLock.locked) return;
             if (appLinkPopupLoader.item) (appLinkPopupLoader.item as AppLinkPopup).close();
             if (hiddenPinPopupLoader.item) (hiddenPinPopupLoader.item as HiddenPinPopup).close();
+            ZaloClient.screenshot.closePreview();
         }
     }
 

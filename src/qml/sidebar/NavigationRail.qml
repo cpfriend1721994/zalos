@@ -226,12 +226,16 @@ Rectangle {
         }
 
         RailButton {
+            objectName: "contactsRailButton"
             icon: "contacts"
             tip: I18n.t("Danh bạ", "Contacts")
             active: root.currentTab === "contacts"
+            badge: ZaloClient.unreadFriendRequestCount
             onClicked: {
                 ZaloClient.setCurrentNavigationTab("contacts");
-                ZaloClient.contactModel.setCategoryFilter("friends");
+                if (ZaloClient.contactModel.activeCategory.length === 0) {
+                    ZaloClient.contactModel.setCategoryFilter("friends");
+                }
             }
         }
 
@@ -451,20 +455,51 @@ Rectangle {
                 ZMenuDivider {}
 
                 ZMenuRow {
-                    icon: "snip"
-                    label: I18n.t("Chụp kèm cửa sổ Zalo", "Capture with Zalo window")
+                    icon: "screenshot"
+                    label: I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window")
+                    shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
                     onTriggered: {
                         snipMenu.close();
-                        ZaloClient.requestScreenshot(false);
+                        ZaloClient.screenshot.captureZalosWindow(0);
+                    }
+                }
+
+                ZMenuRow {
+                    icon: "crop"
+                    label: I18n.t("Chụp vùng cửa sổ Zalos", "Capture region in Zalos window")
+                    onTriggered: {
+                        snipMenu.close();
+                        ZaloClient.screenshot.captureZalosWindowRegion();
+                    }
+                }
+
+                ZMenuRow {
+                    icon: "chat"
+                    enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId.length > 0
+                    label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
+                    onTriggered: {
+                        snipMenu.close();
+                        ZaloClient.screenshot.captureChatArea(0);
+                    }
+                }
+
+                ZMenuDivider {}
+
+                ZMenuRow {
+                    icon: "snip"
+                    label: I18n.t("Chụp vùng màn hình (kèm Zalos)", "Capture region (with Zalos)")
+                    onTriggered: {
+                        snipMenu.close();
+                        ZaloClient.screenshot.captureRegion(false, 0);
                     }
                 }
 
                 ZMenuRow {
                     icon: "snip"
-                    label: I18n.t("Chụp không kèm Zalo (ẩn app)", "Capture without Zalo (hide app)")
+                    label: I18n.t("Chụp vùng màn hình (ẩn Zalos)", "Capture region (hide Zalos)")
                     onTriggered: {
                         snipMenu.close();
-                        ZaloClient.requestScreenshot(true);
+                        ZaloClient.screenshot.captureRegion(true, 0);
                     }
                 }
         }

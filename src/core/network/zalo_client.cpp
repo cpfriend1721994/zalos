@@ -19,6 +19,51 @@ ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
     m_ui = new Platform::UiState(this);
+    m_screenshot = new Platform::ScreenshotService(this);
+    connect(m_screenshot, &Platform::ScreenshotService::hideWindowRequested, this, &ZaloClient::requestHideForScreenshot);
+    connect(m_screenshot, &Platform::ScreenshotService::restoreWindowRequested, this, &ZaloClient::requestRestoreAfterScreenshot);
+    connect(m_screenshot, &Platform::ScreenshotService::noticeRequested, this, &ZaloClient::notice);
+    connect(m_screenshot, &Platform::ScreenshotService::sendFileRequested, this, [this](const QString& path) {
+        if (m_currentConvId.isEmpty()) {
+            const QString cloudId = myCloudId();
+            if (!cloudId.isEmpty()) {
+                openMyCloud();
+            } else if (!m_conversationModel->conversations().isEmpty()) {
+                const auto first = m_conversationModel->conversations().first();
+                selectConversation(first.id, first.name, first.avatarUrl);
+            }
+        }
+        if (m_currentConvId.isEmpty()) {
+            emit notice(L("Hãy chọn một cuộc trò chuyện để gửi ảnh.", "Select a conversation to send the image."));
+            return;
+        }
+        setCurrentNavigationTab(QStringLiteral("messages"));
+        sendFile(path);
+    });
+    connect(m_screenshot, &Platform::ScreenshotService::addToDraftRequested, this, [this](const QString& path) {
+        const bool chatAlreadyActive = (m_currentNavigationTab == QLatin1String("messages") && !m_currentConvId.isEmpty());
+        if (m_currentConvId.isEmpty()) {
+            const QString cloudId = myCloudId();
+            if (!cloudId.isEmpty()) {
+                openMyCloud();
+            } else if (!m_conversationModel->conversations().isEmpty()) {
+                const auto first = m_conversationModel->conversations().first();
+                selectConversation(first.id, first.name, first.avatarUrl);
+            }
+        }
+        if (m_currentConvId.isEmpty()) {
+            emit notice(L("Hãy chọn một cuộc trò chuyện để đính kèm ảnh.", "Select a conversation to attach the image."));
+            return;
+        }
+        setCurrentNavigationTab(QStringLiteral("messages"));
+        const QVariantMap item = fileInfoForUrl(path);
+        if (chatAlreadyActive) {
+            emit clipboardAttachmentsReady({item});
+        } else {
+            m_pendingDraftAttachments.append(item);
+        }
+        emit notice(L("Đã đưa ảnh chụp vào ô soạn thảo", "Added screenshot to composer"));
+    });
     m_voicePlayback = new Media::VoicePlayback(this);
     m_voicePlayback->setNextLookup([this](const QString& msgId) { return nextVoiceAfter(msgId); });
     m_voicePlayback->setLocalPathLookup([this](const QString& url) {
@@ -138,9 +183,25 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(session, &ZaloSession::typingReceived, this, &ZaloClient::handleTyping);
     connect(session, &ZaloSession::seenReceived, this, &ZaloClient::handleSeen);
     connect(session, &ZaloSession::deliveredReceived, this, &ZaloClient::handleDeliveredReceipt);
-    connect(session, &ZaloSession::friendEventReceived, this, [this](const QString& act, const QJsonValue&) {
-        if (act == "req_v2" || act == "undo_req" || act == "reject") {
+    connect(session, &ZaloSession::friendEventReceived, this, [this](const QString& act, const QJsonValue& data) {
+        const QJsonObject obj = data.toObject();
+        const QString fromUid = idOf(obj.value(QStringLiteral("fromUid")));
+        const QString toUid = idOf(obj.value(QStringLiteral("toUid")));
+        if (act == QLatin1String("req_v2")) {
+            if (!fromUid.isEmpty() && fromUid != m_myUid
+                && (toUid.isEmpty() || toUid == m_myUid)
+                && !m_friendIds.contains(fromUid)) {
+                m_pendingFriendRequestNotifyUids.insert(fromUid);
+            }
             refreshSentFriendRequests();
+        } else if (act == QLatin1String("undo_req") || act == QLatin1String("reject") || act == QLatin1String("add")) {
+            const QString targetUid = !fromUid.isEmpty() ? fromUid : idOf(data);
+            if (!targetUid.isEmpty()) {
+                m_pendingFriendRequestNotifyUids.remove(targetUid);
+                m_knownFriendRequestIds.remove(targetUid);
+                if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + targetUid);
+            }
+            if (act != QLatin1String("add")) refreshSentFriendRequests();
         }
         refreshFriendRequests();
         m_friendEventDebounce->start();
@@ -297,6 +358,8 @@ ZaloClient::ZaloClient(QObject* parent)
         }
         m_conversationModel->endBatch();
         rebuildContacts();
+        m_offlineStore->setMetaValue(QStringLiteral("parse_version"), QStringLiteral("0"));
+        migrateCachedParses();
         if (!m_currentConvId.isEmpty()) {
             m_cacheMerged.remove(m_currentConvId);
             mergeCachedThread(m_currentConvId);
@@ -720,6 +783,7 @@ void ZaloClient::loadSession() {
 
     m_notifyNewMessage = settings.value("settings/notifyNewMessage", true).toBool();
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
+    m_notifyFriendRequests = settings.value("settings/notifyFriendRequests", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
     if (settings.contains(QLatin1String("settings/chatBackgroundMode"))) {
         const QString mode = settings.value(QLatin1String("settings/chatBackgroundMode")).toString();
@@ -792,6 +856,7 @@ void ZaloClient::saveSession() {
 
     settings.setValue("settings/notifyNewMessage", m_notifyNewMessage);
     settings.setValue("settings/notifyReactions", m_notifyReactions);
+    settings.setValue("settings/notifyFriendRequests", m_notifyFriendRequests);
     settings.setValue("settings/notifySound", m_notifySound);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
     settings.setValue("settings/hideStrangers", m_hideStrangers);
@@ -1043,6 +1108,14 @@ void ZaloClient::logout(bool clearMedia) {
     m_pendingDeleteId.clear();
     m_pendingDeleteItem = {};
     m_deleteRestore.clear();
+    m_pendingDraftAttachments.clear();
+    m_seenFriendRequestIds.clear();
+    m_seenFriendRequestsLoaded = false;
+    if (m_unreadFriendRequestCount != 0) {
+        m_unreadFriendRequestCount = 0;
+        emit unreadFriendRequestCountChanged();
+    }
+    if (m_screenshot) m_screenshot->closePreview();
     m_notifiedMsgIds.clear();
     m_brokenMedia.clear();
     ++m_brokenMediaRevision;
@@ -1195,6 +1268,10 @@ void ZaloClient::logout(bool clearMedia) {
     m_typingUntil.clear();
     emit blockedUsersChanged();
     m_friendRequests.clear();
+    m_friendRequestsSeeded = false;
+    m_knownFriendRequestIds.clear();
+    m_pendingFriendRequestNotifyUids.clear();
+    if (m_screenshot) m_screenshot->closePreview();
     m_currentLastOnline = 0;
     m_presenceTimer->stop();
     if (m_friendEventDebounce) m_friendEventDebounce->stop();
