@@ -1355,6 +1355,15 @@ private slots:
         QVERIFY(svc.previewOpen());
         QCOMPARE(svc.imageWidth(), 480);
         QCOMPARE(svc.imageHeight(), 300);
+        QCOMPARE(svc.aspectRatioLabel(), QStringLiteral("8:5"));
+        svc.closePreview();
+
+        QImage arbitrary(1920, 1032, QImage::Format_ARGB32_Premultiplied);
+        arbitrary.fill(Qt::black);
+        svc.captureFromImageForTesting(arbitrary, QStringLiteral("window"));
+        QCOMPARE(svc.imageWidth(), 1920);
+        QCOMPARE(svc.imageHeight(), 1032);
+        QCOMPARE(svc.aspectRatioLabel(), QString());
         svc.closePreview();
 
         {

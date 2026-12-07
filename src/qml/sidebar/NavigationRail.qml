@@ -557,15 +557,6 @@ Rectangle {
                 }
 
                 ZMenuRow {
-                    icon: "crop"
-                    label: I18n.t("Chụp vùng cửa sổ Zalos", "Capture region in Zalos window")
-                    onTriggered: {
-                        snipMenu.close();
-                        ZaloClient.screenshot.captureZalosWindowRegion();
-                    }
-                }
-
-                ZMenuRow {
                     icon: "chat"
                     enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId.length > 0
                     label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
@@ -578,7 +569,7 @@ Rectangle {
                 ZMenuDivider {}
 
                 ZMenuRow {
-                    icon: "snip"
+                    icon: "crop"
                     label: I18n.t("Chụp vùng màn hình (kèm Zalos)", "Capture region (with Zalos)")
                     onTriggered: {
                         snipMenu.close();
@@ -587,7 +578,7 @@ Rectangle {
                 }
 
                 ZMenuRow {
-                    icon: "snip"
+                    icon: "crop"
                     label: I18n.t("Chụp vùng màn hình (ẩn Zalos)", "Capture region (hide Zalos)")
                     onTriggered: {
                         snipMenu.close();

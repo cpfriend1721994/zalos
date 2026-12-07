@@ -85,7 +85,7 @@ QString ScreenshotService::aspectRatioLabel() const {
     const int rw = w / g;
     const int rh = h / g;
     if (rw <= 32 && rh <= 32) return QStringLiteral("%1:%2").arg(rw).arg(rh);
-    return QStringLiteral("%1 × %2").arg(w).arg(h);
+    return {};
 }
 
 void ScreenshotService::setStyledFrame(bool enabled) {

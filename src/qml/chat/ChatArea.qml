@@ -2932,14 +2932,6 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                icon: "crop"
-                label: I18n.t("Chụp vùng cửa sổ Zalos", "Capture region in Zalos window")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.screenshot.captureZalosWindowRegion();
-                }
-            }
-            ZMenuRow {
                 icon: "chat"
                 enabled: ZaloClient.currentConversationId.length > 0
                 label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
@@ -2949,7 +2941,7 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                icon: "snip"
+                icon: "crop"
                 label: I18n.t("Chụp vùng màn hình", "Capture screen region")
                 onTriggered: {
                     composerMoreMenu.close();
@@ -3068,14 +3060,6 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                icon: "crop"
-                label: I18n.t("Chụp vùng cửa sổ Zalos", "Capture region in Zalos window")
-                onTriggered: {
-                    composerScreenshotMenu.close();
-                    ZaloClient.screenshot.captureZalosWindowRegion();
-                }
-            }
-            ZMenuRow {
                 icon: "chat"
                 enabled: ZaloClient.currentConversationId.length > 0
                 label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
@@ -3085,7 +3069,7 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                icon: "snip"
+                icon: "crop"
                 label: I18n.t("Chụp vùng màn hình", "Capture screen region")
                 onTriggered: {
                     composerScreenshotMenu.close();
