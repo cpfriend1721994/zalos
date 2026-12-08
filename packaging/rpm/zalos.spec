@@ -90,6 +90,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %changelog
 * Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.6-1
+- Add customizable outgoing call ringback sound and custom audio file picker for message/call sounds (#70).
 - Pool QML view lists, cache rasterized SVG icons, disarm pooled/hidden rounded-image FBOs, and enable delegate reuse on search/Cloud lists.
 - Optimize ConversationModel filtering, BoundedHash removals, offline store raw BLOB reads/transactions, MediaArchive startup lookup, and POSIX /proc IM probing.
 - Fix MediaArchive startup crash loop on expired legacy CDN TLS certs (#69) and async UAF/TOCTOU crash risks across core network/update code.

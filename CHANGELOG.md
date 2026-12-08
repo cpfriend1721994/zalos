@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.6] - 2026-12-08
 
+### Added
+
+- **Customizable Outgoing Call Sound & Custom Audio Files:** Added an **Outgoing call ringback** ("Nhạc chờ cuộc gọi đi") sound picker alongside **Incoming call ringtone** in Settings › Notifications (with built-in tones, a silent **Off** option, system sounds, and a browse button to pick custom `.wav`/`.ogg`/`.mp3`/`.flac`/`.m4a` files for message, incoming call, and outgoing call sounds), with distinct icon badges and live preview (fixes [#70](https://github.com/cpfriend1721994/zalos/issues/70)).
+
 ### Changed
 
 - **Performance & Memory Optimizations:**
