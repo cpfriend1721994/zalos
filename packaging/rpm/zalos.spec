@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.4.5
+Version:        1.4.6
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -89,6 +89,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.6-1
+- Pool QML view lists, cache rasterized SVG icons, disarm pooled/hidden rounded-image FBOs, and enable delegate reuse on search/Cloud lists.
+- Optimize ConversationModel filtering, BoundedHash removals, offline store raw BLOB reads/transactions, MediaArchive startup lookup, and POSIX /proc IM probing.
+- Fix MediaArchive startup crash loop on expired legacy CDN TLS certs (#69) and async UAF/TOCTOU crash risks across core network/update code.
+- Fix birthday update format (dd/MM/yyyy -> yyyy-MM-dd), color emoji on reaction jump button, automatic/manual retry for newly uploaded mobile photos, silent-leave checkbox wrapping, read-only left groups with Delete conversation, and ImageViewer video retry.
+
 * Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.5-1
 - Add 5% interface scale slider (80%-150%), dedicated Navigation bar tab with 4 label tag themes, and smart name/phone/@username search (related to #67).
 - Add Zalos window, chat-area, and screen-region screenshot studio with blur redaction, crop, and styled-frame preview.

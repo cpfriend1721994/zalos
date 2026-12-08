@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.6] - 2026-12-08
+
+### Changed
+
+- **Performance & Memory Optimizations:**
+  - Pooled QML view lists (`PooledList`) across media, emoji, mention, reaction, pin, label, bank, and social views so repeated search, typing, and delegate reuse no longer accumulate child `QObject`s.
+  - Added a bounded SVG raster cache (`IconImageProvider`) cleared on background trim, reduced circular avatar generation (`AvatarImageProvider::makeCircular`) to a single image allocation, and lazily initialized `BankDirectory`'s network manager.
+  - Replaced linear scans in `ConversationModel::applyFilterFor()` (binary search + cached folded search terms), `ConversationModel::setTag()` (O(1) lookup), and `BoundedHash::remove()`/`take()` (O(1) list-iterator map), and trimmed `ConversationModel`'s fold cache in background.
+  - Optimized `ZaloOfflineStore` to skip loading compressed `raw` BLOBs when unused, wrap standalone `saveMessage()` writes in a single WAL transaction, and skip unnecessary raw JSON decompression in `mergePcSnapshot()`; avoided startup SHA-256 re-hashing in `MediaArchive::loadLookupMap()`.
+  - Replaced `QDir`/`QFile` `/proc` scanning on startup with lightweight POSIX `opendir`/`read`, cached `roleNames()` statically across list models, and switched `MessageModel` rich-text cache invalidation to per-message keys on recall/extra updates.
+  - Disarmed `ZRoundedImage` offscreen mask FBOs when hidden or pooled, quantized `ChatMessageRow.inViewport` scroll checks, removed eager per-row sticker viewer wrappers, added `reuseItems: true` to sidebar search and Cloud lists, lazily instantiated filter-menu width probes and unloaded one-shot popups on close, short-circuited static date formatting for chats older than 7 days, and added `asynchronous`/`sourceSize` bounds on screenshot preview, map tiles, bank logos, and QR images.
+- **QML AOT Improvements:** Moved avatar initials/palette, media-source URL normalization, and 6-digit bank-hint checks to C++ `TextUtils`, and exposed typed `UiWindow.anyModalOpen`/`isChatFocused` flags (`14,040 / 14,192`, `98.93%` compiled).
+- **Keep Left Groups Visible Read-Only:** Leaving a group now keeps the conversation visible in chat in read-only mode (showing "Bạn đã bị xóa khỏi nhóm" / "You were removed from the group" and the **Delete conversation** button to clear its messages) instead of immediately closing and removing it.
+
+### Fixed
+
+- **Startup Crash Loop on Expired Legacy CDN TLS Certificates:** Fixed `MediaArchive` entering an infinite startup crash loop when downloading queued legacy CDN URLs with expired SSL certificates by persisting pre-flight attempt backoff before initiating requests, processing newest media first, and adding a per-host TLS failure circuit breaker (fixes [#69](https://github.com/cpfriend1721994/zalos/issues/69)). Also fixed 8 async use-after-free / cross-thread `QPointer` TOCTOU crash risks across `BankDirectory`, `ZaloClient`, `ZaloSession`, and `UpdateController`.
+- **Profile Birthday Updating to `01/01/1970`:** Converted user-entered `dd/MM/yyyy` birthdays to the `yyyy-MM-dd` format required by Zalo's `/api/social/profile/update` endpoint, validated dates before submission, and stopped displaying `01/01/1970` for unset birthdays.
+- **Unseen Reaction Jump Button Rendering Monochrome Text Icon:** Forced `ChatReactionJumpButton` to render reaction icons using the bundled color emoji font (`ThemeManager.emojiFontFamily`) with `Text.QtRendering` (while keeping `@` mention jumps styled with the UI font), and preserved non-ASCII custom emoji reactions in `reactionEmoji()`.
+- **Transient Failures on Newly Uploaded Mobile Photos:** Added automatic backoff retries (2s / 5s / 10s) for recently received photos/albums and a click-to-retry action on failed chat media placeholders.
+- **Silent Leave Checkbox Text Overflow:** Enabled word wrapping and dynamic height on `ZCheckBox` so "Rời nhóm trong im lặng (không thông báo cho thành viên khác)" stays cleanly inside the leave-group confirmation dialog.
+- **Media Viewer Video Retry:** Fixed `ImageViewer.retryCurrentMedia()` calling `loadVideo()` without `root.currentUrl`, restoring video reload on retry.
+
+---
+
 ## [1.4.5] - 2026-12-08
 
 ### Added

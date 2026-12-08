@@ -194,7 +194,7 @@ docker compose run --rm package-appimage
 
 The AppImage is written to `dist/`. The `.deb`, `.rpm`, Snap and Nix packages are built by CI when a version tag is pushed.
 
-Pushing a semantic tag (`git tag v1.4.5 && git push origin v1.4.5 builds the full package set and publishes
+Pushing a semantic tag (`git tag v1.4.6 && git push origin v1.4.6 builds the full package set and publishes
 a GitHub Release.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.
