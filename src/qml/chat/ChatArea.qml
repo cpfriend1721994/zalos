@@ -1912,7 +1912,6 @@ Rectangle {
                         onEmojiPickerRequested: (tab) => root.openEmojiPicker(tab)
                         onImageRequested: imageFileDialog.open()
                         onFileRequested: documentFileDialog.open()
-                        onScreenshotMenuRequested: function(anchor: Item) { composerScreenshotMenu.openFor(anchor); }
                         onMentionRequested: {
                             msgInput.forceActiveFocus();
                             msgInput.insert(msgInput.cursorPosition, "@");
@@ -2924,31 +2923,6 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                icon: "screenshot"
-                label: I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.screenshot.captureZalosWindow(0);
-                }
-            }
-            ZMenuRow {
-                icon: "chat"
-                enabled: ZaloClient.currentConversationId.length > 0
-                label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.screenshot.captureChatArea(0);
-                }
-            }
-            ZMenuRow {
-                icon: "crop"
-                label: I18n.t("Chụp vùng màn hình", "Capture screen region")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.screenshot.captureRegion(false, 0);
-                }
-            }
-            ZMenuRow {
                 visible: ZaloClient.currentConversationIsGroup
                 icon: "mention"
                 label: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
@@ -3035,48 +3009,6 @@ Rectangle {
     Component {
         id: composerMoreMenuComponent
         ComposerMoreMenu {}
-    }
-
-    ZPopupMenu {
-        id: composerScreenshotMenu
-        objectName: "composerScreenshotMenu"
-        function openFor(anchor: Item): void {
-            if (!anchor) return;
-            const pos = anchor.mapToItem(root, 0, 0);
-            const desiredX = Math.max(Theme.dp(8), Math.min(root.width - width - Theme.dp(8), pos.x));
-            const desiredY = Math.max(Theme.dp(8), pos.y - height - Theme.menuGap);
-            x = desiredX;
-            y = desiredY;
-            open();
-        }
-        contentItem: ColumnLayout {
-            spacing: Theme.dp(2)
-            ZMenuRow {
-                icon: "screenshot"
-                label: I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window")
-                onTriggered: {
-                    composerScreenshotMenu.close();
-                    ZaloClient.screenshot.captureZalosWindow(0);
-                }
-            }
-            ZMenuRow {
-                icon: "chat"
-                enabled: ZaloClient.currentConversationId.length > 0
-                label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
-                onTriggered: {
-                    composerScreenshotMenu.close();
-                    ZaloClient.screenshot.captureChatArea(0);
-                }
-            }
-            ZMenuRow {
-                icon: "crop"
-                label: I18n.t("Chụp vùng màn hình", "Capture screen region")
-                onTriggered: {
-                    composerScreenshotMenu.close();
-                    ZaloClient.screenshot.captureRegion(false, 0);
-                }
-            }
-        }
     }
 
     PinMenuHost {

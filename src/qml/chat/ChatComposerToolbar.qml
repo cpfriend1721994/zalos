@@ -20,7 +20,6 @@ Rectangle {
     signal formattingToggled()
     signal expandToggled()
     signal moreRequested(Item anchor)
-    signal screenshotMenuRequested(Item anchor)
     color: "transparent"
 
     component ComposerButton: ZIconButton {
@@ -80,15 +79,6 @@ Rectangle {
             iconName: "clip"
             tooltip: I18n.t("Đính kèm tệp tin", "Attach file")
             onClicked: bar.fileRequested()
-        }
-
-        ComposerButton {
-            id: tbSnip
-            visible: !bar.overflow
-            iconName: "snip"
-            readonly property string snipShortcut: JsonField.str(ZaloClient.shortcuts.keys("app.screenshot"), "0") || "Ctrl+Alt+S"
-            tooltip: I18n.t("Chụp ảnh màn hình (%1)", "Capture screenshot (%1)").arg(tbSnip.snipShortcut)
-            onClicked: bar.screenshotMenuRequested(tbSnip)
         }
 
         ComposerButton {
