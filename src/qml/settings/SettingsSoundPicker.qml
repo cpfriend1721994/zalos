@@ -8,11 +8,14 @@ Rectangle {
     id: soundPicker
     property string title: ""
     property string subtitle: ""
+    property string iconName: ""
     property string soundType: ""
+    property bool allowCustomFile: true
     property OptionListModel options: OptionListModel {}
     property string selectedKey: ""
     signal picked(string key)
 
+    readonly property bool isMuted: soundPicker.selectedKey === "none"
     readonly property bool previewing: ZaloClient.isPreviewPlaying
                                        && ZaloClient.currentPreviewType === soundPicker.soundType
                                        && ZaloClient.currentPreviewSound === soundPicker.selectedKey
@@ -31,28 +34,54 @@ Rectangle {
         anchors.leftMargin: 16
         spacing: 8
 
-        Text {
-            textFormat: Text.PlainText
+        RowLayout {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            text: soundPicker.title
-            font.family: Theme.fontFamily
-            font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
-            wrapMode: Text.WordWrap
-        }
+            spacing: Theme.dp(10)
 
-        Text {
-            textFormat: Text.PlainText
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            visible: soundPicker.subtitle.length > 0
-            text: soundPicker.subtitle
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
-            wrapMode: Text.WordWrap
+            Rectangle {
+                visible: soundPicker.iconName.length > 0
+                Layout.preferredWidth: Theme.dp(32)
+                Layout.preferredHeight: Theme.dp(32)
+                Layout.alignment: Qt.AlignTop
+                radius: Theme.dp(16)
+                color: Theme.zaloBlueLight
+                ZIcon {
+                    anchors.centerIn: parent
+                    name: soundPicker.iconName
+                    size: 16
+                    color: Theme.zaloBlueTonalText
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 2
+
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: soundPicker.title
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: Theme.fontBody
+                    color: ThemeManager.textColor
+                    wrapMode: Text.WordWrap
+                }
+
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    visible: soundPicker.subtitle.length > 0
+                    text: soundPicker.subtitle
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
+                    wrapMode: Text.WordWrap
+                }
+            }
         }
 
         Flow {
@@ -66,8 +95,8 @@ Rectangle {
 
                 T.ComboBox {
                     id: soundCombo
-                    implicitWidth: Theme.dp(220)
-                    width: Math.min(soundRow.width - Theme.dp(40), Theme.dp(320))
+                    implicitWidth: Theme.dp(200)
+                    width: Math.max(Theme.dp(120), Math.min(soundRow.width - Theme.dp(soundPicker.allowCustomFile ? 76 : 40), Theme.dp(320)))
                     height: Math.max(Theme.dp(34), implicitHeight)
                     model: soundPicker.options
                     textRole: "label"
@@ -144,7 +173,19 @@ Rectangle {
                 }
 
                 ZIconButton {
+                    id: browseBtn
+                    visible: soundPicker.allowCustomFile
+                    iconName: "folder"
+                    iconSize: 18
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Chọn tệp âm thanh tùy chỉnh", "Choose custom audio file")
+                    onClicked: customSoundPicker.open()
+                }
+
+                ZIconButton {
                     id: previewBtn
+                    enabled: !soundPicker.isMuted
+                    opacity: enabled ? 1.0 : 0.45
                     iconName: soundPicker.previewing ? "volume_off" : "volume"
                     iconSize: 18
                     iconColor: soundPicker.previewing ? Theme.badgeRed : ThemeManager.secondaryTextColor
@@ -157,6 +198,18 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    ZFilePicker {
+        id: customSoundPicker
+        fileMode: ZFilePicker.OpenFile
+        title: I18n.t("Chọn tệp âm thanh", "Choose audio file")
+        nameFilters: [I18n.t("Tệp âm thanh (*.wav *.ogg *.oga *.mp3 *.flac *.m4a)",
+                             "Audio files (*.wav *.ogg *.oga *.mp3 *.flac *.m4a)")]
+        onAccepted: {
+            const key = ZaloClient.soundKeyFromFileUrl(TextUtils.urlText(selectedFile));
+            if (key.length > 0) soundPicker.picked(key);
         }
     }
 }

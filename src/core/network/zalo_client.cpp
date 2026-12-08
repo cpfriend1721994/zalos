@@ -601,7 +601,7 @@ ZaloClient::ZaloClient(QObject* parent)
             m_sound->play("ringtone", m_selectedRingtone, true);
             if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
         } else if (phase == "outgoing") {
-            m_sound->play("ringtone", "classic", true);
+            m_sound->play("ringback", m_selectedRingback, true);
         } else {
             if (m_sound->isPlaying() && !m_isPreviewPlaying) m_sound->stop();
             if (phase == "ended" && !prevPhase.isEmpty() && prevPhase != "ended" && prevPhase != "incoming"
@@ -865,8 +865,10 @@ void ZaloClient::loadSession() {
     m_blockSeen = settings.value("privacy/blockSeen", false).toBool();
 
     m_selectedRingtone = settings.value("sound/selectedRingtone", "classic").toString();
+    m_selectedRingback = settings.value("sound/selectedRingback", "classic").toString();
     m_selectedNotiSound = settings.value("sound/selectedNotiSound", "pop").toString();
     if (!Platform::SoundEngine::isValidKey("ringtone", m_selectedRingtone)) m_selectedRingtone = "classic";
+    if (!Platform::SoundEngine::isValidKey("ringback", m_selectedRingback)) m_selectedRingback = "classic";
     if (!Platform::SoundEngine::isValidKey("notification", m_selectedNotiSound)) m_selectedNotiSound = "pop";
 
     m_currentConvId.clear();
@@ -909,6 +911,7 @@ void ZaloClient::saveSession() {
     settings.setValue("privacy/blockSeen", m_blockSeen);
 
     settings.setValue("sound/selectedRingtone", m_selectedRingtone);
+    settings.setValue("sound/selectedRingback", m_selectedRingback);
     settings.setValue("sound/selectedNotiSound", m_selectedNotiSound);
 }
 

@@ -257,6 +257,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool blockSeen READ blockSeen WRITE setBlockSeen NOTIFY privacySettingsChanged FINAL)
 
     Q_PROPERTY(QString selectedRingtone READ selectedRingtone WRITE setSelectedRingtone NOTIFY soundSettingsChanged FINAL)
+    Q_PROPERTY(QString selectedRingback READ selectedRingback WRITE setSelectedRingback NOTIFY soundSettingsChanged FINAL)
     Q_PROPERTY(QString selectedNotiSound READ selectedNotiSound WRITE setSelectedNotiSound NOTIFY soundSettingsChanged FINAL)
     Q_PROPERTY(bool isPreviewPlaying READ isPreviewPlaying NOTIFY previewPlayingChanged FINAL)
     Q_PROPERTY(QString currentPreviewSound READ currentPreviewSound NOTIFY previewPlayingChanged FINAL)
@@ -610,8 +611,14 @@ public:
     QString selectedRingtone() const { return m_selectedRingtone; }
     void setSelectedRingtone(const QString& val);
 
+    QString selectedRingback() const { return m_selectedRingback; }
+    void setSelectedRingback(const QString& val);
+
     QString selectedNotiSound() const { return m_selectedNotiSound; }
     void setSelectedNotiSound(const QString& val);
+
+    Q_INVOKABLE QString customSoundLabel(const QString& key) const;
+    Q_INVOKABLE QString soundKeyFromFileUrl(const QString& fileUrl) const;
 
     bool isPreviewPlaying() const { return m_isPreviewPlaying; }
     QString currentPreviewSound() const { return m_currentPreviewSound; }
@@ -1563,7 +1570,8 @@ private:
     bool m_blockDelivered{false};
     bool m_blockSeen{false};
 
-    QString m_selectedRingtone{"zalo"};
+    QString m_selectedRingtone{"classic"};
+    QString m_selectedRingback{"classic"};
     QString m_selectedNotiSound{"pop"};
     bool m_isPreviewPlaying{false};
     QString m_currentPreviewSound{""};

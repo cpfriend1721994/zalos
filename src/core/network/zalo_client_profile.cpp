@@ -1608,6 +1608,14 @@ void ZaloClient::setSelectedRingtone(const QString& val) {
     }
 }
 
+void ZaloClient::setSelectedRingback(const QString& val) {
+    if (m_selectedRingback != val) {
+        m_selectedRingback = val;
+        saveSession();
+        emit soundSettingsChanged();
+    }
+}
+
 void ZaloClient::setSelectedNotiSound(const QString& val) {
     if (m_selectedNotiSound != val) {
         m_selectedNotiSound = val;
@@ -1616,12 +1624,32 @@ void ZaloClient::setSelectedNotiSound(const QString& val) {
     }
 }
 
+QString ZaloClient::customSoundLabel(const QString& key) const {
+    if (!Platform::SoundEngine::isSystemKey(key)) return {};
+    const QFileInfo fi(key.mid(7));
+    return fi.fileName();
+}
+
+QString ZaloClient::soundKeyFromFileUrl(const QString& fileUrl) const {
+    const QUrl u(fileUrl);
+    const QString local = u.isLocalFile() ? u.toLocalFile() : fileUrl;
+    if (local.isEmpty() || !QFileInfo::exists(local)) return {};
+    return QStringLiteral("system:") + local;
+}
+
 void ZaloClient::playSoundPreview(const QString& soundType, const QString& soundKey) {
+    if (soundKey == QLatin1String("none")) {
+        stopSoundPreview();
+        return;
+    }
     m_currentPreviewSound = soundKey;
     m_currentPreviewType = soundType;
     m_isPreviewPlaying = true;
     emit previewPlayingChanged();
-    m_sound->play(soundType == "ringtone" ? "ringtone" : "notification", soundKey, false);
+    const QString kind = (soundType == QLatin1String("ringtone") || soundType == QLatin1String("ringback"))
+                             ? soundType
+                             : QStringLiteral("notification");
+    m_sound->play(kind, soundKey, false);
 
     if (!m_previewTimer) {
         m_previewTimer = new QTimer(this);

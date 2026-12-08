@@ -10,6 +10,13 @@ ColumnLayout {
 
     OptionListModel { id: messageSoundOptions }
     OptionListModel { id: ringtoneOptions }
+    OptionListModel { id: ringbackOptions }
+
+    function appendCustomSound(list: OptionListModel, key: string): void {
+        if (key.length === 0 || list.indexOfValue(key) >= 0) return;
+        const name = ZaloClient.customSoundLabel(key);
+        if (name.length > 0) list.append(key, I18n.t("Tệp tùy chỉnh: %1", "Custom: %1").arg(name));
+    }
 
     function refreshSoundOptions(): void {
         messageSoundOptions.clear();
@@ -22,12 +29,24 @@ ColumnLayout {
         messageSoundOptions.append("confirm", I18n.t("Xác nhận", "Confirm"));
         messageSoundOptions.append("magic", I18n.t("Phép thuật", "Magic"));
         messageSoundOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        notificationsTab.appendCustomSound(messageSoundOptions, ZaloClient.selectedNotiSound);
+
         ringtoneOptions.clear();
         ringtoneOptions.append("classic", I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)"));
         ringtoneOptions.append("marimba", I18n.t("Marimba du dương", "Marimba"));
         ringtoneOptions.append("digital_ring", I18n.t("Chuông kỹ thuật số", "Digital Ring"));
         ringtoneOptions.append("soft", I18n.t("Giai điệu nhẹ nhàng", "Soft"));
         ringtoneOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        notificationsTab.appendCustomSound(ringtoneOptions, ZaloClient.selectedRingtone);
+
+        ringbackOptions.clear();
+        ringbackOptions.append("classic", I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)"));
+        ringbackOptions.append("marimba", I18n.t("Marimba du dương", "Marimba"));
+        ringbackOptions.append("digital_ring", I18n.t("Chuông kỹ thuật số", "Digital Ring"));
+        ringbackOptions.append("soft", I18n.t("Giai điệu nhẹ nhàng", "Soft"));
+        ringbackOptions.append("none", I18n.t("Tắt âm chờ", "Off (silent)"));
+        ringbackOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        notificationsTab.appendCustomSound(ringbackOptions, ZaloClient.selectedRingback);
     }
 
     Component.onCompleted: notificationsTab.refreshSoundOptions()
@@ -36,6 +55,10 @@ ColumnLayout {
     Connections {
         target: I18n
         function onLanguageChanged(): void { notificationsTab.refreshSoundOptions() }
+    }
+    Connections {
+        target: ZaloClient
+        function onSoundSettingsChanged(): void { notificationsTab.refreshSoundOptions() }
     }
 
     ColumnLayout {
@@ -180,6 +203,17 @@ ColumnLayout {
         onToggled: (value) => ZaloClient.notifySound = value
     }
 
+    SettingsSoundPicker {
+        title: I18n.t("Âm báo tin nhắn", "Message sound")
+        subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
+                         "Sound played when a new message arrives")
+        iconName: "bell"
+        soundType: "noti"
+        selectedKey: ZaloClient.selectedNotiSound
+        onPicked: (key) => ZaloClient.selectedNotiSound = key
+        options: messageSoundOptions
+    }
+
     GridLayout {
         Layout.fillWidth: true
         columns: notificationsTab.width >= Theme.dp(480) ? 2 : 1
@@ -187,23 +221,26 @@ ColumnLayout {
         rowSpacing: 12
 
         SettingsSoundPicker {
-            title: I18n.t("Âm báo tin nhắn", "Message sound")
-            subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
-                             "Sound played when a new message arrives")
-            soundType: "noti"
-            selectedKey: ZaloClient.selectedNotiSound
-            onPicked: (key) => ZaloClient.selectedNotiSound = key
-            options: messageSoundOptions
-        }
-
-        SettingsSoundPicker {
             title: I18n.t("Nhạc chuông cuộc gọi đến", "Incoming call ringtone")
             subtitle: I18n.t("Giai điệu phát khi có người gọi tới",
                              "Tune played when someone calls you")
+            iconName: "call_received"
             soundType: "ringtone"
             selectedKey: ZaloClient.selectedRingtone
             onPicked: (key) => ZaloClient.selectedRingtone = key
             options: ringtoneOptions
+        }
+
+        SettingsSoundPicker {
+            objectName: "outgoingRingbackPicker"
+            title: I18n.t("Nhạc chờ cuộc gọi đi", "Outgoing call ringback")
+            subtitle: I18n.t("Âm thanh phát trong lúc chờ người nhận bắt máy",
+                             "Tone played while waiting for the other person to answer")
+            iconName: "call_made"
+            soundType: "ringback"
+            selectedKey: ZaloClient.selectedRingback
+            onPicked: (key) => ZaloClient.selectedRingback = key
+            options: ringbackOptions
         }
     }
 }

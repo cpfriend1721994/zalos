@@ -202,8 +202,11 @@ QVariantList SoundEngine::systemSounds() {
 }
 
 bool SoundEngine::isValidKey(const QString& kind, const QString& key) {
+    if (key == QLatin1String("none") && kind == QLatin1String("ringback")) return true;
     if (isSystemKey(key)) return QFile::exists(key.mid(7));
-    return kind == QLatin1String("ringtone") ? ringtoneKeys().contains(key) : notificationKeys().contains(key);
+    return (kind == QLatin1String("ringtone") || kind == QLatin1String("ringback"))
+               ? ringtoneKeys().contains(key)
+               : notificationKeys().contains(key);
 }
 
 QMediaPlayer* SoundEngine::ensurePlayer() {
@@ -281,6 +284,10 @@ void SoundEngine::playWithMediaPlayer(const QString& file, bool loop) {
 }
 
 void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
+    if (key == QLatin1String("none")) {
+        stop();
+        return;
+    }
     if (isSystemKey(key) && QFile::exists(key.mid(7))) {
         if (m_effect) m_effect->stop();
         if (m_player) m_player->stop();
@@ -307,7 +314,11 @@ void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
         m_process->waitForFinished(1000);
     }
     QString effective = key;
-    if (!findRecipe(effective)) effective = kind == "ringtone" ? QStringLiteral("classic") : QStringLiteral("pop");
+    if (!findRecipe(effective)) {
+        effective = (kind == QLatin1String("ringtone") || kind == QLatin1String("ringback"))
+                        ? QStringLiteral("classic")
+                        : QStringLiteral("pop");
+    }
     const QString path = renderToFile(effective);
     if (path.isEmpty()) return;
     if (!MultimediaSupport::available()) {
