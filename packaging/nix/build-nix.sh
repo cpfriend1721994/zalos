@@ -104,12 +104,16 @@ if command -v nix &>/dev/null; then
         TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; in drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ]")
         TARGET_PATHS_ARR=()
         while IFS= read -r p; do [ -n "${p}" ] && TARGET_PATHS_ARR+=("${p}"); done <<< "${TARGET_PATHS}"
-        eval "$(python3 -c '
-import json, sys
-d = json.loads(sys.argv[1])
-for k, v in d.items():
-    print(f"HOST_{k.upper()}={v}")
-' "${HOST_TOOLS_JSON}")"
+        HOST_TOOLS_FLAT="${HOST_TOOLS_JSON//\{/}"
+        HOST_TOOLS_FLAT="${HOST_TOOLS_FLAT//\}/}"
+        IFS=',' read -ra HOST_TOOL_PAIRS <<< "${HOST_TOOLS_FLAT}"
+        for pair in "${HOST_TOOL_PAIRS[@]}"; do
+            key="${pair%%:*}"
+            key="${key//\"/}"
+            value="${pair#*:}"
+            value="${value//\"/}"
+            printf -v "HOST_${key^^}" '%s' "${value}"
+        done
         export PATH="${HOST_CCACHE}/bin:${HOST_CMAKE}/bin:${HOST_NINJA}/bin:${HOST_MOLD}/bin:${HOST_PKGCONFIG}/bin:${HOST_CROSSGCC}/bin:${HOST_QTDECLHOST}/libexec:${HOST_QTHOST}/libexec:${PATH}"
         ROOT_PATHS=""
         PKG_DIRS=""
