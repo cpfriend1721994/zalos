@@ -101,7 +101,7 @@ if command -v nix &>/dev/null; then
             }
         ")
         nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in with pkgs; [ cmake ninja mold ccache pkg-config qt6.qtbase qt6.qtdeclarative pkgsCross.aarch64-multiplatform.buildPackages.gcc makeWrapper ]" >/dev/null
-        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; in builtins.concatMap (p: [ p p.out ]) (drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ])")
+        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; roots = drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ]; closure = builtins.genericClosure { startSet = map (p: { key = p.name; val = p; }) roots; operator = item: map (q: { key = q.name; val = q; }) (item.val.propagatedBuildInputs or []); }; in builtins.concatMap (item: [ item.val item.val.out ] ++ pkgs.lib.optional (item.val ? dev) item.val.dev) closure")
         TARGET_PATHS_ARR=()
         while IFS= read -r p; do [ -n "${p}" ] && TARGET_PATHS_ARR+=("${p}"); done <<< "${TARGET_PATHS}"
         HOST_TOOLS_FLAT="${HOST_TOOLS_JSON//\{/}"
@@ -114,6 +114,7 @@ if command -v nix &>/dev/null; then
             value="${value//\"/}"
             printf -v "HOST_${key^^}" '%s' "${value}"
         done
+        HOST_QT_PREFIX=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in pkgs.symlinkJoin { name = \"zalos-qt-host\"; paths = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ]; }")
         export PATH="${HOST_CCACHE}/bin:${HOST_CMAKE}/bin:${HOST_NINJA}/bin:${HOST_MOLD}/bin:${HOST_PKGCONFIG}/bin:${HOST_CROSSGCC}/bin:${HOST_QTDECLHOST}/libexec:${HOST_QTHOST}/libexec:${PATH}"
         ROOT_PATHS=""
         PKG_DIRS=""
@@ -122,8 +123,12 @@ if command -v nix &>/dev/null; then
         PULSE_LIB=""
         QT_PLUGINS=""
         QML_IMPORTS=""
+        INCLUDE_FLAGS=""
+        LINK_FLAGS=""
         for p in "${TARGET_PATHS_ARR[@]}"; do
             ROOT_PATHS="${ROOT_PATHS} ${p}"
+            [ -d "${p}/include" ] && INCLUDE_FLAGS="${INCLUDE_FLAGS} -isystem ${p}/include"
+            [ -d "${p}/lib" ] && LINK_FLAGS="${LINK_FLAGS} -L${p}/lib -Wl,-rpath-link,${p}/lib"
             [ -d "${p}/lib/pkgconfig" ] && PKG_DIRS="${PKG_DIRS:+${PKG_DIRS}:}${p}/lib/pkgconfig"
             [ -d "${p}/share/pkgconfig" ] && PKG_DIRS="${PKG_DIRS:+${PKG_DIRS}:}${p}/share/pkgconfig"
             [ -f "${p}/lib/libopenh264.so" ] && OPENH264_LIB="${p}/lib/libopenh264.so"
@@ -142,14 +147,19 @@ set(CMAKE_CXX_COMPILER aarch64-unknown-linux-gnu-g++)
 set(CMAKE_AR aarch64-unknown-linux-gnu-ar CACHE FILEPATH "" FORCE)
 set(CMAKE_RANLIB aarch64-unknown-linux-gnu-ranlib CACHE FILEPATH "" FORCE)
 set(CMAKE_STRIP aarch64-unknown-linux-gnu-strip CACHE FILEPATH "" FORCE)
-set(QT_HOST_PATH "${HOST_QTHOST}" CACHE PATH "")
-set(QT_HOST_PATH_CMAKE_DIR "${HOST_QTHOST}/lib/cmake" CACHE PATH "")
+set(QT_HOST_PATH "${HOST_QT_PREFIX}" CACHE PATH "")
+set(QT_HOST_PATH_CMAKE_DIR "${HOST_QT_PREFIX}/lib/cmake" CACHE PATH "")
 set(CMAKE_PREFIX_PATH "${ROOT_PATHS// /;}" CACHE PATH "")
 set(CMAKE_FIND_ROOT_PATH ${ROOT_PATHS})
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+set(CMAKE_C_FLAGS_INIT "${INCLUDE_FLAGS}")
+set(CMAKE_CXX_FLAGS_INIT "${INCLUDE_FLAGS}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${LINK_FLAGS}")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "${LINK_FLAGS}")
+set(CMAKE_MODULE_LINKER_FLAGS_INIT "${LINK_FLAGS}")
 TCEOF
         CCACHE_FLAGS=()
         if [ -n "${ZALOS_CCACHE_DIR:-}" ]; then
