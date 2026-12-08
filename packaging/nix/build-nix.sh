@@ -101,7 +101,7 @@ if command -v nix &>/dev/null; then
             }
         ")
         nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in with pkgs; [ cmake ninja mold ccache pkg-config qt6.qtbase qt6.qtdeclarative pkgsCross.aarch64-multiplatform.buildPackages.gcc makeWrapper ]" >/dev/null
-        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; in drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ]")
+        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; in builtins.concatMap (p: [ p p.out ]) (drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ])")
         TARGET_PATHS_ARR=()
         while IFS= read -r p; do [ -n "${p}" ] && TARGET_PATHS_ARR+=("${p}"); done <<< "${TARGET_PATHS}"
         HOST_TOOLS_FLAT="${HOST_TOOLS_JSON//\{/}"
