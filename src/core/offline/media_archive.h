@@ -194,6 +194,7 @@ private:
     QTimer* m_pumpTimer{nullptr};
     QTimer* m_statsTimer{nullptr};
     QSet<QString> m_inFlight;
+    QSet<QString> m_sslFailedHosts;
     QSet<QNetworkReply*> m_activeReplies;
 };
 

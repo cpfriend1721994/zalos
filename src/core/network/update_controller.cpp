@@ -459,8 +459,10 @@ void UpdateController::installAvailableUpdate() {
                     QString replaceErr;
                     const bool replaced = Platform::replaceAppImageFile(appImageTarget, destPath, &replaceErr);
                     if (replaced) QFile::remove(destPath);
-                    if (!guard) return;
-                    QMetaObject::invokeMethod(guard, [guard, replaced, destPath, exportUpdate]() {
+                    QObject* app = QCoreApplication::instance();
+                    if (!app) return;
+                    QMetaObject::invokeMethod(app, [guard, replaced, destPath, exportUpdate]() {
+                        if (!guard) return;
                         guard->m_updatingApp = false;
                         if (!replaced) {
                             guard->m_updateSavedPath = exportUpdate(destPath);
@@ -550,8 +552,10 @@ void UpdateController::installAvailableUpdate() {
             QThreadPool::globalInstance()->start([guard, destPath, expected, applyPackage]() {
                 const bool verified = Platform::verifyFileSha256(destPath, expected);
                 if (!verified) QFile::remove(destPath);
-                if (!guard) return;
-                QMetaObject::invokeMethod(guard, [guard, verified, applyPackage]() {
+                QObject* app = QCoreApplication::instance();
+                if (!app) return;
+                QMetaObject::invokeMethod(app, [guard, verified, applyPackage]() {
+                    if (!guard) return;
                     if (!verified) {
                         guard->m_updatingApp = false;
                         guard->m_updateState = UpdateCheckState::VerifyFailed;

@@ -17,6 +17,7 @@
 #include <QSettings>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QSslError>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QUuid>
@@ -314,11 +315,11 @@ void MediaArchive::loadLookupMap() {
     if (m_db.isOpen()) {
         QSqlQuery q(m_db);
         q.setForwardOnly(true);
-        if (q.exec(QStringLiteral("SELECT url, local_path FROM media_items;"))) {
+        if (q.exec(QStringLiteral("SELECT url_hash, local_path FROM media_items;"))) {
             while (q.next()) {
-                const QString url = q.value(0).toString();
+                const QByteArray key = QByteArray::fromHex(q.value(0).toString().toLatin1());
                 const QString rel = q.value(1).toString();
-                if (!url.isEmpty() && !rel.isEmpty()) loaded.insert(lookupKey(url), rel);
+                if (key.size() == 16 && !rel.isEmpty()) loaded.insert(key, rel);
             }
         }
     }
@@ -610,7 +611,7 @@ void MediaArchive::pumpQueue() {
         if (!excludeSql.isEmpty()) {
             sql += QStringLiteral("AND url_hash NOT IN (%1) ").arg(excludeSql.join(QLatin1Char(',')));
         }
-        sql += QStringLiteral("ORDER BY CASE WHEN msg_ts > 0 THEN 0 ELSE 1 END, msg_ts ASC LIMIT 1;");
+        sql += QStringLiteral("ORDER BY CASE WHEN msg_ts > 0 THEN 0 ELSE 1 END, msg_ts DESC LIMIT 1;");
 
         QSqlQuery q(m_db);
         q.prepare(sql);
@@ -635,9 +636,21 @@ void MediaArchive::pumpQueue() {
             markQueueState(task.urlHash, QStringLiteral("blocked"), task.attempts, 0);
             continue;
         }
+        if (m_sslFailedHosts.contains(target.host().toLower())) {
+            markQueueState(task.urlHash, QStringLiteral("failed"), kMaxAttempts, 0);
+            continue;
+        }
         if (rescueFromCache(task.urlHash, task.url, task.msgId, task.cliMsgId, task.convId, task.kind, task.fileName, task.msgTs)) {
             scheduleStatsRefresh();
             continue;
+        }
+        task.attempts += 1;
+        static constexpr qint64 kPreFlightBackoffMs[] = {30000, 120000, 600000};
+        if (task.attempts >= kMaxAttempts) {
+            markQueueState(task.urlHash, QStringLiteral("failed"), task.attempts, 0);
+        } else {
+            const qint64 delay = kPreFlightBackoffMs[qBound(0, task.attempts - 1, 2)];
+            markQueueState(task.urlHash, QStringLiteral("pending"), task.attempts, now + delay);
         }
         m_inFlight.insert(task.urlHash);
         startTask(task, target, kMaxRedirects);
@@ -669,10 +682,15 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
     req.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    req.setTransferTimeout(30000);
     req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Zalos/1.3");
 
     QNetworkReply* reply = m_nam->get(req);
     m_activeReplies.insert(reply);
+    const QString requestHost = requestUrl.host().toLower();
+    connect(reply, &QNetworkReply::sslErrors, this, [this, requestHost](const QList<QSslError>&) {
+        if (!requestHost.isEmpty()) m_sslFailedHosts.insert(requestHost);
+    });
     const bool enforceCap = (m_maxAutoSaveMb > 0) && (task.kind == QLatin1String("videos") || task.kind == QLatin1String("files"));
     const qint64 maxBytes = qint64(m_maxAutoSaveMb) * kMb;
     auto writtenBytes = std::make_shared<qint64>(0);
@@ -760,9 +778,13 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         if (!fileComplete || reply->error() != QNetworkReply::NoError || (status >= 400)) {
             QFile::remove(partPath);
             if (status == 403 || status == 404 || status == 410) {
-                self->markQueueState(task.urlHash, QStringLiteral("gone"), task.attempts + 1, 0);
+                self->markQueueState(task.urlHash, QStringLiteral("gone"), task.attempts, 0);
+            } else if (reply->error() == QNetworkReply::SslHandshakeFailedError
+                       || self->m_sslFailedHosts.contains(reply->url().host().toLower())) {
+                self->m_sslFailedHosts.insert(reply->url().host().toLower());
+                self->markQueueState(task.urlHash, QStringLiteral("failed"), kMaxAttempts, 0);
             } else {
-                const int nextAttempts = task.attempts + 1;
+                const int nextAttempts = task.attempts;
                 if (nextAttempts >= kMaxAttempts) {
                     self->markQueueState(task.urlHash, QStringLiteral("failed"), nextAttempts, 0);
                 } else {

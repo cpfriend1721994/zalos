@@ -44,7 +44,7 @@ QVariantMap bankFromJson(const QJsonObject& obj) {
 }
 
 BankDirectory::BankDirectory(QObject* parent)
-    : QObject(parent), m_banks(BankCatalog::bundledBanks()), m_network(new QNetworkAccessManager(this)) {
+    : QObject(parent), m_banks(BankCatalog::bundledBanks()), m_network(nullptr) {
     if (m_banks.isEmpty()) m_banks = BankCatalog::knownBanks();
     adoptCachedLogos();
 }
@@ -150,17 +150,19 @@ void BankDirectory::requestLogos() {
 
 void BankDirectory::fetchLogo(int bin, const QUrl& url) {
     QPointer<BankDirectory> guard(this);
-    QNetworkAccessManager* network = m_network;
+    if (!m_network) m_network = new QNetworkAccessManager(this);
     startGuardedGet(
-        [network](const QUrl& target) -> QNetworkReply* {
+        [guard](const QUrl& target) -> QNetworkReply* {
+            if (!guard || !guard->m_network) return nullptr;
             QNetworkRequest request(target);
             request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-            return network->get(request);
+            return guard->m_network->get(request);
         },
         url, 0,
         [guard, bin](QNetworkReply* reply) {
             if (!guard) {
                 reply->abort();
+                reply->deleteLater();
                 return;
             }
             QObject::connect(reply, &QNetworkReply::readyRead, reply, [reply]() {

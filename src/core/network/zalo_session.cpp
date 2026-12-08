@@ -742,9 +742,10 @@ void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
         QPointer<ZaloSession> self(this);
         QThreadPool::globalInstance()->start([self, secretKey, gen, encoded, cb, decodePayload, dispatchReply]() {
             const DecodedApiReply res = decodePayload(secretKey, encoded);
-            if (!self) return;
+            QObject* app = QCoreApplication::instance();
+            if (!app) return;
             QMetaObject::invokeMethod(
-                self,
+                app,
                 [self, secretKey, gen, cb, res, dispatchReply]() {
                     if (!self || gen != self->m_sessionGen || self->m_secretKey != secretKey) return;
                     dispatchReply(cb, res);

@@ -567,8 +567,9 @@ void ZaloClient::loadSystemSoundsAsync() {
     QPointer<ZaloClient> self(this);
     QThreadPool::globalInstance()->start([self]() {
         const QVariantList sounds = Platform::SoundEngine::systemSounds();
-        if (!self) return;
-        QMetaObject::invokeMethod(self, [self, sounds]() {
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [self, sounds]() {
             if (!self) return;
             self->m_cachedSystemSounds = sounds;
             self->m_systemSoundsLoaded = true;
