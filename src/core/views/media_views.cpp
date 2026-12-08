@@ -60,22 +60,6 @@ bool isAnimatedUrl(const QString& url) {
         || clean.contains(QStringLiteral("zgif")) || clean.contains(QStringLiteral("zalo-gif"));
 }
 
-template <typename T>
-qsizetype listCount(QQmlListProperty<T>* property) {
-    return static_cast<QList<T*>*>(property->data)->size();
-}
-
-template <typename T>
-T* listAt(QQmlListProperty<T>* property, qsizetype index) {
-    return static_cast<QList<T*>*>(property->data)->at(index);
-}
-
-template <typename T>
-void resizeObjects(QList<T*>& items, QObject* parent, qsizetype count) {
-    while (items.size() > count) items.takeLast();
-    while (items.size() < count) items.append(new T(parent));
-}
-
 }
 
 EmojiCellView::EmojiCellView(QObject* parent) : QObject(parent) {}
@@ -96,26 +80,26 @@ void EmojiRowView::apply(const QVariantMap& map) {
     m_nameVi = textOf(map, QStringLiteral("nameVi"));
     m_nameEn = textOf(map, QStringLiteral("nameEn"));
     const QVariantList items = map.value(QStringLiteral("items")).toList();
-    resizeObjects(m_cells, this, items.size());
+    m_cells.resize(this, items.size());
     for (qsizetype i = 0; i < items.size(); ++i) m_cells[i]->apply(items.at(i).toMap());
     emit changed();
 }
 
 QQmlListProperty<EmojiCellView> EmojiRowView::cells() {
-    return QQmlListProperty<EmojiCellView>(this, &m_cells, &listCount<EmojiCellView>, &listAt<EmojiCellView>);
+    return m_cells.qmlProperty(this);
 }
 
 EmojiRowList::EmojiRowList(QObject* parent) : QObject(parent) {}
 
 void EmojiRowList::setSource(const QVariantList& value) {
     m_source = value;
-    resizeObjects(m_rows, this, value.size());
+    m_rows.resize(this, value.size());
     for (qsizetype i = 0; i < value.size(); ++i) m_rows[i]->apply(value.at(i).toMap());
     emit changed();
 }
 
 QQmlListProperty<EmojiRowView> EmojiRowList::rows() {
-    return QQmlListProperty<EmojiRowView>(this, &m_rows, &listCount<EmojiRowView>, &listAt<EmojiRowView>);
+    return m_rows.qmlProperty(this);
 }
 
 StickerCategoryView::StickerCategoryView(QObject* parent) : QObject(parent) {}
@@ -131,13 +115,13 @@ StickerCategoryList::StickerCategoryList(QObject* parent) : QObject(parent) {}
 
 void StickerCategoryList::setSource(const QVariantList& value) {
     m_source = value;
-    resizeObjects(m_categories, this, value.size());
+    m_categories.resize(this, value.size());
     for (qsizetype i = 0; i < value.size(); ++i) m_categories[i]->apply(value.at(i).toMap());
     emit changed();
 }
 
 QQmlListProperty<StickerCategoryView> StickerCategoryList::categories() {
-    return QQmlListProperty<StickerCategoryView>(this, &m_categories, &listCount<StickerCategoryView>, &listAt<StickerCategoryView>);
+    return m_categories.qmlProperty(this);
 }
 
 StickerInfoView::StickerInfoView(QObject* parent) : QObject(parent) {}
@@ -171,7 +155,7 @@ ImageViewerEntries::ImageViewerEntries(QObject* parent) : QObject(parent) {}
 QVariantList ImageViewerEntries::items() const {
     QVariantList out;
     out.reserve(m_items.size());
-    for (ImageViewerEntry* entry : m_items) out.append(QVariant::fromValue<QObject*>(entry));
+    for (ImageViewerEntry* entry : m_items.active) out.append(QVariant::fromValue<QObject*>(entry));
     return out;
 }
 
@@ -182,13 +166,13 @@ ImageViewerEntry* ImageViewerEntries::at(int index) const {
 
 void ImageViewerEntries::assign(const QVariant& list) {
     const QVariantList entries = list.toList();
-    resizeObjects(m_items, this, entries.size());
+    m_items.resize(this, entries.size());
     for (qsizetype i = 0; i < entries.size(); ++i) m_items[i]->apply(entries.at(i).toMap());
     emit changed();
 }
 
 void ImageViewerEntries::clear() {
-    resizeObjects(m_items, this, 0);
+    m_items.resize(this, 0);
     emit changed();
 }
 
@@ -252,13 +236,13 @@ AnnotationStroke* AnnotationStrokes::at(int index) const {
 }
 
 AnnotationStroke* AnnotationStrokes::startStroke(const QString& type, const QString& color, qreal posX, qreal posY) {
-    auto* stroke = new AnnotationStroke(this);
+    auto* stroke = m_strokes.acquire(this);
     stroke->start(type, color, posX, posY);
     return stroke;
 }
 
 void AnnotationStrokes::appendText(const QString& color, const QString& text, qreal posX, qreal posY) {
-    auto* stroke = new AnnotationStroke(this);
+    auto* stroke = m_strokes.acquire(this);
     stroke->startText(color, text, posX, posY);
     m_strokes.append(stroke);
     emit changed();
@@ -272,7 +256,7 @@ void AnnotationStrokes::append(AnnotationStroke* stroke) {
 
 void AnnotationStrokes::removeLast() {
     if (m_strokes.isEmpty()) return;
-    m_strokes.takeLast();
+    m_strokes.popLast();
     emit changed();
 }
 

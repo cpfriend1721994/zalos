@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QColor>
 #include <QList>
 #include <QObject>
@@ -91,7 +93,7 @@ signals:
 
 private:
     Zalos::Core::Network::LabelManager* m_source{nullptr};
-    QList<LabelView*> m_rows;
+    PooledList<LabelView> m_rows;
     int m_revision{0};
 };
 

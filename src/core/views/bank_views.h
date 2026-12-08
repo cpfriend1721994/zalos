@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -103,7 +105,7 @@ private:
     void refresh();
     QString m_text;
     Network::BankDirectory* m_directory{nullptr};
-    QList<BankHintView*> m_hints;
+    PooledList<BankHintView> m_hints;
 };
 
 class BankRowView : public QObject {
@@ -151,7 +153,7 @@ private:
     Network::BankDirectory* m_directory{nullptr};
     QString m_query;
     int m_limit{8};
-    QList<BankRowView*> m_rows;
+    PooledList<BankRowView> m_rows;
 };
 
 class BankAccountView : public QObject {
@@ -199,7 +201,7 @@ signals:
     void changed();
 
 private:
-    QList<BankAccountView*> m_accounts;
+    PooledList<BankAccountView> m_accounts;
 };
 
 }

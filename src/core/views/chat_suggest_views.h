@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
@@ -109,9 +111,9 @@ signals:
     void changed();
 
 private:
-    QList<GroupMemberView*> m_members;
-    QList<QuickMessageView*> m_quickMessages;
-    QList<DraftAttachmentView*> m_attachments;
+    PooledList<GroupMemberView> m_members;
+    PooledList<QuickMessageView> m_quickMessages;
+    PooledList<DraftAttachmentView> m_attachments;
 };
 
 }

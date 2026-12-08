@@ -45,7 +45,7 @@ QVariant ContactModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> ContactModel::roleNames() const {
-    return {
+    static const QHash<int, QByteArray> kRoles{
         {IdRole, "id"},
         {NameRole, "name"},
         {AvatarUrlRole, "avatarUrl"},
@@ -55,6 +55,7 @@ QHash<int, QByteArray> ContactModel::roleNames() const {
         {CategoryRole, "category"},
         {SubtitleRole, "subtitle"}
     };
+    return kRoles;
 }
 
 void ContactModel::recomputeCounts() {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
@@ -88,8 +90,8 @@ private:
     bool m_known{false};
     int m_total{0};
     QString m_tab;
-    QList<ReactionGroupView*> m_tabs;
-    QList<ReactionPersonView*> m_people;
+    PooledList<ReactionGroupView> m_tabs;
+    PooledList<ReactionPersonView> m_people;
     QList<ReactionPersonView*> m_shown;
 };
 

@@ -167,7 +167,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> MessageModel::roleNames() const {
-    return {
+    static const QHash<int, QByteArray> kRoles{
         {IdRole, "msgId"},
         {SenderNameRole, "senderName"},
         {TextRole, "text"},
@@ -206,6 +206,7 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {CanCopyRole, "canCopy"},
         {HasMenuRole, "hasMenu"}
     };
+    return kRoles;
 }
 
 bool MessageModel::isRunTile(int row) const {
@@ -692,8 +693,7 @@ void MessageModel::setReaction(const QString& convId, const QString& msgId, cons
 }
 
 void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder, const QString& kind) {
-    ++m_richTextRev;
-    m_richTextLru.clear();
+    m_richTextLru.remove(msgId);
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
@@ -730,8 +730,7 @@ void MessageModel::setSticker(const QString& convId, const QString& msgId, const
 }
 
 void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, const QString& text, const QVariantMap& extra) {
-    ++m_richTextRev;
-    m_richTextLru.clear();
+    m_richTextLru.remove(msgId);
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         if (!text.isEmpty()) m.text = text;
         for (auto it = extra.cbegin(); it != extra.cend(); ++it) {

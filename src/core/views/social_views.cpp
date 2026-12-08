@@ -24,9 +24,8 @@ QQmlListProperty<T> listOf(QObject* owner, QList<T*>* items) {
 }
 
 template <typename T>
-void syncRows(QList<T*>& items, QObject* owner, const QVariantList& rows) {
-    while (items.size() > rows.size()) items.takeLast();
-    while (items.size() < rows.size()) items.append(new T(owner));
+void syncRows(PooledList<T>& items, QObject* owner, const QVariantList& rows) {
+    items.resize(owner, rows.size());
     for (qsizetype i = 0; i < rows.size(); ++i) items[i]->apply(rows.at(i).toMap());
 }
 
@@ -112,7 +111,7 @@ void GroupPreviewView::apply(const QVariantMap& map) {
 }
 
 QQmlListProperty<SocialMemberView> GroupPreviewView::members() {
-    return listOf(this, &m_members);
+    return m_members.qmlProperty(this);
 }
 
 GroupSettingsView::GroupSettingsView(QObject* parent) : QObject(parent) {}
@@ -162,7 +161,7 @@ void IdSet::replace(const QStringList& ids) {
 MemberRoster::MemberRoster(QObject* parent) : QObject(parent) {}
 
 QQmlListProperty<SocialMemberView> MemberRoster::all() {
-    return listOf(this, &m_all);
+    return m_all.qmlProperty(this);
 }
 
 QQmlListProperty<SocialMemberView> MemberRoster::shown() {
@@ -178,28 +177,28 @@ void MemberRoster::setAll(const QVariantList& rows) {
         kept.append(map);
     }
     syncRows(m_all, this, kept);
-    m_shown = m_all;
+    m_shown = m_all.active;
     emit changed();
 }
 
 void MemberRoster::setShown(const QVariantList& rows) {
     syncRows(m_extra, this, rows);
-    m_shown = m_extra;
+    m_shown = m_extra.active;
     emit changed();
 }
 
 void MemberRoster::showAll() {
-    m_shown = m_all;
+    m_shown = m_all.active;
     emit changed();
 }
 
 void MemberRoster::filterByName(const QString& query) {
     const QString needle = Models::foldForSearch(query.trimmed());
     if (needle.isEmpty()) {
-        m_shown = m_all;
+        m_shown = m_all.active;
     } else {
         m_shown.clear();
-        for (SocialMemberView* member : std::as_const(m_all)) {
+        for (SocialMemberView* member : std::as_const(m_all.active)) {
             if (member->foldedName().contains(needle)) m_shown.append(member);
         }
     }
@@ -209,7 +208,7 @@ void MemberRoster::filterByName(const QString& query) {
 QStringList MemberRoster::ids() const {
     QStringList out;
     out.reserve(m_all.size());
-    for (const SocialMemberView* member : m_all) out.append(member->id());
+    for (const SocialMemberView* member : m_all.active) out.append(member->id());
     return out;
 }
 
@@ -219,27 +218,27 @@ SocialViews::SocialViews(QObject* parent)
       m_groupSettings(new GroupSettingsView(this)) {}
 
 QQmlListProperty<SocialUserView> SocialViews::sentRequests() {
-    return listOf(this, &m_sentRequests);
+    return m_sentRequests.qmlProperty(this);
 }
 
 QQmlListProperty<GroupInviteView> SocialViews::groupInvites() {
-    return listOf(this, &m_groupInvites);
+    return m_groupInvites.qmlProperty(this);
 }
 
 QQmlListProperty<SocialUserView> SocialViews::friendRecommendations() {
-    return listOf(this, &m_friendRecommendations);
+    return m_friendRecommendations.qmlProperty(this);
 }
 
 QQmlListProperty<SocialMemberView> SocialViews::groupPending() {
-    return listOf(this, &m_groupPending);
+    return m_groupPending.qmlProperty(this);
 }
 
 QQmlListProperty<SocialMemberView> SocialViews::groupBlocked() {
-    return listOf(this, &m_groupBlocked);
+    return m_groupBlocked.qmlProperty(this);
 }
 
 QQmlListProperty<ForwardTargetView> SocialViews::forwardTargets() {
-    return listOf(this, &m_forwardTargets);
+    return m_forwardTargets.qmlProperty(this);
 }
 
 void SocialViews::setSentRequests(const QVariantList& rows) {

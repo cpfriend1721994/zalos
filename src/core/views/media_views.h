@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QPointF>
@@ -58,7 +60,7 @@ private:
     bool m_isHeader{false};
     QString m_nameVi;
     QString m_nameEn;
-    QList<EmojiCellView*> m_cells;
+    PooledList<EmojiCellView> m_cells;
 };
 
 class EmojiRowList : public QObject {
@@ -77,7 +79,7 @@ signals:
 
 private:
     QVariantList m_source;
-    QList<EmojiRowView*> m_rows;
+    PooledList<EmojiRowView> m_rows;
 };
 
 class StickerCategoryView : public QObject {
@@ -118,7 +120,7 @@ signals:
 
 private:
     QVariantList m_source;
-    QList<StickerCategoryView*> m_categories;
+    PooledList<StickerCategoryView> m_categories;
 };
 
 class StickerInfoView : public QObject {
@@ -203,7 +205,7 @@ signals:
     void changed();
 
 private:
-    QList<ImageViewerEntry*> m_items;
+    PooledList<ImageViewerEntry> m_items;
 };
 
 class AnnotationStroke : public QObject {
@@ -281,7 +283,7 @@ signals:
     void changed();
 
 private:
-    QList<AnnotationStroke*> m_strokes;
+    PooledList<AnnotationStroke> m_strokes;
 };
 
 }

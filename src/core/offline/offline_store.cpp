@@ -1040,6 +1040,7 @@ QVector<Models::ConversationItem> ZaloOfflineStore::loadConversations() {
 bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw,
                                    bool isGroup) {
     if (!m_db.isOpen() || item.id.isEmpty() || item.id.startsWith(QLatin1String("local-"))) return false;
+    BatchScope batch(this);
 
     if (!item.cliMsgId.isEmpty() && item.cliMsgId != QLatin1String("0")) {
         if (!m_checkCliMsgQuery) {
@@ -1282,18 +1283,19 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
 
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
+    const char* rawCol = raws ? "raw" : "CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END";
     if (beforeTs <= 0) {
-        q.prepare("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-                  "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-                  "quote_text, raw, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
-                  "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
-                  "ORDER BY ts ASC, r ASC;");
+        q.prepare(QStringLiteral("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
+                                 "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
+                                 "quote_text, %1, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+                                 "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
+                                 "ORDER BY ts ASC, r ASC;").arg(QLatin1String(rawCol)));
     } else {
-        q.prepare("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-                  "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-                  "quote_text, raw, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
-                  "AND ts <= :before AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
-                  "ORDER BY ts ASC, r ASC;");
+        q.prepare(QStringLiteral("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
+                                 "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
+                                 "quote_text, %1, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+                                 "AND ts <= :before AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
+                                 "ORDER BY ts ASC, r ASC;").arg(QLatin1String(rawCol)));
         q.bindValue(":before", beforeTs);
     }
     q.bindValue(":conv_id", convId);
@@ -1312,7 +1314,8 @@ QHash<QString, Models::MessageItem> ZaloOfflineStore::loadLatestMessages(const Q
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
     if (!q.prepare("SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, media_url, ts, "
-                   "sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, quote_text, raw, "
+                   "sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, quote_text, "
+                   "CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END, "
                    "href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
                    "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT 1;")) {
         return out;
@@ -1794,24 +1797,26 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
             if (table == "messages") {
                 insert.bindValue(9, Network::UrlPolicy::sanitizeRemoteReference(rows.value(9).toString()));
                 insert.bindValue(21, Network::UrlPolicy::sanitizeRemoteReference(rows.value(21).toString()));
-                QJsonObject raw = decodeRaw(rows.value(20));
-                QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
-                auto idText = [](const QJsonValue& value) {
-                    return value.isString() ? value.toString() : value.isDouble() ? QString::number(value.toInteger()) : QString();
-                };
-                QString skipped = rows.value(16).toString();
-                for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
-                    if (!skipped.isEmpty() && skipped != QLatin1String("0")) break;
-                    skipped = idText(quote.value(field));
-                }
-                if (const auto kept = keptIds.constFind(skipped); kept != keptIds.cend()) {
-                    insert.bindValue(16, *kept);
+                if (!keptIds.isEmpty()) {
+                    QJsonObject raw = decodeRaw(rows.value(20));
+                    QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
+                    auto idText = [](const QJsonValue& value) {
+                        return value.isString() ? value.toString() : value.isDouble() ? QString::number(value.toInteger()) : QString();
+                    };
+                    QString skipped = rows.value(16).toString();
                     for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
-                        if (idText(quote.value(field)) == skipped) quote.insert(field, *kept);
+                        if (!skipped.isEmpty() && skipped != QLatin1String("0")) break;
+                        skipped = idText(quote.value(field));
                     }
-                    if (!quote.isEmpty()) {
-                        raw.insert(QStringLiteral("quote"), quote);
-                        insert.bindValue(20, encodeRaw(raw));
+                    if (const auto kept = keptIds.constFind(skipped); kept != keptIds.cend()) {
+                        insert.bindValue(16, *kept);
+                        for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
+                            if (idText(quote.value(field)) == skipped) quote.insert(field, *kept);
+                        }
+                        if (!quote.isEmpty()) {
+                            raw.insert(QStringLiteral("quote"), quote);
+                            insert.bindValue(20, encodeRaw(raw));
+                        }
                     }
                 }
             }

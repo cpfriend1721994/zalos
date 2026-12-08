@@ -53,28 +53,57 @@ Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 #include <malloc.h>
 #endif
 #ifdef __linux__
+#include <dirent.h>
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <cstring>
 #endif
 
 namespace {
 
 void scanRunningInputMethods(bool& fcitxRunning, bool& ibusRunning) {
-    const QDir procDir("/proc");
-    const QStringList pids = procDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QString& pid : pids) {
-        bool isNumeric = false;
-        pid.toInt(&isNumeric);
-        if (!isNumeric) continue;
-        QFile commFile("/proc/" + pid + "/comm");
-        if (!commFile.open(QIODevice::ReadOnly)) continue;
-        const QByteArray comm = commFile.readAll().trimmed();
+#ifdef __linux__
+    DIR* dir = ::opendir("/proc");
+    if (!dir) return;
+    char path[64];
+    char buf[64];
+    while (const struct dirent* ent = ::readdir(dir)) {
+        const char* name = ent->d_name;
+        if (name[0] < '0' || name[0] > '9') continue;
+        bool numeric = true;
+        size_t len = 0;
+        for (; name[len] != '\0'; ++len) {
+            if (name[len] < '0' || name[len] > '9') {
+                numeric = false;
+                break;
+            }
+        }
+        if (!numeric || len == 0 || len + 12 >= sizeof(path)) continue;
+        std::memcpy(path, "/proc/", 6);
+        std::memcpy(path + 6, name, len);
+        std::memcpy(path + 6 + len, "/comm", 6);
+        const int fd = ::open(path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        const ssize_t n = ::read(fd, buf, sizeof(buf) - 1);
+        ::close(fd);
+        if (n <= 0) continue;
+        ssize_t end = n;
+        while (end > 0 && (buf[end - 1] == '\n' || buf[end - 1] == '\r' || buf[end - 1] == ' ' || buf[end - 1] == '\t')) {
+            --end;
+        }
+        const std::string_view comm(buf, static_cast<size_t>(end));
         if (comm == "fcitx5" || comm == "fcitx") fcitxRunning = true;
         else if (comm == "ibus-daemon") ibusRunning = true;
         if (fcitxRunning && ibusRunning) break;
     }
+    ::closedir(dir);
+#else
+    Q_UNUSED(fcitxRunning);
+    Q_UNUSED(ibusRunning);
+#endif
 }
 
 bool hasInputContextPlugin(const QString& key) {
@@ -724,6 +753,7 @@ int main(int argc, char* argv[]) {
                 return;
             }
             zaloClient->trimMemoryForBackground();
+            Zalos::Core::Platform::IconImageProvider::clearCaches();
             QPixmapCache::clear();
             engine.trimComponentCache();
             engine.collectGarbage();

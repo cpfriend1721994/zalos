@@ -30,8 +30,10 @@ QVariant MessageSearchModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> MessageSearchModel::roleNames() const {
-    return {{MsgIdRole, "msgId"}, {ConvIdRole, "convId"}, {ConvNameRole, "convName"}, {AvatarRole, "avatar"},
-            {IsGroupRole, "isGroup"}, {SenderNameRole, "senderName"}, {TextRole, "text"}, {TsRole, "ts"}};
+    static const QHash<int, QByteArray> kRoles{
+        {MsgIdRole, "msgId"}, {ConvIdRole, "convId"}, {ConvNameRole, "convName"}, {AvatarRole, "avatar"},
+        {IsGroupRole, "isGroup"}, {SenderNameRole, "senderName"}, {TextRole, "text"}, {TsRole, "ts"}};
+    return kRoles;
 }
 
 void MessageSearchModel::setQuery(const QString& query) {

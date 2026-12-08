@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -110,7 +112,7 @@ signals:
 
 private:
     QVariant m_source;
-    QList<MediaTileView*> m_tiles;
+    PooledList<MediaTileView> m_tiles;
 };
 
 class MessageExtraView : public QObject {
@@ -178,7 +180,7 @@ private:
     QVariantList m_waveIds;
     QVariantList m_waveNames;
     QVariantList m_stickers;
-    QList<StickerEntryView*> m_stickerViews;
+    PooledList<StickerEntryView> m_stickerViews;
     QString m_desc;
 };
 

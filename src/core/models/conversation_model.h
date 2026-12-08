@@ -139,6 +139,7 @@ public:
     void removeConversation(const QString& convId);
     void beginBatch();
     void endBatch();
+    void trimMemory();
     void clearAll();
 
 signals:
@@ -173,6 +174,7 @@ private:
     QVector<ConversationItem> m_filteredItems;
     QString m_activeCategory{"priority"};
     QString m_searchQuery;
+    QStringList m_searchTerms;
     int m_labelFilter{0};
     QString m_typeFilter{QStringLiteral("all")};
     QString m_viewMode{QStringLiteral("normal")};

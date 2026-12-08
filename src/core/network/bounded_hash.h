@@ -3,6 +3,8 @@
 #include <QHash>
 #include <QList>
 
+#include <list>
+
 namespace Zalos::Core::Network {
 
 constexpr int kMaxTrackedIds = 2000;
@@ -20,7 +22,12 @@ public:
     bool contains(const Key& key) const { return m_map.contains(key); }
     T value(const Key& key) const { return m_map.value(key); }
     T value(const Key& key, const T& fallback) const { return m_map.value(key, fallback); }
-    QList<Key> keys() const { return m_order; }
+    QList<Key> keys() const {
+        QList<Key> out;
+        out.reserve(static_cast<qsizetype>(m_order.size()));
+        for (const Key& key : m_order) out.append(key);
+        return out;
+    }
 
     void insert(const Key& key, const T& mapped = T()) {
         if (m_map.contains(key)) {
@@ -29,7 +36,8 @@ public:
         }
         if (m_map.size() >= kMaxTrackedIds) removeOldest();
         m_map.insert(key, mapped);
-        m_order.append(key);
+        m_order.push_back(key);
+        m_orderPos.insert(key, std::prev(m_order.end()));
     }
 
     T& operator[](const Key& key) {
@@ -38,25 +46,33 @@ public:
     }
 
     qsizetype remove(const Key& key) {
-        if (!m_map.contains(key)) return 0;
-        m_order.removeOne(key);
+        auto posIt = m_orderPos.find(key);
+        if (posIt == m_orderPos.end()) return 0;
+        m_order.erase(posIt.value());
+        m_orderPos.erase(posIt);
         return m_map.remove(key);
     }
 
     T take(const Key& key) {
-        if (!m_map.contains(key)) return T();
-        m_order.removeOne(key);
+        auto posIt = m_orderPos.find(key);
+        if (posIt == m_orderPos.end()) return T();
+        m_order.erase(posIt.value());
+        m_orderPos.erase(posIt);
         return m_map.take(key);
     }
 
     void clear() {
         m_map.clear();
         m_order.clear();
+        m_orderPos.clear();
     }
 
     void removeOldest() {
-        if (m_order.isEmpty()) return;
-        m_map.remove(m_order.takeFirst());
+        if (m_order.empty()) return;
+        const Key oldest = m_order.front();
+        m_order.pop_front();
+        m_orderPos.remove(oldest);
+        m_map.remove(oldest);
     }
 
     const_iterator constFind(const Key& key) const { return m_map.constFind(key); }
@@ -70,7 +86,8 @@ public:
 
 private:
     QHash<Key, T> m_map;
-    QList<Key> m_order;
+    std::list<Key> m_order;
+    QHash<Key, typename std::list<Key>::iterator> m_orderPos;
 };
 
 template <typename Key>

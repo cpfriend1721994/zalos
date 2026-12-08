@@ -52,9 +52,20 @@ QCache<QString, QImage>& dotCache() {
     return cache;
 }
 
+QCache<QString, QImage>& svgIconCache() {
+    static QCache<QString, QImage> cache(1024);
+    return cache;
+}
+
 }
 
 IconImageProvider::IconImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+void IconImageProvider::clearCaches() {
+    QMutexLocker lock(&cacheMutex());
+    svgIconCache().clear();
+    dotCache().clear();
+}
 
 QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QString& pathData) {
     const QString rgb = color.name(QColor::HexRgb);
@@ -134,10 +145,20 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
     const int first = id.indexOf('/');
     const int second = first < 0 ? -1 : id.indexOf('/', first + 1);
     const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(24, 24);
+    if (size) *size = target;
+    if (first < 0 || second < 0) {
+        QImage empty(target, QImage::Format_ARGB32_Premultiplied);
+        empty.fill(Qt::transparent);
+        return empty;
+    }
+    const QString cacheKey = id + QLatin1Char('@') + QString::number(target.width()) + QLatin1Char('x')
+                             + QString::number(target.height());
+    {
+        QMutexLocker lock(&cacheMutex());
+        if (const QImage* cached = svgIconCache().object(cacheKey)) return *cached;
+    }
     QImage image(target, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
-    if (size) *size = target;
-    if (first < 0 || second < 0) return image;
     const bool filled = id.left(first) != QLatin1String("s");
     const QColor color(QUrl::fromPercentEncoding(id.mid(first + 1, second - first - 1).toUtf8()));
     const QString path = QUrl::fromPercentEncoding(id.mid(second + 1).toUtf8());
@@ -147,6 +168,12 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
+    painter.end();
+    const int costKb = qMax(1, int((image.sizeInBytes() + 1023) / 1024));
+    if (costKb <= 128) {
+        QMutexLocker lock(&cacheMutex());
+        svgIconCache().insert(cacheKey, new QImage(image), costKb);
+    }
     return image;
 }
 

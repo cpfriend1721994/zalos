@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
@@ -64,7 +66,7 @@ private:
     QString m_cliMsgId;
     QString m_href;
     bool m_isLocal{false};
-    QList<PinImageView*> m_images;
+    PooledList<PinImageView> m_images;
 };
 
 }

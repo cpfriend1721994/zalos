@@ -1,5 +1,7 @@
 #pragma once
 
+#include "views/view_list_pool.h"
+
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
@@ -183,7 +185,7 @@ private:
     bool m_needsApproval{false};
     bool m_isMember{false};
     bool m_joining{false};
-    QList<SocialMemberView*> m_members;
+    PooledList<SocialMemberView> m_members;
 };
 
 class GroupSettingsView : public QObject {
@@ -249,8 +251,8 @@ signals:
     void changed();
 
 private:
-    QList<SocialMemberView*> m_all;
-    QList<SocialMemberView*> m_extra;
+    PooledList<SocialMemberView> m_all;
+    PooledList<SocialMemberView> m_extra;
     QList<SocialMemberView*> m_shown;
 };
 
@@ -300,12 +302,12 @@ signals:
     void forwardTargetsChanged();
 
 private:
-    QList<SocialUserView*> m_sentRequests;
-    QList<GroupInviteView*> m_groupInvites;
-    QList<SocialUserView*> m_friendRecommendations;
-    QList<SocialMemberView*> m_groupPending;
-    QList<SocialMemberView*> m_groupBlocked;
-    QList<ForwardTargetView*> m_forwardTargets;
+    PooledList<SocialUserView> m_sentRequests;
+    PooledList<GroupInviteView> m_groupInvites;
+    PooledList<SocialUserView> m_friendRecommendations;
+    PooledList<SocialMemberView> m_groupPending;
+    PooledList<SocialMemberView> m_groupBlocked;
+    PooledList<ForwardTargetView> m_forwardTargets;
     GroupPreviewView* m_groupPreview{nullptr};
     GroupSettingsView* m_groupSettings{nullptr};
 };

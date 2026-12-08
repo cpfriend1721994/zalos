@@ -4,26 +4,6 @@
 
 namespace Zalos::Core::Views {
 
-namespace {
-
-template <typename T>
-qsizetype listCount(QQmlListProperty<T>* property) {
-    return static_cast<QList<T*>*>(property->data)->size();
-}
-
-template <typename T>
-T* listAt(QQmlListProperty<T>* property, qsizetype index) {
-    return static_cast<QList<T*>*>(property->data)->at(index);
-}
-
-template <typename T>
-void resizeObjects(QList<T*>& items, QObject* parent, qsizetype count) {
-    while (items.size() > count) items.takeLast();
-    while (items.size() < count) items.append(new T(parent));
-}
-
-}
-
 GroupMemberView::GroupMemberView(QObject* parent) : QObject(parent) {}
 
 void GroupMemberView::apply(const QVariantMap& map) {
@@ -62,33 +42,33 @@ void DraftAttachmentView::apply(const QVariantMap& map) {
 ChatSuggestView::ChatSuggestView(QObject* parent) : QObject(parent) {}
 
 void ChatSuggestView::applyMembers(const QVariantList& rows) {
-    resizeObjects(m_members, this, rows.size());
+    m_members.resize(this, rows.size());
     for (qsizetype i = 0; i < rows.size(); ++i) m_members[i]->apply(rows.at(i).toMap());
     emit changed();
 }
 
 void ChatSuggestView::applyQuickMessages(const QVariantList& rows) {
-    resizeObjects(m_quickMessages, this, rows.size());
+    m_quickMessages.resize(this, rows.size());
     for (qsizetype i = 0; i < rows.size(); ++i) m_quickMessages[i]->apply(rows.at(i).toMap());
     emit changed();
 }
 
 void ChatSuggestView::applyAttachments(const QVariantList& rows) {
-    resizeObjects(m_attachments, this, rows.size());
+    m_attachments.resize(this, rows.size());
     for (qsizetype i = 0; i < rows.size(); ++i) m_attachments[i]->apply(rows.at(i).toMap());
     emit changed();
 }
 
 QQmlListProperty<GroupMemberView> ChatSuggestView::members() {
-    return QQmlListProperty<GroupMemberView>(this, &m_members, &listCount<GroupMemberView>, &listAt<GroupMemberView>);
+    return m_members.qmlProperty(this);
 }
 
 QQmlListProperty<QuickMessageView> ChatSuggestView::quickMessages() {
-    return QQmlListProperty<QuickMessageView>(this, &m_quickMessages, &listCount<QuickMessageView>, &listAt<QuickMessageView>);
+    return m_quickMessages.qmlProperty(this);
 }
 
 QQmlListProperty<DraftAttachmentView> ChatSuggestView::attachments() {
-    return QQmlListProperty<DraftAttachmentView>(this, &m_attachments, &listCount<DraftAttachmentView>, &listAt<DraftAttachmentView>);
+    return m_attachments.qmlProperty(this);
 }
 
 int ChatSuggestView::mentionStart(const QString& before) const {

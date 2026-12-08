@@ -568,8 +568,7 @@ QImage AvatarImageProvider::decodeScaled(QIODevice* device, const QSize& targetS
 QImage AvatarImageProvider::makeCircular(const QImage& source, int diameter) {
     const int d = qMax(8, diameter);
     const int side = qMin(source.width(), source.height());
-    const QImage square = source.copy((source.width() - side) / 2, (source.height() - side) / 2, side, side)
-                              .scaled(d, d, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QRectF srcRect((source.width() - side) / 2.0, (source.height() - side) / 2.0, side, side);
 
     QImage out(d, d, QImage::Format_ARGB32_Premultiplied);
     out.fill(Qt::transparent);
@@ -579,7 +578,7 @@ QImage AvatarImageProvider::makeCircular(const QImage& source, int diameter) {
     QPainterPath clip;
     clip.addEllipse(QRectF(0, 0, d, d));
     painter.setClipPath(clip);
-    painter.drawImage(0, 0, square);
+    painter.drawImage(QRectF(0, 0, d, d), source, srcRect);
     return out;
 }
 

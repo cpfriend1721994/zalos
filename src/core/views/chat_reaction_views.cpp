@@ -14,12 +14,6 @@ T* listAt(QQmlListProperty<T>* property, qsizetype index) {
     return static_cast<QList<T*>*>(property->data)->at(index);
 }
 
-template <typename T>
-void resizeObjects(QList<T*>& items, QObject* parent, qsizetype count) {
-    while (items.size() > count) items.takeLast();
-    while (items.size() < count) items.append(new T(parent));
-}
-
 }
 
 ReactionGroupView::ReactionGroupView(QObject* parent) : QObject(parent) {}
@@ -55,10 +49,10 @@ void ReactionDetailView::apply(const QVariantMap& map) {
     const QVariantList groups = map.value(QStringLiteral("groups")).toList();
     const QVariantList people = map.value(QStringLiteral("people")).toList();
     m_shown.clear();
-    resizeObjects(m_tabs, this, groups.size() + 1);
+    m_tabs.resize(this, groups.size() + 1);
     m_tabs[0]->apply(QVariantMap{{QStringLiteral("emoji"), QString()}, {QStringLiteral("count"), m_total}});
     for (qsizetype i = 0; i < groups.size(); ++i) m_tabs[i + 1]->apply(groups.at(i).toMap());
-    resizeObjects(m_people, this, people.size());
+    m_people.resize(this, people.size());
     for (qsizetype i = 0; i < people.size(); ++i) m_people[i]->apply(people.at(i).toMap());
     rebuildShown();
     emit changed();
@@ -73,13 +67,13 @@ void ReactionDetailView::setTab(const QString& emoji) {
 
 void ReactionDetailView::rebuildShown() {
     m_shown.clear();
-    for (ReactionPersonView* person : m_people) {
+    for (ReactionPersonView* person : m_people.active) {
         if (m_tab.isEmpty() || person->countOf(m_tab) > 0) m_shown.append(person);
     }
 }
 
 QQmlListProperty<ReactionGroupView> ReactionDetailView::tabs() {
-    return QQmlListProperty<ReactionGroupView>(this, &m_tabs, &listCount<ReactionGroupView>, &listAt<ReactionGroupView>);
+    return m_tabs.qmlProperty(this);
 }
 
 QQmlListProperty<ReactionPersonView> ReactionDetailView::shownPeople() {

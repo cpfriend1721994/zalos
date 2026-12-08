@@ -5,16 +5,6 @@
 
 namespace Zalos::Core::Views {
 
-namespace {
-
-template <typename T>
-void resizeItems(QList<T*>& items, QObject* parent, qsizetype count) {
-    while (items.size() > count) items.takeLast();
-    while (items.size() < count) items.append(new T(parent));
-}
-
-}
-
 QrCodeView::QrCodeView(QObject* parent) : QObject(parent) {}
 
 void QrCodeView::setText(const QString& text) {
@@ -85,7 +75,7 @@ void BankHintsView::refresh() {
     const QList<Network::BankCatalog::BankHint> hints = m_directory
         ? Network::BankCatalog::findHints(m_text, m_directory->banks())
         : QList<Network::BankCatalog::BankHint>{};
-    resizeItems(m_hints, this, hints.size());
+    m_hints.resize(this, hints.size());
     for (qsizetype i = 0; i < hints.size(); ++i) m_hints[i]->apply(hints.at(i));
     emit changed();
 }
@@ -119,7 +109,7 @@ void BankSearchView::setLimit(int limit) {
 
 void BankSearchView::refresh() {
     const QVariantList rows = m_directory ? m_directory->search(m_query, m_limit) : QVariantList{};
-    resizeItems(m_rows, this, rows.size());
+    m_rows.resize(this, rows.size());
     for (qsizetype i = 0; i < rows.size(); ++i) m_rows[i]->apply(rows.at(i).toMap());
     emit changed();
 }
@@ -139,7 +129,7 @@ void BankAccountView::apply(const QVariantMap& map) {
 BankAccountListView::BankAccountListView(QObject* parent) : QObject(parent) {}
 
 void BankAccountListView::apply(const QVariantList& accounts) {
-    resizeItems(m_accounts, this, accounts.size());
+    m_accounts.resize(this, accounts.size());
     for (qsizetype i = 0; i < accounts.size(); ++i) m_accounts[i]->apply(accounts.at(i).toMap());
     emit changed();
 }

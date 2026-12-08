@@ -46,12 +46,6 @@ QVariant objectOrEmpty(const QVariantMap& map, const QString& key) {
     return truthy(value) ? value : QVariant(QVariantMap{});
 }
 
-template <typename T>
-void resizeObjects(QList<T*>& items, QObject* parent, qsizetype count) {
-    while (items.size() > count) items.takeLast();
-    while (items.size() < count) items.append(new T(parent));
-}
-
 }
 
 StickerEntryView::StickerEntryView(QObject* parent) : QObject(parent) {}
@@ -106,21 +100,21 @@ MediaRunView::MediaRunView(QObject* parent) : QObject(parent) {}
 void MediaRunView::setSource(const QVariant& value) {
     m_source = value;
     const QVariantList entries = value.toList();
-    resizeObjects(m_tiles, this, entries.size());
+    m_tiles.resize(this, entries.size());
     for (qsizetype i = 0; i < entries.size(); ++i) m_tiles[i]->setSource(entries.at(i));
     emit changed();
 }
 
 qreal MediaRunView::baseWidth() const {
     qreal total = 0.0;
-    for (const MediaTileView* tile : m_tiles) total += tile->isSticker() ? 130.0 : 150.0;
+    for (const MediaTileView* tile : m_tiles.active) total += tile->isSticker() ? 130.0 : 150.0;
     return total;
 }
 
 QVariantList MediaRunView::tiles() const {
     QVariantList out;
     out.reserve(m_tiles.size());
-    for (MediaTileView* tile : m_tiles) out.append(QVariant::fromValue<QObject*>(tile));
+    for (MediaTileView* tile : m_tiles.active) out.append(QVariant::fromValue<QObject*>(tile));
     return out;
 }
 
@@ -139,7 +133,7 @@ void MessageExtraView::setFallbackStickers(const QVariantList& value) {
 QVariantList MessageExtraView::stickerViews() const {
     QVariantList out;
     out.reserve(m_stickerViews.size());
-    for (StickerEntryView* entry : m_stickerViews) out.append(QVariant::fromValue<QObject*>(entry));
+    for (StickerEntryView* entry : m_stickerViews.active) out.append(QVariant::fromValue<QObject*>(entry));
     return out;
 }
 
@@ -184,7 +178,7 @@ void MessageExtraView::refresh() {
     const QVariantList own = map.value(QStringLiteral("stickers")).toList();
     m_stickers = !own.isEmpty() ? own : (m_suggestStickers ? m_fallbackStickers : QVariantList());
     m_desc = m_suggestStickers && m_stickers.isEmpty() ? QString() : textOf(map, QStringLiteral("desc"));
-    resizeObjects(m_stickerViews, this, m_stickers.size());
+    m_stickerViews.resize(this, m_stickers.size());
     for (qsizetype i = 0; i < m_stickers.size(); ++i) m_stickerViews[i]->apply(m_stickers.at(i).toMap());
     emit changed();
 }

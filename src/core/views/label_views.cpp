@@ -6,22 +6,6 @@ namespace Zalos::Core::Views {
 
 namespace {
 
-template <typename T>
-qsizetype listCount(QQmlListProperty<T>* property) {
-    return static_cast<QList<T*>*>(property->data)->size();
-}
-
-template <typename T>
-T* listAt(QQmlListProperty<T>* property, qsizetype index) {
-    return static_cast<QList<T*>*>(property->data)->at(index);
-}
-
-template <typename T>
-void resizeObjects(QList<T*>& items, QObject* parent, qsizetype count) {
-    while (items.size() > count) items.takeLast();
-    while (items.size() < count) items.append(new T(parent));
-}
-
 QColor withAlpha(const QColor& color, double alpha) {
     return QColor::fromRgbF(static_cast<float>(color.redF()), static_cast<float>(color.greenF()),
                             static_cast<float>(color.blueF()), static_cast<float>(alpha));
@@ -85,11 +69,11 @@ LabelRowsView::LabelRowsView(Network::LabelManager* source, QObject* parent) : Q
 }
 
 QQmlListProperty<LabelView> LabelRowsView::rows() {
-    return QQmlListProperty<LabelView>(this, &m_rows, &listCount<LabelView>, &listAt<LabelView>);
+    return m_rows.qmlProperty(this);
 }
 
 LabelView* LabelRowsView::labelById(int id) const {
-    for (LabelView* row : m_rows) {
+    for (LabelView* row : m_rows.active) {
         if (row->id() == id) return row;
     }
     return nullptr;
@@ -98,7 +82,7 @@ LabelView* LabelRowsView::labelById(int id) const {
 void LabelRowsView::refresh() {
     if (!m_source) return;
     const QVariantList labels = m_source->labels();
-    resizeObjects(m_rows, this, labels.size());
+    m_rows.resize(this, labels.size());
     for (qsizetype i = 0; i < labels.size(); ++i) m_rows[i]->apply(labels.at(i).toMap());
     ++m_revision;
     emit changed();

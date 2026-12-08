@@ -55,7 +55,7 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> ConversationModel::roleNames() const {
-    return {
+    static const QHash<int, QByteArray> kRoles{
         {IdRole, "id"},
         {NameRole, "name"},
         {LastMessageRole, "lastMessage"},
@@ -80,6 +80,7 @@ QHash<int, QByteArray> ConversationModel::roleNames() const {
         {IsHiddenRole, "isHidden"},
         {IsOfficialRole, "isOfficial"}
     };
+    return kRoles;
 }
 
 void ConversationModel::setCategoryFilter(const QString& category) {
@@ -93,6 +94,7 @@ void ConversationModel::setCategoryFilter(const QString& category) {
 void ConversationModel::setSearchFilter(const QString& query) {
     if (m_searchQuery != query) {
         m_searchQuery = query;
+        m_searchTerms = foldTerms(m_searchQuery);
         refilter();
         emit filterChanged();
     }
@@ -174,7 +176,7 @@ void ConversationModel::applyFilter() {
     QVector<ConversationItem> next;
     next.reserve(m_allItems.size());
 
-    const QStringList terms = foldTerms(m_searchQuery);
+    const QStringList& terms = m_searchTerms;
     for (const auto& item : m_allItems) {
         if (passesFilter(item, terms)) next.append(item);
     }
@@ -279,7 +281,7 @@ void ConversationModel::applyFilterFor(const QString& convId) {
         return;
     }
     const ConversationItem& item = m_allItems[src];
-    const bool keep = passesFilter(item, foldTerms(m_searchQuery));
+    const bool keep = passesFilter(item, m_searchTerms);
     const int from = filteredRow(convId);
     if (!keep) {
         if (from < 0) return;
@@ -290,14 +292,21 @@ void ConversationModel::applyFilterFor(const QString& convId) {
         endRemoveRows();
         return;
     }
-    int to = 0;
-    for (int row = 0; row < m_filteredItems.size(); ++row) {
-        if (row == from) continue;
-        const ConversationItem& other = m_filteredItems[row];
-        const bool before = other.isPinned != item.isPinned ? other.isPinned
-                          : other.lastTs != item.lastTs     ? other.lastTs > item.lastTs
-                                                            : indexOf(other.id) < src;
-        if (before) ++to;
+    auto comesBefore = [this, &item, src](const ConversationItem& other) {
+        return other.isPinned != item.isPinned ? other.isPinned
+             : other.lastTs != item.lastTs     ? other.lastTs > item.lastTs
+                                               : indexOf(other.id) < src;
+    };
+    int to = from;
+    if (from < 0) {
+        to = int(std::partition_point(m_filteredItems.cbegin(), m_filteredItems.cend(), comesBefore)
+                 - m_filteredItems.cbegin());
+    } else if (from > 0 && !comesBefore(m_filteredItems[from - 1])) {
+        to = int(std::partition_point(m_filteredItems.cbegin(), m_filteredItems.cbegin() + from, comesBefore)
+                 - m_filteredItems.cbegin());
+    } else if (from + 1 < m_filteredItems.size() && comesBefore(m_filteredItems[from + 1])) {
+        to = int(std::partition_point(m_filteredItems.cbegin() + from + 1, m_filteredItems.cend(), comesBefore)
+                 - m_filteredItems.cbegin()) - 1;
     }
     if (from < 0) {
         beginInsertRows(QModelIndex(), to, to);
@@ -504,9 +513,21 @@ void patchRows(QVector<ConversationItem>& all, QVector<ConversationItem>& filter
 }
 
 void ConversationModel::setTag(const QString& convId, const QString& tag, const QString& color) {
-    patchRows(m_allItems, m_filteredItems, this, {TagRole, TagColorRole}, [&](ConversationItem& item) {
-        if (item.id == convId) { item.tag = tag; item.tagColor = color; }
-    });
+    const int src = indexOf(convId);
+    if (src >= 0) {
+        m_allItems[src].tag = tag;
+        m_allItems[src].tagColor = color;
+    }
+    const int row = filteredRow(convId);
+    if (row >= 0 && row < m_filteredItems.size()) {
+        ConversationItem& item = m_filteredItems[row];
+        if (item.tag != tag || item.tagColor != color) {
+            item.tag = tag;
+            item.tagColor = color;
+            const QModelIndex idx = index(row);
+            emit dataChanged(idx, idx, {TagRole, TagColorRole});
+        }
+    }
 }
 
 void ConversationModel::setLabelFilter(int labelId) {
@@ -782,6 +803,11 @@ bool ConversationModel::hasAnyUnreadMention() const {
     return false;
 }
 
+void ConversationModel::trimMemory() {
+    m_foldCache.clear();
+    m_foldCache.squeeze();
+}
+
 void ConversationModel::clearAll() {
     beginResetModel();
     m_allItems.clear();
@@ -803,6 +829,7 @@ void ConversationModel::clearAll() {
     m_labels.clear();
     m_activeCategory = QStringLiteral("priority");
     m_searchQuery.clear();
+    m_searchTerms.clear();
     m_labelFilter = 0;
     m_typeFilter = QStringLiteral("all");
     m_viewMode = QStringLiteral("normal");
