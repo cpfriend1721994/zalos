@@ -979,6 +979,7 @@ Rectangle {
                         function onWidthChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
                         function onHeightChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
                     }
+                    onOpenedChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
                     width: Math.max(Theme.dp(200), Math.min(root.menuMaxWidth, Math.max(labelProbe.item ? (labelProbe.item as Item).implicitWidth : 0, typeProbe.item ? (typeProbe.item as Item).implicitWidth : 0) + leftPadding + rightPadding))
                     height: Math.min(filterLoader.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(120), root.height - Theme.dp(32)))
                     contentItem: Flickable {
@@ -999,11 +1000,13 @@ Rectangle {
                         }
                         Loader {
                             id: labelProbe
+                            active: typeFilterMenu.opened
                             visible: false
                             sourceComponent: labelFilterContent
                         }
                         Loader {
                             id: typeProbe
+                            active: typeFilterMenu.opened
                             visible: false
                             sourceComponent: typeFilterContent
                         }
@@ -1224,15 +1227,16 @@ Rectangle {
             }
             Connections {
                 target: ZaloClient.conversationModel
-                function onRowsMoved(parent: var, start: int, end: int, destination: var, row: int) {
+                function onRowsMoved(parent: var, start: int, end: int, destination: var, row: int): void {
                     if (row === 0 && convList.pinnedToTop) beginningTimer.restart();
                 }
-                function onRowsInserted(parent: var, first: int, last: int) {
+                function onRowsInserted(parent: var, first: int, last: int): void {
                     if (first === 0 && convList.pinnedToTop) beginningTimer.restart();
                 }
             }
 
             property double now: TextUtils.nowMs()
+            readonly property double initialNow: TextUtils.nowMs()
             Timer {
                 interval: 60000
                 running: convList.visible && root.windowShowing
@@ -1240,9 +1244,9 @@ Rectangle {
                 onTriggered: convList.now = TextUtils.nowMs()
             }
 
-            function relativeTime(ts: real, fallback: string): string {
+            function relativeTime(ts: real, fallback: string, nowMs: double): string {
                 if (!ts || ts < 946684800000) return fallback || "";
-                var diffMin = Math.floor((convList.now - ts) / 60000);
+                var diffMin = Math.floor((nowMs - ts) / 60000);
                 if (diffMin < 1) return I18n.t("Vừa xong", "Now");
                 if (diffMin < 60) return diffMin + I18n.t(" phút", " min");
                 var diffHour = Math.floor(diffMin / 60);
@@ -1396,7 +1400,8 @@ Rectangle {
                             Text {
                                 textFormat: Text.PlainText
                                 visible: text.length > 0
-                                text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp)
+                                text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp,
+                                                            (convList.initialNow - itemDelegate.lastTs) < 604800000 ? convList.now : convList.initialNow)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 color: itemDelegate.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -1551,6 +1556,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            reuseItems: true
+            cacheBuffer: Theme.dp(240)
             boundsBehavior: Flickable.StopAtBounds
             model: ZaloClient.peopleSearch
             delegate: Rectangle {
@@ -1592,6 +1599,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            reuseItems: true
+            cacheBuffer: Theme.dp(240)
             boundsBehavior: Flickable.StopAtBounds
             model: ZaloClient.messageSearch
             delegate: Rectangle {

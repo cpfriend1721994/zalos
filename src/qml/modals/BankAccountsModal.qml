@@ -285,7 +285,7 @@ Item {
                         visible: root.selectedBin === 0
                         placeholderText: I18n.t("Tìm ngân hàng hoặc gõ: ACB 9489627", "Search bank or type e.g. ACB 9489627")
                         onTextChanged: {
-                            if (/[0-9]{6}/.test(text) && ZaloClient.bankHintCount(text) > 0) {
+                            if (TextUtils.hasSixDigits(text) && ZaloClient.bankHintCount(text) > 0) {
                                 root.applyHints(text);
                                 bankSearch.text = "";
                             }

@@ -234,6 +234,9 @@ Item {
                     anchors.margins: Theme.dp(12)
                     source: ZaloClient.screenshot.previewUrl
                     fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    sourceSize.width: 2048
+                    sourceSize.height: 2048
                     smooth: true
                     mipmap: true
                     cache: false

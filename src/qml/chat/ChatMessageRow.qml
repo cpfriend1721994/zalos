@@ -55,10 +55,16 @@ Item {
     visible: !msgRow.inMediaRun
     readonly property real rowGap: Theme.dp(14)
     height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
+    property real viewportY: 0
+    property real viewportHeight: 0
     readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
     readonly property bool inViewport: {
         if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
                 && !(msgRow.isMine && ZaloClient.currentUnreadReactionIds.length > 0)) return true;
+        if (msgRow.viewportHeight > 0) {
+            return msgRow.y + msgRow.height >= msgRow.viewportY - 120
+                && msgRow.y <= msgRow.viewportY + msgRow.viewportHeight + 120;
+        }
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
     }
@@ -85,10 +91,6 @@ Item {
     MediaRunView {
         id: runView
         source: msgRow.mediaRun
-    }
-    MediaTileView {
-        id: stickerEntry
-        source: ({ msgId: msgRow.msgId, mediaUrl: msgRow.mediaUrl, senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts })
     }
 
     required property string messageType
@@ -423,6 +425,8 @@ Item {
                                 anchors.margins: 4
                                 fillMode: Image.PreserveAspectFit
                                 asynchronous: true
+                                sourceSize.width: 128
+                                sourceSize.height: 128
                                 source: ZaloClient.stickerRevision >= 0 ? ZaloClient.stickerThumb(ecardSticker.modelData.id) : ""
                             }
                             MouseArea {
@@ -589,6 +593,8 @@ Item {
                             id: mediaImg
                             anchors.fill: parent
                             cache: false
+                            pooled: msgRow.reusing
+                            autoRetryRecent: msgRow.ts > 0 && (TextUtils.nowMs() - msgRow.ts) < 300000
                             errorGlyph: false
                             animate: msgRow.inViewport
                             source: msgRow.mediaUrl
@@ -622,6 +628,15 @@ Item {
                                 font.pixelSize: Theme.fontSmall
                                 color: ThemeManager.textColor
                             }
+                            Text {
+                                textFormat: Text.PlainText
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: !ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
+                                text: I18n.t("Nhấn để thử lại", "Click to retry")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontCaption
+                                color: Theme.zaloBlue
+                            }
                         }
                         Rectangle {
                             anchors.fill: parent
@@ -648,6 +663,9 @@ Item {
                             onClicked: function(mouse) {
                                 if (mouse.button === Qt.RightButton) {
                                     msgRow.openMessageMenuRequested(mediaMouse, msgRow.menuInfo(), mouse.x, mouse.y);
+                                } else if (mediaImg.status === Image.Error && !mediaBox.hasVideoSource
+                                           && !ZaloClient.isMediaTooLarge(msgRow.mediaUrl)) {
+                                    mediaImg.retry();
                                 } else {
                                     msgRow.openViewerRequested(msgRow.msgId);
                                 }
@@ -706,7 +724,8 @@ Item {
                                 if (mouse.button === Qt.RightButton) {
                                     msgRow.openMessageMenuRequested(stickerBox, msgRow.menuInfo(), mouse.x, mouse.y);
                                 } else if (stickerImage.status === Image.Ready) {
-                                    ImageViewerState.show(stickerEntry.viewerItems, 0);
+                                    ImageViewerState.show([{ msgId: msgRow.msgId, url: msgRow.mediaUrl, thumb: msgRow.mediaUrl,
+                                                             senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts }], 0);
                                 }
                             }
                         }
@@ -742,6 +761,8 @@ Item {
                                     visible: !tile.sticker
                                     anchors.fill: parent
                                     cache: false
+                                    pooled: msgRow.reusing
+                                    autoRetryRecent: tile.modelData.ts > 0 && (TextUtils.nowMs() - tile.modelData.ts) < 300000
                                     animate: msgRow.inViewport
                                     source: tile.sticker ? "" : tile.modelData.mediaUrl
                                     animatedSource: tile.sticker ? "" : tile.modelData.animatedUrl
@@ -767,6 +788,15 @@ Item {
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
+                                    }
+                                    Text {
+                                        textFormat: Text.PlainText
+                                        Layout.alignment: Qt.AlignHCenter
+                                        visible: !ZaloClient.isMediaTooLarge(tile.modelData.mediaUrl)
+                                        text: I18n.t("Nhấn để thử lại", "Click to retry")
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontCaption
+                                        color: Theme.zaloBlue
                                     }
                                 }
                                 ZSticker {
@@ -802,6 +832,9 @@ Item {
                                         } else if (tile.sticker) {
                                             if (tileSticker.status === Image.Ready)
                                                 ImageViewerState.show(tile.modelData.viewerItems, 0);
+                                        } else if (tileImage.status === Image.Error
+                                                   && !ZaloClient.isMediaTooLarge(tile.modelData.mediaUrl)) {
+                                            tileImage.retry();
                                         } else {
                                             msgRow.openViewerRequested(tile.modelData.msgId);
                                         }

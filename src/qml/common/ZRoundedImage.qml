@@ -22,6 +22,40 @@ Item {
     property bool topOnly: false
     property bool cache: true
     property bool errorGlyph: true
+    property bool pooled: false
+    property bool autoRetryRecent: false
+    property int retryCount: 0
+    property int autoRetryAttempt: 0
+
+    function retry(): void {
+        const raw = TextUtils.urlText(root.source);
+        if (raw.length === 0) return;
+        autoRetryTimer.stop();
+        root.autoRetryAttempt = 0;
+        ZaloClient.retryMedia(raw);
+        img.source = "";
+        root.retryCount = root.retryCount + 1;
+        img.source = MediaSource.toSource(root.source);
+    }
+
+    onSourceChanged: {
+        autoRetryTimer.stop();
+        root.autoRetryAttempt = 0;
+    }
+
+    Timer {
+        id: autoRetryTimer
+        repeat: false
+        onTriggered: {
+            if (!root.visible || root.pooled || !root.windowShowing || img.status !== Image.Error) return;
+            const raw = TextUtils.urlText(root.source);
+            if (raw.length === 0 || ZaloClient.isMediaTooLarge(raw)) return;
+            root.autoRetryAttempt = root.autoRetryAttempt + 1;
+            ZaloClient.retryMedia(raw);
+            img.source = "";
+            img.source = MediaSource.toSource(root.source);
+        }
+    }
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && TextUtils.urlText(img.source) !== "") || root.animReady
     readonly property real screenDpr: Screen.devicePixelRatio || 1
@@ -84,10 +118,22 @@ Item {
             sourceSize.height: root.decodeEdge(root.height)
             visible: !root.animReady
             onStatusChanged: {
-                if (status === Image.Ready && root.masked) {
-                    if (!contentLayer.live) contentLayer.scheduleUpdate();
-                    maskLayer.scheduleUpdate();
-                } else if ((status === Image.Null || status === Image.Error) && !root.animReady) {
+                if (status === Image.Ready) {
+                    autoRetryTimer.stop();
+                    root.autoRetryAttempt = 0;
+                    if (root.masked) {
+                        if (!contentLayer.live) contentLayer.scheduleUpdate();
+                        maskLayer.scheduleUpdate();
+                    }
+                } else if (status === Image.Error && !root.animReady) {
+                    root.maskArmed = false;
+                    const raw = TextUtils.urlText(root.source);
+                    if (root.autoRetryRecent && root.visible && !root.pooled && root.windowShowing
+                            && root.autoRetryAttempt < 3 && raw.length > 0 && !ZaloClient.isMediaTooLarge(raw)) {
+                        autoRetryTimer.interval = root.autoRetryAttempt === 0 ? 2000 : (root.autoRetryAttempt === 1 ? 5000 : 10000);
+                        autoRetryTimer.restart();
+                    }
+                } else if (status === Image.Null && !root.animReady) {
                     root.maskArmed = false;
                 }
             }
@@ -143,7 +189,7 @@ Item {
     Loader {
         id: maskLoader
         anchors.fill: content
-        active: ZaloClient.effectsAvailable && root.gpu && root.radius > 0 && (root.ready || root.maskArmed)
+        active: ZaloClient.effectsAvailable && root.gpu && root.radius > 0 && root.visible && !root.pooled && (root.ready || root.maskArmed)
         visible: root.ready
         source: "ZMaskEffect.qml"
         onLoaded: {

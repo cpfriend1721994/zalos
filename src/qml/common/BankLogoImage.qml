@@ -26,6 +26,8 @@ Item {
         source: root.logoUrl
         fillMode: Image.PreserveAspectFit
         asynchronous: true
+        sourceSize.width: Math.max(64, Math.ceil(root.implicitWidth * 2))
+        sourceSize.height: Math.max(32, Math.ceil(root.implicitHeight * 2))
         smooth: true
         mipmap: true
     }

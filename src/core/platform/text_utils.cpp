@@ -203,6 +203,65 @@ int TextUtils::paletteIndex(const QString& name) const {
     return hash;
 }
 
+bool TextUtils::hasSixDigits(const QString& text) const {
+    int run = 0;
+    for (const QChar ch : text) {
+        if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) {
+            if (++run >= 6) return true;
+        } else {
+            run = 0;
+        }
+    }
+    return false;
+}
+
+QString TextUtils::avatarInitials(const QString& text) const {
+    const QString clean = text.trimmed();
+    QString first;
+    QString lead;
+    int words = 0;
+    bool inWord = false;
+    for (qsizetype i = 0; i < clean.size(); ++i) {
+        const QChar ch = clean.at(i);
+        if (ch.isSpace()) {
+            inWord = false;
+        } else if (!inWord) {
+            inWord = true;
+            ++words;
+            const qsizetype len = ch.isHighSurrogate() && i + 1 < clean.size() && clean.at(i + 1).isLowSurrogate() ? 2 : 1;
+            const QString grapheme = clean.mid(i, len);
+            if (words == 1) first = grapheme;
+            lead = grapheme;
+            if (len == 2) ++i;
+        }
+    }
+    if (words == 0) return {};
+    if (words == 1) return first.toUpper();
+    return (first + lead).toUpper();
+}
+
+QColor TextUtils::avatarPaletteColor(const QString& key, const QColor& fallback) const {
+    if (key.isEmpty()) return fallback;
+    static const QColor kPalette[7] = {
+        QColor(0x02, 0x84, 0xC7),
+        QColor(0x05, 0x96, 0x69),
+        QColor(0xEA, 0x58, 0x0C),
+        QColor(0xDC, 0x26, 0x26),
+        QColor(0x7C, 0x3A, 0xED),
+        QColor(0x25, 0x63, 0xEB),
+        QColor(0x0D, 0x94, 0x88),
+    };
+    return kPalette[paletteIndex(key)];
+}
+
+QString TextUtils::mediaSourceUrl(const QVariant& url) const {
+    const QString s = urlText(url);
+    if (s.startsWith(QLatin1String("http://")) || s.startsWith(QLatin1String("https://"))) {
+        return QStringLiteral("image://media/") + urlEncode(s);
+    }
+    return s;
+}
+
 QString TextUtils::fileSize(double bytes, bool english) const {
     if (bytes <= 0) return english ? QStringLiteral("Attachment") : QStringLiteral("Tệp đính kèm");
     if (bytes < 1024) return QString::number(qint64(bytes)) + QStringLiteral(" B");

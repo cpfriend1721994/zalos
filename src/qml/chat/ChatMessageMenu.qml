@@ -9,7 +9,7 @@ ZPopupMenu {
     property string messageId: ""
     property string messageText: ""
     property bool messageIsMine: false
-    readonly property int bankHintCount: /\d{6}/.test(messageText) ? ZaloClient.bankHintCount(messageText) : 0
+    readonly property int bankHintCount: TextUtils.hasSixDigits(messageText) ? ZaloClient.bankHintCount(messageText) : 0
     property string messageType: ""
     property string messageUrl: ""
     signal viewerRequested(string msgId)

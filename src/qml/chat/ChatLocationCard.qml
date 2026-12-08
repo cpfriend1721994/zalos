@@ -82,8 +82,10 @@ ColumnLayout {
                     readonly property bool onMap: x + width > 0 && x < mapBox.width && y + height > 0 && y < mapBox.height
                     width: 256
                     height: 256
+                    sourceSize.width: 256
+                    sourceSize.height: 256
                     asynchronous: true
-                    cache: true
+                    cache: false
                     source: onMap ? "image://media/" + TextUtils.urlEncode(
                         "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png") : ""
                 }

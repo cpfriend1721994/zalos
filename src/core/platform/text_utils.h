@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -43,6 +44,10 @@ public:
     Q_INVOKABLE QString localDateText(qint64 ms) const;
     Q_INVOKABLE QString localTimeText(qint64 ms) const;
     Q_INVOKABLE int paletteIndex(const QString& name) const;
+    Q_INVOKABLE bool hasSixDigits(const QString& text) const;
+    Q_INVOKABLE QString avatarInitials(const QString& text) const;
+    Q_INVOKABLE QColor avatarPaletteColor(const QString& key, const QColor& fallback) const;
+    Q_INVOKABLE QString mediaSourceUrl(const QVariant& url) const;
 };
 
 }

@@ -93,6 +93,17 @@ T.ApplicationWindow {
         visible: ZaloClient.customWindowFrameActive
     }
 
+    Binding {
+        target: UiWindow
+        property: "anyModalOpen"
+        value: mainWindow.anyModalOpen
+    }
+    Binding {
+        target: UiWindow
+        property: "isChatFocused"
+        value: mainWindow.isChatFocused
+    }
+
     Component.onCompleted: {
         UiWindow.window = mainWindow
         ZaloClient.screenshot.registerWindow(mainWindow)
@@ -749,18 +760,28 @@ T.ApplicationWindow {
         active: false
         source: Qt.resolvedUrl("modals/AppLinkPopup.qml")
     }
+    Connections {
+        target: appLinkPopupLoader.item
+        ignoreUnknownSignals: true
+        function onClosed(): void { appLinkPopupLoader.active = false; }
+    }
     Loader {
         id: hiddenPinPopupLoader
         active: false
         source: Qt.resolvedUrl("chat/HiddenPinPopup.qml")
     }
     Connections {
+        target: hiddenPinPopupLoader.item
+        ignoreUnknownSignals: true
+        function onClosed(): void { hiddenPinPopupLoader.active = false; }
+    }
+    Connections {
         target: ZaloClient
-        function onAppOnlyLinkRequested(url: string, title: string, thumb: string) {
+        function onAppOnlyLinkRequested(url: string, title: string, thumb: string): void {
             appLinkPopupLoader.active = true;
             (appLinkPopupLoader.item as AppLinkPopup).show(url, title, thumb);
         }
-        function onHiddenFlowRequested(flow: string, convId: string, convName: string, bypass: bool) {
+        function onHiddenFlowRequested(flow: string, convId: string, convName: string, bypass: bool): void {
             hiddenPinPopupLoader.active = true;
             (hiddenPinPopupLoader.item as HiddenPinPopup).start(flow, convId, convName, bypass);
         }

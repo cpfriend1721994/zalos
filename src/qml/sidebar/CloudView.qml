@@ -296,6 +296,8 @@ Rectangle {
                 anchors.bottomMargin: 16
                 anchors.topMargin: 4
                 clip: true
+                reuseItems: true
+                cacheBuffer: Theme.dp(240)
                 spacing: 8
                 visible: root.cloudItems.length > 0
 
@@ -305,6 +307,9 @@ Rectangle {
                     id: itemCard
                     required property var modelData
                     required property int index
+                    property bool reusing: false
+                    ListView.onPooled: itemCard.reusing = true
+                    ListView.onReused: itemCard.reusing = false
 
                     width: cloudList.width
                     height: Theme.dp(62)
@@ -312,7 +317,7 @@ Rectangle {
                     color: itemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                     border.color: ThemeManager.borderColor
                     border.width: 1
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on color { enabled: !itemCard.reusing; ColorAnimation { duration: 120 } }
 
                     RowLayout {
                         anchors.fill: parent

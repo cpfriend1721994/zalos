@@ -138,7 +138,7 @@ Rectangle {
     }
 
     function compactBack(): bool {
-        if (!UiWindow.window.isChatFocused || UiWindow.window.anyModalOpen || ZaloClient.appLock.locked || ImageViewerState.open) return false;
+        if (!UiWindow.isChatFocused || UiWindow.anyModalOpen || ZaloClient.appLock.locked || ImageViewerState.open) return false;
         if (ZaloClient.ui.showConversationInfo) {
             ZaloClient.ui.showConversationInfo = false;
             return true;
@@ -785,17 +785,17 @@ Rectangle {
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("composer.replyPrevious")
-        enabled: root.visible && composerBox.visible && !UiWindow.window.anyModalOpen
+        enabled: root.visible && composerBox.visible && !UiWindow.anyModalOpen
         onActivated: root.stepReply(-1)
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("composer.replyNext")
-        enabled: root.visible && composerBox.visible && !UiWindow.window.anyModalOpen && ZaloClient.replyTarget.id !== undefined
+        enabled: root.visible && composerBox.visible && !UiWindow.anyModalOpen && ZaloClient.replyTarget.id !== undefined
         onActivated: root.stepReply(1)
     }
     Shortcut {
         sequence: "Esc"
-        enabled: root.visible && !UiWindow.window.anyModalOpen && !ImageViewerState.open
+        enabled: root.visible && !UiWindow.anyModalOpen && !ImageViewerState.open
                  && !(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
                  && (root.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
@@ -1269,6 +1269,7 @@ Rectangle {
                 model: ZaloClient.messageModel
                 reuseItems: true
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height))
+                readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
                 topMargin: pinBar.visible ? 16 + 56 : 16
                 bottomMargin: 5
@@ -1367,6 +1368,8 @@ Rectangle {
 
                 delegate: ChatMessageRow {
                     listWidth: messageList.width
+                    viewportY: messageList.viewportY
+                    viewportHeight: messageList.height
                     selectionMode: root.selectionMode
                     selected: root.selectionMode && root.selectedIds.indexOf(msgId) >= 0
                     onSelectionToggled: (id) => root.toggleSelected(id)

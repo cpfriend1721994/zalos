@@ -30,33 +30,12 @@ Item {
     readonly property int shownMembers: root.memberCount > 4 ? 3 : Math.min(4, root.memberAvatarCount)
     readonly property bool countCell: root.memberCount > 4
 
-    readonly property list<color> paletteColors: ["#0284C7", "#059669", "#EA580C", "#DC2626", "#7C3AED", "#2563EB", "#0D9488"]
-
     function paletteColor(key: string): color {
-        return key.length > 0 ? root.paletteColors[TextUtils.paletteIndex(key)] : ThemeManager.inputFillHoverColor;
+        return TextUtils.avatarPaletteColor(key, ThemeManager.inputFillHoverColor);
     }
 
     function initials(text: string): string {
-        const trimmed = TextUtils.trimmed(text);
-        const n = trimmed.length;
-        let first = "";
-        let lead = "";
-        let words = 0;
-        let inWord = false;
-        for (let i = 0; i < n; i++) {
-            const c = TextUtils.substring(trimmed, i, i + 1);
-            if (TextUtils.isBlank(c)) {
-                inWord = false;
-            } else if (!inWord) {
-                inWord = true;
-                words++;
-                if (words === 1) first = c;
-                lead = c;
-            }
-        }
-        if (words === 0) return "";
-        if (words === 1) return TextUtils.upper(first);
-        return TextUtils.upper(first + lead);
+        return TextUtils.avatarInitials(text);
     }
 
     Rectangle {

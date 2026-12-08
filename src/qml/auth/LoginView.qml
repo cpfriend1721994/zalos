@@ -370,6 +370,9 @@ Rectangle {
                                                     visible: ZaloClient.qrImageUrl.length > 0 && status === Image.Ready
                                                     source: ZaloClient.qrImageUrl
                                                     fillMode: Image.PreserveAspectFit
+                                                    asynchronous: true
+                                                    sourceSize.width: 408
+                                                    sourceSize.height: 408
                                                     smooth: true
                                                     antialiasing: true
                                                 }
@@ -934,6 +937,9 @@ Rectangle {
                         visible: ZaloClient.qrImageUrl.length > 0 && status === Image.Ready
                         source: ZaloClient.qrImageUrl
                         fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        sourceSize.width: 760
+                        sourceSize.height: 760
                         smooth: true
                         antialiasing: true
                     }

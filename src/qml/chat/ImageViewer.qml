@@ -118,7 +118,7 @@ Rectangle {
         if (root.currentUrl.length === 0) return;
         if (root.isVideo) {
             root.releaseVideo();
-            root.loadVideo();
+            root.loadVideo(root.currentUrl);
             return;
         }
         stillPhoto.source = "";
