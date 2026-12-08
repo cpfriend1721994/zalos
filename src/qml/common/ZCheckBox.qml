@@ -9,7 +9,7 @@ Item {
     signal toggled(bool checked)
 
     implicitWidth: Theme.dp(24) + (text.length > 0 ? Theme.dp(8) + label.implicitWidth : 0)
-    implicitHeight: Theme.dp(24)
+    implicitHeight: Math.max(Theme.dp(24), text.length > 0 ? label.implicitHeight + Theme.dp(4) : 0)
     activeFocusOnTab: enabled
     Keys.onSpacePressed: function(event) {
         if (!root.enabled) return;
@@ -47,7 +47,9 @@ Item {
         visible: root.text.length > 0
         anchors.left: box.right
         anchors.leftMargin: Theme.dp(8)
+        anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
+        wrapMode: Text.WordWrap
         text: root.text
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBody

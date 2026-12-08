@@ -7,6 +7,7 @@
 
 #include <QCollator>
 #include <QSysInfo>
+#include <QTimeZone>
 #include <algorithm>
 
 namespace Zalos::Core::Network {
@@ -28,7 +29,15 @@ QString ZaloClient::profileZaloName() const { return m_activeProfile.zaloName; }
 QString ZaloClient::profileAvatar() const { return m_activeProfile.avatar; }
 QString ZaloClient::profileCover() const { return m_activeProfile.cover; }
 int ZaloClient::profileGender() const { return m_activeProfile.gender; }
-QString ZaloClient::profileDob() const { return m_activeProfile.sdob; }
+QString ZaloClient::profileDob() const {
+    if (!m_activeProfile.sdob.isEmpty() && !(m_activeProfile.sdob == QLatin1String("01/01/1970") && m_activeProfile.dob == 0)) {
+        return m_activeProfile.sdob;
+    }
+    if (m_activeProfile.dob > 0) {
+        return QDateTime::fromSecsSinceEpoch(m_activeProfile.dob, QTimeZone::utc()).toString(QStringLiteral("dd/MM/yyyy"));
+    }
+    return {};
+}
 QString ZaloClient::profileBio() const { return m_activeProfile.status; }
 QString ZaloClient::profilePhone() const { return m_activeProfile.phoneNumber; }
 bool ZaloClient::profileIsFriend() const { return m_activeProfile.isFriend; }
@@ -201,6 +210,31 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
     }
     const QString cleanName = name.trimmed();
     const QString cleanBio = bio.trimmed();
+    const QString rawDob = dob.trimmed();
+    QString apiDob;
+    QString displayDob;
+    qint64 dobSecs = m_myProfile.dob;
+    if (!rawDob.isEmpty()) {
+        QDate parsed = QDate::fromString(rawDob, QStringLiteral("dd/MM/yyyy"));
+        if (!parsed.isValid()) parsed = QDate::fromString(rawDob, QStringLiteral("d/M/yyyy"));
+        if (!parsed.isValid()) parsed = QDate::fromString(rawDob, QStringLiteral("dd-MM-yyyy"));
+        if (!parsed.isValid()) parsed = QDate::fromString(rawDob, QStringLiteral("yyyy-MM-dd"));
+        if (!parsed.isValid() || parsed.year() < 1900 || parsed > QDate::currentDate()) {
+            emit notice(L("Ngày sinh không hợp lệ (dùng định dạng dd/MM/yyyy)",
+                          "Invalid birthday (use dd/MM/yyyy format)"));
+            emit profileUpdateFinished(false);
+            return;
+        }
+        apiDob = parsed.toString(QStringLiteral("yyyy-MM-dd"));
+        displayDob = parsed.toString(QStringLiteral("dd/MM/yyyy"));
+        dobSecs = parsed.startOfDay(QTimeZone::utc()).toSecsSinceEpoch();
+    } else if (m_myProfile.dob > 0) {
+        const QDate existing = QDateTime::fromSecsSinceEpoch(m_myProfile.dob, QTimeZone::utc()).date();
+        if (existing.isValid()) {
+            apiDob = existing.toString(QStringLiteral("yyyy-MM-dd"));
+            displayDob = existing.toString(QStringLiteral("dd/MM/yyyy"));
+        }
+    }
     const bool bioChanged = cleanBio != m_myProfile.status;
     auto left = std::make_shared<int>(bioChanged ? 2 : 1);
     auto failed = std::make_shared<bool>(false);
@@ -211,12 +245,13 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
     };
 
     auto* session = m_apiClient->session();
-    session->updateProfile(cleanName, gender, dob, [this, left, failed, settle, cleanName, gender, dob](bool ok, const QJsonValue&, const QString& err, int) {
+    session->updateProfile(cleanName, gender, apiDob, [this, left, failed, settle, cleanName, gender, displayDob, dobSecs](bool ok, const QJsonValue&, const QString& err, int) {
         if (!m_isLoggedIn) return;
         if (ok) {
             m_myProfile.displayName = cleanName;
             m_myProfile.gender = gender;
-            m_myProfile.sdob = dob;
+            m_myProfile.dob = dobSecs;
+            m_myProfile.sdob = displayDob;
             m_userName = cleanName;
             m_activeProfile = m_myProfile;
             emit userProfileChanged();
@@ -554,9 +589,7 @@ void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
                 emit notice(L("Rời nhóm thất bại: ", "Failed to leave group: ") + friendlyError(err));
             } else {
                 emit notice(L("Đã rời nhóm thành công", "Left group successfully"));
-                if (m_currentConvId == groupId) {
-                    openWelcomeScreen();
-                }
+                markThreadReadOnly(groupId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
             }
         });
     }
@@ -633,12 +666,12 @@ bool ZaloClient::pasteClipboardToDraft() {
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
                 if (!img.save(tempPath, "PNG")) return;
-                QObject* context = self.data();
-                if (!context) {
+                QObject* app = QCoreApplication::instance();
+                if (!app) {
                     QFile::remove(tempPath);
                     return;
                 }
-                QMetaObject::invokeMethod(context, [self, tempPath, convId]() {
+                QMetaObject::invokeMethod(app, [self, tempPath, convId]() {
                     if (!self || self->m_currentConvId != convId) {
                         QFile::remove(tempPath);
                         if (self) emit self->notice(self->L("Đã hủy dán ảnh vì bạn đã chuyển cuộc trò chuyện",
@@ -686,12 +719,12 @@ bool ZaloClient::tryPasteClipboardImage() {
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
                 if (!img.save(tempPath, "PNG")) return;
-                QObject* context = self.data();
-                if (!context) {
+                QObject* app = QCoreApplication::instance();
+                if (!app) {
                     QFile::remove(tempPath);
                     return;
                 }
-                QMetaObject::invokeMethod(context, [self, tempPath, convId]() {
+                QMetaObject::invokeMethod(app, [self, tempPath, convId]() {
                     if (!self || self->m_currentConvId != convId) {
                         QFile::remove(tempPath);
                         if (self) emit self->notice(self->L("Đã hủy dán ảnh vì bạn đã chuyển cuộc trò chuyện",

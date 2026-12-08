@@ -93,6 +93,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QVariantMap systemPreview READ systemPreview NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor timestampColor READ timestampColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor reactionBackgroundColor READ reactionBackgroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QString emojiFontFamily READ emojiFontFamily CONSTANT FINAL)
     Q_PROPERTY(QColor uiAccentColor READ uiAccentColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor activenessColor READ activenessColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor uiLinkColor READ uiLinkColor NOTIFY themeColorsChanged FINAL)
@@ -169,6 +170,7 @@ public:
     QString fontChoice() const { return m_fontChoice; }
     void setFontChoice(const QString& choice);
     QString defaultFontFamily() const { return fallbackUiFamily(); }
+    QString emojiFontFamily() const { return registerEmojiFallbackFont(); }
     QString desktopFontFamily() const { return m_desktopFontFamily; }
     Q_INVOKABLE QStringList availableFontFamilies();
     static QString baseFontFamily(const QString& family, const QStringList& installed);

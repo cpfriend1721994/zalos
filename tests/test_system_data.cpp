@@ -50,7 +50,7 @@ private slots:
             {"updateMembers", QJsonArray{QJsonObject{{"id", "u-ro-me"}, {"dName", "Fixture Me"}}}}});
         QVERIFY(model->contains("g-ro"));
         QVERIFY(client.isThreadReadOnly("g-ro"));
-        QCOMPARE(client.composerLockReason(), QString::fromUtf8("Bạn không thể gửi tin nhắn vào nhóm được nữa"));
+        QCOMPARE(client.composerLockReason(), QString::fromUtf8("Bạn đã bị xóa khỏi nhóm"));
         QVERIFY(client.composerLockDeletable());
         QVERIFY(noticeIn("g-ro", QString::fromUtf8("Bạn đã được xóa khỏi nhóm")));
 
@@ -77,13 +77,17 @@ private slots:
         QVERIFY(restarted.isThreadReadOnly("g-ro"));
         client.handleGroupControlForTesting("leave", QJsonObject{
             {"groupId", "g-left"}, {"sourceId", "u-ro-me"}, {"updateMembers", QJsonArray{QJsonObject{{"id", "u-ro-me"}}}}});
-        QVERIFY(!model->contains("g-left"));
+        QVERIFY(model->contains("g-left"));
+        QVERIFY(client.isThreadReadOnly("g-left"));
 
         client.deleteConversation("g-ro");
         client.deleteConversation("g-dis");
+        client.deleteConversation("g-left");
         QVERIFY(!model->contains("g-ro"));
+        QVERIFY(!model->contains("g-left"));
         QVERIFY(!client.isThreadReadOnly("g-ro"));
         QVERIFY(!client.isThreadReadOnly("g-dis"));
+        QVERIFY(!client.isThreadReadOnly("g-left"));
     }
 
     void testUndoEventsAndAccountStates() {

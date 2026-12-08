@@ -2258,6 +2258,7 @@ void ZaloClient::trimMemoryForBackground() {
     m_groupMembersCache.clear();
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
+    if (m_conversationModel) m_conversationModel->trimMemory();
     if (m_storage) {
         m_storage->cleanAvatarMemory();
         Platform::StorageManager::cleanTemporaryFiles();
@@ -2371,12 +2372,14 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
     QPointer<ZaloClient> guard(this);
     startGuardedGet(
         [guard](const QUrl& target) -> QNetworkReply* {
-            return guard ? guard->m_apiClient->session()->getWithCookies(target, true) : nullptr;
+            if (!guard || !guard->m_apiClient || !guard->m_apiClient->session()) return nullptr;
+            return guard->m_apiClient->session()->getWithCookies(target, true);
         },
         u, 0,
         [guard, done, kMaxFetchBytes](QNetworkReply* reply) {
             if (!guard) {
                 reply->abort();
+                reply->deleteLater();
                 return;
             }
             auto tooLarge = std::make_shared<bool>(false);
@@ -2387,8 +2390,9 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
                     reply->abort();
                 }
             });
-            connect(reply, &QNetworkReply::finished, reply, [reply, tooLarge, kMaxFetchBytes, done]() {
+            connect(reply, &QNetworkReply::finished, reply, [guard, reply, tooLarge, kMaxFetchBytes, done]() {
                 reply->deleteLater();
+                if (!guard) return;
                 if (*tooLarge || reply->bytesAvailable() > kMaxFetchBytes) {
                     done({}, QStringLiteral("response_too_large"));
                     return;
@@ -2401,7 +2405,9 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
                 done(reply->readAll(), QString());
             });
         },
-        [done](const QString& error) { done({}, error); });
+        [guard, done](const QString& error) {
+            if (guard) done({}, error);
+        });
 }
 
 QString ZaloClient::suggestedMediaFileName(const QString& url) const {
@@ -2731,15 +2737,18 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
     QPointer<ZaloClient> guard(this);
     startGuardedGet(
         [guard](const QUrl& target) -> QNetworkReply* {
-            return guard ? guard->m_apiClient->session()->getWithCookies(target, true) : nullptr;
+            if (!guard || !guard->m_apiClient || !guard->m_apiClient->session()) return nullptr;
+            return guard->m_apiClient->session()->getWithCookies(target, true);
         },
         u, 0,
         [guard, out, writeFailed, done, progress](QNetworkReply* reply) {
             if (!guard) {
                 reply->abort();
+                reply->deleteLater();
+                out->cancelWriting();
                 return;
             }
-            if (progress) connect(reply, &QNetworkReply::downloadProgress, reply, progress);
+            if (progress) connect(reply, &QNetworkReply::downloadProgress, guard, progress);
             connect(reply, &QNetworkReply::readyRead, reply, [reply, out, writeFailed]() {
                 const QByteArray chunk = reply->readAll();
                 if (*writeFailed || chunk.isEmpty()) return;
@@ -2748,8 +2757,12 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
                     reply->abort();
                 }
             });
-            connect(reply, &QNetworkReply::finished, reply, [reply, out, writeFailed, done]() {
+            connect(reply, &QNetworkReply::finished, reply, [guard, reply, out, writeFailed, done]() {
                 reply->deleteLater();
+                if (!guard) {
+                    out->cancelWriting();
+                    return;
+                }
                 const QByteArray tail = reply->readAll();
                 if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
                 if (*writeFailed) {
@@ -2766,9 +2779,9 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
                 done(out->commit() ? QString() : QStringLiteral("local_file_error"));
             });
         },
-        [out, done](const QString& error) {
+        [guard, out, done](const QString& error) {
             out->cancelWriting();
-            done(error);
+            if (guard) done(error);
         });
 }
 
@@ -3053,20 +3066,8 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
                                        ? L("%1 đã tham gia nhóm", "%1 joined the group").arg(who)
                                        : L("%1 đã thêm %2 vào nhóm", "%1 added %2").arg(actorName, who), ts, waveExtra);
     } else if (act == "leave" || act == "remove_member" || act == "block_member") {
-        if (meAffected && act != "leave") {
-            markThreadReadOnly(gid, QStringLiteral("removed"), ts);
-            return;
-        }
         if (meAffected) {
-            if (gid == m_currentConvId) openWelcomeScreen();
-            m_conversationModel->removeConversation(gid);
-            m_groupIds.remove(gid);
-            m_groups.remove(gid);
-            m_groupVersions.remove(gid);
-            m_groupRosters.remove(gid);
-            m_groupMembersCache.remove(gid);
-            if (m_offlineStore) m_offlineStore->deleteConversation(gid);
-            rebuildContacts();
+            markThreadReadOnly(gid, QStringLiteral("removed"), ts);
             return;
         }
         loadGroupInfo({gid});
@@ -3259,8 +3260,12 @@ void ZaloClient::syncFriendContext() {
 
 QString ZaloClient::composerLockReason() const {
     if (m_currentConvId.isEmpty()) return {};
-    if (m_readOnlyThreads.contains(m_currentConvId))
-        return L("Bạn không thể gửi tin nhắn vào nhóm được nữa", "You can no longer send messages to this group");
+    if (m_readOnlyThreads.contains(m_currentConvId)) {
+        if (m_readOnlyThreads.value(m_currentConvId) == QLatin1String("disbanded")) {
+            return L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group");
+        }
+        return L("Bạn đã bị xóa khỏi nhóm", "You were removed from the group");
+    }
     if (isStrangerLocked(m_currentConvId))
         return friendlyError(QString(), 804) + QLatin1Char(' ')
                + L("Bạn có thể trả lời lại lúc %1.", "You can reply again at %1.")

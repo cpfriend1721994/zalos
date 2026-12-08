@@ -36,13 +36,19 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.dp(16)
             height: Theme.dp(16)
+            readonly property bool isMentionGlyph: root.emoji === "@"
             Text {
                 anchors.centerIn: parent
                 text: root.emoji.length > 0 ? root.emoji : "❤️"
                 textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontEmojiStrike
-                scale: parent.width / 36
+                font.family: parent.isMentionGlyph
+                             ? Theme.fontFamily
+                             : (ThemeManager.emojiFontFamily.length > 0 ? ThemeManager.emojiFontFamily : Theme.fontFamily)
+                font.pixelSize: parent.isMentionGlyph ? Theme.fontBodyLarge : Theme.fontEmojiStrike
+                font.weight: parent.isMentionGlyph ? Font.Bold : Font.Normal
+                color: parent.isMentionGlyph ? Theme.zaloBlue : ThemeManager.textColor
+                renderType: parent.isMentionGlyph ? Text.NativeRendering : Text.QtRendering
+                scale: parent.isMentionGlyph ? 1.0 : (parent.width / 36)
                 smooth: true
                 antialiasing: true
             }
