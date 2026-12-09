@@ -86,6 +86,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* screenshotShortcut READ screenshotShortcut CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* chatSearchShortcut READ chatSearchShortcut CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::BankAccountListView* bankAccountList READ bankAccountList CONSTANT FINAL)
+    Q_PROPERTY(bool bankAccountsLoading READ bankAccountsLoading NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::SocialViews* social READ social CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::UiState* ui READ ui CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Platform::ScreenshotService* screenshot READ screenshot CONSTANT FINAL)
@@ -361,6 +362,7 @@ public:
     Zalos::Core::Views::ShortcutKeysView* screenshotShortcut() const { return m_screenshotShortcut; }
     Zalos::Core::Views::ShortcutKeysView* chatSearchShortcut() const { return m_chatSearchShortcut; }
     Zalos::Core::Views::BankAccountListView* bankAccountList() const { return m_bankAccountList; }
+    bool bankAccountsLoading() const { return m_bankAccountsRequestsInFlight > 0; }
     Zalos::Core::Views::SocialViews* social() const { return m_social; }
     Q_INVOKABLE Zalos::Core::Views::ConversationMenuState* menuStateOf(const QString& convId);
     Platform::UiState* ui() const { return m_ui; }
@@ -1561,6 +1563,7 @@ private:
     };
     QHash<QString, LastGroupSender> m_lastGroupSender;
     QSet<QString> m_bankCardFetching;
+    int m_bankAccountsRequestsInFlight{0};
     QSet<QString> m_closeFriendIds;
     bool m_startHiddenInTray{false};
     bool m_closeToTray{true};

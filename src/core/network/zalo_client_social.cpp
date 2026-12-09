@@ -2190,8 +2190,15 @@ void ZaloClient::refreshBankAccounts() {
         if (!guard || !ok) return;
         guard->m_bankDirectory->setBanks(data.toObject().value(QStringLiteral("banks")).toArray());
     });
+    ++m_bankAccountsRequestsInFlight;
+    emit bankDataChanged();
     m_apiClient->session()->fetchBankAccounts(0, 50, [guard](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!guard || !ok) return;
+        if (!guard) return;
+        guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
+        if (!ok) {
+            emit guard->bankDataChanged();
+            return;
+        }
         const QJsonArray arr = data.toObject().value(QStringLiteral("myBanks")).toArray();
         QVariantList accounts;
         for (const QJsonValue& v : arr) {
@@ -2218,15 +2225,21 @@ void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const
     const QString digits = keepDigits(numAccBank);
     if (!m_isLoggedIn || !m_apiClient->session() || binBank <= 0 || digits.isEmpty()) return;
     QPointer<ZaloClient> guard(this);
+    ++m_bankAccountsRequestsInFlight;
+    emit bankDataChanged();
     m_apiClient->session()->createBankAccount(binBank, digits, nameAccBank.trimmed(),
         [guard](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!guard) return;
             if (!ok) {
+                guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
+                emit guard->bankDataChanged();
                 emit guard->notice(guard->L(QStringLiteral("Không thể thêm tài khoản: "), QStringLiteral("Could not add account: "))
                                    + guard->friendlyError(err, code));
                 return;
             }
             guard->refreshBankAccounts();
+            guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
+            emit guard->bankDataChanged();
             emit guard->notice(guard->L(QStringLiteral("Đã thêm tài khoản ngân hàng"), QStringLiteral("Bank account added")));
         });
 }
@@ -2355,17 +2368,19 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, local.text, QString(), now, false);
     const QString localId = local.id;
+    QPointer<ZaloClient> self(this);
     m_apiClient->session()->sendBankCard(convId, isGroup, binBank, accNum, nameAccBank.trimmed(),
-        [this, convId, localId](bool ok, const QJsonValue& data, const QString& err, int code) {
+        [self, convId, localId](bool ok, const QJsonValue& data, const QString& err, int code) {
+            if (!self) return;
             if (!ok) {
-                m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                emit notice(L("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ") + friendlyError(err, code));
+                self->m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
+                emit self->notice(self->L("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ") + self->friendlyError(err, code));
                 return;
             }
             const QString serverId = idOf(data.toObject().value("msgId"));
-            m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
-            emit notice(L("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));
+            self->m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
+            if (!serverId.isEmpty()) self->m_messageModel->confirmMessage(convId, localId, serverId);
+            emit self->notice(self->L("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));
         }, local.cliMsgId);
 }
 
@@ -2404,13 +2419,14 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         }
         QString bankName = card.bankName;
         if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
-        QVariantMap extra{
-            {"binBank", card.binBank},
-            {"bankName", bankName},
-            {"accountNumber", card.accountNumber},
-            {"accountHolder", card.accountHolder},
-        };
-        if (!card.accountHolder.isEmpty()) extra.insert("desc", card.accountHolder);
+        QVariantMap extra;
+        if (card.binBank > 0) extra.insert(QStringLiteral("binBank"), card.binBank);
+        if (!bankName.isEmpty()) extra.insert(QStringLiteral("bankName"), bankName);
+        if (!card.accountNumber.isEmpty()) extra.insert(QStringLiteral("accountNumber"), card.accountNumber);
+        if (!card.accountHolder.isEmpty()) {
+            extra.insert(QStringLiteral("accountHolder"), card.accountHolder);
+            extra.insert(QStringLiteral("desc"), card.accountHolder);
+        }
         QString displayText;
         if (!bankName.isEmpty() && !card.accountNumber.isEmpty()) {
             displayText = QStringLiteral("%1 · %2").arg(bankName, card.accountNumber);

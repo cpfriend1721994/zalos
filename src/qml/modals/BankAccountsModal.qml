@@ -9,15 +9,19 @@ Item {
     anchors.fill: parent
     z: 215
 
+    property string viewMode: "list"
     property int editingId: 0
     property int selectedBin: 0
     property string selectedBankName: ""
     property string numberText: ""
     property string holderText: ""
     property string hintLine: ""
+    property string pendingPrefill: ""
     property int pendingDeleteId: 0
     property bool pendingDeleteDefault: false
     readonly property bool inConversation: ZaloClient.currentConversationId.length > 0
+    readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccountList.count))
+    readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp(10) + Theme.dp(128)
     BankQrView {
         id: bankQr
         bin: root.numberText.length >= 6 ? root.selectedBin : 0
@@ -44,8 +48,33 @@ Item {
         root.numberText = "";
         root.holderText = "";
         root.hintLine = "";
+        root.pendingPrefill = "";
         pasteInput.text = "";
         bankSearch.text = "";
+    }
+
+    function showList(): void {
+        root.resetForm();
+        root.viewMode = "list";
+    }
+
+    function showCreateForm(): void {
+        root.resetForm();
+        root.viewMode = "form";
+    }
+
+    function initOnOpen(): void {
+        ZaloClient.refreshBankAccounts();
+        root.resetForm();
+        const prefill = ZaloClient.ui.bankPrefillText;
+        if (prefill !== "") {
+            root.viewMode = "form";
+            root.pendingPrefill = prefill;
+            pasteInput.text = TextUtils.flattenLines(prefill);
+            root.applyHints(prefill);
+        } else {
+            root.viewMode = "list";
+        }
     }
 
     function closeModal(): void {
@@ -72,12 +101,14 @@ Item {
     }
 
     function startEdit(account: BankAccountView): void {
+        root.resetForm();
         root.editingId = account.accountId;
         root.selectedBin = account.bin;
         root.selectedBankName = account.bankName;
         root.numberText = account.numAccBank;
         root.holderText = account.nameAccBank;
         root.hintLine = "";
+        root.viewMode = "form";
     }
 
     function submit(): void {
@@ -87,16 +118,23 @@ Item {
         } else {
             ZaloClient.createBankAccount(root.selectedBin, root.numberText, root.holderText);
         }
-        root.resetForm();
+        root.showList();
+    }
+
+    Component.onCompleted: {
+        if (root.visible) root.initOnOpen();
     }
 
     onVisibleChanged: {
-        if (visible) {
-            ZaloClient.refreshBankAccounts();
-            root.resetForm();
-            if (ZaloClient.ui.bankPrefillText.length > 0) {
-                pasteInput.text = ZaloClient.ui.bankPrefillText;
-            }
+        if (visible) root.initOnOpen();
+    }
+
+    Connections {
+        target: ZaloClient.bankDirectory
+        function onChanged(): void {
+            if (!root.visible || root.selectedBin > 0) return;
+            const src = root.pendingPrefill !== "" ? root.pendingPrefill : pasteInput.text;
+            if (src !== "") root.applyHints(src);
         }
     }
 
@@ -110,7 +148,7 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
-        height: Math.min(root.height - Theme.dp(40), Theme.dp(680))
+        height: Math.min(root.height - Theme.dp(40), root.viewMode === "list" ? root.listPreferredHeight : Theme.dp(680))
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
@@ -130,10 +168,24 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
+                ZIconButton {
+                    objectName: "bankBackButton"
+                    visible: root.viewMode === "form"
+                    width: Theme.dp(28)
+                    height: Theme.dp(28)
+                    iconName: "arrow_left"
+                    iconSize: 16
+                    iconColor: ThemeManager.secondaryTextColor
+                    tooltip: I18n.t("Quay lại danh sách tài khoản", "Back to saved accounts")
+                    onClicked: root.showList()
+                }
                 Text {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: I18n.t("Tài khoản ngân hàng", "Bank accounts")
+                    text: root.viewMode === "form"
+                          ? (root.editingId > 0 ? I18n.t("Chỉnh sửa tài khoản", "Edit bank account")
+                                                : I18n.t("Thêm tài khoản ngân hàng", "Add bank account"))
+                          : I18n.t("Tài khoản ngân hàng", "Bank accounts")
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
@@ -162,6 +214,12 @@ Item {
                     width: bodyScroll.availableWidth
                     spacing: 10
 
+                    ColumnLayout {
+                        objectName: "bankFormSection"
+                        visible: root.viewMode === "form"
+                        Layout.fillWidth: true
+                        spacing: 10
+
                     Text {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
@@ -178,6 +236,7 @@ Item {
                         Layout.fillWidth: true
                         placeholderText: I18n.t("Ví dụ: Vietcombank 0123456789 NGUYEN VAN A",
                                                 "e.g. Vietcombank 0123456789 NGUYEN VAN A")
+                        onTextEdited: root.pendingPrefill = ""
                         onTextChanged: root.applyHints(text)
                     }
 
@@ -379,10 +438,9 @@ Item {
                         Item { Layout.fillWidth: true }
                         ZButton {
                             objectName: "bankCancelEditButton"
-                            visible: root.editingId > 0
                             variant: "secondary"
-                            text: I18n.t("Hủy sửa", "Cancel edit")
-                            onClicked: root.resetForm()
+                            text: I18n.t("Quay lại", "Back")
+                            onClicked: root.showList()
                         }
                         ZButton {
                             objectName: "bankSaveButton"
@@ -391,28 +449,73 @@ Item {
                             onClicked: root.submit()
                         }
                     }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 1
-                        color: ThemeManager.dividerColor
                     }
 
-                    Text {
-                        visible: ZaloClient.bankAccountList.count > 0
+                    ColumnLayout {
+                        objectName: "bankListSection"
+                        visible: root.viewMode === "list"
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: I18n.t("Tài khoản đã lưu", "Saved accounts")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
+                        spacing: 10
+
+                    Item {
+                        id: bankLoadingState
+                        objectName: "bankLoadingState"
+                        visible: ZaloClient.bankAccountList.count === 0 && ZaloClient.bankAccountsLoading
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.dp(320)
+
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            width: Math.min(bankLoadingState.width - Theme.dp(24), Theme.dp(320))
+                            spacing: Theme.dp(12)
+
+                            Rectangle {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: Theme.dp(52)
+                                Layout.preferredHeight: Theme.dp(52)
+                                radius: width / 2
+                                color: ThemeManager.inputFillColor
+                                border.color: ThemeManager.borderColor
+                                border.width: 1
+
+                                ZBusyIndicator {
+                                    anchors.centerIn: parent
+                                    width: Theme.dp(26)
+                                    height: Theme.dp(26)
+                                    running: bankLoadingState.visible
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
+                                text: I18n.t("Đang tải danh sách tài khoản…", "Loading saved accounts…")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontBodyLarge
+                                font.weight: Font.DemiBold
+                                color: ThemeManager.textColor
+                                wrapMode: Text.Wrap
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
+                                text: I18n.t("Đang đồng bộ các tài khoản ngân hàng đã lưu của bạn",
+                                             "Syncing your saved bank accounts")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSmall
+                                color: ThemeManager.secondaryTextColor
+                                wrapMode: Text.Wrap
+                            }
+                        }
                     }
 
                     ZEmptyState {
                         objectName: "bankEmptyState"
                         Layout.fillWidth: true
-                        visible: ZaloClient.bankAccountList.count === 0
+                        visible: ZaloClient.bankAccountList.count === 0 && !ZaloClient.bankAccountsLoading
                         iconName: "bank"
                         title: I18n.t("Chưa có tài khoản nào", "No saved accounts yet")
                         subtitle: I18n.t("Thêm tài khoản để gửi nhanh cho người khác trong cuộc trò chuyện.",
@@ -510,6 +613,22 @@ Item {
                             }
                         }
                     }
+                    }
+                }
+            }
+
+            RowLayout {
+                visible: root.viewMode === "list"
+                Layout.fillWidth: true
+                spacing: 8
+
+                ZButton {
+                    objectName: "bankAddAccountButton"
+                    Layout.fillWidth: true
+                    variant: "primary"
+                    iconName: "plus"
+                    text: I18n.t("Thêm tài khoản ngân hàng", "Add bank account")
+                    onClicked: root.showCreateForm()
                 }
             }
         }

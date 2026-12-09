@@ -1159,9 +1159,10 @@ Item {
                         }
 
                         Loader {
+                            id: bankCardLoader
                             active: msgRow.isBankCard && !msgRow.isRecalled
                             visible: active
-                            Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
+                            Layout.preferredWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), bankCardLoader.item ? bankCardLoader.item.implicitWidth : Theme.dp(300)))
                             sourceComponent: ChatBankCard {
                                 extra: msgRow.extra
                                 isBankCard: msgRow.isBankCard

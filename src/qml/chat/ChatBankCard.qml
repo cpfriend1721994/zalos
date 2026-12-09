@@ -16,11 +16,38 @@ ColumnLayout {
     readonly property bool hasDetails: accNum.length > 0
     readonly property string shortBankName: {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.shortName(bankCardBox.binBank) : "";
-        return fromDirectory.length > 0 ? fromDirectory : bankCardBox.bankName;
+        return fromDirectory !== "" ? fromDirectory : bankCardBox.bankName;
     }
     readonly property string fullBankName: {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.fullName(bankCardBox.binBank) : "";
-        return fromDirectory.length > 0 ? fromDirectory : bankCardBox.bankName;
+        return fromDirectory !== "" ? fromDirectory : bankCardBox.bankName;
+    }
+    readonly property string headerLabel: {
+        const base = bankCardBox.shortBankName !== ""
+                     ? bankCardBox.shortBankName
+                     : I18n.t("Thông tin chuyển khoản", "Bank transfer details");
+        return (bankCardBox.hasDetails && bankCardBox.accHolder !== "")
+               ? (base + " (" + bankCardBox.accHolder + ")")
+               : base;
+    }
+    readonly property real qrEdge: bankQr.size > 0 ? Math.min(Theme.dp(84), Math.max(Theme.dp(64), detailsCol.implicitHeight)) : 0
+    implicitWidth: Math.max(Theme.dp(300),
+                            (bankCardBox.qrEdge > 0 ? bankCardBox.qrEdge + Theme.dp(10) : 0)
+                            + Math.max(Math.ceil(headerMetrics.advanceWidth), Math.ceil(accNumMetrics.advanceWidth) + Theme.dp(34))
+                            + Theme.dp(8))
+    TextMetrics {
+        id: headerMetrics
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontBodyLarge
+        font.weight: Font.DemiBold
+        text: bankCardBox.headerLabel
+    }
+    TextMetrics {
+        id: accNumMetrics
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSubtitle
+        font.weight: Font.Bold
+        text: bankCardBox.accNum
     }
     BankQrView {
         id: bankQr
@@ -39,7 +66,7 @@ ColumnLayout {
             zoomable: true
             zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
             Layout.alignment: Qt.AlignTop
-            implicitWidth: detailsCol.implicitHeight
+            implicitWidth: bankCardBox.qrEdge
             modules: bankQr.modules
             dim: bankQr.size
         }
@@ -88,8 +115,9 @@ ColumnLayout {
                 Text {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: bankCardBox.shortBankName.length > 0 ? bankCardBox.shortBankName
-                                                               : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
+                    text: bankCardBox.headerLabel
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
@@ -102,7 +130,9 @@ ColumnLayout {
                 ZTip {
                     shown: bankNameHover.hovered || logoHover.hovered
                     openDelay: 350
-                    text: bankCardBox.fullBankName
+                    text: bankCardBox.accHolder !== ""
+                          ? (bankCardBox.fullBankName + " (" + bankCardBox.accHolder + ")")
+                          : bankCardBox.fullBankName
                 }
             }
 
@@ -131,16 +161,6 @@ ColumnLayout {
                         ZaloClient.showNotice(I18n.t("Đã sao chép số tài khoản", "Account number copied"));
                     }
                 }
-            }
-            Text {
-                textFormat: Text.PlainText
-                visible: bankCardBox.accHolder.length > 0 && bankCardBox.hasDetails
-                Layout.fillWidth: true
-                text: bankCardBox.accHolder
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
             }
             Text {
                 textFormat: Text.PlainText
