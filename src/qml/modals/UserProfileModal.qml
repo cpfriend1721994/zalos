@@ -878,7 +878,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 10
 
-                        ZIcon { name: "clock"; size: 16; color: ThemeManager.secondaryTextColor }
+                        ZIcon { name: "cake"; size: 16; color: ThemeManager.secondaryTextColor }
 
                         Text {
                             text: I18n.t("Ngày sinh", "Birthday")
@@ -1112,7 +1112,7 @@ Item {
                                 objectName: "profileReportAbuse"
                                 visible: ZaloClient.isLoggedIn && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
                                          && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                                iconName: "shield"
+                                iconName: "flag"
                                 label: I18n.t("Báo cáo", "Report")
                                 tooltipText: I18n.t("Báo cáo vi phạm", "Report abuse")
                                 onClicked: reportConfirm.open()

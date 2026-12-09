@@ -203,7 +203,7 @@ ZPopupMenu {
         }
         ZMenuRow {
             visible: messageMenu.isServerMessage && messageMenu.messageIsMine !== true
-            icon: "shield"
+            icon: "flag"
             danger: true
             label: I18n.t("Báo cáo vi phạm", "Report abuse")
             onTriggered: {

@@ -829,7 +829,7 @@ Rectangle {
                             spacing: Theme.dp(8)
 
                             ZIcon {
-                                name: "leave"
+                                name: "logout"
                                 size: 16
                                 color: Theme.badgeRed
                             }
@@ -929,7 +929,7 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        ZIcon { name: "clock"; size: 16; color: ThemeManager.accentTonalTextColor }
+                        ZIcon { name: "timer"; size: 16; color: ThemeManager.accentTonalTextColor }
                         Text {
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
@@ -979,7 +979,7 @@ Rectangle {
                         anchors.fill: parent
                         anchors.leftMargin: 4
                         spacing: 8
-                        ZIcon { name: "eye_off"; size: 16; color: ThemeManager.secondaryTextColor }
+                        ZIcon { name: hideRow.hiddenNow ? "eye" : "eye_off"; size: 16; color: ThemeManager.secondaryTextColor }
                         Text {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
@@ -1151,7 +1151,7 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
-                        ZIcon { name: "contacts"; size: 16; color: Theme.zaloBlue }
+                        ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
                         Text {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
@@ -1319,7 +1319,7 @@ Rectangle {
                                 visible: root.myRole === "owner"
                             }
                             ZMenuRow {
-                                icon: "leave"
+                                icon: "group_remove"
                                 danger: true
                                 label: I18n.t("Xóa khỏi nhóm", "Remove from group")
                                 onTriggered: {

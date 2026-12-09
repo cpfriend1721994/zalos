@@ -179,7 +179,7 @@ Rectangle {
             width: Theme.dp(24)
             height: Theme.dp(24)
             radius: width / 2
-            iconName: "eye"
+            iconName: searchResultsPopup.visible ? "eye_off" : "eye"
             iconSize: 16
             highlighted: searchResultsPopup.visible
             iconColor: searchResultsPopup.visible ? Theme.zaloBlue : ThemeManager.secondaryTextColor

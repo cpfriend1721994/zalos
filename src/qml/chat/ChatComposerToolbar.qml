@@ -143,7 +143,7 @@ Rectangle {
             id: tbUrgency
             objectName: "urgencyButton"
             visible: !bar.overflow
-            iconName: "bell"
+            iconName: "priority_high"
             iconColor: ZaloClient.composerUrgency === 2 ? Theme.badgeRed
                      : ZaloClient.composerUrgency === 1 ? "#F59E0B"
                      : (tbUrgency.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)

@@ -197,7 +197,7 @@ Rectangle {
                 id: previewBtn
                 enabled: !soundPicker.isMuted
                 opacity: enabled ? 1.0 : 0.45
-                iconName: soundPicker.previewing ? "volume_off" : "volume"
+                iconName: soundPicker.previewing ? "stop" : "volume"
                 iconSize: 18
                 iconColor: soundPicker.previewing ? Theme.badgeRed : ThemeManager.secondaryTextColor
                 tooltip: soundPicker.previewing ? I18n.t("Dừng", "Stop") : I18n.t("Nghe thử", "Preview")

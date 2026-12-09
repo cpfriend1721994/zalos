@@ -390,7 +390,7 @@ Item {
                     anchors.centerIn: parent
                     visible: root.mode === "pickContact" && friendList.count === 0
                     width: parent.width - 32
-                    iconName: "user_add"
+                    iconName: root.filterText.length > 0 ? "search" : "user_add"
                     title: root.filterText.length > 0 ? I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
                                                       : I18n.t("Chưa có bạn bè nào", "No friends yet")
                 }

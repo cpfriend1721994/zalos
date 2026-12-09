@@ -603,6 +603,7 @@ ColumnLayout {
     }
 
     SettingsRow {
+        id: fontChoiceRow
         objectName: "fontChoiceRow"
         title: I18n.t("Phông chữ", "Font")
         subtitle: I18n.t("Mặc định dùng phông có sẵn trong Zalos. Danh sách chỉ gồm các phông trên máy hiển thị được tiếng Việt có dấu.",
@@ -611,6 +612,7 @@ ColumnLayout {
         ZComboBox {
             id: fontChoiceBox
             objectName: "fontChoiceBox"
+            chromeMinimumWidth: Math.min(Theme.dp(240), Math.max(Theme.dp(140), fontChoiceRow.width - Theme.dp(28)))
             Layout.fillWidth: true
             Layout.maximumWidth: Theme.dp(420)
             measureLabels: false

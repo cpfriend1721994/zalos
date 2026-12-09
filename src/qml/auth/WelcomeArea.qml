@@ -543,7 +543,7 @@ Rectangle {
                     objectName: "welcomeShortcuts"
                     Layout.fillWidth: true
                     variant: "tonal"
-                    iconName: "info"
+                    iconName: "keyboard"
                     text: I18n.t("Xem phím tắt", "Keyboard shortcuts")
                     onClicked: UiWindow.shortcutsRequested()
                 }

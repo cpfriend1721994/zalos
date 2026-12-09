@@ -884,8 +884,8 @@ Rectangle {
                 }
 
                 AnnotateToolBtn { tool: "pen"; icon: "edit"; tip: I18n.t("Bút vẽ tự do", "Freehand pen") }
-                AnnotateToolBtn { tool: "rect"; icon: "expand"; tip: I18n.t("Vẽ khung chữ nhật", "Rectangle frame") }
-                AnnotateToolBtn { tool: "arrow"; icon: "forward"; tip: I18n.t("Vẽ mũi tên", "Arrow") }
+                AnnotateToolBtn { tool: "rect"; icon: "window_maximize"; tip: I18n.t("Vẽ khung chữ nhật", "Rectangle frame") }
+                AnnotateToolBtn { tool: "arrow"; icon: "call_made"; tip: I18n.t("Vẽ mũi tên", "Arrow") }
                 AnnotateToolBtn { tool: "text"; icon: "format_text"; tip: I18n.t("Chèn chữ", "Text note") }
 
                 Rectangle { y: Math.round((annotateRow.height - height) / 2); width: 1; height: Theme.dp(24); color: "#33FFFFFF" }

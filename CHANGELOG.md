@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **QML AOT Improvements:** Moved avatar initials/palette, media-source URL normalization, and 6-digit bank-hint checks to C++ `TextUtils`, and exposed typed `UiWindow.anyModalOpen`/`isChatFocused` flags (`14,040 / 14,192`, `98.93%` compiled).
 - **Keep Left Groups Visible Read-Only:** Leaving a group now keeps the conversation visible in chat in read-only mode (showing "Bạn đã bị xóa khỏi nhóm" / "You were removed from the group" and the **Delete conversation** button to clear its messages) instead of immediately closing and removing it.
 - **Linked Devices Badge:** Replaced the Sign out button on the current Zalos session row in Settings › Security › Linked devices with the **"This device"** ("Thiết bị này") badge.
+- **Wider Font Selector:** Increased the Settings › Appearance font dropdown width by 1.5× (`240dp`, safely clamped on narrow viewports) so long font family names display clearly without excessive truncation.
 
 ### Fixed
 
@@ -34,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unseen Reaction Jump Button Rendering Monochrome Text Icon:** Forced `ChatReactionJumpButton` to render reaction icons using the bundled color emoji font (`ThemeManager.emojiFontFamily`) with `Text.QtRendering` (while keeping `@` mention jumps styled with the UI font), and preserved non-ASCII custom emoji reactions in `reactionEmoji()`.
 - **Transient Failures on Newly Uploaded Mobile Photos:** Added automatic backoff retries (2s / 5s / 10s) for recently received photos/albums and a click-to-retry action on failed chat media placeholders.
 - **Silent Leave Checkbox Text Overflow:** Enabled word wrapping and dynamic height on `ZCheckBox` so "Rời nhóm trong im lặng (không thông báo cho thành viên khác)" stays cleanly inside the leave-group confirmation dialog.
-- **Group & Profile Photo Edit Icon:** Replaced the video-camcorder glyph on group and profile avatar edit buttons with a standard photo camera icon (`photo_camera`).
+- **Action & Status Icons Across Views:** Replaced the video-camcorder glyph on group and profile avatar edit buttons with a photo camera (`photo_camera`), fixed `user_check` (previously duplicating `user_add`), added dedicated `flag`, `cake`, `group`, `priority_high`, `keyboard`, `stop`, and `vertical_align_top` glyphs, and aligned 22 mismatched icons across chat, pin/context menus, profile, contacts, Kiki, image annotation, call tray minimize, sound preview stop, and settings.
 - **Media Viewer Video Retry:** Fixed `ImageViewer.retryCurrentMedia()` calling `loadVideo()` without `root.currentUrl`, restoring video reload on retry.
 
 ---

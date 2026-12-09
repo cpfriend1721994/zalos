@@ -267,7 +267,7 @@ Item {
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 32, 320)
-                    iconName: root.memberCount === 0 ? "group_add" : "search"
+                    iconName: root.memberCount === 0 ? "group" : "search"
                     title: root.memberCount === 0
                            ? I18n.t("Đang tải danh sách thành viên", "Loading members")
                            : I18n.t("Không tìm thấy thành viên phù hợp", "No matching members")

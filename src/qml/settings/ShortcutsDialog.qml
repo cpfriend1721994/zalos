@@ -208,7 +208,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                ZIcon { name: "info"; size: 20; color: Theme.zaloBlue }
+                ZIcon { name: "keyboard"; size: 20; color: Theme.zaloBlue }
                 Text {
                     Layout.fillWidth: true
                     text: I18n.t("Phím tắt", "Keyboard shortcuts")

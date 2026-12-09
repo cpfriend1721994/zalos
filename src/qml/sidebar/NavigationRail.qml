@@ -514,7 +514,7 @@ Rectangle {
                 }
                 ZMenuRow {
                     objectName: "accountMenuShortcuts"
-                    icon: "info"
+                    icon: "keyboard"
                     label: I18n.t("Phím tắt", "Keyboard shortcuts")
                     onTriggered: { accountMenu.close(); root.shortcutsRequested(); }
                 }

@@ -1876,7 +1876,7 @@ Rectangle {
             ZMenuRow {
                 readonly property bool hidden: (root.menuRevision >= 0 && ZaloClient.isConversationHidden(root.menuConvId))
                 visible: hidden || (root.menuRevision >= 0 && ZaloClient.canHideConversation(root.menuConvId))
-                icon: "eye_off"
+                icon: hidden ? "eye" : "eye_off"
                 label: hidden ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
                               : I18n.t("Ẩn trò chuyện", "Hide conversation")
                 onTriggered: {

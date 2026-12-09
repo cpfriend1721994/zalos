@@ -966,7 +966,7 @@ Item {
                     id: hideTrayRow
                     anchors.centerIn: parent
                     spacing: Theme.dp(6)
-                    ZIcon { name: "arrow_down"; size: 16; color: "#FFFFFF" }
+                    ZIcon { name: "window_minimize"; size: 16; color: "#FFFFFF" }
                     Text {
                         textFormat: Text.PlainText
                         text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")

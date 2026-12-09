@@ -190,7 +190,7 @@ ColumnLayout {
                         ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "sticker"; size: 10; color: ThemeManager.secondaryTextColor }
                         ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: 10; color: ThemeManager.secondaryTextColor }
                         ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "clip"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "snip"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "poll"; size: 10; color: ThemeManager.secondaryTextColor }
                         ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "format_text"; size: 10; color: ThemeManager.secondaryTextColor }
                     }
 

@@ -1630,7 +1630,7 @@ Rectangle {
                             anchors.rightMargin: Theme.dp(24)
                             spacing: Theme.dp(6)
                             ZIcon {
-                                name: draftChip.isVideo ? "camera" : "file"
+                                name: draftChip.isVideo ? "video" : "file"
                                 size: 18
                                 color: Theme.zaloBlue
                             }
@@ -1688,7 +1688,7 @@ Rectangle {
                 anchors.leftMargin: 16
                 anchors.rightMargin: 16
                 spacing: 12
-                ZIcon { name: "lock"; size: 16; color: ThemeManager.secondaryTextColor }
+                ZIcon { name: "block"; size: 16; color: ThemeManager.secondaryTextColor }
                 Text {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
@@ -2963,7 +2963,7 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                icon: "bell"
+                icon: "priority_high"
                 label: ZaloClient.composerUrgency === 0 ? I18n.t("Đánh dấu tin Quan trọng", "Mark as Important")
                      : ZaloClient.composerUrgency === 1 ? I18n.t("Đánh dấu tin Khẩn cấp", "Mark as Urgent")
                      : I18n.t("Bỏ đánh dấu Khẩn cấp", "Remove Urgent mark")
@@ -3029,7 +3029,7 @@ Rectangle {
                     spacing: Theme.dp(2)
                     ZMenuRow {
                         visible: pinItemMenu.topicMsgId.length > 0
-                        icon: "forward"
+                        icon: "open_external"
                         label: I18n.t("Xem trong chat", "Show in chat")
                         onTriggered: {
                             pinItemMenu.close();
@@ -3048,7 +3048,7 @@ Rectangle {
                     }
                     ZMenuRow {
                         visible: pinItemMenu.topicIndex > 0
-                        icon: "arrow_up"
+                        icon: "vertical_align_top"
                         label: I18n.t("Đưa lên đầu", "Pin to top")
                         onTriggered: { ZaloClient.pins.moveToTop(pinItemMenu.topicId); pinItemMenu.close(); }
                     }

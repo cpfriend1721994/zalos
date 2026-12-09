@@ -326,7 +326,7 @@ Rectangle {
                         }
 
                         CapCard {
-                            cardIcon: "clock"
+                            cardIcon: "heart"
                             title: I18n.t("Lời cảm ơn đối tác & Khách hàng", "Partner Appreciation")
                             desc: I18n.t("Mẫu tin nhắn tri ân đối tác trang trọng", "Formal appreciation message")
                             prompt: I18n.t("Viết lời cảm ơn đối tác trang trọng", "Formal partner thank-you note")
@@ -428,7 +428,7 @@ Rectangle {
                                 id: copyRow
                                 anchors.centerIn: parent
                                 spacing: 5
-                                ZIcon { name: "edit"; size: 13; color: ThemeManager.secondaryTextColor }
+                                ZIcon { name: "copy"; size: 13; color: ThemeManager.secondaryTextColor }
                                 Text {
                                     text: I18n.t("Sao chép", "Copy")
                                     font.family: Theme.fontFamily
@@ -557,7 +557,7 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                name: "arrow_up"
+                                name: "send"
                                 size: 14
                                 color: "#FFFFFF"
                             }

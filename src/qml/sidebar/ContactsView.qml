@@ -271,7 +271,7 @@ Rectangle {
                     }
                     CategoryItem {
                         key: "groups"
-                        icon: "contacts"
+                        icon: "group"
                         label: I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
                         count: ZaloClient.contactModel.groupCount
                     }
@@ -319,7 +319,8 @@ Rectangle {
                         spacing: 10
 
                         ZIcon {
-                            name: root.activeCategory === "groups" ? "contacts" : "user"
+                            name: root.activeCategory === "groups" ? "group"
+                                  : root.activeCategory === "invites" ? "user_check" : "user"
                             size: 22
                             color: ThemeManager.textColor
                         }

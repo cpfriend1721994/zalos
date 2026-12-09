@@ -58,7 +58,7 @@ Item {
         ZIcon {
             anchors.centerIn: parent
             visible: !root.imagePending && (root.isGroup || root.isMyDocs || root.initials(root.name).length === 0)
-            name: root.isMyDocs ? "my_docs" : (root.isGroup ? "contacts" : "user")
+            name: root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user")
             scaleWithUi: false
             size: Math.max(12, Math.floor(root.scaledSize * 0.5))
             color: "#FFFFFF"
