@@ -7,7 +7,7 @@ pkgs.stdenv.mkDerivation rec {
   src = pkgs.lib.cleanSourceWith {
     src = pkgs.lib.fileset.toSource {
       root = ./.;
-      fileset = pkgs.lib.fileset.unions [ ./CMakeLists.txt ./src ./engines ./assets ./tests ];
+      fileset = pkgs.lib.fileset.unions [ ./CMakeLists.txt ./LICENSE ./THIRD_PARTY_NOTICES.md ./licenses ./src ./engines ./assets ./tests ];
     };
     filter = path: type:
       let
