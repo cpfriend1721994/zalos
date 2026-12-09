@@ -238,45 +238,46 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
     const bool bioChanged = cleanBio != m_myProfile.status;
     auto left = std::make_shared<int>(bioChanged ? 2 : 1);
     auto failed = std::make_shared<bool>(false);
-    const auto settle = [this, left, failed]() {
-        if (!m_isLoggedIn || --*left > 0 || *failed) return;
-        emit notice(L("Đã cập nhật thông tin cá nhân", "Profile updated successfully"));
-        emit profileUpdateFinished(true);
+    QPointer<ZaloClient> self(this);
+    const auto settle = [self, left, failed]() {
+        if (!self || !self->m_isLoggedIn || --*left > 0 || *failed) return;
+        emit self->notice(self->L("Đã cập nhật thông tin cá nhân", "Profile updated successfully"));
+        emit self->profileUpdateFinished(true);
     };
 
     auto* session = m_apiClient->session();
-    session->updateProfile(cleanName, gender, apiDob, [this, left, failed, settle, cleanName, gender, displayDob, dobSecs](bool ok, const QJsonValue&, const QString& err, int) {
-        if (!m_isLoggedIn) return;
+    session->updateProfile(cleanName, gender, apiDob, [self, left, failed, settle, cleanName, gender, displayDob, dobSecs](bool ok, const QJsonValue&, const QString& err, int) {
+        if (!self || !self->m_isLoggedIn) return;
         if (ok) {
-            m_myProfile.displayName = cleanName;
-            m_myProfile.gender = gender;
-            m_myProfile.dob = dobSecs;
-            m_myProfile.sdob = displayDob;
-            m_userName = cleanName;
-            m_activeProfile = m_myProfile;
-            emit userProfileChanged();
-            emit currentProfileChanged();
-            saveSession();
+            self->m_myProfile.displayName = cleanName;
+            self->m_myProfile.gender = gender;
+            self->m_myProfile.dob = dobSecs;
+            self->m_myProfile.sdob = displayDob;
+            self->m_userName = cleanName;
+            self->m_activeProfile = self->m_myProfile;
+            emit self->userProfileChanged();
+            emit self->currentProfileChanged();
+            self->saveSession();
         } else {
-            if (!*failed) emit profileUpdateFinished(false);
+            if (!*failed) emit self->profileUpdateFinished(false);
             *failed = true;
-            emit notice(L("Không thể cập nhật hồ sơ: ", "Failed to update profile: ") + friendlyError(err));
+            emit self->notice(self->L("Không thể cập nhật hồ sơ: ", "Failed to update profile: ") + self->friendlyError(err));
         }
         settle();
     });
     if (bioChanged) {
-        session->updateProfileBio(cleanBio, [this, left, failed, settle, cleanBio](bool ok, const QJsonValue&, const QString& err, int) {
-            if (!m_isLoggedIn) return;
+        session->updateProfileBio(cleanBio, [self, left, failed, settle, cleanBio](bool ok, const QJsonValue&, const QString& err, int) {
+            if (!self || !self->m_isLoggedIn) return;
             if (ok) {
-                m_myProfile.status = cleanBio;
-                if (m_activeProfile.userId == m_myUid || m_activeProfile.userId.isEmpty()) m_activeProfile.status = cleanBio;
-                emit userProfileChanged();
-                emit currentProfileChanged();
-                saveSession();
+                self->m_myProfile.status = cleanBio;
+                if (self->m_activeProfile.userId == self->m_myUid || self->m_activeProfile.userId.isEmpty()) self->m_activeProfile.status = cleanBio;
+                emit self->userProfileChanged();
+                emit self->currentProfileChanged();
+                self->saveSession();
             } else {
-                if (!*failed) emit profileUpdateFinished(false);
+                if (!*failed) emit self->profileUpdateFinished(false);
                 *failed = true;
-                emit notice(L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + friendlyError(err));
+                emit self->notice(self->L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + self->friendlyError(err));
             }
             settle();
         });
@@ -584,12 +585,14 @@ void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& me
 void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
     if (groupId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
-        m_apiClient->session()->leaveGroup(groupId, silent, [this, groupId](bool ok, const QJsonValue&, const QString& err, int) {
+        QPointer<ZaloClient> self(this);
+        m_apiClient->session()->leaveGroup(groupId, silent, [self, groupId](bool ok, const QJsonValue&, const QString& err, int) {
+            if (!self) return;
             if (!ok) {
-                emit notice(L("Rời nhóm thất bại: ", "Failed to leave group: ") + friendlyError(err));
+                emit self->notice(self->L("Rời nhóm thất bại: ", "Failed to leave group: ") + self->friendlyError(err));
             } else {
-                emit notice(L("Đã rời nhóm thành công", "Left group successfully"));
-                markThreadReadOnly(groupId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
+                emit self->notice(self->L("Đã rời nhóm thành công", "Left group successfully"));
+                self->markThreadReadOnly(groupId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
             }
         });
     }
@@ -602,19 +605,20 @@ void ZaloClient::leaveGroupWithOwner(const QString& groupId, const QString& newO
         return;
     }
     if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
+    QPointer<ZaloClient> self(this);
     m_apiClient->session()->changeGroupOwner(groupId, newOwnerId,
-        [this, groupId, newOwnerId, silent](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!m_isLoggedIn) return;
+        [self, groupId, newOwnerId, silent](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || !self->m_isLoggedIn) return;
             if (!ok) {
-                emit notice(L("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ")
-                            + friendlyError(err, code));
+                emit self->notice(self->L("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ")
+                                  + self->friendlyError(err, code));
                 return;
             }
-            m_groupRosters[groupId].creator = newOwnerId;
-            m_groupRosters[groupId].admins.remove(newOwnerId);
-            m_groupMembersCache.remove(groupId);
-            emit groupMembersChanged(groupId);
-            leaveGroup(groupId, silent);
+            self->m_groupRosters[groupId].creator = newOwnerId;
+            self->m_groupRosters[groupId].admins.remove(newOwnerId);
+            self->m_groupMembersCache.remove(groupId);
+            emit self->groupMembersChanged(groupId);
+            self->leaveGroup(groupId, silent);
         });
 }
 

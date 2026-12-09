@@ -28,14 +28,15 @@ Item {
     property int autoRetryAttempt: 0
 
     function retry(): void {
-        const raw = TextUtils.urlText(root.source);
-        if (raw.length === 0) return;
+        const src = root.source;
+        const raw = TextUtils.urlText(src);
+        if (raw === "") return;
         autoRetryTimer.stop();
         root.autoRetryAttempt = 0;
         ZaloClient.retryMedia(raw);
         img.source = "";
         root.retryCount = root.retryCount + 1;
-        img.source = MediaSource.toSource(root.source);
+        img.source = MediaSource.toSource(src);
     }
 
     onSourceChanged: {
@@ -48,12 +49,13 @@ Item {
         repeat: false
         onTriggered: {
             if (!root.visible || root.pooled || !root.windowShowing || img.status !== Image.Error) return;
-            const raw = TextUtils.urlText(root.source);
-            if (raw.length === 0 || ZaloClient.isMediaTooLarge(raw)) return;
+            const src = root.source;
+            const raw = TextUtils.urlText(src);
+            if (raw === "" || ZaloClient.isMediaTooLarge(raw)) return;
             root.autoRetryAttempt = root.autoRetryAttempt + 1;
             ZaloClient.retryMedia(raw);
             img.source = "";
-            img.source = MediaSource.toSource(root.source);
+            img.source = MediaSource.toSource(src);
         }
     }
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
@@ -129,7 +131,7 @@ Item {
                     root.maskArmed = false;
                     const raw = TextUtils.urlText(root.source);
                     if (root.autoRetryRecent && root.visible && !root.pooled && root.windowShowing
-                            && root.autoRetryAttempt < 3 && raw.length > 0 && !ZaloClient.isMediaTooLarge(raw)) {
+                            && root.autoRetryAttempt < 3 && raw !== "" && !ZaloClient.isMediaTooLarge(raw)) {
                         autoRetryTimer.interval = root.autoRetryAttempt === 0 ? 2000 : (root.autoRetryAttempt === 1 ? 5000 : 10000);
                         autoRetryTimer.restart();
                     }

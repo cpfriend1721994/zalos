@@ -15,7 +15,7 @@ ColumnLayout {
     function appendCustomSound(list: OptionListModel, key: string): void {
         if (key.length === 0 || list.indexOfValue(key) >= 0) return;
         const name = ZaloClient.customSoundLabel(key);
-        if (name.length > 0) list.append(key, I18n.t("Tệp tùy chỉnh: %1", "Custom: %1").arg(name));
+        if (name !== "") list.append(key, I18n.t("Tệp tùy chỉnh: %1", "Custom: %1").arg(name));
     }
 
     function refreshSoundOptions(): void {

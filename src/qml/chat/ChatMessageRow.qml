@@ -981,7 +981,7 @@ Item {
                                 readonly property string ext: {
                                     const n = msgRow.text || "";
                                     const dot = n.lastIndexOf(".");
-                                    return dot > 0 ? n.substring(dot + 1).toLowerCase() : "";
+                                    return dot > 0 ? TextUtils.lower(TextUtils.substring(n, dot + 1, n.length)) : "";
                                 }
                                 Rectangle {
                                     Layout.preferredWidth: Theme.dp(40)

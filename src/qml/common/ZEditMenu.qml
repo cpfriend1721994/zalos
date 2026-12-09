@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick.Templates as T
 import QtQuick
 import QtQuick.Layouts
@@ -23,7 +24,10 @@ ZPopupMenu {
     readonly property bool hasText: itemTarget !== null && plainText.length > 0
 
     parent: T.Overlay.overlay
-    onClosed: formatSubMenu.close()
+    onClosed: {
+        const sub = formatSubMenuLoader.item as ZPopupMenu;
+        if (sub !== null) sub.close();
+    }
 
     function openAt(p: point): void {
         if (!menu.target) return;
@@ -36,38 +40,54 @@ ZPopupMenu {
 
     function openFormatSubMenu(): void {
         if (!menu.formattingEnabled || !menu.editable) return;
-        const p = formatParentRow.mapToItem(T.Overlay.overlay, 0, 0);
+        const sub = formatSubMenuLoader.item as ZPopupMenu;
+        if (sub === null) return;
+        const overlay = T.Overlay.overlay;
         const gap = Theme.dp(4);
         const dp6 = Theme.dp(6);
-        const overlayW = T.Overlay.overlay.width;
-        const overlayH = T.Overlay.overlay.height;
+        const overlayW = overlay.width;
+        const overlayH = overlay.height;
         const parentX = menu.x;
         const parentW = menu.width;
-        const subW = formatSubMenu.width;
-        const subH = formatSubMenu.height;
+        const subW = sub.width;
+        const subH = sub.height;
+        const subOpened = sub.opened;
+        const p = formatParentRow.mapToItem(overlay, 0, 0);
         const rightX = parentX + parentW + gap;
-        formatSubMenu.x = rightX + subW <= overlayW - 8 ? rightX : Math.max(8, parentX - subW - gap);
-        formatSubMenu.y = Math.max(8, Math.min(p.y - dp6, overlayH - subH - 8));
-        if (!formatSubMenu.opened) formatSubMenu.open();
+        sub.x = rightX + subW <= overlayW - 8 ? rightX : Math.max(8, parentX - subW - gap);
+        sub.y = Math.max(8, Math.min(p.y - dp6, overlayH - subH - 8));
+        if (!subOpened) sub.open();
+    }
+
+    function closeFormatSubMenu(): void {
+        const sub = formatSubMenuLoader.item as ZPopupMenu;
+        if (sub !== null) sub.close();
     }
 
     function applyFormatStyle(st: string): void {
-        formatSubMenu.close();
+        menu.closeFormatSubMenu();
         menu.close();
         menu.formatStyleRequested(st);
     }
 
     function applyFormatList(st: string): void {
-        formatSubMenu.close();
+        menu.closeFormatSubMenu();
         menu.close();
         menu.formatListRequested(st);
     }
 
     function applyClearFormatting(): void {
-        formatSubMenu.close();
+        menu.closeFormatSubMenu();
         menu.close();
         menu.clearFormattingRequested();
     }
+
+    Timer {
+        id: formatSubLeaveTimer
+        interval: 220
+        onTriggered: if (!formatParentHover.hovered && !menu.formatSubHovered) menu.closeFormatSubMenu()
+    }
+    property bool formatSubHovered: false
 
     function act(kind: string): void {
         menu.itemTarget.forceActiveFocus();
@@ -91,94 +111,90 @@ ZPopupMenu {
         menu.close();
     }
 
-    ZPopupMenu {
-        id: formatSubMenu
-        objectName: "editMenuFormatSubmenu"
-        parent: T.Overlay.overlay
-        z: menu.z + 1
+    Loader {
+        id: formatSubMenuLoader
+        active: menu.formattingEnabled
+        sourceComponent: ZPopupMenu {
+            id: formatSubMenu
+            objectName: "editMenuFormatSubmenu"
+            parent: T.Overlay.overlay
+            z: menu.z + 1
 
-        Timer {
-            id: formatSubLeaveTimer
-            interval: 220
-            onTriggered: if (!formatParentHover.hovered && !formatSubHover.hovered) formatSubMenu.close()
-        }
-
-        function scheduleClose(): void {
-            formatSubLeaveTimer.restart();
-        }
-
-        contentItem: ColumnLayout {
-            spacing: Theme.dp(2)
-            HoverHandler {
-                id: formatSubHover
-                onHoveredChanged: if (!hovered) formatSubLeaveTimer.restart()
-            }
-            ZMenuRow {
-                objectName: "editFormatBold"
-                icon: "format_bold"
-                label: I18n.t("In đậm", "Bold")
-                shortcut: "Ctrl+B"
-                enabled: menu.hasSelection
-                onTriggered: menu.applyFormatStyle("b")
-            }
-            ZMenuRow {
-                objectName: "editFormatItalic"
-                icon: "format_italic"
-                label: I18n.t("In nghiêng", "Italic")
-                shortcut: "Ctrl+I"
-                enabled: menu.hasSelection
-                onTriggered: menu.applyFormatStyle("i")
-            }
-            ZMenuRow {
-                objectName: "editFormatUnderline"
-                icon: "format_underlined"
-                label: I18n.t("Gạch chân", "Underline")
-                shortcut: "Ctrl+U"
-                enabled: menu.hasSelection
-                onTriggered: menu.applyFormatStyle("u")
-            }
-            ZMenuRow {
-                objectName: "editFormatStrike"
-                icon: "format_strikethrough"
-                label: I18n.t("Gạch ngang", "Strikethrough")
-                shortcut: "Ctrl+Shift+X"
-                enabled: menu.hasSelection
-                onTriggered: menu.applyFormatStyle("s")
-            }
-            ZMenuDivider {}
-            ZMenuRow {
-                icon: "format_size"
-                label: I18n.t("Chữ lớn", "Large text")
-                enabled: menu.hasSelection
-                onTriggered: menu.applyFormatStyle("f_18")
-            }
-            ZMenuRow {
-                icon: "format_size"
-                label: I18n.t("Chữ nhỏ", "Small text")
-                enabled: menu.hasSelection
-                onTriggered: menu.applyFormatStyle("f_13")
-            }
-            ZMenuDivider {}
-            ZMenuRow {
-                icon: "format_list_bulleted"
-                label: I18n.t("Danh sách gạch đầu dòng", "Bulleted list")
-                enabled: menu.editable
-                onTriggered: menu.applyFormatList("lst_1")
-            }
-            ZMenuRow {
-                icon: "format_list_numbered"
-                label: I18n.t("Danh sách đánh số", "Numbered list")
-                enabled: menu.editable
-                onTriggered: menu.applyFormatList("lst_2")
-            }
-            ZMenuDivider {}
-            ZMenuRow {
-                objectName: "editFormatClear"
-                icon: "format_clear"
-                label: I18n.t("Xóa định dạng", "Clear formatting")
-                shortcut: "Ctrl+Shift+N"
-                enabled: menu.hasText
-                onTriggered: menu.applyClearFormatting()
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                HoverHandler {
+                    onHoveredChanged: {
+                        menu.formatSubHovered = hovered;
+                        if (!hovered) formatSubLeaveTimer.restart();
+                    }
+                }
+                ZMenuRow {
+                    objectName: "editFormatBold"
+                    icon: "format_bold"
+                    label: I18n.t("In đậm", "Bold")
+                    shortcut: "Ctrl+B"
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("b")
+                }
+                ZMenuRow {
+                    objectName: "editFormatItalic"
+                    icon: "format_italic"
+                    label: I18n.t("In nghiêng", "Italic")
+                    shortcut: "Ctrl+I"
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("i")
+                }
+                ZMenuRow {
+                    objectName: "editFormatUnderline"
+                    icon: "format_underlined"
+                    label: I18n.t("Gạch chân", "Underline")
+                    shortcut: "Ctrl+U"
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("u")
+                }
+                ZMenuRow {
+                    objectName: "editFormatStrike"
+                    icon: "format_strikethrough"
+                    label: I18n.t("Gạch ngang", "Strikethrough")
+                    shortcut: "Ctrl+Shift+X"
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("s")
+                }
+                ZMenuDivider {}
+                ZMenuRow {
+                    icon: "format_size"
+                    label: I18n.t("Chữ lớn", "Large text")
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("f_18")
+                }
+                ZMenuRow {
+                    icon: "format_size"
+                    label: I18n.t("Chữ nhỏ", "Small text")
+                    enabled: menu.hasSelection
+                    onTriggered: menu.applyFormatStyle("f_13")
+                }
+                ZMenuDivider {}
+                ZMenuRow {
+                    icon: "format_list_bulleted"
+                    label: I18n.t("Danh sách gạch đầu dòng", "Bulleted list")
+                    enabled: menu.editable
+                    onTriggered: menu.applyFormatList("lst_1")
+                }
+                ZMenuRow {
+                    icon: "format_list_numbered"
+                    label: I18n.t("Danh sách đánh số", "Numbered list")
+                    enabled: menu.editable
+                    onTriggered: menu.applyFormatList("lst_2")
+                }
+                ZMenuDivider {}
+                ZMenuRow {
+                    objectName: "editFormatClear"
+                    icon: "format_clear"
+                    label: I18n.t("Xóa định dạng", "Clear formatting")
+                    shortcut: "Ctrl+Shift+N"
+                    enabled: menu.hasText
+                    onTriggered: menu.applyClearFormatting()
+                }
             }
         }
     }
@@ -239,7 +255,7 @@ ZPopupMenu {
                 id: formatParentHover
                 onHoveredChanged: {
                     if (hovered) menu.openFormatSubMenu();
-                    else formatSubMenu.scheduleClose();
+                    else formatSubLeaveTimer.restart();
                 }
             }
         }
