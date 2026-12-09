@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Customizable Outgoing Call Sound & Custom Audio Files:** Added an **Outgoing call ringback** ("Nhạc chờ cuộc gọi đi") sound picker alongside **Incoming call ringtone** in Settings › Notifications (with built-in tones, a silent **Off** option, system sounds, and a browse button to pick custom `.wav`/`.ogg`/`.mp3`/`.flac`/`.m4a` files for message, incoming call, and outgoing call sounds), with distinct icon badges and live preview (fixes [#70](https://github.com/cpfriend1721994/zalos/issues/70)).
+- **Customizable Outgoing Call Sound & Custom Audio Files:** Added an **Outgoing call ringback** ("Nhạc chờ cuộc gọi đi") sound picker in Settings › Notifications and redesigned the three sound pickers (Message sound, Incoming call ringtone, Outgoing call ringback) into full-width single-row cards with icon badges, built-in tones, a silent **Off** option, system sounds, a browse button for custom `.wav`/`.ogg`/`.mp3`/`.flac`/`.m4a` files, and live preview (fixes [#70](https://github.com/cpfriend1721994/zalos/issues/70)).
 
 ### Changed
 
@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Disarmed `ZRoundedImage` offscreen mask FBOs when hidden or pooled, quantized `ChatMessageRow.inViewport` scroll checks, removed eager per-row sticker viewer wrappers, added `reuseItems: true` to sidebar search and Cloud lists, lazily instantiated filter-menu width probes and unloaded one-shot popups on close, short-circuited static date formatting for chats older than 7 days, and added `asynchronous`/`sourceSize` bounds on screenshot preview, map tiles, bank logos, and QR images.
 - **QML AOT Improvements:** Moved avatar initials/palette, media-source URL normalization, and 6-digit bank-hint checks to C++ `TextUtils`, and exposed typed `UiWindow.anyModalOpen`/`isChatFocused` flags (`14,040 / 14,192`, `98.93%` compiled).
 - **Keep Left Groups Visible Read-Only:** Leaving a group now keeps the conversation visible in chat in read-only mode (showing "Bạn đã bị xóa khỏi nhóm" / "You were removed from the group" and the **Delete conversation** button to clear its messages) instead of immediately closing and removing it.
+- **Linked Devices Badge:** Replaced the Sign out button on the current Zalos session row in Settings › Security › Linked devices with the **"This device"** ("Thiết bị này") badge.
 
 ### Fixed
 

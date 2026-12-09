@@ -203,22 +203,20 @@ ColumnLayout {
         onToggled: (value) => ZaloClient.notifySound = value
     }
 
-    SettingsSoundPicker {
-        title: I18n.t("Âm báo tin nhắn", "Message sound")
-        subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
-                         "Sound played when a new message arrives")
-        iconName: "bell"
-        soundType: "noti"
-        selectedKey: ZaloClient.selectedNotiSound
-        onPicked: (key) => ZaloClient.selectedNotiSound = key
-        options: messageSoundOptions
-    }
-
-    GridLayout {
+    ColumnLayout {
         Layout.fillWidth: true
-        columns: notificationsTab.width >= Theme.dp(480) ? 2 : 1
-        columnSpacing: 12
-        rowSpacing: 12
+        spacing: Theme.dp(10)
+
+        SettingsSoundPicker {
+            title: I18n.t("Âm báo tin nhắn", "Message sound")
+            subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
+                             "Sound played when a new message arrives")
+            iconName: "bell"
+            soundType: "noti"
+            selectedKey: ZaloClient.selectedNotiSound
+            onPicked: (key) => ZaloClient.selectedNotiSound = key
+            options: messageSoundOptions
+        }
 
         SettingsSoundPicker {
             title: I18n.t("Nhạc chuông cuộc gọi đến", "Incoming call ringtone")

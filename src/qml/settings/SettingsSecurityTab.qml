@@ -558,38 +558,14 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(3)
 
-                        RowLayout {
+                        Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            spacing: Theme.dp(6)
-
-                            Text {
-                                textFormat: Text.PlainText
-                                text: "Zalos"
-                                font.family: Theme.fontFamily
-                                font.weight: Font.DemiBold
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
-                            }
-
-                            Rectangle {
-                                Layout.preferredWidth: thisDeviceText.implicitWidth + Theme.dp(12)
-                                Layout.preferredHeight: Theme.dp(18)
-                                radius: Theme.radiusRound
-                                color: Theme.zaloBlue
-
-                                Text {
-                                    id: thisDeviceText
-                                    textFormat: Text.PlainText
-                                    anchors.centerIn: parent
-                                    text: I18n.t("Thiết bị này", "This device")
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontMicro
-                                    font.weight: Font.DemiBold
-                                    color: Theme.textOnColor
-                                }
-                            }
-
-                            Item { Layout.fillWidth: true }
+                            text: "Zalos"
+                            font.family: Theme.fontFamily
+                            font.weight: Font.DemiBold
+                            font.pixelSize: Theme.fontBody
+                            color: ThemeManager.textColor
                         }
 
                         Text {
@@ -604,11 +580,23 @@ ColumnLayout {
                         }
                     }
 
-                    ZButton {
-                        objectName: "signOutCurrentDeviceButton"
-                        variant: "danger"
-                        text: I18n.t("Đăng xuất", "Sign out")
-                        onClicked: ZaloClient.ui.requestLogoutConfirm()
+                    Rectangle {
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.preferredWidth: thisDeviceText.implicitWidth + Theme.dp(16)
+                        Layout.preferredHeight: Theme.dp(24)
+                        radius: Theme.radiusRound
+                        color: Theme.zaloBlue
+
+                        Text {
+                            id: thisDeviceText
+                            textFormat: Text.PlainText
+                            anchors.centerIn: parent
+                            text: I18n.t("Thiết bị này", "This device")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                            color: Theme.textOnColor
+                        }
                     }
                 }
             }
