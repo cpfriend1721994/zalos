@@ -836,6 +836,24 @@ private slots:
             QCOMPARE(client.readPointForTesting("g-rp-late"), 9907ULL);
             emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-sub"}, {"lastMsgId", "9"}, {"type", 2}, {"sct", 1}}});
             QCOMPARE(client.readPointForTesting("u-rp-sub"), 0ULL);
+
+            emit session->messagesReceived(QJsonArray{msg("8821", "u-rp-oa"), msg("8822", "u-rp-oa")}, false, false);
+            QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 2);
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-oa"}, {"lastMsgId", "8821"}}});
+            QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 1);
+            client.selectConversation("u-rp-oa", "OA", "");
+            QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
+            QCOMPARE(client.readPointForTesting("u-rp-oa"), 8822ULL);
+        }
+        {
+            ZaloClient reloaded;
+            reloaded.setMyUidForTesting(QStringLiteral("u-me"));
+            reloaded.openOfflineCacheForTesting(owner);
+            QCOMPARE(reloaded.readPointForTesting("u-rp-oa"), 8822ULL);
+            QCOMPARE(reloaded.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
+            emit reloaded.apiClient()->session()->readPointsReceived(
+                QJsonArray{QJsonObject{{"idTo", "u-rp-oa"}, {"lastMsgId", "8821"}}});
+            QCOMPARE(reloaded.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
         }
         {
             ZaloClient reloaded;
