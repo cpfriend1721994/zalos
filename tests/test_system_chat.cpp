@@ -1583,22 +1583,13 @@ private slots:
         QVERIFY(client.mapUrlFor(QStringLiteral("osm"), 10.776889, 106.700806).contains(QStringLiteral("openstreetmap.org")));
         QVERIFY(client.mapUrlFor(QStringLiteral("here"), 10.776889, 106.700806).contains(QStringLiteral("share.here.com")));
         QVERIFY(client.mapUrlFor(QStringLiteral("waze"), 10.776889, 106.700806).contains(QStringLiteral("waze.com")));
-        QVERIFY(client.mapUrlFor(QStringLiteral("vietmap"), 10.776889, 106.700806).contains(QStringLiteral("maps.vietmap.vn")));
-        std::function<QQuickItem*(QQuickItem*, const QString&)> findVisual =
-            [&](QQuickItem* root, const QString& name) -> QQuickItem* {
-                if (!root) return nullptr;
-                if (root->objectName() == name) return root;
-                for (QQuickItem* child : root->childItems()) {
-                    if (auto* hit = findVisual(child, name)) return hit;
-                }
-                return nullptr;
-            };
-        auto* vietmapOpt = findVisual(tabItem, QStringLiteral("mapProviderOption_vietmap"));
-        QVERIFY(vietmapOpt != nullptr);
-        QCOMPARE(vietmapOpt->property("selected").toBool(), false);
+        QVERIFY(client.mapUrlFor(QStringLiteral("vietmap"), 10.776889, 106.700806).contains(QStringLiteral("tools.vietmap.vn/live/?cp=10.776889,106.700806")));
+        auto* mapCombo = tabItem->findChild<QQuickItem*>(QStringLiteral("mapProviderCombo"));
+        QVERIFY(mapCombo != nullptr);
+        QCOMPARE(mapCombo->property("currentIndex").toInt(), 0);
         client.setMapProvider(QStringLiteral("vietmap"));
         QCOMPARE(client.mapProvider(), QStringLiteral("vietmap"));
-        QCOMPARE(vietmapOpt->property("selected").toBool(), true);
+        QCOMPARE(mapCombo->property("currentIndex").toInt(), 5);
         client.setMapProvider(QStringLiteral("google"));
     }
 

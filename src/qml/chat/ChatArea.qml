@@ -3377,12 +3377,12 @@ Rectangle {
 
     ListModel {
         id: chatMapProvidersModel
-        ListElement { provider: "google"; label: "Google Maps"; iconName: "map_google" }
-        ListElement { provider: "apple"; label: "Apple Maps"; iconName: "map_apple" }
-        ListElement { provider: "osm"; label: "OpenStreetMap"; iconName: "map_osm" }
-        ListElement { provider: "here"; label: "HERE WeGo"; iconName: "map_here" }
-        ListElement { provider: "waze"; label: "Waze"; iconName: "map_waze" }
-        ListElement { provider: "vietmap"; label: "Vietmap"; iconName: "map_vietmap" }
+        ListElement { provider: "google"; title: "Google Maps"; iconName: "map_google" }
+        ListElement { provider: "apple"; title: "Apple Maps"; iconName: "map_apple" }
+        ListElement { provider: "osm"; title: "OpenStreetMap"; iconName: "map_osm" }
+        ListElement { provider: "here"; title: "HERE WeGo"; iconName: "map_here" }
+        ListElement { provider: "waze"; title: "Waze"; iconName: "map_waze" }
+        ListElement { provider: "vietmap"; title: "Vietmap"; iconName: "map_vietmap" }
     }
 
     Component {
@@ -3390,7 +3390,7 @@ Rectangle {
         ZPopupMenu {
             id: mapPickerMenu
             objectName: "locationMapPickerMenu"
-            minMenuWidth: Theme.dp(190)
+            minMenuWidth: Theme.dp(180)
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
                 Repeater {
@@ -3398,13 +3398,11 @@ Rectangle {
                     delegate: ZMenuRow {
                         id: mapPickRow
                         required property string provider
-                        required property string label
+                        required property string title
                         required property string iconName
                         objectName: "mapPickItem_" + mapPickRow.provider
                         icon: mapPickRow.iconName
-                        label: mapPickRow.label
-                        checkable: true
-                        checked: ZaloClient.mapProvider === mapPickRow.provider
+                        label: mapPickRow.title
                         onTriggered: {
                             ZaloClient.openLocationInMap(mapPickRow.provider, root.mapPickerLat,
                                                          root.mapPickerLng, root.mapPickerLabel,

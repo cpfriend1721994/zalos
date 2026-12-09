@@ -14,7 +14,7 @@ assignees: ''
 What went wrong, in one or two sentences.
 
 **Environment**
-- Zalos version: run `zalos --version` (or `./Zalos-*-x86_64.AppImage --version`) [e.g. 1.4.6]
+- Zalos version: run `zalos --version` (or `./Zalos-*-x86_64.AppImage --version`) [e.g. 1.5.0]
 - Package type: AppImage / `.deb` / `.rpm` / Snap / Nix / built from source
 - OS and version: e.g. Fedora 43, Ubuntu 24.04
 - Desktop environment and version: e.g. GNOME 48, KDE Plasma 6.3

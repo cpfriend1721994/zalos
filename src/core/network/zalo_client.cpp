@@ -1864,7 +1864,7 @@ QString ZaloClient::mapUrlFor(const QString& provider, double lat, double lng, c
         return QStringLiteral("https://waze.com/ul?ll=%1,%2&navigate=yes").arg(latStr, lngStr);
     }
     if (key == QLatin1String("vietmap")) {
-        return QStringLiteral("https://maps.vietmap.vn/?lat=%1&lng=%2#16/%1/%2").arg(latStr, lngStr);
+        return QStringLiteral("https://tools.vietmap.vn/live/?cp=%1,%2&z=16").arg(latStr, lngStr);
     }
     return QStringLiteral("https://www.google.com/maps/search/?api=1&query=%1,%2").arg(latStr, lngStr);
 }

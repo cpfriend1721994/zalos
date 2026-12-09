@@ -324,12 +324,12 @@ ZPopupMenu {
     }
     ListModel {
         id: mapProvidersModel
-        ListElement { provider: "google"; label: "Google Maps"; iconName: "map_google" }
-        ListElement { provider: "apple"; label: "Apple Maps"; iconName: "map_apple" }
-        ListElement { provider: "osm"; label: "OpenStreetMap"; iconName: "map_osm" }
-        ListElement { provider: "here"; label: "HERE WeGo"; iconName: "map_here" }
-        ListElement { provider: "waze"; label: "Waze"; iconName: "map_waze" }
-        ListElement { provider: "vietmap"; label: "Vietmap"; iconName: "map_vietmap" }
+        ListElement { provider: "google"; title: "Google Maps"; iconName: "map_google" }
+        ListElement { provider: "apple"; title: "Apple Maps"; iconName: "map_apple" }
+        ListElement { provider: "osm"; title: "OpenStreetMap"; iconName: "map_osm" }
+        ListElement { provider: "here"; title: "HERE WeGo"; iconName: "map_here" }
+        ListElement { provider: "waze"; title: "Waze"; iconName: "map_waze" }
+        ListElement { provider: "vietmap"; title: "Vietmap"; iconName: "map_vietmap" }
     }
 
     Loader {
@@ -346,7 +346,7 @@ ZPopupMenu {
             parent: T.Overlay.overlay
             modal: false
             focus: false
-            minMenuWidth: Theme.dp(190)
+            minMenuWidth: Theme.dp(180)
             closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
             onWidthChanged: if (mapSubMenu.opened) messageMenu.positionMapSubMenu()
             onHeightChanged: if (mapSubMenu.opened) messageMenu.positionMapSubMenu()
@@ -357,13 +357,11 @@ ZPopupMenu {
                     delegate: ZMenuRow {
                         id: mapRow
                         required property string provider
-                        required property string label
+                        required property string title
                         required property string iconName
                         objectName: "mapSubItem_" + mapRow.provider
                         icon: mapRow.iconName
-                        label: mapRow.label
-                        checkable: true
-                        checked: ZaloClient.mapProvider === mapRow.provider
+                        label: mapRow.title
                         onTriggered: {
                             ZaloClient.openLocationInMap(mapRow.provider, messageMenu.messageLat,
                                                          messageMenu.messageLng, messageMenu.messageText,

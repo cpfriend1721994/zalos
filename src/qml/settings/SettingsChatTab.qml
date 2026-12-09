@@ -471,14 +471,29 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SettingsToggleRow {
+    RowLayout {
         objectName: "splitPriorityInboxToggle"
         visible: ZaloClient.isLoggedIn
-        title: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
-        subtitle: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
-                         "Syncs with your phone to separate lower-priority chats into Other")
-        checked: ZaloClient.splitPriorityInbox
-        onToggled: (v) => ZaloClient.splitPriorityInbox = v
+        Layout.fillWidth: true
+        spacing: Theme.dp(12)
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.dp(4)
+            SettingsSectionTitle {
+                text: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
+            }
+            SettingsSectionHint {
+                text: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
+                             "Syncs with your phone to separate lower-priority chats into Other")
+            }
+        }
+
+        ZSwitch {
+            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            checked: ZaloClient.splitPriorityInbox
+            onToggled: (v) => ZaloClient.splitPriorityInbox = v
+        }
     }
 
     Rectangle {
@@ -487,73 +502,52 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    ColumnLayout {
+    RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.dp(4)
-        SettingsSectionTitle { text: I18n.t("Bản đồ mặc định", "Default map") }
-        SettingsSectionHint {
-            text: I18n.t("Chọn dịch vụ bản đồ mở khi nhấn vào tin nhắn chia sẻ vị trí",
-                         "Choose which map service opens when clicking a shared location message")
+        spacing: Theme.dp(12)
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.dp(4)
+            SettingsSectionTitle { text: I18n.t("Bản đồ mặc định", "Default map") }
+            SettingsSectionHint {
+                text: I18n.t("Chọn dịch vụ bản đồ mở khi nhấn vào tin nhắn chia sẻ vị trí",
+                             "Choose which map service opens when clicking a shared location message")
+            }
         }
-    }
 
-    ListModel {
-        id: mapProvidersModel
-        ListElement { provider: "google"; label: "Google Maps"; iconName: "map_google" }
-        ListElement { provider: "apple"; label: "Apple Maps"; iconName: "map_apple" }
-        ListElement { provider: "osm"; label: "OpenStreetMap"; iconName: "map_osm" }
-        ListElement { provider: "here"; label: "HERE WeGo"; iconName: "map_here" }
-        ListElement { provider: "waze"; label: "Waze"; iconName: "map_waze" }
-        ListElement { provider: "vietmap"; label: "Vietmap"; iconName: "map_vietmap" }
-    }
-
-    Flow {
-        Layout.fillWidth: true
-        spacing: Theme.dp(8)
-
-        Repeater {
-            model: mapProvidersModel
-            delegate: Rectangle {
-                id: mapOpt
-                required property string provider
-                required property string label
-                required property string iconName
-                readonly property bool selected: ZaloClient.mapProvider === mapOpt.provider
-                objectName: "mapProviderOption_" + mapOpt.provider
-                width: Math.ceil(mapOptRow.implicitWidth) + Theme.dp(22)
-                height: Theme.dp(36)
-                radius: Theme.radiusMedium
-                color: mapOpt.selected ? ThemeManager.accentTonalColor
-                       : (mapOptMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor)
-                border.color: mapOpt.selected ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: mapOpt.selected ? 1.5 : 1
-
-                RowLayout {
-                    id: mapOptRow
-                    anchors.centerIn: parent
-                    spacing: Theme.dp(7)
-                    ZIcon {
-                        name: mapOpt.iconName
-                        size: 16
-                        color: mapOpt.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
-                    }
-                    Text {
-                        text: mapOpt.label
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: mapOpt.selected ? Font.DemiBold : Font.Normal
-                        color: mapOpt.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                    }
-                }
-
-                MouseArea {
-                    id: mapOptMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.mapProvider = mapOpt.provider
-                }
+        ZComboBox {
+            id: mapProviderCombo
+            objectName: "mapProviderCombo"
+            Layout.alignment: Qt.AlignVCenter
+            chromeMinimumWidth: Theme.dp(180)
+            readonly property list<var> options: [
+                { provider: "google", title: "Google Maps", iconName: "map_google" },
+                { provider: "apple", title: "Apple Maps", iconName: "map_apple" },
+                { provider: "osm", title: "OpenStreetMap", iconName: "map_osm" },
+                { provider: "here", title: "HERE WeGo", iconName: "map_here" },
+                { provider: "waze", title: "Waze", iconName: "map_waze" },
+                { provider: "vietmap", title: "Vietmap", iconName: "map_vietmap" }
+            ]
+            model: mapProviderCombo.options
+            textRole: "title"
+            iconRole: "iconName"
+            currentIndex: {
+                const cur = ZaloClient.mapProvider;
+                if (cur === "apple") return 1;
+                if (cur === "osm") return 2;
+                if (cur === "here") return 3;
+                if (cur === "waze") return 4;
+                if (cur === "vietmap") return 5;
+                return 0;
+            }
+            onActivated: (idx) => {
+                if (idx === 1) ZaloClient.mapProvider = "apple";
+                else if (idx === 2) ZaloClient.mapProvider = "osm";
+                else if (idx === 3) ZaloClient.mapProvider = "here";
+                else if (idx === 4) ZaloClient.mapProvider = "waze";
+                else if (idx === 5) ZaloClient.mapProvider = "vietmap";
+                else ZaloClient.mapProvider = "google";
             }
         }
     }
