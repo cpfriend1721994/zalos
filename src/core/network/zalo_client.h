@@ -232,6 +232,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool labelFolderShowCount READ labelFolderShowCount WRITE setLabelFolderShowCount NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString currentDeviceSummary READ currentDeviceSummary CONSTANT FINAL)
     Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
@@ -553,6 +554,8 @@ public:
     QString currentDeviceSummary() const;
     bool composerCompact() const { return m_composerCompact; }
     Q_INVOKABLE void setComposerCompact(bool val);
+    QString mapProvider() const { return m_mapProvider; }
+    Q_INVOKABLE void setMapProvider(const QString& provider);
     void setShowLabelFolders(bool val);
     bool showBusinessButton() const { return m_showBusinessButton; }
     void setShowBusinessButton(bool val);
@@ -848,6 +851,9 @@ public:
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
     Q_INVOKABLE void openLink(const QString& url, const QString& title = QString(), const QString& thumb = QString());
+    Q_INVOKABLE QString mapUrlFor(const QString& provider, double lat, double lng, const QString& label = QString()) const;
+    Q_INVOKABLE void openLocationInMap(const QString& provider, double lat, double lng,
+                                       const QString& label = QString(), const QString& fallbackHref = QString());
     bool openDeepLink(const QString& url);
     Q_INVOKABLE bool openExternalUrl(const QString& url);
     Q_INVOKABLE QString linkifyText(const QString& text) const;
@@ -1532,6 +1538,7 @@ private:
     QString m_labelFolderBadge{QStringLiteral("initials")};
     bool m_labelFolderShowCount{false};
     bool m_composerCompact{true};
+    QString m_mapProvider{QStringLiteral("google")};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};
     bool m_hardwareAcceleration{false};

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Zalos
 
 ZPopupMenu {
@@ -12,6 +13,13 @@ ZPopupMenu {
     readonly property int bankHintCount: TextUtils.hasSixDigits(messageText) ? ZaloClient.bankHintCount(messageText) : 0
     property string messageType: ""
     property string messageUrl: ""
+    property bool messageHasCoords: false
+    property real messageLat: 0
+    property real messageLng: 0
+    property int messageBankBin: 0
+    property string messageBankName: ""
+    property string messageBankAccount: ""
+    property string messageBankHolder: ""
     signal viewerRequested(string msgId)
     signal selectionRequested(string msgId)
     signal saveImageRequested()
@@ -25,6 +33,77 @@ ZPopupMenu {
 
     readonly property string msgId: messageMenu.messageId
     readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)
+    readonly property bool isBankCardSavable: messageMenu.messageType === "bankcard"
+                                              && (messageMenu.messageBankAccount !== "" || messageMenu.messageBankBin > 0)
+    readonly property bool hasMapSubmenu: messageMenu.messageType === "location" && messageMenu.messageHasCoords
+
+    function buildBankPrefill(): string {
+        if (!messageMenu.isBankCardSavable) return messageMenu.messageText;
+        const bankLabel = messageMenu.messageBankBin > 0
+                          ? ZaloClient.bankDirectory.shortName(messageMenu.messageBankBin)
+                          : "";
+        const bank = bankLabel !== "" ? bankLabel : messageMenu.messageBankName;
+        let out = bank;
+        if (messageMenu.messageBankAccount !== "") {
+            out = out !== "" ? (out + " " + messageMenu.messageBankAccount) : messageMenu.messageBankAccount;
+        }
+        if (messageMenu.messageBankHolder !== "") {
+            out = out !== "" ? (out + " " + messageMenu.messageBankHolder) : messageMenu.messageBankHolder;
+        }
+        return out !== "" ? out : messageMenu.messageText;
+    }
+
+    function positionMapSubMenu(): void {
+        if (!messageMenu.hasMapSubmenu) return;
+        const sub = mapSubMenuLoader.item as ZPopupMenu;
+        if (sub === null) return;
+        const overlay = T.Overlay.overlay;
+        if (overlay === null) return;
+        const gap = Theme.dp(4);
+        const dp6 = Theme.dp(6);
+        const overlayW = overlay.width;
+        const overlayH = overlay.height;
+        const menuOrigin = messageMenu.contentItem.mapToItem(overlay, -messageMenu.leftPadding, 0);
+        const parentX = menuOrigin.x;
+        const parentW = messageMenu.width;
+        const subW = Math.max(sub.width, sub.implicitWidth);
+        const subH = Math.max(sub.height, sub.implicitHeight);
+        const p = mapMenuRow.mapToItem(overlay, 0, 0);
+        const rightX = parentX + parentW + gap;
+        const leftX = parentX - subW - gap;
+        if (rightX + subW <= overlayW - 8) {
+            sub.x = rightX;
+        } else if (leftX >= 8) {
+            sub.x = leftX;
+        } else if (parentW + gap + subW <= overlayW - 16) {
+            const shiftedX = Math.max(8, overlayW - 8 - subW - gap - parentW);
+            messageMenu.x -= (parentX - shiftedX);
+            sub.x = shiftedX + parentW + gap;
+        } else {
+            sub.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
+        }
+        sub.y = Math.max(8, Math.min(p.y - dp6, overlayH - subH - 8));
+    }
+
+    function openMapSubMenu(): void {
+        if (!messageMenu.hasMapSubmenu) return;
+        mapSubMenuLoader.active = true;
+        const sub = mapSubMenuLoader.item as ZPopupMenu;
+        if (sub === null) return;
+        const subOpened = sub.opened;
+        messageMenu.positionMapSubMenu();
+        if (!subOpened) {
+            sub.open();
+            messageMenu.positionMapSubMenu();
+        }
+    }
+
+    function closeMapSubMenu(): void {
+        const sub = mapSubMenuLoader.item as ZPopupMenu;
+        if (sub !== null) sub.close();
+    }
+
+    onClosed: messageMenu.closeMapSubMenu()
 
     contentItem: ColumnLayout {
         spacing: Theme.dp(2)
@@ -166,10 +245,26 @@ ZPopupMenu {
         }
         ZMenuRow {
             objectName: "menuSaveBankRow"
-            visible: messageMenu.bankHintCount > 0
+            visible: messageMenu.isBankCardSavable || messageMenu.bankHintCount > 0
             icon: "bank"
-            label: I18n.t("Lưu tài khoản ngân hàng trong tin nhắn", "Save bank account from message")
-            onTriggered: { ZaloClient.ui.openBankAccounts(messageMenu.messageText); messageMenu.close(); }
+            label: messageMenu.isBankCardSavable
+                   ? I18n.t("Lưu tài khoản ngân hàng", "Save bank account")
+                   : I18n.t("Lưu tài khoản ngân hàng trong tin nhắn", "Save bank account from message")
+            onTriggered: { ZaloClient.ui.openBankAccounts(messageMenu.buildBankPrefill()); messageMenu.close(); }
+        }
+        ZMenuRow {
+            id: mapMenuRow
+            objectName: "menuChooseMapRow"
+            visible: messageMenu.hasMapSubmenu
+            icon: "location"
+            label: I18n.t("Chọn bản đồ", "Choose map")
+            hasSubmenu: true
+            onTriggered: messageMenu.openMapSubMenu()
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered && messageMenu.opened) messageMenu.openMapSubMenu();
+                }
+            }
         }
         ZMenuRow {
             objectName: "menuForwardRow"
@@ -227,6 +322,61 @@ ZPopupMenu {
             onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
         }
     }
+    ListModel {
+        id: mapProvidersModel
+        ListElement { provider: "google"; label: "Google Maps"; iconName: "map_google" }
+        ListElement { provider: "apple"; label: "Apple Maps"; iconName: "map_apple" }
+        ListElement { provider: "osm"; label: "OpenStreetMap"; iconName: "map_osm" }
+        ListElement { provider: "here"; label: "HERE WeGo"; iconName: "map_here" }
+        ListElement { provider: "waze"; label: "Waze"; iconName: "map_waze" }
+        ListElement { provider: "vietmap"; label: "Vietmap"; iconName: "map_vietmap" }
+    }
+
+    Loader {
+        id: mapSubMenuLoader
+        active: false
+        sourceComponent: mapSubMenuComponent
+    }
+
+    Component {
+        id: mapSubMenuComponent
+        ZPopupMenu {
+            id: mapSubMenu
+            objectName: "messageMapSubMenu"
+            parent: T.Overlay.overlay
+            modal: false
+            focus: false
+            minMenuWidth: Theme.dp(190)
+            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+            onWidthChanged: if (mapSubMenu.opened) messageMenu.positionMapSubMenu()
+            onHeightChanged: if (mapSubMenu.opened) messageMenu.positionMapSubMenu()
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                Repeater {
+                    model: mapProvidersModel
+                    delegate: ZMenuRow {
+                        id: mapRow
+                        required property string provider
+                        required property string label
+                        required property string iconName
+                        objectName: "mapSubItem_" + mapRow.provider
+                        icon: mapRow.iconName
+                        label: mapRow.label
+                        checkable: true
+                        checked: ZaloClient.mapProvider === mapRow.provider
+                        onTriggered: {
+                            ZaloClient.openLocationInMap(mapRow.provider, messageMenu.messageLat,
+                                                         messageMenu.messageLng, messageMenu.messageText,
+                                                         messageMenu.messageUrl);
+                            mapSubMenu.close();
+                            messageMenu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     ZConfirmDialog {
         id: reportMessageConfirm
         objectName: "reportMessageConfirmDialog"

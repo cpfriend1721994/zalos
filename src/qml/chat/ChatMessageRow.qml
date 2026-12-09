@@ -11,6 +11,7 @@ Item {
 
     signal focusComposerRequested()
     signal openMessageMenuRequested(Item item, var msg, real mx, real my)
+    signal openMapPickerRequested(Item anchor, real lat, real lng, string label, string fallbackHref)
     signal openReactionDetailsRequested(string msgId, Item anchor)
     signal openSeenDetailsRequested(var uids)
     signal openViewerRequested(string msgId)
@@ -1196,6 +1197,8 @@ Item {
                                 senderAvatar: msgRow.senderAvatar
                                 senderName: msgRow.senderName
                                 text: msgRow.text
+                                onMapPickerRequested: (anchor, lat, lng, label, fallbackHref) =>
+                                    msgRow.openMapPickerRequested(anchor, lat, lng, label, fallbackHref)
                             }
                         }
 

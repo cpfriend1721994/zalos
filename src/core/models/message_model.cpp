@@ -995,6 +995,8 @@ int MessageModel::actionsFor(const MessageItem& item) {
         actions = ActionReply | ActionForward | ActionMenu;
     } else if (type == QLatin1String("sticker") || type == QLatin1String("voice") || type == QLatin1String("card")) {
         actions = ActionReply | ActionMenu;
+    } else if (type == QLatin1String("bankcard")) {
+        actions = ActionMenu;
     }
     if (!isServerId(item.id)) actions &= ActionCopy | ActionMenu;
     return actions;
@@ -1023,7 +1025,14 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"canReply", (actions & ActionReply) != 0},
             {"canForward", (actions & ActionForward) != 0},
             {"canCopy", (actions & ActionCopy) != 0},
-            {"hasMenu", (actions & ActionMenu) != 0}
+            {"hasMenu", (actions & ActionMenu) != 0},
+            {"hasCoords", item.extra.value(QStringLiteral("hasCoords")).toBool()},
+            {"lat", item.extra.value(QStringLiteral("lat")).toDouble()},
+            {"lng", item.extra.value(QStringLiteral("lng")).toDouble()},
+            {"bankBin", item.extra.value(QStringLiteral("binBank")).toInt()},
+            {"bankName", item.extra.value(QStringLiteral("bankName")).toString()},
+            {"bankAccount", item.extra.value(QStringLiteral("accountNumber")).toString()},
+            {"bankHolder", item.extra.value(QStringLiteral("accountHolder")).toString()}
         };
     };
     const int activeRow = m_activeRowById.value(msgId, -1);

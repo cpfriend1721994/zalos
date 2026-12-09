@@ -157,6 +157,25 @@ Rectangle {
     property ZPopup reactionPopupItem: null
     property ZPopup seenPopupItem: null
     property ChatMessageMenu messageMenuItem: null
+    property ZPopupMenu mapPickerMenuItem: null
+    property real mapPickerLat: 0
+    property real mapPickerLng: 0
+    property string mapPickerLabel: ""
+    property string mapPickerFallbackHref: ""
+    function mapPickerMenuPopup(): ZPopupMenu {
+        if (!root.mapPickerMenuItem) root.mapPickerMenuItem = mapPickerMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
+        return root.mapPickerMenuItem;
+    }
+    function openMapPicker(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void {
+        root.mapPickerLat = lat;
+        root.mapPickerLng = lng;
+        root.mapPickerLabel = label;
+        root.mapPickerFallbackHref = fallbackHref;
+        const menu = root.mapPickerMenuPopup();
+        const p = root.mappedPoint(anchor, 0, anchor.height + Theme.dp(4));
+        root.placePopup(menu, p.x, p.y);
+        menu.open();
+    }
     function reactionPopupWindow(): ZPopup {
         if (!root.reactionPopupItem) root.reactionPopupItem = reactionPopupComponent.createObject(root, { parent: root }) as ZPopup;
         return root.reactionPopupItem;
@@ -283,6 +302,13 @@ Rectangle {
         menu.canReply = JsonField.flag(info, "canReply");
         menu.canForward = JsonField.flag(info, "canForward");
         menu.canCopy = JsonField.flag(info, "canCopy");
+        menu.messageHasCoords = JsonField.flag(info, "hasCoords");
+        menu.messageLat = JsonField.num(info, "lat");
+        menu.messageLng = JsonField.num(info, "lng");
+        menu.messageBankBin = Math.round(JsonField.num(info, "bankBin"));
+        menu.messageBankName = JsonField.str(info, "bankName");
+        menu.messageBankAccount = JsonField.str(info, "bankAccount");
+        menu.messageBankHolder = JsonField.str(info, "bankHolder");
         root.menuMessageId = JsonField.str(msg, "id");
         root.menuMessageText = JsonField.str(msg, "text");
         root.menuMessageIsMine = JsonField.flag(msg, "isMine");
@@ -1398,6 +1424,7 @@ Rectangle {
                     flashMsgId: root.flashMsgId
                     onFocusComposerRequested: msgInput.forceActiveFocus()
                     onOpenMessageMenuRequested: (item, msg, mx, my) => root.openMessageMenu(item, msg, mx, my)
+                    onOpenMapPickerRequested: (anchor, lat, lng, label, fallbackHref) => root.openMapPicker(anchor, lat, lng, label, fallbackHref)
                     onOpenReactionDetailsRequested: (msgId, anchor) => root.openReactionDetails(msgId, anchor)
                     onOpenSeenDetailsRequested: (uids) => root.openSeenDetails(uids)
                     onOpenViewerRequested: (msgId) => root.openViewer(msgId)
@@ -3345,6 +3372,48 @@ Rectangle {
                     }
                 }
             }
+    }
+
+    ListModel {
+        id: chatMapProvidersModel
+        ListElement { provider: "google"; label: "Google Maps"; iconName: "map_google" }
+        ListElement { provider: "apple"; label: "Apple Maps"; iconName: "map_apple" }
+        ListElement { provider: "osm"; label: "OpenStreetMap"; iconName: "map_osm" }
+        ListElement { provider: "here"; label: "HERE WeGo"; iconName: "map_here" }
+        ListElement { provider: "waze"; label: "Waze"; iconName: "map_waze" }
+        ListElement { provider: "vietmap"; label: "Vietmap"; iconName: "map_vietmap" }
+    }
+
+    Component {
+        id: mapPickerMenuComponent
+        ZPopupMenu {
+            id: mapPickerMenu
+            objectName: "locationMapPickerMenu"
+            minMenuWidth: Theme.dp(190)
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                Repeater {
+                    model: chatMapProvidersModel
+                    delegate: ZMenuRow {
+                        id: mapPickRow
+                        required property string provider
+                        required property string label
+                        required property string iconName
+                        objectName: "mapPickItem_" + mapPickRow.provider
+                        icon: mapPickRow.iconName
+                        label: mapPickRow.label
+                        checkable: true
+                        checked: ZaloClient.mapProvider === mapPickRow.provider
+                        onTriggered: {
+                            ZaloClient.openLocationInMap(mapPickRow.provider, root.mapPickerLat,
+                                                         root.mapPickerLng, root.mapPickerLabel,
+                                                         root.mapPickerFallbackHref);
+                            mapPickerMenu.close();
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Component {

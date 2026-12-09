@@ -508,7 +508,8 @@ private slots:
         QCOMPARE(actions("sticker"), Reply | Menu);
         QCOMPARE(actions("voice"), Reply | Menu);
         QCOMPARE(actions("card"), Reply | Menu);
-        for (const char* none : {"call", "system", "ecard", "poll", "bankcard", "unknown"})
+        QCOMPARE(actions("bankcard"), int(Menu));
+        for (const char* none : {"call", "system", "ecard", "poll", "unknown"})
             QCOMPARE(actions(QString::fromLatin1(none)), 0);
         QCOMPARE(actions("link", "1", {{"template", true}}), 0);
         QCOMPARE(actions("text", "local-1-1"), Copy | Menu);

@@ -1571,6 +1571,35 @@ private slots:
         QCOMPARE(client.composerCompact(), true);
         QCOMPARE(compactOpt->property("selected").toBool(), true);
         QCOMPARE(classicOpt->property("selected").toBool(), false);
+
+        {
+            QSettings settings;
+            settings.remove(QStringLiteral("settings/mapProvider"));
+        }
+        client.setMapProvider(QStringLiteral("invalid"));
+        QCOMPARE(client.mapProvider(), QStringLiteral("google"));
+        QVERIFY(client.mapUrlFor(QStringLiteral("google"), 10.776889, 106.700806).contains(QStringLiteral("google.com/maps")));
+        QVERIFY(client.mapUrlFor(QStringLiteral("apple"), 10.776889, 106.700806, QStringLiteral("Saigon")).contains(QStringLiteral("maps.apple.com")));
+        QVERIFY(client.mapUrlFor(QStringLiteral("osm"), 10.776889, 106.700806).contains(QStringLiteral("openstreetmap.org")));
+        QVERIFY(client.mapUrlFor(QStringLiteral("here"), 10.776889, 106.700806).contains(QStringLiteral("share.here.com")));
+        QVERIFY(client.mapUrlFor(QStringLiteral("waze"), 10.776889, 106.700806).contains(QStringLiteral("waze.com")));
+        QVERIFY(client.mapUrlFor(QStringLiteral("vietmap"), 10.776889, 106.700806).contains(QStringLiteral("maps.vietmap.vn")));
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findVisual =
+            [&](QQuickItem* root, const QString& name) -> QQuickItem* {
+                if (!root) return nullptr;
+                if (root->objectName() == name) return root;
+                for (QQuickItem* child : root->childItems()) {
+                    if (auto* hit = findVisual(child, name)) return hit;
+                }
+                return nullptr;
+            };
+        auto* vietmapOpt = findVisual(tabItem, QStringLiteral("mapProviderOption_vietmap"));
+        QVERIFY(vietmapOpt != nullptr);
+        QCOMPARE(vietmapOpt->property("selected").toBool(), false);
+        client.setMapProvider(QStringLiteral("vietmap"));
+        QCOMPARE(client.mapProvider(), QStringLiteral("vietmap"));
+        QCOMPARE(vietmapOpt->property("selected").toBool(), true);
+        client.setMapProvider(QStringLiteral("google"));
     }
 
     void testBatchOneMessageTypesAndRoster() {

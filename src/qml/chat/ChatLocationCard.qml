@@ -13,6 +13,7 @@ ColumnLayout {
     property string senderAvatar
     property string senderName
     property string text
+    signal mapPickerRequested(Item anchor, real lat, real lng, string label, string fallbackHref)
     spacing: 8
     readonly property bool hasCoords: JsonField.flag(locCard.extra, "hasCoords")
     readonly property real lat: locCard.hasCoords ? JsonField.num(locCard.extra, "lat") : 0
@@ -198,18 +199,47 @@ ColumnLayout {
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
-            Text {
-                visible: locCard.href.length > 0
-                text: I18n.t("Mở bản đồ", "Open map")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: Theme.linkColor
+            Item {
+                id: chooseMapLink
+                objectName: "locationChooseMapLink"
+                visible: locCard.hasCoords || locCard.href.length > 0
+                Layout.preferredWidth: chooseMapText.implicitWidth
+                Layout.preferredHeight: chooseMapText.implicitHeight
+                z: 2
+                Text {
+                    id: chooseMapText
+                    text: I18n.t("Chọn bản đồ", "Choose map")
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    font.underline: chooseMapMouse.containsMouse
+                    color: Theme.linkColor
+                }
+                MouseArea {
+                    id: chooseMapMouse
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (locCard.hasCoords)
+                            locCard.mapPickerRequested(chooseMapLink, locCard.lat, locCard.lng, locCard.text, locCard.href);
+                        else if (locCard.href.length > 0)
+                            ZaloClient.openLink(locCard.href);
+                    }
+                }
             }
         }
     }
 
     TapHandler {
-        onTapped: if (locCard.href.length > 0) ZaloClient.openLink(locCard.href)
+        onTapped: {
+            if (chooseMapMouse.containsMouse) return;
+            if (locCard.hasCoords)
+                ZaloClient.openLocationInMap(ZaloClient.mapProvider, locCard.lat, locCard.lng, locCard.text, locCard.href);
+            else if (locCard.href.length > 0)
+                ZaloClient.openLink(locCard.href);
+        }
     }
-    HoverHandler { cursorShape: locCard.href.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+    HoverHandler { cursorShape: (locCard.hasCoords || locCard.href.length > 0) ? Qt.PointingHandCursor : Qt.ArrowCursor }
 }

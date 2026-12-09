@@ -1,6 +1,7 @@
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
 #include <QCollator>
+#include <cmath>
 #include <utility>
 
 namespace Zalos::Core::Network {
@@ -833,6 +834,11 @@ void ZaloClient::loadSession() {
     }
     m_labelFolderShowCount = settings.value("settings/labelFolderShowCount", false).toBool();
     m_composerCompact = settings.value("settings/composerCompact", true).toBool();
+    const QString savedMap = settings.value("settings/mapProvider", "google").toString();
+    m_mapProvider = (savedMap == QLatin1String("google") || savedMap == QLatin1String("apple")
+                     || savedMap == QLatin1String("osm") || savedMap == QLatin1String("here")
+                     || savedMap == QLatin1String("waze") || savedMap == QLatin1String("vietmap"))
+                    ? savedMap : QStringLiteral("google");
     m_showBusinessButton = settings.value("settings/showBusinessButton", true).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", true).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
@@ -900,6 +906,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/labelFolderBadge", m_labelFolderBadge);
     settings.setValue("settings/labelFolderShowCount", m_labelFolderShowCount);
     settings.setValue("settings/composerCompact", m_composerCompact);
+    settings.setValue("settings/mapProvider", m_mapProvider);
     settings.setValue("settings/showBusinessButton", m_showBusinessButton);
     settings.setValue("settings/showKikiButton", m_showKikiButton);
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
@@ -1835,6 +1842,43 @@ void ZaloClient::openLink(const QString& url, const QString& title, const QStrin
         return;
     }
     openExternalUrl(url);
+}
+
+QString ZaloClient::mapUrlFor(const QString& provider, double lat, double lng, const QString& label) const {
+    if (!std::isfinite(lat) || !std::isfinite(lng)) return {};
+    const QString latStr = QString::number(lat, 'f', 6);
+    const QString lngStr = QString::number(lng, 'f', 6);
+    const QString key = provider.isEmpty() ? m_mapProvider : provider;
+    if (key == QLatin1String("apple")) {
+        const QString q = label.trimmed().isEmpty() ? (latStr + QLatin1Char(',') + lngStr) : label.trimmed();
+        return QStringLiteral("https://maps.apple.com/?ll=%1,%2&q=%3")
+            .arg(latStr, lngStr, QString::fromUtf8(QUrl::toPercentEncoding(q)));
+    }
+    if (key == QLatin1String("osm")) {
+        return QStringLiteral("https://www.openstreetmap.org/?mlat=%1&mlon=%2#map=16/%1/%2").arg(latStr, lngStr);
+    }
+    if (key == QLatin1String("here")) {
+        return QStringLiteral("https://share.here.com/l/%1,%2").arg(latStr, lngStr);
+    }
+    if (key == QLatin1String("waze")) {
+        return QStringLiteral("https://waze.com/ul?ll=%1,%2&navigate=yes").arg(latStr, lngStr);
+    }
+    if (key == QLatin1String("vietmap")) {
+        return QStringLiteral("https://maps.vietmap.vn/?lat=%1&lng=%2#16/%1/%2").arg(latStr, lngStr);
+    }
+    return QStringLiteral("https://www.google.com/maps/search/?api=1&query=%1,%2").arg(latStr, lngStr);
+}
+
+void ZaloClient::openLocationInMap(const QString& provider, double lat, double lng,
+                                   const QString& label, const QString& fallbackHref) {
+    if (std::isfinite(lat) && std::isfinite(lng) && (lat != 0.0 || lng != 0.0)) {
+        const QString url = mapUrlFor(provider, lat, lng, label);
+        if (!url.isEmpty()) {
+            openExternalUrl(url);
+            return;
+        }
+    }
+    if (!fallbackHref.isEmpty()) openLink(fallbackHref);
 }
 
 bool ZaloClient::openDeepLink(const QString& url) {

@@ -90,7 +90,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %changelog
 * Wed Dec 09 2026 Zalos Team <dev@zalos.local> - 1.4.6-1
-- Add customizable outgoing call ringback with custom audio files and auto-preview (#70), new-owner picker when leaving a group as owner, Telegram-style right-click Formatting submenu, and dedicated top formatting bar for 1-row chat.
+- Add customizable outgoing call ringback with custom audio files and auto-preview (#70), new-owner picker when leaving a group as owner, Telegram-style right-click Formatting submenu, dedicated top formatting bar for 1-row chat, right-click Save bank account on bank cards, and 6-provider map selection (Google Maps, Apple Maps, OpenStreetMap, HERE WeGo, Waze, Vietmap) in Chat settings and location menus.
 - Improve file message cards (separate Download/Open/Folder buttons, 2-line wide filenames with hover tooltip, expanded file-type badges), widen font picker by 1.5x, align semantic icons across views, and fix Navigation bar toggle alignment.
 - Optimize memory usage, startup/database overhead, scrolling smoothness, and QML AOT compilation (98.98%).
 - Fix MediaArchive startup SSL crash loop (#69) and 11 async shutdown crash risks.

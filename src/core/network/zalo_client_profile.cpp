@@ -1292,6 +1292,18 @@ void ZaloClient::setComposerCompact(bool val) {
     }
 }
 
+void ZaloClient::setMapProvider(const QString& provider) {
+    const QString normalized = (provider == QLatin1String("google") || provider == QLatin1String("apple")
+                                || provider == QLatin1String("osm") || provider == QLatin1String("here")
+                                || provider == QLatin1String("waze") || provider == QLatin1String("vietmap"))
+                               ? provider : QStringLiteral("google");
+    if (m_mapProvider != normalized) {
+        m_mapProvider = normalized;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
 void ZaloClient::setShowBusinessButton(bool val) {
     if (m_showBusinessButton != val) {
         m_showBusinessButton = val;
