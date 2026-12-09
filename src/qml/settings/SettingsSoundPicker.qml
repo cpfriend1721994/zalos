@@ -17,6 +17,13 @@ Rectangle {
 
     readonly property bool isMuted: soundPicker.selectedKey === "none"
     readonly property bool wideRow: soundPicker.width >= Theme.dp(460)
+
+    function selectAndPreview(key: string): void {
+        if (key.length === 0) return;
+        soundPicker.picked(key);
+        if (key === "none") ZaloClient.stopSoundPreview();
+        else ZaloClient.playSoundPreview(soundPicker.soundType, key);
+    }
     readonly property bool previewing: ZaloClient.isPreviewPlaying
                                        && ZaloClient.currentPreviewType === soundPicker.soundType
                                        && ZaloClient.currentPreviewSound === soundPicker.selectedKey
@@ -104,7 +111,7 @@ Rectangle {
                 model: soundPicker.options
                 textRole: "label"
                 currentIndex: soundPicker.options.count > 0 ? soundPicker.options.indexOfValue(soundPicker.selectedKey) : 0
-                onActivated: (index) => soundPicker.picked(soundPicker.options.valueAt(index))
+                onActivated: (index) => soundPicker.selectAndPreview(soundPicker.options.valueAt(index))
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 background: Rectangle {
@@ -212,7 +219,7 @@ Rectangle {
                              "Audio files (*.wav *.ogg *.oga *.mp3 *.flac *.m4a)")]
         onAccepted: {
             const key = ZaloClient.soundKeyFromFileUrl(TextUtils.urlText(selectedFile));
-            if (key.length > 0) soundPicker.picked(key);
+            soundPicker.selectAndPreview(key);
         }
     }
 }

@@ -369,7 +369,7 @@ Item {
             height: Theme.dp(28)
             radius: width / 2
             color: coverInfoMouse.containsMouse ? "#8C000000" : "#66000000"
-            ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: "#FFFFFF" }
+            ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 15; color: "#FFFFFF" }
             MouseArea {
                 id: coverInfoMouse
                 anchors.fill: parent
@@ -437,7 +437,7 @@ Item {
                 color: avatarEditMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                 border.color: ThemeManager.surfaceColor
                 border.width: 2
-                ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: ThemeManager.textColor }
+                ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 15; color: ThemeManager.textColor }
                 MouseArea {
                     id: avatarEditMouse
                     anchors.fill: parent

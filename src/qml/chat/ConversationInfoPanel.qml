@@ -105,10 +105,16 @@ Rectangle {
     property string confirmAction: ""
     property string confirmTarget: ""
     property string confirmName: ""
+    property string selectedNewOwnerId: ""
+    MemberRoster { id: leaveOwnerRoster }
     function askConfirm(action: string, target: string, name: string): void {
         root.confirmAction = action;
         root.confirmTarget = target;
         root.confirmName = name;
+        if (action === "leave") {
+            root.selectedNewOwnerId = "";
+            leaveOwnerRoster.setAll(ZaloClient.groupMembers(ZaloClient.currentConversationId));
+        }
         confirmDialog.open();
     }
 
@@ -149,14 +155,23 @@ Rectangle {
 
     ZConfirmDialog {
         id: confirmDialog
-        maxWidth: 340
+        readonly property bool ownerMustPickSuccessor: root.confirmAction === "leave"
+                                                       && root.myRole === "owner"
+                                                       && leaveOwnerRoster.allCount > 0
+        maxWidth: ownerMustPickSuccessor ? 380 : 340
         danger: root.confirmAction !== "owner"
+        okEnabled: !ownerMustPickSuccessor || root.selectedNewOwnerId.length > 0
         okText: root.confirmAction === "disperse" ? I18n.t("Giải tán", "Disband")
               : root.confirmAction === "owner" ? I18n.t("Chuyển quyền", "Transfer")
               : root.confirmAction === "block" ? I18n.t("Chặn", "Block")
-              : root.confirmAction === "leave" ? I18n.t("Rời nhóm", "Leave")
+              : root.confirmAction === "leave"
+                ? (ownerMustPickSuccessor ? I18n.t("Chuyển quyền & Rời nhóm", "Transfer & Leave")
+                                          : I18n.t("Rời nhóm", "Leave"))
               : I18n.t("Xóa khỏi nhóm", "Remove")
-        onAboutToShow: leaveSilentCheck.checked = false
+        onAboutToShow: {
+            leaveSilentCheck.checked = false;
+            leaveOwnerSearch.text = "";
+        }
         title: root.confirmAction === "disperse" ? I18n.t("Giải tán nhóm?", "Disband group?")
              : root.confirmAction === "owner" ? I18n.t("Chuyển quyền trưởng nhóm?", "Transfer ownership?")
              : root.confirmAction === "block" ? I18n.t("Chặn khỏi nhóm?", "Block from group?")
@@ -183,9 +198,94 @@ Rectangle {
                           ? I18n.t("%1 sẽ bị xóa khỏi nhóm và không thể tự tham gia lại cho đến khi được bỏ chặn.",
                                    "%1 is removed and cannot join again until unblocked.").arg(root.confirmName)
                           : root.confirmAction === "leave"
-                            ? I18n.t("Bạn sẽ rời khỏi nhóm này và không còn nhận được tin nhắn của nhóm.",
-                                     "You will leave this group and stop receiving its messages.")
+                            ? (confirmDialog.ownerMustPickSuccessor
+                               ? I18n.t("Bạn là trưởng nhóm. Hãy chọn trưởng nhóm mới trước khi rời nhóm.",
+                                        "You are the group owner. Choose a new owner before leaving.")
+                               : I18n.t("Bạn sẽ rời khỏi nhóm này và không còn nhận được tin nhắn của nhóm.",
+                                        "You will leave this group and stop receiving its messages."))
                             : I18n.t("Xóa %1 khỏi nhóm?", "Remove %1 from the group?").arg(root.confirmName)
+            }
+
+            ColumnLayout {
+                objectName: "leaveOwnerPickerSection"
+                visible: confirmDialog.ownerMustPickSuccessor
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+
+                ZTextField {
+                    id: leaveOwnerSearch
+                    visible: leaveOwnerRoster.allCount > 5
+                    Layout.fillWidth: true
+                    placeholderText: I18n.t("Tìm thành viên...", "Search members...")
+                    onTextChanged: leaveOwnerRoster.filterByName(text)
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(Theme.dp(200), Math.max(Theme.dp(44), leaveOwnerList.contentHeight + Theme.dp(8)))
+                    radius: Theme.radiusSmall
+                    color: ThemeManager.cardBackgroundColor
+                    border.color: ThemeManager.borderColor
+                    border.width: 1
+                    clip: true
+
+                    ListView {
+                        id: leaveOwnerList
+                        anchors.fill: parent
+                        anchors.margins: Theme.dp(4)
+                        clip: true
+                        spacing: Theme.dp(2)
+                        model: leaveOwnerRoster.shown
+                        T.ScrollBar.vertical: ZScrollBar {}
+                        delegate: Rectangle {
+                            id: ownerPickRow
+                            required property SocialMemberView modelData
+                            readonly property bool picked: root.selectedNewOwnerId === modelData.id
+                            width: leaveOwnerList.width
+                            height: Theme.dp(40)
+                            radius: Theme.radiusSmall
+                            color: picked ? ThemeManager.selectedColor
+                                 : (ownerPickMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Theme.dp(8)
+                                anchors.rightMargin: Theme.dp(8)
+                                spacing: Theme.dp(8)
+
+                                ZRadio {
+                                    checked: ownerPickRow.picked
+                                    onClicked: root.selectedNewOwnerId = ownerPickRow.modelData.id
+                                }
+
+                                ZAvatar {
+                                    size: 28
+                                    avatarUrl: ownerPickRow.modelData.avatar
+                                    name: ownerPickRow.modelData.name
+                                }
+
+                                Text {
+                                    textFormat: Text.PlainText
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: ownerPickRow.modelData.name
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontBody
+                                    font.weight: ownerPickRow.picked ? Font.DemiBold : Font.Normal
+                                    color: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                                }
+                            }
+
+                            MouseArea {
+                                id: ownerPickMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.selectedNewOwnerId = ownerPickRow.modelData.id
+                            }
+                        }
+                    }
+                }
             }
 
             ZCheckBox {
@@ -205,7 +305,13 @@ Rectangle {
             else if (root.confirmAction === "owner") ZaloClient.transferGroupOwner(gid, root.confirmTarget);
             else if (root.confirmAction === "kick") ZaloClient.removeMemberFromGroup(gid, root.confirmTarget);
             else if (root.confirmAction === "block") ZaloClient.groupAdmin.setBlocked(gid, root.confirmTarget, true);
-            else if (root.confirmAction === "leave") ZaloClient.leaveGroup(gid, leaveSilentCheck.checked);
+            else if (root.confirmAction === "leave") {
+                if (confirmDialog.ownerMustPickSuccessor) {
+                    ZaloClient.leaveGroupWithOwner(gid, root.selectedNewOwnerId, leaveSilentCheck.checked);
+                } else {
+                    ZaloClient.leaveGroup(gid, leaveSilentCheck.checked);
+                }
+            }
         }
     }
 
@@ -483,7 +589,7 @@ Rectangle {
                             color: groupPhotoMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                             border.color: ThemeManager.surfaceColor
                             border.width: 2
-                            ZIcon { anchors.centerIn: parent; name: "camera"; size: 14; color: ThemeManager.textColor }
+                            ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 14; color: ThemeManager.textColor }
                             MouseArea {
                                 id: groupPhotoMouse
                                 anchors.fill: parent

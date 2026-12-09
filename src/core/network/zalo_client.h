@@ -475,6 +475,7 @@ public:
     Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
     Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false);
+    Q_INVOKABLE void leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent = false);
 
     Q_INVOKABLE bool tryPasteClipboardImage();
     Q_INVOKABLE bool pasteClipboardToDraft();

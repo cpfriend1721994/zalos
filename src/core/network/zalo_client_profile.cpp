@@ -595,6 +595,29 @@ void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
     }
 }
 
+void ZaloClient::leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent) {
+    if (groupId.isEmpty()) return;
+    if (newOwnerId.trimmed().isEmpty()) {
+        leaveGroup(groupId, silent);
+        return;
+    }
+    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
+    m_apiClient->session()->changeGroupOwner(groupId, newOwnerId,
+        [this, groupId, newOwnerId, silent](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!m_isLoggedIn) return;
+            if (!ok) {
+                emit notice(L("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ")
+                            + friendlyError(err, code));
+                return;
+            }
+            m_groupRosters[groupId].creator = newOwnerId;
+            m_groupRosters[groupId].admins.remove(newOwnerId);
+            m_groupMembersCache.remove(groupId);
+            emit groupMembersChanged(groupId);
+            leaveGroup(groupId, silent);
+        });
+}
+
 QVariantMap ZaloClient::fileInfoForUrl(const QString& fileUrlOrPath) {
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
