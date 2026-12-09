@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.4.6] - 2026-12-08
+## [1.4.6] - 2026-12-09
 
 ### Added
 
@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Startup Crash Loop on Expired Legacy CDN TLS Certificates:** Fixed `MediaArchive` entering an infinite startup crash loop when downloading queued legacy CDN URLs with expired SSL certificates by persisting pre-flight attempt backoff before initiating requests, processing newest media first, and adding a per-host TLS failure circuit breaker (fixes [#69](https://github.com/cpfriend1721994/zalos/issues/69)). Also fixed 8 async use-after-free / cross-thread `QPointer` TOCTOU crash risks across `BankDirectory`, `ZaloClient`, `ZaloSession`, and `UpdateController`.
+- **Startup Crash Loop on Expired Legacy CDN TLS Certificates:** Fixed `MediaArchive` entering an infinite startup crash loop when downloading queued legacy CDN URLs with expired SSL certificates by persisting pre-flight attempt backoff before initiating requests, processing newest media first, and adding a per-host TLS failure circuit breaker (fixes [#69](https://github.com/cpfriend1721994/zalos/issues/69)). Also fixed 11 async use-after-free and cross-thread crash risks during shutdown across network, profile, group, and update callbacks.
 - **Profile Birthday Updating to `01/01/1970`:** Converted user-entered `dd/MM/yyyy` birthdays to the `yyyy-MM-dd` format required by Zalo's `/api/social/profile/update` endpoint, validated dates before submission, and stopped displaying `01/01/1970` for unset birthdays.
 - **Unseen Reaction Jump Button Rendering Monochrome Text Icon:** Forced `ChatReactionJumpButton` to render reaction icons using the bundled color emoji font (`ThemeManager.emojiFontFamily`) with `Text.QtRendering` (while keeping `@` mention jumps styled with the UI font), and preserved non-ASCII custom emoji reactions in `reactionEmoji()`.
 - **Transient Failures on Newly Uploaded Mobile Photos:** Added automatic backoff retries (2s / 5s / 10s) for recently received photos/albums and a click-to-retry action on failed chat media placeholders.

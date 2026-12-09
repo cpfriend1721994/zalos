@@ -89,12 +89,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
-* Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.6-1
-- Add customizable outgoing call ringback sound with auto-preview and custom audio file picker (#70), plus new-owner picker when a group owner leaves.
-- Pool QML view lists, cache rasterized SVG icons, disarm pooled/hidden rounded-image FBOs, and enable delegate reuse on search/Cloud lists.
-- Optimize ConversationModel filtering, BoundedHash removals, offline store raw BLOB reads/transactions, MediaArchive startup lookup, and POSIX /proc IM probing.
-- Fix MediaArchive startup crash loop on expired legacy CDN TLS certs (#69) and async UAF/TOCTOU crash risks across core network/update code.
-- Fix birthday update format (dd/MM/yyyy -> yyyy-MM-dd), color emoji on reaction jump button, automatic/manual retry for newly uploaded mobile photos, silent-leave checkbox wrapping, read-only left groups with Delete conversation, and ImageViewer video retry.
+* Wed Dec 09 2026 Zalos Team <dev@zalos.local> - 1.4.6-1
+- Add customizable outgoing call ringback with custom audio files and auto-preview (#70), new-owner picker when leaving a group as owner, Telegram-style right-click Formatting submenu, and dedicated top formatting bar for 1-row chat.
+- Improve file message cards (separate Download/Open/Folder buttons, 2-line wide filenames with hover tooltip, expanded file-type badges), widen font picker by 1.5x, align semantic icons across views, and fix Navigation bar toggle alignment.
+- Optimize memory usage, startup/database overhead, scrolling smoothness, and QML AOT compilation (98.98%).
+- Fix MediaArchive startup SSL crash loop (#69) and 11 async shutdown crash risks.
+- Fix birthday update format, color emoji on reaction jump button, automatic/manual retry for newly uploaded mobile photos, silent-leave wrapping, read-only left groups with Delete conversation, Linked devices badge, and media viewer video retry.
 
 * Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.5-1
 - Add 5% interface scale slider (80%-150%), dedicated Navigation bar tab with 4 label tag themes, and smart name/phone/@username search (related to #67).
