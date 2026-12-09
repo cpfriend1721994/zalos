@@ -2200,6 +2200,24 @@ private slots:
         QCOMPARE(client.currentConversationId(), first);
         client.selectAdjacentConversation(-1);
         QCOMPARE(client.currentConversationId(), first);
+
+        client.setDraft("u-d2", QString::fromUtf8("nháp mở lần đầu"));
+        client.selectConversation("u-d2", "D2", "");
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ChatArea"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> chatObj(comp.create());
+        QVERIFY(chatObj != nullptr);
+        QCOMPARE(chatObj->property("draftConvId").toString(), QStringLiteral("u-d2"));
+        auto* inputObj = chatObj->findChild<QObject*>(QStringLiteral("msgInput"));
+        QVERIFY(inputObj != nullptr);
+        QCOMPARE(inputObj->property("text").toString(), QString::fromUtf8("nháp mở lần đầu"));
     }
 
     void testMessageSchedulerSplit() {

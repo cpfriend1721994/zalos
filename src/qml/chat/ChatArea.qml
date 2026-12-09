@@ -490,6 +490,7 @@ Rectangle {
 
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
+        if (ZaloClient.currentConversationId !== "") root.swapDraft();
         root.drainPendingDraftAttachments();
     }
 
