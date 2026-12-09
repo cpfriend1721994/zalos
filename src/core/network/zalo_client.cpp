@@ -1310,6 +1310,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_groupInvitesLoading = false;
     m_recommendationsLoading = false;
     m_seenSent.clear();
+    m_seenInFlight.clear();
     m_typingUser.clear();
     m_typingUntil.clear();
     emit blockedUsersChanged();

@@ -141,6 +141,7 @@ public:
     void setFtsAvailableForTesting(bool available) { m_ftsAvailable = available; }
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
+    int countIncomingAfter(const QString& convId, qulonglong readPoint) const;
     bool hasAnyMessages() const;
     int countMessagesUpTo(int limit) const;
     static QByteArray encodeRaw(const QJsonObject& raw);

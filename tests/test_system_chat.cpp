@@ -843,6 +843,14 @@ private slots:
             reloaded.openOfflineCacheForTesting(owner);
             QCOMPARE(reloaded.readPointForTesting("u-rp-b"), 8812ULL);
             QCOMPARE(reloaded.readPointForTesting("g-rp-late"), 9907ULL);
+            QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-nonexistent"), 0), -1);
+            QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8802), 1);
+            QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8803), 0);
+            QCOMPARE(reloaded.messageModel()->threadSize(QStringLiteral("u-rp-a")), 0);
+            QCOMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 1);
+            emit reloaded.apiClient()->session()->readPointsReceived(
+                QJsonArray{QJsonObject{{"idTo", "u-rp-a"}, {"lastMsgId", "8803"}, {"isGroup", 0}}});
+            QCOMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 0);
             reloaded.offlineStore()->clearCache();
             ZaloClient wiped;
             wiped.openOfflineCacheForTesting(owner);

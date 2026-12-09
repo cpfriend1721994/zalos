@@ -1357,10 +1357,11 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
     if (!m_isLoggedIn || m_blockSeen || convId.isEmpty()) return;
     if (m_seenSent.size() > 5000) m_seenSent.clear();
     QJsonArray unseen;
+    QStringList batchIds;
     const auto& thread = m_messageModel->threadOf(convId);
     for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
         if (unseen.size() >= 50) break;
-        if (it->isMine || it->isRecalled || m_seenSent.contains(it->id)) continue;
+        if (it->isMine || it->isRecalled || m_seenSent.contains(it->id) || m_seenInFlight.contains(it->id)) continue;
         if (it->senderId == QLatin1String("0") || it->senderId == m_myUid) continue;
         bool ok = false;
         const qulonglong idNum = it->id.toULongLong(&ok);
@@ -1369,7 +1370,8 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
             const QJsonObject raw = m_rawMessages.value(it->id);
             if (!raw.isEmpty()) {
                 unseen.append(raw);
-                m_seenSent.insert(it->id);
+                batchIds.append(it->id);
+                m_seenInFlight.insert(it->id);
                 continue;
             }
         }
@@ -1385,10 +1387,21 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
             {"ts", it->ts}
         };
         unseen.append(item);
-        m_seenSent.insert(it->id);
+        batchIds.append(it->id);
+        m_seenInFlight.insert(it->id);
     }
     if (unseen.isEmpty()) return;
-    m_apiClient->session()->sendSeen(convId, isGroup, unseen, [](bool, const QJsonValue&, const QString&, int) {});
+    const QPointer<ZaloClient> self(this);
+    const QString owner = m_myUid;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->sendSeen(convId, isGroup, unseen,
+        [self, owner, gen, batchIds](bool ok, const QJsonValue&, const QString&, int) {
+            if (!self || owner != self->m_myUid || gen != self->m_logoutGen) return;
+            for (const QString& id : batchIds) {
+                self->m_seenInFlight.remove(id);
+                if (ok) self->m_seenSent.insert(id);
+            }
+        });
 }
 
 void ZaloClient::refreshPresence() {
