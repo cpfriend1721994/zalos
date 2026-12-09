@@ -27,8 +27,8 @@
 **Zalos** is an open-source native Linux client for Zalo, built with C++20 and Qt 6 QML
 with a lean, purpose-built architecture:
 
-- **Self-contained & lightweight:** Compact packages (`~25 MB` `.deb`, `~25 MB` `.rpm`, `~31 MB` `AppImage`) bundling their own Qt 6.11.3 runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
-- **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled CBDT fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 7.1.6 LGPL playback (H.264/AAC/MP3).
+- **Self-contained & lightweight:** Compact packages (`~27 MB` `.deb`, `~27 MB` `.rpm`, `~33 MB` `AppImage`) bundling their own Qt 6.12.1 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
+- **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled CBDT fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 9.0.2 LGPL playback (H.264/AAC/MP3).
 - **Linux native:** Wayland & X11 support with system theme synchronization (light/dark), native desktop notifications, and Fcitx5 / IBus Vietnamese input.
 
 ### ⚡ Performance & Resource Benchmark
@@ -36,7 +36,7 @@ with a lean, purpose-built architecture:
 | Metric | Zalos (C++20 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Runtime Memory (RAM)** | **~40 – 65 MB** (self-managed, >90% lighter) | 450 – 1,800+ MB (multiple Chromium processes) |
-| **Package / Binary Size** | **~25 MB (`.deb`) · ~25 MB (`.rpm`) · ~31 MB (AppImage, incl. Qt 6.11.3)** | > 150 – 250 MB (bundled browser runtime) |
+| **Package / Binary Size** | **~27 MB (`.deb`) · ~27 MB (`.rpm`) · ~33 MB (AppImage, incl. Qt 6.12.1)** | > 150 – 250 MB (bundled browser runtime) |
 | **Cold Startup Time** | **< 0.5s** (instantaneous launch) | 3 – 8s (V8 engine & browser init) |
 | **UI Rendering** | **Native Qt Quick (software by default, optional GPU)** | Web DOM / Chromium compositor |
 | **Architecture** | **Pure Native C++20 & QML** | Electron / Node.js + Web wrapper |
@@ -45,7 +45,7 @@ with a lean, purpose-built architecture:
 
 ## ✨ Features
 
-- **High performance & QML AOT** — sub-second startup (<0.5s), 60 FPS QML AOT-compiled UI on bundled Qt 6.11.3, built-in `MultiEffect` + color emoji fallback, and minimal RAM usage (~40–65 MB).
+- **High performance & QML AOT** — sub-second startup (<0.5s), 60 FPS QML AOT-compiled UI on bundled Qt 6.12.1, built-in `MultiEffect` + color emoji fallback, and minimal RAM usage (~40–65 MB).
 - **Wayland & X11** — runs on both, with native window controls on GNOME and KDE. Rendering uses software by default for stability; GPU acceleration can be turned on in Settings (with a choice of OpenGL or Vulkan, Vulkan listed only when it works on your machine) and falls back to software automatically if the graphics driver fails.
 - **Automatic light/dark theme, 5% interface scale & font choice** — follows your system colour scheme in real time across GNOME and KDE (every button type, including disabled ones, takes the system palette with guaranteed contrast); scales the interface smoothly from `80%` to `150%` in `5%` steps; and uses the built-in Noto Sans by default, or the desktop font or any installed font that displays Vietnamese.
 - **Messaging** — one-to-one and group chats, animated Stickers & GIFs, emoji, 54 Zalo reactions, rich formatting (with indent), replies,
@@ -147,7 +147,7 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-The AppImage (~31 MB) bundles its own Qt 6.11.3 runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 7.1.6 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
+The AppImage (~33 MB) bundles its own Qt 6.12.1 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 9.0.2 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
 
 More AppImage usage notes (Firejail sandboxing, updating with AppImageUpdate, menu integration with appimaged) are on the AppImage hub page: https://appimage.github.io/Zalos/
 
@@ -160,8 +160,8 @@ follow [Building from source](#️-building-from-source).
 
 ## 🧩 Third-party
 
-* Qt 6.11.3 ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb` and `.rpm`
-* FFmpeg 7.1.6, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia
+* Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb` and `.rpm`; source at https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (see [Qt and FFmpeg: replace the libraries](#qt-and-ffmpeg-replace-the-libraries))
+* FFmpeg 9.0.2, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia; source at https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html))
 * zlib ([zlib License](https://zlib.net/zlib_license.html))
 * SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): local message database, built into Qt's `QSQLITE` driver with FTS5 search (FTS3/FTS4, R*Tree and Geopoly left out)
@@ -169,7 +169,7 @@ follow [Building from source](#️-building-from-source).
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): decompresses phone history sync batches
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): call audio, bundled in `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): decodes JPEG XL (`.jxl`) images; linked statically into the `kimg_jxl` plugin
-* KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.11.3, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb` and `.rpm`
+* KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.12.1, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb` and `.rpm`
 * libjxl dependencies: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 and skcms are built into the plugin
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
@@ -177,6 +177,21 @@ follow [Building from source](#️-building-from-source).
 * Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): source of the colour emoji fallback `assets/fonts/ZalosEmoji-CBDT.ttf`, rebuilt by `scripts/build-emoji-font.py`
 
 ---
+
+* ICU 73 (`libicu*.so.73`, shipped by Qt 6.12.1): [Unicode-3.0 / ICU license](https://www.unicode.org/license.txt)
+* libva 2.20 and libva-drm (MIT): used by Qt Multimedia, bundled; libdrm is required from the system
+* libxcb and xcb-util modules (MIT), GLib gthread (LGPL-2.1 or later): bundled with Qt
+* All third-party components, their versions and full license texts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The license texts are installed in `/usr/share/licenses/zalos/`.
+
+### Qt and FFmpeg: replace the libraries
+
+Qt 6.12.1 and FFmpeg 9.0.2 are LGPL libraries. They are separate shared-library files, so you can replace them with your own builds of the same versions (Qt 6.12.x, FFmpeg 9 ABI). QML AOT code depends on the Qt minor version, so a replacement must be Qt 6.12.x.
+
+* `.deb`: libraries in `/usr/lib/zalos/qt6/lib/`, plugins in `/usr/lib/zalos/qt6/plugins/` (root needed to write)
+* `.rpm`: libraries in `/usr/lib64/zalos/qt6/lib/`
+* AppImage: run `./Zalos-<version>-x86_64.AppImage --appimage-extract`, replace the files in `squashfs-root/usr/lib/qt6-fallback/lib/`, then start the app with `squashfs-root/AppRun`
+
+Sources: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) and [FFmpeg 9.0.2](https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz).
 
 ## 🛠️ Building from source
 

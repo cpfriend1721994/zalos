@@ -18,15 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Performance & Memory Optimizations:**
-  - Reduced long-session RAM growth by pooling reusable view objects during repeated searches, typing, and list scrolling, adding a bounded SVG icon cache that clears in background, lazily creating rarely used popups/submenus and network managers, and cutting circular avatar generation to a single image allocation.
-  - Made conversation filtering, label tagging, and cache eviction faster by switching linear scans to binary search with cached folded names and constant-time index lookups, while trimming search caches when the app goes to background.
-  - Lowered startup and database overhead by avoiding redundant SHA-256 re-hashing of archived media on startup, skipping unnecessary compressed payload loads during routine reads and merges, batching message writes into single WAL transactions, and replacing heavy directory scans for input-method detection with lightweight `/proc` reads.
-  - Improved chat scroll smoothness and reduced GPU/CPU work by releasing offscreen rounded-image masks when hidden or recycled, quantizing viewport scroll checks, enabling delegate reuse in search and Cloud lists, short-circuiting static date formatting for older chats, bounding async image decode sizes, and compiling more QML logic ahead-of-time (`98.98%` AOT coverage).
 - **Keep Left Groups Visible Read-Only:** Leaving a group now keeps the conversation visible in chat in read-only mode (showing "Bạn đã bị xóa khỏi nhóm" / "You were removed from the group" and the **Delete conversation** button to clear its messages) instead of immediately closing and removing it.
 - **Linked Devices Badge:** Replaced the Sign out button on the current Zalos session row in Settings › Security › Linked devices with the **"This device"** ("Thiết bị này") badge.
 - **Wider Font Selector:** Increased the Settings › Appearance font dropdown width by 1.5× (`240dp`, safely clamped on narrow viewports) so long font family names display clearly without excessive truncation.
 - **File Message Cards & Type Badges:** Separated file bubble actions into dedicated **Download** (downloads only), **Open file** (shown once downloaded), and **Show in folder** (`folder`) buttons; expanded file cards dynamically up to the full bubble width with 2-line wrapping and a full-filename hover tooltip; fixed the swapped `m4a`/`mpg` badge colors and added coverage for common office, image/design, archive, video, audio, code/config, installer/package, database/font/CAD, and subtitle/note extensions.
+- **Qt 6.12.1 LTS Runtime:** The `.deb`, `.rpm`, AppImage and build images now bundle Qt 6.12.1 LTS instead of Qt 6.11.3. QML AOT code is generated against the 6.12.1 private API.
+- **FFmpeg 9.0.2 Media Backend:** The slim LGPL FFmpeg build moved from 7.1.6 to 9.0.2, the ABI that Qt 6.12.1 Multimedia loads (`libavcodec.so.63`). Sources are verified with the FFmpeg release signing key.
+- **VA-API Libraries Bundled:** `libva` and `libva-drm` ship in the packages because Qt 6.12.1 Multimedia links them directly. The `.deb` and `.rpm` declare `libdrm`, which stays outside the bundle.
+- **fcitx5 Input Plugin 5.1.17:** The fcitx5 Qt input-method plugin is built from fcitx5-qt 5.1.17 against Qt 6.12.1, so Vietnamese input keeps working through fcitx5.
+- **License Notices Shipped:** Packages install `LICENSE`, `THIRD_PARTY_NOTICES.md` and the full texts of the bundled licenses under `/usr/share/licenses/zalos/`.
+- **Package Sizes:** About 27 MB for `.deb` and `.rpm`, and 33 MB for the AppImage, with the slim FFmpeg 9.0.2 build.
+
+### Optimization
+
+- Reduced long-session RAM growth by pooling reusable view objects during repeated searches, typing, and list scrolling, adding a bounded SVG icon cache that clears in background, lazily creating rarely used popups/submenus and network managers, and cutting circular avatar generation to a single image allocation.
+- Made conversation filtering, label tagging, and cache eviction faster by switching linear scans to binary search with cached folded names and constant-time index lookups, while trimming search caches when the app goes to background.
+- Lowered startup and database overhead by avoiding redundant SHA-256 re-hashing of archived media on startup, skipping unnecessary compressed payload loads during routine reads and merges, batching message writes into single WAL transactions, and replacing heavy directory scans for input-method detection with lightweight `/proc` reads.
+- Improved chat scroll smoothness and reduced GPU/CPU work by releasing offscreen rounded-image masks when hidden or recycled, quantizing viewport scroll checks, enabling delegate reuse in search and Cloud lists, short-circuiting static date formatting for older chats, bounding async image decode sizes, and compiling more QML logic ahead-of-time (`98.98%` AOT coverage).
 
 ### Fixed
 
@@ -43,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Two-Way Read-State Sync:** Reading a conversation on your phone now clears its unread badge in Zalos even when that chat has not been opened yet in the current session, closes its pending desktop notification, and a "seen" receipt that fails to reach the server is retried instead of being marked as sent.
 - **First-Open Conversation Draft Restore:** Fixed opening a conversation with a saved draft for the first time after app launch not populating the chat input bar until the conversation was opened a second time (lazy-loaded `ChatArea` now initializes `draftConvId` and restores the draft on completion).
 - **Bank Account Sharing Modal & Chat Bank Cards:** Redesigned **Bank accounts** into two focused views — opening from the composer menu shows only saved bank account cards (5–7 rows with smooth scrolling, flat white-plate bank logos, and a dedicated **Show QR** button opening a zoomed QR popup with copyable account number) with a bottom **Add bank account** button and a centered loading state while syncing, while creating/editing or saving from chat text opens the form with a **Back** (`←`) button — and updated chat bank cards to show the holder name in parentheses beside the bank name (`Bank (HOLDER)`) with dynamic width up to the full bubble width.
+- **Filter Menu Stays Aligned After Scale Changes:** The type filter menu is repositioned whenever its width or height changes while open, so it stays right-aligned to its button after the interface scale changes.
+- **Bundled LGPL Notice:** The LGPL-3.0 notice in the Qt library folder was a placeholder that linked to an outdated Qt path. It is now the full LGPL-3.0 text.
 
 ---
 
