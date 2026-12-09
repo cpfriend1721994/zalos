@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Customizable Outgoing Call Sound & Custom Audio Files:** Added an **Outgoing call ringback** ("Nhạc chờ cuộc gọi đi") sound picker in Settings › Notifications and redesigned the three sound pickers (Message sound, Incoming call ringtone, Outgoing call ringback) into full-width single-row cards with icon badges, built-in tones, a silent **Off** option, system sounds, a browse button for custom `.wav`/`.ogg`/`.mp3`/`.flac`/`.m4a` files, and live preview (fixes [#70](https://github.com/cpfriend1721994/zalos/issues/70)).
+- **Customizable Outgoing Call Sound & Custom Audio Files:** Added an **Outgoing call ringback** ("Nhạc chờ cuộc gọi đi") sound picker in Settings › Notifications and redesigned the three sound pickers (Message sound, Incoming call ringtone, Outgoing call ringback) into full-width single-row cards with icon badges, built-in tones, a silent **Off** option, system sounds, a browse button for custom `.wav`/`.ogg`/`.mp3`/`.flac`/`.m4a` files, and automatic live preview when selecting or switching sounds (fixes [#70](https://github.com/cpfriend1721994/zalos/issues/70)).
+- **Choose New Owner Before Leaving Group:** When the group owner clicks **Leave group**, the confirmation dialog now prompts them to search and pick a successor member before transferring ownership and leaving sequentially (`leaveGroupWithOwner`).
 
 ### Changed
 
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unseen Reaction Jump Button Rendering Monochrome Text Icon:** Forced `ChatReactionJumpButton` to render reaction icons using the bundled color emoji font (`ThemeManager.emojiFontFamily`) with `Text.QtRendering` (while keeping `@` mention jumps styled with the UI font), and preserved non-ASCII custom emoji reactions in `reactionEmoji()`.
 - **Transient Failures on Newly Uploaded Mobile Photos:** Added automatic backoff retries (2s / 5s / 10s) for recently received photos/albums and a click-to-retry action on failed chat media placeholders.
 - **Silent Leave Checkbox Text Overflow:** Enabled word wrapping and dynamic height on `ZCheckBox` so "Rời nhóm trong im lặng (không thông báo cho thành viên khác)" stays cleanly inside the leave-group confirmation dialog.
+- **Group & Profile Photo Edit Icon:** Replaced the video-camcorder glyph on group and profile avatar edit buttons with a standard photo camera icon (`photo_camera`).
 - **Media Viewer Video Retry:** Fixed `ImageViewer.retryCurrentMedia()` calling `loadVideo()` without `root.currentUrl`, restoring video reload on retry.
 
 ---
