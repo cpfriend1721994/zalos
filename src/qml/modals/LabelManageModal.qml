@@ -62,7 +62,7 @@ Item {
         }
     }
 
-    component IconAction: Rectangle {
+    component IconAction: ZIconButton {
         id: action
         property string icon: ""
         property string tip: ""
@@ -70,22 +70,11 @@ Item {
         signal triggered()
         width: Theme.dp(26)
         height: Theme.dp(26)
-        radius: width / 2
-        opacity: enabled ? 1 : 0.35
-        color: actionMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-        ZIcon { anchors.centerIn: parent; name: action.icon; size: 15; color: action.danger ? Theme.badgeRed : ThemeManager.iconColor }
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: action.enabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: action.triggered()
-        }
-        ZTip {
-            shown: actionMouse.containsMouse && action.tip.length > 0
-            text: action.tip
-        }
+        iconName: action.icon
+        iconSize: 15
+        iconColor: action.danger ? Theme.badgeRed : ThemeManager.iconColor
+        tooltip: action.tip
+        onClicked: action.triggered()
     }
 
     Rectangle {
@@ -109,13 +98,15 @@ Item {
                 ZIcon { name: "edit"; size: 20; color: Theme.zaloBlue }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
                     text: I18n.t("Quản lý thẻ phân loại", "Manage labels")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                     color: ThemeManager.textColor
                 }
-                IconAction { icon: "close"; onTriggered: root.close() }
+                IconAction { icon: "close"; tip: I18n.t("Đóng", "Close"); onTriggered: root.close() }
             }
 
             Text {
@@ -131,11 +122,16 @@ Item {
 
             ZEmptyState {
                 Layout.fillWidth: true
-                visible: !ZaloClient.labels.loaded
-                busy: ZaloClient.isLoggedIn
+                visible: !ZaloClient.labels.loaded || ZaloClient.labelRows.count === 0
+                busy: !ZaloClient.labels.loaded && ZaloClient.isLoggedIn
                 iconName: "label"
-                title: ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
-                                             : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
+                title: !ZaloClient.labels.loaded
+                       ? (ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
+                                                : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first"))
+                       : I18n.t("Chưa có thẻ phân loại nào", "No labels yet")
+                subtitle: ZaloClient.labels.loaded
+                          ? I18n.t("Thêm thẻ phân loại để sắp xếp các cuộc trò chuyện.", "Add a label to organize your conversations.")
+                          : ""
             }
 
             ListView {
@@ -156,18 +152,18 @@ Item {
                     readonly property int labelRowCount: labelRow.modelData.count
                     readonly property bool editing: root.editingId === labelRow.labelRowId
                     width: list.width
-                    height: editing ? editCol.implicitHeight + 16 : 44
-                    radius: 8
+                    height: editing ? editCol.implicitHeight + Theme.dp(16) : Theme.dp(44)
+                    radius: Theme.radiusMedium
                     color: rowHover.hovered || editing ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     HoverHandler { id: rowHover }
 
                     RowLayout {
                         visible: !labelRow.editing
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 6
-                        spacing: 10
-                        Rectangle { Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: 7; color: labelRow.labelRowColor }
+                        anchors.leftMargin: Theme.dp(10)
+                        anchors.rightMargin: Theme.dp(6)
+                        spacing: Theme.dp(10)
+                        Rectangle { Layout.preferredWidth: Theme.dp(14); Layout.preferredHeight: Theme.dp(14); radius: width / 2; color: labelRow.labelRowColor }
                         Text {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true

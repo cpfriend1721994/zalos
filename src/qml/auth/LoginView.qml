@@ -431,7 +431,7 @@ Rectangle {
                                                         width: parent.width - 24
                                                         horizontalAlignment: Text.AlignHCenter
                                                         wrapMode: Text.WordWrap
-                                                        text: I18n.t("Đang tải mã QR...", "Loading QR code...")
+                                                        text: I18n.t("Đang tải mã QR…", "Loading QR code…")
                                                         font.family: Theme.fontFamily
                                                         font.pixelSize: Theme.fontSmall
                                                         color: "#64748B"

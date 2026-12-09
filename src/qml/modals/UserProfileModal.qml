@@ -815,6 +815,29 @@ Item {
                     }
 
                     RowLayout {
+                        id: profileLoadingRow
+                        visible: ZaloClient.profileLoading
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.dp(6)
+                        Layout.bottomMargin: Theme.dp(6)
+                        spacing: Theme.dp(8)
+                        ZBusyIndicator {
+                            width: Theme.dp(18)
+                            height: Theme.dp(18)
+                            running: profileLoadingRow.visible
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: I18n.t("Đang tải thông tin cá nhân…", "Loading profile details…")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                            color: ThemeManager.secondaryTextColor
+                        }
+                    }
+
+                    RowLayout {
+                        visible: !ZaloClient.profileLoading
                         Layout.fillWidth: true
                         spacing: 10
 
@@ -845,6 +868,7 @@ Item {
                     }
 
                     RowLayout {
+                        visible: !ZaloClient.profileLoading
                         Layout.fillWidth: true
                         spacing: 10
 
@@ -875,6 +899,7 @@ Item {
                     }
 
                     RowLayout {
+                        visible: !ZaloClient.profileLoading
                         Layout.fillWidth: true
                         spacing: 10
 
@@ -1177,16 +1202,6 @@ Item {
                         ZTextField {
                             id: nameEdit
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
-                            background: Rectangle {
-                                radius: 6
-                                color: ThemeManager.inputFillColor
-                                border.color: nameEdit.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                                border.width: 1
-                            }
                         }
                     }
 
@@ -1205,10 +1220,10 @@ Item {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                radius: 6
+                                Layout.preferredHeight: Theme.dp(34)
+                                radius: Theme.radiusSmall
                                 color: root.editGender === 0 ? Theme.zaloBlueLight : ThemeManager.inputFillColor
-                                border.color: root.editGender === 0 ? Theme.zaloBlue : ThemeManager.borderColor
+                                border.color: root.editGender === 0 ? Theme.zaloBlue : ThemeManager.controlBorderColor
                                 border.width: 1
 
                                 Text {
@@ -1217,7 +1232,7 @@ Item {
                                     font.family: Theme.fontFamily
                                     font.weight: (root.editGender === 0) ? Font.DemiBold : Font.Normal
                                     font.pixelSize: Theme.fontBody
-                                    color: root.editGender === 0 ? Theme.zaloBlue : ThemeManager.textColor
+                                    color: root.editGender === 0 ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -1228,10 +1243,10 @@ Item {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                radius: 6
+                                Layout.preferredHeight: Theme.dp(34)
+                                radius: Theme.radiusSmall
                                 color: root.editGender === 1 ? Theme.zaloBlueLight : ThemeManager.inputFillColor
-                                border.color: root.editGender === 1 ? Theme.zaloBlue : ThemeManager.borderColor
+                                border.color: root.editGender === 1 ? Theme.zaloBlue : ThemeManager.controlBorderColor
                                 border.width: 1
 
                                 Text {
@@ -1240,7 +1255,7 @@ Item {
                                     font.family: Theme.fontFamily
                                     font.weight: (root.editGender === 1) ? Font.DemiBold : Font.Normal
                                     font.pixelSize: Theme.fontBody
-                                    color: root.editGender === 1 ? Theme.zaloBlue : ThemeManager.textColor
+                                    color: root.editGender === 1 ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -1263,17 +1278,7 @@ Item {
                         ZTextField {
                             id: dobEdit
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
                             placeholderText: "dd/MM/yyyy"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
-                            background: Rectangle {
-                                radius: 6
-                                color: ThemeManager.inputFillColor
-                                border.color: dobEdit.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                                border.width: 1
-                            }
                         }
                     }
 
@@ -1289,17 +1294,7 @@ Item {
                         ZTextField {
                             id: bioEdit
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            placeholderText: I18n.t("Nhập trạng thái hoặc câu nói yêu thích...", "Enter bio or status...")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
-                            background: Rectangle {
-                                radius: 6
-                                color: ThemeManager.inputFillColor
-                                border.color: bioEdit.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                                border.width: 1
-                            }
+                            placeholderText: I18n.t("Nhập trạng thái hoặc câu nói yêu thích…", "Enter bio or status…")
                         }
                     }
 

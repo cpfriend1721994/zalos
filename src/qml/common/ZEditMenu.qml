@@ -38,25 +38,47 @@ ZPopupMenu {
         menu.open();
     }
 
-    function openFormatSubMenu(): void {
+    function positionFormatSubMenu(): void {
         if (!menu.formattingEnabled || !menu.editable) return;
         const sub = formatSubMenuLoader.item as ZPopupMenu;
         if (sub === null) return;
         const overlay = T.Overlay.overlay;
+        if (overlay === null) return;
         const gap = Theme.dp(4);
         const dp6 = Theme.dp(6);
         const overlayW = overlay.width;
         const overlayH = overlay.height;
         const parentX = menu.x;
         const parentW = menu.width;
-        const subW = sub.width;
-        const subH = sub.height;
-        const subOpened = sub.opened;
+        const subW = Math.max(sub.width, sub.implicitWidth);
+        const subH = Math.max(sub.height, sub.implicitHeight);
         const p = formatParentRow.mapToItem(overlay, 0, 0);
         const rightX = parentX + parentW + gap;
-        sub.x = rightX + subW <= overlayW - 8 ? rightX : Math.max(8, parentX - subW - gap);
+        const leftX = parentX - subW - gap;
+        if (rightX + subW <= overlayW - 8) {
+            sub.x = rightX;
+        } else if (leftX >= 8) {
+            sub.x = leftX;
+        } else if (parentW + gap + subW <= overlayW - 16) {
+            const shiftedX = Math.max(8, overlayW - 8 - subW - gap - parentW);
+            menu.x = shiftedX;
+            sub.x = shiftedX + parentW + gap;
+        } else {
+            sub.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
+        }
         sub.y = Math.max(8, Math.min(p.y - dp6, overlayH - subH - 8));
-        if (!subOpened) sub.open();
+    }
+
+    function openFormatSubMenu(): void {
+        if (!menu.formattingEnabled || !menu.editable) return;
+        const sub = formatSubMenuLoader.item as ZPopupMenu;
+        if (sub === null) return;
+        const subOpened = sub.opened;
+        menu.positionFormatSubMenu();
+        if (!subOpened) {
+            sub.open();
+            menu.positionFormatSubMenu();
+        }
     }
 
     function closeFormatSubMenu(): void {
@@ -119,6 +141,8 @@ ZPopupMenu {
             objectName: "editMenuFormatSubmenu"
             parent: T.Overlay.overlay
             z: menu.z + 1
+            onWidthChanged: if (formatSubMenu.opened) menu.positionFormatSubMenu()
+            onHeightChanged: if (formatSubMenu.opened) menu.positionFormatSubMenu()
 
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)

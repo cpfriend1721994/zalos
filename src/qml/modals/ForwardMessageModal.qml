@@ -364,9 +364,13 @@ Item {
                 ZEmptyState {
                     anchors.centerIn: parent
                     visible: root.mode !== "pickContact" && targetList.count === 0
-                    width: parent.width - 32
-                    iconName: "search"
-                    title: I18n.t("Không tìm thấy hội thoại phù hợp", "No matching conversations")
+                    width: targetList.width - 32
+                    busy: ZaloClient.isSyncing && root.filterText.length === 0
+                    iconName: root.filterText.length > 0 ? "search" : "chat"
+                    title: (ZaloClient.isSyncing && root.filterText.length === 0)
+                           ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
+                           : (root.filterText.length > 0 ? I18n.t("Không tìm thấy hội thoại phù hợp", "No matching conversations")
+                                                         : I18n.t("Chưa có hội thoại nào", "No conversations yet"))
                 }
 
                 ListView {
@@ -389,10 +393,13 @@ Item {
                 ZEmptyState {
                     anchors.centerIn: parent
                     visible: root.mode === "pickContact" && friendList.count === 0
-                    width: parent.width - 32
+                    width: friendList.width - 32
+                    busy: ZaloClient.isSyncing && root.filterText.length === 0
                     iconName: root.filterText.length > 0 ? "search" : "user_add"
-                    title: root.filterText.length > 0 ? I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
-                                                      : I18n.t("Chưa có bạn bè nào", "No friends yet")
+                    title: (ZaloClient.isSyncing && root.filterText.length === 0)
+                           ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
+                           : (root.filterText.length > 0 ? I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
+                                                         : I18n.t("Chưa có bạn bè nào", "No friends yet"))
                 }
             }
 

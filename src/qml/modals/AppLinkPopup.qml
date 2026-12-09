@@ -33,7 +33,7 @@ ZPopup {
 
     background: Rectangle {
         color: ThemeManager.surfaceColor
-        radius: 12
+        radius: Theme.radiusLarge
         border.color: ThemeManager.borderColor
     }
 
@@ -65,8 +65,8 @@ ZPopup {
 
             Image {
                 visible: root.thumb.length > 0
-                Layout.preferredWidth: 64
-                Layout.preferredHeight: 64
+                Layout.preferredWidth: Theme.dp(64)
+                Layout.preferredHeight: Theme.dp(64)
                 source: root.thumb
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -91,15 +91,15 @@ ZPopup {
 
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 200
-            Layout.preferredHeight: 200
-            radius: 8
+            Layout.preferredWidth: Theme.dp(200)
+            Layout.preferredHeight: Theme.dp(200)
+            radius: Theme.radiusMedium
             color: "#FFFFFF"
 
             Canvas {
                 id: qrCanvas
                 anchors.fill: parent
-                anchors.margins: 8
+                anchors.margins: Theme.dp(8)
                 onPaint: {
                     const ctx = getContext("2d");
                     ctx.reset();

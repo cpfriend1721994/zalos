@@ -601,14 +601,33 @@ ColumnLayout {
                 }
             }
 
+            RowLayout {
+                id: linkedDevicesLoadingRow
+                visible: otherDevicesModel.count === 0 && ZaloClient.linkedDevicesLoading
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+                ZBusyIndicator {
+                    width: Theme.dp(16)
+                    height: Theme.dp(16)
+                    running: linkedDevicesLoadingRow.visible
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: I18n.t("Đang tải danh sách thiết bị…", "Loading devices…")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
+
             Text {
                 textFormat: Text.PlainText
-                visible: otherDevicesModel.count === 0
+                visible: otherDevicesModel.count === 0 && !ZaloClient.linkedDevicesLoading
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: ZaloClient.linkedDevicesLoading
-                      ? I18n.t("Đang tải danh sách thiết bị…", "Loading devices…")
-                      : I18n.t("Chưa có dữ liệu thiết bị khác từ máy chủ.", "No other linked device data returned.")
+                text: I18n.t("Chưa có dữ liệu thiết bị khác từ máy chủ.", "No other linked device data returned.")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor

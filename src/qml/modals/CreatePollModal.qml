@@ -280,29 +280,15 @@ Item {
                                 }
                             }
 
-                            Rectangle {
+                            ZIconButton {
                                 visible: root.optionCount > 2
-                                Layout.preferredWidth: Theme.dp(28)
-                                Layout.preferredHeight: Theme.dp(28)
-                                radius: Theme.dp(14)
-                                color: delHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: "close"
-                                    size: 14
-                                    color: ThemeManager.secondaryTextColor
-                                }
-
-                                MouseArea {
-                                    id: delHover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.removeOption(pollOptionRow.index);
-                                    }
-                                }
+                                width: Theme.dp(28)
+                                height: Theme.dp(28)
+                                iconName: "close"
+                                iconSize: 14
+                                iconColor: ThemeManager.secondaryTextColor
+                                tooltip: I18n.t("Xóa lựa chọn", "Remove option")
+                                onClicked: root.removeOption(pollOptionRow.index)
                             }
                         }
                     }

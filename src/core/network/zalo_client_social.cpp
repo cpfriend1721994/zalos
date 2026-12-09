@@ -455,9 +455,17 @@ void ZaloClient::forwardMessageToMany(const QStringList& targetThreadIds, const 
 
 void ZaloClient::refreshSentFriendRequests() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchSentFriendRequests([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        m_sentFriendRequests.clear();
+    m_sentRequestsLoading = true;
+    emit sentFriendRequestsChanged();
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchSentFriendRequests([self](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self) return;
+        self->m_sentRequestsLoading = false;
+        if (!ok) {
+            emit self->sentFriendRequestsChanged();
+            return;
+        }
+        self->m_sentFriendRequests.clear();
         const QJsonObject obj = data.toObject();
         for (auto it = obj.begin(); it != obj.end(); ++it) {
             const QJsonObject r = it.value().toObject();
@@ -468,9 +476,9 @@ void ZaloClient::refreshSentFriendRequests() {
             m["name"] = pickName(r);
             m["avatar"] = r.value("avatar").toString();
             m["message"] = r.value("fReqInfo").toObject().value("message").toString();
-            m_sentFriendRequests.append(m);
+            self->m_sentFriendRequests.append(m);
         }
-        emit sentFriendRequestsChanged();
+        emit self->sentFriendRequestsChanged();
     });
 }
 
@@ -1909,8 +1917,16 @@ void ZaloClient::setAppLanguage(const QString& lang) {
 
 void ZaloClient::refreshGroupInvites() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchGroupInviteBoxList(0, 20, [this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+    m_groupInvitesLoading = true;
+    emit groupInvitesChanged();
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchGroupInviteBoxList(0, 20, [self](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self) return;
+        self->m_groupInvitesLoading = false;
+        if (!ok) {
+            emit self->groupInvitesChanged();
+            return;
+        }
         const QJsonArray arr = data.toObject().value("invitations").toArray();
         QVariantList out;
         for (const QJsonValue& v : arr) {
@@ -1928,8 +1944,8 @@ void ZaloClient::refreshGroupInvites() {
                 {"expiredTs", inv.value("expiredTs").toString()},
             });
         }
-        m_groupInvites = out;
-        emit groupInvitesChanged();
+        self->m_groupInvites = out;
+        emit self->groupInvitesChanged();
     });
 }
 
@@ -1970,15 +1986,23 @@ void ZaloClient::deleteGroupInvite(const QString& groupId, bool blockFuture) {
 
 void ZaloClient::refreshFriendRecommendations() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchFriendRecommendations([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+    m_recommendationsLoading = true;
+    emit friendRecommendationsChanged();
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchFriendRecommendations([self](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self) return;
+        self->m_recommendationsLoading = false;
+        if (!ok) {
+            emit self->friendRecommendationsChanged();
+            return;
+        }
         const QJsonArray arr = data.toObject().value("recommItems").toArray();
         QVariantList out;
         for (const QJsonValue& v : arr) {
             const QJsonObject item = v.toObject();
             const QJsonObject info = item.value("dataInfo").toObject();
             const QString uid = info.value("userId").toString();
-            if (uid.isEmpty() || uid == m_myUid || m_friendIds.contains(uid)) continue;
+            if (uid.isEmpty() || uid == self->m_myUid || self->m_friendIds.contains(uid)) continue;
             out.append(QVariantMap{
                 {"id", uid},
                 {"name", pickName(info)},
@@ -1987,8 +2011,8 @@ void ZaloClient::refreshFriendRecommendations() {
                 {"isSent", info.value("isSeenFriendReq").toBool()},
             });
         }
-        m_friendRecommendations = out;
-        emit friendRecommendationsChanged();
+        self->m_friendRecommendations = out;
+        emit self->friendRecommendationsChanged();
     });
 }
 

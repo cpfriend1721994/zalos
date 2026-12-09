@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -19,6 +20,10 @@ Item {
     property string pendingPrefill: ""
     property int pendingDeleteId: 0
     property bool pendingDeleteDefault: false
+    property int qrBin: 0
+    property string qrBankName: ""
+    property string qrAccount: ""
+    property string qrHolder: ""
     readonly property bool inConversation: ZaloClient.currentConversationId.length > 0
     readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccountList.count))
     readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp(10) + Theme.dp(128)
@@ -27,6 +32,12 @@ Item {
         bin: root.numberText.length >= 6 ? root.selectedBin : 0
         account: root.numberText
         holder: root.holderText
+    }
+    BankQrView {
+        id: accountQrView
+        bin: root.qrBin
+        account: root.qrAccount
+        holder: root.qrHolder
     }
     BankHintsView {
         id: bankHints
@@ -78,8 +89,23 @@ Item {
     }
 
     function closeModal(): void {
+        root.closeAccountQr();
         root.resetForm();
         ZaloClient.ui.closeBankAccounts();
+    }
+
+    function openAccountQr(account: BankAccountView): void {
+        root.qrBin = account.bin;
+        root.qrBankName = account.bankName;
+        root.qrAccount = account.numAccBank;
+        root.qrHolder = account.nameAccBank;
+    }
+
+    function closeAccountQr(): void {
+        root.qrBin = 0;
+        root.qrBankName = "";
+        root.qrAccount = "";
+        root.qrHolder = "";
     }
 
     function applyHints(text: string): void {
@@ -543,7 +569,7 @@ Item {
                                 BankLogo {
                                     bin: accountRow.account.bin
                                     shortName: accountRow.account.bankName
-                                    size: Theme.dp(36)
+                                    size: Theme.dp(34)
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
@@ -587,6 +613,16 @@ Item {
                                                                 accountRow.account.nameAccBank);
                                         root.closeModal();
                                     }
+                                }
+                                ZIconButton {
+                                    objectName: "bankRowQrButton"
+                                    width: Theme.dp(28)
+                                    height: Theme.dp(28)
+                                    iconName: "qr_code"
+                                    iconSize: 16
+                                    iconColor: ThemeManager.secondaryTextColor
+                                    tooltip: I18n.t("Hiện mã QR", "Show QR code")
+                                    onClicked: root.openAccountQr(accountRow.account)
                                 }
                                 ZIconButton {
                                     width: Theme.dp(28)
@@ -641,5 +677,108 @@ Item {
         title: I18n.t("Xóa tài khoản ngân hàng?", "Delete this bank account?")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.deleteBankAccount(root.pendingDeleteId, root.pendingDeleteDefault)
+    }
+
+    Loader {
+        id: accountQrPopupLoader
+        active: root.qrBin > 0 && root.qrAccount !== ""
+        sourceComponent: Component {
+            ZPopup {
+                id: accountQrPopup
+                objectName: "bankAccountQrPopup"
+                parent: T.Overlay.overlay
+                anchors.centerIn: parent
+                modal: true
+                padding: Theme.dp(20)
+                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                onClosed: root.closeAccountQr()
+                Component.onCompleted: accountQrPopup.open()
+
+                background: Rectangle {
+                    radius: Theme.dp(16)
+                    color: ThemeManager.surfaceColor
+                    border.color: ThemeManager.borderColor
+                    border.width: 1
+                }
+
+                contentItem: ColumnLayout {
+                    spacing: Theme.dp(12)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(10)
+
+                        BankLogo {
+                            bin: root.qrBin
+                            shortName: root.qrBankName
+                            size: Theme.dp(30)
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.dp(1)
+                            Text {
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                text: root.qrHolder !== "" ? (root.qrBankName + " (" + root.qrHolder + ")") : root.qrBankName
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontBodyLarge
+                                font.weight: Font.DemiBold
+                                color: ThemeManager.textColor
+                            }
+                            RowLayout {
+                                spacing: Theme.dp(4)
+                                Text {
+                                    textFormat: Text.PlainText
+                                    text: root.qrAccount
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSubtitle
+                                    font.weight: Font.Bold
+                                    color: Theme.zaloBlueTonalText
+                                }
+                                ZIconButton {
+                                    width: Theme.dp(24)
+                                    height: Theme.dp(24)
+                                    iconName: "copy"
+                                    iconSize: 14
+                                    iconColor: Theme.zaloBlueTonalText
+                                    tooltip: I18n.t("Sao chép số tài khoản", "Copy account number")
+                                    onClicked: {
+                                        ZaloClient.copyText(root.qrAccount);
+                                        ZaloClient.showNotice(I18n.t("Đã sao chép số tài khoản", "Account number copied"));
+                                    }
+                                }
+                            }
+                        }
+                        ZIconButton {
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            iconName: "close"
+                            iconSize: 16
+                            iconColor: ThemeManager.secondaryTextColor
+                            tooltip: I18n.t("Đóng", "Close")
+                            onClicked: accountQrPopup.close()
+                        }
+                    }
+
+                    ZQrCode {
+                        objectName: "bankAccountQrCode"
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: Theme.dp(280)
+                        modules: accountQrView.modules
+                        dim: accountQrView.size
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        textFormat: Text.PlainText
+                        text: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        color: ThemeManager.secondaryTextColor
+                    }
+                }
+            }
+        }
     }
 }

@@ -49,15 +49,15 @@ ColumnLayout {
                     width: syncHead.iconWidth
                     height: Theme.dp(44)
                     radius: Theme.dp(22)
-                    color: ZaloClient.mobileSyncState === 4 ? "#262BB673"
-                           : (ZaloClient.mobileSyncState === 5 ? "#26E5383B" : "#1F0068FF")
+                    color: ZaloClient.mobileSyncState === 4 ? Qt.alpha(Theme.onlineGreen, 0.16)
+                           : (ZaloClient.mobileSyncState === 5 ? Qt.alpha(Theme.badgeRed, 0.16) : Theme.zaloBlueLight)
 
                     ZIcon {
                         anchors.centerIn: parent
                         name: ZaloClient.mobileSyncState === 4 ? "check" : (ZaloClient.mobileSyncState === 5 ? "close" : "refresh")
                         size: 22
-                        color: ZaloClient.mobileSyncState === 4 ? "#2BB673"
-                               : (ZaloClient.mobileSyncState === 5 ? "#E5383B" : Theme.zaloBlue)
+                        color: ZaloClient.mobileSyncState === 4 ? Theme.onlineGreen
+                               : (ZaloClient.mobileSyncState === 5 ? Theme.badgeRed : Theme.zaloBlueTonalText)
                     }
                 }
 

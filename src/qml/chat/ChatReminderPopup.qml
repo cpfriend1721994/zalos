@@ -9,10 +9,10 @@ ZPopup {
     required property Item host
     required property ZTextArea input
     onAboutToShow: scheduleContentInput.text = reminderPopup.input.text
-    margins: 8
-    width: Math.min(320, reminderPopup.host.width - 24)
-    height: Math.min(reminderCol.implicitHeight + 24, Math.max(180, reminderPopup.host.height - 40))
-    padding: 12
+    margins: Theme.dp(8)
+    width: Math.min(Theme.dp(320), reminderPopup.host.width - Theme.dp(24))
+    height: Math.min(reminderCol.implicitHeight + Theme.dp(24), Math.max(Theme.dp(180), reminderPopup.host.height - Theme.dp(40)))
+    padding: Theme.dp(12)
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
@@ -21,7 +21,7 @@ ZPopup {
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
-        radius: 8
+        radius: Theme.radiusMedium
     }
 
     function nextAt(hour: int): real {

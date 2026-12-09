@@ -176,7 +176,7 @@ Item {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: ZaloClient.business.loading
-                                  ? I18n.t("Đang đồng bộ dữ liệu zBusiness...", "Syncing zBusiness data...")
+                                  ? I18n.t("Đang đồng bộ dữ liệu zBusiness…", "Syncing zBusiness data…")
                                   : I18n.t("Hồ sơ kinh doanh, danh mục sản phẩm và tin nhắn tự động",
                                            "Business profile, product catalog and auto reply")
                             font.family: Theme.fontFamily
@@ -206,7 +206,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 42
+                Layout.preferredHeight: Theme.dp(42)
                 color: "transparent"
 
                 Rectangle {
@@ -284,7 +284,7 @@ Item {
                                     ZIcon {
                                         name: tabBtn.tabIcon
                                         size: 14
-                                        color: tabBtn.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                                        color: tabBtn.selected ? ThemeManager.accentTonalTextColor : ThemeManager.secondaryTextColor
                                     }
                                     Text {
                                         text: I18n.t(tabBtn.tabVi, tabBtn.tabEn)
@@ -813,17 +813,21 @@ Item {
 
                             ZEmptyState {
                                 anchors.centerIn: parent
-                                width: Math.min(parent.width - 40, 380)
-                                visible: !ZaloClient.business.loading && ZaloClient.business.products.length === 0
+                                width: Math.min(catalogTab.width - 40, 380)
+                                visible: ZaloClient.business.products.length === 0
+                                busy: ZaloClient.business.loading
                                 iconName: "catalog"
-                                title: ZaloClient.business.catalogs.length === 0
-                                       ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
-                                       : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog")
-                                subtitle: ZaloClient.business.catalogs.length === 0
-                                          ? I18n.t("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.",
-                                                   "Click \"+ Catalog\" above to create your first catalog.")
-                                          : I18n.t("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
-                                                   "Click \"+ Product\" above to add products synced to Zalo.")
+                                title: ZaloClient.business.loading
+                                       ? I18n.t("Đang tải sản phẩm…", "Loading products…")
+                                       : (ZaloClient.business.catalogs.length === 0
+                                          ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
+                                          : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog"))
+                                subtitle: ZaloClient.business.loading ? ""
+                                          : (ZaloClient.business.catalogs.length === 0
+                                             ? I18n.t("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.",
+                                                      "Click \"+ Catalog\" above to create your first catalog.")
+                                             : I18n.t("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
+                                                      "Click \"+ Product\" above to add products synced to Zalo."))
                             }
                         }
                     }
@@ -1079,12 +1083,16 @@ Item {
 
                             ZEmptyState {
                                 anchors.centerIn: parent
-                                width: Math.min(parent.width - 40, 380)
-                                visible: !ZaloClient.business.loading && ZaloClient.business.autoReplies.length === 0
+                                width: Math.min(autoReplyTab.width - 40, 380)
+                                visible: ZaloClient.business.autoReplies.length === 0
+                                busy: ZaloClient.business.loading
                                 iconName: "autoreply"
-                                title: I18n.t("Chưa có cấu hình trả lời tự động", "No auto-reply rules yet")
-                                subtitle: I18n.t("Bấm \"+ Thêm quy tắc\" phía trên để tạo câu trả lời tự động trên tài khoản zBusiness.",
-                                                 "Click \"+ Add Rule\" above to configure server-synced auto replies.")
+                                title: ZaloClient.business.loading
+                                       ? I18n.t("Đang tải tin nhắn tự động…", "Loading auto-replies…")
+                                       : I18n.t("Chưa có cấu hình trả lời tự động", "No auto-reply rules yet")
+                                subtitle: ZaloClient.business.loading ? ""
+                                          : I18n.t("Bấm \"+ Thêm quy tắc\" phía trên để tạo câu trả lời tự động trên tài khoản zBusiness.",
+                                                   "Click \"+ Add Rule\" above to configure server-synced auto replies.")
                             }
                         }
                     }
@@ -1140,6 +1148,8 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 4
                                     Text {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
                                         text: pkgTab.pkgActive
                                               ? (ZaloClient.business.packageName.length > 0 ? ZaloClient.business.packageName : I18n.t("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account"))
                                               : I18n.t("Tài khoản Zalo Cá nhân (Tiêu chuẩn)", "Standard Zalo Account")
@@ -1150,6 +1160,8 @@ Item {
                                         color: "#FFFFFF"
                                     }
                                     Text {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
                                         textFormat: Text.PlainText
                                         text: pkgTab.pkgActive
                                               ? I18n.t("Đang hoạt động • Bộ công cụ bán hàng & chăm sóc khách hàng tối ưu", "Active • Full sales and CRM toolkit")
@@ -1182,17 +1194,18 @@ Item {
                                     width: Theme.dp(20)
                                     height: Theme.dp(20)
                                     radius: width / 2
-                                    color: "#3333B266"
+                                    color: Qt.alpha(Theme.onlineGreen, 0.16)
                                     ZIcon {
                                         anchors.centerIn: parent
                                         name: "check"
                                         size: 12
-                                        color: "#2AC5BB"
+                                        color: Theme.onlineGreen
                                     }
                                 }
                                 Text {
                                     textFormat: Text.PlainText
                                     Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
                                     text: benefitRow.label
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall

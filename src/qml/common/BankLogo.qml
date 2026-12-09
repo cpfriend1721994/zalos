@@ -6,45 +6,48 @@ Item {
     id: root
     property int bin: 0
     property string shortName: ""
-    property int size: Theme.dp(40)
+    property int size: Theme.dp(34)
     readonly property string logoUrl: (ZaloClient.bankDirectory.logoRevision,
                                        root.bin > 0 ? ZaloClient.bankDirectory.logoSource(root.bin) : "")
 
-    implicitWidth: root.size
+    implicitWidth: Math.round(root.size * 2.0)
     implicitHeight: root.size
 
     Rectangle {
+        id: plate
         anchors.fill: parent
-        radius: width / 2
-        color: Theme.zaloBlueLight
+        radius: Theme.dp(6)
+        color: Theme.logoPlate
+        border.color: ThemeManager.borderColor
+        border.width: 1
         clip: true
 
         Image {
             anchors.fill: parent
             anchors.margins: Theme.dp(4)
-            visible: root.logoUrl.length > 0
+            visible: root.logoUrl !== ""
             source: root.logoUrl
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true
             mipmap: true
-            sourceSize.width: root.size * 2
-            sourceSize.height: root.size * 2
+            sourceSize.width: Math.max(64, root.implicitWidth * 2)
+            sourceSize.height: Math.max(32, root.implicitHeight * 2)
         }
 
         Text {
             anchors.centerIn: parent
-            visible: root.logoUrl.length === 0
+            visible: root.logoUrl === ""
             textFormat: Text.PlainText
-            text: root.shortName.length > 0 ? root.shortName : "•"
-            width: root.size - Theme.dp(8)
+            text: root.shortName !== "" ? root.shortName : "•"
+            width: plate.width - Theme.dp(8)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             font.capitalization: Font.AllUppercase
             font.family: Theme.fontFamily
-            font.pixelSize: Math.max(Theme.fontTiny, root.size * 0.32)
+            font.pixelSize: Math.max(Theme.fontTiny, root.size * 0.34)
             font.weight: Font.DemiBold
-            color: Theme.zaloBlueTonalText
+            color: "#1B2A4A"
         }
     }
 }

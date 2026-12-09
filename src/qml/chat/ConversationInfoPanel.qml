@@ -1176,16 +1176,28 @@ Rectangle {
                         }
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    RowLayout {
+                        id: membersLoadingRow
                         visible: root.membersCount === 0
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: ZaloClient.isLoggedIn ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
-                                                    : I18n.t("Cần kết nối để xem thành viên", "Connect to see members")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
+                        spacing: Theme.dp(8)
+                        ZBusyIndicator {
+                            visible: ZaloClient.isLoggedIn && ZaloClient.currentConversationMemberCount > 0
+                            width: Theme.dp(16)
+                            height: Theme.dp(16)
+                            running: membersLoadingRow.visible && visible
+                        }
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối để xem thành viên", "Connect to see members")
+                                  : ZaloClient.currentConversationMemberCount > 0 ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
+                                  : I18n.t("Chưa có thành viên nào", "No members yet")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            color: ThemeManager.secondaryTextColor
+                        }
                     }
 
                     ListView {
@@ -1413,7 +1425,10 @@ Rectangle {
                     ZEmptyState {
                         visible: root.sharedMediaCount === 0
                         Layout.fillWidth: true
-                        title: I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
+                        busy: ZaloClient.isLoadingHistory
+                        title: ZaloClient.isLoadingHistory
+                               ? I18n.t("Đang tải ảnh/video…", "Loading photos and videos…")
+                               : I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
                     }
 
                     RowLayout {
@@ -1451,7 +1466,10 @@ Rectangle {
                     ZEmptyState {
                         visible: root.sharedFilesCount === 0
                         Layout.fillWidth: true
-                        title: I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
+                        busy: ZaloClient.isLoadingHistory
+                        title: ZaloClient.isLoadingHistory
+                               ? I18n.t("Đang tải tệp…", "Loading files…")
+                               : I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
                     }
 
                     RowLayout {
@@ -1489,7 +1507,10 @@ Rectangle {
                     ZEmptyState {
                         visible: root.sharedLinksCount === 0
                         Layout.fillWidth: true
-                        title: I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
+                        busy: ZaloClient.isLoadingHistory
+                        title: ZaloClient.isLoadingHistory
+                               ? I18n.t("Đang tải liên kết…", "Loading links…")
+                               : I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
                     }
                 }
 

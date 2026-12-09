@@ -174,7 +174,7 @@ ZPopup {
 
     background: Rectangle {
         color: ThemeManager.surfaceColor
-        radius: 12
+        radius: Theme.radiusLarge
         border.color: ThemeManager.borderColor
     }
 
@@ -208,8 +208,8 @@ ZPopup {
         Item {
             visible: root.pinStep
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 4 * 44 + 3 * 12
-            Layout.preferredHeight: 52
+            Layout.preferredWidth: 4 * Theme.dp(44) + 3 * Theme.dp(12)
+            Layout.preferredHeight: Theme.dp(52)
 
             TextInput {
                 font.family: Theme.fontFamily
@@ -228,15 +228,15 @@ ZPopup {
 
             Row {
                 anchors.centerIn: parent
-                spacing: 12
+                spacing: Theme.dp(12)
                 Repeater {
                     model: 4
                     Rectangle {
                         id: pinSlot
                         required property int index
-                        width: 44
-                        height: 52
-                        radius: 8
+                        width: Theme.dp(44)
+                        height: Theme.dp(52)
+                        radius: Theme.radiusMedium
                         color: ThemeManager.inputFillColor
                         border.width: 1
                         border.color: root.error.length > 0 ? Theme.badgeRed

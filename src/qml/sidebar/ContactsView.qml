@@ -502,22 +502,12 @@ Rectangle {
                     }
                     ZTextField {
                         visible: root.compact
-                        Layout.preferredWidth: Math.min(200, root.width * 0.45)
-                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: Math.min(Theme.dp(200), root.width * 0.45)
+                        Layout.preferredHeight: Theme.dp(32)
                         placeholderText: I18n.t("Tìm kiếm", "Search")
-                        placeholderTextColor: ThemeManager.placeholderColor
-                        color: ThemeManager.textColor
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
-                        verticalAlignment: TextInput.AlignVCenter
-                        leftPadding: 8
-                        rightPadding: 8
-                        background: Rectangle {
-                            radius: 6
-                            color: ThemeManager.inputFillColor
-                            border.color: parent.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                            border.width: 1
-                        }
+                        leftPadding: Theme.dp(8)
+                        rightPadding: Theme.dp(8)
                         onTextChanged: {
                             contactSearchDebounce.targetText = text;
                             if (text.length === 0) {
@@ -687,16 +677,17 @@ Rectangle {
                         }
                     }
 
-                    Text {
+                    ZEmptyState {
+                        id: sentRequestsEmpty
+                        objectName: "sentRequestsEmptyState"
                         anchors.centerIn: parent
-                        width: Math.min(parent.width - 48, 360)
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
+                        width: Math.min(sentList.width - 48, 360)
                         visible: root.showingSentRequests && sentList.count === 0
-                        text: I18n.t("Bạn chưa gửi lời mời kết bạn nào", "You haven't sent any friend requests")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.secondaryTextColor
+                        busy: ZaloClient.sentRequestsLoading
+                        iconName: "user_add"
+                        title: ZaloClient.sentRequestsLoading
+                               ? I18n.t("Đang tải lời mời đã gửi…", "Loading sent requests…")
+                               : I18n.t("Bạn chưa gửi lời mời kết bạn nào", "You haven't sent any friend requests")
                     }
 
                     ListView {
@@ -1116,7 +1107,7 @@ Rectangle {
                                   : root.activeCategory === "groups" ? "group_add"
                                   : root.activeCategory === "invites" ? "user_add"
                                   : "contacts"
-                        title: ZaloClient.isSyncing ? I18n.t("Đang tải danh bạ...", "Loading contacts...")
+                        title: ZaloClient.isSyncing ? I18n.t("Đang tải danh bạ…", "Loading contacts…")
                             : ZaloClient.contactModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
                             : root.activeCategory === "groups" ? I18n.t("Bạn chưa tham gia nhóm nào", "You haven't joined any groups")
                             : root.activeCategory === "invites" ? I18n.t("Không có lời mời kết bạn nào", "No friend requests")
@@ -1132,15 +1123,20 @@ Rectangle {
                         id: inviteEmpty
                         objectName: "inviteListsEmptyState"
                         readonly property bool groupTab: root.invitesTab === "group_invites"
+                        readonly property bool loadingNow: inviteEmpty.groupTab ? ZaloClient.groupInvitesLoading : ZaloClient.recommendationsLoading
                         anchors.centerIn: parent
-                        width: Math.min(parent.width - 48, 360)
+                        width: Math.min(contactsList.width - 48, 360)
                         visible: root.activeCategory === "invites"
                                  && ((inviteEmpty.groupTab && ZaloClient.groupInvites.length === 0)
                                      || (root.invitesTab === "recommended" && ZaloClient.friendRecommendations.length === 0))
+                        busy: inviteEmpty.loadingNow
                         iconName: inviteEmpty.groupTab ? "group_add" : "user_add"
-                        title: inviteEmpty.groupTab ? I18n.t("Không có lời mời vào nhóm nào", "No group invitations")
-                                        : I18n.t("Chưa có gợi ý kết bạn", "No friend suggestions yet")
-                        actionText: ZaloClient.isLoggedIn ? I18n.t("Tải lại", "Reload") : ""
+                        title: inviteEmpty.loadingNow
+                               ? (inviteEmpty.groupTab ? I18n.t("Đang tải lời mời vào nhóm…", "Loading group invitations…")
+                                                       : I18n.t("Đang tải gợi ý kết bạn…", "Loading friend suggestions…"))
+                               : (inviteEmpty.groupTab ? I18n.t("Không có lời mời vào nhóm nào", "No group invitations")
+                                                       : I18n.t("Chưa có gợi ý kết bạn", "No friend suggestions yet"))
+                        actionText: !inviteEmpty.loadingNow && ZaloClient.isLoggedIn ? I18n.t("Tải lại", "Reload") : ""
                         onActionTriggered: {
                             if (inviteEmpty.groupTab) ZaloClient.refreshGroupInvites();
                             else ZaloClient.refreshFriendRecommendations();

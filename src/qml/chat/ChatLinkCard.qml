@@ -11,15 +11,28 @@ ColumnLayout {
     property string mediaUrl
     property string text
     spacing: 4
-    Image {
-        visible: card.mediaUrl.length > 0 && status !== Image.Error
+    Rectangle {
+        id: linkPreviewBox
+        visible: card.mediaUrl.length > 0 && linkPreviewImg.status !== Image.Error
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? 150 : 0
-        source: card.isLink ? MediaSource.toSource(card.mediaUrl) : ""
-        asynchronous: true
-        fillMode: Image.PreserveAspectCrop
-        sourceSize.width: 320
+        radius: Theme.dp(6)
+        color: Theme.mediaPlaceholder
         clip: true
+        Loader {
+            anchors.centerIn: parent
+            active: linkPreviewImg.status === Image.Loading && linkPreviewBox.visible
+            source: active ? Qt.resolvedUrl("../common/ZBusyIndicator.qml") : ""
+        }
+        Image {
+            id: linkPreviewImg
+            anchors.fill: parent
+            source: card.isLink ? MediaSource.toSource(card.mediaUrl) : ""
+            asynchronous: true
+            fillMode: Image.PreserveAspectCrop
+            sourceSize.width: 320
+            clip: true
+        }
     }
     Text {
         id: linkCardTitle

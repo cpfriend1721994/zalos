@@ -227,6 +227,12 @@ Item {
                 border.width: 1
                 clip: true
 
+                ZBusyIndicator {
+                    anchors.centerIn: parent
+                    visible: previewImage.status === Image.Loading
+                    running: visible && root.visible
+                }
+
                 Image {
                     id: previewImage
                     objectName: "screenshotPreviewImage"

@@ -299,16 +299,27 @@ Item {
                 color: ThemeManager.dividerColor
             }
 
-            Text {
+            Item {
+                id: pollLoadingBox
                 visible: !root.loaded
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: I18n.t("Đang tải bình chọn…", "Loading poll…")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.secondaryTextColor
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: Theme.dp(10)
+                    ZBusyIndicator {
+                        Layout.alignment: Qt.AlignHCenter
+                        running: pollLoadingBox.visible
+                    }
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        textFormat: Text.PlainText
+                        text: I18n.t("Đang tải bình chọn…", "Loading poll…")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontBody
+                        color: ThemeManager.secondaryTextColor
+                    }
+                }
             }
 
             StackLayout {

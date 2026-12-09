@@ -187,13 +187,8 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    Text {
-        Layout.fillWidth: true
+    SettingsSectionTitle {
         text: I18n.t("Âm thanh", "Sounds")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
     }
 
     SettingsToggleRow {

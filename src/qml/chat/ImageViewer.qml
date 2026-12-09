@@ -237,7 +237,9 @@ Rectangle {
             readonly property bool animReady: animSourceText.length > 0 && animPhoto.status === Image.Ready
             readonly property real paintedWidth: animReady ? animPhoto.paintedWidth : stillPhoto.paintedWidth
             readonly property real paintedHeight: animReady ? animPhoto.paintedHeight : stillPhoto.paintedHeight
-            readonly property int status: animReady ? Image.Ready : stillPhoto.status
+            readonly property int status: animReady ? Image.Ready
+                                          : (animSourceText !== "" && animPhoto.status === Image.Loading) ? Image.Loading
+                                          : stillPhoto.status
             scale: root.zoom
             rotation: root.angle
             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }

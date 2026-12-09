@@ -27,6 +27,14 @@ Item {
     property int frame: 0
     readonly property real side: Math.min(width, height)
 
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.dp(8)
+        color: Theme.mediaPlaceholder
+        opacity: 0.55
+        visible: root.status !== Image.Ready
+    }
+
     Image {
         id: stillImage
         anchors.fill: parent

@@ -274,7 +274,9 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool displayOnRecommendFriend READ displayOnRecommendFriend NOTIFY serverSettingsChanged FINAL)
 
     Q_PROPERTY(QVariantList groupInvites READ groupInvites NOTIFY groupInvitesChanged FINAL)
+    Q_PROPERTY(bool groupInvitesLoading READ groupInvitesLoading NOTIFY groupInvitesChanged FINAL)
     Q_PROPERTY(QVariantList friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
+    Q_PROPERTY(bool recommendationsLoading READ recommendationsLoading NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(bool linkedDevicesLoading READ linkedDevicesLoading NOTIFY linkedDevicesChanged FINAL)
@@ -291,10 +293,12 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList reminders READ reminders NOTIFY remindersChanged FINAL)
     Q_PROPERTY(bool isLoadingReminders READ isLoadingReminders NOTIFY remindersChanged FINAL)
     Q_PROPERTY(QVariantList sentFriendRequests READ sentFriendRequests NOTIFY sentFriendRequestsChanged FINAL)
+    Q_PROPERTY(bool sentRequestsLoading READ sentRequestsLoading NOTIFY sentFriendRequestsChanged FINAL)
     Q_PROPERTY(QVariantList myAvatarHistory READ myAvatarHistory NOTIFY myAvatarHistoryChanged FINAL)
 
 public:
     QVariantList sentFriendRequests() const { return m_sentFriendRequests; }
+    bool sentRequestsLoading() const { return m_sentRequestsLoading; }
     QVariantList myAvatarHistory() const { return m_myAvatarHistory; }
     static inline ZaloClient* s_instance = nullptr;
     explicit ZaloClient(QObject* parent = nullptr);
@@ -943,7 +947,9 @@ public:
     Q_INVOKABLE QVariantMap deriveSrtpKeys(const QString& sessId);
 
     QVariantList groupInvites() const { return m_groupInvites; }
+    bool groupInvitesLoading() const { return m_groupInvitesLoading; }
     QVariantList friendRecommendations() const { return m_friendRecommendations; }
+    bool recommendationsLoading() const { return m_recommendationsLoading; }
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     QVariantList linkedDevices() const { return m_linkedDevices; }
     bool linkedDevicesLoading() const { return m_linkedDevicesLoading; }
@@ -1564,6 +1570,9 @@ private:
     QHash<QString, LastGroupSender> m_lastGroupSender;
     QSet<QString> m_bankCardFetching;
     int m_bankAccountsRequestsInFlight{0};
+    bool m_sentRequestsLoading{false};
+    bool m_groupInvitesLoading{false};
+    bool m_recommendationsLoading{false};
     QSet<QString> m_closeFriendIds;
     bool m_startHiddenInTray{false};
     bool m_closeToTray{true};

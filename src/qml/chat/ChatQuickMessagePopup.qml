@@ -24,10 +24,10 @@ ZPopup {
         qmTextField.text = "";
     }
     onClosed: quickMsgPopup.closeQuickForm()
-    margins: 8
-    width: Math.min(320, quickMsgPopup.host.width - 24)
-    height: Math.min(quickMsgCol.implicitHeight + 16, Math.max(160, quickMsgPopup.host.height - 40))
-    padding: 8
+    margins: Theme.dp(8)
+    width: Math.min(Theme.dp(320), quickMsgPopup.host.width - Theme.dp(24))
+    height: Math.min(quickMsgCol.implicitHeight + Theme.dp(16), Math.max(Theme.dp(160), quickMsgPopup.host.height - Theme.dp(40)))
+    padding: Theme.dp(8)
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
@@ -36,7 +36,7 @@ ZPopup {
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
         border.width: 1
-        radius: 8
+        radius: Theme.radiusMedium
     }
 
     contentItem: Flickable {
@@ -139,10 +139,14 @@ ZPopup {
             visible: ZaloClient.quickMessages.length === 0 && !quickMsgPopup.formOpen
             Layout.fillWidth: true
             Layout.margins: 4
+            busy: ZaloClient.business.loading
             iconName: "quick_message"
-            title: I18n.t("Chưa có tin nhắn nhanh", "No quick messages yet")
-            subtitle: I18n.t("Nhấn + để tạo, rồi gõ \"/\" + từ khóa trong ô soạn tin.",
-                             "Tap + to create one, then type \"/\" + keyword in the composer.")
+            title: ZaloClient.business.loading
+                   ? I18n.t("Đang tải tin nhắn nhanh…", "Loading quick messages…")
+                   : I18n.t("Chưa có tin nhắn nhanh", "No quick messages yet")
+            subtitle: ZaloClient.business.loading ? ""
+                      : I18n.t("Nhấn + để tạo, rồi gõ \"/\" + từ khóa trong ô soạn tin.",
+                               "Tap + to create one, then type \"/\" + keyword in the composer.")
         }
 
         Repeater {

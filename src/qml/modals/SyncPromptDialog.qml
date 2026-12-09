@@ -2,15 +2,18 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-Rectangle {
+Item {
     id: root
-    color: "#73000000"
 
-    MouseArea { anchors.fill: parent }
+    ZModalScrim {
+        shown: root.visible
+        shade: 0.45
+        fadeDuration: 150
+    }
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(parent.width - Theme.dp(32), Theme.dp(420))
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(420))
         implicitHeight: col.implicitHeight + Theme.dp(48)
         height: implicitHeight
         radius: Theme.dp(12)

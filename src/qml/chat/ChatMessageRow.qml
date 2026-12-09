@@ -967,7 +967,7 @@ Item {
                                         }
                                     }
                                     ZTip {
-                                        shown: fileOpenMouse.containsMouse && !fileRevealMouse.containsMouse && !fileOpenBtnMouse.containsMouse && !fileDownloadMouse.containsMouse && !filePlayMouse.containsMouse
+                                        shown: fileOpenMouse.containsMouse && !fileDownloadMouse.containsMouse && !fileCard.actionHovered
                                         openDelay: 400
                                         text: msgRow.text
                                     }
@@ -976,6 +976,7 @@ Item {
                                 id: fileCard
                                 anchors.fill: parent
                                 spacing: Theme.dp(12)
+                                property bool actionHovered: false
                                 readonly property var fileState: (ZaloClient.fileStateRevision, ZaloClient.fileState(fileCardBox.fileUrl))
                                 readonly property bool hasLocalPath: JsonField.flag(fileCard.fileState, "path")
                                 readonly property string ext: {
@@ -1045,65 +1046,77 @@ Item {
                                 RowLayout {
                                     spacing: Theme.dp(4)
                                     z: 2
-                                    Rectangle {
-                                        objectName: "fileOpenButton"
-                                        visible: fileCard.hasLocalPath && !fileCardBox.isVideoFile
+                                    Loader {
+                                        active: fileCard.hasLocalPath && !fileCardBox.isVideoFile
+                                        visible: active
                                         Layout.preferredWidth: Theme.dp(32)
                                         Layout.preferredHeight: Theme.dp(32)
-                                        radius: Theme.dp(4)
-                                        color: fileOpenBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                        ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
-                                        MouseArea {
-                                            id: fileOpenBtnMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, msgRow.text)
-                                            ZTip {
-                                                shown: fileOpenBtnMouse.containsMouse
-                                                openDelay: 400
-                                                text: I18n.t("Mở tệp", "Open file")
+                                        sourceComponent: Rectangle {
+                                            objectName: "fileOpenButton"
+                                            radius: Theme.dp(4)
+                                            color: fileOpenBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                            ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
+                                            MouseArea {
+                                                id: fileOpenBtnMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onContainsMouseChanged: fileCard.actionHovered = containsMouse
+                                                onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, msgRow.text)
+                                                ZTip {
+                                                    shown: fileOpenBtnMouse.containsMouse
+                                                    openDelay: 400
+                                                    text: I18n.t("Mở tệp", "Open file")
+                                                }
                                             }
                                         }
                                     }
-                                    Rectangle {
-                                        objectName: "fileRevealButton"
-                                        visible: fileCard.hasLocalPath
+                                    Loader {
+                                        active: fileCard.hasLocalPath
+                                        visible: active
                                         Layout.preferredWidth: Theme.dp(32)
                                         Layout.preferredHeight: Theme.dp(32)
-                                        radius: Theme.dp(4)
-                                        color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                        ZIcon { anchors.centerIn: parent; name: "folder"; size: 18; color: ThemeManager.secondaryTextColor }
-                                        MouseArea {
-                                            id: fileRevealMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: ZaloClient.revealFile(JsonField.str(fileCard.fileState, "path"))
-                                            ZTip {
-                                                shown: fileRevealMouse.containsMouse
-                                                openDelay: 400
-                                                text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
+                                        sourceComponent: Rectangle {
+                                            objectName: "fileRevealButton"
+                                            radius: Theme.dp(4)
+                                            color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                            ZIcon { anchors.centerIn: parent; name: "folder"; size: 18; color: ThemeManager.secondaryTextColor }
+                                            MouseArea {
+                                                id: fileRevealMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onContainsMouseChanged: fileCard.actionHovered = containsMouse
+                                                onClicked: ZaloClient.revealFile(JsonField.str(fileCard.fileState, "path"))
+                                                ZTip {
+                                                    shown: fileRevealMouse.containsMouse
+                                                    openDelay: 400
+                                                    text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
+                                                }
                                             }
                                         }
                                     }
-                                    Rectangle {
-                                        visible: fileCardBox.isVideoFile
+                                    Loader {
+                                        active: fileCardBox.isVideoFile
+                                        visible: active
                                         Layout.preferredWidth: Theme.dp(32)
                                         Layout.preferredHeight: Theme.dp(32)
-                                        radius: Theme.dp(4)
-                                        color: filePlayMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                        ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
-                                        MouseArea {
-                                            id: filePlayMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: msgRow.openViewerRequested(msgRow.msgId)
-                                            ZTip {
-                                                shown: filePlayMouse.containsMouse
-                                                openDelay: 400
-                                                text: I18n.t("Xem video", "Watch video")
+                                        sourceComponent: Rectangle {
+                                            radius: Theme.dp(4)
+                                            color: filePlayMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                            ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
+                                            MouseArea {
+                                                id: filePlayMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onContainsMouseChanged: fileCard.actionHovered = containsMouse
+                                                onClicked: msgRow.openViewerRequested(msgRow.msgId)
+                                                ZTip {
+                                                    shown: filePlayMouse.containsMouse
+                                                    openDelay: 400
+                                                    text: I18n.t("Xem video", "Watch video")
+                                                }
                                             }
                                         }
                                     }

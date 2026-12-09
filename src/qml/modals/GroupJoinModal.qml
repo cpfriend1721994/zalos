@@ -97,12 +97,23 @@ Item {
                 }
             }
 
-            Text {
+            RowLayout {
+                id: groupJoinLoadingRow
                 visible: root.previewLoading
-                text: I18n.t("Đang tải thông tin nhóm…", "Loading the group…")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+                ZBusyIndicator {
+                    width: Theme.dp(16)
+                    height: Theme.dp(16)
+                    running: groupJoinLoadingRow.visible
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    text: I18n.t("Đang tải thông tin nhóm…", "Loading the group…")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    color: ThemeManager.secondaryTextColor
+                }
             }
             Text {
                 textFormat: Text.PlainText

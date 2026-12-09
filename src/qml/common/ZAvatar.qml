@@ -21,7 +21,7 @@ Item {
     property list<var> memberAvatars: []
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
-    readonly property bool imagePending: root.avatarUrl.length > 0 && avatarImage.status === Image.Loading
+    readonly property bool imagePending: root.avatarUrl.length > 0 && (avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: ThemeManager.cardBackgroundColor
@@ -41,7 +41,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        visible: !root.hasImage && !root.composite
+        visible: (!root.hasImage || avatarImage.opacity < 1.0) && !root.composite
         color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? Theme.zaloBlue : root.paletteColor(root.name || ""))
 
         Text {
@@ -166,7 +166,7 @@ Item {
                 width: compositeBox.cell
                 height: compositeBox.cell
                 readonly property bool unnamed: (memberCell.modelData.name || "").length === 0
-                readonly property bool pending: memberImage.status === Image.Loading
+                readonly property bool pending: (memberCell.modelData.avatar || "").length > 0 && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
                 radius: width / 2
                 color: memberCell.pending ? root.placeholderColor
                        : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")

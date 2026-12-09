@@ -1111,25 +1111,28 @@ Rectangle {
         }
 
         Rectangle {
+            id: connBanner
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 28 : 0
+            Layout.preferredHeight: visible ? Theme.dp(28) : 0
             visible: ZaloClient.isOfflineMode || (ZaloClient.isLoggedIn && (!ZaloClient.isConnected || ZaloClient.isSyncing))
-            color: ZaloClient.isConnected ? (ThemeManager.infoBackgroundColor)
-                                          : (ThemeManager.warningBackgroundColor)
+            color: ZaloClient.isConnected ? ThemeManager.infoBackgroundColor
+                                          : ThemeManager.warningBackgroundColor
 
             Text {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
-                width: parent.width - 24
+                width: connBanner.width - Theme.dp(24)
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: ZaloClient.isOfflineMode
                       ? I18n.t("Ngoại tuyến · đang xem tin đã lưu trên máy", "Offline · showing messages saved on this computer")
-                      : ZaloClient.isConnected ? I18n.t("Đang đồng bộ tin nhắn...", "Syncing messages...")
-                                               : I18n.t("Đang kết nối máy chủ...", "Connecting to server...")
+                      : ZaloClient.isConnected ? I18n.t("Đang đồng bộ tin nhắn…", "Syncing messages…")
+                                               : I18n.t("Đang kết nối máy chủ…", "Connecting to server…")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
-                color: ZaloClient.isConnected && !ZaloClient.isOfflineMode ? Theme.zaloBlue : "#B26A00"
+                color: ZaloClient.isConnected && !ZaloClient.isOfflineMode
+                       ? Theme.zaloBlueTonalText
+                       : (ThemeManager.isDarkMode ? Theme.goldStar : Theme.textOnWarning)
             }
         }
 
@@ -1651,12 +1654,13 @@ Rectangle {
                     Layout.fillWidth: true
                     busy: ZaloClient.isSyncing
                     iconName: ZaloClient.conversationModel.searchQuery.length > 0 ? "search" : "chat"
-                    title: ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                    title: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
+                           : ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
                            : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
                            : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
                            : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
                            : I18n.tr("no_conversations")
-                    subtitle: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
+                    subtitle: ZaloClient.isSyncing ? ""
                               : (ZaloClient.conversationModel.searchQuery.length > 0
                                  ? (root.lookupEligible
                                     ? ""
@@ -1727,26 +1731,50 @@ Rectangle {
         }
     }
 
-    function openLabelSubMenu(): void {
-        const p = labelParentRow.mapToItem(root, 0, 0);
+    function positionLabelSubMenu(): void {
+        const overlay = T.Overlay.overlay;
+        if (overlay === null) return;
         const gap = Theme.dp(4);
         const dp6 = Theme.dp(6);
-        const rootW = root.width;
-        const rootH = root.height;
-        const parentX = convMenu.x;
+        const overlayW = overlay.width;
+        const overlayH = overlay.height;
         const parentW = convMenu.width;
-        const subW = labelSubMenu.width;
-        const subH = labelSubMenu.height;
+        const subW = Math.max(labelSubMenu.width, labelSubMenu.implicitWidth);
+        const subH = Math.max(labelSubMenu.height, labelSubMenu.implicitHeight);
+        const convOrigin = root.mapToItem(overlay, convMenu.x, convMenu.y);
+        const rowOrigin = labelParentRow.mapToItem(overlay, 0, 0);
+        const rightX = convOrigin.x + parentW + gap;
+        const leftX = convOrigin.x - subW - gap;
+        if (rightX + subW <= overlayW - 8) {
+            labelSubMenu.x = rightX;
+        } else if (leftX >= 8) {
+            labelSubMenu.x = leftX;
+        } else if (parentW + gap + subW <= overlayW - 16) {
+            const shiftedOverlayX = Math.max(8, overlayW - 8 - subW - gap - parentW);
+            const shiftedLocal = overlay.mapToItem(root, shiftedOverlayX, convOrigin.y);
+            convMenu.x = shiftedLocal.x;
+            labelSubMenu.x = shiftedOverlayX + parentW + gap;
+        } else {
+            labelSubMenu.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
+        }
+        labelSubMenu.y = Math.max(8, Math.min(rowOrigin.y - dp6, overlayH - subH - 8));
+    }
+
+    function openLabelSubMenu(): void {
         const subOpened = labelSubMenu.opened;
-        const rightX = parentX + parentW + gap;
-        labelSubMenu.x = rightX + subW <= rootW ? rightX : Math.max(8, parentX - subW - gap);
-        labelSubMenu.y = Math.max(8, Math.min(p.y - dp6, rootH - subH - 8));
-        if (!subOpened) labelSubMenu.open();
+        root.positionLabelSubMenu();
+        if (!subOpened) {
+            labelSubMenu.open();
+            root.positionLabelSubMenu();
+        }
     }
 
     ZPopupMenu {
         id: labelSubMenu
         objectName: "labelSubMenu"
+        parent: T.Overlay.overlay
+        onWidthChanged: if (labelSubMenu.opened) root.positionLabelSubMenu()
+        onHeightChanged: if (labelSubMenu.opened) root.positionLabelSubMenu()
 
         Timer {
             id: labelSubLeaveTimer

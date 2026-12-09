@@ -961,9 +961,30 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
 
+            ColumnLayout {
+                id: chatLoadingCenter
+                anchors.centerIn: parent
+                visible: messageList.count === 0 && (ZaloClient.isLoadingHistory || ZaloClient.isSyncing)
+                spacing: Theme.dp(10)
+                ZBusyIndicator {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: Theme.dp(26)
+                    height: Theme.dp(26)
+                    running: chatLoadingCenter.visible
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: I18n.t("Đang tải tin nhắn…", "Loading messages…")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
+
             Item {
                 anchors.centerIn: parent
-                visible: messageList.count === 0 && !ZaloClient.isLoadingHistory
+                visible: messageList.count === 0 && !ZaloClient.isLoadingHistory && !ZaloClient.isSyncing
                 width: Math.min(parent.width - 40, 360)
                 height: emptyCol.implicitHeight
 
@@ -2686,10 +2707,17 @@ Rectangle {
                             radius: 8
                             color: Theme.mediaPlaceholder
                             Column {
+                                id: pinImagePlaceholderCol
                                 anchors.centerIn: parent
                                 spacing: 6
+                                ZBusyIndicator {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    visible: pinDetailImage.status !== Image.Error && pinDetailPopup.image !== ""
+                                    running: visible && pinDetailPopup.opened
+                                }
                                 ZIcon {
                                     anchors.horizontalCenter: parent.horizontalCenter
+                                    visible: pinDetailImage.status === Image.Error
                                     name: "image"
                                     size: 28
                                     color: ThemeManager.secondaryTextColor
@@ -2697,8 +2725,9 @@ Rectangle {
                                 Text {
                                     textFormat: Text.PlainText
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: pinDetailImage.status === Image.Loading ? I18n.t("Đang tải ảnh…", "Loading picture…")
-                                          : I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
+                                    text: pinDetailImage.status === Image.Error
+                                          ? I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
+                                          : I18n.t("Đang tải ảnh…", "Loading picture…")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: ThemeManager.secondaryTextColor

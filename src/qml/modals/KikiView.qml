@@ -93,7 +93,7 @@ Rectangle {
                         anchors.centerIn: parent
                         name: "kiki"
                         size: 20
-                        color: Theme.zaloBlue
+                        color: ThemeManager.accentTonalTextColor
                     }
                 }
 
@@ -190,7 +190,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: "kiki"
                                 size: 40
-                                color: Theme.zaloBlue
+                                color: ThemeManager.accentTonalTextColor
                             }
                         }
 
@@ -373,7 +373,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: "kiki"
                                 size: 18
-                                color: Theme.zaloBlue
+                                color: ThemeManager.accentTonalTextColor
                             }
                         }
 
@@ -457,12 +457,12 @@ Rectangle {
                                 id: sendChatRow
                                 anchors.centerIn: parent
                                 spacing: 5
-                                ZIcon { name: "send"; size: 13; color: Theme.zaloBlue }
+                                ZIcon { name: "send"; size: 13; color: ThemeManager.accentTonalTextColor }
                                 Text {
                                     text: I18n.t("Chèn vào chat", "Send to chat")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
-                                    color: Theme.zaloBlue
+                                    color: ThemeManager.accentTonalTextColor
                                     font.weight: Font.DemiBold
                                 }
                             }

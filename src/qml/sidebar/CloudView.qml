@@ -55,6 +55,12 @@ Rectangle {
         function onCurrentConversationChanged(): void {
             if (ZaloClient.currentNavigationTab === "cloud") root.refresh();
         }
+        function onSyncStateChanged(): void {
+            if (ZaloClient.currentNavigationTab === "cloud" && !ZaloClient.isSyncing) root.refresh();
+        }
+        function onHistoryLoadingChanged(): void {
+            if (ZaloClient.currentNavigationTab === "cloud" && !ZaloClient.isLoadingHistory) root.refresh();
+        }
     }
 
     ColumnLayout {
@@ -84,7 +90,7 @@ Rectangle {
                         anchors.centerIn: parent
                         name: "my_docs"
                         size: 20
-                        color: Theme.zaloBlue
+                        color: ThemeManager.accentTonalTextColor
                     }
                 }
 
@@ -206,18 +212,20 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.margins: 20
-            Layout.bottomMargin: 8
-            height: 64
-            radius: 12
+            Layout.margins: Theme.dp(20)
+            Layout.bottomMargin: Theme.dp(8)
+            implicitHeight: Math.max(Theme.dp(64), cloudBannerRow.implicitHeight + Theme.dp(24))
+            Layout.preferredHeight: implicitHeight
+            radius: Theme.radiusLarge
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
             RowLayout {
+                id: cloudBannerRow
                 anchors.fill: parent
-                anchors.margins: 16
-                spacing: 14
+                anchors.margins: Theme.dp(12)
+                spacing: Theme.dp(14)
 
                 Rectangle {
                     width: Theme.dp(38)
@@ -229,7 +237,7 @@ Rectangle {
                         anchors.centerIn: parent
                         name: "my_docs"
                         size: 20
-                        color: Theme.zaloBlue
+                        color: ThemeManager.accentTonalTextColor
                     }
                 }
 
@@ -452,14 +460,20 @@ Rectangle {
             }
 
             ZEmptyState {
+                id: cloudEmptyState
+                readonly property bool loadingNow: ZaloClient.isSyncing || ZaloClient.isLoadingHistory
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 40, 320)
+                width: Math.min(root.width - 40, 320)
                 visible: root.cloudItems.length === 0
+                busy: cloudEmptyState.loadingNow
                 iconName: "my_docs"
-                title: I18n.t("Chưa có dữ liệu trong Tài liệu của tôi", "My Documents is empty")
-                subtitle: I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào Tài liệu của tôi để lưu trữ và truy cập mọi lúc.",
-                                 "Send photos, files, or links to My Documents to access them anytime.")
-                actionText: I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
+                title: cloudEmptyState.loadingNow
+                       ? I18n.t("Đang tải Tài liệu của tôi…", "Loading My Documents…")
+                       : I18n.t("Chưa có dữ liệu trong Tài liệu của tôi", "My Documents is empty")
+                subtitle: cloudEmptyState.loadingNow ? ""
+                          : I18n.t("Gửi hình ảnh, tài liệu hoặc liên kết vào Tài liệu của tôi để lưu trữ và truy cập mọi lúc.",
+                                   "Send photos, files, or links to My Documents to access them anytime.")
+                actionText: cloudEmptyState.loadingNow ? "" : I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
                 onActionTriggered: ZaloClient.openMyCloud()
             }
         }

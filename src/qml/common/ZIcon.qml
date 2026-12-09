@@ -282,6 +282,8 @@ Item {
                 return "M6 6h12v12H6z";
             case "vertical_align_top":
                 return "M8 11h3v10h2V11h3l-4-4-4 4zM4 3v2h16V3H4z";
+            case "qr_code":
+                return "M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm-6 4h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm4-4h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm-4 0h2v2h-2z";
             case "verified_badge":
                 return "M21.6 12Q23.88 15.18 20.31 16.8Q20.7 20.7 16.8 20.31Q15.18 23.88 12 21.6Q8.82 23.88 7.2 20.31Q3.3 20.7 3.69 16.8Q0.12 15.18 2.4 12Q0.12 8.82 3.69 7.2Q3.3 3.3 7.2 3.69Q8.82 0.12 12 2.4Q15.18 0.12 16.8 3.69Q20.7 3.3 20.31 7.2Q23.88 8.82 21.6 12Z";
             case "verified_check":

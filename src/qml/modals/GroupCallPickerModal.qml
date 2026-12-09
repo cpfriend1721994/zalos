@@ -266,10 +266,13 @@ Item {
                     objectName: "groupCallPickerEmptyState"
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
-                    width: Math.min(parent.width - 32, 320)
+                    width: Math.min(memberListView.width - 32, 320)
+                    busy: root.memberCount === 0 && ZaloClient.currentConversationMemberCount > 1
                     iconName: root.memberCount === 0 ? "group" : "search"
                     title: root.memberCount === 0
-                           ? I18n.t("Đang tải danh sách thành viên", "Loading members")
+                           ? (ZaloClient.currentConversationMemberCount > 1
+                              ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
+                              : I18n.t("Không có thành viên khác trong nhóm", "No other members in this group"))
                            : I18n.t("Không tìm thấy thành viên phù hợp", "No matching members")
                 }
             }

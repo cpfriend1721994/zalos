@@ -45,11 +45,11 @@ RowLayout {
     }
     Rectangle {
         visible: !ZaloClient.currentConversationIsGroup || JsonField.flag(card.extra, "group")
-        Layout.leftMargin: 6
-        Layout.preferredHeight: 28
-        Layout.preferredWidth: callBackText.implicitWidth + 20
-        radius: 14
-        color: callBackMouse.containsMouse ? Theme.zaloBlueLight : ThemeManager.hoverColor
+        Layout.leftMargin: Theme.dp(6)
+        Layout.preferredHeight: Theme.dp(28)
+        Layout.preferredWidth: callBackText.implicitWidth + Theme.dp(20)
+        radius: height / 2
+        color: callBackMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
         Text {
             id: callBackText
             anchors.centerIn: parent

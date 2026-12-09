@@ -191,10 +191,17 @@ Item {
                     spacing: 10
 
                     SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
+                    RowLayout {
+                        id: linkLoadingRow
+                        visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && ZaloClient.isLoggedIn
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(8)
+                        ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: linkLoadingRow.visible }
+                        Hint { text: I18n.t("Đang tải…", "Loading…") }
+                    }
                     Hint {
-                        visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true
-                        text: ZaloClient.isLoggedIn ? I18n.t("Đang tải…", "Loading…")
-                                                    : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
+                        visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && !ZaloClient.isLoggedIn
+                        text: I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
                     }
                     Hint {
                         visible: ZaloClient.groupAdmin.link.error === true
@@ -268,19 +275,23 @@ Item {
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
 
                     SectionTitle { text: I18n.t("Cho phép thành viên", "Members can") }
-                    Hint {
+                    RowLayout {
+                        id: settingsLoadingRow
                         visible: !root.settingsKnown
-                        text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…")
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(8)
+                        ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: settingsLoadingRow.visible }
+                        Hint { text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…") }
                     }
                     Hint {
                         visible: root.settingsKnown && !root.canEdit
                         text: I18n.t("Chỉ trưởng hoặc phó nhóm thay đổi được các cài đặt này.",
                                      "Only the owner or deputies can change these settings.")
                     }
-                    Repeater { model: memberRightsModel; delegate: SettingRow {} }
+                    Repeater { model: root.settingsKnown ? memberRightsModel : 0; delegate: SettingRow {} }
 
-                    SectionTitle { text: I18n.t("Chế độ nhóm", "Group mode") }
-                    Repeater { model: groupModesModel; delegate: SettingRow {} }
+                    SectionTitle { visible: root.settingsKnown; text: I18n.t("Chế độ nhóm", "Group mode") }
+                    Repeater { model: root.settingsKnown ? groupModesModel : 0; delegate: SettingRow {} }
 
                     Rectangle { visible: root.canEdit; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
                     RowLayout {
@@ -297,10 +308,17 @@ Item {
                             onClicked: ZaloClient.groupAdmin.reviewAll(true)
                         }
                     }
+                    RowLayout {
+                        id: pendingLoadingRow
+                        visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(8)
+                        ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: pendingLoadingRow.visible }
+                        Hint { text: I18n.t("Đang tải…", "Loading…") }
+                    }
                     Hint {
-                        visible: root.canEdit && ZaloClient.social.groupPending.length === 0
-                        text: !ZaloClient.groupAdmin.pendingLoaded ? I18n.t("Đang tải…", "Loading…")
-                              : ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
+                        visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && ZaloClient.groupAdmin.pendingLoaded
+                        text: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
                               : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
                                        "Turn on “Approve new members” to review people before they join.")
                     }
@@ -326,11 +344,18 @@ Item {
                         text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
                               + (ZaloClient.social.groupBlocked.length > 0 ? " (" + ZaloClient.social.groupBlocked.length + ")" : "")
                     }
+                    RowLayout {
+                        id: blockedLoadingRow
+                        visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(8)
+                        ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: blockedLoadingRow.visible }
+                        Hint { text: I18n.t("Đang tải…", "Loading…") }
+                    }
                     Hint {
-                        visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0
-                        text: !ZaloClient.groupAdmin.blockedLoaded ? I18n.t("Đang tải…", "Loading…")
-                              : I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
-                                       "Nobody is blocked. Blocked people cannot join the group again.")
+                        visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && ZaloClient.groupAdmin.blockedLoaded
+                        text: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
+                                     "Nobody is blocked. Blocked people cannot join the group again.")
                     }
                     Repeater {
                         model: root.canEdit ? ZaloClient.social.groupBlocked : 0

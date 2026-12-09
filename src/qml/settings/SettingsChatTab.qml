@@ -238,24 +238,13 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    Text {
-        Layout.fillWidth: true
+    SettingsSectionTitle {
         text: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
     }
 
-    Text {
-        textFormat: Text.PlainText
-        Layout.fillWidth: true
+    SettingsSectionHint {
         text: I18n.t("Dùng cho nút gửi nhanh cạnh ô nhập và nút thả nhanh trên mỗi tin nhắn",
                      "Used for the composer quick-send button and quick-react button on each message")
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
-        wrapMode: Text.WordWrap
     }
 
     Flow {
@@ -316,13 +305,8 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    Text {
-        Layout.fillWidth: true
+    SettingsSectionTitle {
         text: I18n.t("Hình nền trò chuyện", "Chat background")
-        font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: Theme.fontBodyLarge
-        color: ThemeManager.textColor
     }
 
     RowLayout {

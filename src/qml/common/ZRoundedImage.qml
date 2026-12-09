@@ -95,10 +95,20 @@ Item {
         radius: root.radius
         color: Theme.mediaPlaceholder
         visible: !root.ready
+        Loader {
+            anchors.centerIn: parent
+            width: Theme.dp(20)
+            height: Theme.dp(20)
+            active: img.status === Image.Loading
+                    && !root.animReady && root.width >= 48 && root.height >= 48
+                    && root.visible && root.windowShowing && !root.pooled
+            source: active ? Qt.resolvedUrl("ZBusyIndicator.qml") : ""
+        }
         ZIcon {
             objectName: "roundedImageErrorGlyph"
             anchors.centerIn: parent
-            visible: root.errorGlyph && img.status === Image.Error && !root.animReady && root.width >= 24 && root.height >= 24
+            visible: root.errorGlyph && img.status === Image.Error && !autoRetryTimer.running
+                     && !root.animReady && root.width >= 24 && root.height >= 24
             name: "image"
             size: Math.min(24, Math.round(Math.min(root.width, root.height) * 0.45))
             color: ThemeManager.secondaryTextColor

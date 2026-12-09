@@ -63,12 +63,20 @@ ColumnLayout {
             id: osmGrid
             visible: !locCard.thumbOk && locCard.hasCoords
             anchors.fill: parent
+            property int readyTiles: 0
             readonly property real xf: locCard.osmTileXf(locCard.lng)
             readonly property real yf: locCard.osmTileYf(locCard.lat)
             readonly property int tx: Math.floor(osmGrid.xf)
             readonly property int ty: Math.floor(osmGrid.yf)
             readonly property real fx: osmGrid.xf - osmGrid.tx
             readonly property real fy: osmGrid.yf - osmGrid.ty
+            onTxChanged: osmGrid.readyTiles = 0
+            onTyChanged: osmGrid.readyTiles = 0
+            Loader {
+                anchors.centerIn: parent
+                active: osmGrid.visible && osmGrid.readyTiles === 0
+                source: active ? Qt.resolvedUrl("../common/ZBusyIndicator.qml") : ""
+            }
             Repeater {
                 model: !locCard.thumbOk && locCard.hasCoords ? 9 : 0
                 Image {
@@ -86,6 +94,7 @@ ColumnLayout {
                     sourceSize.height: 256
                     asynchronous: true
                     cache: false
+                    onStatusChanged: if (status === Image.Ready) osmGrid.readyTiles = osmGrid.readyTiles + 1
                     source: onMap ? "image://media/" + TextUtils.urlEncode(
                         "https://tile.openstreetmap.org/15/" + tileX + "/" + tileY + ".png") : ""
                 }

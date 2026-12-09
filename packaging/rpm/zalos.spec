@@ -94,7 +94,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Improve file message cards (separate Download/Open/Folder buttons, 2-line wide filenames with hover tooltip, expanded file-type badges), widen font picker by 1.5x, align semantic icons across views, and fix Navigation bar toggle alignment.
 - Optimize memory usage, startup/database overhead, scrolling smoothness, and QML AOT compilation (98.98%).
 - Fix MediaArchive startup SSL crash loop (#69) and 11 async shutdown crash risks.
-- Fix birthday update format, color emoji on reaction jump button, automatic/manual retry for newly uploaded mobile photos, silent-leave wrapping, read-only left groups with Delete conversation, Linked devices badge, bank card echo revert/holder display/width and two-view Bank accounts modal with auto-prefill, and media viewer video retry.
+- Fix birthday update format, color emoji on reaction jump button, automatic/manual retry for newly uploaded mobile photos, silent-leave wrapping, read-only left groups with Delete conversation, Linked devices badge, bank card echo revert/holder display/width, two-view Bank accounts modal with flat logos and QR popup, loading/placeholder flashes across views, and media viewer video retry.
 
 * Tue Dec 08 2026 Zalos Team <dev@zalos.local> - 1.4.5-1
 - Add 5% interface scale slider (80%-150%), dedicated Navigation bar tab with 4 label tag themes, and smart name/phone/@username search (related to #67).

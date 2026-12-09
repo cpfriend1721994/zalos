@@ -378,12 +378,15 @@ Item {
                     objectName: "createGroupEmptyState"
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
-                    width: Math.min(parent.width - 32, 320)
+                    width: Math.min(memberListView.width - 32, 320)
+                    busy: ZaloClient.isSyncing && root.friendCount === 0
                     iconName: root.friendCount === 0 ? "user_add" : "search"
-                    title: root.friendCount === 0
-                           ? I18n.t("Chưa có bạn bè nào", "No friends yet")
-                           : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
-                    subtitle: root.friendCount === 0
+                    title: (ZaloClient.isSyncing && root.friendCount === 0)
+                           ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
+                           : (root.friendCount === 0
+                              ? I18n.t("Chưa có bạn bè nào", "No friends yet")
+                              : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends"))
+                    subtitle: (!ZaloClient.isSyncing && root.friendCount === 0)
                               ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
                 }
             }
