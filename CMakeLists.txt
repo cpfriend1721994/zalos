@@ -509,6 +509,14 @@ install(FILES assets/fonts/ZalosEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf asse
     DESTINATION ${CMAKE_INSTALL_DATADIR}/zalos/fonts
 )
 
+install(FILES LICENSE THIRD_PARTY_NOTICES.md
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/zalos
+)
+
+install(DIRECTORY licenses/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/zalos/licenses
+)
+
 if(BUILD_TESTING)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)

@@ -64,7 +64,7 @@ pkgs.stdenv.mkDerivation rec {
   meta = with pkgs.lib; {
     description = "Native Qt6 (C++/QML) messaging client for Zalo on Linux";
     homepage = "https://github.com/cpfriend1721994/zalos";
-    license = with licenses; [ mit bsd3 ofl ];
+    license = with licenses; [ mit bsd2 bsd3 asl20 ofl lgpl21Plus lgpl3Only ];
     platforms = platforms.linux;
     mainProgram = "zalos";
   };

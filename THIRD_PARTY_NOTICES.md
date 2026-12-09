@@ -1,0 +1,59 @@
+# Third-Party Notices
+
+Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.rpm`, AppImage, Snap, Flatpak, Nix) also ship the third-party components below. Each component keeps its own license. Full license texts are installed with the package in `/usr/share/licenses/zalos/` (the `licenses/` folder of this repository).
+
+## Components shipped in the packages
+
+| Component | Version | License | Shipped as | Copyright / source |
+| :--- | :--- | :--- | :--- | :--- |
+| Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtWebSockets, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/zalos/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
+| FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.0.2 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz |
+| ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/zalos/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
+| libva, libva-drm | 2.20.0 | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (c) the libva project authors |
+| libxcb and xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
+| GLib gthread (`libgthread-2.0`) | 2.80.0 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (C) the GLib team and contributors |
+| SQLite (inside `libqsqlite.so`, amalgamation pinned in `Dockerfile.ubuntu`) | 3.54.1 | Public domain | `usr/lib/zalos/qt6/plugins/sqldrivers/` | https://www.sqlite.org/copyright.html |
+| PCRE2 (inside Qt Core, Qt-bundled) | 10.49 | BSD-3-Clause with PCRE2 exception; BSD-2-Clause (JIT) | `usr/lib/zalos/qt6/lib/libQt6Core.so.6` | Copyright (c) 1997-2024 University of Cambridge and contributors |
+| libwebp (inside `libqwebp.so`, Qt-bundled) | Qt 6.12.1 build | BSD-3-Clause | `usr/lib/zalos/qt6/plugins/imageformats/` | Copyright (c) Google Inc. |
+| KDE kimageformats JPEG XL plugin (`kimg_jxl.so`, decode only) | 6.24.0 | BSD-2-Clause | `usr/lib/zalos/qt6/plugins/imageformats/` | Copyright (c) KDE contributors. Source: https://invent.kde.org/frameworks/kimageformats |
+| libjxl (JPEG XL, static in `kimg_jxl.so`) | 0.13.0 | BSD-3-Clause | `kimg_jxl.so` | Copyright (c) the JPEG XL Project Authors |
+| Highway (static in `kimg_jxl.so`) | 1.4.0 | Apache-2.0 | `kimg_jxl.so` | Copyright (c) the Highway Project Authors |
+| Brotli (static in `kimg_jxl.so`) | 1.2.1 | MIT | `kimg_jxl.so` | Copyright (c) the Brotli Authors |
+| skcms (static in `kimg_jxl.so`) | commit pinned in `packaging/common/build-libjxl.sh` | BSD-3-Clause | `kimg_jxl.so` | Copyright (c) Google Inc. |
+| Opus (static in `zalos-call-audio`) | 1.6.1 | BSD-3-Clause | `usr/libexec/zalos/zalos-call-audio` | Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, and others (`licenses/opus-COPYING.txt`) |
+| Zalos call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/zalos/zalos-call`, `zalos-call-audio` | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
+| Noto Sans (variable font) | 2.015 | OFL-1.1 | `usr/share/zalos/fonts/NotoSans-VF.ttf` | Copyright 2022 The Noto Project Authors |
+| Zalos Color Emoji (CBDT subset derived from Noto Color Emoji) | build from `scripts/build-emoji-font.py` | OFL-1.1 | `usr/share/zalos/fonts/ZalosEmoji-CBDT.ttf` | Copyright Google LLC (Noto Color Emoji) |
+
+Qt also bundles further third-party code inside its own libraries. Their licenses are listed in Qt's `qt_attribution.json` files, in `src/3rdparty/` of the Qt 6.12.1 source (https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz).
+
+## Libraries required from the system (not shipped)
+
+These libraries are loaded from the host at run time. They are not in the packages:
+
+- FreeType (`libfreetype.so.6`; FTL or GPL-2.0-only, at your option)
+- zlib (`libz.so.1`; zlib license)
+- bzip2 (`libbz2.so.1`) and libdrm (`libdrm.so.2`) for the FFmpeg and Multimedia libraries
+- OpenSSL (`libssl`, `libcrypto`; Apache-2.0), used by the TLS backend and the FFmpeg stubs
+- GLib (`libglib-2.0.so.0`; LGPL-2.1-or-later), Mesa / libGL / libEGL, libxkbcommon, PulseAudio, fontconfig, D-Bus, Wayland client libraries
+- OpenH264 (`libopenh264`; Cisco BSD-2-Clause binary, loaded only when the user installs it)
+
+## LGPL components: source and replacement
+
+Qt 6.12.1, FFmpeg 9.0.2 and GLib are used under the GNU Lesser General Public License. The shared libraries are separate files in the package, so you can replace them with your own builds that use the same ABI:
+
+- Source code of Qt 6.12.1: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/
+- Source code of FFmpeg 9.0.2: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+- Source code of Zalos: https://github.com/cpfriend1721994/zalos
+
+Full texts: `licenses/LGPL-3.0-only.txt` and `licenses/LGPL-2.1-or-later.txt`. How to replace a library is described in `README.md` (section "Qt and FFmpeg: replace the libraries").
+
+## License texts
+
+The license texts used above are installed in `/usr/share/licenses/zalos/licenses/`:
+
+- `LGPL-3.0-only.txt`, `LGPL-2.1-or-later.txt`
+- `Apache-2.0.txt`, `MIT.txt`, `BSD-2-Clause.txt`, `BSD-3-Clause.txt`
+- `OFL-1.1.txt`, `Unicode-3.0.txt`, `PCRE2-exception.txt`, `opus-COPYING.txt`
+
+The copyright lines in the tables above come from each upstream project. Refer to the license file in each upstream source tree for the complete notice.
