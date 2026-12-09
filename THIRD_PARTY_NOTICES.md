@@ -10,7 +10,7 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 | FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.0.2 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz |
 | ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/zalos/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
 | libva, libva-drm | 2.20.0 | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (c) the libva project authors |
-| libxcb and xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
+| libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
 | GLib gthread (`libgthread-2.0`) | 2.80.0 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (C) the GLib team and contributors |
 | SQLite (inside `libqsqlite.so`, amalgamation pinned in `Dockerfile.ubuntu`) | 3.54.1 | Public domain | `usr/lib/zalos/qt6/plugins/sqldrivers/` | https://www.sqlite.org/copyright.html |
 | PCRE2 (inside Qt Core, Qt-bundled) | 10.49 | BSD-3-Clause with PCRE2 exception; BSD-2-Clause (JIT) | `usr/lib/zalos/qt6/lib/libQt6Core.so.6` | Copyright (c) 1997-2024 University of Cambridge and contributors |

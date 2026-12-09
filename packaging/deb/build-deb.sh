@@ -58,7 +58,7 @@ if [ "${ZALOS_DEB_PACK_ONLY:-0}" != "1" ]; then
 
     PKG_DEPENDS="libc6 (>= 2.38), libstdc++6 (>= 13), libgl1, libegl1, libfontconfig1, libfreetype6, \
 libdbus-1-3, libglib2.0-0, libx11-6, libx11-xcb1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, \
-libwayland-client0, libwayland-cursor0, libwayland-egl1, libxrandr2, libpulse0, libgssapi-krb5-2, libssl3t64 | libssl3, liblzma5, \
+libwayland-client0, libwayland-cursor0, libwayland-egl1, libxext6, libxrandr2, libpulse0, libgssapi-krb5-2, libssl3t64 | libssl3, liblzma5, \
 zlib1g, libzstd1, libbrotli1, libdrm2, \
 libicu76 | libicu74 | libicu72 | libicu71 | libicu70 | libicu78 | libicu77 | libicu75"
 

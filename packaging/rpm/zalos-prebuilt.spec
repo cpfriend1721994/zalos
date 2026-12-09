@@ -31,6 +31,7 @@ Requires:       libbrotli
 Requires:       libdrm
 Requires:       libicu
 Requires:       pulseaudio-libs
+Requires:       libXext
 Requires:       libXrandr
 Requires:       krb5-libs
 Recommends:     openh264
