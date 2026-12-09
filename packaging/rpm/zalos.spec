@@ -8,7 +8,7 @@ Name:           zalos
 Version:        1.5.0
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
-License:        MIT AND BSD-3-Clause AND OFL-1.1
+License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
 URL:            https://github.com/cpfriend1721994/zalos
 Source0:        %{name}-%{version}.tar.gz
 
@@ -41,6 +41,7 @@ Requires:       xz-libs
 Requires:       zlib
 Requires:       libzstd
 Requires:       libbrotli
+Requires:       libdrm
 Requires:       libicu
 Requires:       pulseaudio-libs
 Requires:       libXrandr
@@ -81,6 +82,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_libexecdir}/%{name}/zalos-call-audio
 %{_libdir}/%{name}/qt6
 %license %{_datadir}/licenses/%{name}/zcall-cpp.LICENSE
+%license %{_datadir}/licenses/%{name}/LICENSE
+%license %{_datadir}/licenses/%{name}/THIRD_PARTY_NOTICES.md
+%license %{_datadir}/licenses/%{name}/licenses/*
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 %{_datadir}/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
@@ -90,6 +94,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %changelog
 * Wed Dec 09 2026 Zalos Team <dev@zalos.local> - 1.5.0-1
+- Move the bundled runtime to Qt 6.12.1 LTS with FFmpeg 9.0.2, libva and fcitx5-qt 5.1.17; ship the LICENSE, third-party notices and LGPL texts.
 - Add customizable outgoing call ringback with custom audio files and auto-preview (#70), new-owner picker when leaving a group as owner, Telegram-style right-click Formatting submenu, dedicated top formatting bar for 1-row chat, right-click Save bank account on bank cards, and 6-provider map selection (Google Maps, Apple Maps, OpenStreetMap, HERE WeGo, Waze, Vietmap) in Chat settings and location menus.
 - Improve file message cards (separate Download/Open/Folder buttons, 2-line wide filenames with hover tooltip, expanded file-type badges), widen font picker by 1.5x, align semantic icons across views, and fix Navigation bar toggle alignment.
 - Optimize memory usage, startup/database overhead, scrolling smoothness, and QML AOT compilation (98.98%).

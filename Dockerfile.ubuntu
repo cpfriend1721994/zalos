@@ -4,7 +4,7 @@ FROM docker.io/library/ubuntu:24.04
 ARG TARGETARCH
 
 LABEL maintainer="Zalos Developers"
-LABEL description="Ubuntu 24.04 + Qt 6.11.3 (glibc 2.39) build of Zalos: builds .deb, AppImage, and Qt 6.11 tests"
+LABEL description="Ubuntu 24.04 + Qt 6.12.1 (glibc 2.39) build of Zalos: builds .deb, AppImage, and Qt 6.12 tests"
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV QT_QPA_PLATFORM=offscreen
@@ -59,6 +59,8 @@ RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=
     libxcb-xkb1 \
     libxrandr2 \
     libpulse0 \
+    libva2 \
+    libva-drm2 \
     libssl-dev \
     liblzma-dev \
     zlib1g-dev \
@@ -75,21 +77,21 @@ RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=
 RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
     && ARCH_EFF="${TARGETARCH:-$(uname -m)}" \
     && if [ "${ARCH_EFF}" = "arm64" ] || [ "${ARCH_EFF}" = "aarch64" ]; then \
-         aqt install-qt linux_arm64 desktop 6.11.3 linux_gcc_arm64 -O /opt/qt \
+         aqt install-qt linux_arm64 desktop 6.12.1 linux_gcc_arm64 -O /opt/qt \
            -m qtimageformats qtmultimedia qtshadertools qtwebsockets; \
        else \
-         aqt install-qt linux desktop 6.11.3 linux_gcc_64 -O /opt/qt \
+         aqt install-qt linux desktop 6.12.1 linux_gcc_64 -O /opt/qt \
            -m qtimageformats qtmultimedia qtshadertools qtwebsockets; \
        fi \
-    && ln -sfn /opt/qt/6.11.3/gcc_* /opt/qt6
+    && ln -sfn /opt/qt/6.12.1/gcc_* /opt/qt6
 
-RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o /tmp/ffmpeg.tar.xz \
-    && echo "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
+RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz -o /tmp/ffmpeg.tar.xz \
+    && echo "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && mkdir -p /tmp/ff-src && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ff-src --strip-components=1 \
     && cd /tmp/ff-src \
     && ./configure --prefix=/tmp/ff-out \
         --disable-everything --disable-programs --disable-doc \
-        --disable-avdevice --disable-avfilter --disable-postproc \
+        --disable-avdevice --disable-avfilter \
         --disable-x86asm --disable-autodetect --enable-zlib \
         --enable-shared --disable-static --enable-small \
         --enable-swresample --enable-swscale \
@@ -107,14 +109,14 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o /tmp/ffmpeg.ta
     && if printf '%s\n' "${LDD_CHK}" | grep -qE "not found|undefined symbol"; then printf '%s\n' "${LDD_CHK}" >&2; exit 1; fi \
     && rm -rf /tmp/ffmpeg.tar.xz /tmp/ff-src /tmp/ff-out
 
-RUN aqt install-src linux 6.11.3 --archives qtbase -O /tmp/qt-src \
+RUN aqt install-src linux 6.12.1 --archives qtbase -O /tmp/qt-src \
     && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip -o /tmp/sqlite-amalgamation.zip \
-    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.11.3/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
+    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.12.1/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
     && sed -i -e '/SQLITE_OMIT_COMPLETE/d' -e '/SQLITE_ENABLE_FTS3/d' -e '/SQLITE_ENABLE_FTS4/d' \
         -e '/SQLITE_ENABLE_GEOPOLY/d' -e '/SQLITE_ENABLE_RTREE/d' \
-        /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
+        /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
     && LD_LIBRARY_PATH=/opt/qt6/lib /opt/qt6/bin/qt-cmake -G Ninja \
-        -S /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
+        -S /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
         -DCMAKE_BUILD_TYPE=Release -DFEATURE_system_sqlite=OFF \
         -DFEATURE_sql_odbc=OFF -DFEATURE_sql_psql=OFF -DFEATURE_sql_mysql=OFF -DFEATURE_sql_ibase=OFF \
         -DFEATURE_sql_oci=OFF -DFEATURE_sql_db2=OFF -DFEATURE_sql_mimer=OFF \

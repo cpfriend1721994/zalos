@@ -91,7 +91,7 @@ QList<Line> collect() {
     bool hasMp3 = audio.contains(QMediaFormat::AudioCodec::MP3);
     bool hasH264 = video.contains(QMediaFormat::VideoCodec::H264);
 #ifdef __linux__
-    for (const char* libName : {"libavcodec.so.61", "libavcodec.so.60", "libavcodec.so.59", "libavcodec.so.58"}) {
+    for (const char* libName : {"libavcodec.so.63", "libavcodec.so.61", "libavcodec.so.60", "libavcodec.so.59", "libavcodec.so.58"}) {
         void* handle = dlopen(libName, RTLD_LAZY | RTLD_NOLOAD);
         if (!handle) continue;
         using FindDecFn = const void* (*)(const char*);

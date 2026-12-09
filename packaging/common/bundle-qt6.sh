@@ -16,6 +16,9 @@ READELF_BIN="${READELF:-${CROSS_PREFIX}readelf}"
 OBJDUMP_BIN="${OBJDUMP:-${CROSS_PREFIX}objdump}"
 NM_BIN="${NM:-${CROSS_PREFIX}nm}"
 STRIP_BIN="${STRIP:-${CROSS_PREFIX}strip}"
+if [ -z "${TARGET_MULTIARCH:-}" ] && readelf -h "${QT_ROOT}/lib/libQt6Core.so.6" 2>/dev/null | grep -q "AArch64"; then
+    TARGET_MULTIARCH="aarch64-linux-gnu"
+fi
 TARGET_MULTIARCH="${TARGET_MULTIARCH:-$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "$(uname -m)-linux-gnu")}"
 
 QT_PLUG_SRC="${QT_ROOT}/plugins"
@@ -50,10 +53,10 @@ for p in libqjpeg.so libqgif.so libqwebp.so libqsvg.so libqico.so kimg_jxl.so; d
     copy_plugin imageformats "$p"
 done
 copy_plugin iconengines libqsvgicon.so
-if [ -f "${QT_PLUG_SRC}/multimedia/libgstreamermediaplugin.so" ]; then
-    copy_plugin multimedia libgstreamermediaplugin.so
-elif [ -f "${QT_PLUG_SRC}/multimedia/libffmpegmediaplugin.so" ]; then
+if [ -f "${QT_PLUG_SRC}/multimedia/libffmpegmediaplugin.so" ]; then
     copy_plugin multimedia libffmpegmediaplugin.so
+elif [ -f "${QT_PLUG_SRC}/multimedia/libgstreamermediaplugin.so" ]; then
+    copy_plugin multimedia libgstreamermediaplugin.so
 fi
 
 for mod in QtQml QtMultimedia; do
@@ -432,15 +435,6 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 
     list(ex.map(patch_one, targets))
 PY
 
-if [ -f "${QT_ROOT}/../../Licenses/LICENSE.LGPLv3" ]; then
-    cp -L "${QT_ROOT}/../../Licenses/LICENSE.LGPLv3" "${DEST_QT}/LICENSE.Qt-LGPLv3"
-elif [ -f "${QT_ROOT}/../Licenses/LICENSE.LGPLv3" ]; then
-    cp -L "${QT_ROOT}/../Licenses/LICENSE.LGPLv3" "${DEST_QT}/LICENSE.Qt-LGPLv3"
-else
-    cat > "${DEST_QT}/LICENSE.Qt-LGPLv3" <<'LIC'
-Qt 6 libraries bundled in this directory are licensed under the GNU Lesser General Public License v3 (LGPLv3).
-Source code and build instructions: https://download.qt.io/official_releases/qt/6.11/6.11.3/
-LIC
-fi
+cp -L "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/licenses/LGPL-3.0-only.txt" "${DEST_QT}/LICENSE.Qt-LGPLv3"
 
 echo "==> Bundled Qt 6 into ${DEST_QT} ($(du -sh "${DEST_QT}" | cut -f1))"

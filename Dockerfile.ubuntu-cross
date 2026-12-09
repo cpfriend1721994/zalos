@@ -2,7 +2,7 @@
 FROM --platform=linux/amd64 docker.io/library/ubuntu:24.04
 
 LABEL maintainer="Zalos Developers"
-LABEL description="Ubuntu 24.04 x86_64->aarch64 cross-compile toolchain + Qt 6.11.3 for Zalos"
+LABEL description="Ubuntu 24.04 x86_64->aarch64 cross-compile toolchain + Qt 6.12.1 for Zalos"
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV QT_QPA_PLATFORM=offscreen
@@ -64,6 +64,8 @@ RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=lo
     libxcb-xkb1:arm64 \
     libxrandr2:arm64 \
     libpulse0:arm64 \
+    libva2:arm64 \
+    libva-drm2:arm64 \
     libssl-dev:arm64 \
     liblzma-dev:arm64 \
     zlib1g-dev:arm64 \
@@ -76,25 +78,25 @@ RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=lo
 ENV PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
 
 RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
-    && aqt install-qt linux desktop 6.11.3 linux_gcc_64 -O /opt/qt-host \
+    && aqt install-qt linux desktop 6.12.1 linux_gcc_64 -O /opt/qt-host \
        -m qtshadertools \
-    && ln -sfn /opt/qt-host/6.11.3/gcc_64 /opt/qt6-host \
+    && ln -sfn /opt/qt-host/6.12.1/gcc_64 /opt/qt6-host \
     && rm -rf /opt/qt6-host/doc /opt/qt6-host/translations /opt/qt6-host/qml /opt/qt6-host/include /opt/qt6-host/plugins
 
-RUN aqt install-qt linux_arm64 desktop 6.11.3 linux_gcc_arm64 -O /opt/qt-arm64 \
+RUN aqt install-qt linux_arm64 desktop 6.12.1 linux_gcc_arm64 -O /opt/qt-arm64 \
        -m qtimageformats qtmultimedia qtshadertools qtwebsockets \
-    && ln -sfn /opt/qt-arm64/6.11.3/gcc_arm64 /opt/qt6 \
+    && ln -sfn /opt/qt-arm64/6.12.1/gcc_arm64 /opt/qt6 \
     && rm -rf /opt/qt6/doc /opt/qt6/translations
 
-RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o /tmp/ffmpeg.tar.xz \
-    && echo "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
+RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz -o /tmp/ffmpeg.tar.xz \
+    && echo "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && mkdir -p /tmp/ff-src && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ff-src --strip-components=1 \
     && cd /tmp/ff-src \
     && ./configure --prefix=/tmp/ff-out \
         --enable-cross-compile --arch=aarch64 --target-os=linux --cross-prefix=aarch64-linux-gnu- \
         --extra-ldflags="-L/usr/lib/aarch64-linux-gnu" \
         --disable-everything --disable-programs --disable-doc \
-        --disable-avdevice --disable-avfilter --disable-postproc \
+        --disable-avdevice --disable-avfilter \
         --disable-x86asm --disable-autodetect --enable-zlib \
         --enable-shared --disable-static --enable-small \
         --enable-swresample --enable-swscale \
@@ -108,20 +110,20 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o /tmp/ffmpeg.ta
     && make -j"$(nproc)" && make install-libs \
     && rm -f /opt/qt6/lib/libav*.so* /opt/qt6/lib/libsw*.so* /opt/qt6/lib/libQt6FFmpegStub-*.so* \
     && cp -a /tmp/ff-out/lib/libav*.so* /tmp/ff-out/lib/libsw*.so* /opt/qt6/lib/ \
-    && aarch64-linux-gnu-readelf -h /opt/qt6/lib/libavcodec.so.61 | grep -q 'AArch64' \
-    && aarch64-linux-gnu-readelf -d /opt/qt6/plugins/multimedia/libffmpegmediaplugin.so | grep -q 'libavcodec\.so\.61' \
+    && aarch64-linux-gnu-readelf -h /opt/qt6/lib/libavcodec.so.63 | grep -q 'AArch64' \
+    && aarch64-linux-gnu-readelf -d /opt/qt6/plugins/multimedia/libffmpegmediaplugin.so | grep -q 'libavcodec\.so\.63' \
     && rm -rf /tmp/ffmpeg.tar.xz /tmp/ff-src /tmp/ff-out
 
 COPY packaging/common/toolchain-aarch64.cmake /opt/zalos/toolchain-aarch64.cmake
 
-RUN aqt install-src linux 6.11.3 --archives qtbase -O /tmp/qt-src \
+RUN aqt install-src linux 6.12.1 --archives qtbase -O /tmp/qt-src \
     && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip -o /tmp/sqlite-amalgamation.zip \
-    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.11.3/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
+    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.12.1/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
     && sed -i -e '/SQLITE_OMIT_COMPLETE/d' -e '/SQLITE_ENABLE_FTS3/d' -e '/SQLITE_ENABLE_FTS4/d' \
         -e '/SQLITE_ENABLE_GEOPOLY/d' -e '/SQLITE_ENABLE_RTREE/d' \
-        /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
+        /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
     && cmake -G Ninja \
-        -S /tmp/qt-src/6.11.3/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
+        -S /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
         -DCMAKE_TOOLCHAIN_FILE=/opt/zalos/toolchain-aarch64.cmake \
         -DECM_DIR=/usr/share/ECM/cmake \
         -DQT_HOST_PATH=/opt/qt6-host \

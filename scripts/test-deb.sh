@@ -19,7 +19,7 @@ apt-get install -y -qq /tmp/zalos.deb xvfb xauth >/dev/null
 dpkg -s zalos | grep -E '^(Version|Depends)'
 ldd /usr/bin/zalos | grep -i "not found" && { echo "❌ missing libraries"; exit 1; } || true
 grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" /usr/bin/zalos || { echo "❌ QML AOT symbols missing!"; exit 1; }
-/usr/bin/zalos --check-deps | grep -Eq "^qt +6\.11\.3.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.11.3 in --check-deps!"; exit 1; }
+/usr/bin/zalos --check-deps | grep -Eq "^qt +6\.12\.1.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.12.1 in --check-deps!"; exit 1; }
 
 echo "==> Headless GUI check of /usr/bin/zalos..."
 set +e

@@ -24,9 +24,9 @@ command -v zalos
 ls -la /usr/bin/zalos
 
 echo "==> Verifying dynamic library linking & QML AOT symbols..."
-ldd /usr/bin/zalos | grep -Eq "lib(64)?/zalos/qt6/lib/libQt6Core\.so\.6" || { echo "❌ Missing bundled Qt 6.11.3 linking!"; exit 1; }
+ldd /usr/bin/zalos | grep -Eq "lib(64)?/zalos/qt6/lib/libQt6Core\.so\.6" || { echo "❌ Missing bundled Qt 6.12.1 linking!"; exit 1; }
 grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" /usr/bin/zalos || { echo "❌ QML AOT symbols missing!"; exit 1; }
-/usr/bin/zalos --check-deps | grep -Eq "^qt +6\.11\.3.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.11.3 in --check-deps!"; exit 1; }
+/usr/bin/zalos --check-deps | grep -Eq "^qt +6\.12\.1.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.12.1 in --check-deps!"; exit 1; }
 
 echo "==> Verifying installed Desktop and Icon files..."
 ls -la /usr/share/applications/zalos.desktop

@@ -78,7 +78,7 @@ echo "${REPORT}" | grep -v -E 'XDG_RUNTIME|propertyCache'
 [ ${RC} -eq 0 ] || { echo "❌ a required dependency is missing (exit ${RC})"; exit 1; }
 echo "${REPORT}" | grep -E '^audio\.opus +libopus 1\.6\.1$' >/dev/null || { echo "❌ bundled libopus 1.6.1 missing from the call engine"; exit 1; }
 if [ "${TARGET}" = "appimage" ] || [ "${TARGET}" = "deb" ] || [ "${TARGET}" = "rpm" ]; then
-    echo "${REPORT}" | grep -Eq '^qt +6\.11\.3.*\(bundled\)' || { echo "❌ expected bundled Qt 6.11.3"; exit 1; }
+    echo "${REPORT}" | grep -Eq '^qt +6\.12\.1.*\(bundled\)' || { echo "❌ expected bundled Qt 6.12.1"; exit 1; }
 fi
 
 echo "==> zalos --test-gui"
