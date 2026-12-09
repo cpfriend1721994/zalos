@@ -12,7 +12,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/cpfriend1721994/zalos?style=flat&color=yellow)](https://github.com/cpfriend1721994/zalos/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-features)
-[![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64%20%7C%20armhf%20%7C%20riscv64-teal.svg)](#-installation)
+[![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-installation)
 [![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-installation)
 [![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 
@@ -153,7 +153,7 @@ More AppImage usage notes (Firejail sandboxing, updating with AppImageUpdate, me
 
 ### Arch Linux & other distributions
 No prebuilt native package is published for Arch Linux. Use **Snap**, the portable **AppImage** above, or build from source — clone this repository and
-follow [Building from source](#️-building-from-source).
+follow [Building from source](#-building-from-source).
 
 
 ---
@@ -162,11 +162,11 @@ follow [Building from source](#️-building-from-source).
 
 * Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb` and `.rpm`; source at https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (see [Qt and FFmpeg: replace the libraries](#qt-and-ffmpeg-replace-the-libraries))
 * FFmpeg 9.0.2, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia; source at https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
-* OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html))
-* zlib ([zlib License](https://zlib.net/zlib_license.html))
+* OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): system library, loaded at runtime
+* zlib ([zlib License](https://zlib.net/zlib_license.html)): system library
 * SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): local message database, built into Qt's `QSQLITE` driver with FTS5 search (FTS3/FTS4, R*Tree and Geopoly left out)
-* XZ Utils / liblzma ([public domain](https://tukaani.org/xz/))
-* Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): decompresses phone history sync batches
+* XZ Utils / liblzma ([public domain](https://tukaani.org/xz/)): system library
+* Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): system library, decompresses phone history sync batches
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): call audio, bundled in `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): decodes JPEG XL (`.jxl`) images; linked statically into the `kimg_jxl` plugin
 * KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.12.1, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb` and `.rpm`
@@ -175,12 +175,9 @@ follow [Building from source](#️-building-from-source).
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`
 * Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): source of the colour emoji fallback `assets/fonts/ZalosEmoji-CBDT.ttf`, rebuilt by `scripts/build-emoji-font.py`
-
----
-
 * ICU 73 (`libicu*.so.73`, shipped by Qt 6.12.1): [Unicode-3.0 / ICU license](https://www.unicode.org/license.txt)
 * libva 2.20 and libva-drm (MIT): used by Qt Multimedia, bundled; libdrm is required from the system
-* libxcb and xcb-util modules (MIT), GLib gthread (LGPL-2.1 or later): bundled with Qt
+* libxcb, xcb-util and libXext modules (MIT), GLib gthread (LGPL-2.1 or later): bundled with Qt
 * All third-party components, their versions and full license texts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The license texts are installed in `/usr/share/licenses/zalos/`.
 
 ### Qt and FFmpeg: replace the libraries

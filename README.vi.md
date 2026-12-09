@@ -12,7 +12,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/cpfriend1721994/zalos?style=flat&color=yellow)](https://github.com/cpfriend1721994/zalos/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-tính-năng)
-[![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64%20%7C%20armhf%20%7C%20riscv64-teal.svg)](#-cài-đặt)
+[![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-cài-đặt)
 [![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-cài-đặt)
 [![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 
@@ -66,7 +66,7 @@
 - **Hộp thoại chọn tệp gốc** — chọn ảnh, tệp, ảnh đại diện, ảnh nền và nơi lưu mở hộp thoại của chính desktop qua XDG portal (dự phòng `zenity`/`kdialog`).
 - **Khay hệ thống** — hiển thị số tin chưa đọc, huy hiệu trạng thái gọi và menu điều khiển cuộc gọi (tắt mic, loa, camera, chia sẻ màn hình, kết thúc) kèm cơ chế tự thu nhỏ khi desktop không hỗ trợ khay.
 - **Lịch sử ngoại tuyến** — xem lại hội thoại cả khi không có kết nối.
-- **Cập nhật tiện lợi theo bản cài** — kiểm tra phát hành từ GitHub kèm đối chiếu SHA-256 (tự cập nhật AppImage + `gh-releases-zsync`, cài qua `pkexec`/trình cài hệ thống cho `.deb`/`.rpm`).
+- **Cập nhật trong ứng dụng** — kiểm tra phát hành từ GitHub kèm đối chiếu SHA-256 (tự cập nhật AppImage + `gh-releases-zsync`, cài qua `pkexec`/trình cài hệ thống cho `.deb`/`.rpm`).
 - **Giao diện song ngữ** — chuyển đổi tức thì giữa Tiếng Việt và Tiếng Anh.
 
 > **Miễn trừ trách nhiệm:** Zalos là một dự án cộng đồng mã nguồn mở, **không** liên kết, không được chứng thực hay
@@ -77,8 +77,7 @@
 ## 📥 Cài đặt
 
 Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ.
-Trước mỗi bản phát hành. Kiểm tra cài đặt sạch được chạy cục bộ trong container trên cả bản cũ nhất lẫn mới nhất (kể cả cài tối giản không kèm gói tùy chọn); CI chỉ build và phát hành gói
-trước khi phát hành.
+Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ trong container trên bản cũ nhất và mới nhất (kể cả cài tối giản không kèm gói tùy chọn). CI build và phát hành các gói.
 
 ### Bảng ma trận cài đặt (Install Matrix)
 
@@ -120,7 +119,10 @@ sudo dnf install "$URL"
 ```
 
 ### Snap
-Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64` [![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos):
+Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64`.
+
+[![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos)
+
 ```bash
 sudo snap install zalos
 # Cấp quyền camera & micro cho cuộc gọi nếu chưa tự kết nối:
@@ -148,7 +150,7 @@ Ghi chú thêm về cách dùng AppImage (sandbox Firejail, cập nhật bằng 
 
 ### Arch Linux & các bản phân phối khác
 Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể dùng **Snap**, **AppImage** di động ở trên, hoặc **tự build từ mã nguồn** — clone kho này và làm theo
-[Build từ mã nguồn](#️-build-từ-mã-nguồn).
+[Build từ mã nguồn](#-build-từ-mã-nguồn).
 
 
 ---
@@ -157,11 +159,11 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 
 * Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): đóng gói sẵn trong AppImage, `.deb` và `.rpm`; mã nguồn tại https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (xem [Qt và FFmpeg: thay thế thư viện](#qt-và-ffmpeg-thay-thế-thư-viện))
 * FFmpeg 9.0.2 bản rút gọn ([LGPL](https://ffmpeg.org/legal.html)): phát đa phương tiện, đi cùng Qt Multimedia; mã nguồn tại https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
-* OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html))
-* zlib ([zlib License](https://zlib.net/zlib_license.html))
+* OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): thư viện hệ thống, nạp lúc chạy
+* zlib ([zlib License](https://zlib.net/zlib_license.html)): thư viện hệ thống
 * SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): cơ sở dữ liệu tin nhắn cục bộ, nhúng trong driver `QSQLITE` của Qt, có FTS5 để tìm kiếm (bỏ FTS3/FTS4, R*Tree và Geopoly)
-* XZ Utils / liblzma ([public domain](https://tukaani.org/xz/))
-* Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): giải nén dữ liệu đồng bộ lịch sử từ điện thoại
+* XZ Utils / liblzma ([public domain](https://tukaani.org/xz/)): thư viện hệ thống
+* Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): thư viện hệ thống, giải nén dữ liệu đồng bộ lịch sử từ điện thoại
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): âm thanh cuộc gọi, đóng gói sẵn trong `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): đọc ảnh JPEG XL (`.jxl`); liên kết tĩnh vào plugin `kimg_jxl`
 * KDE kimageformats 6.24.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.12.1, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb` và `.rpm`
@@ -170,12 +172,9 @@ Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể d�
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
 * Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): nguồn của font emoji màu dự phòng `assets/fonts/ZalosEmoji-CBDT.ttf`, dựng lại bằng `scripts/build-emoji-font.py`
-
----
-
 * ICU 73 (`libicu*.so.73`, do Qt 6.12.1 đóng gói): [Unicode-3.0 / giấy phép ICU](https://www.unicode.org/license.txt)
 * libva 2.20 và libva-drm (MIT): Qt Multimedia dùng, đã đóng gói; libdrm lấy từ hệ thống
-* libxcb và các module xcb-util (MIT), GLib gthread (LGPL-2.1 trở lên): đi kèm Qt
+* libxcb, xcb-util và libXext (MIT), GLib gthread (LGPL-2.1 trở lên): đi kèm Qt
 * Danh sách đầy đủ thành phần bên thứ ba, phiên bản và toàn văn giấy phép: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (bản tiếng Anh). Toàn văn giấy phép được cài vào `/usr/share/licenses/zalos/`.
 
 ### Qt và FFmpeg: thay thế thư viện
