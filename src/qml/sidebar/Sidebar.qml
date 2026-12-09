@@ -980,6 +980,8 @@ Rectangle {
                         function onHeightChanged(): void { if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton); }
                     }
                     onOpenedChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
+                    onWidthChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
+                    onHeightChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
                     width: Math.max(Theme.dp(200), Math.min(root.menuMaxWidth, Math.max(labelProbe.item ? (labelProbe.item as Item).implicitWidth : 0, typeProbe.item ? (typeProbe.item as Item).implicitWidth : 0) + leftPadding + rightPadding))
                     height: Math.min(filterLoader.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(120), root.height - Theme.dp(32)))
                     contentItem: Flickable {
