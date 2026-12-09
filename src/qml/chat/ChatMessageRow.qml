@@ -30,15 +30,18 @@ Item {
     }
 
     function fileColor(ext: string): color {
-        if (ext === "doc" || ext === "docx") return "#2B579A";
-        if (ext === "xls" || ext === "xlsx" || ext === "csv") return "#217346";
-        if (ext === "ppt" || ext === "pptx") return "#D24726";
-        if (ext === "pdf") return "#E2574C";
-        if (ext === "gif" || ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "svg" || ext === "webp") return "#2E9E6B";
-        if (ext === "zip" || ext === "rar" || ext === "7z" || ext === "tar" || ext === "gz") return "#8E6E53";
-        if (ext === "m4a" || ext === "mp4" || ext === "mov" || ext === "avi" || ext === "mkv") return "#7E57C2";
-        if (ext === "mp3" || ext === "mpg" || ext === "wav" || ext === "flac") return "#EC407A";
-        if (ext === "txt" || ext === "log" || ext === "md") return "#607D8B";
+        if (ext === "doc" || ext === "docx" || ext === "odt" || ext === "rtf" || ext === "pages") return "#2B579A";
+        if (ext === "xls" || ext === "xlsx" || ext === "xlsm" || ext === "xlsb" || ext === "csv" || ext === "tsv" || ext === "ods" || ext === "numbers") return "#217346";
+        if (ext === "ppt" || ext === "pptx" || ext === "odp" || ext === "key") return "#D24726";
+        if (ext === "pdf" || ext === "epub" || ext === "mobi" || ext === "djvu") return "#E2574C";
+        if (ext === "gif" || ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "svg" || ext === "webp" || ext === "bmp" || ext === "ico" || ext === "tif" || ext === "tiff" || ext === "heic" || ext === "heif" || ext === "avif" || ext === "psd" || ext === "ai" || ext === "fig" || ext === "xd" || ext === "sketch" || ext === "raw" || ext === "cr2" || ext === "nef") return "#2E9E6B";
+        if (ext === "zip" || ext === "rar" || ext === "7z" || ext === "tar" || ext === "gz" || ext === "tgz" || ext === "bz2" || ext === "xz" || ext === "zst" || ext === "iso" || ext === "dmg" || ext === "cab") return "#8E6E53";
+        if (ext === "mp4" || ext === "mov" || ext === "avi" || ext === "mkv" || ext === "webm" || ext === "m4v" || ext === "mpg" || ext === "mpeg" || ext === "wmv" || ext === "flv" || ext === "3gp" || ext === "ogv") return "#7E57C2";
+        if (ext === "mp3" || ext === "wav" || ext === "flac" || ext === "aac" || ext === "ogg" || ext === "oga" || ext === "opus" || ext === "m4a" || ext === "wma" || ext === "mid" || ext === "midi" || ext === "aiff") return "#EC407A";
+        if (ext === "js" || ext === "ts" || ext === "jsx" || ext === "tsx" || ext === "py" || ext === "cpp" || ext === "c" || ext === "h" || ext === "hpp" || ext === "cs" || ext === "java" || ext === "kt" || ext === "go" || ext === "rs" || ext === "rb" || ext === "php" || ext === "swift" || ext === "dart" || ext === "sh" || ext === "bash" || ext === "zsh" || ext === "ps1" || ext === "bat" || ext === "sql" || ext === "html" || ext === "htm" || ext === "css" || ext === "scss" || ext === "json" || ext === "xml" || ext === "yaml" || ext === "yml" || ext === "toml" || ext === "ini" || ext === "env" || ext === "qml" || ext === "vue" || ext === "svelte") return "#0288D1";
+        if (ext === "exe" || ext === "msi" || ext === "apk" || ext === "aab" || ext === "ipa" || ext === "deb" || ext === "rpm" || ext === "appimage" || ext === "flatpak" || ext === "snap" || ext === "pkg" || ext === "jar" || ext === "bin" || ext === "run") return "#D97706";
+        if (ext === "db" || ext === "sqlite" || ext === "sqlite3" || ext === "bak" || ext === "zbak" || ext === "ttf" || ext === "otf" || ext === "woff" || ext === "woff2" || ext === "dwg" || ext === "dxf" || ext === "stl" || ext === "obj" || ext === "fbx" || ext === "blend") return "#00897B";
+        if (ext === "txt" || ext === "log" || ext === "md" || ext === "markdown" || ext === "rst" || ext === "tex" || ext === "srt" || ext === "vtt" || ext === "ass" || ext === "ics" || ext === "vcf") return "#607D8B";
         return "#8A94A6";
     }
 
@@ -938,10 +941,19 @@ Item {
                             visible: active
                             sourceComponent: Item {
                                 id: fileCardBox
-                                implicitWidth: Math.min(352, bubbleRect.innerMax)
-                                implicitHeight: fileCard.implicitHeight
                                 readonly property string fileUrl: msgRow.href.length > 0 ? msgRow.href : msgRow.mediaUrl
                                 readonly property bool isVideoFile: fileCard.ext === "mp4" || fileCard.ext === "mov" || fileCard.ext === "webm" || fileCard.ext === "mkv" || fileCard.ext === "m4v"
+                                readonly property int actionCount: (fileCard.hasLocalPath ? (fileCardBox.isVideoFile ? 1 : 2) : 0) + (fileCardBox.isVideoFile ? 1 : 0) + 1
+                                readonly property real chromeWidth: Theme.dp(40) + Theme.dp(28) + fileCardBox.actionCount * Theme.dp(32) + Math.max(0, fileCardBox.actionCount - 1) * Theme.dp(4)
+                                implicitWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(280), Math.ceil(fileNameMetrics.advanceWidth) + fileCardBox.chromeWidth))
+                                implicitHeight: fileCard.implicitHeight
+                                TextMetrics {
+                                    id: fileNameMetrics
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontBodyLarge
+                                    font.weight: Font.DemiBold
+                                    text: msgRow.text
+                                }
                                 MouseArea {
                                     id: fileOpenMouse
                                     anchors.fill: parent
@@ -955,32 +967,31 @@ Item {
                                         }
                                     }
                                     ZTip {
-                                        shown: fileOpenMouse.containsMouse && !(fileCardBox.isVideoFile && fileDownloadMouse.containsMouse)
-                                        openDelay: 500
-                                        text: fileCardBox.isVideoFile
-                                        ? I18n.t("Xem video", "Watch video")
-                                        : I18n.t("Tải về và mở (lưu trong Tải xuống/Zalos)", "Download and open (saved in Downloads/Zalos)")
+                                        shown: fileOpenMouse.containsMouse && !fileRevealMouse.containsMouse && !fileOpenBtnMouse.containsMouse && !fileDownloadMouse.containsMouse && !filePlayMouse.containsMouse
+                                        openDelay: 400
+                                        text: msgRow.text
                                     }
                                 }
                             RowLayout {
                                 id: fileCard
                                 anchors.fill: parent
-                                spacing: 12
+                                spacing: Theme.dp(12)
                                 readonly property var fileState: (ZaloClient.fileStateRevision, ZaloClient.fileState(fileCardBox.fileUrl))
+                                readonly property bool hasLocalPath: JsonField.flag(fileCard.fileState, "path")
                                 readonly property string ext: {
                                     const n = msgRow.text || "";
                                     const dot = n.lastIndexOf(".");
                                     return dot > 0 ? n.substring(dot + 1).toLowerCase() : "";
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 38
-                                    Layout.preferredHeight: 48
-                                    radius: 6
+                                    Layout.preferredWidth: Theme.dp(40)
+                                    Layout.preferredHeight: Theme.dp(48)
+                                    radius: Theme.dp(6)
                                     color: msgRow.fileColor(fileCard.ext)
                                     Text {
                                         textFormat: Text.PlainText
                                         anchors.centerIn: parent
-                                        width: parent.width - 4
+                                        width: parent.width - Theme.dp(4)
                                         horizontalAlignment: Text.AlignHCenter
                                         text: TextUtils.substring(TextUtils.upper(fileCard.ext || "file"), 0, 4)
                                         color: "#FFFFFF"
@@ -992,13 +1003,14 @@ Item {
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 2
+                                    spacing: Theme.dp(2)
                                     Text {
                                         Layout.fillWidth: true
                                         text: msgRow.text
                                         textFormat: Text.PlainText
-                                        maximumLineCount: 1
-                                        elide: Text.ElideMiddle
+                                        maximumLineCount: 2
+                                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                        elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBodyLarge
                                         font.weight: Font.DemiBold
@@ -1009,8 +1021,8 @@ Item {
                                         Layout.fillWidth: true
                                         text: JsonField.flag(fileCard.fileState, "downloading")
                                               ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(JsonField.num(fileCard.fileState, "progress") * 100))
-                                              : (JsonField.flag(fileCard.fileState, "path") ? TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
-                                                                     : TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en"))
+                                              : (fileCard.hasLocalPath ? TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
+                                                                       : TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en"))
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
@@ -1030,56 +1042,91 @@ Item {
                                         }
                                     }
                                 }
-                                Rectangle {
-                                    objectName: "fileRevealButton"
-                                    visible: JsonField.flag(fileCard.fileState, "path")
-                                    Layout.preferredWidth: Theme.dp(32)
-                                    Layout.preferredHeight: Theme.dp(32)
-                                    radius: Theme.dp(4)
+                                RowLayout {
+                                    spacing: Theme.dp(4)
                                     z: 2
-                                    color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
-                                    MouseArea {
-                                        id: fileRevealMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.revealFile(JsonField.str(fileCard.fileState, "path"))
-                                        ZTip {
-                                            shown: fileRevealMouse.containsMouse
-                                            openDelay: 500
-                                            text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
+                                    Rectangle {
+                                        objectName: "fileOpenButton"
+                                        visible: fileCard.hasLocalPath && !fileCardBox.isVideoFile
+                                        Layout.preferredWidth: Theme.dp(32)
+                                        Layout.preferredHeight: Theme.dp(32)
+                                        radius: Theme.dp(4)
+                                        color: fileOpenBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                        ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
+                                        MouseArea {
+                                            id: fileOpenBtnMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, msgRow.text)
+                                            ZTip {
+                                                shown: fileOpenBtnMouse.containsMouse
+                                                openDelay: 400
+                                                text: I18n.t("Mở tệp", "Open file")
+                                            }
                                         }
                                     }
-                                }
-                                Rectangle {
-                                    visible: fileCardBox.isVideoFile
-                                    Layout.preferredWidth: Theme.dp(32)
-                                    Layout.preferredHeight: Theme.dp(32)
-                                    radius: Theme.dp(4)
-                                    color: fileOpenMouse.containsMouse && !fileDownloadMouse.containsMouse
-                                        ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
-                                }
-                                Rectangle {
-                                    Layout.preferredWidth: Theme.dp(32)
-                                    Layout.preferredHeight: Theme.dp(32)
-                                    radius: Theme.dp(4)
-                                    z: 2
-                                    color: (fileCardBox.isVideoFile ? fileDownloadMouse.containsMouse : fileOpenMouse.containsMouse)
-                                        ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "download"; size: 20; color: ThemeManager.secondaryTextColor }
-                                    MouseArea {
-                                        id: fileDownloadMouse
-                                        anchors.fill: parent
-                                        enabled: fileCardBox.isVideoFile
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.downloadFileMessage(fileCardBox.fileUrl, msgRow.text)
-                                        ZTip {
-                                            shown: fileDownloadMouse.containsMouse
-                                            openDelay: 500
-                                            text: I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
+                                    Rectangle {
+                                        objectName: "fileRevealButton"
+                                        visible: fileCard.hasLocalPath
+                                        Layout.preferredWidth: Theme.dp(32)
+                                        Layout.preferredHeight: Theme.dp(32)
+                                        radius: Theme.dp(4)
+                                        color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                        ZIcon { anchors.centerIn: parent; name: "folder"; size: 18; color: ThemeManager.secondaryTextColor }
+                                        MouseArea {
+                                            id: fileRevealMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ZaloClient.revealFile(JsonField.str(fileCard.fileState, "path"))
+                                            ZTip {
+                                                shown: fileRevealMouse.containsMouse
+                                                openDelay: 400
+                                                text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        visible: fileCardBox.isVideoFile
+                                        Layout.preferredWidth: Theme.dp(32)
+                                        Layout.preferredHeight: Theme.dp(32)
+                                        radius: Theme.dp(4)
+                                        color: filePlayMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                        ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
+                                        MouseArea {
+                                            id: filePlayMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: msgRow.openViewerRequested(msgRow.msgId)
+                                            ZTip {
+                                                shown: filePlayMouse.containsMouse
+                                                openDelay: 400
+                                                text: I18n.t("Xem video", "Watch video")
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        objectName: "fileDownloadButton"
+                                        Layout.preferredWidth: Theme.dp(32)
+                                        Layout.preferredHeight: Theme.dp(32)
+                                        radius: Theme.dp(4)
+                                        color: fileDownloadMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                        ZIcon { anchors.centerIn: parent; name: "download"; size: 20; color: ThemeManager.secondaryTextColor }
+                                        MouseArea {
+                                            id: fileDownloadMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ZaloClient.downloadFileMessage(fileCardBox.fileUrl, msgRow.text)
+                                            ZTip {
+                                                shown: fileDownloadMouse.containsMouse
+                                                openDelay: 400
+                                                text: fileCardBox.isVideoFile
+                                                    ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
+                                                    : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
+                                            }
                                         }
                                     }
                                 }

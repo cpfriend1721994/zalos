@@ -1878,53 +1878,33 @@ Rectangle {
                 }
             }
 
-            RowLayout {
+            ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
 
-                ZIconButton {
-                    id: attachButton
-                    objectName: "composerAttachButton"
-                    visible: root.composerCompact
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.leftMargin: Theme.dp(6)
-                    iconName: "more_horiz"
-                    iconFilled: false
-                    onHoveredChanged: {
-                        if (hovered && root.composerCompact && !(root.composerMoreMenuItem && root.composerMoreMenuItem.opened)) root.openComposerMore(attachButton);
-                        else if (!hovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
-                    }
-                    onClicked: root.openComposerMore(attachButton)
-                }
-
-                ColumnLayout {
+                ChatComposerToolbar {
+                    visible: !root.composerCompact
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 0
-
-                    ChatComposerToolbar {
-                        visible: !root.composerCompact
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(32)
-                        overflow: root.composerOverflow
-                        emojiPickerOpen: root.emojiPickerOpen
-                        emojiPickerTab: root.emojiPickerTab
-                        formattingActive: root.isFormattingActive
-                        editorExpanded: root.isEditorExpanded
-                        moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
-                        onEmojiPickerRequested: (tab) => root.openEmojiPicker(tab)
-                        onImageRequested: imageFileDialog.open()
-                        onFileRequested: documentFileDialog.open()
-                        onMentionRequested: {
-                            msgInput.forceActiveFocus();
-                            msgInput.insert(msgInput.cursorPosition, "@");
-                        }
-                        onReminderRequested: root.openReminder()
-                        onQuickMessageRequested: root.openQuickMessage()
-                        onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
-                        onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
-                        onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
+                    Layout.preferredHeight: Theme.dp(32)
+                    overflow: root.composerOverflow
+                    emojiPickerOpen: root.emojiPickerOpen
+                    emojiPickerTab: root.emojiPickerTab
+                    formattingActive: root.isFormattingActive
+                    editorExpanded: root.isEditorExpanded
+                    moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
+                    onEmojiPickerRequested: (tab) => root.openEmojiPicker(tab)
+                    onImageRequested: imageFileDialog.open()
+                    onFileRequested: documentFileDialog.open()
+                    onMentionRequested: {
+                        msgInput.forceActiveFocus();
+                        msgInput.insert(msgInput.cursorPosition, "@");
                     }
+                    onReminderRequested: root.openReminder()
+                    onQuickMessageRequested: root.openQuickMessage()
+                    onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
+                    onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
+                    onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
+                }
 
                     Item {
                         id: bankChipBar
@@ -2135,8 +2115,38 @@ Rectangle {
                             }
 
                             Item { Layout.fillWidth: true }
+
+                            ZIconButton {
+                                objectName: "formatToolbarClose"
+                                iconName: "close"
+                                iconSize: 14
+                                width: Theme.dp(24)
+                                height: Theme.dp(24)
+                                tooltip: I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
+                                onClicked: root.isFormattingActive = false
+                            }
                         }
                     }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+
+                        ZIconButton {
+                            id: attachButton
+                            objectName: "composerAttachButton"
+                            visible: root.composerCompact
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.leftMargin: Theme.dp(6)
+                            iconName: "more_horiz"
+                            iconFilled: false
+                            onHoveredChanged: {
+                                if (hovered && root.composerCompact && !(root.composerMoreMenuItem && root.composerMoreMenuItem.opened)) root.openComposerMore(attachButton);
+                                else if (!hovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
+                            }
+                            onClicked: root.openComposerMore(attachButton)
+                        }
 
                     Item {
                         Layout.fillWidth: true
@@ -2182,6 +2192,10 @@ Rectangle {
                                 ZEditMenu {
                                     id: msgInputEditMenu
                                     target: msgInput
+                                    formattingEnabled: true
+                                    onFormatStyleRequested: (st) => root.applyStyle(st)
+                                    onFormatListRequested: (st) => root.toggleList(st)
+                                    onClearFormattingRequested: root.clearFormatting()
                                 }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
@@ -2231,6 +2245,12 @@ Rectangle {
                                     } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
                                         event.accepted = true;
                                         root.applyStyle("s");
+                                    } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_N) {
+                                        event.accepted = true;
+                                        root.clearFormatting();
+                                    } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Z) {
+                                        event.accepted = true;
+                                        msgInput.redo();
                                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
                                         event.accepted = true;
                                         msgInput.undo();
@@ -2377,6 +2397,28 @@ Rectangle {
                         }
                     }
 
+                        ZIconButton {
+                            id: emojiButton
+                            objectName: "composerEmojiButton"
+                            visible: root.composerCompact
+                            Layout.alignment: Qt.AlignVCenter
+                            iconName: "sticker"
+                            onHoveredChanged: {
+                                if (hovered && root.composerCompact && !root.emojiPickerOpen) root.openEmojiPicker(0);
+                                else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
+                            }
+                            onClicked: root.openEmojiPicker(0)
+                        }
+
+                        ComposerSendButtons {
+                            visible: root.composerCompact
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.rightMargin: Theme.dp(6)
+                            hasDraft: root.hasComposerDraft
+                            onSendRequested: root.sendComposer()
+                        }
+                    }
+
                     Rectangle {
                         Layout.fillWidth: true
                         visible: !root.composerCompact
@@ -2414,28 +2456,6 @@ Rectangle {
                             }
                         }
                     }
-                }
-
-                ZIconButton {
-                    id: emojiButton
-                    objectName: "composerEmojiButton"
-                    visible: root.composerCompact
-                    Layout.alignment: Qt.AlignVCenter
-                    iconName: "sticker"
-                    onHoveredChanged: {
-                        if (hovered && root.composerCompact && !root.emojiPickerOpen) root.openEmojiPicker(0);
-                        else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
-                    }
-                    onClicked: root.openEmojiPicker(0)
-                }
-
-                ComposerSendButtons {
-                    visible: root.composerCompact
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.rightMargin: Theme.dp(6)
-                    hasDraft: root.hasComposerDraft
-                    onSendRequested: root.sendComposer()
-                }
             }
         }
     }

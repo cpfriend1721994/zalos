@@ -341,14 +341,15 @@ ColumnLayout {
                     onChosen: ZaloClient.labelFolderBadge = "folder"
                 }
             }
-
-            SettingsToggleRow {
-                objectName: "labelFolderCountRow"
-                Layout.fillWidth: true
-                title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
-                checked: ZaloClient.labelFolderShowCount
-                onToggled: (value) => ZaloClient.labelFolderShowCount = value
-            }
         }
+    }
+
+    SettingsToggleRow {
+        objectName: "labelFolderCountRow"
+        visible: ZaloClient.showLabelFolders
+        Layout.fillWidth: true
+        title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
+        checked: ZaloClient.labelFolderShowCount
+        onToggled: (value) => ZaloClient.labelFolderShowCount = value
     }
 }

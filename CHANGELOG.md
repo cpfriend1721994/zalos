@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Customizable Outgoing Call Sound & Custom Audio Files:** Added an **Outgoing call ringback** ("Nhạc chờ cuộc gọi đi") sound picker in Settings › Notifications and redesigned the three sound pickers (Message sound, Incoming call ringtone, Outgoing call ringback) into full-width single-row cards with icon badges, built-in tones, a silent **Off** option, system sounds, a browse button for custom `.wav`/`.ogg`/`.mp3`/`.flac`/`.m4a` files, and automatic live preview when selecting or switching sounds (fixes [#70](https://github.com/cpfriend1721994/zalos/issues/70)).
 - **Choose New Owner Before Leaving Group:** When the group owner clicks **Leave group**, the confirmation dialog now prompts them to search and pick a successor member before transferring ownership and leaving sequentially (`leaveGroupWithOwner`).
+- **Quick Composer Formatting Context Menu & Top Formatting Bar:** Right-clicking inside the chat input box (with or without selected text) now includes a Telegram-style **Formatting ›** submenu (Bold `Ctrl+B`, Italic `Ctrl+I`, Underline `Ctrl+U`, Strikethrough `Ctrl+Shift+X`, Large/Small text, Bulleted/Numbered lists, and Clear formatting `Ctrl+Shift+N`), plus `Ctrl+Shift+N` / `Ctrl+Shift+Z` shortcuts. In Compact (1-row) composer mode, enabling message formatting now displays the formatting toolbar on its own full-width row above the input bar with a close (`×`) button.
 
 ### Changed
 
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Keep Left Groups Visible Read-Only:** Leaving a group now keeps the conversation visible in chat in read-only mode (showing "Bạn đã bị xóa khỏi nhóm" / "You were removed from the group" and the **Delete conversation** button to clear its messages) instead of immediately closing and removing it.
 - **Linked Devices Badge:** Replaced the Sign out button on the current Zalos session row in Settings › Security › Linked devices with the **"This device"** ("Thiết bị này") badge.
 - **Wider Font Selector:** Increased the Settings › Appearance font dropdown width by 1.5× (`240dp`, safely clamped on narrow viewports) so long font family names display clearly without excessive truncation.
+- **File Message Cards & Type Badges:** Separated file bubble actions into dedicated **Download** (downloads only), **Open file** (shown once downloaded), and **Show in folder** (`folder`) buttons; expanded file cards dynamically up to the full bubble width with 2-line wrapping and a full-filename hover tooltip; fixed the swapped `m4a`/`mpg` badge colors and added coverage for common office, image/design, archive, video, audio, code/config, installer/package, database/font/CAD, and subtitle/note extensions.
 
 ### Fixed
 
@@ -37,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Silent Leave Checkbox Text Overflow:** Enabled word wrapping and dynamic height on `ZCheckBox` so "Rời nhóm trong im lặng (không thông báo cho thành viên khác)" stays cleanly inside the leave-group confirmation dialog.
 - **Action & Status Icons Across Views:** Replaced the video-camcorder glyph on group and profile avatar edit buttons with a photo camera (`photo_camera`), fixed `user_check` (previously duplicating `user_add`), added dedicated `flag`, `cake`, `group`, `priority_high`, `keyboard`, `stop`, and `vertical_align_top` glyphs, and aligned 22 mismatched icons across chat, pin/context menus, profile, contacts, Kiki, image annotation, call tray minimize, sound preview stop, and settings.
 - **Media Viewer Video Retry:** Fixed `ImageViewer.retryCurrentMedia()` calling `loadVideo()` without `root.currentUrl`, restoring video reload on retry.
+- **Navigation Bar Settings Row Alignment:** Moved "Show chat count on each label" ("Hiện số hội thoại trên mỗi thẻ") out of the nested label-style card in Settings › Navigation bar so its left and right edges align with other settings rows.
 
 ---
 
