@@ -306,7 +306,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        text: I18n.t("Căn tin nhắn của tôi", "Align my messages")
+        text: I18n.t("Giao diện nhắn tin", "Message layout")
     }
 
     RowLayout {
@@ -314,26 +314,24 @@ ColumnLayout {
         spacing: 6
 
         SettingsSegmentedOption {
-            objectName: "ownSideLeftOption"
-            label: I18n.t("Bên trái", "Left")
-            selected: ZaloClient.ownMessageSide === "left"
-            onChosen: ZaloClient.ownMessageSide = "left"
+            objectName: "composerOneRowOption"
+            label: I18n.t("1 dòng", "1 row")
+            selected: ZaloClient.composerCompact
+            onChosen: ZaloClient.composerCompact = true
         }
 
         SettingsSegmentedOption {
-            objectName: "ownSideRightOption"
-            label: I18n.t("Bên phải", "Right")
-            selected: ZaloClient.ownMessageSide === "right"
-            onChosen: ZaloClient.ownMessageSide = "right"
+            objectName: "composerTwoRowOption"
+            label: I18n.t("2 dòng", "2 rows")
+            selected: !ZaloClient.composerCompact
+            onChosen: ZaloClient.composerCompact = false
         }
     }
 
     SettingsSectionHint {
-        text: ZaloClient.ownMessageSide === "right"
-            ? I18n.t("Tin nhắn của bạn bên phải, của người khác bên trái.",
-                     "Your messages on the right, others' messages on the left.")
-            : I18n.t("Tất cả tin nhắn hiển thị bên trái.",
-                     "All messages appear on the left.")
+        text: ZaloClient.composerCompact
+            ? I18n.t("Ô nhập tin nhắn gọn trên một dòng.", "The message box stays on one row.")
+            : I18n.t("Ô nhập tin nhắn cao hơn, hiển thị nhiều dòng.", "The message box is taller and shows several rows.")
     }
 
     SettingsSectionTitle {

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Message Side:** Settings > Chat Settings can show all messages on the left. Right, with your messages on the right, stays the default Messages on the left show their sender's avatar, including your own.
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
-- **Doodle Drawing:** The composer's draw button opens a blank picture in the picture viewer with its annotation tools. Add to message attaches the drawing as a picture.
+- **Drawing:** The composer's draw button opens a blank picture in the picture viewer with its annotation tools. Add to message attaches the drawing as a picture.
 - **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.
 - **Voice Message to Text:** While recording, To text turns the recording into text in the composer. It needs a recognition command set in Settings > Chat Settings, and stays off until one is set.
 - **Share Message:** Share opens the forward picker. A shared message shows the sharer's avatar and the source conversation above it. Clicking the avatar opens the original message.
@@ -62,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removed Dead Code:** Unused properties, methods and signals are removed. The composer lock for a failed send, which could never trigger, is removed.
 - **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
 - **My Documents Pins:** My Documents has no pin option and no pinned bar.
-- **Compact Composer Menu:** The compact composer's more menu lists drawing (Doodle) and voice recording, the same as the toolbar.
+- **Compact Composer Menu:** The compact composer's more menu lists drawing and voice recording, the same as the toolbar.
 - **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
 
 ### Optimization

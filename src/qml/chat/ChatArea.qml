@@ -3131,30 +3131,11 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                objectName: "composerMoreDoodleRow"
-                icon: "edit"
-                label: I18n.t("Doodle", "Doodle")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openDrawing();
-                }
-            }
-            ZMenuRow {
                 icon: "clip"
                 label: I18n.t("Gửi tệp", "Send file")
                 onTriggered: {
                     composerMoreMenu.close();
                     documentFileDialog.open();
-                }
-            }
-            ZMenuRow {
-                visible: ZaloClient.currentConversationIsGroup
-                icon: "mention"
-                label: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    msgInput.forceActiveFocus();
-                    msgInput.insert(msgInput.cursorPosition, "@");
                 }
             }
             ZMenuRow {
@@ -3173,6 +3154,25 @@ Rectangle {
                 onTriggered: {
                     composerMoreMenu.close();
                     ZaloClient.ui.openBankAccounts("");
+                }
+            }
+            ZMenuRow {
+                objectName: "composerMoreDoodleRow"
+                icon: "edit"
+                label: I18n.t("Vẽ hình", "Draw")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    root.openDrawing();
+                }
+            }
+            ZMenuRow {
+                visible: ZaloClient.currentConversationIsGroup
+                icon: "mention"
+                label: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    msgInput.forceActiveFocus();
+                    msgInput.insert(msgInput.cursorPosition, "@");
                 }
             }
             ZMenuRow {
