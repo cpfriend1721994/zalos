@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QPointer>
 #include <QImage>
+#include <QImageReader>
 #include <QThreadPool>
 #include <QUuid>
 
@@ -2484,12 +2485,47 @@ QString ZaloClient::annotatedImageTempPath() const {
     return QDir(base).filePath(QStringLiteral("annotated-copy.png"));
 }
 
-QString ZaloClient::blankDrawingUrl() const {
+QString ZaloClient::blankDrawingUrl(const QString& colorHex) const {
+    QColor color(colorHex);
+    if (!color.isValid()) color = Qt::white;
     QImage canvas(960, 640, QImage::Format_RGB32);
-    canvas.fill(Qt::white);
+    canvas.fill(color);
     const QString path = doodleTempPath();
     if (!canvas.save(path, "PNG")) return {};
     return QUrl::fromLocalFile(path).toString();
+}
+
+void ZaloClient::cropDrawingBackground(const QString& sourceUrl, qreal x, qreal y, qreal w, qreal h) {
+    constexpr qint64 kMaxSourcePixels = 40000000;
+    const QUrl source(sourceUrl);
+    const QString path = source.isLocalFile() ? source.toLocalFile() : sourceUrl;
+    if (path.isEmpty() || !(w > 0) || !(h > 0)) {
+        emit notice(L("Không đọc được ảnh nền đã chọn.", "Couldn't read the selected background picture."));
+        return;
+    }
+    const QString dest = doodleTempPath();
+    QPointer<ZaloClient> self(this);
+    runOffThread([path, dest, x, y, w, h]() {
+        QImageReader reader(path);
+        reader.setAutoTransform(true);
+        const QSize size = reader.size();
+        if (!size.isValid() || qint64(size.width()) * size.height() > kMaxSourcePixels) return false;
+        const QImage source = reader.read();
+        if (source.isNull()) return false;
+        const QRect rect = QRect(qRound(x * source.width()), qRound(y * source.height()),
+                                 qRound(w * source.width()), qRound(h * source.height()))
+                               .intersected(source.rect());
+        if (rect.isEmpty()) return false;
+        const QImage canvas = source.copy(rect).scaled(960, 640, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        return canvas.save(dest, "PNG");
+    }, [self, dest](bool ok) {
+        if (!self) return;
+        if (!ok) {
+            emit self->notice(self->L("Không dùng được ảnh nền này.", "Couldn't use this background picture."));
+            return;
+        }
+        emit self->drawingBackgroundReady(QUrl::fromLocalFile(dest).toString());
+    });
 }
 
 QString ZaloClient::doodleTempPath() const {

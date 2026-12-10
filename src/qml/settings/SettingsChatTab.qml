@@ -306,30 +306,32 @@ ColumnLayout {
     }
 
     SettingsRow {
-        objectName: "composerLayoutRow"
+        objectName: "messageLayoutRow"
         title: I18n.t("Giao diện nhắn tin", "Message layout")
-        subtitle: ZaloClient.composerCompact
-            ? I18n.t("Ô nhập tin nhắn gọn trên một dòng", "The message box stays on one row")
-            : I18n.t("Ô nhập tin nhắn cao hơn, hiển thị nhiều dòng", "The message box is taller and shows several rows")
+        subtitle: ZaloClient.ownMessageSide === "right"
+            ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái.", "Your messages on the right, others' messages on the left.")
+            : I18n.t("Tất cả tin nhắn nằm một hàng bên trái.", "All messages sit in one column on the left.")
 
         Row {
-            objectName: "composerLayoutOptions"
+            objectName: "messageLayoutOptions"
             spacing: Theme.dp(6)
 
             SettingsSegmentedOption {
-                objectName: "composerOneRowOption"
+                objectName: "ownSideRightOption"
+                plain: true
                 width: Theme.dp(120)
-                label: I18n.t("1 dòng", "1 row")
-                selected: ZaloClient.composerCompact
-                onChosen: ZaloClient.composerCompact = true
+                label: I18n.t("2 hàng", "2 rows")
+                selected: ZaloClient.ownMessageSide === "right"
+                onChosen: ZaloClient.ownMessageSide = "right"
             }
 
             SettingsSegmentedOption {
-                objectName: "composerTwoRowOption"
+                objectName: "ownSideLeftOption"
+                plain: true
                 width: Theme.dp(120)
-                label: I18n.t("2 dòng", "2 rows")
-                selected: !ZaloClient.composerCompact
-                onChosen: ZaloClient.composerCompact = false
+                label: I18n.t("1 hàng", "1 row")
+                selected: ZaloClient.ownMessageSide === "left"
+                onChosen: ZaloClient.ownMessageSide = "left"
             }
         }
     }

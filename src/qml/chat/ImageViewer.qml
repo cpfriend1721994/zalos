@@ -74,6 +74,27 @@ Rectangle {
         }
         photo.grabToImage(root.grabForCompose)
     }
+    property bool backgroundPopupOpen: false
+    Loader {
+        id: backgroundLoader
+        active: root.backgroundPopupOpen
+        source: active ? Qt.resolvedUrl("DrawingBackgroundPopup.qml") : ""
+        onLoaded: (item as DrawingBackgroundPopup).open()
+    }
+    Connections {
+        target: backgroundLoader.item
+        ignoreUnknownSignals: true
+        function onClosedRequested(): void {
+            root.backgroundPopupOpen = false;
+        }
+    }
+    Connections {
+        target: ZaloClient
+        function onDrawingBackgroundReady(url: string): void {
+            root.backgroundPopupOpen = false;
+            ImageViewerState.setComposingBackground(url);
+        }
+    }
     Connections {
         target: ImageViewerState
         function onComposingChanged(): void {
@@ -771,6 +792,12 @@ Rectangle {
                     }
                     ToolButtonIcon {
                         visible: ImageViewerState.composing
+                        icon: "image"
+                        tip: I18n.t("Đổi nền bản vẽ: chọn màu hoặc ảnh từ máy", "Change the drawing background: a colour or a picture from this computer")
+                        onClicked: root.backgroundPopupOpen = true
+                    }
+                    ToolButtonIcon {
+                        visible: ImageViewerState.composing
                         active: true
                         label: I18n.t("Thêm vào tin nhắn", "Add to message")
                         tip: I18n.t("Gửi bản vẽ kèm tin nhắn đang soạn", "Attach this drawing to the message you are writing")
@@ -797,6 +824,7 @@ Rectangle {
                 visible: root.multiSelect
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                Layout.preferredWidth: multiTools.implicitWidth
                 Layout.preferredHeight: Theme.dp(36)
                 Layout.maximumWidth: multiTools.implicitWidth
                 clip: true
@@ -831,7 +859,6 @@ Rectangle {
                     }
                     ToolButtonIcon {
                         objectName: "downloadSelectedAction"
-                        icon: "download"
                         label: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
                         tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
                         onClicked: root.downloadSelected()

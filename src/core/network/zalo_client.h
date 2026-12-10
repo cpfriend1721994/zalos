@@ -864,7 +864,8 @@ public:
     Q_INVOKABLE QString downloadFileUrl(const QString& fileName) const;
     Q_INVOKABLE QString annotatedImageTempPath() const;
     Q_INVOKABLE QString doodleTempPath() const;
-    Q_INVOKABLE QString blankDrawingUrl() const;
+    Q_INVOKABLE QString blankDrawingUrl(const QString& colorHex = QStringLiteral("#FFFFFF")) const;
+    Q_INVOKABLE void cropDrawingBackground(const QString& sourceUrl, qreal x, qreal y, qreal w, qreal h);
     Q_INVOKABLE void notifyTyping();
     Q_INVOKABLE void acceptFriendRequest(const QString& uid);
     Q_INVOKABLE void rejectFriendRequest(const QString& uid);
@@ -967,6 +968,7 @@ signals:
     void fileStatesChanged();
     void composerUrgencyChanged();
     void gifResultsChanged();
+    void drawingBackgroundReady(const QString& url);
     void windowActivationRequested(const QString& activationToken);
     void hideWindowRequested();
     void syncPromptChanged();

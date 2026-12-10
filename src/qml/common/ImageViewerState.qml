@@ -79,6 +79,12 @@ QtObject {
         }
     }
 
+    function setComposingBackground(url: string): void {
+        if (!root.composing) return;
+        root.entries.assign([{ "msgId": "", "url": url, "thumb": url, "isVideo": false, "senderName": "", "isMine": true, "ts": 0 }]);
+        root.syncCurrent();
+    }
+
     function openDrawing(blankUrl: string): void {
         root.show([{ "msgId": "", "url": blankUrl, "thumb": blankUrl, "isVideo": false, "senderName": "", "isMine": true, "ts": 0 }], 0);
         root.composing = true;

@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Message Side:** Settings > Chat Settings can show all messages on the left. Right, with your messages on the right, stays the default Messages on the left show their sender's avatar, including your own.
+- **Drawing Background:** The drawing tools' background button sets the canvas to a colour, or to a picture from this computer cropped to a 3:2 area.
+- **Message Side:** Settings > Chat Settings chooses 2 rows (your messages on the right, others on the left, the default) or 1 row (all messages on the left).
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
 - **Drawing:** The composer's draw button opens a blank picture in the picture viewer with its annotation tools. Add to message attaches the drawing as a picture.
 - **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.

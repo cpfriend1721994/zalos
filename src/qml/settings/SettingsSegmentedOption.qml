@@ -7,6 +7,7 @@ Rectangle {
     id: segmentedOption
     property string label: ""
     property bool selected: false
+    property bool plain: false
     signal chosen()
 
     Layout.fillWidth: true
@@ -17,8 +18,11 @@ Rectangle {
     Accessible.checkable: true
     Accessible.checked: segmentedOption.selected
     Accessible.onPressAction: segmentedOption.chosen()
+    readonly property color idleColor: segmentedOption.plain ? "#00000000" : ThemeManager.hoverClearColor
     color: selected ? Theme.zaloBlueLight
-                    : (segmentMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+                    : (segmentMouse.containsMouse ? ThemeManager.hoverColor : segmentedOption.idleColor)
+    border.width: segmentedOption.plain && !segmentedOption.selected ? 1 : 0
+    border.color: ThemeManager.borderColor
 
     Text {
         textFormat: Text.PlainText
