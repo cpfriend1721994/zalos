@@ -11,6 +11,10 @@ Rectangle {
     readonly property bool windowShowing: UiWindow.showing
     objectName: "chatArea"
     color: ThemeManager.chatBackgroundColor
+    signal focusSidebarRequested()
+    function focusComposer(): void {
+        msgInput.forceActiveFocus();
+    }
 
     property bool showInChatSearch: false
     property bool isFormattingActive: false
@@ -1366,6 +1370,7 @@ Rectangle {
             ListView {
                 id: messageList
                 objectName: "messageList"
+                activeFocusOnTab: true
                 anchors.fill: parent
                 clip: true
                 model: ZaloClient.messageModel
@@ -1375,6 +1380,34 @@ Rectangle {
                 spacing: 0
                 topMargin: pinBar.visible ? Theme.dp(16) + Theme.dp(56) : Theme.dp(16)
                 bottomMargin: 5
+
+                function scrollMessagesBy(deltaY: real): void {
+                    if (messageList.count <= 0) return;
+                    const minY = messageList.originY;
+                    const maxY = messageList.originY + Math.max(0, messageList.contentHeight + messageList.bottomMargin - messageList.height);
+                    const nextY = Math.max(minY, Math.min(maxY, messageList.contentY + deltaY));
+                    messageList.contentY = nextY;
+                    messageList.stickToBottom = (maxY - nextY) < 48;
+                    if (deltaY < 0 && nextY <= minY + Theme.dp(80)) ZaloClient.loadOlderMessages();
+                }
+                Keys.onUpPressed: function(event) { messageList.scrollMessagesBy(-Theme.dp(64)); event.accepted = true; }
+                Keys.onDownPressed: function(event) { messageList.scrollMessagesBy(Theme.dp(64)); event.accepted = true; }
+                Keys.onPressed: function(event) {
+                    const page = Math.max(Theme.dp(120), messageList.height * 0.85);
+                    if (event.key === Qt.Key_PageUp) {
+                        messageList.scrollMessagesBy(-page);
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_PageDown) {
+                        messageList.scrollMessagesBy(page);
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Home) {
+                        messageList.scrollMessagesBy(-(messageList.contentHeight + messageList.height));
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_End) {
+                        root.jumpToBottom();
+                        event.accepted = true;
+                    }
+                }
 
                 T.ScrollBar.vertical: ZScrollBar {
                     id: verticalScrollBar
@@ -2363,6 +2396,12 @@ Rectangle {
                                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
                                         event.accepted = true;
                                         msgInput.redo();
+                                    } else if (event.modifiers === Qt.NoModifier && event.key === Qt.Key_PageUp) {
+                                        messageList.scrollMessagesBy(-Math.max(Theme.dp(120), messageList.height * 0.85));
+                                        event.accepted = true;
+                                    } else if (event.modifiers === Qt.NoModifier && event.key === Qt.Key_PageDown) {
+                                        messageList.scrollMessagesBy(Math.max(Theme.dp(120), messageList.height * 0.85));
+                                        event.accepted = true;
                                     }
                                 }
 
@@ -2411,7 +2450,16 @@ Rectangle {
                                         root.closeSuggestions();
                                         return;
                                     }
-                                    event.accepted = root.handleEscape();
+                                    if (root.handleEscape()) {
+                                        event.accepted = true;
+                                        return;
+                                    }
+                                    if (!UiWindow.isChatFocused) {
+                                        root.focusSidebarRequested();
+                                        event.accepted = true;
+                                        return;
+                                    }
+                                    event.accepted = false;
                                 }
                             }
                         }

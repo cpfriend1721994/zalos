@@ -28,16 +28,26 @@ ZPopup {
         cropFrame.x = bgPopup.paintX + (bgPopup.paintW - w) / 2;
         cropFrame.y = bgPopup.paintY + (bgPopup.paintH - cropFrame.height) / 2;
     }
-    function resizeFrame(factor: real): void {
+    function dragCorner(corner: string, px: real, py: real): void {
         if (!bgPopup.pictureReady) return;
-        const w = Math.max(40, Math.min(bgPopup.paintW, bgPopup.paintH * 1.5, cropFrame.width * factor));
-        const h = w / 1.5;
-        const cx = cropFrame.x + cropFrame.width / 2;
-        const cy = cropFrame.y + cropFrame.height / 2;
+        const right = cropFrame.x + cropFrame.width;
+        const bottom = cropFrame.y + cropFrame.height;
+        const maxRight = bgPopup.paintX + bgPopup.paintW;
+        const maxBottom = bgPopup.paintY + bgPopup.paintH;
+        const anchorLeft = corner === "br" || corner === "tr";
+        const anchorTop = corner === "br" || corner === "bl";
+        const anchorX = anchorLeft ? cropFrame.x : right;
+        const anchorY = anchorTop ? cropFrame.y : bottom;
+        const rawW = anchorLeft ? px - anchorX : anchorX - px;
+        const maxWX = anchorLeft ? maxRight - anchorX : anchorX - bgPopup.paintX;
+        const maxWY = (anchorTop ? maxBottom - anchorY : anchorY - bgPopup.paintY) * 1.5;
+        const maxW = maxWX < maxWY ? maxWX : maxWY;
+        let w = rawW < maxW ? rawW : maxW;
+        w = w < 40 ? 40 : w;
         cropFrame.width = w;
-        cropFrame.height = h;
-        cropFrame.x = Math.max(bgPopup.paintX, Math.min(cx - w / 2, bgPopup.paintX + bgPopup.paintW - w));
-        cropFrame.y = Math.max(bgPopup.paintY, Math.min(cy - h / 2, bgPopup.paintY + bgPopup.paintH - h));
+        cropFrame.height = w / 1.5;
+        cropFrame.x = anchorLeft ? anchorX : anchorX - w;
+        cropFrame.y = anchorTop ? anchorY : anchorY - cropFrame.height;
     }
     function applyCrop(): void {
         if (!bgPopup.pictureReady) return;
@@ -56,7 +66,7 @@ ZPopup {
     modal: true
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-    anchors.centerIn: parent
+    anchors.centerIn: T.Overlay.overlay
 
     background: Rectangle {
         color: ThemeManager.surfaceColor
@@ -87,14 +97,27 @@ ZPopup {
     contentItem: ColumnLayout {
         spacing: Theme.dp(10)
 
-        Text {
+        RowLayout {
             Layout.fillWidth: true
-            text: I18n.t("Nền bản vẽ", "Drawing background")
-            textFormat: Text.PlainText
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBodyLarge
-            font.weight: Font.DemiBold
-            color: ThemeManager.textColor
+            spacing: Theme.dp(8)
+
+            Text {
+                Layout.fillWidth: true
+                text: I18n.t("Nền bản vẽ", "Drawing background")
+                textFormat: Text.PlainText
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBodyLarge
+                font.weight: Font.DemiBold
+                color: ThemeManager.textColor
+            }
+
+            ZIconButton {
+                objectName: "drawingBackgroundClose"
+                iconName: "close"
+                iconSize: 16
+                tooltip: I18n.t("Đóng (Esc)", "Close (Esc)")
+                onClicked: bgPopup.close()
+            }
         }
 
         RowLayout {
@@ -167,6 +190,36 @@ ZPopup {
                     drag.maximumY: bgPopup.paintY + bgPopup.paintH - cropFrame.height
                 }
             }
+
+            component CornerHandle: Rectangle {
+                id: corner
+                required property string cornerName
+                property real cx: 0
+                property real cy: 0
+                visible: bgPopup.pictureReady
+                x: corner.cx - width / 2
+                y: corner.cy - height / 2
+                width: Theme.dp(16)
+                height: Theme.dp(16)
+                radius: width / 2
+                color: "#FFFFFF"
+                border.color: Theme.zaloBlue
+                border.width: 2
+
+                MouseArea {
+                    anchors.fill: corner
+                    cursorShape: Qt.SizeFDiagCursor
+                    onPositionChanged: (mouse) => {
+                        const p = corner.mapToItem(cropArea, mouse.x, mouse.y);
+                        bgPopup.dragCorner(corner.cornerName, p.x, p.y);
+                    }
+                }
+            }
+
+            CornerHandle { cornerName: "tl"; cx: cropFrame.x; cy: cropFrame.y }
+            CornerHandle { cornerName: "tr"; cx: cropFrame.x + cropFrame.width; cy: cropFrame.y }
+            CornerHandle { cornerName: "bl"; cx: cropFrame.x; cy: cropFrame.y + cropFrame.height }
+            CornerHandle { cornerName: "br"; cx: cropFrame.x + cropFrame.width; cy: cropFrame.y + cropFrame.height }
         }
 
         RowLayout {
@@ -180,19 +233,6 @@ ZPopup {
             }
 
             Item { Layout.fillWidth: true }
-
-            ZButton {
-                variant: "secondary"
-                enabled: bgPopup.pictureReady
-                text: I18n.t("Thu khung", "Zoom out")
-                onClicked: bgPopup.resizeFrame(0.9)
-            }
-            ZButton {
-                variant: "secondary"
-                enabled: bgPopup.pictureReady
-                text: I18n.t("Phóng khung", "Zoom in")
-                onClicked: bgPopup.resizeFrame(1.1)
-            }
         }
 
         RowLayout {

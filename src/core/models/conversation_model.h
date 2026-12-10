@@ -117,6 +117,8 @@ public:
     bool contains(const QString& convId) const;
     ConversationItem conversation(const QString& convId) const;
     QString adjacentId(const QString& convId, int delta) const;
+    Q_INVOKABLE int rowOfConversation(const QString& convId) const;
+    Q_INVOKABLE QString idAtRow(int row) const;
     QStringList pinnedIds() const;
     QStringList visibleUnreadIds() const;
     bool updateProfile(const QString& convId, const QString& name, const QString& avatarUrl, int memberCount = -1);

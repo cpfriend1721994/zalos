@@ -1617,6 +1617,55 @@ private slots:
         QCOMPARE(client.mapProvider(), QStringLiteral("vietmap"));
         QCOMPARE(mapCombo->property("currentIndex").toInt(), 5);
         client.setMapProvider(QStringLiteral("google"));
+
+        QCOMPARE(client.conversationModel()->rowCount(), 0);
+        auto* convs = client.conversationModel();
+        Zalos::Core::Models::ConversationItem c1; c1.id = QStringLiteral("k1"); c1.name = QStringLiteral("K1"); c1.lastTs = 300;
+        Zalos::Core::Models::ConversationItem c2; c2.id = QStringLiteral("k2"); c2.name = QStringLiteral("K2"); c2.lastTs = 200;
+        Zalos::Core::Models::ConversationItem c3; c3.id = QStringLiteral("k3"); c3.name = QStringLiteral("K3"); c3.lastTs = 100;
+        convs->setConversations({c1, c2, c3});
+
+        QQmlComponent sideComp(&engine);
+        sideComp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("Sidebar"));
+        QVERIFY2(sideComp.isReady(), qPrintable(sideComp.errorString()));
+        std::unique_ptr<QObject> sideObj(sideComp.create());
+        auto* sideItem = qobject_cast<QQuickItem*>(sideObj.get());
+        QVERIFY(sideItem != nullptr);
+        sideItem->setWidth(320);
+        sideItem->setHeight(480);
+        auto* convList = sideItem->findChild<QQuickItem*>(QStringLiteral("convList"));
+        QVERIFY(convList != nullptr);
+        QMetaObject::invokeMethod(convList, "selectRow", Q_ARG(int, 0));
+        QCOMPARE(client.currentConversationId(), QStringLiteral("k1"));
+        QMetaObject::invokeMethod(convList, "selectByOffset", Q_ARG(int, 1));
+        QCOMPARE(client.currentConversationId(), QStringLiteral("k2"));
+        QMetaObject::invokeMethod(convList, "selectRow", Q_ARG(int, 99));
+        QCOMPARE(client.currentConversationId(), QStringLiteral("k3"));
+        QMetaObject::invokeMethod(convList, "selectByOffset", Q_ARG(int, -2));
+        QCOMPARE(client.currentConversationId(), QStringLiteral("k1"));
+
+        QVector<Zalos::Core::Models::MessageItem> msgs;
+        for (int i = 0; i < 40; ++i) {
+            Zalos::Core::Models::MessageItem m;
+            m.id = QString::number(1000 + i);
+            m.text = QStringLiteral("Fixture line %1").arg(i);
+            m.ts = 1700000000000LL + i * 1000;
+            msgs.append(m);
+        }
+        client.messageModel()->loadConversation(QStringLiteral("k1"));
+        client.messageModel()->mergeMessages(QStringLiteral("k1"), msgs);
+        QQmlComponent chatComp(&engine);
+        chatComp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ChatArea"));
+        QVERIFY2(chatComp.isReady(), qPrintable(chatComp.errorString()));
+        std::unique_ptr<QObject> chatObj(chatComp.create());
+        auto* chatItem = qobject_cast<QQuickItem*>(chatObj.get());
+        QVERIFY(chatItem != nullptr);
+        chatItem->setWidth(640);
+        chatItem->setHeight(360);
+        auto* msgList = chatItem->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(msgList != nullptr);
+        QMetaObject::invokeMethod(msgList, "scrollMessagesBy", Q_ARG(double, -160.0));
+        QVERIFY(msgList->property("contentY").isValid());
     }
 
     void testBatchOneMessageTypesAndRoster() {

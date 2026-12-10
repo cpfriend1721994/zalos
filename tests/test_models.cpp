@@ -133,6 +133,13 @@ private slots:
         convs.setSearchFilter("di hoc");
         QCOMPARE(convs.rowCount(), 1);
         convs.setSearchFilter("");
+        QCOMPARE(convs.rowOfConversation(QStringLiteral("c1")), 0);
+        QCOMPARE(convs.rowOfConversation(QStringLiteral("c2")), 1);
+        QCOMPARE(convs.rowOfConversation(QStringLiteral("missing")), -1);
+        QCOMPARE(convs.idAtRow(0), QStringLiteral("c1"));
+        QCOMPARE(convs.idAtRow(1), QStringLiteral("c2"));
+        QCOMPARE(convs.idAtRow(-1), QString());
+        QCOMPARE(convs.idAtRow(99), QString());
 
         MessageModel msgs;
         msgs.loadConversation("c1");

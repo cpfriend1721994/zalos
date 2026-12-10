@@ -684,6 +684,15 @@ QString ConversationModel::adjacentId(const QString& convId, int delta) const {
     return m_filteredItems[target].id;
 }
 
+int ConversationModel::rowOfConversation(const QString& convId) const {
+    return filteredRow(convId);
+}
+
+QString ConversationModel::idAtRow(int row) const {
+    if (row < 0 || row >= m_filteredItems.size()) return {};
+    return m_filteredItems.at(row).id;
+}
+
 QStringList ConversationModel::visibleUnreadIds() const {
     QStringList ids;
     for (const auto& item : m_filteredItems) {

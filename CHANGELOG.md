@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Keyboard Conversation Navigation & Chat Scrolling:** Added arrow/page/Home/End keyboard navigation on the sidebar conversation list (`convList`, `Enter`/`Right` focuses the composer, `Esc` from an idle composer in wide mode returns focus to `convList`, `Down` from the search box enters the list, auto-scrolling to keep the active chat visible) and `PageUp`/`PageDown` (plus `Up`/`Down`/`Home`/`End` when focused on the message list) scrolling in chat ([#72](https://github.com/cpfriend1721994/zalos/issues/72)).
 - **Drawing Background:** The drawing tools' background button sets the canvas to a colour, or to a picture from this computer cropped to a 3:2 area.
 - **Message Side:** Settings > Chat Settings chooses 2 rows (your messages on the right, others on the left, the default) or 1 row (all messages on the left).
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.

@@ -402,6 +402,7 @@ T.ApplicationWindow {
             Sidebar {
                 id: sidebar
                 visible: !mainWindow.isCompactMode || ZaloClient.currentConversationId === ""
+                onFocusChatRequested: if (chatAreaLoader.item) (chatAreaLoader.item as ChatArea).focusComposer()
                 Layout.preferredWidth: mainWindow.isCompactMode
                                        ? -1
                                        : Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
@@ -421,12 +422,18 @@ T.ApplicationWindow {
             }
 
             Loader {
+                id: chatAreaLoader
                 active: ZaloClient.currentConversationId !== ""
                 visible: active
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: Theme.dp(260)
                 source: active ? Qt.resolvedUrl("chat/ChatArea.qml") : ""
+            }
+            Connections {
+                target: chatAreaLoader.item as ChatArea
+                ignoreUnknownSignals: true
+                function onFocusSidebarRequested(): void { sidebar.focusConversationList(); }
             }
         }
 
