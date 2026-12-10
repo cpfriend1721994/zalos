@@ -148,7 +148,7 @@ Item {
     }
 
     readonly property bool mine: isMine
-    readonly property bool bubbleRight: ZaloClient.ownMessageSide === "right" ? msgRow.mine : !msgRow.mine
+    readonly property bool bubbleRight: ZaloClient.ownMessageSide === "right" && msgRow.mine
     readonly property bool isPhoto: messageType === "image" || messageType === "video"
     readonly property bool isSticker: messageType === "sticker"
     readonly property bool runHead: runView.count > 1
@@ -473,7 +473,7 @@ Item {
             Item { visible: msgRow.bubbleRight; Layout.fillWidth: true }
 
             Item {
-                visible: !msgRow.mine && msgRow.messageType !== "bankcard"
+                visible: !msgRow.bubbleRight && msgRow.messageType !== "bankcard"
                 Layout.leftMargin: Theme.dp(16)
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: Theme.dp(32)
@@ -485,11 +485,13 @@ Item {
                         ZAvatar {
                             anchors.fill: parent
                             size: 32
-                            avatarUrl: (msgRow.senderAvatar && msgRow.senderAvatar.length > 0)
-                                       ? msgRow.senderAvatar
-                                       : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar)
-                            name: (msgRow.senderName && msgRow.senderName.length > 0) ? msgRow.senderName
-                                  : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName)
+                            avatarUrl: msgRow.mine ? ZaloClient.currentUserAvatar
+                                       : ((msgRow.senderAvatar && msgRow.senderAvatar.length > 0)
+                                          ? msgRow.senderAvatar
+                                          : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
+                            name: msgRow.mine ? ZaloClient.currentUserName
+                                  : ((msgRow.senderName && msgRow.senderName.length > 0) ? msgRow.senderName
+                                     : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
                             showStatusDot: false
                         }
                         MouseArea {

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Own Message Side:** Settings > Chat Settings can move your messages to the left. Right stays the default.
+- **Message Side:** Settings > Chat Settings can show all messages on the left. Right, with your messages on the right, stays the default Messages on the left show their sender's avatar, including your own.
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
 - **Doodle Drawing:** The composer's draw button opens a blank picture in the picture viewer with its annotation tools. Add to message attaches the drawing as a picture.
 - **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.
@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Compact Emoji Picker:** Emoji, stickers and GIFs chosen from the compact composer menu are inserted instead of closing the picker first.
+- **Compact Emoji Picker:** Emoji, stickers and GIFs chosen in the compact emoji picker are inserted instead of closing the picker first.
 - **Recalls Limited to the Original Sender:** Only a recall from the message's own sender in the same conversation removes it. A plain text message can no longer recall or delete another message, and its archived files are kept.
 - **Unread Count With Phone-Only Message IDs:** Clearing up to a read point and counting unread messages ignore phone-only message IDs, so the wrong rows are no longer deleted or counted.
 - **Group History Requests:** Group cloud history requests send the retry flag the server expects.
@@ -62,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removed Dead Code:** Unused properties, methods and signals are removed. The composer lock for a failed send, which could never trigger, is removed.
 - **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
 - **My Documents Pins:** My Documents has no pin option and no pinned bar.
-- **Compact Composer Menu:** The compact composer's more menu lists emoji, stickers, GIFs, drawing and voice recording, the same as the toolbar.
+- **Compact Composer Menu:** The compact composer's more menu lists drawing (Doodle) and voice recording, the same as the toolbar.
 - **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
 
 ### Optimization

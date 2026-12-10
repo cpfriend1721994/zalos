@@ -329,8 +329,11 @@ ColumnLayout {
     }
 
     SettingsSectionHint {
-        text: I18n.t("Tin nhắn của người khác hiển thị ở phía còn lại.",
-                     "Messages from others appear on the opposite side.")
+        text: ZaloClient.ownMessageSide === "right"
+            ? I18n.t("Tin nhắn của bạn bên phải, của người khác bên trái.",
+                     "Your messages on the right, others' messages on the left.")
+            : I18n.t("Tất cả tin nhắn hiển thị bên trái.",
+                     "All messages appear on the left.")
     }
 
     SettingsSectionTitle {

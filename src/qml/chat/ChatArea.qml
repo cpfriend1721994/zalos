@@ -3123,33 +3123,6 @@ Rectangle {
                 onHoveredChanged: if (!hovered) leaveTimer.restart()
             }
             ZMenuRow {
-                objectName: "composerMoreEmojiRow"
-                icon: "sticker"
-                label: I18n.t("Biểu tượng cảm xúc", "Emoji")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openEmojiPicker(0);
-                }
-            }
-            ZMenuRow {
-                objectName: "composerMoreStickerRow"
-                icon: "sticker_square"
-                label: I18n.t("Gửi sticker", "Send a sticker")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openEmojiPicker(1);
-                }
-            }
-            ZMenuRow {
-                objectName: "composerMoreGifRow"
-                icon: "gif"
-                label: I18n.t("Gửi ảnh GIF", "Send a GIF")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openEmojiPicker(2);
-                }
-            }
-            ZMenuRow {
                 icon: "image"
                 label: I18n.t("Gửi ảnh", "Send image")
                 onTriggered: {
