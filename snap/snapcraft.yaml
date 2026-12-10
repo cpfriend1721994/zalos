@@ -4,6 +4,7 @@ adopt-info: zalos
 summary: Lightweight native Qt6 desktop client for Zalo on Linux
 grade: stable
 confinement: strict
+license: MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-DFS-2016
 
 platforms:
   amd64:
