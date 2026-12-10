@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.5.0
+Version:        1.5.1
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -94,6 +94,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Thu Dec 10 2026 Zalos Team <dev@zalos.local> - 1.5.1-1
+- Fix recalls so only the original sender in the same conversation can recall a message; fix unread counts with phone-only message IDs; roll back failed backup imports.
+- Keep group history requests, QR login and login-info errors from stalling; fix sound playback freezes and duplicate sounds.
+- Move sound playback, package detection, media copies, avatar encoding and sync metadata decoding off the interface thread; cap poll, broken-media and removed-message caches.
+- Fix call controls keyboard access and interface-scale layout; remove unused code; drop the QML design support plugin from the bundle.
+- Raise QML AOT coverage to 99.07 %.
+
 * Wed Dec 09 2026 Zalos Team <dev@zalos.local> - 1.5.0-1
 - Move the bundled runtime to Qt 6.12.1 LTS with FFmpeg 9.0.2, libva and fcitx5-qt 5.1.17; ship the LICENSE, third-party notices and LGPL texts.
 - Add customizable outgoing call ringback with custom audio files and auto-preview (#70), new-owner picker when leaving a group as owner, Telegram-style right-click Formatting submenu, dedicated top formatting bar for 1-row chat, right-click Save bank account on bank cards, and 6-provider map selection (Google Maps, Apple Maps, OpenStreetMap, HERE WeGo, Waze, Vietmap) in Chat settings and location menus.

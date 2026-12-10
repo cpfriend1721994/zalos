@@ -188,21 +188,25 @@ void ZaloClient::storePollDetail(qint64 pollId, const QJsonObject& detail) {
     if (!m_pollDetails.contains(pollId)) dropOldestIfFull(m_pollDetails);
     m_pollDetails.insert(pollId, detail);
     m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
-    refreshPollObjects();
+    refreshPollObject(pollId);
     ++m_pollRevision;
     emit pollRevisionChanged();
 }
 
 Zalos::Core::Models::PollView* ZaloClient::pollObject(qint64 pollId) {
     if (auto it = m_pollObjects.find(pollId); it != m_pollObjects.end()) return it.value();
+    if (m_pollObjects.size() >= kMaxTrackedIds) {
+        const QList<qint64> ids = m_pollObjects.keys();
+        if (auto* oldest = m_pollObjects.take(ids.first())) oldest->deleteLater();
+    }
     auto* view = new Models::PollView(this);
     m_pollObjects.insert(pollId, view);
     view->apply(pollId, pollView(pollId));
     return view;
 }
 
-void ZaloClient::refreshPollObjects() {
-    for (auto it = m_pollObjects.begin(); it != m_pollObjects.end(); ++it) it.value()->apply(it.key(), pollView(it.key()));
+void ZaloClient::refreshPollObject(qint64 pollId) {
+    if (auto it = m_pollObjects.find(pollId); it != m_pollObjects.end()) it.value()->apply(pollId, pollView(pollId));
 }
 
 bool ZaloClient::canManagePoll(qint64 pollId, const QJsonObject& detail) const {

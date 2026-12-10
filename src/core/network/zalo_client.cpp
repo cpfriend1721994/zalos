@@ -19,6 +19,18 @@ QString ZaloClient::backgroundOf(const QJsonObject& obj) {
 ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
+    wireUiAndLogin();
+    ZaloSession* session = m_apiClient->session();
+    wireSession(session);
+    wireHistorySync(session);
+    wireServices();
+    wireSocialServices();
+    wireMediaAndCalls(session);
+    wireRealtimeTimers(session);
+    startLogin();
+}
+
+void ZaloClient::wireUiAndLogin() {
     m_ui = new Platform::UiState(this);
     m_screenshot = new Platform::ScreenshotService(this);
     connect(m_screenshot, &Platform::ScreenshotService::hideWindowRequested, this, &ZaloClient::requestHideForScreenshot);
@@ -165,8 +177,9 @@ ZaloClient::ZaloClient(QObject* parent)
         }
         setLoginStatus(msg, true);
     });
+}
 
-    ZaloSession* session = m_apiClient->session();
+void ZaloClient::wireSession(ZaloSession* session) {
     connect(session, &ZaloSession::loggedIn, this, &ZaloClient::onSessionLoggedIn);
     connect(session, &ZaloSession::loginFailed, this, &ZaloClient::onSessionLoginFailed);
     connect(session, &ZaloSession::loginUnavailable, this, &ZaloClient::onSessionLoginUnavailable);
@@ -208,6 +221,9 @@ ZaloClient::ZaloClient(QObject* parent)
         m_friendEventDebounce->start();
     });
     connect(session, &ZaloSession::mobileSyncControlReceived, this, &ZaloClient::handleMobileSyncControl);
+}
+
+void ZaloClient::wireHistorySync(ZaloSession* session) {
     m_historySync = new Sync::MobileHistorySync(session, this);
     connect(session, &ZaloSession::syncV2RequestAcked, m_historySync, &Sync::MobileHistorySync::onV2RequestAcked);
     connect(session, &ZaloSession::syncV2RequestSent, m_historySync, &Sync::MobileHistorySync::onV2RequestSent);
@@ -265,6 +281,9 @@ ZaloClient::ZaloClient(QObject* parent)
             });
     connect(session, &ZaloSession::readPointsReceived, this, &ZaloClient::applyReadPoints);
     connect(session, &ZaloSession::controlReceived, this, &ZaloClient::handleSyncControl);
+}
+
+void ZaloClient::wireServices() {
     m_labelDebounce = new QTimer(this);
     m_labelDebounce->setSingleShot(true);
     m_labelDebounce->setInterval(1000);
@@ -339,26 +358,8 @@ ZaloClient::ZaloClient(QObject* parent)
     });
     m_dataTransfer->setImportRefreshHook([this]() {
         if (!m_offlineStore || !m_offlineStore->isDatabaseOpen()) return;
-        for (const auto& p : m_offlineStore->loadProfiles()) {
-            if (p.isGroup) {
-                if (!m_groups.contains(p.id)) m_groups[p.id] = {p.name, p.avatar, p.memberCount};
-                m_groupIds.insert(p.id);
-            } else {
-                if (!m_users.contains(p.id)) m_users[p.id] = {p.name, p.avatar, 0};
-                if (p.isFriend) {
-                    m_friendIds.insert(p.id);
-                    m_friendsKnown = true;
-                }
-                if (p.isOfficial && !p.isFriend) m_officialIds.insert(p.id);
-            }
-        }
-        m_conversationModel->beginBatch();
-        for (const auto& c : m_offlineStore->loadConversations()) {
-            if (c.isGroup) m_groupIds.insert(c.id);
-            m_conversationModel->upsertConversation(c);
-        }
-        m_conversationModel->endBatch();
-        rebuildContacts();
+        hydrateProfilesFromStore();
+        hydrateConversations();
         m_offlineStore->setMetaValue(QStringLiteral("parse_version"), QStringLiteral("0"));
         migrateCachedParses();
         if (!m_currentConvId.isEmpty()) {
@@ -379,17 +380,13 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(m_dataTransfer, &Offline::DataTransfer::importFinished, this, [this](bool, int, int, const QString& msg) {
         if (!msg.isEmpty()) emit notice(msg);
     });
-    const std::function<ZaloSession*()> sessionHook = [this]() -> ZaloSession* {
-        return m_isLoggedIn ? m_apiClient->session() : nullptr;
-    };
+}
+
+void ZaloClient::wireSocialServices() {
     {
-        GroupAdmin::Hooks hooks;
-        hooks.session = sessionHook;
+        GroupAdmin::Hooks hooks{baseHooks()};
         hooks.myRole = [this](const QString& id) { return myGroupRole(id); };
         hooks.isMember = [this](const QString& id) { return m_groupIds.contains(id); };
-        hooks.notice = [this](const QString& text) { emit notice(text); };
-        hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
-        hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
         hooks.groupChanged = [this](const QString& id) {
             if (m_isLoggedIn) loadGroupInfo({id});
         };
@@ -409,12 +406,8 @@ ZaloClient::ZaloClient(QObject* parent)
     }
     m_composer = new Models::RichComposer(this);
     {
-        LabelManager::Hooks hooks;
-        hooks.session = sessionHook;
+        LabelManager::Hooks hooks{baseHooks()};
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
-        hooks.notice = [this](const QString& text) { emit notice(text); };
-        hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
-        hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
         hooks.apply = [this](const QHash<QString, QVariantMap>& map) { m_conversationModel->applyLabels(map); };
         hooks.persist = [this](const QJsonObject& snapshot) {
             if (m_offlineStore) {
@@ -429,18 +422,13 @@ ZaloClient::ZaloClient(QObject* parent)
     m_bankDirectory = new BankDirectory(this);
     m_bankAccountList = new Views::BankAccountListView(this);
     {
-        BusinessTools::Hooks hooks;
-        hooks.session = sessionHook;
+        BusinessTools::Hooks hooks{baseHooks()};
         hooks.myUid = [this]() { return m_myUid; };
         hooks.language = [this]() { return m_appLanguage; };
-        hooks.notice = [this](const QString& text) { emit notice(text); };
-        hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
-        hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
         m_business = new BusinessTools(std::move(hooks), m_ui, this);
     }
     {
-        StickerStore::Hooks hooks;
-        hooks.session = sessionHook;
+        StickerStore::Hooks hooks{baseHooks()};
         hooks.fetchBytes = [this](const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
             fetchBytes(url, std::move(done));
         };
@@ -450,16 +438,12 @@ ZaloClient::ZaloClient(QObject* parent)
     }
     m_emojiCatalog = new Models::EmojiCatalog(this);
     {
-        PinBoard::Hooks hooks;
-        hooks.session = sessionHook;
+        PinBoard::Hooks hooks{baseHooks()};
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
         hooks.rawMessage = [this](const QString& msgId) { return rawMessage(msgId); };
         hooks.myUid = [this]() { return m_myUid; };
         hooks.myName = [this]() { return m_userName; };
         hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
-        hooks.notice = [this](const QString& text) { emit notice(text); };
-        hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
-        hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
         m_pinBoard = new PinBoard(std::move(hooks), this);
         m_messageSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
@@ -555,7 +539,9 @@ ZaloClient::ZaloClient(QObject* parent)
             wasLoggedIn = m_isLoggedIn;
         });
     }
+}
 
+void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     m_voiceRecorder = new Media::VoiceRecorder(this);
     connect(m_voiceRecorder, &Media::VoiceRecorder::recordingChanged, this, [this]() {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
@@ -675,7 +661,9 @@ ZaloClient::ZaloClient(QObject* parent)
             });
         }
     });
+}
 
+void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
     m_presenceTimer = new QTimer(this);
     m_presenceTimer->setInterval(45000);
     connect(m_presenceTimer, &QTimer::timeout, this, &ZaloClient::refreshPresence);
@@ -732,7 +720,9 @@ ZaloClient::ZaloClient(QObject* parent)
         emit notice(L("Zalo đang được mở ở một trình duyệt hoặc máy tính khác nên kết nối tại đây đã tạm dừng.",
                       "Zalo was opened in another browser or computer, so this connection was paused."));
     });
+}
 
+void ZaloClient::startLogin() {
     loadSession();
 
     m_qrTimer = new QTimer(this);
@@ -765,6 +755,17 @@ ZaloClient::ZaloClient(QObject* parent)
     } else {
         m_apiClient->generateQrToken();
     }
+}
+
+ServiceHooks ZaloClient::baseHooks() {
+    ServiceHooks hooks;
+    hooks.session = [this]() -> ZaloSession* {
+        return m_isLoggedIn ? m_apiClient->session() : nullptr;
+    };
+    hooks.notice = [this](const QString& text) { emit notice(text); };
+    hooks.friendlyError = [this](const QString& e, int code) { return friendlyError(e, code); };
+    hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
+    return hooks;
 }
 
 QString ZaloClient::friendlyError(const QString& error, int code) const {
@@ -922,6 +923,11 @@ void ZaloClient::saveSession() {
     settings.setValue("sound/selectedNotiSound", m_selectedNotiSound);
 }
 
+void ZaloClient::setPref(const QString& key, const QVariant& value, void (ZaloClient::*notify)()) {
+    Platform::AppSettings::setValue(key, value);
+    emit (this->*notify)();
+}
+
 void ZaloClient::loginWithPhone(const QString& phone, const QString& password, bool remember) {
     Q_UNUSED(remember);
     if (phone.trimmed().isEmpty() || password.isEmpty()) {
@@ -991,7 +997,7 @@ void ZaloClient::onSessionLoggedIn() {
     m_restoringSession = false;
     emit restoringSessionChanged();
     m_myUid = session->uid();
-    pumpStickerQueue();
+    m_stickerStore->pumpQueue();
     if (m_offlineStore && m_offlineStore->bindOwner(m_myUid)) {
         m_conversationModel->clearAll();
         m_messageModel->clearAll();
@@ -1164,7 +1170,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_downloadProgress.clear();
     ++m_fileStateRevision;
     m_pendingAttachments = 0;
-    m_bankAccounts.clear();
     m_bankAccountList->apply(QVariantList{});
     m_gifResults.clear();
     m_gifKeyword.clear();
@@ -1238,31 +1243,24 @@ void ZaloClient::logout(bool clearMedia) {
     m_pendingUserLookups.clear();
     m_memberLookupInFlight.clear();
     m_unresolvedMembers.clear();
-    m_stickerWaiters.clear();
-    m_stickerQueue.clear();
-    m_stickerAttempts.clear();
-    m_stickerInFlight = 0;
-    ++m_stickerGen;
-    m_stickerPrefetching.clear();
     m_downloadsInFlight.clear();
     m_officialIds.clear();
     m_inactiveIds.clear();
     m_readOnlyThreads.clear();
     m_strangerRanks.clear();
-    m_strangerLocks.clear();
-    if (m_strangerUnlockTimer) m_strangerUnlockTimer->stop();
     m_archivedThreads.clear();
     m_archiveOpGen.clear();
     m_autoDeleteTtl.clear();
     m_pollFetchedAt.clear();
     m_pollDetails.clear();
     m_pollGroups.clear();
+    for (auto it = m_pollObjects.begin(); it != m_pollObjects.end(); ++it) it.value()->deleteLater();
+    m_pollObjects.clear();
     m_quickMessages.clear();
     m_serverSettings.clear();
     m_reminders.clear();
     m_remindersConvId.clear();
     m_loadingReminders = false;
-    m_closeFriendIds.clear();
     m_groupInvites.clear();
     m_friendRecommendations.clear();
     m_profileRelatedGroups.clear();

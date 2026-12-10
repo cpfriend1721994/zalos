@@ -118,6 +118,7 @@ SoundEngine::~SoundEngine() {
     if (m_process && m_process->state() != QProcess::NotRunning) {
         m_externalLoop = false;
         m_externalFile.clear();
+        m_externalRestart = false;
         m_externalStopping = true;
         m_process->terminate();
         if (!m_process->waitForFinished(300)) {
@@ -243,6 +244,11 @@ void SoundEngine::startExternal() {
         connect(m_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus status) {
             if (m_externalStopping) {
                 m_externalStopping = false;
+                if (m_externalRestart) {
+                    m_externalRestart = false;
+                    startExternal();
+                    return;
+                }
                 emit playingChanged(false);
                 return;
             }
@@ -283,6 +289,27 @@ void SoundEngine::playWithMediaPlayer(const QString& file, bool loop) {
     m_player->play();
 }
 
+void SoundEngine::playExternal(const QString& file, bool loop) {
+    m_externalFile = file;
+    m_externalLoop = loop;
+    if (m_process && m_process->state() != QProcess::NotRunning) {
+        m_externalRestart = true;
+        m_externalStopping = true;
+        m_process->kill();
+        return;
+    }
+    startExternal();
+}
+
+void SoundEngine::haltExternal() {
+    m_externalRestart = false;
+    if (m_process && m_process->state() != QProcess::NotRunning) {
+        m_externalLoop = false;
+        m_externalStopping = true;
+        m_process->kill();
+    }
+}
+
 void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
     if (key == QLatin1String("none")) {
         stop();
@@ -292,27 +319,13 @@ void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
         if (m_effect) m_effect->stop();
         if (m_player) m_player->stop();
         if (!externalPlayer().isEmpty()) {
-            if (m_process && m_process->state() != QProcess::NotRunning) {
-                m_externalLoop = false;
-                m_externalStopping = true;
-                m_process->kill();
-                m_process->waitForFinished(500);
-            }
-            m_externalFile = key.mid(7);
-            m_externalLoop = loop;
-            startExternal();
+            playExternal(key.mid(7), loop);
             return;
         }
         playWithMediaPlayer(key.mid(7), loop);
         return;
     }
     if (m_player) m_player->stop();
-    if (m_process && m_process->state() != QProcess::NotRunning) {
-        m_externalLoop = false;
-        m_externalStopping = true;
-        m_process->kill();
-        m_process->waitForFinished(1000);
-    }
     QString effective = key;
     if (!findRecipe(effective)) {
         effective = (kind == QLatin1String("ringtone") || kind == QLatin1String("ringback"))
@@ -320,14 +333,16 @@ void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
                         : QStringLiteral("pop");
     }
     const QString path = renderToFile(effective);
-    if (path.isEmpty()) return;
-    if (!MultimediaSupport::available()) {
-        if (externalPlayer().isEmpty()) return;
-        m_externalFile = path;
-        m_externalLoop = loop;
-        startExternal();
+    if (path.isEmpty()) {
+        haltExternal();
         return;
     }
+    if (!MultimediaSupport::available()) {
+        if (externalPlayer().isEmpty()) return;
+        playExternal(path, loop);
+        return;
+    }
+    haltExternal();
     ensureEffect();
     m_effect->stop();
     m_effect->setSource(QUrl::fromLocalFile(path));
@@ -336,6 +351,7 @@ void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
 }
 
 void SoundEngine::stop() {
+    m_externalRestart = false;
     if (m_effect) m_effect->stop();
     if (m_player) m_player->stop();
     if (m_process && m_process->state() != QProcess::NotRunning) {

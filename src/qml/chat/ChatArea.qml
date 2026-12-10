@@ -341,7 +341,16 @@ Rectangle {
             else next.push(root.selectedIds[i]);
         }
         if (!found && next.length < 100) next.push(msgId);
+        else if (!found) ZaloClient.showNotice(I18n.t("Chỉ chọn được tối đa 100 tin nhắn cùng lúc", "You can select up to 100 messages at a time"));
         root.selectedIds = next;
+    }
+    readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
+    readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
+    function isSelectedId(msgId: string): bool {
+        for (let i = 0; i < root.selectedIds.length; ++i) {
+            if (root.selectedIds[i] === msgId) return true;
+        }
+        return false;
     }
 
     Timer {
@@ -349,7 +358,7 @@ Rectangle {
         interval: 400
         onTriggered: {
             const convId = ZaloClient.currentConversationId;
-            if (convId.length === 0 || TextUtils.nowMs() - root.convSwitchAt < 1000) return;
+            if (convId === "" || TextUtils.nowMs() - root.convSwitchAt < 1000) return;
             if (messageList.stickToBottom || messageList.distanceToEnd < 48) {
                 ZaloClient.setScrollAnchor(convId, "");
                 return;
@@ -519,8 +528,8 @@ Rectangle {
         ListElement { st: "lst_2"; icon: "format_list_numbered"; vi: "Danh sách đánh số"; en: "Numbered list" }
         ListElement { st: "ind_inc"; icon: "format_indent_increase"; vi: "Tăng thụt lề"; en: "Increase indent" }
         ListElement { st: "ind_dec"; icon: "format_indent_decrease"; vi: "Giảm thụt lề"; en: "Decrease indent" }
-        ListElement { st: "undo"; icon: "undo"; vi: "Hoàn tác (Ctrl+Z)"; en: "Undo (Ctrl+Z)" }
-        ListElement { st: "redo"; icon: "redo"; vi: "Làm lại (Ctrl+Y)"; en: "Redo (Ctrl+Y)" }
+        ListElement { st: "undo"; icon: "undo"; vi: "Hoàn tác"; en: "Undo" }
+        ListElement { st: "redo"; icon: "redo"; vi: "Làm lại"; en: "Redo" }
         ListElement { st: "clear"; icon: "format_clear"; vi: "Xóa định dạng"; en: "Clear formatting" }
     }
 
@@ -833,7 +842,7 @@ Rectangle {
         function onSwipeBackRequested(): void { root.compactBack(); }
         function onCurrentConversationChanged(): void {
             root.foundMsgId = "";
-            if (ZaloClient.currentConversationId.length > 0 && ZaloClient.currentConversationId === root.draftConvId) return;
+            if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
             root.exitSelection();
             root.mentionPicks = [];
@@ -1127,9 +1136,9 @@ Rectangle {
                 z: -1
                 anchors.fill: messageList
                 clip: true
-                visible: status === Image.Ready && ZaloClient.currentConversationBackground.length > 0
+                visible: status === Image.Ready && ZaloClient.currentConversationBackground !== ""
                 opacity: ZaloClient.chatBackgroundOpacity
-                source: ZaloClient.currentConversationBackground.length > 0
+                source: ZaloClient.currentConversationBackground !== ""
                         ? "image://cover/" + TextUtils.urlEncode(ZaloClient.currentConversationBackground) : ""
                 sourceSize.width: 96
                 fillMode: Image.PreserveAspectCrop
@@ -1196,7 +1205,7 @@ Rectangle {
                 anchors.top: messageList.top
                 anchors.left: messageList.left
                 anchors.right: messageList.right
-                height: 56
+                height: Theme.dp(56)
                 color: ThemeManager.surfaceColor
                 onVisibleChanged: if (!visible) expanded = false
                 Rectangle {
@@ -1282,11 +1291,11 @@ Rectangle {
                 property bool shown: false
                 z: 5
                 anchors.top: messageList.top
-                anchors.topMargin: pinBar.visible ? 56 + 8 : 8
+                anchors.topMargin: pinBar.visible ? Theme.dp(56) + Theme.dp(8) : Theme.dp(8)
                 anchors.horizontalCenter: messageList.horizontalCenter
                 width: floatingDateText.implicitWidth + 20
-                height: 22
-                radius: 10
+                height: Theme.dp(22)
+                radius: Theme.dp(10)
                 color: Theme.timestampPill
                 opacity: shown ? 1 : 0
                 visible: opacity > 0 && label.length > 0
@@ -1319,7 +1328,7 @@ Rectangle {
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
-                topMargin: pinBar.visible ? 16 + 56 : 16
+                topMargin: pinBar.visible ? Theme.dp(16) + Theme.dp(56) : Theme.dp(16)
                 bottomMargin: 5
 
                 T.ScrollBar.vertical: ZScrollBar {
@@ -1419,7 +1428,7 @@ Rectangle {
                     viewportY: messageList.viewportY
                     viewportHeight: messageList.height
                     selectionMode: root.selectionMode
-                    selected: root.selectionMode && root.selectedIds.indexOf(msgId) >= 0
+                    selected: root.selectionMode && root.isSelectedId(msgId)
                     onSelectionToggled: (id) => root.toggleSelected(id)
                     searchFocusId: root.searchFocusId.length > 0 ? root.searchFocusId : root.foundMsgId
                     flashMsgId: root.flashMsgId
@@ -1442,8 +1451,8 @@ Rectangle {
                 anchors.bottomMargin: 3
                 implicitWidth: typingRow.implicitWidth + 20
                 width: implicitWidth
-                height: 22
-                radius: 11
+                height: Theme.dp(22)
+                radius: Theme.dp(11)
                 color: ThemeManager.surfaceColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
@@ -1490,7 +1499,7 @@ Rectangle {
 
                     Text {
                         textFormat: Text.PlainText
-                        text: ZaloClient.currentConversationStatus.length > 0 ? ZaloClient.currentConversationStatus : I18n.t("Đang soạn tin...", "Typing...")
+                        text: ZaloClient.currentConversationStatus !== "" ? ZaloClient.currentConversationStatus : I18n.t("Đang soạn tin...", "Typing...")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.italic: true
@@ -1617,7 +1626,7 @@ Rectangle {
         Rectangle {
             id: draftAttachmentsBar
             Layout.fillWidth: true
-            visible: draftAttachmentsModel.count > 0 && ZaloClient.composerLockReason.length === 0
+            visible: draftAttachmentsModel.count > 0 && ZaloClient.composerLockReason === ""
             implicitHeight: Theme.dp(76)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
@@ -1726,7 +1735,7 @@ Rectangle {
         Rectangle {
             id: blockedBanner
             objectName: "blockedBanner"
-            visible: ZaloClient.currentConversationBlocked && ZaloClient.composerLockReason.length === 0
+            visible: ZaloClient.currentConversationBlocked && ZaloClient.composerLockReason === ""
             Layout.fillWidth: true
             Layout.preferredHeight: blockedRow.implicitHeight + 16
             color: ThemeManager.hoverColor
@@ -1759,7 +1768,7 @@ Rectangle {
         Rectangle {
             id: composerLockBar
             objectName: "composerLockBar"
-            visible: ZaloClient.composerLockReason.length > 0
+            visible: ZaloClient.composerLockReason !== ""
             Layout.fillWidth: true
             Layout.preferredHeight: 64
             color: ThemeManager.surfaceColor
@@ -1857,7 +1866,7 @@ Rectangle {
         Rectangle {
             id: composerBox
             objectName: "composerBox"
-            visible: ZaloClient.composerLockReason.length === 0 && !root.selectionMode
+            visible: ZaloClient.composerLockReason === "" && !root.selectionMode
             Layout.fillWidth: true
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
@@ -2032,7 +2041,7 @@ Rectangle {
                                 objectName: "bankChipSend"
                                 variant: "primary"
                                 iconName: "send"
-                                enabled: root.bankHintBin > 0 && ZaloClient.currentConversationId.length > 0
+                                enabled: root.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
                                 text: I18n.t("Gửi thẻ", "Send card")
                                 onClicked: {
                                     ZaloClient.sendBankCard(root.bankHintBin, root.bankHintNumber, root.bankHintHolder);
@@ -2158,6 +2167,8 @@ Rectangle {
                                             shown: fmtMouse.containsMouse
                                             openDelay: 300
                                             text: I18n.t(fmtButton.vi, fmtButton.en)
+                                                  + (fmtButton.st === "undo" ? " (" + root.undoShortcut + ")"
+                                                     : fmtButton.st === "redo" ? " (" + root.redoShortcut + ")" : "")
                                         }
                                     }
                                 }
@@ -2279,7 +2290,7 @@ Rectangle {
                                             return;
                                         }
                                     } else if (event.key === Qt.Key_Escape && draftAttachmentsModel.count > 0) {
-                                        draftAttachmentsModel.clear();
+                                        root.removeDraftAttachment(draftAttachmentsModel.count - 1);
                                         event.accepted = true;
                                         return;
                                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
@@ -2583,8 +2594,8 @@ Rectangle {
         parent: root
         x: root.composerCompact ? root.chatColumnWidth - width - Theme.menuGap : Theme.menuGap
         y: root.composerCompact ? Math.max(16, root.itemTopInRoot(composerBox) - height - Theme.menuGap) : Math.max(16, root.height - composerBox.height - Theme.menuGap - height)
-        width: Math.min(380, root.chatColumnWidth - 32)
-        height: Math.min(root.height - 32, 420)
+        width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
+        height: Math.min(root.height - 32, Theme.dp(420))
         padding: 0
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
         onClosed: root.emojiPickerOpen = false
@@ -3013,7 +3024,7 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                visible: ZaloClient.currentConversationId.length > 0
+                visible: ZaloClient.currentConversationId !== ""
                 icon: "contact_card"
                 label: I18n.t("Gửi danh thiếp", "Send a contact card")
                 onTriggered: {
@@ -3022,7 +3033,7 @@ Rectangle {
                 }
             }
             ZMenuRow {
-                visible: ZaloClient.currentConversationId.length > 0
+                visible: ZaloClient.currentConversationId !== ""
                 icon: "bank"
                 label: I18n.t("Gửi thông tin chuyển khoản", "Send bank transfer details")
                 onTriggered: {

@@ -586,13 +586,11 @@ private Q_SLOTS:
         sendUi(QJsonObject{{"action", "hangup"}});
         QTRY_VERIFY_WITH_TIMEOUT(hasSignal(12438) && hasSignal(12446) && hasUiClose(), 5000);
 
-        // Idle UI hangup when no active call still closes UI and resets callState to free
         frames.clear();
         uiMsgs.clear();
         sendUi(QJsonObject{{"action", "hangup"}});
         QTRY_VERIFY_WITH_TIMEOUT(hasUiClose() && hasUpdate(QStringLiteral("callState"), QStringLiteral("free")), 5000);
 
-        // Incoming request ended by end_call with null callId closes UI
         frames.clear();
         uiMsgs.clear();
         sendFrame(QJsonObject{
@@ -625,7 +623,6 @@ private Q_SLOTS:
         });
         QTRY_VERIFY_WITH_TIMEOUT(hasUiClose() && hasUpdate(QStringLiteral("callState"), QStringLiteral("free")), 5000);
 
-        // Connected call ended by peer via "endcall" variant closes UI
         frames.clear();
         uiMsgs.clear();
         sendFrame(QJsonObject{

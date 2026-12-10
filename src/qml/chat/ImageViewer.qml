@@ -28,6 +28,8 @@ Rectangle {
     property AnnotationStroke currentStroke: null
 
     property string pendingSaveUrl: ""
+    readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
+    readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
     function grabForCopy(result: var): void {
         const tempPath = ZaloClient.annotatedImageTempPath()
         if (result.saveToFile(tempPath)) ZaloClient.copyImage("file://" + tempPath)
@@ -725,7 +727,7 @@ Rectangle {
                     ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "copy"
-                        tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (Ctrl+C)", "Copy picture with notes (Ctrl+C)") : I18n.t("Sao chép ảnh (Ctrl+C)", "Copy picture (Ctrl+C)")
+                        tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
                         onClicked: root.copyCurrentImage()
                     }
                     ToolButtonIcon {
@@ -944,7 +946,7 @@ Rectangle {
                         ZTip {
                             shown: undoMouse.containsMouse
                             openDelay: 300
-                            text: I18n.t("Hoàn tác (Ctrl+Z)", "Undo (Ctrl+Z)")
+                            text: I18n.t("Hoàn tác (" + root.undoShortcut + ")", "Undo (" + root.undoShortcut + ")")
                         }
                     }
                 }

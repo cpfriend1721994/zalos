@@ -643,38 +643,6 @@ QVariantList ZaloClient::takePendingDraftAttachments() {
     return std::exchange(m_pendingDraftAttachments, {});
 }
 
-QVariantList ZaloClient::getClipboardAttachments() {
-    QVariantList list;
-    QClipboard* clip = QGuiApplication::clipboard();
-    if (!clip) return list;
-    const QMimeData* mime = clip->mimeData();
-    if (!mime) return list;
-
-    if (mime->hasImage()) {
-        QImage img = qvariant_cast<QImage>(mime->imageData());
-        if (!img.isNull()) {
-            const QString tempDir = Platform::StorageManager::privateTempDir();
-            const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
-                                         .arg(tempDir)
-                                         .arg(QDateTime::currentMSecsSinceEpoch())
-                                         .arg(++m_localSeq);
-            if (img.save(tempPath, "PNG")) {
-                list.append(fileInfoForUrl(tempPath));
-                return list;
-            }
-        }
-    }
-
-    if (mime->hasUrls()) {
-        for (const QUrl& url : mime->urls()) {
-            const QString path = url.toLocalFile();
-            if (path.isEmpty() || !QFileInfo::exists(path)) continue;
-            list.append(fileInfoForUrl(path));
-        }
-    }
-    return list;
-}
-
 bool ZaloClient::pasteClipboardToDraft() {
     QClipboard* clip = QGuiApplication::clipboard();
     if (!clip) return false;
@@ -782,16 +750,8 @@ bool ZaloClient::hasPinnedMessage() const {
     return !m_pinBoard->pins().isEmpty();
 }
 
-QString ZaloClient::currentPinnedMessageId() const {
-    return m_pinBoard->pins().value(0).toMap().value("msgId").toString();
-}
-
 QString ZaloClient::currentPinnedMessageText() const {
     return m_pinBoard->pins().value(0).toMap().value("title").toString();
-}
-
-QString ZaloClient::currentPinnedMessageSender() const {
-    return m_pinBoard->pins().value(0).toMap().value("senderName").toString();
 }
 
 void ZaloClient::pinMessage(const QString& msgId) {
@@ -1136,31 +1096,27 @@ void ZaloClient::setCurrentNavigationTab(const QString& tab) {
 void ZaloClient::setNotifyNewMessage(bool val) {
     if (m_notifyNewMessage != val) {
         m_notifyNewMessage = val;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/notifyNewMessage"), m_notifyNewMessage, &ZaloClient::settingsChanged);
     }
 }
 
 void ZaloClient::setAntiPeeking(bool val) {
     if (m_antiPeeking == val) return;
     m_antiPeeking = val;
-    saveSession();
-    emit settingsChanged();
+    setPref(QStringLiteral("settings/antiPeeking"), m_antiPeeking, &ZaloClient::settingsChanged);
 }
 
 void ZaloClient::setHideStrangers(bool val) {
     if (m_hideStrangers == val) return;
     m_hideStrangers = val;
     m_conversationModel->setHideStrangers(val);
-    saveSession();
-    emit settingsChanged();
+    setPref(QStringLiteral("settings/hideStrangers"), m_hideStrangers, &ZaloClient::settingsChanged);
 }
 
 void ZaloClient::setNotifySound(bool val) {
     if (m_notifySound != val) {
         m_notifySound = val;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/notifySound"), m_notifySound, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1169,8 +1125,7 @@ void ZaloClient::setChatBackgroundMode(const QString& mode) {
                                   ? mode : QStringLiteral("none");
     if (m_chatBackgroundMode != normalized) {
         m_chatBackgroundMode = normalized;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/chatBackgroundMode"), m_chatBackgroundMode, &ZaloClient::settingsChanged);
         emit currentConversationBackgroundChanged();
     }
 }
@@ -1179,8 +1134,7 @@ void ZaloClient::setChatBackgroundOpacity(qreal opacity) {
     const qreal bounded = qBound(0.05, opacity, 0.80);
     if (!qFuzzyCompare(m_chatBackgroundOpacity, bounded)) {
         m_chatBackgroundOpacity = bounded;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/chatBackgroundOpacity"), m_chatBackgroundOpacity, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1238,8 +1192,7 @@ void ZaloClient::clearChatBackgroundImage() {
 void ZaloClient::setShowLabelFolders(bool val) {
     if (m_showLabelFolders != val) {
         m_showLabelFolders = val;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/showLabelFolders"), m_showLabelFolders, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1250,8 +1203,7 @@ void ZaloClient::setLabelFolderStyle(const QString& style) {
     }
     if (m_labelFolderStyle != style) {
         m_labelFolderStyle = style;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/labelFolderStyle"), m_labelFolderStyle, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1262,16 +1214,14 @@ void ZaloClient::setLabelFolderBadge(const QString& badge) {
     }
     if (m_labelFolderBadge != badge) {
         m_labelFolderBadge = badge;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/labelFolderBadge"), m_labelFolderBadge, &ZaloClient::settingsChanged);
     }
 }
 
 void ZaloClient::setLabelFolderShowCount(bool val) {
     if (m_labelFolderShowCount != val) {
         m_labelFolderShowCount = val;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/labelFolderShowCount"), m_labelFolderShowCount, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1287,8 +1237,7 @@ QString ZaloClient::currentDeviceSummary() const {
 void ZaloClient::setComposerCompact(bool val) {
     if (m_composerCompact != val) {
         m_composerCompact = val;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/composerCompact"), m_composerCompact, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1299,8 +1248,7 @@ void ZaloClient::setMapProvider(const QString& provider) {
                                ? provider : QStringLiteral("google");
     if (m_mapProvider != normalized) {
         m_mapProvider = normalized;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/mapProvider"), m_mapProvider, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1308,8 +1256,7 @@ void ZaloClient::setShowBusinessButton(bool val) {
     if (m_showBusinessButton != val) {
         m_showBusinessButton = val;
         if (!val) m_ui->closeBusinessTools();
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/showBusinessButton"), m_showBusinessButton, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1319,8 +1266,7 @@ void ZaloClient::setShowKikiButton(bool val) {
         if (!val && m_currentNavigationTab == QLatin1String("kiki")) {
             setCurrentNavigationTab(QStringLiteral("messages"));
         }
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/showKikiButton"), m_showKikiButton, &ZaloClient::settingsChanged);
     }
 }
 
@@ -1413,8 +1359,7 @@ void ZaloClient::setDefaultReaction(const QString& key) {
     }
     if (!valid || m_defaultReaction == key) return;
     m_defaultReaction = key;
-    saveSession();
-    emit settingsChanged();
+    setPref(QStringLiteral("settings/defaultReaction"), m_defaultReaction, &ZaloClient::settingsChanged);
 }
 
 QVariantList ZaloClient::defaultReactionOptions() const {
@@ -1545,40 +1490,35 @@ void ZaloClient::trimMessageCaches() {
 void ZaloClient::setStartHiddenInTray(bool val) {
     if (m_startHiddenInTray != val) {
         m_startHiddenInTray = val;
-        saveSession();
-        emit settingsChanged();
+        setPref(QStringLiteral("settings/startHiddenInTray"), m_startHiddenInTray, &ZaloClient::settingsChanged);
     }
 }
 
 void ZaloClient::setBlockTyping(bool val) {
     if (m_blockTyping != val) {
         m_blockTyping = val;
-        saveSession();
-        emit privacySettingsChanged();
+        setPref(QStringLiteral("privacy/blockTyping"), m_blockTyping, &ZaloClient::privacySettingsChanged);
     }
 }
 
 void ZaloClient::setBlockDelivered(bool val) {
     if (m_blockDelivered != val) {
         m_blockDelivered = val;
-        saveSession();
-        emit privacySettingsChanged();
+        setPref(QStringLiteral("privacy/blockDelivered"), m_blockDelivered, &ZaloClient::privacySettingsChanged);
     }
 }
 
 void ZaloClient::setBlockSeen(bool val) {
     if (m_blockSeen != val) {
         m_blockSeen = val;
-        saveSession();
-        emit privacySettingsChanged();
+        setPref(QStringLiteral("privacy/blockSeen"), m_blockSeen, &ZaloClient::privacySettingsChanged);
     }
 }
 
 void ZaloClient::setCloseToTray(bool val) {
     if (m_closeToTray == val) return;
     m_closeToTray = val;
-    saveSession();
-    emit settingsChanged();
+    setPref(QStringLiteral("settings/closeToTray"), m_closeToTray, &ZaloClient::settingsChanged);
 }
 
 bool ZaloClient::trayAvailable() const {
@@ -1642,24 +1582,21 @@ void ZaloClient::setStartWithSystem(bool val) {
 void ZaloClient::setSelectedRingtone(const QString& val) {
     if (m_selectedRingtone != val) {
         m_selectedRingtone = val;
-        saveSession();
-        emit soundSettingsChanged();
+        setPref(QStringLiteral("sound/selectedRingtone"), m_selectedRingtone, &ZaloClient::soundSettingsChanged);
     }
 }
 
 void ZaloClient::setSelectedRingback(const QString& val) {
     if (m_selectedRingback != val) {
         m_selectedRingback = val;
-        saveSession();
-        emit soundSettingsChanged();
+        setPref(QStringLiteral("sound/selectedRingback"), m_selectedRingback, &ZaloClient::soundSettingsChanged);
     }
 }
 
 void ZaloClient::setSelectedNotiSound(const QString& val) {
     if (m_selectedNotiSound != val) {
         m_selectedNotiSound = val;
-        saveSession();
-        emit soundSettingsChanged();
+        setPref(QStringLiteral("sound/selectedNotiSound"), m_selectedNotiSound, &ZaloClient::soundSettingsChanged);
     }
 }
 
@@ -1733,10 +1670,6 @@ void ZaloClient::declineCall() {
     emit incomingCallStateChanged(false);
 }
 
-bool ZaloClient::generateThumbnail(const QString& inputPath, const QString& outputPath, int width, int height) {
-    return Media::MediaUtils::generateThumbnailFs(inputPath, outputPath, width, height);
-}
-
 QString ZaloClient::cachedVideoThumbnail(const QString& key) const {
     return Media::MediaUtils::cachedVideoThumbPath(key);
 }
@@ -1787,10 +1720,6 @@ QVariantMap ZaloClient::parseBinNetPayload(const QByteArray& payload) {
     }
     res["mentions"] = mentionList;
     return res;
-}
-
-bool ZaloClient::extractZdbBackup(const QString& zdbPath, const QString& outputDir, const QString& privateKey) {
-    return Crypto::DbCross::decompressAndDecryptZdb4(zdbPath.toStdString(), outputDir.toStdString(), privateKey.toStdString());
 }
 
 QVariantMap ZaloClient::deriveSrtpKeys(const QString& sessId) {

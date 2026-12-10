@@ -1423,7 +1423,7 @@ ZrtcMedia::MediaRx ZrtcMedia::acceptRtp(const QByteArray& rtp, const Server& fro
     const uint16_t seq = rd16be(rtp, 2);
     const uint32_t headerSsrc = rd32be(rtp, 8);
     if (m_group && m_params.localUid && headerSsrc == u32mod(m_params.localUid)) return MediaRx::Dropped;
-    if (m_plainMedia && !fromTrusted(from)) return MediaRx::Dropped;
+    if ((m_plainMedia || indexZero) && !fromTrusted(from)) return MediaRx::Dropped;
     const RxStream<N>* known = table.find(headerSsrc);
     const RxStream<N> fresh{};
     const RxStream<N>& base = known ? *known : fresh;

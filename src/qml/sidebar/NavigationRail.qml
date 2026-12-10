@@ -46,7 +46,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: btn.radius
-            color: ThemeManager.isDarkMode ? "#1AFFFFFF" : "#33FFFFFF"
+            color: ThemeManager.railSurfaceTint
             opacity: btnMouse.containsMouse && !btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -64,7 +64,7 @@ Rectangle {
             anchors.centerIn: parent
             name: btn.icon
             size: root.iconSize
-            color: btn.active ? (ThemeManager.isDarkMode ? "#FFFFFF" : Theme.zaloBlue) : "#FFFFFF"
+            color: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : Theme.zaloBlue) : ThemeManager.railForegroundColor
             opacity: ThemeManager.isDarkMode && !btn.active && !btnMouse.containsMouse ? 0.75 : 1.0
         }
 

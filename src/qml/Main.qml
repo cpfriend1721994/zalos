@@ -40,6 +40,7 @@ T.ApplicationWindow {
     readonly property real callBarInset: callOverlay && !callOverlay.minimized ? callOverlay.controlBarHeight : 0
     function closeTopModal(): void {
         if (ZaloClient.screenshot.previewOpen) ZaloClient.screenshot.closePreview();
+        else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
         else if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
         else if (ZaloClient.ui.showUserProfileModal) {
             if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
@@ -48,18 +49,17 @@ T.ApplicationWindow {
             if (pollOverlay.item) (pollOverlay.item as PollVoteDialog).requestClose();
             else ZaloClient.closePollDialog();
         }
-        else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
-        else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
-        else if (ZaloClient.ui.showCreateGroupModal) ZaloClient.ui.closeCreateGroup();
-        else if (ZaloClient.ui.groupCallPickerId !== "") ZaloClient.ui.closeGroupCallPicker();
-        else if (ZaloClient.ui.showForwardModal) ZaloClient.ui.closeForwardModal();
-        else if (ZaloClient.ui.showCreatePollModal) ZaloClient.ui.closeCreatePollModal();
-        else if (ZaloClient.groupAdmin.manageOpen) ZaloClient.groupAdmin.closeManage();
-        else if (ZaloClient.groupAdmin.joinOpen) ZaloClient.groupAdmin.closeJoin();
-        else if (ZaloClient.labels.manageOpen) ZaloClient.labels.manageOpen = false;
-        else if (ZaloClient.ui.showBusinessToolsModal) ZaloClient.ui.closeBusinessTools();
         else if (ZaloClient.ui.showBankAccountsModal) ZaloClient.ui.closeBankAccounts();
-        else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
+        else if (ZaloClient.ui.showBusinessToolsModal) ZaloClient.ui.closeBusinessTools();
+        else if (ZaloClient.labels.manageOpen) ZaloClient.labels.manageOpen = false;
+        else if (ZaloClient.groupAdmin.joinOpen) ZaloClient.groupAdmin.closeJoin();
+        else if (ZaloClient.groupAdmin.manageOpen) ZaloClient.groupAdmin.closeManage();
+        else if (ZaloClient.ui.groupCallPickerId !== "") ZaloClient.ui.closeGroupCallPicker();
+        else if (ZaloClient.ui.showCreatePollModal) ZaloClient.ui.closeCreatePollModal();
+        else if (ZaloClient.ui.showForwardModal) ZaloClient.ui.closeForwardModal();
+        else if (ZaloClient.ui.showCreateGroupModal) ZaloClient.ui.closeCreateGroup();
+        else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
+        else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
     }
     readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked || ZaloClient.screenshot.previewOpen
     function showScaleNotice(pct: int): void {
@@ -666,7 +666,9 @@ T.ApplicationWindow {
         width: Math.min(parent.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
         radius: Theme.dp(8)
-        color: ThemeManager.isDarkMode ? "#38404A" : "#E6081B3A"
+        color: ThemeManager.surfaceColor
+        border.color: ThemeManager.borderColor
+        border.width: 1
 
         RowLayout {
             id: undoRow
@@ -680,7 +682,7 @@ T.ApplicationWindow {
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
-                color: "#FFFFFF"
+                color: ThemeManager.textColor
             }
             ZButton {
                 objectName: "undoDeleteButton"
@@ -702,7 +704,9 @@ T.ApplicationWindow {
         width: Math.min(parent.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
         height: noticeText.implicitHeight + Theme.dp(20)
         radius: Theme.dp(8)
-        color: ThemeManager.isDarkMode ? "#38404A" : "#E6081B3A"
+        color: ThemeManager.surfaceColor
+        border.color: ThemeManager.borderColor
+        border.width: 1
 
         Text {
             id: noticeText
@@ -713,7 +717,7 @@ T.ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
-            color: Theme.textOnColor
+            color: ThemeManager.textColor
         }
         Timer {
             id: noticeTimer

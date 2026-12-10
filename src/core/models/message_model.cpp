@@ -266,6 +266,11 @@ void MessageModel::resetRunStarts(int fromRow) {
     if (fromRow < m_runStarts.size()) m_runStarts.resize(qMax(0, fromRow));
 }
 
+void MessageModel::invalidateRichText() {
+    ++m_richTextRev;
+    m_richTextLru.clear();
+}
+
 void MessageModel::refreshRunsAround(int row) {
     if (m_items.isEmpty()) return;
     const int last = int(m_items.size()) - 1;
@@ -331,6 +336,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     QHash<QString, int>& byId = isActive ? m_activeRowById : localById;
     QHash<QString, int>& byCliId = isActive ? m_activeRowByCliId : localByCliId;
     bool needSort = false;
+    bool baseTsMoved = false;
     for (const auto& m : items) {
         if (m.id.isEmpty()) continue;
         if (const auto idIt = byId.constFind(m.id); idIt != byId.cend()) {
@@ -453,7 +459,12 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             byId.insert(merged.id, existingIdx);
             const QString oldCli = existing.cliMsgId;
             const qint64 oldTs = existing.ts;
-            const bool textOrStylesChanged = merged.text != existing.text
+            const bool richInputChanged = merged.text != existing.text
+                || merged.messageType != existing.messageType
+                || merged.mediaUrl != existing.mediaUrl
+                || merged.href != existing.href
+                || merged.isRecalled != existing.isRecalled
+                || merged.mentions != existing.mentions
                 || merged.extra.value(QStringLiteral("styles")) != existing.extra.value(QStringLiteral("styles"));
             existing = std::move(merged);
             if (isActive) resetRunStarts(existingIdx);
@@ -465,14 +476,12 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                     m_activeRowByCliId.insert(existing.cliMsgId, existingIdx);
                 }
             }
-            if (textOrStylesChanged) {
-                ++m_richTextRev;
-                m_richTextLru.clear();
-            }
+            if (richInputChanged) invalidateRichText();
             if (existing.ts != oldTs) {
                 if ((existingIdx > 0 && existing.ts < at(existingIdx - 1).ts)
                     || (existingIdx + 1 < baseSize && existing.ts > at(existingIdx + 1).ts)) {
                     needSort = true;
+                    baseTsMoved = true;
                 }
             }
             if (isActive && existingIdx < baseSize) {
@@ -506,9 +515,14 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         sorted.reserve(baseSize + appended.size());
         sorted.append(m_items);
         sorted.append(appended);
-        std::inplace_merge(sorted.begin(), sorted.begin() + baseSize, sorted.end(), byTs);
-        pureAppend = std::equal(m_items.cbegin(), m_items.cend(), sorted.cbegin(),
-                                [](const MessageItem& a, const MessageItem& b) { return a.id == b.id; });
+        if (baseTsMoved) {
+            std::stable_sort(sorted.begin(), sorted.end(), byTs);
+        } else {
+            std::inplace_merge(sorted.begin(), sorted.begin() + baseSize, sorted.end(), byTs);
+        }
+        pureAppend = !baseTsMoved
+                     && std::equal(m_items.cbegin(), m_items.cend(), sorted.cbegin(),
+                                   [](const MessageItem& a, const MessageItem& b) { return a.id == b.id; });
     }
     const int prepended = sorted.size() - m_items.size();
     if (!pureAppend && needSort && prepended > 0
@@ -697,6 +711,10 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
     if (row >= 0 && row < visible.size()) {
         fn(visible[row]);
         visible[row].jumboCache = -1;
+        if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
+            || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::HrefRole)
+            || roles.contains(MessageModel::IsRecalledRole) || roles.contains(MessageModel::ExtraRole))
+            model->invalidateRichText();
         model->resetRunStarts(row);
         emit model->dataChanged(model->index(row), model->index(row), roles);
         if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
@@ -712,7 +730,6 @@ void MessageModel::setReaction(const QString& convId, const QString& msgId, cons
 }
 
 void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder, const QString& kind) {
-    m_richTextLru.remove(msgId);
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
@@ -749,7 +766,6 @@ void MessageModel::setSticker(const QString& convId, const QString& msgId, const
 }
 
 void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, const QString& text, const QVariantMap& extra) {
-    m_richTextLru.remove(msgId);
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         if (!text.isEmpty()) m.text = text;
         for (auto it = extra.cbegin(); it != extra.cend(); ++it) {
@@ -952,8 +968,7 @@ void MessageModel::clearAll() {
     m_unreadMarkerId.clear();
     m_pendingUnread = 0;
     m_lastMineRow = -1;
-    ++m_richTextRev;
-    m_richTextLru.clear();
+    invalidateRichText();
     endResetModel();
 }
 
@@ -1426,8 +1441,7 @@ void MessageModel::setUiScale(qreal scale) {
     const qreal clamped = qBound(0.8, scale, 1.5);
     if (qAbs(clamped - m_uiScale) < 0.001) return;
     m_uiScale = clamped;
-    m_richTextLru.clear();
-    ++m_richTextRev;
+    invalidateRichText();
     if (!m_items.isEmpty()) {
         emit dataChanged(index(0), index(m_items.size() - 1), {RichTextRole, JumboEmojiSizeRole});
     }
@@ -1688,8 +1702,7 @@ void MessageModel::setPollData(qint64 pollId, const QVariantMap& data, const QSt
         item.pollData = data;
         if (!data.value("question").toString().isEmpty()) {
             item.text = data.value("question").toString();
-            ++m_richTextRev;
-            m_richTextLru.clear();
+            invalidateRichText();
         }
     };
     if (convId.isEmpty() || convId == m_currentConvId) {

@@ -116,7 +116,7 @@ private slots:
         emit session->messagesReceived(QJsonArray{msg("9903", "webchat", QString("fixture later recalled"), 40)}, false, true);
         QCOMPARE(store->searchMessages("fixture later recalled").size(), 1);
         emit session->messagesReceived(QJsonArray{msg("9904", "chat.undo",
-            QString("{\"globalMsgId\":\"9903\",\"deleteMsg\":1}"), 5)}, false, true);
+            QJsonObject{{"globalMsgId", "9903"}, {"deleteMsg", 1}}, 5)}, false, true);
         QCOMPARE(store->searchMessages("fixture later recalled").size(), 0);
         emit session->messagesReceived(QJsonArray{msg("9903", "webchat", QString("fixture later recalled"), 40)}, false, true);
         QCOMPARE(store->searchMessages("fixture later recalled").size(), 0);
@@ -130,7 +130,8 @@ private slots:
         }
         QCOMPARE(recalled, 2);
 
-        QCOMPARE(ZaloClient::undoTargetOf(msg("9905", "chat.undo", QString("{\"msgId\":\"9801\"}"), 0)), QString("9801"));
+        QCOMPARE(ZaloClient::undoTargetOf(msg("9905", "chat.undo", QJsonObject{{"globalMsgId", "9801"}, {"deleteMsg", 1}}, 0)), QString("9801"));
+        QCOMPARE(ZaloClient::undoTargetOf(msg("9907", "webchat", QString("{\"globalMsgId\":\"9801\",\"deleteMsg\":1}"), 0)), QString());
         QCOMPARE(ZaloClient::undoTargetOf(original), QString());
         const MessageItem bareUndo = client.toMessageItemForTesting(msg("9906", "chat.undo", QJsonObject{}, 0), false);
         QVERIFY(bareUndo.isRecalled);
@@ -419,7 +420,7 @@ private slots:
         };
 
         QVERIFY(store.saveMessage("c-recall", item("r-1"), raw("r-1")));
-        QVERIFY(store.markRecalled("r-1", "Recalled"));
+        QVERIFY(store.markRecalled("c-recall", "r-1", "Recalled"));
         const QJsonObject scrubbed = store.rawMessage("r-1");
         QCOMPARE(scrubbed.value("msgId").toString(), QString("r-1"));
         QCOMPARE(scrubbed.value("cliMsgId").toString(), QString("r-1-cli"));
@@ -1609,6 +1610,7 @@ private slots:
     void testCrossDeviceSyncControls() {
         ZaloClient client;
         client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
         auto* session = client.apiClient()->session();
         auto* convs = client.conversationModel();
         const QString ts = QString::number(QDateTime::currentMSecsSinceEpoch());
@@ -3321,7 +3323,7 @@ private slots:
         QVERIFY(QFile::exists(archive->localPathForUrl(newUrl)));
 
         archive->rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("c-new"), QStringLiteral("srv-new-1"));
-        archive->removeForMessage(QStringLiteral("srv-new-1"));
+        archive->removeForMessage(QStringLiteral("conv-1"), QStringLiteral("srv-new-1"));
         QVERIFY(archive->localPathForUrl(newUrl).isEmpty());
 
         QVERIFY(QFile::exists(rescuedPath));
@@ -3356,7 +3358,7 @@ private slots:
         slowMsg.ts = 4500;
         archive->enqueueMessage(QStringLiteral("conv-slow"), slowMsg);
         QTRY_VERIFY_WITH_TIMEOUT(requestOrder.contains(QStringLiteral("/slow.bin")), 5000);
-        archive->removeForMessage(QStringLiteral("m-slow"));
+        archive->removeForMessage(QStringLiteral("conv-slow"), QStringLiteral("m-slow"));
         QTRY_COMPARE_WITH_TIMEOUT(archive->pendingCount(), 0, 5000);
         QTest::qWait(600);
         QVERIFY(archive->localPathForUrl(slowUrl).isEmpty());

@@ -12,6 +12,8 @@
 
 #include <functional>
 
+#include "service_hooks.h"
+
 namespace Zalos::Core::Network {
 
 class ZaloSession;
@@ -27,16 +29,12 @@ public:
     static constexpr int kMessageTopic = 2;
     static constexpr int kDefaultColor = -16777216;
 
-    struct Hooks {
-        std::function<ZaloSession*()> session;
+    struct Hooks : ServiceHooks {
         std::function<bool(const QString&)> isGroup;
         std::function<QJsonObject(const QString&)> rawMessage;
         std::function<QString()> myUid;
         std::function<QString()> myName;
         std::function<QString(const QString&)> displayName;
-        std::function<void(const QString&)> notice;
-        std::function<QString(const QString&, int)> friendlyError;
-        std::function<QString(const QString&, const QString&)> tr;
     };
 
     explicit PinBoard(Hooks hooks, QObject* parent = nullptr);

@@ -405,7 +405,7 @@ private slots:
             model.setAttachment("42", "9001", fresh.mediaUrl, fresh.href, fresh.fileSize);
             QCOMPARE(model.threadOf("42").at(0).href, QString("https://example.test/pc-a.jpg"));
         }
-        archive.removeForMessage("9001");
+        archive.removeForMessage("42", "9001");
         QVERIFY2(!QFileInfo::exists(local), "deleting the kept message must remove the restored file");
     }
     void pcImportLinksMessageToArchivedPhotoVariant() {
@@ -516,7 +516,7 @@ private slots:
         QCOMPARE(store.loadMessages("99").size(), 2);
         merge = store.mergeFromSnapshot(QDir(extracted).filePath("offline.db"));
         QVERIFY(merge.ok); QCOMPARE(merge.messagesAdded, 0);
-        QVERIFY(store.markRecalled("9007199254740994", "Recalled"));
+        QVERIFY(store.markRecalled("99", "9007199254740994", "Recalled"));
         auto repeated = store.loadMessages("99").last();
         repeated.id = "9007199254740996"; repeated.cliMsgId = "4004";
         auto repeatedRaw = store.rawMessage("9007199254740995");

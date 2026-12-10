@@ -6,12 +6,15 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
 #include <functional>
+
+#include "service_hooks.h"
 
 namespace Zalos::Core::Network {
 
@@ -35,8 +38,7 @@ public:
     static constexpr int kBirthdaySuggestions = 8;
     static constexpr int kExtWebp = 2;
 
-    struct Hooks {
-        std::function<ZaloSession*()> session;
+    struct Hooks : ServiceHooks {
         std::function<void(const QString&, std::function<void(const QByteArray&, const QString&)>)> fetchBytes;
         std::function<void(qint64, qint64, int)> send;
         std::function<QString()> account;
@@ -66,6 +68,10 @@ public:
     Q_INVOKABLE void send(const QVariantMap& sticker);
     Q_INVOKABLE void loadBirthdayStickers();
     void lookup(const QString& keyword, int limit, std::function<void(const QVariantList&)> done);
+    void prefetch(const QVariantList& stickers, const std::function<void()>& revised);
+    void resolve(qint64 stickerId, std::function<void(const QVariantMap&)> deliver);
+    void pumpQueue();
+    int revision() const { return m_revision; }
     void reset();
 
     void applyPersonalForTesting(const QJsonObject& data) { applyPersonal(data); }
@@ -113,6 +119,12 @@ private:
     bool m_birthdayAttempted{false};
     mutable QString m_recentUid;
     mutable QVariantList m_recentCache;
+    QHash<QString, QList<std::function<void(const QVariantMap&)>>> m_waiters;
+    QStringList m_queue;
+    QHash<QString, int> m_attempts;
+    int m_inFlight{0};
+    QSet<QString> m_prefetching;
+    int m_revision{0};
 };
 
 }

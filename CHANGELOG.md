@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.1] - 2026-12-10
+
+### Fixed
+
+- **Recalls Limited to the Original Sender:** Only a recall from the message's own sender in the same conversation removes it. A plain text message can no longer recall or delete another message, and its archived files are kept.
+- **Unread Count With Phone-Only Message IDs:** Clearing up to a read point and counting unread messages ignore phone-only message IDs, so the wrong rows are no longer deleted or counted.
+- **Group History Requests:** Group cloud history requests send the retry flag the server expects.
+- **QR Login Errors:** An empty QR code from the server shows an error instead of leaving the QR screen waiting.
+- **Login Info Errors:** A 401 or 403 while checking login info ends the login with an error instead of retrying forever.
+- **Group Call Setup:** Enabling group calls checks the server error code before reporting success.
+- **Backup Import Failures:** A `.zbak` import that fails part way is rolled back and reported as failed instead of partially imported.
+- **Recall Migration After Logout:** The recall scrub migration is no longer rerun after every logout.
+- **Message Ordering:** A local message whose server timestamp arrives out of order is placed in the right position.
+- **Stale Message Text:** Recalled messages and message updates refresh their rendered text instead of showing the old HTML.
+- **Group Media From Unknown Senders:** Group media packets from senders that are not trusted are dropped.
+- **Call Stability:** The call engine's NACK tracking is capped, video frames are dropped when the UI falls behind, and shutting down a retiring call engine no longer risks a use-after-free.
+- **Sound Playback:** Playing several sounds in a row no longer freezes the interface or plays a sound twice.
+- **Update Package Detection:** Detecting the installed package type no longer blocks the interface.
+- **H.264 Frame Bounds:** Decoded chroma planes are bounded by the frame buffer, so a malformed crop cannot write past it.
+- **Quick Message Deletion:** Deleting a quick message asks for confirmation first.
+- **Composer Escape:** Esc in the message box removes only the last attached file, not every attachment.
+- **Dialog Escape Order:** Esc closes the top-most dialog first.
+- **Call Overlay Controls:** The top call buttons are keyboard focusable, have accessible names, and the mini window size follows the interface scale.
+- **Interface Scale:** The emoji picker, pin bar and typing indicator scale with the interface.
+- **Selection Limit:** Selecting more than 100 messages shows a notice.
+- **Shortcut Labels:** Undo, redo, copy and quit labels come from the shortcut settings where the app reads them.
+- **Toast Colors:** Undo and notice toasts follow the theme.
+- **Rail Icons:** Sidebar icons stay readable with a light accent color in the System theme.
+- **Pinned Conversations:** Empty pinned IDs are skipped.
+
+### Changed
+
+- **Shared Offline Loading:** Startup and backup import load profiles and conversations through the same path, so an import now also applies the My Documents name, cached labels and expired-message cleanup.
+- **Sticker Lookup Queue:** Sticker lookups moved into the sticker store. Lookups that finish after logout are ignored.
+- **Service Hooks:** Group admin, labels, business tools, pins and stickers share one hook base.
+- **Session Preferences:** Preference changes save one key at a time instead of rewriting every session key.
+- **Conversation Rows:** The sidebar conversation row is a separate component with the same look and behavior.
+- **Removed Dead Code:** Unused properties, methods and signals are removed. The composer lock for a failed send, which could never trigger, is removed.
+
+### Optimization
+
+- **Background Work Off the Interface Thread:** Sound playback, package detection, error logging, media copies, avatar encoding, sync metadata decoding and archive stats refresh run off the interface thread.
+- **Indexed Cleanup Queries:** Recall and expiry cleanup uses the partial indexes on message IDs.
+- **Bounded Caches:** Poll views, broken-media records and removed-message records are capped.
+- **Smaller Package:** The bundled Qt runtime no longer includes the QML design support plugin, and libgthread is not bundled.
+- **QML AOT Coverage:** 99.07 % (14,552 of 14,688 entries), up from 98.98 %.
+
+---
+
 ## [1.5.0] - 2026-12-09
 
 ### Added

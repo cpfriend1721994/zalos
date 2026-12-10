@@ -96,7 +96,8 @@ void ZaloSession::fetchCloudHistory(const QString& threadId, bool isMyCloud, con
         {"src", (!useOldStorage && !hasCursor) ? 1 : 3},
     };
     if (isMyCloud) params["isOA"] = 1;
-    apiGet("group_cloud_message", useOldStorage ? "/api/cm/getoldv2" : "/api/cm/getrecentv2", params, cb);
+    sendApi("group_cloud_message", useOldStorage ? "/api/cm/getoldv2" : "/api/cm/getrecentv2", false, params, cb,
+            {{"nretry", "0"}}, -1);
 }
 
 void ZaloSession::sendQuote(const QString& threadId, bool isGroup, const QString& text, const QJsonObject& quoted,

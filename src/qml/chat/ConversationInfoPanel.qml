@@ -904,12 +904,6 @@ Rectangle {
                     function refreshTtl(): void {
                         autoDeleteSection.curTtl = ZaloClient.conversationAutoDelete(ZaloClient.currentConversationId);
                     }
-                    function ttlLabel(ms: int): string {
-                        if (ms <= 0) return I18n.t("Tắt", "Off");
-                        if (ms < 604800000) return I18n.t("1 ngày", "1 day");
-                        if (ms < 1209600000) return I18n.t("7 ngày", "7 days");
-                        return I18n.t("14 ngày", "14 days");
-                    }
                     function ttlMs(index: int): int {
                         return autoDeleteSection.ttlOptions[index];
                     }

@@ -961,7 +961,8 @@ void ZaloOfflineStore::clearCache() {
         q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)));
     }
     q.exec("DELETE FROM meta WHERE key NOT IN "
-           "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec');");
+           "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec', "
+           "'recall_scrub_version');");
 }
 
 QHash<QString, QString> ZaloOfflineStore::loadReadPoints() {
@@ -1224,6 +1225,12 @@ bool ZaloOfflineStore::isAnimatedImageHref(const QString& msgType, const QString
 
 namespace {
 
+QString messageColumns(const QString& rawExpr) {
+    return QStringLiteral("id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, media_url, ts, sender_id, "
+                          "sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, quote_text, ")
+           + rawExpr + QStringLiteral(", href, file_size, rowid AS r, seen_uids");
+}
+
 struct MessageRowReader {
     QSet<QString> stringPool;
 
@@ -1283,19 +1290,17 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
 
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
-    const char* rawCol = raws ? "raw" : "CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END";
+    const QString rawCol = raws ? QStringLiteral("raw")
+                                : QStringLiteral("CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END");
+    const QString columns = messageColumns(rawCol);
     if (beforeTs <= 0) {
-        q.prepare(QStringLiteral("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-                                 "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-                                 "quote_text, %1, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+        q.prepare(QStringLiteral("SELECT * FROM (SELECT %1 FROM messages WHERE conv_id = :conv_id "
                                  "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
-                                 "ORDER BY ts ASC, r ASC;").arg(QLatin1String(rawCol)));
+                                 "ORDER BY ts ASC, r ASC;").arg(columns));
     } else {
-        q.prepare(QStringLiteral("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-                                 "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-                                 "quote_text, %1, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+        q.prepare(QStringLiteral("SELECT * FROM (SELECT %1 FROM messages WHERE conv_id = :conv_id "
                                  "AND ts <= :before AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
-                                 "ORDER BY ts ASC, r ASC;").arg(QLatin1String(rawCol)));
+                                 "ORDER BY ts ASC, r ASC;").arg(columns));
         q.bindValue(":before", beforeTs);
     }
     q.bindValue(":conv_id", convId);
@@ -1313,11 +1318,9 @@ QHash<QString, Models::MessageItem> ZaloOfflineStore::loadLatestMessages(const Q
     if (!m_db.isOpen() || convIds.isEmpty()) return out;
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
-    if (!q.prepare("SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, media_url, ts, "
-                   "sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, quote_text, "
-                   "CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END, "
-                   "href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
-                   "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT 1;")) {
+    const QString columns = messageColumns(QStringLiteral("CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END"));
+    if (!q.prepare(QStringLiteral("SELECT %1 FROM messages WHERE conv_id = :conv_id "
+                                  "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT 1;").arg(columns))) {
         return out;
     }
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -1452,13 +1455,14 @@ qint64 ZaloOfflineStore::nextExpiry(qint64 now) const {
     return (q.exec() && q.next()) ? q.value(0).toLongLong() : 0;
 }
 
-bool ZaloOfflineStore::markRecalled(const QString& msgId, const QString& placeholder) {
-    if (!m_db.isOpen() || msgId.isEmpty()) return false;
+bool ZaloOfflineStore::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder) {
+    if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty()) return false;
     QSqlQuery q(m_db);
     q.prepare("UPDATE messages SET is_recalled = 1, text = :text, message_type = 'text', media_url = '', "
-              "reaction = '' WHERE id = :id;");
+              "reaction = '' WHERE id = :id AND conv_id = :conv;");
     q.bindValue(":text", placeholder);
     q.bindValue(":id", msgId);
+    q.bindValue(":conv", convId);
     if (!q.exec()) return false;
     const bool touched = q.numRowsAffected() > 0;
     if (touched) scrubRecalled(msgId);
@@ -1490,18 +1494,18 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
     if (!numeric) return false;
     QSqlQuery q(m_db);
     q.prepare("DELETE FROM reaction_events WHERE msg_id IN "
-              "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
+              "(SELECT id FROM messages WHERE conv_id = :conv AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));");
     q.bindValue(":conv", convId);
     q.bindValue(":last", lastMsgId);
     q.exec();
     q.prepare("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id IN "
-              "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
+              "(SELECT id FROM messages WHERE conv_id = :conv AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));");
     q.bindValue(":conv", convId);
     q.bindValue(":last", lastMsgId);
     q.exec();
-    q.prepare("DELETE FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
+    q.prepare("DELETE FROM messages WHERE conv_id = :conv AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER);");
     q.bindValue(":conv", convId);
     q.bindValue(":last", lastMsgId);
@@ -1511,7 +1515,7 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
 int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readPoint) const {
     if (!m_db.isOpen() || convId.isEmpty()) return -1;
     QSqlQuery q(m_db);
-    q.prepare("SELECT COUNT(*), SUM(CASE WHEN is_mine = 0 AND is_recalled = 0 AND id GLOB '[0-9]*' "
+    q.prepare("SELECT COUNT(*), SUM(CASE WHEN is_mine = 0 AND is_recalled = 0 AND id NOT GLOB '*[^0-9]*' "
               "AND length(id) > 0 AND CAST(id AS INTEGER) > :point THEN 1 ELSE 0 END) "
               "FROM messages WHERE conv_id = :conv;");
     q.bindValue(":conv", convId);
@@ -1906,27 +1910,39 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         return res;
     }
 
+    const auto abortMerge = [&](const QSqlQuery& failed) {
+        res.error = failed.lastError().text();
+        m_db.rollback();
+        return res;
+    };
+
     QSqlQuery q(m_db);
-    q.exec(QStringLiteral(
-        "INSERT OR IGNORE INTO conversations "
-        "(id, name, last_message, timestamp_str, unread_count, is_online, is_pinned, avatar_url, category, "
-        "sender_prefix, last_ts, is_group, is_muted, member_count) "
-        "SELECT id, name, last_message, timestamp_str, unread_count, is_online, is_pinned, avatar_url, category, "
-        "sender_prefix, last_ts, is_group, is_muted, member_count FROM imp.conversations;"));
+    if (!q.exec(QStringLiteral(
+            "INSERT OR IGNORE INTO conversations "
+            "(id, name, last_message, timestamp_str, unread_count, is_online, is_pinned, avatar_url, category, "
+            "sender_prefix, last_ts, is_group, is_muted, member_count) "
+            "SELECT id, name, last_message, timestamp_str, unread_count, is_online, is_pinned, avatar_url, category, "
+            "sender_prefix, last_ts, is_group, is_muted, member_count FROM imp.conversations;"))) {
+        return abortMerge(q);
+    }
     res.conversationsAdded = qMax(0, q.numRowsAffected());
 
-    q.exec(QStringLiteral(
-        "INSERT OR IGNORE INTO profiles (id, name, avatar, is_group, member_count, is_friend, is_oa) "
-        "SELECT id, name, avatar, is_group, member_count, is_friend, is_oa FROM imp.profiles;"));
+    if (!q.exec(QStringLiteral(
+            "INSERT OR IGNORE INTO profiles (id, name, avatar, is_group, member_count, is_friend, is_oa) "
+            "SELECT id, name, avatar, is_group, member_count, is_friend, is_oa FROM imp.profiles;"))) {
+        return abortMerge(q);
+    }
 
-    q.exec(QStringLiteral(
-        "INSERT OR IGNORE INTO read_points (conv_id, msg_id) SELECT conv_id, msg_id FROM imp.read_points;"));
+    if (!q.exec(QStringLiteral(
+            "INSERT OR IGNORE INTO read_points (conv_id, msg_id) SELECT conv_id, msg_id FROM imp.read_points;"))) {
+        return abortMerge(q);
+    }
 
     QSqlQuery maxRowQ(m_db);
-    qint64 maxRowBefore = 0;
-    if (maxRowQ.exec(QStringLiteral("SELECT COALESCE(MAX(rowid), 0) FROM messages;")) && maxRowQ.next()) {
-        maxRowBefore = maxRowQ.value(0).toLongLong();
+    if (!maxRowQ.exec(QStringLiteral("SELECT COALESCE(MAX(rowid), 0) FROM messages;")) || !maxRowQ.next()) {
+        return abortMerge(maxRowQ);
     }
+    const qint64 maxRowBefore = maxRowQ.value(0).toLongLong();
 
     if (!q.exec(QStringLiteral(
             "INSERT OR IGNORE INTO messages "
@@ -1971,15 +1987,17 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         }
     }
 
-    q.exec(QStringLiteral(
-        "INSERT OR IGNORE INTO reactions (msg_id, uid, icon, ts) "
-        "SELECT msg_id, uid, icon, ts FROM imp.reactions;"));
-    q.exec(QStringLiteral(
-        "INSERT OR IGNORE INTO reaction_events (msg_id, uid, icon, event_id, ts) "
-        "SELECT msg_id, uid, icon, event_id, ts FROM imp.reaction_events;"));
-    q.exec(QStringLiteral(
-        "INSERT OR IGNORE INTO unread_reactions (conv_id, msg_id, event_id, uid, icon, ts) "
-        "SELECT conv_id, msg_id, event_id, uid, icon, ts FROM imp.unread_reactions;"));
+    if (!q.exec(QStringLiteral(
+            "INSERT OR IGNORE INTO reactions (msg_id, uid, icon, ts) "
+            "SELECT msg_id, uid, icon, ts FROM imp.reactions;"))
+        || !q.exec(QStringLiteral(
+            "INSERT OR IGNORE INTO reaction_events (msg_id, uid, icon, event_id, ts) "
+            "SELECT msg_id, uid, icon, event_id, ts FROM imp.reaction_events;"))
+        || !q.exec(QStringLiteral(
+            "INSERT OR IGNORE INTO unread_reactions (conv_id, msg_id, event_id, uid, icon, ts) "
+            "SELECT conv_id, msg_id, event_id, uid, icon, ts FROM imp.unread_reactions;"))) {
+        return abortMerge(q);
+    }
 
     if (m_ftsAvailable && res.messagesAdded > 0) {
         QSqlQuery newRows(m_db);

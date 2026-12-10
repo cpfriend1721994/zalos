@@ -278,8 +278,14 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
             return;
         }
         const QJsonObject dataObj = rootObj.value("data").toObject();
-        m_qrCode = dataObj.value("code").toString();
-        m_qrImageUrl = qrImageDataUrl(dataObj.value("image").toString());
+        const QString qrCode = dataObj.value("code").toString();
+        const QString qrImage = dataObj.value("image").toString();
+        if (qrCode.isEmpty() || qrImage.isEmpty()) {
+            emit qrFailed(QStringLiteral("qr_data_missing"));
+            return;
+        }
+        m_qrCode = qrCode;
+        m_qrImageUrl = qrImageDataUrl(qrImage);
         emit qrTokenGenerated(m_qrImageUrl, dataObj.value("token").toString());
 
         m_isPollingScan = true;

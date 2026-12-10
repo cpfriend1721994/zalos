@@ -157,67 +157,14 @@ QString ZaloClient::stickerThumb(const QString& stickerId) const {
 }
 
 void ZaloClient::prefetchStickers(const QVariantList& stickers) {
-    if (!m_isLoggedIn) return;
-    for (const QVariant& v : stickers) {
-        const QString id = v.toMap().value("id").toString();
-        if (id.isEmpty() || !stickerThumb(id).isEmpty() || m_stickerPrefetching.contains(id)) continue;
-        m_stickerPrefetching.insert(id);
-        m_apiClient->session()->fetchStickerDetail(id.toLongLong(), [this, id](bool ok, const QJsonValue& d, const QString&, int) {
-            m_stickerPrefetching.remove(id);
-            const QVariantMap info = ok ? StickerStore::describe(d.toObject()) : QVariantMap();
-            if (info.value("url").toString().isEmpty()) return;
-            m_stickerStore->remember(info);
-            ++m_stickerRevision;
-            emit stickerRevisionChanged();
-        });
-    }
+    m_stickerStore->prefetch(stickers, [this]() { emit stickerRevisionChanged(); });
 }
 
 void ZaloClient::resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId) {
-    if (stickerId <= 0) return;
-    const QString key = QString::number(stickerId);
-    const bool alreadyRequested = m_stickerWaiters.contains(key);
-    m_stickerWaiters[key].append({convId, msgId});
-    if (alreadyRequested) return;
-    m_stickerQueue.append(key);
-    pumpStickerQueue();
-}
-
-void ZaloClient::pumpStickerQueue() {
-    if (!m_isLoggedIn) return;
-    while (m_stickerInFlight < 4 && !m_stickerQueue.isEmpty()) {
-        const QString key = m_stickerQueue.takeFirst();
-        ++m_stickerInFlight;
-        const quint64 gen = m_stickerGen;
-        m_apiClient->session()->fetchStickerDetail(key.toLongLong(), [this, key, gen](bool ok, const QJsonValue& d, const QString&, int) {
-        if (gen != m_stickerGen || !m_stickerWaiters.contains(key)) return;
-        --m_stickerInFlight;
-        QTimer::singleShot(0, this, &ZaloClient::pumpStickerQueue);
-        const QVariantMap info = ok ? StickerStore::describe(d.toObject()) : QVariantMap();
-        const QString url = info.value("url").toString();
-        if (url.isEmpty()) {
-            const int attempt = ++m_stickerAttempts[key];
-            if (attempt < 3) {
-                QTimer::singleShot(30000, this, [this, key, gen]() {
-                    if (gen == m_stickerGen && m_stickerWaiters.contains(key) && !m_stickerQueue.contains(key)) {
-                        m_stickerQueue.append(key);
-                        pumpStickerQueue();
-                    }
-                });
-            } else {
-                m_stickerWaiters.remove(key);
-            }
-            return;
-        }
-        m_stickerAttempts.remove(key);
-        const auto waiters = m_stickerWaiters.take(key);
-        m_stickerStore->remember(info);
-        for (const auto& w : waiters) {
-            m_messageModel->setSticker(w.first, w.second, info);
-            persistMessage(w.first, w.second);
-        }
-        });
-    }
+    m_stickerStore->resolve(stickerId, [this, convId, msgId](const QVariantMap& info) {
+        m_messageModel->setSticker(convId, msgId, info);
+        persistMessage(convId, msgId);
+    });
 }
 
 namespace {
@@ -978,7 +925,7 @@ void ZaloClient::recallMessage(const QString& msgId) {
             m_messageModel->markRecalled(convId, msgId, L("Tin nhắn đã được thu hồi", "Message recalled"));
             forgetRecalledContent(msgId);
             persistMessage(convId, msgId);
-            if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
         });
 }
 
@@ -1005,7 +952,7 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
             m_rawMessages.remove(msgId);
             m_messageThread.remove(msgId);
             if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
-            if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
             revalidateReplyTarget();
             emit notice(L("Đã xóa tin nhắn cho mọi người.", "Message deleted for everyone."));
         });
@@ -1146,7 +1093,7 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         m_reactions.remove(msgId);
         m_reactedIds.remove(msgId);
         if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
-        if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
+        if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
         revalidateReplyTarget();
         refreshUnreadReactions();
     };
@@ -1284,7 +1231,6 @@ void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msg
 
 void ZaloClient::markMediaBroken(const QString& url) {
     if (url.isEmpty() || m_brokenMedia.contains(url)) return;
-    if (m_brokenMedia.size() >= 2000) m_brokenMedia.clear();
     m_brokenMedia.insert(url);
     ++m_brokenMediaRevision;
     emit brokenMediaChanged();
@@ -2029,21 +1975,6 @@ void ZaloClient::refreshFriendRecommendations() {
     });
 }
 
-void ZaloClient::refreshCloseFriends() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchCloseFriends([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        QSet<QString> ids;
-        const QJsonArray arr = data.isArray() ? data.toArray() : data.toObject().value("data").toArray();
-        for (const QJsonValue& v : arr) {
-            const QString uid = v.isObject() ? v.toObject().value("uid").toString() : v.toVariant().toString();
-            if (!uid.isEmpty()) ids.insert(uid);
-        }
-        m_closeFriendIds = ids;
-        emit friendRecommendationsChanged();
-    });
-}
-
 void ZaloClient::setLinkedDevicesForTesting(const QVariantList& devices) {
     m_linkedDevices = devices;
     m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
@@ -2252,7 +2183,6 @@ void ZaloClient::refreshBankAccounts() {
                 {QStringLiteral("isDefault"), a.value(QStringLiteral("is_default")).toBool(a.value(QStringLiteral("default")).toBool())},
             });
         }
-        guard->m_bankAccounts = accounts;
         guard->m_bankAccountList->apply(accounts);
         emit guard->bankDataChanged();
     });
@@ -2314,10 +2244,6 @@ void ZaloClient::deleteBankAccount(int accountId, bool isDefault) {
         });
 }
 
-QVariantMap ZaloClient::bankQrModules(int bin, const QString& account, const QString& holder, qint64 amount, const QString& purpose) const {
-    return qrModules(VietQr::buildBankPayload(bin, account, holder, amount, purpose));
-}
-
 Zalos::Core::Views::PinDetailView* ZaloClient::pinDetailView(const QString& topicId) {
     if (!m_pinDetailView) m_pinDetailView = new Views::PinDetailView(this);
     m_pinDetailView->apply(m_pinBoard ? m_pinBoard->detail(topicId) : QVariantMap());
@@ -2362,19 +2288,6 @@ Zalos::Core::Views::ConversationMenuState* ZaloClient::menuStateOf(const QString
 
 int ZaloClient::bankHintCount(const QString& text) const {
     return static_cast<int>(BankCatalog::findHints(text, m_bankDirectory->banks()).size());
-}
-
-QVariantList ZaloClient::bankHintsForText(const QString& text) const {
-    QVariantList out;
-    for (const BankCatalog::BankHint& hint : BankCatalog::findHints(text, m_bankDirectory->banks())) {
-        out.append(QVariantMap{
-            {QStringLiteral("bin"), hint.bin},
-            {QStringLiteral("bankName"), hint.bankName},
-            {QStringLiteral("accountNumber"), hint.accountNumber},
-            {QStringLiteral("holderName"), hint.holderName},
-        });
-    }
-    return out;
 }
 
 void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank) {

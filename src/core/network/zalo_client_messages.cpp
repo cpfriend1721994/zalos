@@ -5,13 +5,27 @@
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
 
+#include <QCoreApplication>
+#include <QFile>
 #include <QPointer>
+#include <QThreadPool>
+
+#include <functional>
 
 namespace Zalos::Core::Network {
 
 using namespace Detail;
 
 namespace {
+
+void runOffThread(std::function<bool()> work, std::function<void(bool)> done) {
+    QThreadPool::globalInstance()->start([work = std::move(work), done = std::move(done)]() {
+        const bool ok = work();
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [done, ok]() { done(ok); }, Qt::QueuedConnection);
+    });
+}
 
 bool isGroupCallEndedText(const QString& text) {
     const QString t = text.trimmed();
@@ -857,6 +871,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     QJsonArray receiptCandidates;
     QHash<QString, QPair<QString, QString>> recalls;
     QHash<QString, QString> recallKinds;
+    QHash<QString, QString> recallers;
+    const auto senderKey = [this](const QString& uid) { return uid == QLatin1String("0") ? m_myUid : uid; };
     struct PendingNotice {
         QString title;
         QString body;
@@ -877,6 +893,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         recalls.insert(target, qMakePair(thread, deleted ? L("Tin nhắn đã bị xóa", "Message deleted")
                                                          : L("Tin nhắn đã được thu hồi", "Message recalled")));
         recallKinds.insert(target, deleted ? QStringLiteral("delete") : QStringLiteral("undo"));
+        recallers.insert(target, senderKey(uidFrom));
     }
 
     for (const QJsonValue& v : messages) {
@@ -884,7 +901,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const QJsonValue content = msg.value("content");
 
         if (jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete"))) {
-            handleRemoteDeletes(content.isArray() ? content.toArray() : QJsonArray{content}, isGroup);
+            handleRemoteDeletes(content.isArray() ? content.toArray() : QJsonArray{content}, idOf(msg.value("uidFrom")), isGroup);
             ++m_ingestDrops[QStringLiteral("remote_delete")];
             continue;
         }
@@ -901,7 +918,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             ++m_ingestDrops[QStringLiteral("no_thread_or_id")];
             continue;
         }
-        if (const auto recall = recalls.constFind(item.id); recall != recalls.cend()) {
+        if (const auto recall = recalls.constFind(item.id);
+            recall != recalls.cend() && !senderKey(item.senderId).isEmpty() && recallers.value(item.id) == senderKey(item.senderId)) {
             item.isRecalled = true;
             item.text = recall->second;
             item.extra.insert(QStringLiteral("recall"), recallKinds.value(item.id, QStringLiteral("undo")));
@@ -914,7 +932,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (const qint64 expireOn = item.extra.value(QStringLiteral("expireOn")).toLongLong();
             expireOn > 0 && expireOn <= QDateTime::currentMSecsSinceEpoch()) {
             if (m_offlineStore) m_offlineStore->deleteMessage(item.id);
-            if (m_mediaArchive) m_mediaArchive->removeForMessage(item.id, item.cliMsgId);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(threadId, item.id, item.cliMsgId);
             ++m_ingestDrops[QStringLiteral("expired_ttl")];
             continue;
         }
@@ -1035,6 +1053,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     }
     for (auto it = recalls.cbegin(); it != recalls.cend(); ++it) {
         const QString& thread = it.value().first;
+        QString storedSender = m_messageModel->message(thread, it.key()).senderId;
+        if (storedSender.isEmpty() && m_offlineStore) storedSender = m_offlineStore->savedMessageSenders({it.key()}).value(it.key());
+        if (senderKey(storedSender).isEmpty() || senderKey(storedSender) != recallers.value(it.key())) continue;
         m_messageModel->markRecalled(thread, it.key(), it.value().second, recallKinds.value(it.key(), QStringLiteral("undo")));
         forgetRecalledContent(it.key());
         if (m_notifiedMsgIds.value(thread) == it.key()) {
@@ -1042,9 +1063,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             m_notifications->close(QStringLiteral("thread:") + thread);
         }
         if (isThreadResident(thread) && !m_messageModel->message(thread, it.key()).id.isEmpty()) persistMessage(thread, it.key());
-        else if (m_offlineStore) m_offlineStore->markRecalled(it.key(), it.value().second);
+        else if (m_offlineStore) m_offlineStore->markRecalled(thread, it.key(), it.value().second);
         if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
-        if (m_mediaArchive) m_mediaArchive->removeForMessage(it.key());
+        if (m_mediaArchive) m_mediaArchive->removeForMessage(thread, it.key());
     }
     if (m_mediaArchive) m_mediaArchive->endBatch();
     if (m_offlineStore) m_offlineStore->endBatch();
@@ -1852,9 +1873,16 @@ bool ZaloClient::loadOfflineCache() {
     if (m_mediaArchive) m_mediaArchive->bindAccount(m_cachedUid);
     if (m_dataTransfer) m_dataTransfer->refreshEstimateAsync();
     loadDrafts();
+    hydrateProfilesFromStore();
+    const bool hasConversations = hydrateConversations();
+    migrateCachedParses();
+    return hasConversations;
+}
+
+void ZaloClient::hydrateProfilesFromStore() {
     for (const auto& p : m_offlineStore->loadProfiles()) {
         if (p.isGroup) {
-            m_groups[p.id] = {p.name, p.avatar, p.memberCount};
+            if (!m_groups.contains(p.id)) m_groups[p.id] = {p.name, p.avatar, p.memberCount};
             m_groupIds.insert(p.id);
         } else {
             if (!m_users.contains(p.id)) m_users[p.id] = {p.name, p.avatar, 0};
@@ -1865,6 +1893,9 @@ bool ZaloClient::loadOfflineCache() {
             if (p.isOfficial && !p.isFriend) m_officialIds.insert(p.id);
         }
     }
+}
+
+bool ZaloClient::hydrateConversations() {
     const auto convs = m_offlineStore->loadConversations();
     QStringList needPrefix;
     for (const auto& c : convs)
@@ -1904,7 +1935,7 @@ bool ZaloClient::loadOfflineCache() {
         m_conversationModel->upsertConversation(item);
     }
     m_offlineStore->endBatch();
-    if (m_labelManager) {
+    if (m_labelManager && !m_labelManager->loaded()) {
         const QString cachedLabels = m_offlineStore->metaValue(QStringLiteral("labels_cache"));
         if (!cachedLabels.isEmpty()) {
             const QJsonDocument doc = QJsonDocument::fromJson(cachedLabels.toUtf8());
@@ -1913,7 +1944,6 @@ bool ZaloClient::loadOfflineCache() {
     }
     rebuildContacts();
     purgeExpiredMessages();
-    migrateCachedParses();
     return !convs.isEmpty();
 }
 
@@ -1982,7 +2012,7 @@ void ZaloClient::purgeExpiredMessages() {
     for (const auto& [convId, msgId] : m_offlineStore->purgeExpired(now)) {
         m_messageModel->removeMessage(convId, msgId);
         m_rawMessages.remove(msgId);
-        if (m_mediaArchive) m_mediaArchive->removeForMessage(msgId);
+        if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
         touched.insert(convId);
     }
     revalidateReplyTarget();
@@ -2571,22 +2601,52 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         return;
     }
     const QString archivedFile = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
-    if (!archivedFile.isEmpty() && QFileInfo::exists(archivedFile)) {
-        if (openAfter) {
-            openLocalFile(archivedFile);
+    const bool hasArchived = !archivedFile.isEmpty() && QFileInfo::exists(archivedFile);
+    if (hasArchived && openAfter) {
+        openLocalFile(archivedFile);
+        return;
+    }
+    const auto startDownload = [this, url, fileName, goneText, openAfter, key]() {
+        if (m_downloadsInFlight.contains(key)) {
+            emit notice(L("Tệp đang được tải, vui lòng chờ...", "The file is still downloading..."));
             return;
         }
         const QString dir = downloadDirectory();
         QDir().mkpath(dir);
         QString safe = QFileInfo(fileName).fileName();
         if (safe.isEmpty()) safe = suggestedMediaFileName(url);
-        const QString destPath = uniqueFilePath(dir, safe);
-        if (QFile::copy(archivedFile, destPath)) {
-            rememberDownload(key, destPath);
+        const QString path = uniqueFilePath(dir, safe);
+        m_downloadsInFlight.insert(key);
+        m_downloadProgress.insert(url, 0.0);
+        bumpFileStates();
+        emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
+        downloadToFile(url, path, [this, url, path, key, goneText, openAfter](const QString& error) {
+            m_downloadsInFlight.remove(key);
+            m_downloadProgress.remove(url);
             bumpFileStates();
-            emit notice(L("Đã tải về ", "Downloaded to ") + destPath);
-            return;
-        }
+            if (isGoneError(error)) {
+                emit notice(goneText);
+                return;
+            }
+            if (!error.isEmpty()) {
+                emit notice(L("Tải tệp thất bại", "Download failed") + " (" + friendlyError(error) + ")");
+                return;
+            }
+            rememberDownload(key, path);
+            bumpFileStates();
+            emit notice(L("Đã tải về ", "Downloaded to ") + path);
+            if (openAfter) openLocalFile(path);
+        }, [this, url](qint64 received, qint64 total) {
+            if (total <= 0) return;
+            const double ratio = qBound(0.0, double(received) / double(total), 1.0);
+            if (int(ratio * 20) == int(m_downloadProgress.value(url, -1.0) * 20)) return;
+            m_downloadProgress.insert(url, ratio);
+            bumpFileStates();
+        });
+    };
+    if (!hasArchived) {
+        startDownload();
+        return;
     }
     if (m_downloadsInFlight.contains(key)) {
         emit notice(L("Tệp đang được tải, vui lòng chờ...", "The file is still downloading..."));
@@ -2596,34 +2656,21 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     QDir().mkpath(dir);
     QString safe = QFileInfo(fileName).fileName();
     if (safe.isEmpty()) safe = suggestedMediaFileName(url);
-    const QString path = uniqueFilePath(dir, safe);
+    const QString destPath = uniqueFilePath(dir, safe);
     m_downloadsInFlight.insert(key);
-    m_downloadProgress.insert(url, 0.0);
-    bumpFileStates();
-    emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
-    downloadToFile(url, path, [this, url, path, key, goneText, openAfter](const QString& error) {
-        m_downloadsInFlight.remove(key);
-        m_downloadProgress.remove(url);
-        bumpFileStates();
-        if (isGoneError(error)) {
-            emit notice(goneText);
-            return;
-        }
-        if (!error.isEmpty()) {
-            emit notice(L("Tải tệp thất bại", "Download failed") + " (" + friendlyError(error) + ")");
-            return;
-        }
-        rememberDownload(key, path);
-        bumpFileStates();
-        emit notice(L("Đã tải về ", "Downloaded to ") + path);
-        if (openAfter) openLocalFile(path);
-    }, [this, url](qint64 received, qint64 total) {
-        if (total <= 0) return;
-        const double ratio = qBound(0.0, double(received) / double(total), 1.0);
-        if (int(ratio * 20) == int(m_downloadProgress.value(url, -1.0) * 20)) return;
-        m_downloadProgress.insert(url, ratio);
-        bumpFileStates();
-    });
+    QPointer<ZaloClient> self(this);
+    runOffThread([archivedFile, destPath]() { return QFile::copy(archivedFile, destPath); },
+                 [self, key, destPath, startDownload](bool copied) {
+                     if (!self) return;
+                     self->m_downloadsInFlight.remove(key);
+                     if (!copied) {
+                         startDownload();
+                         return;
+                     }
+                     self->rememberDownload(key, destPath);
+                     self->bumpFileStates();
+                     emit self->notice(self->L("Đã tải về ", "Downloaded to ") + destPath);
+                 });
 }
 
 void ZaloClient::bumpFileStates() {
@@ -2719,19 +2766,24 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
     if (m_mediaArchive) {
         const QString archived = m_mediaArchive->localPathForUrl(url);
         if (!archived.isEmpty() && QFile::exists(archived)) {
-            QFile::remove(path);
-            const bool copied = QFile::copy(archived, path)
-                && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
-            done(copied ? QString() : QStringLiteral("local_file_error"));
+            runOffThread(
+                [archived, path]() {
+                    QFile::remove(path);
+                    return QFile::copy(archived, path) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+                },
+                [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
             return;
         }
     }
     const QUrl u(url);
     if (u.isLocalFile()) {
-        QFile::remove(path);
-        const bool copied = QFile::copy(u.toLocalFile(), path)
-            && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
-        done(copied ? QString() : QStringLiteral("local_file_error"));
+        const QString source = u.toLocalFile();
+        runOffThread(
+            [source, path]() {
+                QFile::remove(path);
+                return QFile::copy(source, path) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+            },
+            [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
         return;
     }
     if (!UrlPolicy::isWebUrl(u)) {
@@ -2796,17 +2848,13 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
 }
 
 QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
-    const QString type = msg.value("msgType").toString();
     const QJsonValue raw = msg.value("content");
-    const QJsonObject content = raw.isString() ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
-    const bool undo = type == QLatin1String("chat.undo") || type == QLatin1String("chat.delete.everyone")
-                      || content.contains(QLatin1String("deleteMsg"));
-    if (!undo) return {};
-    for (const char* key : {"globalMsgId", "msgId", "cliMsgId"}) {
-        const QString id = idOf(content.value(QLatin1String(key)));
-        if (!id.isEmpty() && id != "0" && id != idOf(msg.value("msgId"))) return id;
-    }
-    return {};
+    if (!raw.isObject()) return {};
+    const QJsonObject content = raw.toObject();
+    if (!content.contains(QLatin1String("deleteMsg"))) return {};
+    const QString id = idOf(content.value(QLatin1String("globalMsgId")));
+    if (id.isEmpty() || id == "0" || id == idOf(msg.value("msgId"))) return {};
+    return id;
 }
 
 QString ZaloClient::linkHrefOf(const QJsonObject& obj, const QJsonObject& params) {
@@ -2989,7 +3037,8 @@ void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QS
     if (m_offlineStore && m_conversationModel->contains(threadId)) m_offlineStore->saveConversation(m_conversationModel->conversation(threadId));
 }
 
-void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
+void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup) {
+    const bool ownActor = actor == QLatin1String("0") || (!m_myUid.isEmpty() && actor == m_myUid);
     for (const QJsonValue& v : entries) {
         const QJsonObject e = v.toObject();
         const QString from = idOf(e.value("uidFrom"));
@@ -2998,6 +3047,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
         const QString thread = isGroup ? to : ((to == m_myUid || to == "0") ? from : to);
         if (thread.isEmpty() || target.isEmpty()) continue;
         const int type = e.value("type").toInt();
+        if ((type == 2 || type == 4) && !ownActor) continue;
         if (type == 2 || type == 4) {
             m_messageModel->removeMessagesUpTo(thread, target);
             if (m_offlineStore) m_offlineStore->deleteMessagesUpTo(thread, target);
@@ -3013,7 +3063,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
             m_messageModel->removeMessage(thread, target);
             m_rawMessages.remove(target);
             if (m_offlineStore) m_offlineStore->deleteMessage(target);
-            if (m_mediaArchive) m_mediaArchive->removeForMessage(target);
+            if (m_mediaArchive) m_mediaArchive->removeForMessage(thread, target);
             revalidateReplyTarget();
             refreshUnreadReactions();
         }
@@ -3144,10 +3194,6 @@ void ZaloClient::loadReadOnlyThreads() {
     Platform::AppSettings::Scope settings;
     const QVariantMap map = settings.value(QStringLiteral("readonlyThreads/") + m_myUid).toMap();
     for (auto it = map.cbegin(); it != map.cend(); ++it) m_readOnlyThreads.insert(it.key(), it.value().toString());
-    m_strangerLocks.clear();
-    const QVariantMap locks = settings.value(QStringLiteral("strangerLocks/") + m_myUid).toMap();
-    for (auto it = locks.cbegin(); it != locks.cend(); ++it) m_strangerLocks.insert(it.key(), it.value().toLongLong());
-    scheduleStrangerUnlock();
     emit composerStateChanged();
 }
 
@@ -3157,78 +3203,6 @@ void ZaloClient::saveReadOnlyThreads() const {
     for (auto it = m_readOnlyThreads.cbegin(); it != m_readOnlyThreads.cend(); ++it) map.insert(it.key(), it.value());
     Platform::AppSettings::Scope settings;
     settings.setValue(QStringLiteral("readonlyThreads/") + m_myUid, map);
-}
-
-bool ZaloClient::isStrangerLocked(const QString& id) const {
-    const auto it = m_strangerLocks.constFind(id);
-    return it != m_strangerLocks.cend() && *it > QDateTime::currentMSecsSinceEpoch() && !m_friendIds.contains(id);
-}
-
-bool ZaloClient::noteSendFailure(const QString& convId, int code, const QJsonValue& data) {
-    if (code != 804 || convId.isEmpty() || isGroupThread(convId)) return false;
-    const QJsonObject info = data.isString() ? QJsonDocument::fromJson(data.toString().toUtf8()).object() : data.toObject();
-    const qint64 until = info.value("bannedExpireTimestamp").toVariant().toLongLong();
-    if (until <= QDateTime::currentMSecsSinceEpoch()) return false;
-    m_strangerLocks.insert(convId, until);
-    saveStrangerLocks();
-    scheduleStrangerUnlock();
-    emit composerStateChanged();
-    return true;
-}
-
-void ZaloClient::saveStrangerLocks() const {
-    if (m_myUid.isEmpty()) return;
-    QVariantMap map;
-    for (auto it = m_strangerLocks.cbegin(); it != m_strangerLocks.cend(); ++it) map.insert(it.key(), it.value());
-    Platform::AppSettings::Scope settings;
-    settings.setValue(QStringLiteral("strangerLocks/") + m_myUid, map);
-}
-
-void ZaloClient::scheduleStrangerUnlock() {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    qint64 next = 0;
-    for (auto it = m_strangerLocks.begin(); it != m_strangerLocks.end();) {
-        if (it.value() <= now) {
-            it = m_strangerLocks.erase(it);
-            continue;
-        }
-        if (next == 0 || it.value() < next) next = it.value();
-        ++it;
-    }
-    if (!m_strangerUnlockTimer) {
-        m_strangerUnlockTimer = new QTimer(this);
-        m_strangerUnlockTimer->setSingleShot(true);
-        connect(m_strangerUnlockTimer, &QTimer::timeout, this, [this]() {
-            scheduleStrangerUnlock();
-            saveStrangerLocks();
-            emit composerStateChanged();
-        });
-    }
-    if (next == 0) {
-        m_strangerUnlockTimer->stop();
-        return;
-    }
-    m_strangerUnlockTimer->start(int(qBound<qint64>(1000, next - now + 500, 6LL * 60 * 60 * 1000)));
-}
-
-bool ZaloClient::currentConversationIsStranger() const {
-    return m_conversationModel->isStranger(m_currentConvId) && !m_blockedIds.contains(m_currentConvId);
-}
-
-QString ZaloClient::strangerBannerTitle() const {
-    const StrangerRank r = m_strangerRanks.value(m_currentConvId);
-    if (!r.title.isEmpty()) return r.title;
-    if (r.rank == 2) return L("Cảnh báo lừa đảo", "Scam warning");
-    if (r.rank == 1) return L("Cảnh giác lừa đảo", "Beware of scams");
-    return L("Người này chưa là bạn", "This person isn't your friend yet");
-}
-
-QString ZaloClient::strangerBannerText() const {
-    const StrangerRank r = m_strangerRanks.value(m_currentConvId);
-    if (!r.text.isEmpty()) return r.text;
-    if (r.rank == 2) return L("Cẩn trọng khi chia sẻ thông tin với người này.", "Be careful sharing information with this person.");
-    if (r.rank == 1) return L("Cẩn thận khi chia sẻ thông tin với người lạ", "Be mindful when sharing information with strangers");
-    return L("Lưu ý rủi ro lừa đảo từ người lạ.", "Watch out for scams from strangers.");
 }
 
 void ZaloClient::applyStrangerRank(const QString& id, const QJsonObject& data) {
@@ -3242,10 +3216,6 @@ void ZaloClient::applyStrangerRank(const QString& id, const QJsonObject& data) {
     if (!m_strangerRanks.contains(id)) dropOldestIfFull(m_strangerRanks);
     m_strangerRanks.insert(id, r);
     if (id == m_currentConvId) emit composerStateChanged();
-}
-
-void ZaloClient::setStrangerRankForTesting(const QString& id, const QJsonObject& data) {
-    applyStrangerRank(id, data);
 }
 
 void ZaloClient::refreshStrangerRank(const QString& convId) {
@@ -3276,10 +3246,6 @@ QString ZaloClient::composerLockReason() const {
         }
         return L("Bạn đã bị xóa khỏi nhóm", "You were removed from the group");
     }
-    if (isStrangerLocked(m_currentConvId))
-        return friendlyError(QString(), 804) + QLatin1Char(' ')
-               + L("Bạn có thể trả lời lại lúc %1.", "You can reply again at %1.")
-                     .arg(QDateTime::fromMSecsSinceEpoch(m_strangerLocks.value(m_currentConvId)).toString("HH:mm dd/MM/yyyy"));
     if (!isGroupThread(m_currentConvId)) return {};
     if (m_groupAdmin->settingsOf(m_currentConvId).value("lockSendMsg").toVariant().toInt() != 1) return {};
     const auto roster = m_groupRosters.constFind(m_currentConvId);
@@ -3348,9 +3314,10 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
     } else if (actType == "pinned_convers") {
         const bool pin = obj.value("action").toInt() == 1;
         for (const QJsonValue& v : obj.value("pinIds").toArray()) {
-            QString raw = v.toString();
+            QString raw = idOf(v);
             const bool isGroup = raw.startsWith('g');
             if (raw.startsWith('g') || raw.startsWith('u')) raw.remove(0, 1);
+            if (raw.isEmpty()) continue;
             if (pin) ensureConversation(raw, isGroup);
             m_conversationModel->setPinned(raw, pin);
             if (m_offlineStore && m_conversationModel->contains(raw)) m_offlineStore->saveConversation(m_conversationModel->conversation(raw));

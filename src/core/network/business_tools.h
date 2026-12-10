@@ -9,6 +9,8 @@
 
 #include <functional>
 
+#include "service_hooks.h"
+
 namespace Zalos::Core::Platform {
 class UiState;
 }
@@ -31,13 +33,9 @@ class BusinessTools : public QObject {
     Q_PROPERTY(QVariantList autoReplies READ autoReplies NOTIFY dataChanged FINAL)
 
 public:
-    struct Hooks {
-        std::function<ZaloSession*()> session;
+    struct Hooks : ServiceHooks {
         std::function<QString()> myUid;
         std::function<QString()> language;
-        std::function<void(const QString&)> notice;
-        std::function<QString(const QString&, int)> friendlyError;
-        std::function<QString(const QString&, const QString&)> tr;
     };
 
     BusinessTools(Hooks hooks, Platform::UiState* ui, QObject* parent = nullptr);

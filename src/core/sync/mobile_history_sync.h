@@ -190,7 +190,7 @@ private:
     void endV2OnStall(const QString& failure);
     void handleV2Control(const QString& act, const QJsonObject& data);
     void processNextV2Download();
-    bool handleV2BatchBytes(int batchType, const QByteArray& bytes, QString* error);
+    void startV2MetadataDecode(const QByteArray& bytes);
     void maybeFinishV2();
     V2::KeyPair loadOrCreateV2IdentityKey() const;
     void onBackupReady(const QJsonObject& data);
@@ -262,6 +262,7 @@ private:
     int m_v2SessionRetries{0};
     QStringList m_v2Spooled;
     bool m_v2Parsing{false};
+    bool m_v2MetaDecoding{false};
     int m_v2SpoolSeq{0};
     int m_v2SessionStart{0};
     int m_sessionTicks0{0};

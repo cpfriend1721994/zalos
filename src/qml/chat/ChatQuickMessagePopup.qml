@@ -11,6 +11,11 @@ ZPopup {
     objectName: "quickMsgPopup"
     property bool formOpen: false
     property real editId: 0
+    property real deleteTargetId: 0
+    function askDelete(id: real): void {
+        quickMsgPopup.deleteTargetId = id;
+        qmDeleteConfirm.open();
+    }
     function openQuickForm(id: real, keyword: string, content: string): void {
         quickMsgPopup.editId = id;
         qmKeywordField.text = keyword;
@@ -37,6 +42,25 @@ ZPopup {
         border.color: ThemeManager.borderColor
         border.width: 1
         radius: Theme.radiusMedium
+    }
+
+    ZConfirmDialog {
+        id: qmDeleteConfirm
+        objectName: "qmDeleteConfirmDialog"
+        maxWidth: 340
+        danger: true
+        title: I18n.t("Xóa tin nhắn nhanh này?", "Delete this quick message?")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.deleteQuickMessage(quickMsgPopup.deleteTargetId)
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
     }
 
     contentItem: Flickable {
@@ -215,19 +239,14 @@ ZPopup {
                             onClicked: quickMsgPopup.openQuickForm(JsonField.num(qmRow.modelData, "id"), JsonField.str(qmRow.modelData, "keyword"), JsonField.str(qmRow.modelData, "text"))
                         }
                     }
-                    Rectangle {
+                    ZIconButton {
                         Layout.preferredWidth: Theme.dp(26)
                         Layout.preferredHeight: Theme.dp(26)
-                        radius: width / 2
-                        color: qmDelMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
-                        ZIcon { anchors.centerIn: parent; name: "trash"; size: 14; color: Theme.badgeRed }
-                        MouseArea {
-                            id: qmDelMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.deleteQuickMessage(JsonField.num(qmRow.modelData, "id"))
-                        }
+                        iconName: "trash"
+                        iconSize: 14
+                        iconColor: Theme.badgeRed
+                        tooltip: I18n.t("Xóa tin nhắn nhanh", "Delete quick message")
+                        onClicked: quickMsgPopup.askDelete(JsonField.num(qmRow.modelData, "id"))
                     }
                 }
             }

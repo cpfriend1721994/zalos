@@ -91,7 +91,7 @@ public:
     void enqueueMessage(const QString& convId, const Models::MessageItem& item);
     void rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId);
     static QStringList rekeyStatements();
-    void removeForMessage(const QString& msgId, const QString& cliMsgId = QString());
+    void removeForMessage(const QString& convId, const QString& msgId, const QString& cliMsgId = QString());
     bool reassignMessage(const QString& fromMsgId, const QString& toMsgId);
     void removeForConversation(const QString& convId);
 
@@ -145,8 +145,6 @@ private:
     void startRescue(const QString& urlHash, const QString& src, const QString& url, const QString& msgId,
                      const QString& cliMsgId, const QString& convId, const QString& kind, const QString& fileName,
                      qint64 expectedBytes, qint64 msgTs);
-    bool rescueFromCache(const QString& urlHash, const QString& url, const QString& msgId, const QString& cliMsgId,
-                         const QString& convId, const QString& kind, const QString& fileName, qint64 msgTs);
     QString cacheSourceForUrl(const QString& url, const QString& kind) const;
     QString targetPathFor(const QString& kind, const QString& urlHash, const QString& url, const QString& fileName) const;
     QString containedPath(const QString& rel) const;
@@ -160,6 +158,7 @@ private:
     void markQueueState(const QString& urlHash, const QString& state, int attempts, qint64 nextRetryMs);
     void removeQueueEntry(const QString& urlHash);
     bool isRemoved(const QString& msgId, const QString& cliMsgId) const;
+    void rememberRemoved(const QString& id);
     bool claimQueueOwner(PendingTask* task) const;
     void removeFilesForWhere(const QString& whereClause, const QVariantList& binds);
 
@@ -187,7 +186,10 @@ private:
     QString m_lookupRoot;
     int m_batchDepth{0};
     QSet<QString> m_rescuing;
+    static constexpr int kMaxRemovedIds = 4096;
     QSet<QString> m_removedIds;
+    QStringList m_removedOrder;
+    QSet<QString> m_rescueFailed;
     bool m_batchOpen{false};
 
     QNetworkAccessManager* m_nam{nullptr};

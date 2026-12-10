@@ -236,12 +236,12 @@ Item {
             Layout.topMargin: 6
             sourceComponent: Item {
                 id: datePill
-                implicitHeight: 30
+                implicitHeight: Theme.dp(30)
                 Rectangle {
                     anchors.centerIn: parent
                     width: dateText.implicitWidth + 20
-                    height: 22
-                    radius: 10
+                    height: Theme.dp(22)
+                    radius: Theme.dp(10)
                     color: Theme.timestampPill
                     Text {
                         textFormat: Text.PlainText
@@ -1151,7 +1151,7 @@ Item {
                         Loader {
                             active: msgRow.isContactCard && !msgRow.isRecalled
                             visible: active
-                            Layout.preferredWidth: Math.min(280, bubbleRect.innerMax)
+                            Layout.preferredWidth: Math.min(Theme.dp(280), bubbleRect.innerMax)
                             sourceComponent: ChatContactCard {
                                 extra: msgRow.extra
                                 mediaUrl: msgRow.mediaUrl

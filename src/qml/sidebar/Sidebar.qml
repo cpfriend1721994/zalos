@@ -402,7 +402,7 @@ Rectangle {
                             }
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
-                                onTapped: (point) => searchInputEditMenu.openAt(point.position)
+                                onTapped: function(point) { searchInputEditMenu.openAt(point.position); }
                             }
                             objectName: "sidebarSearchInput"
                             Layout.fillWidth: true
@@ -1184,8 +1184,10 @@ Rectangle {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: (point) => root.openConvMenuFor(hiddenRow.convId, true,
-                                                              hiddenRow.mapToItem(root, point.position.x, point.position.y))
+                    onTapped: function(point) {
+                        const pos = hiddenRow.mapToItem(root, point.position.x, point.position.y);
+                        root.openConvMenuFor(hiddenRow.convId, true, pos);
+                    }
                 }
                 SearchHitRow {
                     anchors.fill: parent
@@ -1249,306 +1251,26 @@ Rectangle {
                 onTriggered: convList.now = TextUtils.nowMs()
             }
 
-            function relativeTime(ts: real, fallback: string, nowMs: double): string {
-                if (!ts || ts < 946684800000) return fallback || "";
-                var diffMin = Math.floor((nowMs - ts) / 60000);
-                if (diffMin < 1) return I18n.t("Vừa xong", "Now");
-                if (diffMin < 60) return diffMin + I18n.t(" phút", " min");
-                var diffHour = Math.floor(diffMin / 60);
-                if (diffHour < 24) return diffHour + I18n.t(" giờ", " h");
-                var diffDay = Math.floor(diffHour / 24);
-                if (diffDay < 7) return diffDay + I18n.t(" ngày", " d");
-                return Qt.formatDate(new Date(ts), "dd/MM");
-            }
-
-            delegate: Rectangle {
-                id: itemDelegate
-                required property string id
-                required property string name
-                required property string avatarUrl
-                required property bool isOnline
-                required property bool isGroup
-                required property int memberCount
-                required property var memberAvatars
-                required property int unreadCount
-                required property bool hasUnreadMention
-                required property bool isPinned
-                required property bool isMuted
-                required property bool isHidden
-                required property bool isOfficial
-                required property bool isTyping
-                required property string draft
-                required property string lastMessage
-                required property string senderPrefix
-                required property string tag
-                required property string tagColor
-                required property double lastTs
-                required property string timestamp
-                required property int labelId
-                property bool reusing: false
-
-                ListView.onPooled: itemDelegate.reusing = true
-                ListView.onReused: itemDelegate.reusing = false
-
-                width: convList.width
-                height: root.rowHeight
-                color: "transparent"
-
-                Item {
-                    id: rowBackground
-                    readonly property bool selected: ZaloClient.currentConversationId === itemDelegate.id
-                    anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
-                    anchors.topMargin: 2
-                    anchors.bottomMargin: 2
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 8
-                        color: ThemeManager.pinnedColor
-                        opacity: itemDelegate.isPinned && !rowBackground.selected && !mouseArea.containsMouse ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity {
-                            enabled: !itemDelegate.reusing
-                            NumberAnimation { duration: 130 }
-                        }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 8
-                        color: ThemeManager.hoverColor
-                        opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity {
-                            enabled: !itemDelegate.reusing
-                            NumberAnimation { duration: 130 }
-                        }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 8
-                        color: ThemeManager.selectedColor
-                        opacity: rowBackground.selected ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity {
-                            enabled: !itemDelegate.reusing
-                            NumberAnimation { duration: 130 }
-                        }
-                    }
+            delegate: ConversationRow {
+                id: convRow
+                listWidth: convList.width
+                rowHeight: root.rowHeight
+                shortWindow: root.shortWindow
+                now: convList.now
+                initialNow: convList.initialNow
+                onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
+                    if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);
+                    else ZaloClient.selectConversation(convId, convName, convAvatar);
                 }
-
-                MouseArea {
-                    id: mouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: function(mouse) {
-                        if (mouse.button === Qt.RightButton) {
-                            const convId = itemDelegate.id;
-                            const pinned = itemDelegate.isPinned;
-                            const muted = itemDelegate.isMuted;
-                            const unread = itemDelegate.unreadCount > 0;
-                            const labelId = itemDelegate.labelId;
-                            const pos = mouseArea.mapToItem(root, mouse.x, mouse.y);
-                            const marked = ZaloClient.isMarkedUnread(convId);
-                            root.openConvMenu(convId, pinned, muted, unread, marked, labelId, false, pos);
-                            return;
-                        }
-                        if (ZaloClient.needsHiddenPin(itemDelegate.id)) ZaloClient.requestHiddenFlow("open", itemDelegate.id, false);
-                        else ZaloClient.selectConversation(itemDelegate.id, itemDelegate.name, itemDelegate.avatarUrl);
-                    }
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 12
-
-                    ZAvatar {
-                        Layout.alignment: Qt.AlignVCenter
-                        size: root.shortWindow ? 40 : 48
-                        avatarUrl: (itemDelegate.avatarUrl && itemDelegate.avatarUrl.length > 0) ? itemDelegate.avatarUrl : ""
-                        name: itemDelegate.name
-                        isOnline: itemDelegate.isOnline
-                        isGroup: itemDelegate.isGroup
-                        isVerified: itemDelegate.isOfficial
-                        memberCount: itemDelegate.memberCount
-                        memberAvatars: itemDelegate.memberAvatars
-                        showStatusDot: !itemDelegate.isGroup && !itemDelegate.isOfficial
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Theme.dp(20)
-
-                            Text {
-                                text: itemDelegate.name && itemDelegate.name.length > 0
-                                      ? itemDelegate.name
-                                      : (itemDelegate.isGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                                textFormat: Text.PlainText
-                                font.family: Theme.fontFamily
-                                font.weight: (itemDelegate.unreadCount > 0) ? Font.DemiBold : Font.Normal
-                                font.pixelSize: Theme.fontBodyLarge
-                                color: ThemeManager.textColor
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-
-                            Text {
-                                textFormat: Text.PlainText
-                                visible: text.length > 0
-                                text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp,
-                                                            (convList.initialNow - itemDelegate.lastTs) < 604800000 ? convList.now : convList.initialNow)
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontCaption
-                                color: itemDelegate.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Theme.dp(18)
-                            spacing: Theme.dp(6)
-
-                            Text {
-                                text: {
-                                    if (itemDelegate.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
-                                    if (itemDelegate.isTyping) return I18n.t("Đang soạn tin...", "Typing...");
-                                    if (ZaloClient.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
-                                    if (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) {
-                                        return I18n.t("[Bản nháp] ", "[Draft] ") + TextUtils.flattenLines(itemDelegate.draft);
-                                    }
-                                    if (itemDelegate.lastMessage && itemDelegate.lastMessage.length > 0) {
-                                        return TextUtils.flattenLines(TextUtils.localizeNotice((itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage,
-                                                                                               I18n.currentLanguage === "en"));
-                                    }
-                                    if (itemDelegate.isGroup) {
-                                        return itemDelegate.memberCount > 0
-                                               ? (itemDelegate.memberCount + I18n.t(" thành viên", " members"))
-                                               : I18n.t("Chưa có tin nhắn", "No messages yet");
-                                    }
-                                    if (itemDelegate.isOnline) {
-                                        return I18n.t("Đang hoạt động", "Active now");
-                                    }
-                                    return I18n.t("Chưa có tin nhắn", "No messages yet");
-                                }
-                                textFormat: Text.PlainText
-                                font.italic: itemDelegate.isTyping
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: itemDelegate.isTyping ? Theme.zaloBlue
-                                     : (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
-                                     : (!itemDelegate.lastMessage && itemDelegate.isOnline) ? Theme.onlineGreen
-                                     : (itemDelegate.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
-                                font.weight: Font.Normal
-                                elide: Text.ElideRight
-                                wrapMode: Text.NoWrap
-                                maximumLineCount: 1
-                                Layout.fillWidth: true
-                            }
-
-                            Rectangle {
-                                objectName: "convTagPill"
-                                visible: itemDelegate.tag && itemDelegate.tag.length > 0
-                                readonly property real pillWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
-                                Layout.preferredWidth: pillWidth
-                                Layout.minimumWidth: pillWidth
-                                Layout.maximumWidth: pillWidth
-                                Layout.preferredHeight: Theme.dp(16)
-                                Layout.alignment: Qt.AlignVCenter
-                                radius: Theme.dp(3)
-                                color: (itemDelegate.tagColor && itemDelegate.tagColor.length > 0) ? itemDelegate.tagColor : Theme.zaloBlue
-
-                                Text {
-                                    id: tagText
-                                    objectName: "convTagText"
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.leftMargin: Theme.dp(4)
-                                    anchors.rightMargin: Theme.dp(4)
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: itemDelegate.tag ? itemDelegate.tag : ""
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontMicro
-                                    font.weight: Font.DemiBold
-                                    color: "#FFFFFF"
-                                }
-                            }
-
-                            ZIcon {
-                                name: "bell_off"
-                                size: 12
-                                visible: itemDelegate.isMuted
-                                color: ThemeManager.secondaryTextColor
-                            }
-
-                            ZIcon {
-                                name: "pin"
-                                size: 12
-                                visible: itemDelegate.isPinned
-                                color: ThemeManager.secondaryTextColor
-                            }
-
-                            Rectangle {
-                                objectName: "mentionBadge"
-                                Layout.preferredWidth: Theme.dp(20)
-                                Layout.minimumWidth: Theme.dp(20)
-                                Layout.preferredHeight: Theme.dp(20)
-                                Layout.alignment: Qt.AlignVCenter
-                                radius: Theme.dp(10)
-                                color: Theme.zaloBlue
-                                visible: itemDelegate.hasUnreadMention && itemDelegate.unreadCount > 0
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "@"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSmall
-                                    font.weight: Font.DemiBold
-                                    color: "#FFFFFF"
-                                }
-                            }
-
-                            Rectangle {
-                                objectName: "convUnreadBadge"
-                                readonly property real badgeWidth: Math.max(unreadBadgeText.implicitWidth + Theme.dp(10), Theme.dp(20))
-                                Layout.preferredWidth: badgeWidth
-                                Layout.minimumWidth: badgeWidth
-                                Layout.preferredHeight: Theme.dp(20)
-                                Layout.alignment: Qt.AlignVCenter
-                                radius: Theme.dp(10)
-                                color: Theme.badgeRed
-                                visible: itemDelegate.unreadCount > 0
-                                scale: itemDelegate.unreadCount > 0 ? 1.0 : 0.0
-                                Behavior on scale {
-                                    enabled: !itemDelegate.reusing
-                                    NumberAnimation { duration: 180; easing.type: Easing.OutBack }
-                                }
-
-                                Text {
-                                    textFormat: Text.PlainText
-                                    id: unreadBadgeText
-                                    anchors.centerIn: parent
-                                    text: itemDelegate.unreadCount > 99 ? "99+" : itemDelegate.unreadCount
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                    font.weight: Font.DemiBold
-                                    color: "#FFFFFF"
-                                }
-                            }
-                        }
-                    }
+                onContextMenuRequested: function(x: real, y: real): void {
+                    const convId = convRow.id;
+                    const pinned = convRow.isPinned;
+                    const muted = convRow.isMuted;
+                    const unread = convRow.unreadCount > 0;
+                    const labelId = convRow.labelId;
+                    const pos = convRow.mapToItem(root, x, y);
+                    const marked = ZaloClient.isMarkedUnread(convId);
+                    root.openConvMenu(convId, pinned, muted, unread, marked, labelId, false, pos);
                 }
             }
         }
@@ -1584,8 +1306,10 @@ Rectangle {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: (point) => root.openConvMenuFor(personRow.convId, false,
-                                                              personRow.mapToItem(root, point.position.x, point.position.y))
+                    onTapped: function(point) {
+                        const pos = personRow.mapToItem(root, point.position.x, point.position.y);
+                        root.openConvMenuFor(personRow.convId, false, pos);
+                    }
                 }
                 SearchHitRow {
                     anchors.fill: parent

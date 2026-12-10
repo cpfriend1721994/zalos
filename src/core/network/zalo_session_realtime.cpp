@@ -507,7 +507,9 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
             const QJsonValue existing = m_queueCursors.value(queueKey);
             quint64 oldNum = 0;
             quint64 newNum = 0;
-            if (!parseCursorUint64(existing, &oldNum) || !parseCursorUint64(cursor, &newNum) || newNum >= oldNum) {
+            const bool hasOld = parseCursorUint64(existing, &oldNum);
+            const bool hasNew = parseCursorUint64(cursor, &newNum);
+            if (!hasOld || (hasNew && newNum >= oldNum)) {
                 m_queueCursors.insert(queueKey, cursor);
                 scheduleQueueCursorSave();
             }
@@ -572,14 +574,20 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
             for (const QJsonValue& v : data.value("seens").toArray()) {
                 const QJsonObject seen = v.toObject();
                 const QString thread = seen.value("idTo").toVariant().toString();
-                emit seenReceived(thread, seen.value("msgId").toVariant().toString(), thread, false);
+                const QString msgId = seen.value("msgId").toVariant().toString();
+                if (thread.isEmpty() || msgId.isEmpty()) continue;
+                emit seenReceived(thread, msgId, thread, false);
             }
         } else {
             for (const QJsonValue& v : data.value("groupSeens").toArray()) {
                 const QJsonObject seen = v.toObject();
+                const QString groupId = seen.value("groupId").toVariant().toString();
+                const QString msgId = seen.value("msgId").toVariant().toString();
+                if (groupId.isEmpty() || msgId.isEmpty()) continue;
                 for (const QJsonValue& u : seen.value("seenUids").toArray()) {
-                    emit seenReceived(seen.value("groupId").toVariant().toString(),
-                                      seen.value("msgId").toVariant().toString(), u.toVariant().toString(), true);
+                    const QString uid = u.toVariant().toString();
+                    if (uid.isEmpty()) continue;
+                    emit seenReceived(groupId, msgId, uid, true);
                 }
             }
         }

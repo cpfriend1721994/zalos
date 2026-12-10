@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.5.0 LANGUAGES CXX)
+project(zalos VERSION 1.5.1 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
@@ -248,6 +248,7 @@ set(ZALOS_APP_SOURCES
     src/core/platform/desktop_notifications.cpp
     src/core/media/software_video_item.h
     src/core/media/software_video_item.cpp
+    src/core/network/service_hooks.h
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp
     src/core/network/label_manager.h
@@ -322,6 +323,7 @@ qt_add_qml_module(zalos_app
         src/qml/Main.qml
         src/qml/sidebar/NavigationRail.qml
         src/qml/sidebar/Sidebar.qml
+        src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
         src/qml/chat/ChatComposerToolbar.qml
@@ -640,7 +642,7 @@ if(BUILD_TESTING)
     target_compile_definitions(test_qml_gates PRIVATE
         ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-        ZALOS_AOT_MIN=98.9)
+        ZALOS_AOT_MIN=99)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)

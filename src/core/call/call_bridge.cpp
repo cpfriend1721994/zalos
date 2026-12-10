@@ -151,11 +151,11 @@ CallBridge::~CallBridge() {
     shutdown();
     const QList<QProcess*> retiring = m_retiringEngines;
     for (QProcess* p : retiring) {
-        if (p->state() == QProcess::NotRunning) continue;
-        if (!p->waitForFinished(1500)) {
+        if (p->state() != QProcess::NotRunning && !p->waitForFinished(1500)) {
             p->kill();
             p->waitForFinished(500);
         }
+        p->disconnect();
     }
     if (m_videoThread) {
         m_videoThread->quit();
@@ -1022,6 +1022,10 @@ CameraSender* CallBridge::cameraSender() {
             if (phase() != QLatin1String("connected") || (!m_cameraOn && !m_screenShareOn)) return;
             if (!m_uiSocket || m_uiSocket->state() != QAbstractSocket::ConnectedState) return;
             if (au.isEmpty() || au.size() > 4 * 1024 * 1024) return;
+            if (!key && m_uiSocket->bytesToWrite() > 2 * au.size()) {
+                m_cameraSender->requestKeyFrame();
+                return;
+            }
             const QJsonObject head{{"action", "videoFrame"}, {"key", key}, {"screen", m_screenShareOn},
                                    {"w", w}, {"h", h}, {"bin", au.size()}};
             QByteArray line = QJsonDocument(head).toJson(QJsonDocument::Compact);

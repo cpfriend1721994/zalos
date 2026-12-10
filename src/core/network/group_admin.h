@@ -11,6 +11,8 @@
 
 #include <functional>
 
+#include "service_hooks.h"
+
 namespace Zalos::Core::Network {
 
 class ZaloSession;
@@ -32,13 +34,9 @@ class GroupAdmin : public QObject {
     Q_PROPERTY(QVariantMap preview READ preview NOTIFY joinChanged FINAL)
 
 public:
-    struct Hooks {
-        std::function<ZaloSession*()> session;
+    struct Hooks : ServiceHooks {
         std::function<QString(const QString&)> myRole;
         std::function<bool(const QString&)> isMember;
-        std::function<void(const QString&)> notice;
-        std::function<QString(const QString&, int)> friendlyError;
-        std::function<QString(const QString&, const QString&)> tr;
         std::function<void(const QString&)> groupChanged;
         std::function<void(const QString&, const QString&, const QString&)> openGroup;
     };

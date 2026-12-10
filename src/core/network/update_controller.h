@@ -2,6 +2,9 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "platform/app_updater.h"
+
+#include <QJsonArray>
 #include <QObject>
 #include <QString>
 
@@ -20,11 +23,11 @@ class UpdateController : public QObject {
     Q_PROPERTY(int updateCheckHours READ updateCheckHours WRITE setUpdateCheckHours NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool autoInstallUpdates READ autoInstallUpdates WRITE setAutoInstallUpdates NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString lastUpdateCheckText READ lastUpdateCheckText NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool inAppUpdateSupported READ inAppUpdateSupported CONSTANT FINAL)
+    Q_PROPERTY(bool inAppUpdateSupported READ inAppUpdateSupported NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(QString updateUrl READ updateUrl NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString packageKind READ packageKind CONSTANT FINAL)
+    Q_PROPERTY(QString packageKind READ packageKind NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool canInAppUpdate READ canInAppUpdate NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool updatingApp READ updatingApp NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(qreal updateProgress READ updateProgress NOTIFY updateCheckChanged FINAL)
@@ -87,6 +90,8 @@ private:
     QString L(const QString& vi, const QString& en) const;
     QString appVersion() const;
     QNetworkAccessManager* ensureUpdateNam();
+    void applyPackageKind(Platform::PackageKind kind);
+    void selectReleaseAssets();
 
     enum class UpdateCheckState {
         Idle,
@@ -118,6 +123,10 @@ private:
     QString m_updateAssetName;
     QString m_updateAssetUrl;
     QString m_updateShaSumsUrl;
+    Platform::PackageKind m_packageKind{Platform::PackageKind::Unknown};
+    bool m_packageKindReady{false};
+    QJsonArray m_releaseAssets;
+    bool m_releaseAssetsPending{false};
     QString m_updateSavedPath;
     QString m_updateNotes;
     QString m_whatsNewVersion;

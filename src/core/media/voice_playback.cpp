@@ -6,7 +6,9 @@
 #include <QAudioOutput>
 #include <QDebug>
 #include <QMediaPlayer>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 #include <QPlaybackOptions>
+#endif
 #include <QTimer>
 #include <QUrl>
 

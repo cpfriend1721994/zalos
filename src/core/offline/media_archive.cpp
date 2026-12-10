@@ -218,6 +218,8 @@ void MediaArchive::unbindAccount() {
     m_activeReplies.clear();
     m_inFlight.clear();
     m_removedIds.clear();
+    m_removedOrder.clear();
+    m_rescueFailed.clear();
     closeIndexDatabase();
     for (QNetworkReply* reply : replies) {
         if (reply) reply->abort();
@@ -302,7 +304,7 @@ void MediaArchive::beginBatch() {
 
 void MediaArchive::endBatch() {
     if (m_batchDepth == 0 || --m_batchDepth > 0) return;
-    if (m_batchOpen && m_db.isOpen()) m_db.commit();
+    if (m_batchOpen && m_db.isOpen() && !m_db.commit()) m_db.rollback();
     m_batchOpen = false;
 }
 
@@ -423,9 +425,9 @@ void MediaArchive::startRescue(const QString& urlHash, const QString& src, const
         const bool copied = QFile::copy(src, dst);
         if (copied) QFile::setPermissions(dst, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         const qint64 sz = copied ? QFileInfo(dst).size() : 0;
-        MediaArchive* target = self.data();
-        if (!target) return;
-        QMetaObject::invokeMethod(target, [=]() {
+        QCoreApplication* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [=]() {
             if (!self) return;
             self->m_rescuing.remove(urlHash);
             if (self->m_accountDir != accountDir) {
@@ -433,11 +435,13 @@ void MediaArchive::startRescue(const QString& urlHash, const QString& src, const
                 return;
             }
             if (sz > 0 && self->insertMediaItem(urlHash, url, msgId, cliMsgId, convId, kind, rel, fileName, sz, msgTs)) {
+                self->m_rescueFailed.remove(urlHash);
                 self->removeQueueEntry(urlHash);
                 self->scheduleStatsRefresh();
                 return;
             }
             QFile::remove(dst);
+            self->m_rescueFailed.insert(urlHash);
             self->queueUrl(convId, msgId, cliMsgId, kind, url, fileName, expectedBytes, msgTs, false);
         }, Qt::QueuedConnection);
     });
@@ -532,26 +536,6 @@ QString MediaArchive::targetPathFor(const QString& kind, const QString& urlHash,
     return sub + QLatin1Char('/') + urlHash + suffixFromUrlOrName(url, fileName, sub);
 }
 
-bool MediaArchive::rescueFromCache(const QString& urlHash, const QString& url, const QString& msgId, const QString& cliMsgId,
-                                   const QString& convId, const QString& kind, const QString& fileName, qint64 msgTs) {
-    const QString src = cacheSourceForUrl(url, kind);
-    if (src.isEmpty()) return false;
-    const QString rel = targetPathFor(kind, urlHash, url, fileName);
-    const QString dst = containedPath(rel);
-    if (dst.isEmpty()) return false;
-    QDir().mkpath(QFileInfo(dst).absolutePath());
-    QFile::remove(dst);
-    if (!QFile::copy(src, dst)) return false;
-    QFile::setPermissions(dst, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    const qint64 sz = QFileInfo(dst).size();
-    if (sz <= 0 || !insertMediaItem(urlHash, url, msgId, cliMsgId, convId, kind, rel, fileName, sz, msgTs)) {
-        QFile::remove(dst);
-        return false;
-    }
-    removeQueueEntry(urlHash);
-    return true;
-}
-
 bool MediaArchive::insertMediaItem(const QString& urlHash, const QString& url, const QString& msgId, const QString& cliMsgId,
                                    const QString& convId, const QString& kind, const QString& localPath, const QString& fileName,
                                    qint64 sizeBytes, qint64 msgTs) {
@@ -603,6 +587,10 @@ void MediaArchive::pumpQueue() {
             excludeSql << QStringLiteral("?");
             binds << h;
         }
+        for (const QString& h : std::as_const(m_rescuing)) {
+            excludeSql << QStringLiteral("?");
+            binds << h;
+        }
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         QString sql = QStringLiteral(
             "SELECT url_hash, url, msg_id, cli_msg_id, conv_id, kind, file_name, expected_bytes, msg_ts, attempts "
@@ -640,8 +628,10 @@ void MediaArchive::pumpQueue() {
             markQueueState(task.urlHash, QStringLiteral("failed"), kMaxAttempts, 0);
             continue;
         }
-        if (rescueFromCache(task.urlHash, task.url, task.msgId, task.cliMsgId, task.convId, task.kind, task.fileName, task.msgTs)) {
-            scheduleStatsRefresh();
+        const QString rescueSrc = m_rescueFailed.contains(task.urlHash) ? QString() : cacheSourceForUrl(task.url, task.kind);
+        if (!rescueSrc.isEmpty() && !containedPath(targetPathFor(task.kind, task.urlHash, task.url, task.fileName)).isEmpty()) {
+            startRescue(task.urlHash, rescueSrc, task.url, task.msgId, task.cliMsgId, task.convId, task.kind, task.fileName,
+                        task.expectedBytes, task.msgTs);
             continue;
         }
         task.attempts += 1;
@@ -892,7 +882,7 @@ void MediaArchive::removeFilesForWhere(const QString& whereClause, const QVarian
         QMutexLocker locker(&m_lookupMutex);
         for (const QString& u : urls) m_urlToPath.remove(lookupKey(u));
     }
-    refreshStatsNow();
+    scheduleStatsRefresh();
 }
 
 bool MediaArchive::isRemoved(const QString& msgId, const QString& cliMsgId) const {
@@ -912,17 +902,25 @@ bool MediaArchive::claimQueueOwner(PendingTask* task) const {
     return !isRemoved(task->msgId, task->cliMsgId);
 }
 
-void MediaArchive::removeForMessage(const QString& msgId, const QString& cliMsgId) {
-    if (!m_db.isOpen() || (msgId.isEmpty() && cliMsgId.isEmpty())) return;
-    if (!msgId.isEmpty()) m_removedIds.insert(msgId);
-    if (!cliMsgId.isEmpty()) m_removedIds.insert(cliMsgId);
-    if (!msgId.isEmpty() && !cliMsgId.isEmpty() && msgId != cliMsgId) {
-        removeFilesForWhere(QStringLiteral("msg_id = ? OR cli_msg_id = ? OR msg_id = ?"),
-                            {msgId, cliMsgId, cliMsgId});
-    } else {
-        const QString target = msgId.isEmpty() ? cliMsgId : msgId;
-        removeFilesForWhere(QStringLiteral("msg_id = ? OR cli_msg_id = ?"), {target, target});
+void MediaArchive::removeForMessage(const QString& convId, const QString& msgId, const QString& cliMsgId) {
+    if (!m_db.isOpen() || convId.isEmpty() || (msgId.isEmpty() && cliMsgId.isEmpty())) return;
+    rememberRemoved(msgId);
+    rememberRemoved(cliMsgId);
+    QStringList ids;
+    for (const QString& id : {msgId, cliMsgId}) {
+        if (!id.isEmpty() && !ids.contains(id)) ids << id;
     }
+    for (const QString& id : std::as_const(ids)) {
+        removeFilesForWhere(QStringLiteral("conv_id = ? AND msg_id = ?"), {convId, id});
+        removeFilesForWhere(QStringLiteral("conv_id = ? AND cli_msg_id <> '' AND cli_msg_id = ?"), {convId, id});
+    }
+}
+
+void MediaArchive::rememberRemoved(const QString& id) {
+    if (id.isEmpty() || m_removedIds.contains(id)) return;
+    m_removedIds.insert(id);
+    m_removedOrder.append(id);
+    while (m_removedOrder.size() > kMaxRemovedIds) m_removedIds.remove(m_removedOrder.takeFirst());
 }
 
 bool MediaArchive::reassignMessage(const QString& fromMsgId, const QString& toMsgId) {
@@ -959,7 +957,7 @@ void MediaArchive::clearArchive() {
         QDir(QDir(m_accountDir).filePath(sub)).removeRecursively();
         QDir().mkpath(QDir(m_accountDir).filePath(sub));
     }
-    refreshStatsNow();
+    scheduleStatsRefresh();
 }
 
 void MediaArchive::refreshStatsNow() {

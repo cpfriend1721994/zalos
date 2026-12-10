@@ -12,6 +12,8 @@
 
 #include <functional>
 
+#include "service_hooks.h"
+
 namespace Zalos::Core::Network {
 
 class ZaloSession;
@@ -28,12 +30,8 @@ class LabelManager : public QObject {
     Q_PROPERTY(bool manageOpen READ manageOpen WRITE setManageOpen NOTIFY manageOpenChanged FINAL)
 
 public:
-    struct Hooks {
-        std::function<ZaloSession*()> session;
+    struct Hooks : ServiceHooks {
         std::function<bool(const QString&)> isGroup;
-        std::function<void(const QString&)> notice;
-        std::function<QString(const QString&, int)> friendlyError;
-        std::function<QString(const QString&, const QString&)> tr;
         std::function<void(const QHash<QString, QVariantMap>&)> apply;
         std::function<void(const QJsonObject&)> persist;
     };

@@ -30,10 +30,26 @@
 #include <QUrl>
 #include <QVersionNumber>
 
+#include <optional>
+
 namespace Zalos::Core::Network {
 
 UpdateController::UpdateController(std::function<QString(const QString&, const QString&)> tr, QObject* parent)
     : QObject(parent), m_tr(std::move(tr)) {
+    if (const std::optional<Platform::PackageKind> fast = Platform::fastRuntimePackageKind()) {
+        m_packageKind = *fast;
+        m_packageKindReady = true;
+    } else {
+        const QPointer<UpdateController> guard(this);
+        QThreadPool::globalInstance()->start([guard]() {
+            const Platform::PackageKind kind = Platform::probeRuntimePackageKind();
+            QObject* app = QCoreApplication::instance();
+            if (!app) return;
+            QMetaObject::invokeMethod(app, [guard, kind]() {
+                if (guard) guard->applyPackageKind(kind);
+            }, Qt::QueuedConnection);
+        });
+    }
     m_updateTimer = new QTimer(this);
     m_updateTimer->setInterval(30 * 60 * 1000);
     connect(m_updateTimer, &QTimer::timeout, this, [this]() { maybeAutoCheckUpdates(false); });
@@ -63,21 +79,38 @@ int UpdateController::compareVersions(const QString& a, const QString& b) {
 }
 
 QString UpdateController::packageKind() const {
-    return Platform::packageKindKey(Platform::detectRuntimePackageKind());
+    return m_packageKindReady ? Platform::packageKindKey(m_packageKind) : QString();
 }
 
 bool UpdateController::inAppUpdateSupported() const {
-    const auto kind = Platform::detectRuntimePackageKind();
-    return kind == Platform::PackageKind::AppImage || kind == Platform::PackageKind::Deb || kind == Platform::PackageKind::Rpm;
+    return m_packageKind == Platform::PackageKind::AppImage || m_packageKind == Platform::PackageKind::Deb
+           || m_packageKind == Platform::PackageKind::Rpm;
 }
 
 bool UpdateController::canInAppUpdate() const {
-    const auto kind = Platform::detectRuntimePackageKind();
     return m_updateAvailable
            && !m_updateAssetUrl.isEmpty()
-           && (kind == Platform::PackageKind::AppImage
-               || kind == Platform::PackageKind::Deb
-               || kind == Platform::PackageKind::Rpm);
+           && (m_packageKind == Platform::PackageKind::AppImage
+               || m_packageKind == Platform::PackageKind::Deb
+               || m_packageKind == Platform::PackageKind::Rpm);
+}
+
+void UpdateController::applyPackageKind(Platform::PackageKind kind) {
+    m_packageKind = kind;
+    m_packageKindReady = true;
+    const bool assetsPending = m_releaseAssetsPending;
+    m_releaseAssetsPending = false;
+    if (assetsPending) selectReleaseAssets();
+    emit updateCheckChanged();
+    if (assetsPending) handleUpdateFound();
+}
+
+void UpdateController::selectReleaseAssets() {
+    if (!m_packageKindReady) return;
+    const auto selected = Platform::selectAssetsForKind(m_packageKind, QSysInfo::currentCpuArchitecture(), m_releaseAssets);
+    m_updateAssetName = selected.package.name;
+    m_updateAssetUrl = selected.package.url;
+    m_updateShaSumsUrl = selected.sha256Sums.url;
 }
 
 QString UpdateController::updateStatus() const {
@@ -138,6 +171,7 @@ void UpdateController::checkForUpdates() {
     m_updateAssetName.clear();
     m_updateAssetUrl.clear();
     m_updateShaSumsUrl.clear();
+    m_releaseAssetsPending = false;
     m_updateSavedPath.clear();
     m_updateNotes.clear();
     m_updateState = UpdateCheckState::Checking;
@@ -182,13 +216,9 @@ void UpdateController::checkForUpdates() {
         if (compareVersions(tag, guard->appVersion()) > 0) {
             guard->m_updateAvailable = true;
             guard->m_updateState = UpdateCheckState::Available;
-            const auto selected = Platform::selectAssetsForKind(
-                Platform::detectRuntimePackageKind(),
-                QSysInfo::currentCpuArchitecture(),
-                obj.value(QStringLiteral("assets")).toArray());
-            guard->m_updateAssetName = selected.package.name;
-            guard->m_updateAssetUrl = selected.package.url;
-            guard->m_updateShaSumsUrl = selected.sha256Sums.url;
+            guard->m_releaseAssets = obj.value(QStringLiteral("assets")).toArray();
+            guard->m_releaseAssetsPending = !guard->m_packageKindReady;
+            guard->selectReleaseAssets();
         } else {
             guard->m_updateAvailable = false;
             guard->m_updateState = UpdateCheckState::UpToDate;
@@ -340,7 +370,7 @@ QString UpdateController::releaseNotesText(const QString& markdown) {
 void UpdateController::installAvailableUpdate() {
     if (m_updatingApp || m_checkingUpdate || !canInAppUpdate()) return;
 
-    const auto kind = Platform::detectRuntimePackageKind();
+    const Platform::PackageKind kind = m_packageKind;
     const QString appImageTarget = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
     if (m_updateShaSumsUrl.isEmpty()) {
         m_updateState = UpdateCheckState::VerifyFailed;

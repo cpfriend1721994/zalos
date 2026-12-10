@@ -33,7 +33,7 @@ ColumnLayout {
                                                                                      : root.senderName)
     readonly property string actionText: I18n.t(root.pollTextVi, root.pollTextEn)
     readonly property string shortQuestion: root.question.length > 50 ? TextUtils.substring(root.question, 0, 50) + "…" : root.question
-    readonly property real cardWidth: Math.min(360, root.availableWidth - 48)
+    readonly property real cardWidth: Math.min(Theme.dp(360), root.availableWidth - Theme.dp(48))
     readonly property bool canPick: root.loaded && ZaloClient.pollRevision >= 0 && ZaloClient.pollCanPick(root.pollId)
     readonly property bool multiChoice: ZaloClient.pollRevision >= 0 && ZaloClient.pollMultiChoice(root.pollId)
     readonly property bool joined: ZaloClient.pollRevision >= 0 && ZaloClient.pollJoined(root.pollId)

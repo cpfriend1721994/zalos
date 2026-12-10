@@ -37,6 +37,7 @@ class QNetworkAccessManager;
 #include "offline/media_archive.h"
 #include "offline/data_transfer.h"
 #include "network/zalo_api_client.h"
+#include "network/service_hooks.h"
 #include "network/group_admin.h"
 #include "network/label_manager.h"
 #include "network/sticker_store.h"
@@ -117,7 +118,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hasLoginError READ hasLoginError NOTIFY loginStatusChanged FINAL)
     Q_PROPERTY(QString loginStatusMessage READ loginStatusMessage NOTIFY loginStatusChanged FINAL)
     Q_PROPERTY(QString qrImageUrl READ qrImageUrl NOTIFY qrCodeChanged FINAL)
-    Q_PROPERTY(QString qrCodeData READ qrCodeData NOTIFY qrCodeChanged FINAL)
     Q_PROPERTY(int qrSecondsRemaining READ qrSecondsRemaining NOTIFY qrTimerTick FINAL)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY qrMatrixChanged FINAL)
     Q_PROPERTY(QVariantList qrMatrix READ qrMatrix NOTIFY qrMatrixChanged FINAL)
@@ -136,10 +136,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool currentConversationCanShareContact READ currentConversationCanShareContact NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(QString composerLockReason READ composerLockReason NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(bool composerLockDeletable READ composerLockDeletable NOTIFY composerStateChanged FINAL)
-    Q_PROPERTY(bool currentConversationIsStranger READ currentConversationIsStranger NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(int strangerRank READ strangerRank NOTIFY composerStateChanged FINAL)
-    Q_PROPERTY(QString strangerBannerTitle READ strangerBannerTitle NOTIFY composerStateChanged FINAL)
-    Q_PROPERTY(QString strangerBannerText READ strangerBannerText NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(int currentConversationMemberCount READ currentConversationMemberCount NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationPinned READ currentConversationPinned NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationMuted READ currentConversationMuted NOTIFY currentConversationChanged FINAL)
@@ -150,7 +147,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString currentConversationStatus READ currentConversationStatus NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationIsTyping READ currentConversationIsTyping NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
-    Q_PROPERTY(bool isSendingAttachment READ isSendingAttachment NOTIFY attachmentStateChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
     Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
@@ -161,7 +157,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString downloadDirectory READ downloadDirectory NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
-    Q_PROPERTY(bool isE2EESupported READ isE2EESupported CONSTANT FINAL)
     Q_PROPERTY(bool isIncomingCallActive READ isIncomingCallActive NOTIFY incomingCallStateChanged FINAL)
     Q_PROPERTY(QString incomingCallerName READ incomingCallerName NOTIFY incomingCallStateChanged FINAL)
     Q_PROPERTY(Zalos::Core::Models::ConversationModel* conversationModel READ conversationModel CONSTANT FINAL)
@@ -170,15 +165,12 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString appLanguage READ appLanguage WRITE setAppLanguage NOTIFY appLanguageChanged FINAL)
 
     Q_PROPERTY(qint64 pollDialogId READ pollDialogId NOTIFY pollDialogChanged FINAL)
-    Q_PROPERTY(QString pollDialogGroupId READ pollDialogGroupId NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(bool pollDialogVoters READ pollDialogVoters NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(int pollRevision READ pollRevision NOTIFY pollRevisionChanged FINAL)
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
     Q_PROPERTY(bool hasPinnedMessage READ hasPinnedMessage NOTIFY pinnedMessageChanged FINAL)
-    Q_PROPERTY(QString currentPinnedMessageId READ currentPinnedMessageId NOTIFY pinnedMessageChanged FINAL)
     Q_PROPERTY(QString currentPinnedMessageText READ currentPinnedMessageText NOTIFY pinnedMessageChanged FINAL)
-    Q_PROPERTY(QString currentPinnedMessageSender READ currentPinnedMessageSender NOTIFY pinnedMessageChanged FINAL)
 
     Q_PROPERTY(QString profileUserId READ profileUserId NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsSelf READ profileIsSelf NOTIFY currentProfileChanged FINAL)
@@ -281,7 +273,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(bool linkedDevicesLoading READ linkedDevicesLoading NOTIFY linkedDevicesChanged FINAL)
-    Q_PROPERTY(QVariantList bankAccounts READ bankAccounts NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList blockedUsers READ blockedUsers NOTIFY blockedUsersChanged FINAL)
     Q_PROPERTY(QVariantList cachedSystemSounds READ cachedSystemSounds NOTIFY systemSoundsChanged FINAL)
     Q_PROPERTY(bool addFriendViaPhone READ addFriendViaPhone NOTIFY serverSettingsChanged FINAL)
@@ -314,7 +305,6 @@ public:
     bool hasLoginError() const { return m_hasLoginError; }
     QString loginStatusMessage() const { return m_loginStatusMessage; }
     QString qrImageUrl() const { return m_qrImageUrl; }
-    QString qrCodeData() const { return m_qrCodeData; }
     int qrSecondsRemaining() const { return m_qrSecondsRemaining; }
     int qrSize() const { return m_qrSize; }
     QVariantList qrMatrix() const { return m_qrMatrix; }
@@ -335,12 +325,7 @@ public:
     bool isOfficialOrSystemAccount(const QString& id, const QString& name) const;
     QString composerLockReason() const;
     bool composerLockDeletable() const { return m_readOnlyThreads.contains(m_currentConvId); }
-    bool currentConversationIsStranger() const;
     int strangerRank() const { return m_strangerRanks.value(m_currentConvId).rank; }
-    QString strangerBannerTitle() const;
-    QString strangerBannerText() const;
-    bool isStrangerLocked(const QString& id) const;
-    bool noteSendFailure(const QString& convId, int code, const QJsonValue& data);
     bool isThreadReadOnly(const QString& id) const { return m_readOnlyThreads.contains(id); }
     int currentConversationMemberCount() const;
     bool currentConversationPinned() const;
@@ -352,8 +337,6 @@ public:
     QString currentConversationStatus() const;
     bool currentConversationIsTyping() const;
     bool currentConversationHasPresence() const;
-    bool isSendingAttachment() const { return m_pendingAttachments > 0; }
-    Platform::SoundEngine* soundEngine() const { return m_sound; }
     Call::CallBridge* calls() const { return m_calls; }
     Media::VoiceRecorder* voiceRecorder() const { return m_voiceRecorder; }
     Platform::ShortcutMap* shortcuts() const { return m_shortcuts; }
@@ -399,7 +382,6 @@ public:
     Q_INVOKABLE void startGroupCall(bool isVideo = false);
     Q_INVOKABLE void startGroupCallWith(const QString& groupId, const QStringList& memberIds);
     bool isConnected() const { return m_isConnected; }
-    bool isE2EESupported() const { return true; }
 
     bool isIncomingCallActive() const { return m_incomingCallActive; }
     QString incomingCallerName() const { return m_incomingCallerName; }
@@ -466,7 +448,6 @@ public:
     Q_INVOKABLE QVariantMap pollView(qint64 pollId) const;
     Q_INVOKABLE Zalos::Core::Models::PollView* pollObject(qint64 pollId);
     qint64 pollDialogId() const { return m_pollDialogId; }
-    QString pollDialogGroupId() const { return m_pollDialogGroupId; }
     bool pollDialogVoters() const { return m_pollDialogVoters; }
     int pollRevision() const { return m_pollRevision; }
     using PersonLookup = std::function<QPair<QString, QString>(const QString& uid)>;
@@ -486,14 +467,11 @@ public:
 
     Q_INVOKABLE bool tryPasteClipboardImage();
     Q_INVOKABLE bool pasteClipboardToDraft();
-    Q_INVOKABLE QVariantList getClipboardAttachments();
     Q_INVOKABLE QVariantList takePendingDraftAttachments();
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
 
     bool hasPinnedMessage() const;
-    QString currentPinnedMessageId() const;
     QString currentPinnedMessageText() const;
-    QString currentPinnedMessageSender() const;
     Q_INVOKABLE void pinMessage(const QString& msgId);
     Q_INVOKABLE void unpinMessage();
 
@@ -647,11 +625,6 @@ public:
 
     int applyCorrectedSenders(const QHash<QString, QString>& senders);
     QJsonArray withoutServerCopies(const QJsonArray& messages, bool isGroup, int* dropped);
-    void setVulkanSupportForTesting(int state) {
-        m_vulkanProbeStarted = true;
-        m_vulkanSupport = state;
-        emit vulkanSupportChanged();
-    }
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
     void setProfileRelatedGroupsForTesting(const QVariantList& groups) { m_profileRelatedGroups = groups; emit currentProfileChanged(); }
@@ -668,7 +641,6 @@ public:
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
     void reloadReadOnlyForTesting() { loadReadOnlyThreads(); }
     void setFriendsForTesting(const QSet<QString>& ids) { m_friendIds = ids; m_friendsKnown = true; syncFriendContext(); }
-    void setStrangerRankForTesting(const QString& id, const QJsonObject& data);
     QString friendlyErrorForTesting(const QString& error, int code) const { return friendlyError(error, code); }
     void purgeExpiredForTesting() { purgeExpiredMessages(); }
     void setUserForTesting(const QString& uid, const QString& name, const QString& avatar) {
@@ -809,7 +781,7 @@ public:
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE QString stickerThumb(const QString& stickerId) const;
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
-    int stickerRevision() const { return m_stickerRevision; }
+    int stickerRevision() const { return m_stickerStore->revision(); }
     Q_INVOKABLE void reactToMessage(const QString& msgId, const QString& reactionKey);
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
@@ -944,12 +916,10 @@ public:
     Q_INVOKABLE void notifyWindowVisibility(bool visible);
     Q_INVOKABLE void hideWindowToTray();
 
-    Q_INVOKABLE bool generateThumbnail(const QString& inputPath, const QString& outputPath, int width = 256, int height = 256);
     Q_INVOKABLE QString cachedVideoThumbnail(const QString& key) const;
     Q_INVOKABLE void syncOfflineData();
 
     Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);
-    Q_INVOKABLE bool extractZdbBackup(const QString& zdbPath, const QString& outputDir, const QString& privateKey);
     Q_INVOKABLE QVariantMap deriveSrtpKeys(const QString& sessId);
 
     QVariantList groupInvites() const { return m_groupInvites; }
@@ -959,14 +929,11 @@ public:
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
     QVariantList linkedDevices() const { return m_linkedDevices; }
     bool linkedDevicesLoading() const { return m_linkedDevicesLoading; }
-    QVariantList bankAccounts() const { return m_bankAccounts; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
     Q_INVOKABLE void refreshGroupInvites();
     Q_INVOKABLE void joinGroupInvite(const QString& groupId);
     Q_INVOKABLE void deleteGroupInvite(const QString& groupId, bool blockFuture = false);
     Q_INVOKABLE void refreshFriendRecommendations();
-    Q_INVOKABLE void refreshCloseFriends();
-    Q_INVOKABLE bool isCloseFriend(const QString& uid) const { return m_closeFriendIds.contains(uid); }
     Q_INVOKABLE void refreshLinkedDevices(bool force = false);
     void setLinkedDevicesForTesting(const QVariantList& devices);
     Q_INVOKABLE void refreshBlockedUsers();
@@ -978,9 +945,7 @@ public:
     Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
     Q_INVOKABLE void updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank);
     Q_INVOKABLE void deleteBankAccount(int accountId, bool isDefault);
-    Q_INVOKABLE QVariantList bankHintsForText(const QString& text) const;
     Q_INVOKABLE int bankHintCount(const QString& text) const;
-    Q_INVOKABLE QVariantMap bankQrModules(int bin, const QString& account, const QString& holder, qint64 amount, const QString& purpose) const;
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     Q_INVOKABLE void fetchConversationSharedMedia(const QString& convId);
     Q_INVOKABLE QVariantList sharedItemsForConversation(const QString& convId, const QString& kind, int limit = 60);
@@ -1032,7 +997,6 @@ signals:
     void messageSent(const QString& text);
     void e2eeVerified(bool success, const QString& detail);
     void incomingCallStateChanged(bool active);
-    void screenshotCaptured(const QString& uri);
     void clipboardAttachmentsReady(const QVariantList& items);
     void systemSoundsChanged();
 
@@ -1063,7 +1027,6 @@ signals:
     void currentConversationBackgroundChanged();
     void chatBackgroundImageChanged();
     void attachmentStateChanged();
-    void stickersFound(const QVariantList& stickers);
     void replyTargetChanged();
     void scheduledMessagesChanged();
     void requestHideForScreenshot();
@@ -1105,6 +1068,7 @@ private:
     void notifyIncomingCallDbus(const QString& callerName);
     void notifyIncomingFriendRequest(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void saveSession();
+    void setPref(const QString& key, const QVariant& value, void (ZaloClient::*notify)());
     void loadSession();
     void generateQrMatrix();
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
@@ -1118,6 +1082,15 @@ private:
     static constexpr int kScanUrlWaitMs = 2500;
     void setLoginStatus(const QString& message, bool isError);
     QString friendlyError(const QString& error, int code = 0) const;
+    void wireUiAndLogin();
+    void wireSession(ZaloSession* session);
+    void wireHistorySync(ZaloSession* session);
+    void wireServices();
+    void wireSocialServices();
+    void wireMediaAndCalls(ZaloSession* session);
+    void wireRealtimeTimers(ZaloSession* session);
+    void startLogin();
+    ServiceHooks baseHooks();
 
     void onSessionLoggedIn();
     void onSessionLoginFailed(const QString& reason);
@@ -1139,12 +1112,10 @@ private:
     void scheduleExpiry();
     void loadReadOnlyThreads();
     void saveReadOnlyThreads() const;
-    void saveStrangerLocks() const;
-    void scheduleStrangerUnlock();
     void refreshStrangerRank(const QString& convId);
     void syncFriendContext();
     QString ttlText(qint64 ttlMs) const;
-    void handleRemoteDeletes(const QJsonArray& entries, bool isGroup);
+    void handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup);
     void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
                          const QVariantMap& extra = {});
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
@@ -1157,6 +1128,8 @@ private:
     void loadUnreadMarks();
     void resyncAfterReconnect();
     bool loadOfflineCache();
+    void hydrateProfilesFromStore();
+    bool hydrateConversations();
     void mergeCachedThread(const QString& convId);
     void mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows, const QHash<QString, QJsonObject>& raws);
     bool loadOlderFromCache(const QString& convId);
@@ -1253,7 +1226,7 @@ private:
     bool addReactionEvent(const QString& msgId, const QString& uid, const QString& icon, const QString& eventId, qint64 ts);
     void dropPendingReaction(const QString& msgId, const QString& icon);
     void clearReactionsOf(const QString& msgId, const QString& uid, qint64 clearTs = 0);
-    QSet<QString> m_brokenMedia;
+    BoundedSet<QString> m_brokenMedia;
     int m_brokenMediaRevision{0};
     QSet<QString> m_onlineIds;
     QSet<QString> m_officialIds;
@@ -1264,15 +1237,7 @@ private:
     QSet<QString> m_seenInFlight;
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
-    QHash<QString, QList<QPair<QString, QString>>> m_stickerWaiters;
-    QStringList m_stickerQueue;
-    QHash<QString, int> m_stickerAttempts;
-    int m_stickerInFlight{0};
-    quint64 m_stickerGen{0};
-    int m_stickerRevision{0};
-    QSet<QString> m_stickerPrefetching;
     bool m_userLookupInFlight{false};
-    void pumpStickerQueue();
     qint64 m_currentLastOnline{0};
     qint64 m_lastTypingSent{0};
     int m_pendingAttachments{0};
@@ -1311,8 +1276,6 @@ private:
         QString text;
     };
     BoundedHash<QString, StrangerRank> m_strangerRanks;
-    QHash<QString, qint64> m_strangerLocks;
-    QTimer* m_strangerUnlockTimer{nullptr};
     bool m_friendsKnown{false};
     bool m_friendsIngested{false};
     HiddenChats* m_hiddenChats{nullptr};
@@ -1367,8 +1330,8 @@ private:
     Zalos::Core::Views::PinDetailView* m_pinDetailView{nullptr};
     Zalos::Core::Views::ReactionDetailView* m_reactionDetailView{nullptr};
     Zalos::Core::Views::ChatSuggestView* m_chatSuggestView{nullptr};
-    QHash<qint64, Models::PollView*> m_pollObjects;
-    void refreshPollObjects();
+    BoundedHash<qint64, Models::PollView*> m_pollObjects;
+    void refreshPollObject(qint64 pollId);
     void storePollDetail(qint64 pollId, const QJsonObject& detail);
     bool canManagePoll(qint64 pollId, const QJsonObject& detail) const;
     QString pollErrorText(const QString& prefix, const QString& err, int code) const;
@@ -1562,7 +1525,6 @@ private:
     bool m_linkedDevicesLoading{false};
     BankDirectory* m_bankDirectory{nullptr};
     UpdateController* m_updates{nullptr};
-    QVariantList m_bankAccounts;
     QVariantList m_blockedUsers;
     quint64 m_blockedFetchGen{0};
     QVariantList m_blockedPending;
@@ -1581,7 +1543,6 @@ private:
     bool m_sentRequestsLoading{false};
     bool m_groupInvitesLoading{false};
     bool m_recommendationsLoading{false};
-    QSet<QString> m_closeFriendIds;
     bool m_startHiddenInTray{false};
     bool m_closeToTray{true};
     bool m_launchHidden{false};

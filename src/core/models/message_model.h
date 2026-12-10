@@ -17,6 +17,7 @@ struct MessageMention {
     QString uid;
     int pos{0};
     int len{0};
+    bool operator==(const MessageMention&) const = default;
 };
 
 struct MessageItem {
@@ -112,6 +113,7 @@ public:
     void refreshSenders();
     void refreshRunsAround(int row);
     void resetRunStarts(int fromRow);
+    void invalidateRichText();
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;

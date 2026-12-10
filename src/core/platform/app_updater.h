@@ -4,6 +4,8 @@
 #include <QJsonArray>
 #include <QString>
 
+#include <optional>
+
 namespace Zalos::Core::Platform {
 
 enum class PackageKind {
@@ -29,7 +31,8 @@ PackageKind detectPackageKind(const QString& appImageEnv,
                               const QString& exePath,
                               bool hasDpkg,
                               bool hasRpm);
-PackageKind detectRuntimePackageKind();
+std::optional<PackageKind> fastRuntimePackageKind();
+PackageKind probeRuntimePackageKind();
 QString packageKindKey(PackageKind kind);
 
 SelectedAssets selectAssetsForKind(PackageKind kind,

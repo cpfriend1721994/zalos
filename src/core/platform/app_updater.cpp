@@ -65,15 +65,14 @@ PackageKind detectPackageKind(const QString& appImageEnv,
     return PackageKind::Unknown;
 }
 
-PackageKind detectRuntimePackageKind() {
-    static const PackageKind cached = []() {
-        const QString appImage = Fs::FileUtils::trustedAppImagePath();
-        const QString exe = QCoreApplication::applicationFilePath();
-        if (!appImage.trimmed().isEmpty()) return PackageKind::AppImage;
-        if (exe.startsWith(QLatin1String("/nix/store/"))) return PackageKind::Nix;
-        return detectPackageKind(appImage, exe, probeInstalledDpkg(), probeInstalledRpm());
-    }();
-    return cached;
+std::optional<PackageKind> fastRuntimePackageKind() {
+    if (!Fs::FileUtils::trustedAppImagePath().trimmed().isEmpty()) return PackageKind::AppImage;
+    if (QCoreApplication::applicationFilePath().startsWith(QLatin1String("/nix/store/"))) return PackageKind::Nix;
+    return std::nullopt;
+}
+
+PackageKind probeRuntimePackageKind() {
+    return detectPackageKind(QString(), QString(), probeInstalledDpkg(), probeInstalledRpm());
 }
 
 QString packageKindKey(PackageKind kind) {

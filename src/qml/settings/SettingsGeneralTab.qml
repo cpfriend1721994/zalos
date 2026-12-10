@@ -6,6 +6,7 @@ import Zalos
 ColumnLayout {
     id: generalTab
     spacing: 14
+    readonly property string quitShortcut: ZaloClient.shortcuts.primaryText("app.quit") || "Ctrl+Q"
 
     function chooseLanguage(code: string): void {
         ZaloClient.setAppLanguage(code);
@@ -61,8 +62,8 @@ ColumnLayout {
     SettingsToggleRow {
         visible: ZaloClient.trayAvailable
         title: I18n.t("Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray")
-        subtitle: I18n.t("Nút đóng chỉ ẩn cửa sổ, Zalos vẫn nhận tin nhắn; thoát hẳn bằng Ctrl+Q hoặc menu khay hệ thống",
-                         "The close button only hides the window and Zalos keeps receiving messages; quit with Ctrl+Q or the tray menu")
+        subtitle: I18n.t("Nút đóng chỉ ẩn cửa sổ, Zalos vẫn nhận tin nhắn; thoát hẳn bằng " + generalTab.quitShortcut + " hoặc menu khay hệ thống",
+                         "The close button only hides the window and Zalos keeps receiving messages; quit with " + generalTab.quitShortcut + " or the tray menu")
         checked: ZaloClient.closeToTray
         onToggled: (value) => ZaloClient.closeToTray = value
     }

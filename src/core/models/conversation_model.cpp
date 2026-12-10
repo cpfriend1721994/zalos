@@ -488,7 +488,7 @@ void ConversationModel::setMuted(const QString& convId, bool muted) {
         const QModelIndex idx = index(row);
         emit dataChanged(idx, idx, {IsMutedRole});
     }
-    emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention(), allUnreadMuted());
+    emitUnreadChanged();
 }
 
 namespace {

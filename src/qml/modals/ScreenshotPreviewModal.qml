@@ -96,7 +96,7 @@ Item {
 
     Shortcut {
         enabled: root.visible
-        sequences: ["Ctrl+C"]
+        sequences: ZaloClient.shortcuts.keySequences("edit.copy")
         onActivated: ZaloClient.screenshot.copyToClipboard()
     }
 

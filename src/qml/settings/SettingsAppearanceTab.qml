@@ -20,6 +20,10 @@ ColumnLayout {
         fontOptions.appendFontFamilies(ThemeManager.availableFontFamilies(), ThemeManager.fontChoice);
     }
 
+    function previewFor(mode: int, variant: int, role: string): color {
+        return ThemeManager.previewColor(mode, variant, role);
+    }
+
     Component.onCompleted: appearanceTab.refreshFontOptions()
 
     Connections {
@@ -49,7 +53,7 @@ ColumnLayout {
                 label: I18n.t("Zalo Sáng", "Zalo Light")
                 selected: ThemeManager.themeMode === 0
                 objectName: "lightThemeOption"
-                readonly property color lightFrameColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "surface")
+                readonly property color lightFrameColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "surface")
                 previewColor: lightFrameColor
                 onChosen: ThemeManager.setThemeMode(0)
 
@@ -58,7 +62,7 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    readonly property color lightRailColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "rail")
+                    readonly property color lightRailColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "rail")
                     color: lightRailColor
 
                     Rectangle {
@@ -75,12 +79,12 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    readonly property color lightChatColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "chat")
+                    readonly property color lightChatColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "chat")
                     color: lightChatColor
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        readonly property color lightBubbleColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "bubbleMine")
+                        readonly property color lightBubbleColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "bubbleMine")
                         color: lightBubbleColor
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
@@ -94,7 +98,7 @@ ColumnLayout {
                 label: I18n.t("Zalo Tối", "Zalo Dark")
                 selected: ThemeManager.themeMode === 1
                 objectName: "darkThemeOption"
-                readonly property color darkFrameColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "surface")
+                readonly property color darkFrameColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "surface")
                 previewColor: darkFrameColor
                 onChosen: ThemeManager.setThemeMode(1)
 
@@ -103,7 +107,7 @@ ColumnLayout {
                     width: 22
                     height: parent.height - 8
                     radius: 4
-                    readonly property color darkRailColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "rail")
+                    readonly property color darkRailColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "rail")
                     color: darkRailColor
 
                     Rectangle {
@@ -120,12 +124,12 @@ ColumnLayout {
                     width: parent.width - 34
                     height: parent.height - 8
                     radius: 4
-                    readonly property color darkChatColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "chat")
+                    readonly property color darkChatColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "chat")
                     color: darkChatColor
 
                     Rectangle {
                         width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                        readonly property color darkBubbleColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "bubbleMine")
+                        readonly property color darkBubbleColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "bubbleMine")
                         color: darkBubbleColor
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 8
