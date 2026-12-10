@@ -305,61 +305,33 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SettingsSectionTitle {
-        text: I18n.t("Giao diện nhắn tin", "Message layout")
-    }
+    SettingsRow {
+        objectName: "composerLayoutRow"
+        title: I18n.t("Giao diện nhắn tin", "Message layout")
+        subtitle: ZaloClient.composerCompact
+            ? I18n.t("Ô nhập tin nhắn gọn trên một dòng", "The message box stays on one row")
+            : I18n.t("Ô nhập tin nhắn cao hơn, hiển thị nhiều dòng", "The message box is taller and shows several rows")
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 6
+        Row {
+            objectName: "composerLayoutOptions"
+            spacing: Theme.dp(6)
 
-        SettingsSegmentedOption {
-            objectName: "composerOneRowOption"
-            label: I18n.t("1 dòng", "1 row")
-            selected: ZaloClient.composerCompact
-            onChosen: ZaloClient.composerCompact = true
+            SettingsSegmentedOption {
+                objectName: "composerOneRowOption"
+                width: Theme.dp(120)
+                label: I18n.t("1 dòng", "1 row")
+                selected: ZaloClient.composerCompact
+                onChosen: ZaloClient.composerCompact = true
+            }
+
+            SettingsSegmentedOption {
+                objectName: "composerTwoRowOption"
+                width: Theme.dp(120)
+                label: I18n.t("2 dòng", "2 rows")
+                selected: !ZaloClient.composerCompact
+                onChosen: ZaloClient.composerCompact = false
+            }
         }
-
-        SettingsSegmentedOption {
-            objectName: "composerTwoRowOption"
-            label: I18n.t("2 dòng", "2 rows")
-            selected: !ZaloClient.composerCompact
-            onChosen: ZaloClient.composerCompact = false
-        }
-    }
-
-    SettingsSectionHint {
-        text: ZaloClient.composerCompact
-            ? I18n.t("Ô nhập tin nhắn gọn trên một dòng.", "The message box stays on one row.")
-            : I18n.t("Ô nhập tin nhắn cao hơn, hiển thị nhiều dòng.", "The message box is taller and shows several rows.")
-    }
-
-    SettingsSectionTitle {
-        text: I18n.t("Tin nhắn thoại thành văn bản", "Voice message to text")
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-
-        ZTextField {
-            id: voiceCommandField
-            objectName: "voiceCommandField"
-            Layout.fillWidth: true
-            placeholderText: I18n.t("Lệnh ({file})", "Command ({file})")
-            Component.onCompleted: voiceCommandField.text = ZaloClient.voiceTranscribeCommand
-        }
-        ZButton {
-            objectName: "voiceCommandSave"
-            text: I18n.t("Lưu", "Save")
-            enabled: voiceCommandField.text !== ZaloClient.voiceTranscribeCommand
-            onClicked: ZaloClient.voiceTranscribeCommand = voiceCommandField.text
-        }
-    }
-
-    SettingsSectionHint {
-        text: I18n.t("Lệnh in ra văn bản nhận được. Ví dụ với công cụ whisper.cpp đã cài sẵn: sh -c \"ffmpeg -loglevel error -i {file} -ar 16000 -ac 1 -f wav - | whisper-cli -nt -f -\". Để trống thì nút Thành văn bản bị tắt.",
-                     "The command prints the recognised text. Example with whisper.cpp installed: sh -c \"ffmpeg -loglevel error -i {file} -ar 16000 -ac 1 -f wav - | whisper-cli -nt -f -\". Leave empty to turn off To text.")
     }
 
     SettingsSectionTitle {

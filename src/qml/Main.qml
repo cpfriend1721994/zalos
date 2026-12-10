@@ -498,7 +498,7 @@ T.ApplicationWindow {
         enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId.length > 0
         onActivated: {
             if (ZaloClient.voiceRecorder.recording) ZaloClient.voiceRecorder.stop();
-            else ZaloClient.beginVoiceRecording();
+            else ZaloClient.voiceRecorder.start();
         }
     }
     Shortcut {

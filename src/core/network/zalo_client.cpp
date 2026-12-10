@@ -546,27 +546,8 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     connect(m_voiceRecorder, &Media::VoiceRecorder::recordingChanged, this, [this]() {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
     });
-    m_voiceTranscriber = new Media::VoiceTranscriber(this);
     connect(m_voiceRecorder, &Media::VoiceRecorder::finished, this, [this](const QString& path, int durationMs) {
-        if (m_voiceToText) {
-            m_voiceToText = false;
-            transcribeVoiceForComposer(path);
-            return;
-        }
         sendVoiceMessage(m_voiceTarget, path, durationMs);
-    });
-    connect(m_voiceTranscriber, &Media::VoiceTranscriber::transcribed, this, &ZaloClient::voiceTranscribed);
-    connect(m_voiceTranscriber, &Media::VoiceTranscriber::failed, this, [this](const QString& reason) {
-        if (reason == QLatin1String("unavailable"))
-            emit notice(L("Chưa đặt công cụ chuyển giọng nói thành văn bản. Hãy đặt lệnh trong Cài đặt.",
-                          "No voice-to-text tool is set. Set a command in Settings."));
-        else if (reason == QLatin1String("empty"))
-            emit notice(L("Không nhận dạng được lời nói trong ghi âm.", "No speech was recognised in the recording."));
-        else if (reason == QLatin1String("start_failed"))
-            emit notice(L("Không chạy được công cụ chuyển giọng nói. Kiểm tra lệnh trong Cài đặt.",
-                          "The voice-to-text tool couldn't start. Check the command in Settings."));
-        else
-            emit notice(L("Công cụ chuyển giọng nói báo lỗi.", "The voice-to-text tool reported an error."));
     });
     connect(m_voiceRecorder, &Media::VoiceRecorder::failed, this, [this](const QString& reason) {
         if (reason == QLatin1String("no_microphone")) emit notice(L("Không tìm thấy micro.", "No microphone found."));
@@ -818,7 +799,6 @@ void ZaloClient::loadSession() {
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
     m_notifyFriendRequests = settings.value("settings/notifyFriendRequests", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
-    m_voiceTranscribeCommand = settings.value(QLatin1String("settings/voiceTranscribeCommand")).toString().trimmed();
     m_ownMessageSide = settings.value(QLatin1String("settings/ownMessageSide"), QStringLiteral("right")).toString() == QLatin1String("left")
                            ? QStringLiteral("left") : QStringLiteral("right");
     if (settings.contains(QLatin1String("settings/chatBackgroundMode"))) {

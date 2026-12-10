@@ -136,7 +136,7 @@ Rectangle {
                    : (ZaloClient.voiceRecorder.unavailableReason === "no_multimedia"
                       ? I18n.t("Máy này chưa hỗ trợ ghi âm", "This device does not support voice recording")
                       : I18n.t("Chưa ghi âm được trên máy này", "Voice recording is not available on this device yet")))
-            onClicked: ZaloClient.beginVoiceRecording()
+            onClicked: ZaloClient.voiceRecorder.start()
         }
 
         ComposerButton {

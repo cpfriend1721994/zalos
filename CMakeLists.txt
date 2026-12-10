@@ -101,8 +101,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/message_scheduler.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
-    src/core/media/voice_transcriber.h
-    src/core/media/voice_transcriber.cpp
     src/core/media/voice_playback.h
     src/core/media/voice_playback.cpp
     src/core/platform/shortcut_map.h

@@ -7,7 +7,6 @@
 #include "models/contact_model.h"
 #include "models/text_fold.h"
 #include "models/emoji_catalog.h"
-#include "media/voice_transcriber.h"
 #include "views/chat_suggest_views.h"
 
 using namespace Zalos::Core::Models;
@@ -478,17 +477,6 @@ private slots:
         QVERIFY(!view.gifMatch("@gifts"));
         QVERIFY(!view.gifMatch("hi @gif cat"));
         QVERIFY(!view.gifMatch("@gif cat\nmore"));
-    }
-
-    void testVoiceTranscriberCommandAndTranscript() {
-        using Zalos::Core::Media::VoiceTranscriber;
-        QCOMPARE(VoiceTranscriber::commandFor(QString(), QStringLiteral("/x/v.aac")), QStringList());
-        QCOMPARE(VoiceTranscriber::commandFor(QStringLiteral("whisper -f {file} -nt"), QStringLiteral("/a b/voice.aac")),
-                 QStringList({QStringLiteral("whisper"), QStringLiteral("-f"), QStringLiteral("/a b/voice.aac"), QStringLiteral("-nt")}));
-        QCOMPARE(VoiceTranscriber::commandFor(QStringLiteral("recognize"), QStringLiteral("/x/v.aac")),
-                 QStringList({QStringLiteral("recognize"), QStringLiteral("/x/v.aac")}));
-        QCOMPARE(VoiceTranscriber::transcriptFrom(QByteArray("  xin   ch\xc3\xa0o\n\nb\xe1\xba\xa1n  ")),
-                 QString::fromUtf8("xin chào bạn"));
     }
 
     void testGroupSeenRecording() {

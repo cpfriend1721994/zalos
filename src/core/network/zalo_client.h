@@ -48,7 +48,6 @@ class QNetworkAccessManager;
 #include "platform/sound_engine.h"
 
 #include "media/voice_recorder.h"
-#include "media/voice_transcriber.h"
 #include "media/voice_playback.h"
 #include "network/bounded_hash.h"
 #include "network/hidden_chats.h"
@@ -216,8 +215,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool customWindowFrameActive READ customWindowFrameActive CONSTANT FINAL)
     Q_PROPERTY(bool windowFrameRestartRequired READ windowFrameRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString ownMessageSide READ ownMessageSide WRITE setOwnMessageSide NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(QString voiceTranscribeCommand READ voiceTranscribeCommand WRITE setVoiceTranscribeCommand NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(bool voiceTextAvailable READ voiceTextAvailable NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
@@ -521,11 +518,6 @@ public:
     void setNotifySound(bool val);
 
     QString ownMessageSide() const { return m_ownMessageSide; }
-    QString voiceTranscribeCommand() const { return m_voiceTranscribeCommand; }
-    void setVoiceTranscribeCommand(const QString& command);
-    bool voiceTextAvailable() const { return !m_voiceTranscribeCommand.isEmpty(); }
-    Q_INVOKABLE void beginVoiceRecording();
-    Q_INVOKABLE void finishVoiceAsText();
     void setOwnMessageSide(const QString& side);
     QString chatBackgroundMode() const { return m_chatBackgroundMode; }
     void setChatBackgroundMode(const QString& mode);
@@ -975,7 +967,6 @@ signals:
     void fileStatesChanged();
     void composerUrgencyChanged();
     void gifResultsChanged();
-    void voiceTranscribed(const QString& text);
     void windowActivationRequested(const QString& activationToken);
     void hideWindowRequested();
     void syncPromptChanged();
@@ -1192,7 +1183,6 @@ private:
                      std::function<void(bool ok)> done = {}, bool share = false);
     void rememberSharedOrigin(const QString& serverId, const QVariantMap& origin);
     void restoreSharedOrigins();
-    void transcribeVoiceForComposer(const QString& audioPath);
     void startContactCard(const QString& targetThreadId, const QString& contactId, const QString& contactName,
                           const QString& phone, std::function<void(bool ok)> done);
     void updateGroupComposite(const QString& groupId);
@@ -1416,9 +1406,6 @@ private:
     Platform::BackgroundPortal* m_backgroundPortal{nullptr};
     Platform::PrintPortal* m_printPortal{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
-    Media::VoiceTranscriber* m_voiceTranscriber{nullptr};
-    bool m_voiceToText{false};
-    QString m_voiceTranscribeCommand;
     Media::VoicePlayback* m_voicePlayback{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};

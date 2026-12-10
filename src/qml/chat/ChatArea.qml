@@ -698,10 +698,6 @@ Rectangle {
     }
     Connections {
         target: ZaloClient
-        function onVoiceTranscribed(text: string): void {
-            msgInput.insert(msgInput.cursorPosition, (msgInput.text.length > 0 ? " " : "") + text);
-            msgInput.forceActiveFocus();
-        }
         function onGifResultsChanged(): void {
             if (root.suggestMode !== "gif") return;
             root.suggestItems = ZaloClient.gifResults;
@@ -1979,13 +1975,6 @@ Rectangle {
                         onClicked: ZaloClient.voiceRecorder.cancel()
                     }
                     ZButton {
-                        objectName: "voiceToTextButton"
-                        variant: "secondary"
-                        enabled: ZaloClient.voiceTextAvailable
-                        text: I18n.t("Thành văn bản", "To text")
-                        onClicked: ZaloClient.finishVoiceAsText()
-                    }
-                    ZButton {
                         text: I18n.t("Gửi", "Send")
                         onClicked: ZaloClient.voiceRecorder.stop()
                     }
@@ -3217,7 +3206,7 @@ Rectangle {
                 enabled: ZaloClient.voiceRecorder.available
                 onTriggered: {
                     composerMoreMenu.close();
-                    ZaloClient.beginVoiceRecording();
+                    ZaloClient.voiceRecorder.start();
                 }
             }
             ZMenuRow {

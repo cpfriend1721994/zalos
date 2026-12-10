@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
 - **Drawing:** The composer's draw button opens a blank picture in the picture viewer with its annotation tools. Add to message attaches the drawing as a picture.
 - **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.
-- **Voice Message to Text:** While recording, To text turns the recording into text in the composer. It needs a recognition command set in Settings > Chat Settings, and stays off until one is set.
 - **Share Message:** Share opens the forward picker. A shared message shows the sharer's avatar and the source conversation above it. Clicking the avatar opens the original message.
 - **Create Quick Message From a Message:** Right-click a text message > Create quick message to prefill the quick message form with its text.
 - **Forward Bank Accounts, Contact Cards and Stickers:** Bank cards, contact cards and stickers can be forwarded and keep their card format.

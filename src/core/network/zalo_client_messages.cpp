@@ -3566,32 +3566,6 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
     emit windowActivationRequested(activationToken);
 }
 
-void ZaloClient::setVoiceTranscribeCommand(const QString& command) {
-    const QString clean = command.trimmed();
-    if (m_voiceTranscribeCommand == clean) return;
-    m_voiceTranscribeCommand = clean;
-    setPref(QStringLiteral("settings/voiceTranscribeCommand"), m_voiceTranscribeCommand, &ZaloClient::settingsChanged);
-}
-
-void ZaloClient::beginVoiceRecording() {
-    m_voiceToText = false;
-    m_voiceRecorder->start();
-}
-
-void ZaloClient::finishVoiceAsText() {
-    if (!voiceTextAvailable()) {
-        emit notice(L("Chưa đặt công cụ chuyển giọng nói thành văn bản. Hãy đặt lệnh trong Cài đặt.",
-                      "No voice-to-text tool is set. Set a command in Settings."));
-        return;
-    }
-    m_voiceToText = true;
-    m_voiceRecorder->stop();
-}
-
-void ZaloClient::transcribeVoiceForComposer(const QString& audioPath) {
-    m_voiceTranscriber->transcribe(m_voiceTranscribeCommand, audioPath);
-}
-
 void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs) {
     if (convId.isEmpty() || filePath.isEmpty()) return;
     const bool isGroup = isGroupThread(convId);
