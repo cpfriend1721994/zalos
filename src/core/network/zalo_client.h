@@ -1517,7 +1517,7 @@ private:
     bool m_notifySound{false};
     bool m_antiPeeking{false};
     bool m_hideStrangers{false};
-    QString m_ownMessageSide{QStringLiteral("left")};
+    QString m_ownMessageSide{QStringLiteral("right")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;

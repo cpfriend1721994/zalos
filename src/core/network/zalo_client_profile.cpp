@@ -1218,7 +1218,7 @@ void ZaloClient::setNotifySound(bool val) {
 }
 
 void ZaloClient::setOwnMessageSide(const QString& side) {
-    const QString normalized = side == QLatin1String("right") ? side : QStringLiteral("left");
+    const QString normalized = side == QLatin1String("left") ? side : QStringLiteral("right");
     if (m_ownMessageSide == normalized) return;
     m_ownMessageSide = normalized;
     setPref(QStringLiteral("settings/ownMessageSide"), m_ownMessageSide, &ZaloClient::settingsChanged);

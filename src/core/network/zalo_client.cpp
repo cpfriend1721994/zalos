@@ -819,8 +819,8 @@ void ZaloClient::loadSession() {
     m_notifyFriendRequests = settings.value("settings/notifyFriendRequests", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
     m_voiceTranscribeCommand = settings.value(QLatin1String("settings/voiceTranscribeCommand")).toString().trimmed();
-    m_ownMessageSide = settings.value(QLatin1String("settings/ownMessageSide"), QStringLiteral("left")).toString() == QLatin1String("right")
-                           ? QStringLiteral("right") : QStringLiteral("left");
+    m_ownMessageSide = settings.value(QLatin1String("settings/ownMessageSide"), QStringLiteral("right")).toString() == QLatin1String("left")
+                           ? QStringLiteral("left") : QStringLiteral("right");
     if (settings.contains(QLatin1String("settings/chatBackgroundMode"))) {
         const QString mode = settings.value(QLatin1String("settings/chatBackgroundMode")).toString();
         if (mode == QLatin1String("avatar") || mode == QLatin1String("custom") || mode == QLatin1String("none")) {

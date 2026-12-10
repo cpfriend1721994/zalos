@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Own Message Side:** Settings > Chat Settings chooses whether your messages appear on the left or the right. Left is the default.
+- **Own Message Side:** Settings > Chat Settings can move your messages to the left. Right stays the default.
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
 - **Doodle Drawing:** The composer's draw button opens a sketch pad. The drawing is added to the message as a picture.
 - **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.
@@ -22,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Own Messages Default to the Left:** Your messages now appear on the left by default. Choose Right in Settings > Chat Settings to restore the old layout.
 - **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
 - **My Documents Pins:** My Documents has no pin option and no pinned bar.
 - **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
