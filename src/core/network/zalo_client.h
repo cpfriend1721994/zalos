@@ -872,6 +872,7 @@ public:
     Q_INVOKABLE QString downloadFileUrl(const QString& fileName) const;
     Q_INVOKABLE QString annotatedImageTempPath() const;
     Q_INVOKABLE QString doodleTempPath() const;
+    Q_INVOKABLE QString blankDrawingUrl() const;
     Q_INVOKABLE void notifyTyping();
     Q_INVOKABLE void acceptFriendRequest(const QString& uid);
     Q_INVOKABLE void rejectFriendRequest(const QString& uid);

@@ -7,34 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [1.5.1] - 2026-12-10
 
 ### Added
 
 - **Own Message Side:** Settings > Chat Settings can move your messages to the left. Right stays the default.
 - **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
-- **Doodle Drawing:** The composer's draw button opens a sketch pad. The drawing is added to the message as a picture.
+- **Doodle Drawing:** The composer's draw button opens a blank picture in the picture viewer with its annotation tools. Add to message attaches the drawing as a picture.
 - **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.
 - **Voice Message to Text:** While recording, To text turns the recording into text in the composer. It needs a recognition command set in Settings > Chat Settings, and stays off until one is set.
 - **Share Message:** Share opens the forward picker. A shared message shows the sharer's avatar and the source conversation above it. Clicking the avatar opens the original message.
 - **Create Quick Message From a Message:** Right-click a text message > Create quick message to prefill the quick message form with its text.
 - **Forward Bank Accounts, Contact Cards and Stickers:** Bank cards, contact cards and stickers can be forwarded and keep their card format.
-
-### Changed
-
-- **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
-- **My Documents Pins:** My Documents has no pin option and no pinned bar.
-- **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
-
-### Fixed
-
-- **Forwarded Location Card:** A forwarded location no longer shows an empty location card with no coordinates.
-- **Quick Message Limit:** Reaching the account's quick message limit shows a readable message instead of a generic error. The limit is set by the server.
-- **Quick Message Error Details:** Create, edit and delete quick message failures report the server reason.
-
----
-
-## [1.5.1] - 2026-12-10
 
 ### Fixed
 
@@ -63,7 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Toast Colors:** Undo and notice toasts follow the theme.
 - **Rail Icons:** Sidebar icons stay readable with a light accent color in the System theme.
 - **Pinned Conversations:** Empty pinned IDs are skipped.
-
+- **Forwarded Location Card:** A forwarded location no longer shows an empty location card with no coordinates.
+- **Quick Message Limit:** Reaching the account's quick message limit shows a readable message instead of a generic error. The limit is set by the server.
+- **Quick Message Error Details:** Create, edit and delete quick message failures report the server reason.
 ### Changed
 
 - **Shared Offline Loading:** Startup and backup import load profiles and conversations through the same path, so an import now also applies the My Documents name, cached labels and expired-message cleanup.
@@ -73,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Conversation Rows:** The sidebar conversation row is a separate component with the same look and behavior.
 - **Removed Dead Code:** Unused properties, methods and signals are removed. The composer lock for a failed send, which could never trigger, is removed.
 
+- **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
+- **My Documents Pins:** My Documents has no pin option and no pinned bar.
+- **Compact Composer Menu:** The compact composer's more menu lists emoji, stickers, GIFs, drawing and voice recording, the same as the toolbar.
+- **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
 ### Optimization
 
 - **Background Work Off the Interface Thread:** Sound playback, package detection, error logging, media copies, avatar encoding, sync metadata decoding and archive stats refresh run off the interface thread.

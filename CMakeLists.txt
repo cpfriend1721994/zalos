@@ -335,7 +335,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatSearchBar.qml
         src/qml/chat/ChatMessageRow.qml
         src/qml/chat/ChatQuickMessagePopup.qml
-        src/qml/chat/ChatDoodlePopup.qml
         src/qml/chat/ChatReminderPopup.qml
         src/qml/chat/ChatMessageMenu.qml
         src/qml/chat/ChatContactCard.qml

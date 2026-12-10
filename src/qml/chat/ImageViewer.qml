@@ -13,6 +13,7 @@ Rectangle {
     focus: true
 
     readonly property int count: ImageViewerState.count
+    readonly property bool multiSelect: ImageViewerState.selectedCount > 0
     readonly property string currentUrl: ImageViewerState.currentUrl
     readonly property bool isVideo: ImageViewerState.currentIsVideo
     readonly property bool isAnimated: ImageViewerState.currentIsAnimated
@@ -57,6 +58,28 @@ Rectangle {
             ZaloClient.printMedia(root.currentUrl)
         }
     }
+    function grabForCompose(result: var): void {
+        const tempPath = ZaloClient.doodleTempPath()
+        if (result.saveToFile(tempPath)) {
+            ImageViewerState.drawingReady(tempPath)
+            ImageViewerState.close()
+        } else {
+            ZaloClient.showNotice(I18n.t("Không lưu được hình vẽ. Hãy thử lại.", "Couldn't save the drawing. Try again."))
+        }
+    }
+    function finishComposing(): void {
+        if (root.strokeCount === 0) {
+            ZaloClient.showNotice(I18n.t("Hãy vẽ gì đó trước khi thêm vào tin nhắn.", "Draw something before adding it to the message."))
+            return
+        }
+        photo.grabToImage(root.grabForCompose)
+    }
+    Connections {
+        target: ImageViewerState
+        function onComposingChanged(): void {
+            if (ImageViewerState.composing) root.annotating = true;
+        }
+    }
     function thumbClicked(index: int, modifiers: int): void {
         if (ImageViewerState.selectionMode || (modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0) {
             ImageViewerState.toggleSelected(index);
@@ -72,35 +95,6 @@ Rectangle {
             if (url.length > 0) ZaloClient.downloadFileMessage(url, "");
         }
     }
-    component SelectionAction: Rectangle {
-        id: selAction
-        property string label: ""
-        property bool actionEnabled: true
-        signal activated()
-        implicitWidth: selActionText.implicitWidth + Theme.dp(20)
-        implicitHeight: Theme.dp(28)
-        radius: height / 2
-        opacity: selAction.actionEnabled ? 1.0 : 0.4
-        color: selActionMouse.containsMouse && selAction.actionEnabled ? "#2EFFFFFF" : "#1AFFFFFF"
-        Text {
-            id: selActionText
-            anchors.centerIn: parent
-            text: selAction.label
-            textFormat: Text.PlainText
-            color: "#FFFFFF"
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-        }
-        MouseArea {
-            id: selActionMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: selAction.actionEnabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: selAction.activated()
-        }
-    }
-
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
     property bool videoFetchError: false
@@ -499,12 +493,6 @@ Rectangle {
                 text: I18n.t("Thử lại", "Retry")
                 onClicked: root.retryCurrentMedia()
             }
-            ZButton {
-                visible: root.isVideo && root.currentUrl.length > 0
-                Layout.alignment: Qt.AlignHCenter
-                text: I18n.t("Mở bằng trình phát ngoài", "Open in external player")
-                onClicked: ZaloClient.openExternalUrl(root.currentUrl)
-            }
         }
 
         ListModel {
@@ -739,6 +727,7 @@ Rectangle {
             Flickable {
                 id: toolsFlick
                 objectName: "imageViewerToolsFlick"
+                visible: !root.multiSelect
                 Layout.fillWidth: true
                 Layout.preferredWidth: toolsStrip.implicitWidth
                 Layout.minimumWidth: 0
@@ -781,6 +770,13 @@ Rectangle {
                         onClicked: root.printCurrentImage()
                     }
                     ToolButtonIcon {
+                        visible: ImageViewerState.composing
+                        active: true
+                        label: I18n.t("Thêm vào tin nhắn", "Add to message")
+                        tip: I18n.t("Gửi bản vẽ kèm tin nhắn đang soạn", "Attach this drawing to the message you are writing")
+                        onClicked: root.finishComposing()
+                    }
+                    ToolButtonIcon {
                         visible: root.count > 1
                         icon: "check"
                         active: ImageViewerState.selectionMode
@@ -793,12 +789,65 @@ Rectangle {
                                           : I18n.t("Lưu ảnh (Ctrl+S)", "Save picture (Ctrl+S)")
                         onClicked: saveDialog.open()
                     }
+                }
+            }
+            Flickable {
+                id: multiFlick
+                objectName: "imageViewerMultiFlick"
+                visible: root.multiSelect
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: Theme.dp(36)
+                Layout.maximumWidth: multiTools.implicitWidth
+                clip: true
+                contentWidth: multiTools.implicitWidth
+                contentHeight: Theme.dp(36)
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentWidth > width
+
+                Row {
+                    id: multiTools
+                    height: Theme.dp(36)
+                    spacing: Theme.dp(4)
+
+                    Text {
+                        width: implicitWidth
+                        height: Theme.dp(36)
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
+                        color: "#FFFFFF"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontBody
+                        leftPadding: Theme.dp(6)
+                        rightPadding: Theme.dp(6)
+                    }
                     ToolButtonIcon {
-                        visible: TextUtils.startsWith(root.currentUrl, "http")
-                        icon: "open_external"
-                        tip: root.isVideo ? I18n.t("Mở video trong trình duyệt", "Open video in browser")
-                                          : I18n.t("Mở ảnh gốc trong trình duyệt", "Open original in browser")
-                        onClicked: ZaloClient.openExternalUrl(root.currentUrl)
+                        objectName: "selectAllAction"
+                        label: I18n.t("Chọn tất cả", "Select all")
+                        tip: I18n.t("Chọn tất cả ảnh và video", "Select all pictures and videos")
+                        onClicked: ImageViewerState.selectAll()
+                    }
+                    ToolButtonIcon {
+                        objectName: "downloadSelectedAction"
+                        icon: "download"
+                        label: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
+                        tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
+                        onClicked: root.downloadSelected()
+                    }
+                    ToolButtonIcon {
+                        objectName: "clearSelectionAction"
+                        label: I18n.t("Bỏ chọn", "Clear")
+                        tip: I18n.t("Bỏ chọn tất cả", "Clear the selection")
+                        onClicked: ImageViewerState.clearSelection()
+                    }
+                    ToolButtonIcon {
+                        objectName: "doneSelectionAction"
+                        active: true
+                        label: I18n.t("Xong", "Done")
+                        tip: I18n.t("Thoát chế độ chọn", "Leave selection mode")
+                        onClicked: ImageViewerState.setSelectionMode(false)
                     }
                 }
             }
@@ -870,47 +919,6 @@ Rectangle {
         }
     }
 
-    Rectangle {
-        id: selectionBar
-        objectName: "imageViewerSelectionBar"
-        visible: ImageViewerState.selectionMode && root.count > 1
-        anchors.bottom: strip.top
-        anchors.bottomMargin: Theme.dp(8)
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - Theme.dp(48), selectionRow.implicitWidth + Theme.dp(24))
-        height: Theme.dp(40)
-        radius: height / 2
-        color: "#CC000000"
-        RowLayout {
-            id: selectionRow
-            anchors.centerIn: parent
-            spacing: Theme.dp(8)
-            Text {
-                textFormat: Text.PlainText
-                text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
-                color: "#FFFFFF"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                Layout.rightMargin: Theme.dp(4)
-            }
-            SelectionAction {
-                objectName: "selectAllAction"
-                label: I18n.t("Chọn tất cả", "Select all")
-                onActivated: ImageViewerState.selectAll()
-            }
-            SelectionAction {
-                objectName: "downloadSelectedAction"
-                label: I18n.t("Tải xuống", "Download")
-                actionEnabled: ImageViewerState.selectedCount > 0
-                onActivated: root.downloadSelected()
-            }
-            SelectionAction {
-                objectName: "doneSelectionAction"
-                label: I18n.t("Xong", "Done")
-                onActivated: ImageViewerState.setSelectionMode(false)
-            }
-        }
-    }
 
     ZFilePicker {
         id: saveDialog

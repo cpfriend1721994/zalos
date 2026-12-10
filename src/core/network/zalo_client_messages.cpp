@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QPointer>
+#include <QImage>
 #include <QThreadPool>
 #include <QUuid>
 
@@ -2481,6 +2482,14 @@ QString ZaloClient::annotatedImageTempPath() const {
     if (base.isEmpty()) base = QDir::tempPath();
     QDir().mkpath(base);
     return QDir(base).filePath(QStringLiteral("annotated-copy.png"));
+}
+
+QString ZaloClient::blankDrawingUrl() const {
+    QImage canvas(960, 640, QImage::Format_RGB32);
+    canvas.fill(Qt::white);
+    const QString path = doodleTempPath();
+    if (!canvas.save(path, "PNG")) return {};
+    return QUrl::fromLocalFile(path).toString();
 }
 
 QString ZaloClient::doodleTempPath() const {

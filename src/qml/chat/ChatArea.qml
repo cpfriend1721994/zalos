@@ -212,7 +212,6 @@ Rectangle {
     property ZPopupMenu textColorPopupItem: null
     property ZConfirmDialog deleteEveryoneDialogItem: null
     property ZPopup quickMsgPopupItem: null
-    property ZPopup doodlePopupItem: null
     property ZPopup reminderPopupItem: null
     property ZConfirmDialog deleteSelectedDialogItem: null
 
@@ -271,9 +270,13 @@ Rectangle {
         root.openQuickMessage();
         (root.quickMsgPopupItem as ChatQuickMessagePopup).openQuickForm(0, "", text);
     }
-    function openDoodle(): void {
-        if (!root.doodlePopupItem) root.doodlePopupItem = doodlePopupComponent.createObject(root, { parent: root }) as ZPopup;
-        root.doodlePopupItem.open();
+    function openDrawing(): void {
+        const blank = ZaloClient.blankDrawingUrl();
+        if (blank.length === 0) {
+            ZaloClient.showNotice(I18n.t("Không tạo được khung vẽ.", "Couldn't create a drawing canvas."));
+            return;
+        }
+        ImageViewerState.openDrawing(blank);
     }
     function openReminder(): void {
         if (!root.reminderPopupItem) root.reminderPopupItem = reminderPopupComponent.createObject(root, { parent: root }) as ZPopup;
@@ -686,6 +689,12 @@ Rectangle {
         id: gifQueryTimer
         interval: 250
         onTriggered: ZaloClient.loadGifs(root.gifPendingQuery)
+    }
+    Connections {
+        target: ImageViewerState
+        function onDrawingReady(filePath: string): void {
+            root.addDraftFile(filePath);
+        }
     }
     Connections {
         target: ZaloClient
@@ -2006,7 +2015,7 @@ Rectangle {
                     }
                     onReminderRequested: root.openReminder()
                     onQuickMessageRequested: root.openQuickMessage()
-                    onDoodleRequested: root.openDoodle()
+                    onDoodleRequested: root.openDrawing()
                     onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
                     onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
                     onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
@@ -3113,11 +3122,47 @@ Rectangle {
                 onHoveredChanged: if (!hovered) leaveTimer.restart()
             }
             ZMenuRow {
+                objectName: "composerMoreEmojiRow"
+                icon: "sticker"
+                label: I18n.t("Biểu tượng cảm xúc", "Emoji")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    root.openEmojiPicker(0);
+                }
+            }
+            ZMenuRow {
+                objectName: "composerMoreStickerRow"
+                icon: "sticker_square"
+                label: I18n.t("Gửi sticker", "Send a sticker")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    root.openEmojiPicker(1);
+                }
+            }
+            ZMenuRow {
+                objectName: "composerMoreGifRow"
+                icon: "gif"
+                label: I18n.t("Gửi ảnh GIF", "Send a GIF")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    root.openEmojiPicker(2);
+                }
+            }
+            ZMenuRow {
                 icon: "image"
                 label: I18n.t("Gửi ảnh", "Send image")
                 onTriggered: {
                     composerMoreMenu.close();
                     imageFileDialog.open();
+                }
+            }
+            ZMenuRow {
+                objectName: "composerMoreDoodleRow"
+                icon: "edit"
+                label: I18n.t("Vẽ hình rồi gửi", "Draw a picture to send")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    root.openDrawing();
                 }
             }
             ZMenuRow {
@@ -3189,6 +3234,16 @@ Rectangle {
                 onTriggered: {
                     composerMoreMenu.close();
                     root.openQuickMessage();
+                }
+            }
+            ZMenuRow {
+                objectName: "composerMoreVoiceRow"
+                icon: "mic"
+                label: I18n.t("Ghi âm tin nhắn thoại", "Record a voice message")
+                enabled: ZaloClient.voiceRecorder.available
+                onTriggered: {
+                    composerMoreMenu.close();
+                    ZaloClient.beginVoiceRecording();
                 }
             }
             ZMenuRow {
@@ -3638,13 +3693,6 @@ Rectangle {
         ChatQuickMessagePopup {
             host: root
             input: msgInput
-        }
-    }
-
-    Component {
-        id: doodlePopupComponent
-        ChatDoodlePopup {
-            onDoodleReady: filePath => root.addDraftFile(filePath)
         }
     }
 

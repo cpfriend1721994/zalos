@@ -16,6 +16,8 @@ QtObject {
     property bool currentIsVideo: false
     property bool currentIsAnimated: false
     property bool selectionMode: false
+    property bool composing: false
+    signal drawingReady(string filePath)
     property list<int> selectedIndexes: []
     readonly property int selectedCount: root.selectedIndexes.length
 
@@ -77,7 +79,13 @@ QtObject {
         }
     }
 
+    function openDrawing(blankUrl: string): void {
+        root.show([{ "msgId": "", "url": blankUrl, "thumb": blankUrl, "isVideo": false, "senderName": "", "isMine": true, "ts": 0 }], 0);
+        root.composing = true;
+    }
+
     function show(list: var, start: int): void {
+        root.composing = false;
         root.entries.assign(list);
         index = Math.max(0, Math.min(start, root.entries.count - 1));
         root.selectionMode = false;
@@ -88,6 +96,7 @@ QtObject {
 
     function close(): void {
         open = false;
+        root.composing = false;
         root.entries.clear();
         root.selectionMode = false;
         root.clearSelection();
