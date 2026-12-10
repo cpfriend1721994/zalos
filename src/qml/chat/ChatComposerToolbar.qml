@@ -79,7 +79,7 @@ Rectangle {
         ComposerButton {
             objectName: "composerDoodleButton"
             iconName: "edit"
-            tooltip: I18n.t("Vẽ hình rồi gửi", "Draw a picture to send")
+            tooltip: I18n.t("Doodle", "Doodle")
             onClicked: bar.doodleRequested()
         }
 

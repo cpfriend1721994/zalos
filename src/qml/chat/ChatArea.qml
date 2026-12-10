@@ -2710,7 +2710,8 @@ Rectangle {
     Connections {
         target: ZaloClient
         function onUserInputReceived(): void {
-            if (root.emojiPickerOpen && root.composerCompact && !root.emojiSearchFocused()) root.closeEmojiPicker();
+            if (root.emojiPickerOpen && root.composerCompact && !root.emojiSearchFocused()
+                    && !(emojiPickerLoader.item && emojiPickerHover.hovered)) root.closeEmojiPicker();
         }
     }
     ZPopup {
@@ -3159,7 +3160,7 @@ Rectangle {
             ZMenuRow {
                 objectName: "composerMoreDoodleRow"
                 icon: "edit"
-                label: I18n.t("Vẽ hình rồi gửi", "Draw a picture to send")
+                label: I18n.t("Doodle", "Doodle")
                 onTriggered: {
                     composerMoreMenu.close();
                     root.openDrawing();

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Compact Emoji Picker:** Emoji, stickers and GIFs chosen from the compact composer menu are inserted instead of closing the picker first.
 - **Recalls Limited to the Original Sender:** Only a recall from the message's own sender in the same conversation removes it. A plain text message can no longer recall or delete another message, and its archived files are kept.
 - **Unread Count With Phone-Only Message IDs:** Clearing up to a read point and counting unread messages ignore phone-only message IDs, so the wrong rows are no longer deleted or counted.
 - **Group History Requests:** Group cloud history requests send the retry flag the server expects.
@@ -50,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Forwarded Location Card:** A forwarded location no longer shows an empty location card with no coordinates.
 - **Quick Message Limit:** Reaching the account's quick message limit shows a readable message instead of a generic error. The limit is set by the server.
 - **Quick Message Error Details:** Create, edit and delete quick message failures report the server reason.
+
 ### Changed
 
 - **Shared Offline Loading:** Startup and backup import load profiles and conversations through the same path, so an import now also applies the My Documents name, cached labels and expired-message cleanup.
@@ -58,11 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Session Preferences:** Preference changes save one key at a time instead of rewriting every session key.
 - **Conversation Rows:** The sidebar conversation row is a separate component with the same look and behavior.
 - **Removed Dead Code:** Unused properties, methods and signals are removed. The composer lock for a failed send, which could never trigger, is removed.
-
 - **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
 - **My Documents Pins:** My Documents has no pin option and no pinned bar.
 - **Compact Composer Menu:** The compact composer's more menu lists emoji, stickers, GIFs, drawing and voice recording, the same as the toolbar.
 - **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
+
 ### Optimization
 
 - **Background Work Off the Interface Thread:** Sound playback, package detection, error logging, media copies, avatar encoding, sync metadata decoding and archive stats refresh run off the interface thread.
