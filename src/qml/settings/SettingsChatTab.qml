@@ -306,7 +306,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        text: I18n.t("Vị trí tin nhắn của tôi", "My messages position")
+        text: I18n.t("Căn tin nhắn của tôi", "Align my messages")
     }
 
     RowLayout {
