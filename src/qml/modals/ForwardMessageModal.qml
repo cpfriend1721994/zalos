@@ -49,6 +49,7 @@ Item {
         } else {
             root.pendingIds.add(id);
             if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
+            else if (root.mode === "share") ZaloClient.shareMessage(id, ZaloClient.ui.forwardSourceMsgId);
             else ZaloClient.forwardMessage(id, ZaloClient.ui.forwardSourceMsgId);
             return;
         }
@@ -113,6 +114,7 @@ Item {
                     Layout.fillWidth: true
                     text: root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
                           : root.mode === "pickContact" ? I18n.t("Gửi danh thiếp", "Send a contact card")
+                          : root.mode === "share" ? I18n.t("Chia sẻ tin nhắn", "Share message")
                           : I18n.t("Chuyển tiếp tin nhắn", "Forward message")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle

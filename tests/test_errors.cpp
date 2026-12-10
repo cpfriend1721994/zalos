@@ -15,6 +15,12 @@ private slots:
         QVERIFY(ErrorCatalog::apiError(126).en.contains("no longer active"));
     }
 
+    void quickMessageLimitHasReadableWording() {
+        const QString text = ErrorCatalog::render(821, "x", false);
+        QVERIFY(text.contains(QString::fromUtf8("tin nhắn nhanh")));
+        QVERIFY(!text.contains("821"));
+    }
+
     void unknownCodeNeverLeaksRawTextAndKeepsTheCode() {
         const QString text = ErrorCatalog::render(9999, "Some raw English transport text", false);
         QVERIFY(!text.contains("raw English"));

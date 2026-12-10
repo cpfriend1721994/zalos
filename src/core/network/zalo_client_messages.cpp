@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QPointer>
 #include <QThreadPool>
+#include <QUuid>
 
 #include <functional>
 
@@ -2482,6 +2483,12 @@ QString ZaloClient::annotatedImageTempPath() const {
     return QDir(base).filePath(QStringLiteral("annotated-copy.png"));
 }
 
+QString ZaloClient::doodleTempPath() const {
+    const QString dir = Platform::StorageManager::privateTempDir();
+    QDir().mkpath(dir);
+    return QDir(dir).filePath(QStringLiteral("doodle-%1.png").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+}
+
 void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileUrl) {
     const QString dest = QUrl(destinationFileUrl).isLocalFile() ? QUrl(destinationFileUrl).toLocalFile() : destinationFileUrl;
     if (url.isEmpty() || dest.isEmpty()) {
@@ -3548,6 +3555,32 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
     if (m_currentNavigationTab != QLatin1String("messages")) setCurrentNavigationTab(QStringLiteral("messages"));
     openConversationById(convId);
     emit windowActivationRequested(activationToken);
+}
+
+void ZaloClient::setVoiceTranscribeCommand(const QString& command) {
+    const QString clean = command.trimmed();
+    if (m_voiceTranscribeCommand == clean) return;
+    m_voiceTranscribeCommand = clean;
+    setPref(QStringLiteral("settings/voiceTranscribeCommand"), m_voiceTranscribeCommand, &ZaloClient::settingsChanged);
+}
+
+void ZaloClient::beginVoiceRecording() {
+    m_voiceToText = false;
+    m_voiceRecorder->start();
+}
+
+void ZaloClient::finishVoiceAsText() {
+    if (!voiceTextAvailable()) {
+        emit notice(L("Chưa đặt công cụ chuyển giọng nói thành văn bản. Hãy đặt lệnh trong Cài đặt.",
+                      "No voice-to-text tool is set. Set a command in Settings."));
+        return;
+    }
+    m_voiceToText = true;
+    m_voiceRecorder->stop();
+}
+
+void ZaloClient::transcribeVoiceForComposer(const QString& audioPath) {
+    m_voiceTranscriber->transcribe(m_voiceTranscribeCommand, audioPath);
 }
 
 void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs) {

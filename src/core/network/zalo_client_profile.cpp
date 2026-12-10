@@ -503,6 +503,45 @@ QVariantList ZaloClient::conversationsForForward(const QString& query) const {
     return out;
 }
 
+void ZaloClient::shareMessage(const QString& targetThreadId, const QString& msgId) {
+    QPointer<ZaloClient> guard(this);
+    sendForward(targetThreadId, msgId, true, [guard, targetThreadId](bool ok) {
+        if (guard) emit guard->forwardResult(targetThreadId, ok);
+    }, true);
+}
+
+void ZaloClient::openShareModal(const QString& msgId, const QString& previewText) {
+    if (!(m_messageModel->getMessageById(msgId).value("actions").toInt() & Models::MessageModel::ActionForward)) {
+        emit notice(L("Không thể chia sẻ tin nhắn này", "This message can't be shared"));
+        return;
+    }
+    m_ui->openForward({QStringLiteral("share"), msgId, {}, previewText, {}});
+}
+
+void ZaloClient::rememberSharedOrigin(const QString& serverId, const QVariantMap& origin) {
+    if (serverId.isEmpty() || origin.isEmpty() || m_myUid.isEmpty()) return;
+    constexpr int kMaxSharedOrigins = 500;
+    const QString key = QStringLiteral("shares/") + m_myUid;
+    Platform::AppSettings::Scope settings;
+    QVariantList list = settings.value(key).toList();
+    QVariantMap entry = origin;
+    entry.insert(QStringLiteral("id"), serverId);
+    list.append(entry);
+    while (list.size() > kMaxSharedOrigins) list.removeFirst();
+    settings.setValue(key, list);
+}
+
+void ZaloClient::restoreSharedOrigins() {
+    if (m_myUid.isEmpty()) return;
+    Platform::AppSettings::Scope settings;
+    const QVariantList list = settings.value(QStringLiteral("shares/") + m_myUid).toList();
+    for (const QVariant& value : list) {
+        QVariantMap entry = value.toMap();
+        const QString id = entry.take(QStringLiteral("id")).toString();
+        m_messageModel->setSharedOrigin(id, entry);
+    }
+}
+
 void ZaloClient::openForwardModal(const QString& msgId, const QString& previewText) {
     if (!(m_messageModel->getMessageById(msgId).value("actions").toInt() & Models::MessageModel::ActionForward)) {
         emit notice(L("Không thể chuyển tiếp tin nhắn này", "This message can't be forwarded"));
@@ -801,7 +840,15 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
 }
 
 void ZaloClient::sendContactCard(const QString& targetThreadId, const QString& contactId, const QString& contactName, const QString& phone) {
-    if (targetThreadId.isEmpty() || contactId.isEmpty()) return;
+    startContactCard(targetThreadId, contactId, contactName, phone, nullptr);
+}
+
+void ZaloClient::startContactCard(const QString& targetThreadId, const QString& contactId, const QString& contactName,
+                                  const QString& phone, std::function<void(bool ok)> done) {
+    if (targetThreadId.isEmpty() || contactId.isEmpty()) {
+        if (done) done(false);
+        return;
+    }
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const bool isGroup = isGroupThread(targetThreadId);
     QString name = contactName.isEmpty() ? displayNameOf(contactId) : contactName;
@@ -830,18 +877,23 @@ void ZaloClient::sendContactCard(const QString& targetThreadId, const QString& c
     if (!m_isLoggedIn) {
         m_messageModel->setStatus(targetThreadId, local.id, QStringLiteral("failed"));
         emit notice(L("Cần kết nối tới Zalo để gửi danh thiếp", "Connect to Zalo to send a contact card"));
+        if (done) done(false);
         return;
     }
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
-    auto fail = [this, targetThreadId, localId](const QString& why) {
+    auto fail = [this, targetThreadId, localId, done](const QString& why) {
         m_messageModel->setStatus(targetThreadId, localId, QStringLiteral("failed"));
         emit notice(L("Không gửi được danh thiếp: ", "Contact card not sent: ") + why);
+        if (done) done(false);
     };
     QPointer<ZaloSession> session(m_apiClient->session());
-    session->fetchUserQr({contactId}, [this, session, targetThreadId, isGroup, contactId, phone, localId, cliMsgId, fail](
+    session->fetchUserQr({contactId}, [this, session, targetThreadId, isGroup, contactId, phone, localId, cliMsgId, fail, done](
                                           bool ok, const QJsonValue& data, const QString& error, int code) {
-        if (!session) return;
+        if (!session) {
+            if (done) done(false);
+            return;
+        }
         const QString qr = ok ? data.toObject().value(contactId).toString() : QString();
         if (qr.isEmpty()) {
             fail(ok ? L("máy chủ không trả về mã QR của người này", "the server returned no QR code for this person")
@@ -849,7 +901,7 @@ void ZaloClient::sendContactCard(const QString& targetThreadId, const QString& c
             return;
         }
         session->sendContactCard(targetThreadId, isGroup, contactId, qr, phone, cliMsgId,
-            [this, targetThreadId, localId, fail](bool sent, const QJsonValue& reply, const QString& err, int errCode) {
+            [this, targetThreadId, localId, fail, done](bool sent, const QJsonValue& reply, const QString& err, int errCode) {
                 if (!sent) {
                     fail(friendlyError(err, errCode));
                     return;
@@ -857,6 +909,7 @@ void ZaloClient::sendContactCard(const QString& targetThreadId, const QString& c
                 m_messageModel->setStatus(targetThreadId, localId, QStringLiteral("sent"));
                 const QString serverId = idOf(reply.toObject().value("msgId"));
                 if (!serverId.isEmpty()) m_messageModel->confirmMessage(targetThreadId, localId, serverId);
+                if (done) done(true);
             });
     });
 }
@@ -869,7 +922,7 @@ void ZaloClient::forwardMessage(const QString& targetThreadId, const QString& ms
 }
 
 void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
-                             std::function<void(bool ok)> done) {
+                             std::function<void(bool ok)> done, bool share) {
     if (targetThreadId.isEmpty() || msgId.isEmpty()) {
         if (done) done(false);
         return;
@@ -891,7 +944,31 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     const QString msgType = item.value("messageType").toString();
     const QString mediaUrl = item.value("mediaUrl").toString();
     const bool isMediaForward = (msgType == "image" || msgType == "file" || msgType == "video");
-    const QString resolvedText = (!isMediaForward && text.isEmpty() && !href.isEmpty()) ? href : text;
+    const bool isBankForward = msgType == QLatin1String("bankcard");
+    const bool isCardForward = msgType == QLatin1String("card");
+    const bool isStickerForward = msgType == QLatin1String("sticker");
+    QString plainForwardText = text;
+    if (!href.isEmpty() && !plainForwardText.contains(href)) {
+        plainForwardText = plainForwardText.isEmpty() ? href : (plainForwardText + QStringLiteral("\n") + href);
+    }
+    const QString resolvedText = isMediaForward || isBankForward || isStickerForward ? text : plainForwardText;
+    if (isCardForward) {
+        m_ui->closeForwardModal();
+        startContactCard(targetThreadId, item.value("uid").toString(), text, item.value("phone").toString(),
+                         [this, notifySuccess, done](bool ok) {
+                             if (ok && notifySuccess) emit notice(L("Đã chuyển tiếp tin nhắn thành công", "Message forwarded successfully"));
+                             if (done) done(ok);
+                         });
+        return;
+    }
+    QVariantMap shareOrigin;
+    if (share) {
+        shareOrigin = QVariantMap{{QStringLiteral("sharedConvId"), m_currentConvId},
+                                  {QStringLiteral("sharedConvName"), m_currentConvName},
+                                  {QStringLiteral("sharedMsgId"), msgId},
+                                  {QStringLiteral("sharedName"), m_userName},
+                                  {QStringLiteral("sharedAvatar"), m_userAvatar}};
+    }
     const bool isGroup = isGroupThread(targetThreadId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     m_lastClientId = qMax(now, m_lastClientId + 1);
@@ -901,8 +978,16 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
     local.cliMsgId = cliId;
     local.text = resolvedText;
-    local.messageType = msgType.isEmpty() ? QStringLiteral("text") : msgType;
+    local.messageType = isMediaForward || isBankForward || isStickerForward ? msgType : QStringLiteral("text");
     local.mediaUrl = mediaUrl;
+    if (isBankForward) {
+        const QString holder = item.value("bankHolder").toString();
+        local.extra = {{"binBank", item.value("bankBin").toInt()},
+                       {"bankName", item.value("bankName").toString()},
+                       {"accountNumber", item.value("bankAccount").toString()},
+                       {"accountHolder", holder},
+                       {"desc", holder}};
+    }
     local.ts = now;
     local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
     local.isMine = true;
@@ -912,6 +997,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     local.senderAvatar = m_userAvatar;
     local.status = QStringLiteral("sending");
 
+    for (auto it = shareOrigin.cbegin(); it != shareOrigin.cend(); ++it) local.extra.insert(it.key(), it.value());
     m_messageModel->mergeMessages(targetThreadId, {local});
     m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), now, false);
 
@@ -926,7 +1012,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
 
     const QString localId = local.id;
     QPointer<ZaloClient> guard(this);
-    auto finish = [guard, targetThreadId, localId, notifySuccess, done](bool ok, const QJsonValue& res, const QString& err) {
+    auto finish = [guard, targetThreadId, localId, notifySuccess, done, shareOrigin](bool ok, const QJsonValue& res, const QString& err) {
         if (!guard) {
             if (done) done(false);
             return;
@@ -934,7 +1020,13 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         guard->m_messageModel->setStatus(targetThreadId, localId, ok ? QStringLiteral("sent") : QStringLiteral("failed"));
         if (ok) {
             const QString serverId = idOf(res.toObject().value("msgId"));
-            if (!serverId.isEmpty()) guard->m_messageModel->confirmMessage(targetThreadId, localId, serverId);
+            if (!serverId.isEmpty()) {
+                guard->m_messageModel->confirmMessage(targetThreadId, localId, serverId);
+                if (!shareOrigin.isEmpty()) {
+                    guard->m_messageModel->setSharedOrigin(serverId, shareOrigin);
+                    guard->rememberSharedOrigin(serverId, shareOrigin);
+                }
+            }
             if (notifySuccess) emit guard->notice(guard->L("Đã chuyển tiếp tin nhắn thành công", "Message forwarded successfully"));
         } else {
             emit guard->notice(guard->L("Không chuyển tiếp được tin nhắn: ", "Couldn't forward message: ") + guard->friendlyError(err));
@@ -1008,13 +1100,18 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         } else {
             finish(false, {}, QStringLiteral("media_unavailable"));
         }
-        } else {
-        const QString href = item.value("href").toString().trimmed();
-        QString forwardText = text;
-        if (!href.isEmpty() && !forwardText.contains(href)) {
-            forwardText = forwardText.isEmpty() ? href : (forwardText + QStringLiteral("\n") + href);
-        }
-        m_apiClient->session()->sendText(targetThreadId, isGroup, forwardText,
+    } else if (isStickerForward) {
+        m_apiClient->session()->sendSticker(targetThreadId, isGroup, item.value("stickerId").toLongLong(),
+            item.value("stickerCateId").toLongLong(), item.value("stickerType").toInt(),
+            [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+            cliId);
+    } else if (isBankForward) {
+        m_apiClient->session()->sendBankCard(targetThreadId, isGroup, item.value("bankBin").toInt(),
+            item.value("bankAccount").toString(), item.value("bankHolder").toString(),
+            [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+            cliId);
+    } else {
+        m_apiClient->session()->sendText(targetThreadId, isGroup, plainForwardText,
             [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
             cliId);
     }
@@ -1118,6 +1215,13 @@ void ZaloClient::setNotifySound(bool val) {
         m_notifySound = val;
         setPref(QStringLiteral("settings/notifySound"), m_notifySound, &ZaloClient::settingsChanged);
     }
+}
+
+void ZaloClient::setOwnMessageSide(const QString& side) {
+    const QString normalized = side == QLatin1String("right") ? side : QStringLiteral("left");
+    if (m_ownMessageSide == normalized) return;
+    m_ownMessageSide = normalized;
+    setPref(QStringLiteral("settings/ownMessageSide"), m_ownMessageSide, &ZaloClient::settingsChanged);
 }
 
 void ZaloClient::setChatBackgroundMode(const QString& mode) {

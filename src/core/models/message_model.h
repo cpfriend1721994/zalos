@@ -104,6 +104,7 @@ public:
         ActionMenu = 0x10
     };
     static int actionsFor(const MessageItem& item);
+    QVariantMap displayExtra(const MessageItem& item) const;
     static bool isServerId(const QString& msgId);
     static constexpr qint64 kMediaRunGapMs = 5 * 60 * 1000;
 
@@ -160,6 +161,7 @@ public:
     void clearUnreadMarker();
     Q_INVOKABLE int unreadMarkerRow() const;
     Q_INVOKABLE QString messageIdAt(int row) const;
+    void setSharedOrigin(const QString& msgId, const QVariantMap& origin);
     void clearAll();
     QString currentConversationId() const { return m_currentConvId; }
 
@@ -209,6 +211,7 @@ private:
     QVector<MessageItem> m_items;
     mutable QVector<int> m_runStarts;
     QHash<QString, int> m_activeRowById;
+    QHash<QString, QVariantMap> m_sharedOrigins;
     QHash<QString, int> m_activeRowByCliId;
     SenderResolver m_senderResolver;
     QHash<QString, QVector<MessageItem>> m_store;

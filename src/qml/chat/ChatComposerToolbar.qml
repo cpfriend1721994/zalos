@@ -13,6 +13,7 @@ Rectangle {
     property bool moreMenuOpen: false
     signal emojiPickerRequested(int tab)
     signal imageRequested()
+    signal doodleRequested()
     signal fileRequested()
     signal mentionRequested()
     signal reminderRequested()
@@ -76,6 +77,13 @@ Rectangle {
         }
 
         ComposerButton {
+            objectName: "composerDoodleButton"
+            iconName: "edit"
+            tooltip: I18n.t("Vẽ hình rồi gửi", "Draw a picture to send")
+            onClicked: bar.doodleRequested()
+        }
+
+        ComposerButton {
             iconName: "clip"
             tooltip: I18n.t("Đính kèm tệp tin", "Attach file")
             onClicked: bar.fileRequested()
@@ -128,7 +136,7 @@ Rectangle {
                    : (ZaloClient.voiceRecorder.unavailableReason === "no_multimedia"
                       ? I18n.t("Máy này chưa hỗ trợ ghi âm", "This device does not support voice recording")
                       : I18n.t("Chưa ghi âm được trên máy này", "Voice recording is not available on this device yet")))
-            onClicked: ZaloClient.voiceRecorder.start()
+            onClicked: ZaloClient.beginVoiceRecording()
         }
 
         ComposerButton {

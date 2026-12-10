@@ -146,7 +146,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
         case CanCopyRole: return (actionsFor(item) & ActionCopy) != 0;
         case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
-        case ExtraRole: return item.extra;
+        case ExtraRole: return displayExtra(item);
         case SeenUidsRole: return item.seenUids;
         case InMediaRunRole: return joinsPrevious(index.row());
         case MediaRunRole: {
@@ -995,6 +995,26 @@ QString MessageModel::messageIdAt(int row) const {
     return data(index(row, 0), IdRole).toString();
 }
 
+void MessageModel::setSharedOrigin(const QString& msgId, const QVariantMap& origin) {
+    if (msgId.isEmpty()) return;
+    if (origin.isEmpty()) m_sharedOrigins.remove(msgId);
+    else m_sharedOrigins.insert(msgId, origin);
+    const int row = m_activeRowById.value(msgId, -1);
+    if (row >= 0 && row < m_items.size()) {
+        const QModelIndex idx = index(row, 0);
+        emit dataChanged(idx, idx, {ExtraRole});
+    }
+}
+
+QVariantMap MessageModel::displayExtra(const MessageItem& item) const {
+    if (m_sharedOrigins.isEmpty()) return item.extra;
+    const auto origin = m_sharedOrigins.constFind(item.id);
+    if (origin == m_sharedOrigins.constEnd()) return item.extra;
+    QVariantMap extra = item.extra;
+    for (auto it = origin->cbegin(); it != origin->cend(); ++it) extra.insert(it.key(), it.value());
+    return extra;
+}
+
 int MessageModel::actionsFor(const MessageItem& item) {
     if (item.isRecalled) return 0;
     const QString& type = item.messageType;
@@ -1002,16 +1022,23 @@ int MessageModel::actionsFor(const MessageItem& item) {
     if (type == QLatin1String("text") || type == QLatin1String("image") || type == QLatin1String("video")) {
         actions = ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
     } else if (type == QLatin1String("link")) {
-        if (!item.extra.value(QStringLiteral("template")).toBool())
-            actions = ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
+        actions = item.extra.value(QStringLiteral("template")).toBool()
+                      ? ActionForward | ActionCopy | ActionMenu
+                      : ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
     } else if (type == QLatin1String("file")) {
         actions = ActionReact | ActionReply | ActionForward | ActionMenu;
     } else if (type == QLatin1String("location")) {
         actions = ActionReply | ActionForward | ActionMenu;
-    } else if (type == QLatin1String("sticker") || type == QLatin1String("voice") || type == QLatin1String("card")) {
+    } else if (type == QLatin1String("card")) {
+        actions = ActionReply | ActionForward | ActionMenu;
+    } else if (type == QLatin1String("sticker")) {
+        actions = ActionReply | ActionMenu;
+        if (item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("id")).toLongLong() > 0)
+            actions |= ActionForward;
+    } else if (type == QLatin1String("voice")) {
         actions = ActionReply | ActionMenu;
     } else if (type == QLatin1String("bankcard")) {
-        actions = ActionMenu;
+        actions = ActionForward | ActionMenu;
     }
     if (!isServerId(item.id)) actions &= ActionCopy | ActionMenu;
     return actions;
@@ -1047,7 +1074,12 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"bankBin", item.extra.value(QStringLiteral("binBank")).toInt()},
             {"bankName", item.extra.value(QStringLiteral("bankName")).toString()},
             {"bankAccount", item.extra.value(QStringLiteral("accountNumber")).toString()},
-            {"bankHolder", item.extra.value(QStringLiteral("accountHolder")).toString()}
+            {"bankHolder", item.extra.value(QStringLiteral("accountHolder")).toString()},
+            {"stickerId", item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("id")).toLongLong()},
+            {"stickerCateId", item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("cateId")).toLongLong()},
+            {"stickerType", item.extra.value(QStringLiteral("sticker")).toMap().value(QStringLiteral("type")).toInt()},
+            {"uid", item.extra.value(QStringLiteral("uid")).toString()},
+            {"phone", item.extra.value(QStringLiteral("phone")).toString()}
         };
     };
     const int activeRow = m_activeRowById.value(msgId, -1);

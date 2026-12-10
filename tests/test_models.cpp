@@ -7,6 +7,8 @@
 #include "models/contact_model.h"
 #include "models/text_fold.h"
 #include "models/emoji_catalog.h"
+#include "media/voice_transcriber.h"
+#include "views/chat_suggest_views.h"
 
 using namespace Zalos::Core::Models;
 
@@ -410,6 +412,85 @@ private slots:
         QVERIFY(scaledModel.data(scaledModel.index(0), MessageModel::RichTextRole).toString().contains(QStringLiteral("image://icon/pacman/40")));
     }
 
+    void testSharedOriginReachesExtraAndSurvivesConfirm() {
+        MessageModel model;
+        model.loadConversation("c-share");
+        MessageItem local;
+        local.id = "local-share-1";
+        local.cliMsgId = "7001";
+        local.ts = 1700000000000;
+        local.isMine = true;
+        local.senderId = "u-me";
+        local.status = "sending";
+        local.messageType = "text";
+        local.text = "hello";
+        model.mergeMessages("c-share", {local});
+        const QVariantMap origin{{"sharedConvId", "c-src"}, {"sharedMsgId", "m-src"}, {"sharedName", "Me"}};
+        model.setSharedOrigin("srv-share-1", origin);
+        model.confirmMessage("c-share", "local-share-1", "srv-share-1");
+        QCOMPARE(model.rowCount(), 1);
+        const QVariantMap extra = model.data(model.index(0), MessageModel::ExtraRole).toMap();
+        QCOMPARE(extra.value("sharedMsgId").toString(), QStringLiteral("m-src"));
+        QCOMPARE(extra.value("sharedConvId").toString(), QStringLiteral("c-src"));
+        model.setSharedOrigin("srv-share-1", {});
+        QVERIFY(!model.data(model.index(0), MessageModel::ExtraRole).toMap().contains("sharedMsgId"));
+    }
+
+    void testSpecialConversationMessagesKeepCopyForwardAndMenu() {
+        MessageItem link;
+        link.id = "srv-link";
+        link.messageType = "link";
+        link.extra = {{"template", true}};
+        const int linkActions = MessageModel::actionsFor(link);
+        QVERIFY(linkActions & MessageModel::ActionCopy);
+        QVERIFY(linkActions & MessageModel::ActionForward);
+        QVERIFY(linkActions & MessageModel::ActionMenu);
+        QVERIFY(!(linkActions & MessageModel::ActionReact));
+
+        MessageItem bank;
+        bank.id = "srv-bank";
+        bank.messageType = "bankcard";
+        QVERIFY(MessageModel::actionsFor(bank) & MessageModel::ActionForward);
+
+        MessageItem card;
+        card.id = "srv-card";
+        card.messageType = "card";
+        QVERIFY(MessageModel::actionsFor(card) & MessageModel::ActionForward);
+
+        MessageItem sticker;
+        sticker.id = "srv-sticker";
+        sticker.messageType = "sticker";
+        QVERIFY(!(MessageModel::actionsFor(sticker) & MessageModel::ActionForward));
+        sticker.extra = {{"sticker", QVariantMap{{"id", 42}, {"cateId", 7}, {"type", 1}}}};
+        QVERIFY(MessageModel::actionsFor(sticker) & MessageModel::ActionForward);
+
+        MessageItem echo = sticker;
+        echo.id = "local-1-1";
+        QVERIFY(!(MessageModel::actionsFor(echo) & MessageModel::ActionForward));
+    }
+
+    void testGifCommandMatchesOnlyAtMessageStart() {
+        Zalos::Core::Views::ChatSuggestView view;
+        QVERIFY(view.gifMatch("@gif"));
+        QVERIFY(view.gifMatch("@GIF cat"));
+        QCOMPARE(view.gifQuery("@gif  happy   cat "), QStringLiteral("happy cat"));
+        QCOMPARE(view.gifQuery("@gif"), QString());
+        QVERIFY(!view.gifMatch("@gifts"));
+        QVERIFY(!view.gifMatch("hi @gif cat"));
+        QVERIFY(!view.gifMatch("@gif cat\nmore"));
+    }
+
+    void testVoiceTranscriberCommandAndTranscript() {
+        using Zalos::Core::Media::VoiceTranscriber;
+        QCOMPARE(VoiceTranscriber::commandFor(QString(), QStringLiteral("/x/v.aac")), QStringList());
+        QCOMPARE(VoiceTranscriber::commandFor(QStringLiteral("whisper -f {file} -nt"), QStringLiteral("/a b/voice.aac")),
+                 QStringList({QStringLiteral("whisper"), QStringLiteral("-f"), QStringLiteral("/a b/voice.aac"), QStringLiteral("-nt")}));
+        QCOMPARE(VoiceTranscriber::commandFor(QStringLiteral("recognize"), QStringLiteral("/x/v.aac")),
+                 QStringList({QStringLiteral("recognize"), QStringLiteral("/x/v.aac")}));
+        QCOMPARE(VoiceTranscriber::transcriptFrom(QByteArray("  xin   ch\xc3\xa0o\n\nb\xe1\xba\xa1n  ")),
+                 QString::fromUtf8("xin chào bạn"));
+    }
+
     void testGroupSeenRecording() {
         MessageModel model;
         model.loadConversation("g-1");
@@ -507,11 +588,11 @@ private slots:
         QCOMPARE(actions("location"), Reply | Forward | Menu);
         QCOMPARE(actions("sticker"), Reply | Menu);
         QCOMPARE(actions("voice"), Reply | Menu);
-        QCOMPARE(actions("card"), Reply | Menu);
-        QCOMPARE(actions("bankcard"), int(Menu));
+        QCOMPARE(actions("card"), Reply | Forward | Menu);
+        QCOMPARE(actions("bankcard"), int(Forward | Menu));
         for (const char* none : {"call", "system", "ecard", "poll", "unknown"})
             QCOMPARE(actions(QString::fromLatin1(none)), 0);
-        QCOMPARE(actions("link", "1", {{"template", true}}), 0);
+        QCOMPARE(actions("link", "1", {{"template", true}}), Forward | Copy | Menu);
         QCOMPARE(actions("text", "local-1-1"), Copy | Menu);
         QCOMPARE(actions("sticker", "local-1-1"), int(Menu));
         QCOMPARE(actions("text", QString()), Copy | Menu);

@@ -48,6 +48,7 @@ class QNetworkAccessManager;
 #include "platform/sound_engine.h"
 
 #include "media/voice_recorder.h"
+#include "media/voice_transcriber.h"
 #include "media/voice_playback.h"
 #include "network/bounded_hash.h"
 #include "network/hidden_chats.h"
@@ -214,6 +215,9 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool customWindowFrame READ customWindowFrame WRITE setCustomWindowFrame NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool customWindowFrameActive READ customWindowFrameActive CONSTANT FINAL)
     Q_PROPERTY(bool windowFrameRestartRequired READ windowFrameRestartRequired NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString ownMessageSide READ ownMessageSide WRITE setOwnMessageSide NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString voiceTranscribeCommand READ voiceTranscribeCommand WRITE setVoiceTranscribeCommand NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool voiceTextAvailable READ voiceTextAvailable NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
@@ -432,6 +436,8 @@ public:
 
 
     Q_INVOKABLE void openForwardModal(const QString& msgId, const QString& previewText = QString());
+    Q_INVOKABLE void openShareModal(const QString& msgId, const QString& previewText = QString());
+    Q_INVOKABLE void shareMessage(const QString& targetThreadId, const QString& msgId);
     Q_INVOKABLE void openShareCard(const QString& userId, const QString& name);
     Q_INVOKABLE void openSendCardPicker();
     Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString(), const QString& excludeGroupId = QString()) const;
@@ -514,6 +520,13 @@ public:
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
     void setNotifySound(bool val);
 
+    QString ownMessageSide() const { return m_ownMessageSide; }
+    QString voiceTranscribeCommand() const { return m_voiceTranscribeCommand; }
+    void setVoiceTranscribeCommand(const QString& command);
+    bool voiceTextAvailable() const { return !m_voiceTranscribeCommand.isEmpty(); }
+    Q_INVOKABLE void beginVoiceRecording();
+    Q_INVOKABLE void finishVoiceAsText();
+    void setOwnMessageSide(const QString& side);
     QString chatBackgroundMode() const { return m_chatBackgroundMode; }
     void setChatBackgroundMode(const QString& mode);
     qreal chatBackgroundOpacity() const { return m_chatBackgroundOpacity; }
@@ -858,6 +871,7 @@ public:
     Q_INVOKABLE QString suggestedMediaSaveUrl(const QString& url) const;
     Q_INVOKABLE QString downloadFileUrl(const QString& fileName) const;
     Q_INVOKABLE QString annotatedImageTempPath() const;
+    Q_INVOKABLE QString doodleTempPath() const;
     Q_INVOKABLE void notifyTyping();
     Q_INVOKABLE void acceptFriendRequest(const QString& uid);
     Q_INVOKABLE void rejectFriendRequest(const QString& uid);
@@ -960,6 +974,7 @@ signals:
     void fileStatesChanged();
     void composerUrgencyChanged();
     void gifResultsChanged();
+    void voiceTranscribed(const QString& text);
     void windowActivationRequested(const QString& activationToken);
     void hideWindowRequested();
     void syncPromptChanged();
@@ -1173,7 +1188,12 @@ private:
                      const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray());
     void loadGroupInfo(const QStringList& groupIds);
     void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
-                     std::function<void(bool ok)> done = {});
+                     std::function<void(bool ok)> done = {}, bool share = false);
+    void rememberSharedOrigin(const QString& serverId, const QVariantMap& origin);
+    void restoreSharedOrigins();
+    void transcribeVoiceForComposer(const QString& audioPath);
+    void startContactCard(const QString& targetThreadId, const QString& contactId, const QString& contactName,
+                          const QString& phone, std::function<void(bool ok)> done);
     void updateGroupComposite(const QString& groupId);
     void lookupCompositeMembers();
     void resolveUnknownUsers();
@@ -1395,6 +1415,9 @@ private:
     Platform::BackgroundPortal* m_backgroundPortal{nullptr};
     Platform::PrintPortal* m_printPortal{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
+    Media::VoiceTranscriber* m_voiceTranscriber{nullptr};
+    bool m_voiceToText{false};
+    QString m_voiceTranscribeCommand;
     Media::VoicePlayback* m_voicePlayback{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
@@ -1494,6 +1517,7 @@ private:
     bool m_notifySound{false};
     bool m_antiPeeking{false};
     bool m_hideStrangers{false};
+    QString m_ownMessageSide{QStringLiteral("left")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;

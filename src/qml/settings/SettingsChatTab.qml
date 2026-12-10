@@ -306,6 +306,62 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
+        text: I18n.t("Vị trí tin nhắn của tôi", "My messages position")
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 6
+
+        SettingsSegmentedOption {
+            objectName: "ownSideLeftOption"
+            label: I18n.t("Bên trái", "Left")
+            selected: ZaloClient.ownMessageSide === "left"
+            onChosen: ZaloClient.ownMessageSide = "left"
+        }
+
+        SettingsSegmentedOption {
+            objectName: "ownSideRightOption"
+            label: I18n.t("Bên phải", "Right")
+            selected: ZaloClient.ownMessageSide === "right"
+            onChosen: ZaloClient.ownMessageSide = "right"
+        }
+    }
+
+    SettingsSectionHint {
+        text: I18n.t("Tin nhắn của người khác hiển thị ở phía còn lại.",
+                     "Messages from others appear on the opposite side.")
+    }
+
+    SettingsSectionTitle {
+        text: I18n.t("Tin nhắn thoại thành văn bản", "Voice message to text")
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        ZTextField {
+            id: voiceCommandField
+            objectName: "voiceCommandField"
+            Layout.fillWidth: true
+            placeholderText: I18n.t("Lệnh ({file})", "Command ({file})")
+            Component.onCompleted: voiceCommandField.text = ZaloClient.voiceTranscribeCommand
+        }
+        ZButton {
+            objectName: "voiceCommandSave"
+            text: I18n.t("Lưu", "Save")
+            enabled: voiceCommandField.text !== ZaloClient.voiceTranscribeCommand
+            onClicked: ZaloClient.voiceTranscribeCommand = voiceCommandField.text
+        }
+    }
+
+    SettingsSectionHint {
+        text: I18n.t("Lệnh in ra văn bản nhận được. Ví dụ với công cụ whisper.cpp đã cài sẵn: sh -c \"ffmpeg -loglevel error -i {file} -ar 16000 -ac 1 -f wav - | whisper-cli -nt -f -\". Để trống thì nút Thành văn bản bị tắt.",
+                     "The command prints the recognised text. Example with whisper.cpp installed: sh -c \"ffmpeg -loglevel error -i {file} -ar 16000 -ac 1 -f wav - | whisper-cli -nt -f -\". Leave empty to turn off To text.")
+    }
+
+    SettingsSectionTitle {
         text: I18n.t("Hình nền trò chuyện", "Chat background")
     }
 

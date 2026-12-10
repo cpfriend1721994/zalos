@@ -106,6 +106,8 @@ public:
     Q_INVOKABLE QString mentionQuery(const QString& before) const;
     Q_INVOKABLE bool quickMatch(const QString& before) const;
     Q_INVOKABLE QString quickQuery(const QString& before) const;
+    Q_INVOKABLE bool gifMatch(const QString& before) const;
+    Q_INVOKABLE QString gifQuery(const QString& before) const;
 
 signals:
     void changed();

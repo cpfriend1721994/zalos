@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Own Message Side:** Settings > Chat Settings chooses whether your messages appear on the left or the right. Left is the default.
+- **Multi-Select in the Picture Viewer:** The select button, Ctrl-click or Shift-click picks several pictures and videos from the strip, and Download saves them together.
+- **Doodle Drawing:** The composer's draw button opens a sketch pad. The drawing is added to the message as a picture.
+- **@GIF Search:** Typing `@gif` and a keyword in the composer lists matching GIFs. Enter or a click sends the highlighted one.
+- **Voice Message to Text:** While recording, To text turns the recording into text in the composer. It needs a recognition command set in Settings > Chat Settings, and stays off until one is set.
+- **Share Message:** Share opens the forward picker. A shared message shows the sharer's avatar and the source conversation above it. Clicking the avatar opens the original message.
+- **Create Quick Message From a Message:** Right-click a text message > Create quick message to prefill the quick message form with its text.
+- **Forward Bank Accounts, Contact Cards and Stickers:** Bank cards, contact cards and stickers can be forwarded and keep their card format.
+
+### Changed
+
+- **Own Messages Default to the Left:** Your messages now appear on the left by default. Choose Right in Settings > Chat Settings to restore the old layout.
+- **Special Conversation Menus:** Messages from official accounts and Zalo cards keep Copy, Forward and Select messages.
+- **My Documents Pins:** My Documents has no pin option and no pinned bar.
+- **Forwarded Locations:** A forwarded location is sent as its title and map link, and the sent copy shows that text.
+
+### Fixed
+
+- **Forwarded Location Card:** A forwarded location no longer shows an empty location card with no coordinates.
+- **Quick Message Limit:** Reaching the account's quick message limit shows a readable message instead of a generic error. The limit is set by the server.
+- **Quick Message Error Details:** Create, edit and delete quick message failures report the server reason.
+
+---
+
 ## [1.5.1] - 2026-12-10
 
 ### Fixed

@@ -212,6 +212,7 @@ Rectangle {
     property ZPopupMenu textColorPopupItem: null
     property ZConfirmDialog deleteEveryoneDialogItem: null
     property ZPopup quickMsgPopupItem: null
+    property ZPopup doodlePopupItem: null
     property ZPopup reminderPopupItem: null
     property ZConfirmDialog deleteSelectedDialogItem: null
 
@@ -265,6 +266,14 @@ Rectangle {
     function openQuickMessage(): void {
         if (!root.quickMsgPopupItem) root.quickMsgPopupItem = quickMsgPopupComponent.createObject(root, { parent: root }) as ZPopup;
         root.quickMsgPopupItem.open();
+    }
+    function openQuickMessageWithText(text: string): void {
+        root.openQuickMessage();
+        (root.quickMsgPopupItem as ChatQuickMessagePopup).openQuickForm(0, "", text);
+    }
+    function openDoodle(): void {
+        if (!root.doodlePopupItem) root.doodlePopupItem = doodlePopupComponent.createObject(root, { parent: root }) as ZPopup;
+        root.doodlePopupItem.open();
     }
     function openReminder(): void {
         if (!root.reminderPopupItem) root.reminderPopupItem = reminderPopupComponent.createObject(root, { parent: root }) as ZPopup;
@@ -615,6 +624,7 @@ Rectangle {
             root.acceptSuggestion(root.suggestIndex);
             return;
         }
+        if (root.suggestMode === "gif") return;
         root.sendComposer();
     }
 
@@ -671,6 +681,24 @@ Rectangle {
     property int suggestIndex: 0
     property string lastSuggestText: ""
     property int lastSuggestCursor: -1
+    property string gifPendingQuery: ""
+    Timer {
+        id: gifQueryTimer
+        interval: 250
+        onTriggered: ZaloClient.loadGifs(root.gifPendingQuery)
+    }
+    Connections {
+        target: ZaloClient
+        function onVoiceTranscribed(text: string): void {
+            msgInput.insert(msgInput.cursorPosition, (msgInput.text.length > 0 ? " " : "") + text);
+            msgInput.forceActiveFocus();
+        }
+        function onGifResultsChanged(): void {
+            if (root.suggestMode !== "gif") return;
+            root.suggestItems = ZaloClient.gifResults;
+            root.suggestIndex = 0;
+        }
+    }
 
     function closeSuggestions(): void {
         if (root.suggestMode === "" && root.suggestCount === 0 && root.suggestStart < 0) return;
@@ -689,6 +717,15 @@ Rectangle {
         root.lastSuggestText = composed;
         root.lastSuggestCursor = curPos;
         const before = TextUtils.substring(composed, 0, curPos);
+        if (root.suggestSource.gifMatch(before)) {
+            root.gifPendingQuery = root.suggestSource.gifQuery(before);
+            root.suggestMode = "gif";
+            root.suggestStart = 0;
+            root.suggestIndex = 0;
+            root.suggestItems = ZaloClient.gifResults;
+            gifQueryTimer.restart();
+            return;
+        }
         const mentionAt = ZaloClient.currentConversationIsGroup ? root.suggestSource.mentionStart(before) : -1;
         if (mentionAt >= 0) {
             const q = TextUtils.fold(root.suggestSource.mentionQuery(before));
@@ -763,6 +800,9 @@ Rectangle {
         } else if (root.suggestMode === "quick") {
             msgInput.text = JsonField.str(item, "text");
             msgInput.cursorPosition = msgInput.text.length;
+        } else if (root.suggestMode === "gif") {
+            msgInput.text = TextUtils.substring(t, cursor, t.length);
+            ZaloClient.sendGifFromUrl(JsonField.str(item, "url"));
         }
         root.closeSuggestions();
     }
@@ -1930,6 +1970,13 @@ Rectangle {
                         onClicked: ZaloClient.voiceRecorder.cancel()
                     }
                     ZButton {
+                        objectName: "voiceToTextButton"
+                        variant: "secondary"
+                        enabled: ZaloClient.voiceTextAvailable
+                        text: I18n.t("Thành văn bản", "To text")
+                        onClicked: ZaloClient.finishVoiceAsText()
+                    }
+                    ZButton {
                         text: I18n.t("Gửi", "Send")
                         onClicked: ZaloClient.voiceRecorder.stop()
                     }
@@ -1959,6 +2006,7 @@ Rectangle {
                     }
                     onReminderRequested: root.openReminder()
                     onQuickMessageRequested: root.openQuickMessage()
+                    onDoodleRequested: root.openDoodle()
                     onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
                     onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
                     onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
@@ -2371,9 +2419,76 @@ Rectangle {
                         }
 
                         ZPopup {
+                            id: gifSuggestPopup
+                            margins: Theme.dp(8)
+                            visible: root.suggestMode === "gif" && msgInput.activeFocus
+                            x: Theme.dp(12)
+                            y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
+                            width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
+                            height: Math.max(Theme.dp(160), Math.min(Theme.dp(300), root.height - Theme.dp(96)))
+                            padding: Theme.dp(4)
+                            focus: false
+                            closePolicy: T.Popup.NoAutoClose
+                            background: Rectangle {
+                                color: ThemeManager.surfaceColor
+                                border.color: ThemeManager.borderColor
+                                border.width: 1
+                                radius: Theme.dp(8)
+                            }
+                            GridView {
+                                id: gifSuggestGrid
+                                objectName: "gifSuggestGrid"
+                                anchors.fill: parent
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                cellWidth: Math.floor(width / 2)
+                                cellHeight: Math.floor(cellWidth * 0.75)
+                                model: root.suggestItems
+                                currentIndex: root.suggestIndex
+                                onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
+                                delegate: Rectangle {
+                                    id: gifSugCell
+                                    required property var modelData
+                                    required property int index
+                                    width: GridView.view.cellWidth
+                                    height: GridView.view.cellHeight
+                                    radius: Theme.dp(6)
+                                    clip: true
+                                    color: gifSugCell.index === root.suggestIndex || gifSugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                    AnimatedImage {
+                                        anchors.fill: parent
+                                        anchors.margins: Theme.dp(4)
+                                        source: JsonField.str(gifSugCell.modelData, "preview")
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        cache: false
+                                        playing: gifSuggestPopup.visible
+                                    }
+                                    MouseArea {
+                                        id: gifSugMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.acceptSuggestion(gifSugCell.index)
+                                    }
+                                }
+                            }
+                            ZEmptyState {
+                                anchors.centerIn: parent
+                                width: parent.width - Theme.dp(24)
+                                visible: root.suggestCount === 0
+                                busy: ZaloClient.gifLoading
+                                iconName: "gif"
+                                title: ZaloClient.gifLoading ? ""
+                                       : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng ảnh GIF.", "Connect to Zalo to use GIFs.")
+                                       : I18n.t("Không tìm thấy ảnh GIF phù hợp.", "No matching GIFs.")
+                            }
+                        }
+
+                        ZPopup {
                             id: suggestPopup
                             margins: Theme.dp(8)
-                            visible: root.suggestCount > 0 && msgInput.activeFocus
+                            visible: root.suggestCount > 0 && root.suggestMode !== "gif" && msgInput.activeFocus
                             x: Theme.dp(12)
                             y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
                             width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
@@ -3438,6 +3553,7 @@ Rectangle {
             messageUrl: root.menuMessageUrl
             onViewerRequested: msgId => root.openViewer(msgId)
             onSelectionRequested: msgId => root.enterSelection(msgId)
+            onQuickMessageRequested: text => root.openQuickMessageWithText(text)
             onSaveImageRequested: saveImageDialog.open()
             onSaveFileRequested: saveFileDialog.open()
             onDeleteForEveryoneRequested: msgId => {
@@ -3522,6 +3638,13 @@ Rectangle {
         ChatQuickMessagePopup {
             host: root
             input: msgInput
+        }
+    }
+
+    Component {
+        id: doodlePopupComponent
+        ChatDoodlePopup {
+            onDoodleReady: filePath => root.addDraftFile(filePath)
         }
     }
 

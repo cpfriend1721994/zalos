@@ -98,6 +98,8 @@ Message apiError(int code) {
     case 211: return make("Phiên bản Zalo bên người nhận chưa hỗ trợ thu hồi tin nhắn",
                           "The recipient's Zalo version doesn't support recalling messages");
     case 216: return make("Danh tính người dùng này không hợp lệ.", "This user's identity is invalid.");
+    case 821: return make("Tài khoản đã đạt số tin nhắn nhanh tối đa. Hãy xóa bớt tin nhắn nhanh cũ rồi thử lại.",
+                          "This account has reached its quick message limit. Delete an old quick message and try again.");
     case 301: return make("Bạn đã thu hồi quá số lần cho phép. Vui lòng thử lại sau 24 giờ.",
                           "You've recalled too many times. Please try again in 24 hours.");
     case 120: return make("Zalo: Hiện tại bạn không thể nhắn tin cho người lạ.",

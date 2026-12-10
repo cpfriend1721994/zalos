@@ -15,8 +15,46 @@ QtObject {
     property real currentTs: 0
     property bool currentIsVideo: false
     property bool currentIsAnimated: false
+    property bool selectionMode: false
+    property list<int> selectedIndexes: []
+    readonly property int selectedCount: root.selectedIndexes.length
 
     onIndexChanged: syncCurrent()
+
+    function isSelected(index: int): bool {
+        for (let i = 0; i < root.selectedCount; ++i) {
+            if (root.selectedIndexes[i] === index) return true;
+        }
+        return false;
+    }
+
+    function toggleSelected(index: int): void {
+        if (index < 0 || index >= root.count) return;
+        const next = [];
+        let found = false;
+        for (let i = 0; i < root.selectedCount; ++i) {
+            const value = root.selectedIndexes[i];
+            if (value === index) found = true;
+            else next.push(value);
+        }
+        if (!found) next.push(index);
+        root.selectedIndexes = next;
+    }
+
+    function selectAll(): void {
+        const next = [];
+        for (let i = 0; i < root.count; ++i) next.push(i);
+        root.selectedIndexes = next;
+    }
+
+    function clearSelection(): void {
+        root.selectedIndexes = [];
+    }
+
+    function setSelectionMode(on: bool): void {
+        root.selectionMode = on;
+        if (!on) root.clearSelection();
+    }
 
     function syncCurrent(): void {
         count = root.entries.count;
@@ -42,6 +80,8 @@ QtObject {
     function show(list: var, start: int): void {
         root.entries.assign(list);
         index = Math.max(0, Math.min(start, root.entries.count - 1));
+        root.selectionMode = false;
+        root.clearSelection();
         syncCurrent();
         open = root.entries.count > 0;
     }
@@ -49,6 +89,8 @@ QtObject {
     function close(): void {
         open = false;
         root.entries.clear();
+        root.selectionMode = false;
+        root.clearSelection();
         syncCurrent();
     }
 }

@@ -22,6 +22,7 @@ ZPopupMenu {
     property string messageBankHolder: ""
     signal viewerRequested(string msgId)
     signal selectionRequested(string msgId)
+    signal quickMessageRequested(string text)
     signal saveImageRequested()
     signal saveFileRequested()
     signal deleteForEveryoneRequested(string msgId)
@@ -216,6 +217,13 @@ ZPopupMenu {
             onTriggered: { messageMenu.saveImageRequested(); messageMenu.close(); }
         }
         ZMenuRow {
+            objectName: "menuQuickMessageRow"
+            visible: messageMenu.messageType === "text" && messageMenu.messageText.length > 0
+            icon: "quick_message"
+            label: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
+            onTriggered: { messageMenu.quickMessageRequested(messageMenu.messageText); messageMenu.close(); }
+        }
+        ZMenuRow {
             objectName: "selectMessagesRow"
             visible: messageMenu.isServerMessage
             icon: "check"
@@ -274,9 +282,16 @@ ZPopupMenu {
             onTriggered: { ZaloClient.openForwardModal(messageMenu.msgId, messageMenu.messageText); messageMenu.close(); }
         }
         ZMenuRow {
+            objectName: "menuShareRow"
+            visible: messageMenu.canForward && messageMenu.isServerMessage
+            icon: "forward"
+            label: I18n.t("Chia sẻ", "Share")
+            onTriggered: { ZaloClient.openShareModal(messageMenu.msgId, messageMenu.messageText); messageMenu.close(); }
+        }
+        ZMenuRow {
             id: pinMenuRow
             readonly property bool pinned: ZaloClient.pins.pins.length >= 0 && ZaloClient.pins.isPinned(messageMenu.msgId)
-            visible: messageMenu.canReply || pinMenuRow.pinned
+            visible: !ZaloClient.currentConversationIsCloud && (messageMenu.canReply || pinMenuRow.pinned)
             icon: "pin"
             label: pinMenuRow.pinned ? I18n.t("Bỏ ghim tin nhắn", "Unpin message") : I18n.t("Ghim tin nhắn", "Pin message")
             onTriggered: {

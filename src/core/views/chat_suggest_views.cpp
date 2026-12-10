@@ -102,4 +102,17 @@ QString ChatSuggestView::quickQuery(const QString& before) const {
     return quickMatch(before) ? before.mid(1) : QString();
 }
 
+bool ChatSuggestView::gifMatch(const QString& before) const {
+    static const QLatin1String kCommand("@gif");
+    if (before.size() < kCommand.size()) return false;
+    if (QStringView(before).left(kCommand.size()).compare(kCommand, Qt::CaseInsensitive) != 0) return false;
+    if (before.size() == kCommand.size()) return true;
+    return before.at(kCommand.size()).isSpace() && !before.contains(QLatin1Char('\n'));
+}
+
+QString ChatSuggestView::gifQuery(const QString& before) const {
+    if (!gifMatch(before)) return {};
+    return before.mid(4).simplified().left(100);
+}
+
 }

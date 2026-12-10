@@ -148,6 +148,7 @@ Item {
     }
 
     readonly property bool mine: isMine
+    readonly property bool bubbleRight: ZaloClient.ownMessageSide === "right" ? msgRow.mine : !msgRow.mine
     readonly property bool isPhoto: messageType === "image" || messageType === "video"
     readonly property bool isSticker: messageType === "sticker"
     readonly property bool runHead: runView.count > 1
@@ -469,7 +470,7 @@ Item {
             Layout.fillWidth: true
             spacing: 8
 
-            Item { visible: msgRow.mine; Layout.fillWidth: true }
+            Item { visible: msgRow.bubbleRight; Layout.fillWidth: true }
 
             Item {
                 visible: !msgRow.mine && msgRow.messageType !== "bankcard"
@@ -512,12 +513,56 @@ Item {
                 }
                 spacing: 0
 
+                Loader {
+                    id: shareHeaderLoader
+                    active: JsonField.str(msgRow.extra, "sharedMsgId").length > 0
+                    visible: active
+                    sourceComponent: Item {
+                        id: shareHeader
+                        objectName: "sharedFromHeader"
+                        width: contentCol.width
+                        height: Theme.dp(28)
+                        Row {
+                            id: shareRow
+                            y: (shareHeader.height - shareRow.height) / 2
+                            x: msgRow.bubbleRight ? Math.max(0, shareHeader.width - shareRow.width) : 0
+                            spacing: Theme.dp(6)
+                            Item {
+                                id: shareAvatarBox
+                                width: Theme.dp(22)
+                                height: Theme.dp(22)
+                                ZAvatar {
+                                    anchors.fill: shareAvatarBox
+                                    size: 22
+                                    avatarUrl: JsonField.str(msgRow.extra, "sharedAvatar")
+                                    name: JsonField.str(msgRow.extra, "sharedName")
+                                    showStatusDot: false
+                                }
+                                MouseArea {
+                                    anchors.fill: shareAvatarBox
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ZaloClient.openMessageFromSearch(JsonField.str(msgRow.extra, "sharedConvId"), JsonField.str(msgRow.extra, "sharedMsgId"))
+                                }
+                            }
+                            Text {
+                                width: Math.min(implicitWidth, shareHeader.width - Theme.dp(40))
+                                textFormat: Text.PlainText
+                                text: I18n.t("Đã chia sẻ từ ", "Shared from ") + JsonField.str(msgRow.extra, "sharedConvName")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontCaption
+                                color: ThemeManager.secondaryTextColor
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+
                 Rectangle {
                     id: urgencyBadge
                     objectName: "urgencyLabel"
                     readonly property int urgency: extraView.urgency
                     visible: urgency > 0
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     Layout.bottomMargin: 4
                     implicitWidth: urgencyText.implicitWidth + 12
                     implicitHeight: 18
@@ -563,7 +608,7 @@ Item {
                             && (msgRow.mediaUrl.length > 0
                                 || (msgRow.messageType === "video" && msgRow.href.length > 0))
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     sourceComponent: Item {
                         id: mediaBox
                         readonly property bool hasVideoSource: msgRow.messageType === "video" && msgRow.href.length > 0
@@ -687,7 +732,7 @@ Item {
                     id: stickerLoader
                     active: msgRow.isSticker && !msgRow.runHead && !msgRow.inMediaRun
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     sourceComponent: Item {
                         id: stickerBox
                         implicitWidth: Theme.dp(130)
@@ -740,7 +785,7 @@ Item {
                     id: runLoader
                     active: msgRow.runHead
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     sourceComponent: Item {
                         implicitWidth: Math.min(runFlow.maxW, runFlow.naturalW)
                         implicitHeight: runFlow.implicitHeight
@@ -748,7 +793,7 @@ Item {
                         id: runFlow
                         width: parent.width
                         spacing: 4
-                        layoutDirection: msgRow.mine ? Qt.RightToLeft : Qt.LeftToRight
+                        layoutDirection: msgRow.bubbleRight ? Qt.RightToLeft : Qt.LeftToRight
                         readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 140))
                         readonly property real naturalW: runView.count > 0 ? runView.baseWidth + (runView.count - 1) * runFlow.spacing : 0
                         Repeater {
@@ -859,7 +904,7 @@ Item {
                     implicitHeight: bubbleInner.implicitHeight + (msgRow.isPhoto ? Theme.dp(17) : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(16)))
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     radius: Theme.dp(8)
                     color: msgRow.isJumboEmoji ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
                     border.color: msgRow.isSearchHit ? Theme.zaloBlue : ((msgRow.mine || msgRow.isJumboEmoji) ? "transparent" : ThemeManager.borderColor)
@@ -1418,7 +1463,7 @@ Item {
                 Loader {
                     active: msgRow.lastInGroup || msgRow.showStatus
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     Layout.topMargin: 4
                     sourceComponent: RowLayout {
                         spacing: 6
@@ -1566,7 +1611,7 @@ Item {
 
             }
 
-            Item { visible: !msgRow.mine; Layout.fillWidth: true }
+            Item { visible: !msgRow.bubbleRight; Layout.fillWidth: true }
         }
     }
 
@@ -1575,7 +1620,7 @@ Item {
         visible: active
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
-                                msgRow.mine ? contentCol.x + Math.min(reactionRow.contentLeft, contentCol.width) - width - 8
+                                msgRow.bubbleRight ? contentCol.x + Math.min(reactionRow.contentLeft, contentCol.width) - width - 8
                                             : contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
         sourceComponent: Rectangle {
             objectName: "messageActions"

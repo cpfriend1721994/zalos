@@ -57,6 +57,50 @@ Rectangle {
             ZaloClient.printMedia(root.currentUrl)
         }
     }
+    function thumbClicked(index: int, modifiers: int): void {
+        if (ImageViewerState.selectionMode || (modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0) {
+            ImageViewerState.toggleSelected(index);
+            return;
+        }
+        root.stopVideo();
+        ImageViewerState.index = index;
+        root.resetView();
+    }
+    function downloadSelected(): void {
+        for (let i = 0; i < ImageViewerState.selectedCount; ++i) {
+            const url = JsonField.str(ImageViewerState.items[ImageViewerState.selectedIndexes[i]], "url");
+            if (url.length > 0) ZaloClient.downloadFileMessage(url, "");
+        }
+    }
+    component SelectionAction: Rectangle {
+        id: selAction
+        property string label: ""
+        property bool actionEnabled: true
+        signal activated()
+        implicitWidth: selActionText.implicitWidth + Theme.dp(20)
+        implicitHeight: Theme.dp(28)
+        radius: height / 2
+        opacity: selAction.actionEnabled ? 1.0 : 0.4
+        color: selActionMouse.containsMouse && selAction.actionEnabled ? "#2EFFFFFF" : "#1AFFFFFF"
+        Text {
+            id: selActionText
+            anchors.centerIn: parent
+            text: selAction.label
+            textFormat: Text.PlainText
+            color: "#FFFFFF"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+        }
+        MouseArea {
+            id: selActionMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: selAction.actionEnabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: selAction.activated()
+        }
+    }
+
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
     property bool videoFetchError: false
@@ -737,6 +781,13 @@ Rectangle {
                         onClicked: root.printCurrentImage()
                     }
                     ToolButtonIcon {
+                        visible: root.count > 1
+                        icon: "check"
+                        active: ImageViewerState.selectionMode
+                        tip: I18n.t("Chọn nhiều ảnh và video", "Select several pictures and videos")
+                        onClicked: ImageViewerState.setSelectionMode(!ImageViewerState.selectionMode)
+                    }
+                    ToolButtonIcon {
                         icon: "download"
                         tip: root.isVideo ? I18n.t("Lưu video (Ctrl+S)", "Save video (Ctrl+S)")
                                           : I18n.t("Lưu ảnh (Ctrl+S)", "Save picture (Ctrl+S)")
@@ -800,10 +851,63 @@ Rectangle {
                 color: "#99000000"
                 ZIcon { anchors.centerIn: parent; name: "play"; size: 12; color: "#FFFFFF" }
             }
+            Rectangle {
+                visible: ImageViewerState.isSelected(thumbTile.index)
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: Theme.dp(3)
+                width: Theme.dp(18)
+                height: Theme.dp(18)
+                radius: width / 2
+                color: Theme.zaloBlue
+                ZIcon { anchors.centerIn: parent; name: "check"; size: 12; color: "#FFFFFF" }
+            }
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: { root.stopVideo(); ImageViewerState.index = thumbTile.index; root.resetView(); }
+                onClicked: mouse => root.thumbClicked(thumbTile.index, mouse.modifiers)
+            }
+        }
+    }
+
+    Rectangle {
+        id: selectionBar
+        objectName: "imageViewerSelectionBar"
+        visible: ImageViewerState.selectionMode && root.count > 1
+        anchors.bottom: strip.top
+        anchors.bottomMargin: Theme.dp(8)
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width - Theme.dp(48), selectionRow.implicitWidth + Theme.dp(24))
+        height: Theme.dp(40)
+        radius: height / 2
+        color: "#CC000000"
+        RowLayout {
+            id: selectionRow
+            anchors.centerIn: parent
+            spacing: Theme.dp(8)
+            Text {
+                textFormat: Text.PlainText
+                text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
+                color: "#FFFFFF"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                Layout.rightMargin: Theme.dp(4)
+            }
+            SelectionAction {
+                objectName: "selectAllAction"
+                label: I18n.t("Chọn tất cả", "Select all")
+                onActivated: ImageViewerState.selectAll()
+            }
+            SelectionAction {
+                objectName: "downloadSelectedAction"
+                label: I18n.t("Tải xuống", "Download")
+                actionEnabled: ImageViewerState.selectedCount > 0
+                onActivated: root.downloadSelected()
+            }
+            SelectionAction {
+                objectName: "doneSelectionAction"
+                label: I18n.t("Xong", "Done")
+                onActivated: ImageViewerState.setSelectionMode(false)
             }
         }
     }

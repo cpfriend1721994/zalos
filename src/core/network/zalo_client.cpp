@@ -525,7 +525,7 @@ void ZaloClient::wireSocialServices() {
         connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
             if (m_loadingHistory) { m_loadingHistory = false; emit historyLoadingChanged(); }
-            m_pinBoard->setCurrent(m_currentConvId);
+            m_pinBoard->setCurrent(currentConversationIsCloud() ? QString() : m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;
             m_remindersConvId = m_currentConvId;
             loadReminders();
@@ -546,8 +546,27 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     connect(m_voiceRecorder, &Media::VoiceRecorder::recordingChanged, this, [this]() {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
     });
+    m_voiceTranscriber = new Media::VoiceTranscriber(this);
     connect(m_voiceRecorder, &Media::VoiceRecorder::finished, this, [this](const QString& path, int durationMs) {
+        if (m_voiceToText) {
+            m_voiceToText = false;
+            transcribeVoiceForComposer(path);
+            return;
+        }
         sendVoiceMessage(m_voiceTarget, path, durationMs);
+    });
+    connect(m_voiceTranscriber, &Media::VoiceTranscriber::transcribed, this, &ZaloClient::voiceTranscribed);
+    connect(m_voiceTranscriber, &Media::VoiceTranscriber::failed, this, [this](const QString& reason) {
+        if (reason == QLatin1String("unavailable"))
+            emit notice(L("Chưa đặt công cụ chuyển giọng nói thành văn bản. Hãy đặt lệnh trong Cài đặt.",
+                          "No voice-to-text tool is set. Set a command in Settings."));
+        else if (reason == QLatin1String("empty"))
+            emit notice(L("Không nhận dạng được lời nói trong ghi âm.", "No speech was recognised in the recording."));
+        else if (reason == QLatin1String("start_failed"))
+            emit notice(L("Không chạy được công cụ chuyển giọng nói. Kiểm tra lệnh trong Cài đặt.",
+                          "The voice-to-text tool couldn't start. Check the command in Settings."));
+        else
+            emit notice(L("Công cụ chuyển giọng nói báo lỗi.", "The voice-to-text tool reported an error."));
     });
     connect(m_voiceRecorder, &Media::VoiceRecorder::failed, this, [this](const QString& reason) {
         if (reason == QLatin1String("no_microphone")) emit notice(L("Không tìm thấy micro.", "No microphone found."));
@@ -799,6 +818,9 @@ void ZaloClient::loadSession() {
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
     m_notifyFriendRequests = settings.value("settings/notifyFriendRequests", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
+    m_voiceTranscribeCommand = settings.value(QLatin1String("settings/voiceTranscribeCommand")).toString().trimmed();
+    m_ownMessageSide = settings.value(QLatin1String("settings/ownMessageSide"), QStringLiteral("left")).toString() == QLatin1String("right")
+                           ? QStringLiteral("right") : QStringLiteral("left");
     if (settings.contains(QLatin1String("settings/chatBackgroundMode"))) {
         const QString mode = settings.value(QLatin1String("settings/chatBackgroundMode")).toString();
         if (mode == QLatin1String("avatar") || mode == QLatin1String("custom") || mode == QLatin1String("none")) {
@@ -1038,6 +1060,7 @@ void ZaloClient::onSessionLoggedIn() {
     loadAliases();
     loadUnreadMarks();
     loadQuickMessages();
+    restoreSharedOrigins();
     loadServerSettings();
     m_hiddenChats->load();
     loadReadOnlyThreads();
@@ -2169,8 +2192,8 @@ void ZaloClient::loadQuickMessages() {
 void ZaloClient::createQuickMessage(const QString& keyword, const QString& title) {
     if (!m_isLoggedIn || keyword.trimmed().isEmpty() || title.trimmed().isEmpty()) return;
     m_apiClient->session()->createQuickMessage(keyword.trimmed(), title.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ") + friendlyError(error)); return; }
+        [this](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ") + friendlyError(error, code)); return; }
             loadQuickMessages();
         });
 }
@@ -2178,16 +2201,16 @@ void ZaloClient::createQuickMessage(const QString& keyword, const QString& title
 void ZaloClient::updateQuickMessage(qint64 id, const QString& keyword, const QString& title) {
     if (!m_isLoggedIn || id <= 0 || keyword.trimmed().isEmpty() || title.trimmed().isEmpty()) return;
     m_apiClient->session()->updateQuickMessage(id, keyword.trimmed(), title.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ") + friendlyError(error)); return; }
+        [this](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ") + friendlyError(error, code)); return; }
             loadQuickMessages();
         });
 }
 
 void ZaloClient::deleteQuickMessage(qint64 id) {
     if (!m_isLoggedIn || id <= 0) return;
-    m_apiClient->session()->deleteQuickMessage(id, [this](bool ok, const QJsonValue&, const QString& error, int) {
-        if (!ok) { emit notice(L("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ") + friendlyError(error)); return; }
+    m_apiClient->session()->deleteQuickMessage(id, [this](bool ok, const QJsonValue&, const QString& error, int code) {
+        if (!ok) { emit notice(L("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ") + friendlyError(error, code)); return; }
         loadQuickMessages();
     });
 }
