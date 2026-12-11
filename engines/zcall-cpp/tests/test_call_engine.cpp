@@ -20,6 +20,13 @@ using namespace zcall;
 
 namespace {
 const char* kToken = "TKN-test";
+
+static QProcessEnvironment engineEnv(const char* uiToken = nullptr) {
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("ZCALL_TOKEN"), QLatin1String(kToken));
+    if (uiToken) env.insert(QStringLiteral("ZCALL_UI_TOKEN"), QLatin1String(uiToken));
+    return env;
+}
 const char* kKeyB64 = "AAECAwQFBgcICQoLDA0ODw==";
 
 struct EngineRun {
@@ -223,9 +230,9 @@ private Q_SLOTS:
         });
         connect(&run.send, &QTcpServer::newConnection, this, [&run] { run.out = run.send.nextPendingConnection(); });
 
+        run.proc.setProcessEnvironment(engineEnv(nullptr));
         run.proc.start(QStringLiteral(ZCALL_ENGINE_BIN),
-                       {QStringLiteral("--token"), QLatin1String(kToken),
-                        QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
+                       {QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
                         QStringLiteral("--recv"), QString::number(run.recv.serverPort()),
                         QStringLiteral("--send"), QString::number(run.send.serverPort()),
                         QStringLiteral("--media"), QStringLiteral("zrtc"), QStringLiteral("--send-udp"),
@@ -300,10 +307,10 @@ private Q_SLOTS:
 
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert(QStringLiteral("ZCALL_PING_MS"), QStringLiteral("40"));
+        env.insert(QStringLiteral("ZCALL_TOKEN"), QLatin1String(kToken));
         run.proc.setProcessEnvironment(env);
         run.proc.start(QStringLiteral(ZCALL_ENGINE_BIN),
-                       {QStringLiteral("--token"), QLatin1String(kToken),
-                        QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
+                       {QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
                         QStringLiteral("--recv"), QString::number(run.recv.serverPort()),
                         QStringLiteral("--send"), QString::number(run.send.serverPort()),
                         QStringLiteral("--media"), QStringLiteral("zrtc"), QStringLiteral("--send-udp"),
@@ -394,13 +401,12 @@ private Q_SLOTS:
 
         QProcess proc;
         proc.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        proc.setProcessEnvironment(engineEnv("TKN-ui"));
         proc.start(QStringLiteral(ZCALL_ENGINE_BIN),
-                   {QStringLiteral("--token"), QLatin1String(kToken),
-                    QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
+                   {QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
                     QStringLiteral("--recv"), QString::number(recvSrv.serverPort()),
                     QStringLiteral("--send"), QString::number(sendSrv.serverPort()),
                     QStringLiteral("--ui-port"), QString::number(uiSrv.serverPort()),
-                    QStringLiteral("--ui-token"), QStringLiteral("TKN-ui"),
                     QStringLiteral("--media"), QStringLiteral("stub"),
                     QStringLiteral("--group")});
         QVERIFY(proc.waitForStarted(5000));
@@ -719,13 +725,12 @@ private Q_SLOTS:
             });
         });
 
+        run.proc.setProcessEnvironment(engineEnv("UI-zrtc"));
         run.proc.start(QStringLiteral(ZCALL_ENGINE_BIN),
-                       {QStringLiteral("--token"), QLatin1String(kToken),
-                        QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
+                       {QStringLiteral("--key-file"), m_dir.filePath(QStringLiteral("transport.key")),
                         QStringLiteral("--recv"), QString::number(run.recv.serverPort()),
                         QStringLiteral("--send"), QString::number(run.send.serverPort()),
                         QStringLiteral("--ui-port"), QString::number(uiSrv.serverPort()),
-                        QStringLiteral("--ui-token"), QStringLiteral("UI-zrtc"),
                         QStringLiteral("--media"), QStringLiteral("zrtc"),
                         QStringLiteral("--send-udp"),
                         QStringLiteral("--group")});
@@ -820,9 +825,9 @@ private Q_SLOTS:
         });
 
         run.proc.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        run.proc.setProcessEnvironment(engineEnv(nullptr));
         run.proc.start(QStringLiteral(ZCALL_ENGINE_BIN),
-                       {QStringLiteral("--token"), QLatin1String(kToken),
-                        QStringLiteral("--key-file"), dir.filePath(QStringLiteral("transport.key")),
+                       {QStringLiteral("--key-file"), dir.filePath(QStringLiteral("transport.key")),
                         QStringLiteral("--recv"), QString::number(run.recv.serverPort()),
                         QStringLiteral("--send"), QString::number(run.send.serverPort()),
                         QStringLiteral("--media"), QStringLiteral("stub"),

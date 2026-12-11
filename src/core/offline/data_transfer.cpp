@@ -966,6 +966,12 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                                         break;
                                     }
                                     const quint32 nLen = readU32be(peekLen.constData());
+                                    if (nLen == 0 || nLen > 65535) {
+                                        failMsg = trText("Tệp sao lưu chứa đường dẫn không hợp lệ.",
+                                                         "Backup contains an unsafe path.");
+                                        failed = true;
+                                        break;
+                                    }
                                     const QString entryPath = QString::fromUtf8(in.read(nLen));
                                     in.seek(in.pos() - 4 - qint64(nLen));
                                     if (!isSafeRelativePath(entryPath)) {

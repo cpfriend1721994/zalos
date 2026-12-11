@@ -207,6 +207,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool notifySound READ notifySound WRITE setNotifySound NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hideStrangers READ hideStrangers WRITE setHideStrangers NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool keepRecalled READ keepRecalled WRITE setKeepRecalled NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReactionEmoji READ defaultReactionEmoji NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY settingsChanged FINAL)
@@ -501,6 +502,7 @@ public:
     Q_INVOKABLE void markFriendRequestsSeen();
     QStringList currentUnreadReactionIds() const { return m_currentUnreadReactionIds; }
     int currentUnreadReactionCount() const { return int(m_currentUnreadReactionIds.size()); }
+    Q_INVOKABLE bool hasUnreadReaction(const QString& msgId) const { return m_currentUnreadReactionIds.contains(msgId); }
     QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
     Q_INVOKABLE QString nextUnreadReactionMsgId() const;
     Q_INVOKABLE void markReactionsSeen(const QString& msgId);
@@ -511,6 +513,8 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     bool hideStrangers() const { return m_hideStrangers; }
     Q_INVOKABLE void setHideStrangers(bool val);
+    bool keepRecalled() const { return m_keepRecalled; }
+    Q_INVOKABLE void setKeepRecalled(bool val);
     bool splitPriorityInbox() const { return m_serverSettings.value(QStringLiteral("archivedChatStatus"), 1) != 0; }
     void setSplitPriorityInbox(bool enabled);
     QVariantMap replyTarget() const { return m_replyTarget; }
@@ -805,6 +809,7 @@ public:
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
+    Q_INVOKABLE QVariantList recalledMessages(const QString& convId) const;
     Q_INVOKABLE static bool isServerMessageId(const QString& msgId);
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
@@ -1510,6 +1515,7 @@ private:
     bool m_notifySound{false};
     bool m_antiPeeking{false};
     bool m_hideStrangers{false};
+    bool m_keepRecalled{false};
     QString m_ownMessageSide{QStringLiteral("right")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.15};

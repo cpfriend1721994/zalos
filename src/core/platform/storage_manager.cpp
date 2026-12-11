@@ -267,6 +267,7 @@ void StorageManager::cleanTemporaryFiles() {
     const uint selfUid = uint(::getuid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
+    constexpr qint64 kStagingMaxAgeMs = 24 * 60 * 60 * 1000;
     auto stale = [&](const QFileInfo& fi) {
         return fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs;
     };
@@ -281,6 +282,13 @@ void StorageManager::cleanTemporaryFiles() {
                                                      QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
         for (const QFileInfo& fi : dirs) {
             if (stale(fi)) QDir(fi.absoluteFilePath()).removeRecursively();
+        }
+        const QFileInfoList staging = dir.entryInfoList({QStringLiteral("zbak-*"), QStringLiteral("zlzip-*")},
+                                                        QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+        for (const QFileInfo& fi : staging) {
+            if (fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > kStagingMaxAgeMs) {
+                QDir(fi.absoluteFilePath()).removeRecursively();
+            }
         }
     }
 }

@@ -869,6 +869,7 @@ void ZaloClient::loadSession() {
     m_antiPeeking = settings.value("settings/antiPeeking", false).toBool();
     m_hideStrangers = settings.value("settings/hideStrangers", false).toBool();
     m_conversationModel->setHideStrangers(m_hideStrangers);
+    m_keepRecalled = settings.value("settings/keepRecalled", false).toBool();
 
     m_blockTyping = settings.value("privacy/blockTyping", false).toBool();
     m_blockDelivered = settings.value("privacy/blockDelivered", false).toBool();
@@ -899,6 +900,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/notifySound", m_notifySound);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
     settings.setValue("settings/hideStrangers", m_hideStrangers);
+    settings.setValue("settings/keepRecalled", m_keepRecalled);
     settings.setValue("settings/defaultReaction", m_defaultReaction);
     settings.setValue("appearance/interfaceScale", m_interfaceScale);
     settings.setValue("settings/chatBackgroundMode", m_chatBackgroundMode);

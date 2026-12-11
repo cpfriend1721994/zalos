@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QJsonObject>
 #include <QPair>
+#include <QVariantList>
 #include <functional>
 #include <QVector>
 #include <QSqlDatabase>
@@ -36,11 +37,7 @@ public:
     bool isOfflineActive() const { return m_isOfflineActive; }
     QString syncState() const { return m_syncState; }
 
-    static QByteArray deriveSessionKey(const QString& zpwSekCookie);
 
-    static bool writeEncryptedSession(const QString& directory, const QString& zpwSekCookie, const QJsonObject& record);
-    static QJsonObject readEncryptedSession(const QString& directory, const QString& zpwSekCookie);
-    static void clearEncryptedSession(const QString& directory);
 
     struct CachedProfile {
         QString id;
@@ -149,6 +146,10 @@ public:
     static QJsonObject recalledRaw(const QJsonObject& raw);
     void maintenance();
     bool markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
+    bool archiveRecalled(const QString& convId, const Models::MessageItem& item);
+    bool archiveStoredRecalled(const QString& convId, const QString& msgId);
+    bool clearRecalledArchive();
+    QVariantList recalledArchive(const QString& convId = QString()) const;
     bool deleteMessage(const QString& msgId);
     static qint64 expiryOf(const QJsonObject& raw, qint64 ts);
     static bool isAnimatedImageHref(const QString& msgType, const QString& href);

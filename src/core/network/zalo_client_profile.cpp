@@ -1210,6 +1210,13 @@ void ZaloClient::setHideStrangers(bool val) {
     setPref(QStringLiteral("settings/hideStrangers"), m_hideStrangers, &ZaloClient::settingsChanged);
 }
 
+void ZaloClient::setKeepRecalled(bool val) {
+    if (m_keepRecalled == val) return;
+    m_keepRecalled = val;
+    if (!val && m_offlineStore) m_offlineStore->clearRecalledArchive();
+    setPref(QStringLiteral("settings/keepRecalled"), m_keepRecalled, &ZaloClient::settingsChanged);
+}
+
 void ZaloClient::setNotifySound(bool val) {
     if (m_notifySound != val) {
         m_notifySound = val;

@@ -8,12 +8,13 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property bool outlined: false
+    property bool flat: false
     default property alias trailing: trailingSlot.data
 
     Layout.fillWidth: true
     implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
     radius: Theme.radiusMedium
-    color: ThemeManager.cardBackgroundColor
+    color: settingRow.flat ? "transparent" : ThemeManager.cardBackgroundColor
     border.color: outlined ? ThemeManager.borderColor : "transparent"
     border.width: outlined ? 1 : 0
 

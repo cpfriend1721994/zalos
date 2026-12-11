@@ -507,11 +507,11 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         }
         return;
     }
+    const auto byTs = [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; };
+    if (needSort) std::stable_sort(appended.begin(), appended.end(), byTs);
     bool pureAppend = !needSort;
     QVector<MessageItem> sorted;
     if (needSort) {
-        const auto byTs = [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; };
-        std::stable_sort(appended.begin(), appended.end(), byTs);
         sorted.reserve(baseSize + appended.size());
         sorted.append(m_items);
         sorted.append(appended);
@@ -899,9 +899,10 @@ int MessageModel::countIncomingAfter(const QString& convId, const QString& readP
     if (!ok) return 0;
     int count = 0;
     for (const auto& m : threadOf(convId)) {
+        if (m.isMine || m.isRecalled) continue;
         bool numeric = false;
         const qulonglong id = m.id.toULongLong(&numeric);
-        if (numeric && id > point && !m.isMine && !m.isRecalled) ++count;
+        if (numeric && id > point) ++count;
     }
     return count;
 }
@@ -1037,6 +1038,8 @@ int MessageModel::actionsFor(const MessageItem& item) {
             actions |= ActionForward;
     } else if (type == QLatin1String("voice")) {
         actions = ActionReply | ActionMenu;
+    } else if (type == QLatin1String("call")) {
+        actions = ActionMenu;
     } else if (type == QLatin1String("bankcard")) {
         actions = ActionForward | ActionMenu;
     }

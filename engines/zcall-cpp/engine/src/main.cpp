@@ -50,15 +50,15 @@ int main(int argc, char** argv) {
         return i >= 0 && i + 1 < args.size() ? args.at(i + 1) : fallback;
     };
 
-    auto secret = [&opt](const char* env, const QString& name) {
+    auto secret = [](const char* env) {
         QString value = qEnvironmentVariable(env);
         qunsetenv(env);
-        return value.isEmpty() ? opt(name, QString()) : value;
+        return value;
     };
-    const QString token = secret("ZCALL_TOKEN", QStringLiteral("token"));
-    const QString uiToken = secret("ZCALL_UI_TOKEN", QStringLiteral("ui-token"));
+    const QString token = secret("ZCALL_TOKEN");
+    const QString uiToken = secret("ZCALL_UI_TOKEN");
     if (token.isEmpty()) {
-        std::fputs("need ZCALL_TOKEN or --token <TK>\n", stderr);
+        std::fputs("need ZCALL_TOKEN\n", stderr);
         return 2;
     }
     const QString keyFile = opt(QStringLiteral("key-file"), QString());

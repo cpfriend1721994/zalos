@@ -305,7 +305,7 @@ ZPopupMenu {
         }
         ZMenuRow {
             visible: messageMenu.isServerMessage && messageMenu.messageIsMine === true
-                     && ZaloClient.canRecall(messageMenu.msgId)
+                     && messageMenu.messageType !== "call" && ZaloClient.canRecall(messageMenu.msgId)
             icon: "undo"
             danger: true
             label: I18n.t("Thu hồi", "Recall")
@@ -313,6 +313,7 @@ ZPopupMenu {
         }
         ZMenuRow {
             visible: messageMenu.isServerMessage && messageMenu.messageIsMine !== true
+                     && messageMenu.messageType !== "call"
             icon: "flag"
             danger: true
             label: I18n.t("Báo cáo vi phạm", "Report abuse")

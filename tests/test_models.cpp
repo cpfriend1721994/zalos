@@ -585,8 +585,10 @@ private slots:
         QCOMPARE(actions("voice"), Reply | Menu);
         QCOMPARE(actions("card"), Reply | Forward | Menu);
         QCOMPARE(actions("bankcard"), int(Forward | Menu));
-        for (const char* none : {"call", "system", "ecard", "poll", "unknown"})
+        for (const char* none : {"system", "ecard", "poll", "unknown"})
             QCOMPARE(actions(QString::fromLatin1(none)), 0);
+        QCOMPARE(actions("call"), int(Menu));
+        QCOMPARE(actions("call", "local-call-1"), int(Menu));
         QCOMPARE(actions("link", "1", {{"template", true}}), Forward | Copy | Menu);
         QCOMPARE(actions("text", "local-1-1"), Copy | Menu);
         QCOMPARE(actions("sticker", "local-1-1"), int(Menu));
@@ -603,10 +605,10 @@ private slots:
         const QModelIndex callIdx = model.index(model.rowOfMessage("c1"));
         const QModelIndex textIdx = model.index(model.rowOfMessage("t1"));
         QCOMPARE(model.data(callIdx, MessageModel::CanReactRole).toBool(), false);
-        QCOMPARE(model.data(callIdx, MessageModel::HasMenuRole).toBool(), false);
+        QCOMPARE(model.data(callIdx, MessageModel::HasMenuRole).toBool(), true);
         QCOMPARE(model.data(textIdx, MessageModel::CanReactRole).toBool(), true);
         QCOMPARE(model.data(textIdx, MessageModel::CanForwardRole).toBool(), true);
-        QCOMPARE(model.getMessageById("c1").value("hasMenu").toBool(), false);
+        QCOMPARE(model.getMessageById("c1").value("hasMenu").toBool(), true);
         QCOMPARE(model.getMessageById("t1").value("canReply").toBool(), true);
         QVERIFY(model.roleNames().values().contains("canReact"));
 

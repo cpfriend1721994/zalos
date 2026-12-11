@@ -307,6 +307,7 @@ ColumnLayout {
 
     SettingsRow {
         objectName: "messageLayoutRow"
+        flat: true
         title: I18n.t("Giao diện nhắn tin", "Message layout")
         subtitle: ZaloClient.ownMessageSide === "right"
             ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái.", "Your messages on the right, others' messages on the left.")
@@ -334,6 +335,12 @@ ColumnLayout {
                 onChosen: ZaloClient.ownMessageSide = "left"
             }
         }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
     }
 
     SettingsSectionTitle {
@@ -581,5 +588,31 @@ ColumnLayout {
                 else ZaloClient.mapProvider = "google";
             }
         }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    SettingsToggleRow {
+        objectName: "keepRecalledToggle"
+        title: I18n.t("Giữ tin nhắn đã thu hồi", "Keep recalled messages")
+        subtitle: I18n.t("Lưu bản sao nội dung tin nhắn người khác thu hồi, chỉ lưu trên máy này. Tắt tính năng sẽ xóa toàn bộ bản sao đã lưu.",
+                         "Keep a local copy of messages others recall, stored only on this computer. Turning this off deletes every saved copy.")
+        checked: ZaloClient.keepRecalled
+        onToggled: (value) => ZaloClient.keepRecalled = value
+    }
+
+    ZButton {
+        objectName: "openRecalledMessagesButton"
+        visible: ZaloClient.keepRecalled
+        text: I18n.t("Xem tin nhắn đã thu hồi…", "View recalled messages…")
+        onClicked: recalledMessagesDialog.open()
+    }
+
+    RecalledMessagesDialog {
+        id: recalledMessagesDialog
     }
 }

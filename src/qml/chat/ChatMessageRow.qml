@@ -64,7 +64,7 @@ Item {
     readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
     readonly property bool inViewport: {
         if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
-                && !(msgRow.isMine && ZaloClient.currentUnreadReactionIds.length > 0)) return true;
+                && !(msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0)) return true;
         if (msgRow.viewportHeight > 0) {
             return msgRow.y + msgRow.height >= msgRow.viewportY - 120
                 && msgRow.y <= msgRow.viewportY + msgRow.viewportHeight + 120;
@@ -72,8 +72,8 @@ Item {
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
     }
-    readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.currentUnreadReactionIds.length > 0
-                                               && ZaloClient.currentUnreadReactionIds.indexOf(msgRow.msgId) >= 0
+    readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0
+                                               && ZaloClient.hasUnreadReaction(msgRow.msgId)
                                                && msgRow.visible && msgRow.inViewport && msgRow.Window.active
     onUnseenReactionShownChanged: {
         if (msgRow.unseenReactionShown) {
@@ -188,7 +188,7 @@ Item {
         objectName: "selectionOverlay"
         anchors.fill: parent
         z: 50
-        visible: msgRow.selectionMode && msgRow.hasMenu && !msgRow.isLocal
+        visible: msgRow.selectionMode && msgRow.hasMenu && (!msgRow.isLocal || msgRow.isCall)
         cursorShape: Qt.PointingHandCursor
         onClicked: msgRow.selectionToggled(msgRow.msgId)
         Rectangle {
@@ -1618,7 +1618,7 @@ Item {
     }
 
     Loader {
-        active: rowHover.hovered && msgRow.hasMenu && !msgRow.isLocal
+        active: rowHover.hovered && msgRow.hasMenu && (!msgRow.isLocal || msgRow.isCall)
         visible: active
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
