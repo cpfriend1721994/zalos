@@ -9,6 +9,7 @@ on:
       - 'Dockerfile.ubuntu-cross'
       - 'Dockerfile.nix'
       - 'default.nix'
+      - 'packaging/nix/prewarm-nix.sh'
       - 'packaging/common/toolchain-aarch64.cmake'
       - 'engines/zcall-cpp/third_party/opus/**'
       - 'flake.lock'
@@ -58,7 +59,7 @@ jobs:
           context: .
           file: ${{ matrix.file }}
           platforms: linux/amd64
-          push: true
+          outputs: type=image,push=true,compression=zstd,compression-level=9,force-compression=true,oci-mediatypes=true
           tags: ${{ steps.base.outputs.image }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}

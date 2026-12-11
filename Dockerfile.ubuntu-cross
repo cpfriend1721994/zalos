@@ -40,7 +40,13 @@ RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=lo
     python3 \
     python3-pip \
     p7zip-full \
-    rpm \
+    rpm
+
+RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lists-cross-amd64,target=/var/lib/apt/lists,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
     libgl-dev:arm64 \
     libegl-dev:arm64 \
     libvulkan-dev:arm64 \

@@ -6,17 +6,26 @@ LABEL description="Nix (nixos-unstable) build environment for Zalos: pre-warmed 
 
 ENV NIX_CONFIG="experimental-features = nix-command flakes"
 
-COPY flake.lock default.nix /tmp/zalos-nix/
+COPY flake.lock /tmp/zalos-nix/
+COPY packaging/nix/prewarm-nix.sh /tmp/prewarm-nix.sh
 RUN mkdir -p /etc/nix \
-    && printf 'experimental-features = nix-command flakes\nextra-platforms = aarch64-linux\nsandbox = false\nfilter-syscalls = false\ndownload-attempts = 10\nconnect-timeout = 15\nstalled-download-timeout = 300\n' >> /etc/nix/nix.conf \
-    && NIXPKGS_REV=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile /tmp/zalos-nix/flake.lock)).nodes.nixpkgs.locked.rev') \
-    && NIXPKGS_HASH=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile /tmp/zalos-nix/flake.lock)).nodes.nixpkgs.locked.narHash') \
-    && nix-build --no-out-link --option max-jobs 0 -E "let pkgs = import (builtins.fetchTarball { url = \"https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; drv = import /tmp/zalos-nix/default.nix { inherit pkgs; }; in drv.nativeBuildInputs ++ drv.buildInputs ++ [ pkgs.ccache pkgs.pkgsCross.aarch64-multiplatform.buildPackages.gcc ]"
+    && printf 'experimental-features = nix-command flakes\nextra-platforms = aarch64-linux\nsandbox = false\nfilter-syscalls = false\ndownload-attempts = 10\nconnect-timeout = 15\nstalled-download-timeout = 300\n' >> /etc/nix/nix.conf
 
-RUN NIXPKGS_REV=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile /tmp/zalos-nix/flake.lock)).nodes.nixpkgs.locked.rev') \
-    && NIXPKGS_HASH=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile /tmp/zalos-nix/flake.lock)).nodes.nixpkgs.locked.narHash') \
-    && nix-build --no-out-link --option max-jobs 0 -E "let pkgs = import (builtins.fetchTarball { url = \"https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import /tmp/zalos-nix/default.nix { inherit pkgs; }; in drv.nativeBuildInputs ++ drv.buildInputs" \
-    && rm -rf /tmp/zalos-nix
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.cmake pkgs.ninja pkgs.mold pkgs.pkg-config pkgs.qt6.wrapQtAppsHook
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtbase
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtdeclarative
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtmultimedia pkgs.qt6.qtwebsockets
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtsvg pkgs.qt6.qtimageformats pkgs.qt6.qtwayland
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.zlib pkgs.openssl pkgs.xz pkgs.openh264 pkgs.libopus pkgs.ccache
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.pkgsCross.aarch64-multiplatform.buildPackages.gcc
+
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.cmake pkgs.ninja pkgs.mold pkgs.pkg-config pkgs.qt6.wrapQtAppsHook
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtbase
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtdeclarative
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtmultimedia pkgs.qt6.qtwebsockets
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtsvg pkgs.qt6.qtimageformats pkgs.qt6.qtwayland
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.zlib pkgs.openssl pkgs.xz pkgs.openh264 pkgs.libopus \
+    && rm -rf /tmp/zalos-nix /tmp/prewarm-nix.sh
 
 WORKDIR /workspace
 
