@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.5.1 LANGUAGES CXX)
+project(zalos VERSION 1.5.2 LANGUAGES CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)

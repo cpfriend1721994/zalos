@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.2] - 2026-12-11
+
+### Added
+
+- **Monochrome Tray Icon:** Settings > General has a "Monochrome tray icon" option that draws the system tray icon in one colour: white in dark mode, black in light mode. It follows the theme when you switch it, and the unread badge stays on top. The bundled logo now includes a symbolic version.
+
+### Changed
+
+- **Continuous Integration:** GitHub Actions are pinned to commit SHAs and updated by Dependabot.
+- **Repository Setup:** Blank issues are disabled, with a link to private security advisories. CODEOWNERS and EditorConfig were added. `docs/ARCHITECTURE.md` maps the source tree for contributors.
+- **Security Policy:** SECURITY.md lists 1.5.x as supported and points reports to GitHub's private advisory form only.
+- **Desktop Entry and Store Metadata:** The desktop entry gains a Vietnamese generic name and keywords, and no longer carries the technical "e2ee" keyword. The AppStream metadata uses the 1.0 developer block.
+
+### Fixed
+
+- **Backup Import:** An import now rejects a malformed entry name length before reading it, so a crafted backup file can no longer force a large memory allocation during import.
+- **Interrupted Backups:** Temporary backup folders left behind by a crash are removed after 24 hours.
+- **Message Recall:** Recalling several messages looks up their senders in one batch.
+- **Local Store:** The offline database uses a larger page cache and waits up to 5 seconds when it is busy.
+- **Call Engine:** The call engine reads its tokens only from the environment; the command-line option was removed.
+
 ## [1.5.1] - 2026-12-10
 
 ### Added

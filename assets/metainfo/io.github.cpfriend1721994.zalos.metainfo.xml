@@ -24,7 +24,9 @@
   <launchable type="desktop-id">zalos.desktop</launchable>
   <url type="homepage">https://zalos.pages.dev/</url>
   <url type="bugtracker">https://github.com/cpfriend1721994/zalos/issues</url>
-  <developer_name>Zalos Contributors</developer_name>
+  <developer id="io.github.cpfriend1721994">
+    <name>Zalos Contributors</name>
+  </developer>
   <provides>
     <binary>zalos</binary>
   </provides>
@@ -39,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.5.2" date="2026-12-11">
+      <description>
+        <p>Adds a monochrome tray icon option that draws the system tray icon in white on dark interfaces and black on light ones, keeping the unread badge. The repository gains a security reporting link, CODEOWNERS and EditorConfig. The desktop entry and store metadata are updated.</p>
+      </description>
+    </release>
     <release version="1.5.1" date="2026-12-10">
       <description>
         <p>Fixes recalls so a message can only be recalled by its own sender in the same conversation, corrects unread counts with phone-only message IDs, rolls back failed backup imports, and keeps group history requests, QR login and login-info errors from stalling. Fixes sound playback freezes and duplicate sounds, interface-scale layout in the emoji picker, pin bar and typing indicator, keyboard access to call controls, and shortcut labels. Moves sound playback, package detection, media copies, avatar encoding and sync metadata decoding off the interface thread, caps several caches, and removes unused code. Raises QML AOT coverage to 99.07 %.</p>

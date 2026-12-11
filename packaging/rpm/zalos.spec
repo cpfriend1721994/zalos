@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.5.1
+Version:        1.5.2
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -94,6 +94,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Fri Dec 11 2026 Zalos Team <dev@zalos.local> - 1.5.2-1
+- Add a monochrome tray icon option that follows the light or dark interface.
+- Pin GitHub Actions to commit SHAs, and update the security policy and repository settings.
+
 * Thu Dec 10 2026 Zalos Team <dev@zalos.local> - 1.5.1-1
 - Fix recalls so only the original sender in the same conversation can recall a message; fix unread counts with phone-only message IDs; roll back failed backup imports.
 - Keep group history requests, QR login and login-info errors from stalling; fix sound playback freezes and duplicate sounds.
