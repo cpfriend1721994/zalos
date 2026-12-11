@@ -1342,7 +1342,7 @@ Item {
         property int pickedCount: 0
         function matchingGroups(query: string): var {
             const q = TextUtils.lower(TextUtils.trimmed(query));
-            if (q.length === 0) return groupPicker.groups;
+            if (q === "") return groupPicker.groups;
             const all = groupPicker.groups;
             const count = all.length;
             const matches = [];

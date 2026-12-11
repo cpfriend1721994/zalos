@@ -77,8 +77,8 @@ Rectangle {
 
     function paintQrMatrix(ctx: var, w: real, h: real): void {
         ctx.reset();
-        var size = ZaloClient.qrSize;
-        var matrix = ZaloClient.qrMatrix;
+        const size = ZaloClient.qrSize;
+        const matrix = ZaloClient.qrMatrix;
         if (!matrix || size <= 0 || matrix.length < size * size) {
             ctx.fillStyle = "#FFFFFF";
             ctx.fillRect(0, 0, w, h);

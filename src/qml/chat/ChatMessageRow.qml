@@ -1441,7 +1441,7 @@ Item {
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: Theme.fontTitle
                                                     scale: quickReactItemMouse.containsMouse ? 1.2 : 1.0
-                                                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                                    Behavior on scale { enabled: !msgRow.reusing; NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
                                                 }
                                                 MouseArea {
                                                     id: quickReactItemMouse

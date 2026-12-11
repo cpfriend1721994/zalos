@@ -6,6 +6,11 @@ ListView {
     id: root
 
     signal activated(int index)
+    signal rowRequested(int row)
+
+    property int anchorRow: -1
+    property real pageRowHeight: Theme.dp(56)
+    property int pageOverlap: 0
 
     activeFocusOnTab: true
 
@@ -16,14 +21,16 @@ ListView {
 
     function moveCurrent(delta: int): void {
         if (root.count <= 0) return;
-        const base = root.currentIndex < 0 ? (delta > 0 ? -1 : root.count) : root.currentIndex;
+        const anchor = root.anchorRow >= 0 ? root.anchorRow : root.currentIndex;
+        const base = anchor < 0 ? (delta > 0 ? -1 : root.count) : anchor;
         const next = Math.max(0, Math.min(root.count - 1, base + delta));
         root.currentIndex = next;
         root.positionViewAtIndex(next, ListView.Contain);
+        root.rowRequested(next);
     }
 
     function activateCurrent(): void {
-        if (root.currentIndex >= 0 && root.currentIndex < root.count) root.activated(root.currentIndex);
+        root.activated(root.currentIndex);
     }
 
     Keys.onUpPressed: function(event) { root.moveCurrent(-1); event.accepted = true; }
@@ -31,7 +38,7 @@ ListView {
     Keys.onReturnPressed: function(event) { root.activateCurrent(); event.accepted = true; }
     Keys.onEnterPressed: function(event) { root.activateCurrent(); event.accepted = true; }
     Keys.onPressed: function(event) {
-        const page = Math.max(1, Math.floor(root.height / Theme.dp(56)));
+        const page = Math.max(1, Math.floor(root.height / root.pageRowHeight) - root.pageOverlap);
         if (event.key === Qt.Key_PageUp) root.moveCurrent(-page);
         else if (event.key === Qt.Key_PageDown) root.moveCurrent(page);
         else if (event.key === Qt.Key_Home) root.moveCurrent(-root.count);

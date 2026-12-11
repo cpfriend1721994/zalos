@@ -35,7 +35,7 @@ Rectangle {
 
     function runSearch(): void {
         const pre = inChatSearchInput.preeditText;
-        const pos = Math.max(0, Math.min(inChatSearchInput.cursorPosition, inChatSearchInput.text.length));
+        const pos = Math.max(0, Math.min(inChatSearchInput.cursorPosition, inChatSearchInput.length));
         const q = (pre && pre.length > 0)
                   ? inChatSearchInput.text.substring(0, pos) + pre + inChatSearchInput.text.substring(pos)
                   : inChatSearchInput.text;

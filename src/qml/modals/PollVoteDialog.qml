@@ -140,7 +140,7 @@ Item {
     }
     function addOption(text: string): void {
         const value = TextUtils.trimmed(text);
-        if (value.length === 0) return;
+        if (value === "") return;
         const key = TextUtils.lower(value);
         const opts = root.poll.options;
         const optionTotal = opts.length;

@@ -872,7 +872,7 @@ Rectangle {
                                             color: actVoiceMouse.pressed ? ThemeManager.selectedColor :
                                                    (actVoiceMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                             scale: actVoiceMouse.pressed ? 0.92 : 1.0
-                                            Behavior on scale { NumberAnimation { duration: 100 } }
+                                            Behavior on scale { enabled: !contactRow.reusing; NumberAnimation { duration: 100 } }
 
                                             ZIcon {
                                                 anchors.centerIn: parent
@@ -906,7 +906,7 @@ Rectangle {
                                             color: actVideoMouse.pressed ? ThemeManager.selectedColor :
                                                    (actVideoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                             scale: actVideoMouse.pressed ? 0.92 : 1.0
-                                            Behavior on scale { NumberAnimation { duration: 100 } }
+                                            Behavior on scale { enabled: !contactRow.reusing; NumberAnimation { duration: 100 } }
 
                                             ZIcon {
                                                 anchors.centerIn: parent
@@ -942,7 +942,7 @@ Rectangle {
                                             color: actChatMouse.pressed ? ThemeManager.selectedColor :
                                                    (actChatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                                             scale: actChatMouse.pressed ? 0.92 : 1.0
-                                            Behavior on scale { NumberAnimation { duration: 100 } }
+                                            Behavior on scale { enabled: !contactRow.reusing; NumberAnimation { duration: 100 } }
 
                                             ZIcon {
                                                 anchors.centerIn: parent

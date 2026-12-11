@@ -276,7 +276,7 @@ Rectangle {
     }
     function openDrawing(): void {
         const blank = ZaloClient.blankDrawingUrl();
-        if (blank.length === 0) {
+        if (blank === "") {
             ZaloClient.showNotice(I18n.t("Không tạo được khung vẽ.", "Couldn't create a drawing canvas."));
             return;
         }
@@ -425,7 +425,8 @@ Rectangle {
         }
         messageList.stickToBottom = false;
         root.revealMessageAtRow(row);
-        const flashId = ZaloClient.messageModel.messageIdAt(row) || msgId;
+        const rowMsgId = ZaloClient.messageModel.messageIdAt(row);
+        const flashId = rowMsgId !== "" ? rowMsgId : msgId;
         root.flashMessage(flashId);
         return true;
     }
@@ -739,7 +740,7 @@ Rectangle {
         if (mentionAt >= 0) {
             const q = TextUtils.fold(root.suggestSource.mentionQuery(before));
             const items = [];
-            if (q.length === 0 || TextUtils.startsWith(TextUtils.fold("all"), q) || TextUtils.startsWith(TextUtils.fold("tất cả"), q)) {
+            if (q === "" || TextUtils.startsWith(TextUtils.fold("all"), q) || TextUtils.startsWith(TextUtils.fold("tất cả"), q)) {
                 items.push({ uid: "-1", name: "All", avatar: "", hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
             }
             root.suggestSource.setMembers(ZaloClient.groupMembers(ZaloClient.currentConversationId));
@@ -747,7 +748,7 @@ Rectangle {
             for (let i = 0; i < members.length && items.length < 50; ++i) {
                 const m = members[i];
                 if (m.isMe || m.name.length === 0) continue;
-                if (q.length === 0 || root.suggestSource.containsText(m.foldedName, q)) {
+                if (q === "" || root.suggestSource.containsText(m.foldedName, q)) {
                     items.push({ uid: m.memberId, name: m.name, avatar: m.avatar, hint: "" });
                 }
             }
@@ -765,7 +766,7 @@ Rectangle {
                 const items = [];
                 for (let i = 0; i < list.length && items.length < 8; ++i) {
                     const entry = list[i];
-                    if (q.length === 0 || TextUtils.startsWith(TextUtils.fold(entry.keyword), q))
+                    if (q === "" || TextUtils.startsWith(TextUtils.fold(entry.keyword), q))
                         items.push({ keyword: entry.keyword, text: entry.text, preview: entry.preview });
                 }
                 root.suggestMode = "quick";
@@ -2543,90 +2544,15 @@ Rectangle {
                             }
                         }
 
-                        ZPopup {
-                            id: suggestPopup
-                            margins: Theme.dp(8)
-                            visible: root.suggestCount > 0 && root.suggestMode !== "gif" && msgInput.activeFocus
-                            x: Theme.dp(12)
-                            y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
-                            width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
-                            height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), root.height - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
-                            padding: Theme.dp(4)
-                            focus: false
-                            closePolicy: T.Popup.NoAutoClose
-                            background: Rectangle {
-                                color: ThemeManager.surfaceColor
-                                border.color: ThemeManager.borderColor
-                                border.width: 1
-                                radius: Theme.dp(8)
-                            }
-                            ListView {
-                                id: suggestList
-                                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                                anchors.fill: parent
-                                clip: true
-                                interactive: true
-                                boundsBehavior: Flickable.StopAtBounds
-                                model: root.suggestItems
-                                currentIndex: root.suggestIndex
-                                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-                                delegate: Rectangle {
-                                    id: sugRow
-                                    required property var modelData
-                                    required property int index
-                                    width: suggestList.width
-                                    height: Theme.dp(44)
-                                    clip: true
-                                    radius: Theme.dp(6)
-                                    color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.dp(8)
-                                        anchors.rightMargin: Theme.dp(8)
-                                        spacing: Theme.dp(8)
-                                        ZAvatar {
-                                            visible: root.suggestMode === "mention"
-                                            size: 28
-                                            avatarUrl: JsonField.str(sugRow.modelData, "avatar")
-                                            name: JsonField.str(sugRow.modelData, "name")
-                                            showStatusDot: false
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 0
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: root.suggestMode === "mention" ? "@" + JsonField.str(sugRow.modelData, "name") : "/" + JsonField.str(sugRow.modelData, "keyword")
-                                                textFormat: Text.PlainText
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontBody
-                                                font.weight: (root.suggestMode === "quick") ? Font.DemiBold : Font.Normal
-                                                color: root.suggestMode === "quick" ? Theme.zaloBlue : ThemeManager.textColor
-                                                elide: Text.ElideRight
-                                            }
-                                            Text {
-                                                visible: text.length > 0
-                                                Layout.fillWidth: true
-                                                text: root.suggestMode === "mention" ? JsonField.str(sugRow.modelData, "hint") : JsonField.str(sugRow.modelData, "preview")
-                                                textFormat: Text.PlainText
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontCaption
-                                                color: ThemeManager.secondaryTextColor
-                                                wrapMode: Text.NoWrap
-                                                maximumLineCount: 1
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                    }
-                                    MouseArea {
-                                        id: sugMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.acceptSuggestion(sugRow.index)
-                                    }
-                                }
-                            }
+                        ChatSuggestPopup {
+                            count: root.suggestCount
+                            mode: root.suggestMode
+                            items: root.suggestItems
+                            index: root.suggestIndex
+                            composerFocused: msgInput.activeFocus
+                            composerY: composerBox.y
+                            areaHeight: root.height
+                            onChosen: function(index) { root.acceptSuggestion(index); }
                         }
                     }
 

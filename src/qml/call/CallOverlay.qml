@@ -365,7 +365,7 @@ Item {
         property string tip: ""
         property color tint: "#E5383B"
         signal clicked()
-        readonly property color hoverTint: (Qt.lighter(rb.tint, 1.15) as color)
+        readonly property color hoverTint: Qt.lighter(rb.tint, 1.15)
         width: Theme.dp(56)
         height: Theme.dp(56)
         radius: width / 2

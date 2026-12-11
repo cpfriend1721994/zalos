@@ -1637,11 +1637,11 @@ private slots:
         QVERIFY(convList != nullptr);
         QMetaObject::invokeMethod(convList, "selectRow", Q_ARG(int, 0));
         QCOMPARE(client.currentConversationId(), QStringLiteral("k1"));
-        QMetaObject::invokeMethod(convList, "selectByOffset", Q_ARG(int, 1));
+        QMetaObject::invokeMethod(convList, "moveCurrent", Q_ARG(int, 1));
         QCOMPARE(client.currentConversationId(), QStringLiteral("k2"));
         QMetaObject::invokeMethod(convList, "selectRow", Q_ARG(int, 99));
         QCOMPARE(client.currentConversationId(), QStringLiteral("k3"));
-        QMetaObject::invokeMethod(convList, "selectByOffset", Q_ARG(int, -2));
+        QMetaObject::invokeMethod(convList, "moveCurrent", Q_ARG(int, -2));
         QCOMPARE(client.currentConversationId(), QStringLiteral("k1"));
 
         QVector<Zalos::Core::Models::MessageItem> msgs;

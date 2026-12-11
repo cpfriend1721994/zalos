@@ -245,7 +245,7 @@ Rectangle {
                     id: stabHitText
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
-                    text: stab.hits > 99 ? "99+" : String(stab.hits)
+                    text: stab.hits > 99 ? "99+" : "" + stab.hits
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontMicro
                     font.weight: Font.DemiBold
@@ -307,7 +307,7 @@ Rectangle {
                     id: vtabBadgeText
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
-                    text: vtab.badgeCount > 99 ? "99+" : String(vtab.badgeCount)
+                    text: vtab.badgeCount > 99 ? "99+" : "" + vtab.badgeCount
                     font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Theme.fontMicro
@@ -1223,15 +1223,14 @@ Rectangle {
             color: ThemeManager.textColor
         }
 
-        ListView {
+        ZKeyList {
             id: convList
             objectName: "convList"
             focus: true
-            activeFocusOnTab: true
-            TapHandler {
-                gesturePolicy: TapHandler.ReleaseWithinBounds
-                onTapped: convList.forceActiveFocus()
-            }
+            pageRowHeight: root.rowHeight
+            pageOverlap: 1
+            onRowRequested: function(row) { convList.selectRow(row); }
+            onActivated: function(index) { if (ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
             visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
@@ -1246,6 +1245,18 @@ Rectangle {
                 const row = ZaloClient.conversationModel.rowOfConversation(ZaloClient.currentConversationId);
                 if (row >= 0 && row < convList.count) convList.positionViewAtIndex(row, ListView.Contain);
             }
+            function syncAnchor(): void {
+                convList.anchorRow = ZaloClient.conversationModel.rowOfConversation(ZaloClient.currentConversationId);
+            }
+            Component.onCompleted: convList.syncAnchor()
+            Connections {
+                target: ZaloClient.conversationModel
+                function onRowsInserted(): void { convList.syncAnchor(); }
+                function onRowsRemoved(): void { convList.syncAnchor(); }
+                function onRowsMoved(): void { convList.syncAnchor(); }
+                function onLayoutChanged(): void { convList.syncAnchor(); }
+                function onModelReset(): void { convList.syncAnchor(); }
+            }
             function selectRow(row: int): void {
                 if (convList.count <= 0) return;
                 const clamped = Math.max(0, Math.min(convList.count - 1, row));
@@ -1256,39 +1267,9 @@ Rectangle {
                 }
                 convList.positionViewAtIndex(clamped, ListView.Contain);
             }
-            function selectByOffset(delta: int): void {
-                if (convList.count <= 0) return;
-                const cur = ZaloClient.conversationModel.rowOfConversation(ZaloClient.currentConversationId);
-                const base = cur < 0 ? (delta > 0 ? -1 : convList.count) : cur;
-                convList.selectRow(base + delta);
-            }
             Connections {
                 target: ZaloClient
-                function onCurrentConversationChanged(): void { convList.ensureSelectedVisible(); }
-            }
-            Keys.onUpPressed: function(event) { convList.selectByOffset(-1); event.accepted = true; }
-            Keys.onDownPressed: function(event) { convList.selectByOffset(1); event.accepted = true; }
-            Keys.onPressed: function(event) {
-                const step = Math.max(1, Math.floor(convList.height / Math.max(1, root.rowHeight)) - 1);
-                if (event.key === Qt.Key_PageUp) {
-                    convList.selectByOffset(-step);
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_PageDown) {
-                    convList.selectByOffset(step);
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_Home) {
-                    convList.selectRow(0);
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_End) {
-                    convList.selectRow(convList.count - 1);
-                    event.accepted = true;
-                }
-            }
-            Keys.onReturnPressed: function(event) {
-                if (ZaloClient.currentConversationId !== "") { root.focusChatRequested(); event.accepted = true; }
-            }
-            Keys.onEnterPressed: function(event) {
-                if (ZaloClient.currentConversationId !== "") { root.focusChatRequested(); event.accepted = true; }
+                function onCurrentConversationChanged(): void { convList.ensureSelectedVisible(); convList.syncAnchor(); }
             }
             Keys.onRightPressed: function(event) {
                 if (ZaloClient.currentConversationId !== "") { root.focusChatRequested(); event.accepted = true; }

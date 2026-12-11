@@ -38,7 +38,7 @@ Item {
     function refreshLocalMatches(): void {
         localMatchesModel.clear();
         const q = TextUtils.trimmed(searchInput.text);
-        if (q.length === 0 || root.searchMode === "phone") return;
+        if (q === "" || root.searchMode === "phone") return;
         if (root.searchMode === "auto" && (ZaloClient.social.looksLikePhone(q) || TextUtils.startsWith(q, "@"))) return;
         const hits = ZaloClient.searchLocalPeople(q);
         for (let i = 0; i < hits.length; ++i) {
@@ -96,7 +96,7 @@ Item {
         root.requestPending = false;
         root.requestOk = false;
         const inputText = TextUtils.trimmed(searchInput.text);
-        if (inputText.length === 0) {
+        if (inputText === "") {
             root.searchError = root.searchMode === "phone"
                                ? I18n.t("Vui lòng nhập số điện thoại để tìm kiếm.", "Please enter a phone number to search.")
                                : (root.searchMode === "username"
@@ -499,7 +499,7 @@ Item {
                         }
 
                         ZButton {
-                            visible: root.searchMode === "auto" && TextUtils.trimmed(searchInput.text).length > 0 && !root.searching
+                            visible: root.searchMode === "auto" && TextUtils.trimmed(searchInput.text) !== "" && !root.searching
                             Layout.fillWidth: true
                             variant: "secondary"
                             iconName: "search"

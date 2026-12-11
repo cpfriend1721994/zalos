@@ -190,7 +190,7 @@ ZPopup {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         quickMsgPopup.input.text = JsonField.str(qmRow.modelData, "text");
-                        quickMsgPopup.input.cursorPosition = quickMsgPopup.input.text.length;
+                        quickMsgPopup.input.cursorPosition = quickMsgPopup.input.length;
                         quickMsgPopup.close();
                         quickMsgPopup.input.forceActiveFocus();
                     }

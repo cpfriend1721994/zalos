@@ -303,7 +303,7 @@ Rectangle {
 
             ZKeyList {
                 id: cloudList
-                onActivated: function(index) { root.openCloudItem(root.cloudItems[index]); }
+                onActivated: function(index) { if (index >= 0) root.openCloudItem(root.cloudItems[index]); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
