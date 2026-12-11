@@ -1,0 +1,384 @@
+#include "epoch_time.h"
+#include "zalo_client_internal.h"
+#include "bank_catalog.h"
+#include "platform/app_settings.h"
+#include "json_view.h"
+#include "guarded_network_access_manager.h"
+
+#include <QCoreApplication>
+#include <QFile>
+#include <QPointer>
+#include <QImage>
+#include <QImageReader>
+#include <QThreadPool>
+#include <QUuid>
+
+#include <functional>
+
+namespace Zalos::Core::Network {
+
+using namespace Detail;
+void ZaloClient::preloadRecentThreads() {
+    m_apiClient->session()->fetchLastMessages({}, {}, [this](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok) return;
+        QJsonObject obj = data.toObject();
+        if (obj.value("data").isObject()) obj = obj.value("data").toObject();
+        QJsonArray users = obj.value("msgs").toArray();
+        for (const QJsonValue& v : obj.value("pageMsgs").toArray()) users.append(v);
+        handleIncomingMessages(users, false, true);
+        handleIncomingMessages(obj.value("groupMsgs").toArray(), true, true);
+        applyReadPoints(obj.value("clearUnreads").toArray());
+        maybeOfferMobileSync();
+    });
+}
+
+void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
+    m_conversationModel->beginBatch();
+    if (m_offlineStore) m_offlineStore->beginBatch();
+    const auto batch = qScopeGuard([this]() {
+        if (m_offlineStore) m_offlineStore->endBatch();
+        m_conversationModel->endBatch();
+    });
+    for (const QJsonValue& v : clearUnreads) {
+        const QJsonObject e = v.toObject();
+        if (e.value("type").toInt() == 2 && e.contains("sct")) continue;
+        const QString id = idOf(e.value("idTo"));
+        const QString point = idOf(e.value("lastMsgId"));
+        if (id.isEmpty() || id == "0" || point.isEmpty() || point == "0") continue;
+        const QJsonValue g = e.value("isGroup");
+        const bool isGroup = g.toBool() || g.toInt() == 1 || isGroupThread(id);
+        advanceReadPoint(id, point);
+        if (!m_conversationModel->contains(id)) {
+            if (isGroup) continue;
+            ensureConversation(id, false);
+        }
+        if (id == m_currentConvId || m_markedUnread.contains(id)) continue;
+
+        const auto conv = m_conversationModel->conversation(id);
+        if (conv.unreadCount == 0) {
+            if (m_messageModel->countIncomingAfter(id, point) > 0) sendSeenFor(id, isGroup);
+            continue;
+        }
+
+        int unread = -1;
+        if (m_messageModel->threadSize(id) > 0) {
+            unread = m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id)));
+        } else if (m_offlineStore) {
+            unread = m_offlineStore->countIncomingAfter(id, readPointOf(id));
+        }
+        if (unread < 0 || unread >= conv.unreadCount) continue;
+        m_conversationModel->setUnreadCount(id, unread);
+        if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + id);
+        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+    }
+}
+
+qulonglong ZaloClient::readPointOf(const QString& convId) {
+    if (!m_readPointsLoaded) {
+        m_readPointsLoaded = true;
+        if (m_offlineStore) {
+            const auto stored = m_offlineStore->loadReadPoints();
+            for (auto it = stored.cbegin(); it != stored.cend(); ++it) {
+                bool ok = false;
+                const qulonglong point = it.value().toULongLong(&ok);
+                if (ok && point > 0) m_readPoints.insert(it.key(), qMax(point, m_readPoints.value(it.key())));
+            }
+        }
+    }
+    return m_readPoints.value(convId, 0);
+}
+
+bool ZaloClient::advanceReadPoint(const QString& convId, const QString& msgId) {
+    bool ok = false;
+    const qulonglong point = msgId.toULongLong(&ok);
+    if (convId.isEmpty() || !ok || point == 0 || point <= readPointOf(convId)) return false;
+    m_readPoints.insert(convId, point);
+    if (m_offlineStore) m_offlineStore->saveReadPoint(convId, QString::number(point));
+    return true;
+}
+
+void ZaloClient::resetReadPoints() {
+    m_readPoints.clear();
+    m_readPointsLoaded = false;
+    m_readPointSyncRetries = 0;
+    m_readPointSyncInFlight = 0;
+    m_readPointSyncPending = false;
+    if (m_readPointSyncTimer) m_readPointSyncTimer->stop();
+}
+
+void ZaloClient::scheduleReadPointSync(int delayMs) {
+    if (!m_readPointSyncTimer || !m_isLoggedIn) return;
+    if (m_readPointSyncTimer->isActive() && m_readPointSyncTimer->remainingTime() <= delayMs) return;
+    if (!m_readPointSyncTimer->isActive()) m_readPointSyncFirstAsk.start();
+    m_readPointSyncTimer->start(delayMs);
+}
+
+void ZaloClient::syncReadPoints() {
+    if (!m_isLoggedIn) return;
+    if (m_readPointSyncInFlight > 0) {
+        m_readPointSyncPending = true;
+        return;
+    }
+    QStringList groups;
+    QStringList users;
+    const QString cloudId = myCloudId();
+    for (const auto& c : m_conversationModel->conversations()) {
+        if (c.unreadCount <= 0 || c.id.isEmpty() || c.id == QLatin1String("0") || m_markedUnread.contains(c.id)) continue;
+        if (c.id == cloudId) continue;
+        (c.isGroup || isGroupThread(c.id) ? groups : users).append(c.id);
+    }
+    if (groups.isEmpty() && users.isEmpty()) return;
+    constexpr int kBatch = 50;
+    const QString owner = m_myUid;
+    const quint64 gen = m_logoutGen;
+    for (int i = 0; i * kBatch < qMax(groups.size(), users.size()); ++i) {
+        ++m_readPointSyncInFlight;
+        m_apiClient->session()->fetchLastSeen(groups.mid(i * kBatch, kBatch), users.mid(i * kBatch, kBatch),
+            [this, owner, gen](bool ok, const QJsonValue& data, const QString&, int) {
+                if (owner != m_myUid || gen != m_logoutGen || !m_isLoggedIn) return;
+                if (m_readPointSyncInFlight > 0) --m_readPointSyncInFlight;
+                if (m_readPointSyncInFlight == 0 && m_readPointSyncPending) {
+                    m_readPointSyncPending = false;
+                    scheduleReadPointSync(0);
+                }
+                if (!ok) {
+                    if (m_readPointSyncRetries < 3) {
+                        ++m_readPointSyncRetries;
+                        scheduleReadPointSync(30000);
+                    }
+                    return;
+                }
+                m_readPointSyncRetries = 0;
+                QJsonObject obj = data.toObject();
+                if (data.isString()) obj = QJsonDocument::fromJson(data.toString().toUtf8()).object();
+                applyReadPoints(ZaloSession::readPointsOf(obj));
+            });
+    }
+}
+
+void ZaloClient::showMessageNotification(const QString& threadId, const QString& title, const QString& body) {
+    Platform::DesktopNotifications::Request request;
+    const bool hide = m_antiPeeking || m_appLock->locked();
+    request.title = hide || title.isEmpty() ? QStringLiteral("Zalos") : title;
+    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : body.left(200);
+    request.category = QStringLiteral("im.received");
+    request.actions = {{QStringLiteral("default"), L("Mở", "Open")},
+                       {QStringLiteral("mark-read"), L("Đánh dấu đã đọc", "Mark as read")}};
+    request.inlineReply = !m_appLock->locked();
+    request.replyPlaceholder = L("Trả lời…", "Reply…");
+    m_notifications->show(QStringLiteral("thread:") + threadId, request);
+}
+
+void ZaloClient::onNotificationAction(const QString& key, const QString& action, const QString& activationToken) {
+    const bool locked = m_appLock && m_appLock->locked();
+    if (key == QLatin1String("call")) {
+        if (action == QLatin1String("answer") && !locked) m_calls->accept();
+        else if (action == QLatin1String("decline")) m_calls->reject();
+        if (action != QLatin1String("decline")) emit windowActivationRequested(activationToken);
+        return;
+    }
+    if (key.startsWith(QLatin1String("reaction:"))) {
+        const QString rest = key.mid(9);
+        const int split = rest.lastIndexOf(QLatin1Char(':'));
+        if (split <= 0) return;
+        const QString convId = rest.left(split);
+        const QString msgId = rest.mid(split + 1);
+        if (m_currentNavigationTab != QLatin1String("messages")) setCurrentNavigationTab(QStringLiteral("messages"));
+        openConversationById(convId);
+        emit windowActivationRequested(activationToken);
+        QPointer<ZaloClient> self(this);
+        QTimer::singleShot(300, this, [self, convId, msgId]() {
+            if (self && self->m_currentConvId == convId) emit self->reactionJumpRequested(msgId);
+        });
+        return;
+    }
+    if (key.startsWith(QLatin1String("friend_request:"))) {
+        const QString uid = key.mid(15);
+        if (action == QLatin1String("accept") && !locked && !uid.isEmpty()) {
+            acceptFriendRequest(uid);
+        }
+        openFriendRequests();
+        emit windowActivationRequested(activationToken);
+        return;
+    }
+    if (!key.startsWith(QLatin1String("thread:"))) return;
+    const QString convId = key.mid(7);
+    if (action == QLatin1String("mark-read")) {
+        if (locked) return;
+        markThreadRead(convId);
+        m_notifications->close(key);
+        return;
+    }
+    if (m_currentNavigationTab != QLatin1String("messages")) setCurrentNavigationTab(QStringLiteral("messages"));
+    openConversationById(convId);
+    emit windowActivationRequested(activationToken);
+}
+
+void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs) {
+    if (convId.isEmpty() || filePath.isEmpty()) return;
+    const bool isGroup = isGroupThread(convId);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    Models::MessageItem local;
+    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
+    m_lastClientId = qMax(now, m_lastClientId + 1);
+    local.cliMsgId = QString::number(m_lastClientId);
+    local.messageType = QStringLiteral("voice");
+    local.text = L("Tin nhắn thoại", "Voice message");
+    local.href = QUrl::fromLocalFile(filePath).toString();
+    local.extra = QVariantMap{{"durationMs", durationMs}};
+    local.ts = now;
+    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+    local.isMine = true;
+    local.senderId = m_myUid;
+    local.senderName = m_userName;
+    local.senderAvatar = m_userAvatar;
+    local.status = QStringLiteral("sending");
+    m_messageModel->mergeMessages(convId, {local});
+    m_conversationModel->recordMessage(convId, L("[Tin nhắn thoại]", "[Voice message]"), L("Bạn: ", "You: "), now, false);
+    if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
+    if (!m_isLoggedIn) {
+        m_messageModel->setStatus(convId, local.id, QStringLiteral("failed"));
+        emit notice(L("Đang ngoại tuyến nên chưa gửi được tin nhắn thoại.", "You're offline, so the voice message wasn't sent."));
+        return;
+    }
+    const QString localId = local.id;
+    const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
+    m_apiClient->session()->sendVoice(convId, isGroup, filePath, local.cliMsgId,
+        [this, convId, localId](bool ok, const QJsonValue&, const QString& error, int code) {
+            m_messageModel->setStatus(convId, localId, ok ? QStringLiteral("sent") : QStringLiteral("failed"));
+            if (!ok) emit notice(L("Chưa gửi được tin nhắn thoại: ", "Voice message not sent: ") + friendlyError(error, code));
+        }, ttl);
+}
+
+void ZaloClient::setDraft(const QString& convId, const QString& text) {
+    if (convId.isEmpty()) return;
+    const QString clean = text.trimmed().isEmpty() ? QString() : text;
+    if (m_conversationModel->draft(convId) == clean) return;
+    m_conversationModel->setDraft(convId, clean);
+    if (m_myUid.isEmpty()) return;
+    Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
+    if (clean.isEmpty()) settings.remove(convId);
+    else settings.setValue(convId, clean);
+}
+
+QString ZaloClient::draftFor(const QString& convId) const {
+    return m_conversationModel->draft(convId);
+}
+
+void ZaloClient::loadDrafts() {
+    m_conversationModel->clearDrafts();
+    if (m_myUid.isEmpty()) return;
+    Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
+    for (const QString& convId : settings.childKeys()) {
+        m_conversationModel->setDraft(convId, settings.value(convId).toString());
+    }
+}
+
+void ZaloClient::selectAdjacentConversation(int delta) {
+    const QString id = m_conversationModel->adjacentId(m_currentConvId, delta);
+    if (!id.isEmpty() && id != m_currentConvId) openConversationById(id);
+}
+
+void ZaloClient::openPinnedConversation(int n) {
+    const QStringList pinned = m_conversationModel->pinnedIds();
+    if (n >= 1 && n <= pinned.size()) openConversationById(pinned.at(n - 1));
+}
+
+void ZaloClient::openConversationById(const QString& id) {
+    if (id.isEmpty()) return;
+    if (needsHiddenPin(id)) {
+        requestHiddenFlow(QStringLiteral("open"), id, false);
+        return;
+    }
+    const auto conv = m_conversationModel->conversation(id);
+    const Profile p = m_users.value(id);
+    const QString name = !conv.name.isEmpty() ? conv.name : p.name;
+    const QString avatar = !conv.avatarUrl.isEmpty() ? conv.avatarUrl : p.avatar;
+    selectConversation(id, name, avatar);
+}
+
+void ZaloClient::markConversationRead(const QString& convId) {
+    if (convId.isEmpty()) return;
+    const bool wasResident = isThreadResident(convId);
+    mergeCachedThread(convId);
+    markThreadRead(convId);
+    if (!wasResident && convId != m_currentConvId) {
+        m_residentThreads.removeAll(convId);
+        m_residentThreads.prepend(convId);
+        evictColdThreads();
+    }
+    m_notifications->close(QStringLiteral("thread:") + convId);
+}
+
+int ZaloClient::markAllConversationsRead() {
+    const QStringList ids = m_conversationModel->visibleUnreadIds();
+    m_conversationModel->beginBatch();
+    if (m_offlineStore) m_offlineStore->beginBatch();
+    const auto batch = qScopeGuard([this]() {
+        if (m_offlineStore) m_offlineStore->endBatch();
+        m_conversationModel->endBatch();
+    });
+    for (const QString& id : ids) {
+        markThreadRead(id);
+        m_notifications->close(QStringLiteral("thread:") + id);
+    }
+    return int(ids.size());
+}
+
+void ZaloClient::consumeMention(const QString& msgId) {
+    if (m_currentMentionIds.removeAll(msgId) > 0) emit currentMentionsChanged();
+}
+
+void ZaloClient::collectCurrentMentions(const QString& convId, int unreadCount) {
+    QStringList ids;
+    if (unreadCount > 0 && !m_myUid.isEmpty()) {
+        const auto& thread = m_messageModel->threadOf(convId);
+        int seen = 0;
+        for (auto it = thread.crbegin(); it != thread.crend() && seen < unreadCount; ++it) {
+            if (it->isMine) continue;
+            ++seen;
+            for (const auto& men : it->mentions) {
+                if (men.uid == m_myUid || men.uid == QLatin1String("-1")) {
+                    ids.prepend(it->id);
+                    break;
+                }
+            }
+        }
+    }
+    if (ids != m_currentMentionIds) {
+        m_currentMentionIds = ids;
+        emit currentMentionsChanged();
+    }
+}
+
+void ZaloClient::markThreadRead(const QString& convId) {
+    if (convId.isEmpty()) return;
+    qulonglong newest = 0;
+    for (const auto& m : m_messageModel->threadOf(convId)) {
+        bool ok = false;
+        const qulonglong id = m.id.toULongLong(&ok);
+        if (ok && id > newest) newest = id;
+    }
+    if (newest > 0) advanceReadPoint(convId, QString::number(newest));
+    m_conversationModel->clearUnread(convId);
+    if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
+    if (m_markedUnread.contains(convId)) toggleUnreadMark(convId);
+    sendSeenFor(convId, isGroupThread(convId));
+}
+
+QVariantList ZaloClient::scheduledMessages() const {
+    return m_scheduler->entriesFor(m_currentConvId);
+}
+
+bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
+    QString error;
+    if (!m_scheduler->schedule(m_currentConvId, currentConversationIsGroup(), text, sendAtMs, &error)) {
+        if (error == QLatin1String("past")) emit notice(L("Hãy chọn thời điểm ở tương lai.", "Pick a time in the future."));
+        return false;
+    }
+    emit notice(L("Đã hẹn giờ gửi lúc %1. Zalos cần đang mở để gửi.", "Scheduled for %1. Zalos must be running to send it.")
+                    .arg(QDateTime::fromMSecsSinceEpoch(sendAtMs).toString("HH:mm dd/MM")));
+    return true;
+}
+
+}

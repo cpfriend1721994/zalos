@@ -149,7 +149,6 @@ public:
     QString selectedCameraId() const { return m_selectedCameraId; }
 
     Q_INVOKABLE QVariantList audioInputDevices() const;
-    Q_INVOKABLE QVariantList audioOutputDevices() const;
     Q_INVOKABLE QVariantList cameraDevices() const;
     QQmlListProperty<CallDeviceView> audioInputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioInputViews); }
     QQmlListProperty<CallDeviceView> audioOutputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioOutputViews); }

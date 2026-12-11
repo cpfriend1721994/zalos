@@ -68,8 +68,6 @@ public:
     Q_INVOKABLE void answerCall(bool withVideo = true);
     Q_INVOKABLE void declineCall();
     Q_INVOKABLE void endCall();
-    Q_INVOKABLE void toggleMuteMic();
-    Q_INVOKABLE void toggleMuteSpeaker();
     Q_INVOKABLE void toggleCamera();
     Q_INVOKABLE void startScreenShare();
     Q_INVOKABLE void stopScreenShare();

@@ -89,14 +89,6 @@ void ZCallEngine::endCall() {
     });
 }
 
-void ZCallEngine::toggleMuteMic() {
-    setMutedMic(!m_isMutedMic);
-}
-
-void ZCallEngine::toggleMuteSpeaker() {
-    setMutedSpeaker(!m_isMutedSpeaker);
-}
-
 void ZCallEngine::toggleCamera() {
     setCameraActive(!m_isCameraActive);
 }

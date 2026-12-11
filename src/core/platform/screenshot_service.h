@@ -66,7 +66,6 @@ public:
     Q_INVOKABLE void captureZalosWindowRegion();
     Q_INVOKABLE void captureChatArea(int delaySeconds = 0);
     Q_INVOKABLE void captureRegion(bool hideWindow = false, int delaySeconds = 0);
-    Q_INVOKABLE void cancelCapture();
     Q_INVOKABLE void addMosaicRect(qreal nx, qreal ny, qreal nw, qreal nh);
     Q_INVOKABLE void applyCrop(qreal nx, qreal ny, qreal nw, qreal nh);
     Q_INVOKABLE void undoEdit();
@@ -76,7 +75,6 @@ public:
     Q_INVOKABLE void addToDraft();
     Q_INVOKABLE bool saveToFile(const QString& destinationFileUrl);
     Q_INVOKABLE bool saveToUrl(const QUrl& destinationFileUrl);
-    Q_INVOKABLE QString prepareSaveFile();
     Q_INVOKABLE void closePreview();
     Q_INVOKABLE void captureFromImageForTesting(const QImage& img, const QString& mode = QStringLiteral("window"));
 

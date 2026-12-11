@@ -83,6 +83,34 @@
 
 namespace Zalos::Core::Network::Detail {
 
+inline void runOffThread(std::function<bool()> work, std::function<void(bool)> done) {
+    QThreadPool::globalInstance()->start([work = std::move(work), done = std::move(done)]() {
+        const bool ok = work();
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [done, ok]() { done(ok); }, Qt::QueuedConnection);
+    });
+}
+
+bool isGroupCallEndedText(const QString& text);
+bool isGroupCallStartTitle(const QString& title);
+void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english);
+bool isProtocolName(const QString& text);
+QString displayServerText(const QString& text);
+QString localizedServerNotice(const QString& text, bool english);
+bool isFriendSystemNoticeText(const QString& text);
+QJsonObject parseNestedJsonObject(const QJsonValue& raw);
+qint64 groupTopicPollId(const QJsonObject& data);
+void storeDeclaredMediaSize(Models::MessageItem* item, const QJsonObject& params, const char* wKey, const char* hKey);
+QString quoteTypeOf(const QJsonObject& quote);
+bool isJsonLiteral(const QString& s);
+bool isWebUrl(const QString& s);
+bool isVideoUrl(const QString& s);
+bool isImageUrlOrName(const QString& s);
+QString cleanQuoteText(const QString& raw);
+QString quoteCaption(const QString& raw);
+QString firstNonEmpty(std::initializer_list<QString> values);
+
 constexpr int kQrLifetimeSeconds = 120;
 
 template <typename Key, typename T>

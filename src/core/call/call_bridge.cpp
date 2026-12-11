@@ -1546,12 +1546,6 @@ QVariantList CallBridge::audioInputDevices() const {
     return m_cachedAudioInputs;
 }
 
-QVariantList CallBridge::audioOutputDevices() const {
-    if (!Platform::MultimediaSupport::available()) return {};
-    if (!m_devicesCached) const_cast<CallBridge*>(this)->refreshDevicesAsync();
-    return m_cachedAudioOutputs;
-}
-
 QVariantList CallBridge::cameraDevices() const {
     if (!Platform::MultimediaSupport::available()) return {};
     if (!m_devicesCached) const_cast<CallBridge*>(this)->refreshDevicesAsync();

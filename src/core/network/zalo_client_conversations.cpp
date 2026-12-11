@@ -1,0 +1,412 @@
+#include "epoch_time.h"
+#include "zalo_client_internal.h"
+#include "bank_catalog.h"
+#include "platform/app_settings.h"
+#include "json_view.h"
+#include "guarded_network_access_manager.h"
+
+#include <QCoreApplication>
+#include <QFile>
+#include <QPointer>
+#include <QImage>
+#include <QImageReader>
+#include <QThreadPool>
+#include <QUuid>
+
+#include <functional>
+
+namespace Zalos::Core::Network {
+
+using namespace Detail;
+bool ZaloClient::currentConversationIsGroup() const {
+    return !m_currentConvId.isEmpty() &&
+           (m_groupIds.contains(m_currentConvId) || m_conversationModel->conversation(m_currentConvId).isGroup);
+}
+
+int ZaloClient::currentConversationMemberCount() const {
+    return m_groups.value(m_currentConvId).memberCount;
+}
+
+bool ZaloClient::currentConversationPinned() const {
+    return m_conversationModel->conversation(m_currentConvId).isPinned;
+}
+
+bool ZaloClient::currentConversationMuted() const {
+    return m_mutedIds.contains(m_currentConvId);
+}
+
+QString ZaloClient::myCloudId() const {
+    return m_apiClient->session()->send2meId();
+}
+
+void ZaloClient::openMyCloud() {
+    const QString id = myCloudId();
+    if (id.isEmpty()) {
+        emit notice(L("My Documents chưa sẵn sàng.", "My Documents isn't available yet."));
+        return;
+    }
+    openConversationWithContact(id, L("My Documents", "My Documents"), m_users.value(id).avatar);
+}
+
+void ZaloClient::openMessagesTab() {
+    setCurrentNavigationTab(QStringLiteral("messages"));
+    const QString cloud = myCloudId();
+    if (m_currentConvId.isEmpty() || cloud.isEmpty() || m_currentConvId != cloud) return;
+    if (!m_lastChatId.isEmpty() && m_lastChatId != cloud && m_conversationModel->contains(m_lastChatId)) {
+        selectConversation(m_lastChatId, QString(), QString());
+    } else {
+        openWelcomeScreen();
+    }
+}
+
+QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
+    const QString cloudId = myCloudId();
+    if (cloudId.isEmpty() || !m_isLoggedIn) {
+        return {};
+    }
+
+    auto tagList = [](QVariantList list, const QString& type) {
+        for (auto& item : list) {
+            QVariantMap m = item.toMap();
+            m[QStringLiteral("itemType")] = type;
+            if (m.value(QStringLiteral("title")).toString().isEmpty()) {
+                m[QStringLiteral("title")] = (type == QLatin1String("media"))
+                    ? (m.value(QStringLiteral("isVideo")).toBool() ? QStringLiteral("Video") : QStringLiteral("Hình ảnh"))
+                    : (type == QLatin1String("file") ? QStringLiteral("Tập tin") : QStringLiteral("Liên kết"));
+            }
+            item = m;
+        }
+        return list;
+    };
+
+    if (m_currentConvId == cloudId && m_messageModel) {
+        if (kind == QLatin1String("media")) return tagList(m_messageModel->sharedItems(QStringLiteral("media"), 100), QStringLiteral("media"));
+        if (kind == QLatin1String("file")) return tagList(m_messageModel->sharedItems(QStringLiteral("file"), 100), QStringLiteral("file"));
+        if (kind == QLatin1String("link")) return tagList(m_messageModel->sharedItems(QStringLiteral("link"), 100), QStringLiteral("link"));
+        QVariantList all;
+        all.append(tagList(m_messageModel->sharedItems(QStringLiteral("media"), 50), QStringLiteral("media")));
+        all.append(tagList(m_messageModel->sharedItems(QStringLiteral("file"), 50), QStringLiteral("file")));
+        all.append(tagList(m_messageModel->sharedItems(QStringLiteral("link"), 50), QStringLiteral("link")));
+        std::sort(all.begin(), all.end(), [](const QVariant& a, const QVariant& b) {
+            return a.toMap().value("ts").toLongLong() > b.toMap().value("ts").toLongLong();
+        });
+        return all;
+    }
+
+    if (!m_offlineStore) return {};
+    const auto msgs = m_offlineStore->loadMessages(cloudId, nullptr, 300);
+    static const QRegularExpression urlRegex(QStringLiteral(R"(https?://[^\s<>"']+)"));
+
+    QVariantList mediaList;
+    QVariantList fileList;
+    QVariantList linkList;
+
+    for (int i = msgs.size() - 1; i >= 0; --i) {
+        const auto& m = msgs.at(i);
+        if (m.isRecalled) continue;
+        QVariantMap e{
+            {QStringLiteral("msgId"), m.id},
+            {QStringLiteral("senderName"), resolvedSenderName(m)},
+            {QStringLiteral("ts"), m.ts},
+            {QStringLiteral("timeStr"), m.timeStr}
+        };
+
+        if (m.messageType == QLatin1String("image") || m.messageType == QLatin1String("video")) {
+            if (m.mediaUrl.isEmpty()) continue;
+            e[QStringLiteral("itemType")] = QStringLiteral("media");
+            e[QStringLiteral("thumb")] = m.mediaUrl;
+            e[QStringLiteral("url")] = m.href.isEmpty() ? m.mediaUrl : m.href;
+            const bool isVid = (m.messageType == QLatin1String("video"));
+            e[QStringLiteral("isVideo")] = isVid;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? (isVid ? QStringLiteral("Video") : QStringLiteral("Hình ảnh")) : m.text;
+            mediaList.append(e);
+        } else if (m.messageType == QLatin1String("file")) {
+            e[QStringLiteral("itemType")] = QStringLiteral("file");
+            e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Tập tin") : m.text;
+            e[QStringLiteral("url")] = m.href.isEmpty() ? m.mediaUrl : m.href;
+            e[QStringLiteral("fileSize")] = m.fileSize;
+            fileList.append(e);
+        } else if (m.messageType == QLatin1String("link")) {
+            e[QStringLiteral("itemType")] = QStringLiteral("link");
+            e[QStringLiteral("url")] = m.href;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? m.href : m.text;
+            e[QStringLiteral("thumb")] = m.mediaUrl;
+            linkList.append(e);
+        } else {
+            const auto match = urlRegex.match(m.text);
+            if (match.hasMatch()) {
+                QString link = match.captured(0);
+                while (!link.isEmpty() && QStringLiteral(".,;:!?)]}").contains(link.back())) link.chop(1);
+                e[QStringLiteral("itemType")] = QStringLiteral("link");
+                e[QStringLiteral("url")] = link;
+                e[QStringLiteral("title")] = link;
+                linkList.append(e);
+            }
+        }
+    }
+
+    if (kind == QLatin1String("media")) return mediaList;
+    if (kind == QLatin1String("file")) return fileList;
+    if (kind == QLatin1String("link")) return linkList;
+
+    QVariantList all = mediaList;
+    all.append(fileList);
+    all.append(linkList);
+    std::sort(all.begin(), all.end(), [](const QVariant& a, const QVariant& b) {
+        return a.toMap().value("ts").toLongLong() > b.toMap().value("ts").toLongLong();
+    });
+    return all;
+}
+
+void ZaloClient::openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl) {
+    const bool isGroup = isGroupThread(id);
+    if (!m_conversationModel->contains(id)) {
+        ensureConversation(id, isGroup);
+        m_conversationModel->updateProfile(id, name, avatarUrl);
+        if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+    }
+    setCurrentNavigationTab("messages");
+    selectConversation(id, name, avatarUrl);
+}
+
+void ZaloClient::findUserByPhone(const QString& phone) {
+    if (!m_isLoggedIn) {
+        emit userSearchFinished(false, {}, L("Bạn cần đăng nhập trước.", "Please sign in first."));
+        return;
+    }
+    const QString cleaned = phone.trimmed();
+    m_apiClient->session()->findUserByPhone(cleaned, [this, cleaned](bool ok, const QJsonValue& data, const QString& error, int code) {
+        const QJsonObject obj = data.toObject();
+        const QString uid = idOf(obj.value("uid"));
+        if (!ok || uid.isEmpty()) {
+            QString msg;
+            if (code == 312 || code == 313) {
+                msg = L("Bạn đã vượt quá giới hạn tìm kiếm theo số điện thoại trong giờ. Vui lòng thử lại sau.",
+                        "Hourly phone search limit reached. Please try again later.");
+            } else if (code == 216 || ok) {
+                msg = L("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.",
+                        "This number isn't on Zalo or doesn't allow search.");
+            } else {
+                msg = L("Không tìm được: ", "Search failed: ") + friendlyError(error, code);
+            }
+            emit userSearchFinished(false, {}, msg);
+            return;
+        }
+        QVariantMap profile;
+        profile["uid"] = uid;
+        profile["name"] = pickName(obj);
+        profile["avatar"] = obj.value("avatar").toString();
+        profile["isFriend"] = m_friendIds.contains(uid);
+        profile["subtitle"] = cleaned;
+        m_users[uid] = {profile["name"].toString(), profile["avatar"].toString(), 0};
+        noteAccountFlags(uid, obj);
+        emit userSearchFinished(true, profile, QString());
+    });
+}
+
+void ZaloClient::sendFriendRequest(const QString& uid, const QString& message) {
+    m_apiClient->session()->sendFriendRequest(uid, message, [this](bool ok, const QJsonValue&, const QString& error, int) {
+        emit friendRequestFinished(ok, ok ? L("Đã gửi lời mời kết bạn.", "Friend request sent.")
+                                          : L("Không gửi được lời mời: ", "Couldn't send the request: ") + friendlyError(error));
+    });
+}
+
+void ZaloClient::createGroup(const QString& name, const QStringList& members) {
+    if (members.size() < 2) {
+        emit groupCreateFinished(false, L("Nhóm cần ít nhất 3 thành viên (gồm cả bạn).",
+                                          "A group needs at least 3 members including you."));
+        return;
+    }
+    m_apiClient->session()->createGroup(name, members,
+        [this, name](bool ok, const QJsonValue& data, const QString& error, int) {
+            if (!ok) {
+                emit groupCreateFinished(false, L("Không tạo được nhóm: ", "Couldn't create the group: ") + friendlyError(error));
+                return;
+            }
+            const QString groupId = idOf(data.toObject().value("groupId"));
+            emit groupCreateFinished(true, L("Đã tạo nhóm.", "Group created."));
+            if (!groupId.isEmpty()) {
+                m_groupIds.insert(groupId);
+                m_groups[groupId] = {name, QString(), 0};
+                loadGroupInfo({groupId});
+                openConversationWithContact(groupId, name, QString());
+            }
+        });
+}
+
+void ZaloClient::pinConversation(const QString& id) {
+    if (id.isEmpty()) return;
+    const bool pinned = !m_conversationModel->conversation(id).isPinned;
+    const bool isGroup = isGroupThread(id);
+    m_apiClient->session()->apiPost("conversation", "/api/pinconvers/updatev2",
+        {{"actionType", pinned ? 1 : 2}, {"conversations", QJsonArray{(isGroup ? "g" : "u") + id}}},
+        [this, id, pinned](bool ok, const QJsonValue&, const QString&, int) {
+            if (!ok) {
+                emit notice(L("Không thể cập nhật ghim hội thoại.", "Couldn't update the pinned state."));
+                return;
+            }
+            m_conversationModel->setPinned(id, pinned);
+            if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+            emit currentConversationChanged();
+        });
+}
+
+void ZaloClient::muteConversation(const QString& id) {
+    if (id.isEmpty()) return;
+    muteConversationFor(id, isThreadMuted(id) ? 0 : -1);
+}
+
+void ZaloClient::muteConversationFor(const QString& id, int seconds) {
+    if (id.isEmpty()) return;
+    qint64 duration = seconds;
+    if (seconds == -2) {
+        const QDateTime now = QDateTime::currentDateTime();
+        QDateTime next(now.date(), QTime(8, 0));
+        if (now.time().hour() >= 8) next = next.addDays(1);
+        duration = qMax<qint64>(60, now.secsTo(next));
+    }
+    const bool mute = duration != 0;
+    m_apiClient->session()->setMute(id, isGroupThread(id), duration,
+        [this, id, mute, duration](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) {
+                emit notice(L("Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ")
+                            + friendlyError(error, code));
+                return;
+            }
+            if (mute) {
+                m_mutedIds.insert(id);
+                m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);
+            } else {
+                m_mutedIds.remove(id);
+                m_muteUntil.remove(id);
+            }
+            m_conversationModel->setMuted(id, mute);
+            if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+            emit currentConversationChanged();
+        });
+}
+
+bool ZaloClient::isThreadMuted(const QString& threadId) {
+    if (!m_mutedIds.contains(threadId)) return false;
+    const qint64 until = m_muteUntil.value(threadId, 0);
+    if (until > 0 && until <= QDateTime::currentMSecsSinceEpoch()) {
+        m_mutedIds.remove(threadId);
+        m_muteUntil.remove(threadId);
+        m_conversationModel->setMuted(threadId, false);
+        if (m_offlineStore && m_conversationModel->contains(threadId)) m_offlineStore->saveConversation(m_conversationModel->conversation(threadId));
+        return false;
+    }
+    return true;
+}
+
+void ZaloClient::toggleUnreadMark(const QString& id) {
+    if (id.isEmpty() || !m_isLoggedIn) return;
+    const bool unread = !m_markedUnread.contains(id);
+    m_apiClient->session()->setUnreadMark(id, isGroupThread(id), unread,
+        [this, id, unread](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) {
+                emit notice(L("Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ")
+                            + friendlyError(error, code));
+                return;
+            }
+            if (unread) {
+                m_markedUnread.insert(id);
+                if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);
+            } else {
+                m_markedUnread.remove(id);
+                m_conversationModel->clearUnread(id);
+            }
+            if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+        });
+}
+
+void ZaloClient::deleteConversation(const QString& id) {
+    if (id.isEmpty()) return;
+    if (m_readOnlyThreads.contains(id)) {
+        if (id == m_currentConvId) openWelcomeScreen();
+        m_messageModel->clearThread(id);
+        m_conversationModel->removeConversation(id);
+        m_historyLoaded.remove(id);
+        m_historyExhausted.remove(id);
+        m_cloudPageState.remove(id);
+        m_markedUnread.remove(id);
+        m_groupIds.remove(id);
+        m_groups.remove(id);
+        m_groupVersions.remove(id);
+        m_groupRosters.remove(id);
+        m_groupMembersCache.remove(id);
+        if (m_offlineStore) m_offlineStore->deleteConversation(id);
+        if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
+        m_readOnlyThreads.remove(id);
+        saveReadOnlyThreads();
+        rebuildContacts();
+        emit notice(L("Đã xóa hội thoại.", "Conversation deleted."));
+        return;
+    }
+    auto restore = [this, id]() {
+        if (m_deleteRestore.contains(id)) m_conversationModel->upsertConversation(m_deleteRestore.take(id));
+    };
+    if (!m_isLoggedIn) {
+        restore();
+        return;
+    }
+    const QJsonObject last = rawMessage(m_messageModel->latestMessageId(id));
+    if (last.isEmpty()) {
+        restore();
+        emit notice(L("Chưa tải được tin nhắn mới nhất của hội thoại nên chưa thể xóa. Hãy mở hội thoại rồi thử lại.",
+                      "The latest message of this chat isn't loaded yet. Open the chat and try again."));
+        return;
+    }
+    m_apiClient->session()->deleteConversation(id, isGroupThread(id), last,
+        [this, id, restore](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) {
+                restore();
+                emit notice(L("Không thể xóa hội thoại: ", "Couldn't delete the conversation: ") + friendlyError(error, code));
+                return;
+            }
+            const bool undoFlow = m_deleteRestore.remove(id) > 0;
+            if (id == m_currentConvId) openWelcomeScreen();
+            m_messageModel->clearThread(id);
+            m_conversationModel->removeConversation(id);
+            m_historyLoaded.remove(id);
+        m_historyExhausted.remove(id);
+        m_cloudPageState.remove(id);
+            m_markedUnread.remove(id);
+            if (m_offlineStore) m_offlineStore->deleteConversation(id);
+            if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
+            if (!undoFlow) emit notice(L("Đã xóa hội thoại.", "Conversation deleted."));
+        });
+}
+
+void ZaloClient::deleteConversationWithUndo(const QString& id) {
+    if (id.isEmpty() || !m_conversationModel->contains(id)) return;
+    commitPendingDelete();
+    m_pendingDeleteItem = m_conversationModel->conversation(id);
+    m_pendingDeleteId = id;
+    if (id == m_currentConvId) openWelcomeScreen();
+    m_conversationModel->removeConversation(id);
+    m_pendingDeleteTimer->start();
+    emit pendingDeleteChanged();
+}
+
+void ZaloClient::undoDeleteConversation() {
+    if (m_pendingDeleteId.isEmpty()) return;
+    m_pendingDeleteTimer->stop();
+    m_conversationModel->upsertConversation(m_pendingDeleteItem);
+    m_pendingDeleteId.clear();
+    m_pendingDeleteItem = {};
+    emit pendingDeleteChanged();
+}
+
+void ZaloClient::commitPendingDelete() {
+    if (m_pendingDeleteId.isEmpty()) return;
+    m_pendingDeleteTimer->stop();
+    const QString id = m_pendingDeleteId;
+    m_deleteRestore.insert(id, m_pendingDeleteItem);
+    m_pendingDeleteId.clear();
+    m_pendingDeleteItem = {};
+    emit pendingDeleteChanged();
+    deleteConversation(id);
+}
+
+}

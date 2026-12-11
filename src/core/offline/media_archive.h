@@ -101,7 +101,6 @@ public:
     void scheduleStatsRefresh();
 
     QString localPathForUrl(const QString& url) const;
-    Q_INVOKABLE QString resolveLocalUrl(const QString& url) const;
 
     bool snapshotIndexTo(const QString& destPath);
     QVector<MediaEntry> listEntries(const QSet<QString>& kinds) const;

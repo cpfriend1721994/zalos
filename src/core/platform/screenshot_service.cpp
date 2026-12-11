@@ -454,30 +454,6 @@ void ScreenshotService::finishCaptureFailed(const QString& noticeText) {
     if (!noticeText.isEmpty()) emit noticeRequested(noticeText);
 }
 
-void ScreenshotService::cancelCapture() {
-    ++m_captureToken;
-    m_countdownTimer.stop();
-    disconnectPortal();
-    if (m_activeProcess) {
-        m_activeProcess->kill();
-        m_activeProcess->deleteLater();
-        m_activeProcess.clear();
-    }
-    if (!m_pendingTempFile.isEmpty()) {
-        QFile::remove(m_pendingTempFile);
-        m_pendingTempFile.clear();
-    }
-    const bool shouldRestore = m_windowHiddenForCapture;
-    const bool wasBusy = m_busy || m_countdownSeconds > 0;
-    m_busy = false;
-    m_countdownSeconds = 0;
-    m_pendingTarget = PendingTarget::None;
-    m_pendingHideWindow = false;
-    m_windowHiddenForCapture = false;
-    if (wasBusy) emit stateChanged();
-    if (shouldRestore) emit restoreWindowRequested();
-}
-
 void ScreenshotService::disconnectPortal() {
     if (m_portalRequestPath.isEmpty()) return;
     QDBusConnection::sessionBus().disconnect(QStringLiteral("org.freedesktop.portal.Desktop"), m_portalRequestPath,
@@ -584,13 +560,6 @@ bool ScreenshotService::saveToFile(const QString& destinationFileUrl) {
     QFile::setPermissions(dest, QFile::ReadOwner | QFile::WriteOwner);
     emit noticeRequested(L(QStringLiteral("Đã lưu ảnh chụp vào "), QStringLiteral("Saved screenshot to ")) + dest);
     return true;
-}
-
-QString ScreenshotService::prepareSaveFile() {
-    if (m_renderedImage.isNull()) return {};
-    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_save"));
-    if (!path.isEmpty()) m_previewTempFiles.append(path);
-    return path;
 }
 
 void ScreenshotService::closePreview() {

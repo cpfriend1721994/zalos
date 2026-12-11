@@ -50,7 +50,6 @@ public:
     Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
     Q_INVOKABLE void seekVoice(qint64 positionMs);
     Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
-    Q_INVOKABLE bool isVoiceFailed(const QString& msgId) const { return m_errors.contains(msgId); }
 
 signals:
     void changed();

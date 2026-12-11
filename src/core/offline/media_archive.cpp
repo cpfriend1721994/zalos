@@ -342,11 +342,6 @@ QString MediaArchive::localPathForUrl(const QString& url) const {
     return {};
 }
 
-QString MediaArchive::resolveLocalUrl(const QString& url) const {
-    const QString local = localPathForUrl(url);
-    return local.isEmpty() ? QString() : QUrl::fromLocalFile(local).toString();
-}
-
 QStringList MediaArchive::rekeyStatements() {
     QStringList statements;
     for (const QLatin1String table : {QLatin1String("media_items"), QLatin1String("media_queue")}) {

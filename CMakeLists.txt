@@ -280,6 +280,12 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
+    src/core/network/zalo_client_files.cpp
+    src/core/network/zalo_client_message_helpers.cpp
+    src/core/network/zalo_client_threads.cpp
+    src/core/network/zalo_client_sync.cpp
+    src/core/network/zalo_client_cache.cpp
+    src/core/network/zalo_client_conversations.cpp
     src/core/network/zalo_client_profile.cpp
     src/core/network/update_controller.h
     src/core/network/update_controller.cpp
