@@ -107,12 +107,12 @@ jobs:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         if: steps.cache.outputs.cache-hit != 'true'
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Prebuilt base image (multiarch, from base-images.yml)
         if: steps.cache.outputs.cache-hit != 'true'
-        run: echo "base_image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.base_path }}" >> "$GITHUB_ENV"
+        run: echo "base_image=docker.io/${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_NAMESPACE }}/${{ matrix.base_path }}" >> "$GITHUB_ENV"
       - name: Pull base for ${{ matrix.platform }}
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
