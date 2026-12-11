@@ -34,6 +34,18 @@ Item {
         ListElement { key: "about"; iconName: "info"; vi: "Về ứng dụng"; en: "About" }
     }
 
+    function stepTab(delta: int): void {
+        let index = -1;
+        for (let i = 0; i < root.tabKeys.length; ++i) {
+            if (root.tabKeys[i] === root.currentTab) {
+                index = i;
+                break;
+            }
+        }
+        const next = Math.max(0, Math.min(root.tabKeys.length - 1, index + delta));
+        root.currentTab = root.tabKeys[next];
+    }
+
     function normalizeTab(key: string): string {
         for (let i = 0; i < tabKeys.length; ++i) {
             const tab = tabKeys[i];
@@ -98,6 +110,7 @@ Item {
 
     function onShown(): void {
         applyInitialTab();
+        tabFlick.forceActiveFocus();
         ZaloClient.loadSystemSoundsAsync();
     }
 
@@ -253,6 +266,13 @@ Item {
                         contentHeight: tabColumn.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
+                        activeFocusOnTab: true
+                        TapHandler {
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: tabFlick.forceActiveFocus()
+                        }
+                        Keys.onUpPressed: function(event) { root.stepTab(-1); event.accepted = true; }
+                        Keys.onDownPressed: function(event) { root.stepTab(1); event.accepted = true; }
 
                         ColumnLayout {
                             id: tabColumn

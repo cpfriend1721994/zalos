@@ -419,6 +419,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZProgressBar.qml
         src/qml/common/ZTextArea.qml
         src/qml/common/ZTip.qml
+        src/qml/common/ZKeyList.qml
         src/qml/chat/ImageViewer.qml
         src/qml/common/ImageViewerState.qml
         src/qml/common/ZSwitch.qml

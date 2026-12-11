@@ -89,6 +89,11 @@ QQmlListProperty<EmojiCellView> EmojiRowView::cells() {
     return m_cells.qmlProperty(this);
 }
 
+QString EmojiRowView::insertTextAt(int col) const {
+    if (col < 0 || col >= m_cells.size()) return {};
+    return m_cells.at(col)->insertText();
+}
+
 EmojiRowList::EmojiRowList(QObject* parent) : QObject(parent) {}
 
 void EmojiRowList::setSource(const QVariantList& value) {
@@ -100,6 +105,21 @@ void EmojiRowList::setSource(const QVariantList& value) {
 
 QQmlListProperty<EmojiRowView> EmojiRowList::rows() {
     return m_rows.qmlProperty(this);
+}
+
+bool EmojiRowList::isHeaderAt(int row) const {
+    if (row < 0 || row >= m_rows.size()) return false;
+    return m_rows.at(row)->isHeader();
+}
+
+int EmojiRowList::cellCountAt(int row) const {
+    if (row < 0 || row >= m_rows.size()) return 0;
+    return m_rows.at(row)->cellCount();
+}
+
+QString EmojiRowList::insertTextAt(int row, int col) const {
+    if (row < 0 || row >= m_rows.size()) return {};
+    return m_rows.at(row)->insertTextAt(col);
 }
 
 StickerCategoryView::StickerCategoryView(QObject* parent) : QObject(parent) {}

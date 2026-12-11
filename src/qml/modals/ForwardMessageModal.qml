@@ -40,6 +40,12 @@ Item {
         }
     }
 
+    function focusRows(): void {
+        const list = root.mode === "pickContact" ? friendList : targetList;
+        list.forceActiveFocus();
+        if (list.currentIndex < 0 && list.count > 0) list.currentIndex = 0;
+    }
+
     function sendTo(id: string, name: string): void {
         if (id.length === 0 || root.sentIds.contains(id) || root.pendingIds.contains(id)) return;
         if (root.mode === "card") {
@@ -222,6 +228,10 @@ Item {
                         selectionColor: ThemeManager.accentColor
                         selectByMouse: true
                         clip: true
+                        Keys.onDownPressed: function(event) {
+                            root.focusRows();
+                            event.accepted = true;
+                        }
                         onTextChanged: {
                             if (TextUtils.isBlank(text)) {
                                 filterTimer.stop()
@@ -278,8 +288,11 @@ Item {
                 property bool rowHidden: false
                 readonly property bool sent: root.sentIds.count > 0 && root.sentIds.contains(rowItem.rowId)
                 readonly property bool pending: root.pendingIds.count > 0 && root.pendingIds.contains(rowItem.rowId)
+                function activate(): void {
+                    root.sendTo(rowItem.rowId, rowItem.rowName);
+                }
                 radius: 8
-                color: rowHover.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                color: (rowHover.containsMouse || (ListView.isCurrentItem && ListView.view.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 visible: !rowItem.rowHidden
                 height: visible ? 52 : 0
 
@@ -342,8 +355,12 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                ListView {
+                ZKeyList {
                     id: targetList
+                    onActivated: function(index) {
+                        const row = targetList.currentItem as TargetRow;
+                        if (row) row.activate();
+                    }
                     visible: root.mode !== "pickContact"
                     anchors.fill: parent
                     clip: true
@@ -375,8 +392,12 @@ Item {
                                                          : I18n.t("Chưa có hội thoại nào", "No conversations yet"))
                 }
 
-                ListView {
+                ZKeyList {
                     id: friendList
+                    onActivated: function(index) {
+                        const row = friendList.currentItem as TargetRow;
+                        if (row) row.activate();
+                    }
                     visible: root.mode === "pickContact"
                     anchors.fill: parent
                     clip: true

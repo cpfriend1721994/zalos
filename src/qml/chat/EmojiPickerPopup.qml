@@ -117,6 +117,11 @@ Rectangle {
             id: emojiSearch
             visible: root.tab === 0
             Layout.fillWidth: true
+            Keys.onDownPressed: function(event) {
+                emojiSectionList.forceActiveFocus();
+                emojiSectionList.moveKey(1, 0);
+                event.accepted = true;
+            }
             placeholderText: I18n.t("Tìm biểu tượng (ví dụ: cười, tim, :), cà phê)", "Search emoji (e.g. smile, heart, :), coffee)")
             onTextChanged: {
                 if (text.length === 0) {
@@ -151,10 +156,75 @@ Rectangle {
                 model: emojiRows.rows
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 property string hoveredCode: ""
+                property int keyRow: -1
+                property int keyCol: 0
+                activeFocusOnTab: true
+                TapHandler {
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: emojiSectionList.forceActiveFocus()
+                }
+                onCountChanged: {
+                    emojiSectionList.keyRow = -1;
+                    emojiSectionList.keyCol = 0;
+                }
+                function contentRowFrom(start: int, step: int): int {
+                    let row = start;
+                    while (row >= 0 && row < emojiSectionList.count) {
+                        if (!emojiRows.isHeaderAt(row) && emojiRows.cellCountAt(row) > 0) return row;
+                        row += step;
+                    }
+                    return -1;
+                }
+                function moveKey(rowStep: int, colStep: int): void {
+                    if (emojiSectionList.count <= 0) return;
+                    if (emojiSectionList.keyRow < 0) {
+                        const first = emojiSectionList.contentRowFrom(0, 1);
+                        if (first < 0) return;
+                        emojiSectionList.keyRow = first;
+                        emojiSectionList.keyCol = 0;
+                    } else if (colStep !== 0) {
+                        let row = emojiSectionList.keyRow;
+                        let col = emojiSectionList.keyCol + colStep;
+                        if (col < 0) {
+                            const prev = emojiSectionList.contentRowFrom(row - 1, -1);
+                            if (prev < 0) return;
+                            row = prev;
+                            col = emojiRows.cellCountAt(prev) - 1;
+                        } else if (col >= emojiRows.cellCountAt(row)) {
+                            const next = emojiSectionList.contentRowFrom(row + 1, 1);
+                            if (next < 0) return;
+                            row = next;
+                            col = 0;
+                        }
+                        emojiSectionList.keyRow = row;
+                        emojiSectionList.keyCol = col;
+                    } else {
+                        const target = emojiSectionList.contentRowFrom(emojiSectionList.keyRow + rowStep, rowStep);
+                        if (target < 0) return;
+                        emojiSectionList.keyRow = target;
+                        emojiSectionList.keyCol = Math.min(emojiSectionList.keyCol, emojiRows.cellCountAt(target) - 1);
+                    }
+                    emojiSectionList.positionViewAtIndex(emojiSectionList.keyRow, ListView.Contain);
+                }
+                function pickCurrent(): void {
+                    if (emojiSectionList.keyRow < 0) return;
+                    const text = emojiRows.insertTextAt(emojiSectionList.keyRow, emojiSectionList.keyCol);
+                    if (text === "") return;
+                    ZaloClient.emojis.recordRecent(text);
+                    root.emojiSelected(text);
+                }
+                Keys.onUpPressed: function(event) { emojiSectionList.moveKey(-1, 0); event.accepted = true; }
+                Keys.onDownPressed: function(event) { emojiSectionList.moveKey(1, 0); event.accepted = true; }
+                Keys.onLeftPressed: function(event) { emojiSectionList.moveKey(0, -1); event.accepted = true; }
+                Keys.onRightPressed: function(event) { emojiSectionList.moveKey(0, 1); event.accepted = true; }
+                Keys.onReturnPressed: function(event) { emojiSectionList.pickCurrent(); event.accepted = true; }
+                Keys.onEnterPressed: function(event) { emojiSectionList.pickCurrent(); event.accepted = true; }
+                Keys.onSpacePressed: function(event) { emojiSectionList.pickCurrent(); event.accepted = true; }
 
                 delegate: Item {
                     id: rowDelegate
                     required property EmojiRowView modelData
+                    required property int index
                     readonly property bool isHeader: rowDelegate.modelData.isHeader
                     readonly property string nameVi: rowDelegate.modelData.nameVi
                     readonly property string nameEn: rowDelegate.modelData.nameEn
@@ -182,6 +252,7 @@ Rectangle {
                             delegate: Rectangle {
                                 id: emojiCell
                                 required property EmojiCellView modelData
+                                required property int index
                                 readonly property string glyph: emojiCell.modelData.glyph
                                 readonly property string code: emojiCell.modelData.code
                                 readonly property string insertText: emojiCell.modelData.insertText
@@ -189,7 +260,7 @@ Rectangle {
                                 width: emojiListContainer.cellSize
                                 height: Theme.dp(40)
                                 radius: Theme.dp(8)
-                                color: emojiMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                color: (emojiMouse.containsMouse || (rowDelegate.index === emojiSectionList.keyRow && emojiCell.index === emojiSectionList.keyCol && emojiSectionList.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                                 Text {
                                     textFormat: Text.PlainText

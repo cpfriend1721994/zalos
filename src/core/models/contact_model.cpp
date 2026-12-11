@@ -9,6 +9,21 @@ ContactModel::ContactModel(QObject* parent)
     : QAbstractListModel(parent) {
 }
 
+QString ContactModel::idAtRow(int row) const {
+    if (row < 0 || row >= m_filteredItems.size()) return {};
+    return m_filteredItems.at(row).id;
+}
+
+QString ContactModel::nameAtRow(int row) const {
+    if (row < 0 || row >= m_filteredItems.size()) return {};
+    return m_filteredItems.at(row).name;
+}
+
+QString ContactModel::avatarAtRow(int row) const {
+    if (row < 0 || row >= m_filteredItems.size()) return {};
+    return m_filteredItems.at(row).avatarUrl;
+}
+
 int ContactModel::rowCount(const QModelIndex& parent) const {
     if (parent.isValid()) {
         return 0;

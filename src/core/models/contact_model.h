@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE void setCategoryFilter(const QString& category);
     Q_INVOKABLE void setSearchFilter(const QString& query);
     Q_INVOKABLE void clearAll();
+    Q_INVOKABLE QString idAtRow(int row) const;
+    Q_INVOKABLE QString nameAtRow(int row) const;
+    Q_INVOKABLE QString avatarAtRow(int row) const;
 
     void addContact(const ContactItem& item);
     void setContacts(const QVector<ContactItem>& items);

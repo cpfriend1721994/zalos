@@ -690,7 +690,7 @@ Rectangle {
                                : I18n.t("Bạn chưa gửi lời mời kết bạn nào", "You haven't sent any friend requests")
                     }
 
-                    ListView {
+                    ZKeyList {
                         id: contactsList
                         objectName: "contactsList"
                         visible: !root.showingSentRequests && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
@@ -703,6 +703,10 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar {}
                         reuseItems: true
                         cacheBuffer: 160
+                        onActivated: function(index) {
+                            const id = ZaloClient.contactModel.idAtRow(index);
+                            if (id !== "") ZaloClient.openConversationWithContact(id, ZaloClient.contactModel.nameAtRow(index), ZaloClient.contactModel.avatarAtRow(index));
+                        }
 
                         section.property: "name"
                         section.criteria: ViewSection.FirstCharacter
@@ -747,7 +751,7 @@ Rectangle {
 
                             width: contactsList.width
                             radius: 8
-                            color: rowMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor
+                            color: (rowMouse.containsMouse || (ListView.isCurrentItem && contactsList.activeFocus)) ? root.hoverColor() : ThemeManager.hoverClearColor
                             Behavior on color { enabled: !contactRow.reusing; ColorAnimation { duration: 140 } }
 
                             MouseArea {

@@ -29,6 +29,12 @@ Rectangle {
         root.cloudItems = ZaloClient.cloudSharedItems(root.tabKind(root.activeTab));
     }
 
+    function openCloudItem(item: var): void {
+        const url = JsonField.str(item, "url");
+        const title = JsonField.str(item, "title");
+        if (JsonField.str(item, "itemType") === "link") ZaloClient.openLink(url, title);
+        else ZaloClient.openFileMessage(url, title);
+    }
     function formatFileSize(bytes: real): string {
         if (!bytes || bytes <= 0) return "";
         if (bytes < 1024) return bytes + " B";
@@ -295,8 +301,9 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ListView {
+            ZKeyList {
                 id: cloudList
+                onActivated: function(index) { root.openCloudItem(root.cloudItems[index]); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
@@ -322,7 +329,7 @@ Rectangle {
                     width: cloudList.width
                     height: Theme.dp(62)
                     radius: Theme.dp(10)
-                    color: itemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
+                    color: (itemMouse.containsMouse || (ListView.isCurrentItem && cloudList.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                     border.color: ThemeManager.borderColor
                     border.width: 1
                     Behavior on color { enabled: !itemCard.reusing; ColorAnimation { duration: 120 } }
@@ -432,13 +439,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (JsonField.str(itemCard.modelData, "itemType") === "link") {
-                                        ZaloClient.openLink(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
-                                    } else {
-                                        ZaloClient.openFileMessage(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
-                                    }
-                                }
+                                onClicked: root.openCloudItem(itemCard.modelData)
                             }
                         }
                     }
@@ -448,13 +449,7 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (JsonField.str(itemCard.modelData, "itemType") === "link") {
-                                ZaloClient.openLink(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
-                            } else {
-                                ZaloClient.openFileMessage(JsonField.str(itemCard.modelData, "url"), JsonField.str(itemCard.modelData, "title"));
-                            }
-                        }
+                        onClicked: root.openCloudItem(itemCard.modelData)
                     }
                 }
             }

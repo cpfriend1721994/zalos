@@ -52,6 +52,8 @@ public:
     QString nameVi() const { return m_nameVi; }
     QString nameEn() const { return m_nameEn; }
     QQmlListProperty<EmojiCellView> cells();
+    int cellCount() const { return static_cast<int>(m_cells.size()); }
+    QString insertTextAt(int col) const;
 
 signals:
     void changed();
@@ -73,6 +75,9 @@ public:
     QVariantList source() const { return m_source; }
     void setSource(const QVariantList& value);
     QQmlListProperty<EmojiRowView> rows();
+    Q_INVOKABLE bool isHeaderAt(int row) const;
+    Q_INVOKABLE int cellCountAt(int row) const;
+    Q_INVOKABLE QString insertTextAt(int row, int col) const;
 
 signals:
     void changed();
