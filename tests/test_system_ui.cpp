@@ -3489,6 +3489,14 @@ private slots:
                                                  .arg(report.size()).arg(report.join('\n'))));
     }
 
+    void testPaneShortcutDefaults() {
+        using Zalos::Core::Platform::ShortcutMap;
+
+        const auto defaults = ShortcutMap::defaults();
+        QCOMPARE(defaults.value(QStringLiteral("chat.nextPane")), QStringList{QStringLiteral("F6")});
+        QCOMPARE(defaults.value(QStringLiteral("chat.previousPane")), QStringList{QStringLiteral("Shift+F6")});
+    }
+
     void testInterfaceScaleShortcutsAndWheelZoom() {
         using Zalos::Core::Platform::ShortcutMap;
         using Zalos::Core::Platform::WheelZoom;

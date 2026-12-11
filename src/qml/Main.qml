@@ -38,6 +38,20 @@ T.ApplicationWindow {
                                       || ZaloClient.screenshot.previewOpen
     readonly property CallOverlay callOverlay: callOverlayLoader.item as CallOverlay
     readonly property real callBarInset: callOverlay && !callOverlay.minimized ? callOverlay.controlBarHeight : 0
+    function paneHasFocus(pane: Item): bool {
+        let item = mainWindow.activeFocusItem;
+        while (item) {
+            if (item === pane) return true;
+            item = item.parent;
+        }
+        return false;
+    }
+    function cyclePane(): void {
+        const chat = chatAreaLoader.item as ChatArea;
+        if (!chat) return;
+        if (mainWindow.paneHasFocus(chatAreaLoader)) sidebar.focusConversationList();
+        else chat.focusComposer();
+    }
     function closeTopModal(): void {
         if (ZaloClient.screenshot.previewOpen) ZaloClient.screenshot.closePreview();
         else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
@@ -487,6 +501,16 @@ T.ApplicationWindow {
         sequences: ZaloClient.shortcuts.keySequences("chat.previous")
         enabled: mainWindow.shortcutsLive
         onActivated: ZaloClient.selectAdjacentConversation(-1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("chat.nextPane")
+        enabled: mainWindow.shortcutsLive && chatAreaLoader.active
+        onActivated: mainWindow.cyclePane()
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("chat.previousPane")
+        enabled: mainWindow.shortcutsLive && chatAreaLoader.active
+        onActivated: mainWindow.cyclePane()
     }
     Repeater {
         model: 5

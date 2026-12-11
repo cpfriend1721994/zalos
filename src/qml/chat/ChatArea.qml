@@ -1373,6 +1373,10 @@ Rectangle {
                 activeFocusOnTab: true
                 anchors.fill: parent
                 clip: true
+                TapHandler {
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: messageList.forceActiveFocus()
+                }
                 model: ZaloClient.messageModel
                 reuseItems: true
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height))
@@ -1405,6 +1409,14 @@ Rectangle {
                         event.accepted = true;
                     } else if (event.key === Qt.Key_End) {
                         root.jumpToBottom();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        msgInput.forceActiveFocus();
+                        event.accepted = true;
+                    } else if (event.text !== "" && event.text >= " "
+                               && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0) {
+                        msgInput.forceActiveFocus();
+                        msgInput.insert(msgInput.cursorPosition, event.text);
                         event.accepted = true;
                     }
                 }

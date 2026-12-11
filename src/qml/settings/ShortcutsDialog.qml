@@ -22,6 +22,8 @@ Item {
         switch (command) {
         case "chat.next": return I18n.t("Hội thoại tiếp theo", "Next conversation");
         case "chat.previous": return I18n.t("Hội thoại trước", "Previous conversation");
+        case "chat.nextPane": return I18n.t("Chuyển sang khung kế tiếp", "Move to next pane");
+        case "chat.previousPane": return I18n.t("Chuyển về khung trước", "Move to previous pane");
         case "chat.pinned1": return I18n.t("Mở hội thoại ghim thứ 1", "Open pinned chat 1");
         case "chat.pinned2": return I18n.t("Mở hội thoại ghim thứ 2", "Open pinned chat 2");
         case "chat.pinned3": return I18n.t("Mở hội thoại ghim thứ 3", "Open pinned chat 3");

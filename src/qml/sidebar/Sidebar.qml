@@ -1228,6 +1228,10 @@ Rectangle {
             objectName: "convList"
             focus: true
             activeFocusOnTab: true
+            TapHandler {
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                onTapped: convList.forceActiveFocus()
+            }
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
             visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true

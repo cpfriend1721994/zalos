@@ -14,7 +14,7 @@ namespace Zalos::Core::Platform {
 namespace {
 
 const QStringList kOrder = {
-    "chat.next", "chat.previous", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5",
+    "chat.next", "chat.previous", "chat.nextPane", "chat.previousPane", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5",
     "chat.search", "chat.find", "composer.replyPrevious", "composer.replyNext", "composer.voice", "call.answer", "call.decline", "call.toggleMic", "call.toggleCamera", "call.hangup", "privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.screenshotWindow", "app.hide", "app.quit", "app.shortcuts",
     "edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll",
 };
@@ -25,6 +25,8 @@ QHash<QString, QStringList> ShortcutMap::defaults() {
     return {
         {"chat.next", {"Alt+Down", "Ctrl+PgDown"}},
         {"chat.previous", {"Alt+Up", "Ctrl+PgUp"}},
+        {"chat.nextPane", {"F6"}},
+        {"chat.previousPane", {"Shift+F6"}},
         {"chat.pinned1", {"Ctrl+1"}},
         {"chat.pinned2", {"Ctrl+2"}},
         {"chat.pinned3", {"Ctrl+3"}},

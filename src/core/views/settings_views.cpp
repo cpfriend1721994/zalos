@@ -17,7 +17,8 @@ struct GroupSpec {
 const QList<GroupSpec>& groupSpecs() {
     static const QList<GroupSpec> specs = {
         {QStringLiteral("chat"),
-         {QStringLiteral("chat.next"), QStringLiteral("chat.previous"), QStringLiteral("chat.pinned1"),
+         {QStringLiteral("chat.next"), QStringLiteral("chat.previous"), QStringLiteral("chat.nextPane"),
+          QStringLiteral("chat.previousPane"), QStringLiteral("chat.pinned1"),
           QStringLiteral("chat.pinned2"), QStringLiteral("chat.pinned3"), QStringLiteral("chat.pinned4"),
           QStringLiteral("chat.pinned5"), QStringLiteral("chat.search"), QStringLiteral("chat.find")}},
         {QStringLiteral("edit"),
