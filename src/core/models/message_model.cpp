@@ -1052,11 +1052,16 @@ bool MessageModel::isServerId(const QString& msgId) {
 }
 
 QVariantMap MessageModel::getMessageById(const QString& msgId) const {
-    auto toMap = [](const MessageItem& item) -> QVariantMap {
+    auto toMap = [this](const MessageItem& item) -> QVariantMap {
         const int actions = actionsFor(item);
+        const bool resolvable = !item.isMine && m_senderResolver && !item.senderId.isEmpty()
+                                && item.senderId != QLatin1String("system");
+        const QString senderName = item.senderName.isEmpty() && resolvable ? m_senderResolver(item.senderId).first : item.senderName;
+        const QString senderAvatar = item.senderAvatar.isEmpty() && resolvable ? m_senderResolver(item.senderId).second : item.senderAvatar;
         return {
             {"id", item.id},
-            {"senderName", item.senderName},
+            {"senderName", senderName},
+            {"senderAvatar", senderAvatar},
             {"text", item.text},
             {"time", item.timeStr},
             {"isMine", item.isMine},

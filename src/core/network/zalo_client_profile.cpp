@@ -963,11 +963,12 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     }
     QVariantMap shareOrigin;
     if (share) {
+        const bool ownerIsMe = item.value("isMine").toBool();
         shareOrigin = QVariantMap{{QStringLiteral("sharedConvId"), m_currentConvId},
                                   {QStringLiteral("sharedConvName"), m_currentConvName},
                                   {QStringLiteral("sharedMsgId"), msgId},
-                                  {QStringLiteral("sharedName"), m_userName},
-                                  {QStringLiteral("sharedAvatar"), m_userAvatar}};
+                                  {QStringLiteral("sharedName"), ownerIsMe ? m_userName : item.value("senderName").toString()},
+                                  {QStringLiteral("sharedAvatar"), ownerIsMe ? m_userAvatar : item.value("senderAvatar").toString()}};
     }
     const bool isGroup = isGroupThread(targetThreadId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
