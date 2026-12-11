@@ -923,7 +923,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         }
         if (const auto recall = recalls.constFind(item.id);
             recall != recalls.cend() && !senderKey(item.senderId).isEmpty() && recallers.value(item.id) == senderKey(item.senderId)) {
-            if (m_keepRecalled && m_offlineStore) m_offlineStore->archiveRecalled(threadId, item);
+            if (m_offlineStore && recallKinds.value(item.id) == QStringLiteral("undo")) m_offlineStore->archiveRecalled(threadId, item);
             item.isRecalled = true;
             item.text = recall->second;
             item.extra.insert(QStringLiteral("recall"), recallKinds.value(item.id, QStringLiteral("undo")));
@@ -1068,7 +1068,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         QString storedSender = m_messageModel->message(thread, it.key()).senderId;
         if (storedSender.isEmpty()) storedSender = offlineSenders.value(it.key());
         if (senderKey(storedSender).isEmpty() || senderKey(storedSender) != recallers.value(it.key())) continue;
-        if (m_keepRecalled && m_offlineStore) m_offlineStore->archiveStoredRecalled(thread, it.key());
+        if (m_offlineStore && recallKinds.value(it.key()) == QStringLiteral("undo")) m_offlineStore->archiveStoredRecalled(thread, it.key());
         m_messageModel->markRecalled(thread, it.key(), it.value().second, recallKinds.value(it.key(), QStringLiteral("undo")));
         forgetRecalledContent(it.key());
         if (m_notifiedMsgIds.value(thread) == it.key()) {

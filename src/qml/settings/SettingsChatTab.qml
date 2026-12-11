@@ -305,44 +305,6 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SettingsRow {
-        objectName: "messageLayoutRow"
-        flat: true
-        title: I18n.t("Giao diện nhắn tin", "Message layout")
-        subtitle: ZaloClient.ownMessageSide === "right"
-            ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái.", "Your messages on the right, others' messages on the left.")
-            : I18n.t("Tất cả tin nhắn nằm một hàng bên trái.", "All messages sit in one column on the left.")
-
-        Row {
-            objectName: "messageLayoutOptions"
-            spacing: Theme.dp(6)
-
-            SettingsSegmentedOption {
-                objectName: "ownSideRightOption"
-                plain: true
-                width: Theme.dp(120)
-                label: I18n.t("2 hàng", "2 rows")
-                selected: ZaloClient.ownMessageSide === "right"
-                onChosen: ZaloClient.ownMessageSide = "right"
-            }
-
-            SettingsSegmentedOption {
-                objectName: "ownSideLeftOption"
-                plain: true
-                width: Theme.dp(120)
-                label: I18n.t("1 hàng", "1 row")
-                selected: ZaloClient.ownMessageSide === "left"
-                onChosen: ZaloClient.ownMessageSide = "left"
-            }
-        }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
     SettingsSectionTitle {
         text: I18n.t("Hình nền trò chuyện", "Chat background")
     }
@@ -503,29 +465,56 @@ ColumnLayout {
     }
 
     Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        color: ThemeManager.borderColor
+    }
+
+    SettingsRow {
+        objectName: "messageLayoutRow"
+        flat: true
+        title: I18n.t("Giao diện nhắn tin", "Message layout")
+        subtitle: ZaloClient.ownMessageSide === "right"
+            ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái.", "Your messages on the right, others' messages on the left.")
+            : I18n.t("Tất cả tin nhắn nằm một hàng bên trái.", "All messages sit in one column on the left.")
+
+        Row {
+            objectName: "messageLayoutOptions"
+            spacing: Theme.dp(6)
+
+            SettingsSegmentedOption {
+                objectName: "ownSideRightOption"
+                plain: true
+                width: Theme.dp(120)
+                label: I18n.t("2 hàng", "2 rows")
+                selected: ZaloClient.ownMessageSide === "right"
+                onChosen: ZaloClient.ownMessageSide = "right"
+            }
+
+            SettingsSegmentedOption {
+                objectName: "ownSideLeftOption"
+                plain: true
+                width: Theme.dp(120)
+                label: I18n.t("1 hàng", "1 row")
+                selected: ZaloClient.ownMessageSide === "left"
+                onChosen: ZaloClient.ownMessageSide = "left"
+            }
+        }
+    }
+
+    Rectangle {
         visible: ZaloClient.isLoggedIn
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         color: ThemeManager.borderColor
     }
 
-    RowLayout {
+    SettingsRow {
         objectName: "splitPriorityInboxToggle"
         visible: ZaloClient.isLoggedIn
-        Layout.fillWidth: true
-        spacing: Theme.dp(12)
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.dp(4)
-            SettingsSectionTitle {
-                text: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
-            }
-            SettingsSectionHint {
-                text: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
-                             "Syncs with your phone to separate lower-priority chats into Other")
-            }
-        }
+        title: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
+        subtitle: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
+                         "Syncs with your phone to separate lower-priority chats into Other")
 
         ZSwitch {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -540,19 +529,10 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(12)
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.dp(4)
-            SettingsSectionTitle { text: I18n.t("Bản đồ mặc định", "Default map") }
-            SettingsSectionHint {
-                text: I18n.t("Chọn dịch vụ bản đồ mở khi nhấn vào tin nhắn chia sẻ vị trí",
-                             "Choose which map service opens when clicking a shared location message")
-            }
-        }
+    SettingsRow {
+        title: I18n.t("Bản đồ mặc định", "Default map")
+        subtitle: I18n.t("Chọn dịch vụ bản đồ mở khi nhấn vào tin nhắn chia sẻ vị trí",
+                         "Choose which map service opens when clicking a shared location message")
 
         ZComboBox {
             id: mapProviderCombo
@@ -596,18 +576,8 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
-    SettingsToggleRow {
-        objectName: "keepRecalledToggle"
-        title: I18n.t("Giữ tin nhắn đã thu hồi", "Keep recalled messages")
-        subtitle: I18n.t("Lưu bản sao nội dung tin nhắn người khác thu hồi, chỉ lưu trên máy này. Tắt tính năng sẽ xóa toàn bộ bản sao đã lưu.",
-                         "Keep a local copy of messages others recall, stored only on this computer. Turning this off deletes every saved copy.")
-        checked: ZaloClient.keepRecalled
-        onToggled: (value) => ZaloClient.keepRecalled = value
-    }
-
     ZButton {
         objectName: "openRecalledMessagesButton"
-        visible: ZaloClient.keepRecalled
         text: I18n.t("Xem tin nhắn đã thu hồi…", "View recalled messages…")
         onClicked: recalledMessagesDialog.open()
     }

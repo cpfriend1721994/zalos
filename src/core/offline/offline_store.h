@@ -148,7 +148,6 @@ public:
     bool markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
     bool archiveRecalled(const QString& convId, const Models::MessageItem& item);
     bool archiveStoredRecalled(const QString& convId, const QString& msgId);
-    bool clearRecalledArchive();
     QVariantList recalledArchive(const QString& convId = QString()) const;
     bool deleteMessage(const QString& msgId);
     static qint64 expiryOf(const QJsonObject& raw, qint64 ts);

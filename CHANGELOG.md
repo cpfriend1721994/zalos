@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Keep Recalled Messages:** Settings > Chat has a "Keep recalled messages" option, off by default. When on, the text, links, images and videos that other people recall are kept on this computer, up to 500 messages, and can be read from "Xem tin nhắn đã thu hồi". Turning it off deletes everything kept.
+- **Recalled Messages:** Text, links, images and videos that other people recall are kept on this computer, up to 500 messages, and can be read from Settings > Chat > "Xem tin nhắn đã thu hồi…". Messages deleted for everyone are not kept.
 
 ### Changed
 

@@ -1433,16 +1433,6 @@ bool ZaloOfflineStore::archiveStoredRecalled(const QString& convId, const QStrin
     return archiveRecalled(convId, item);
 }
 
-bool ZaloOfflineStore::clearRecalledArchive() {
-    if (!m_db.isOpen()) return false;
-    const QString owner = ownerUid();
-    QSqlQuery q(m_db);
-    if (owner.isEmpty()) return q.exec("DELETE FROM recalled_archive;");
-    q.prepare("DELETE FROM recalled_archive WHERE owner_uid = :owner;");
-    q.bindValue(":owner", owner);
-    return q.exec();
-}
-
 QVariantList ZaloOfflineStore::recalledArchive(const QString& convId) const {
     QVariantList out;
     const QString owner = ownerUid();
