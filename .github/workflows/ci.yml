@@ -31,7 +31,7 @@ jobs:
     outputs:
       is_release: ${{ steps.gate.outputs.is_release }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 1
       - id: gate
@@ -82,20 +82,20 @@ jobs:
             wrap: 'no'
             need_binfmt: 'no'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           clean: true
       - name: Drop artifacts of a previous run on a reused runner
         run: rm -rf dist
       - name: Restore a package already built for this commit
         id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: dist
           key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}
       - name: Restore ccache for ${{ matrix.target }}
         if: startsWith(matrix.target, 'nix-') && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .ccache
           key: zalos-ccache-${{ matrix.target }}-${{ github.sha }}
@@ -104,7 +104,7 @@ jobs:
       - name: Use a job-private DOCKER_CONFIG
         if: steps.cache.outputs.cache-hit != 'true'
         run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           registry: ghcr.io
@@ -185,7 +185,7 @@ jobs:
             ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm ;;
             nix-*)    ls dist/zalos-*-nixos.tar.gz ;;
           esac
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ matrix.target }}
           path: dist/
@@ -211,10 +211,10 @@ jobs:
       contents: write
     runs-on: [self-hosted, Linux, X64, tunnm-cicd]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: release
           merge-multiple: true
@@ -243,7 +243,7 @@ jobs:
         run: bash scripts/ci-release-notes.sh "${GITHUB_REF_NAME}" release-notes.md
         env:
           GITHUB_REF_NAME: ${{ github.ref_name }}
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           tag_name: ${{ github.ref_name }}
           name: Zalos ${{ github.ref_name }}
@@ -265,7 +265,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           clean: true
       - name: Download .deb and .rpm release assets
@@ -316,15 +316,15 @@ jobs:
           docker start -a "${CID}"
           docker cp "${CID}:/tmp/_repo" "${GITHUB_WORKSPACE}/_repo"
       - name: Setup GitHub Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: './_repo'
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -334,7 +334,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Check Snapcraft credentials
         id: creds
         env:
@@ -349,10 +349,10 @@ jobs:
       - name: Build Snap
         if: steps.creds.outputs.enabled == 'true'
         id: snapcraft
-        uses: snapcore/action-build@v1
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
       - name: Publish Snap to stable
         if: steps.creds.outputs.enabled == 'true'
-        uses: snapcore/action-publish@v1
+        uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:

@@ -1,0 +1,51 @@
+# Architecture
+
+Zalos is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. It is a single desktop process: a C++
+core talks to Zalo's servers and keeps local data, and QML draws the interface on top of it. This page maps the
+source tree so a contributor can find the right place for a change. Build and test steps are in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Source map
+
+| Path | Responsibility |
+| :--- | :--- |
+| `src/main.cpp` | Start-up: command-line options, QML engine, wiring between the core services and the interface. |
+| `src/core/network/` | `ZaloClient`, the facade the interface uses. Sign-in, REST and realtime connections, profile data, and persisted settings. |
+| `src/core/call/` | Call sessions. Bridges the UI to the call engine in `engines/zcall-cpp/`. |
+| `src/core/crypto/` | Cryptographic helpers used by the network and storage layers. |
+| `src/core/fs/` | File helpers shared by downloads, uploads and backups. |
+| `src/core/media/` | Thumbnails, media playback and media caches. |
+| `src/core/models/` | Qt item models exposed to QML (conversations, messages, contacts). |
+| `src/core/offline/` | Local database and backup/restore of message data. |
+| `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
+| `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
+| `src/core/views/` | View-model objects that QML binds to. |
+| `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
+| `engines/zcall-cpp/` | Standalone call engine (audio, media transport, tests, and vendored Opus). |
+| `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Nix, Flatpak and Snap. |
+| `scripts/` | Release helpers, package test drivers and the version bump script. |
+| `tests/` | Qt Test suites for the app. `engines/zcall-cpp/tests/` holds the call engine tests. |
+| `docs/` | The project website and this document. |
+
+## Design decisions
+
+- **Native Qt, no embedded browser.** The interface is Qt Quick. Rendering uses the software backend by default, with
+  GPU acceleration as an opt-in setting that falls back to software when it fails.
+- **Ahead-of-time QML.** QML is compiled into the binary (`ZALOS_QML_AOT`). The test suite checks how much of the
+  interface is compiled this way.
+- **Bundled runtime.** The AppImage, `.deb` and `.rpm` packages ship their own Qt 6 runtime, so they do not depend on
+  the system's Qt packages.
+- **Freedesktop integration.** Tray, notifications, file dialogs, screen capture and background start use the
+  standard D-Bus interfaces and XDG portals, so the app follows the desktop's own look and sandbox rules.
+- **Local data only.** Zalos has no servers of its own. The session and the message database stay on the user's
+  computer. The app connects to Zalo, to GitHub for update checks, and to map providers for location previews.
+- **Honest features.** Features that cannot be verified against a live account are labelled as such in the interface
+  and in the documentation.
+- **Containerised builds.** Builds and tests run inside Docker or Podman containers, so results do not depend on the
+  host distribution.
+
+## Release flow
+
+A pushed `v*` tag starts the packaging pipeline in `.github/workflows/ci.yml`. It builds the packages for x86_64 and
+aarch64, publishes them with `SHA256SUMS` to a GitHub Release, and updates the APT and RPM repositories and the Snap
+store.

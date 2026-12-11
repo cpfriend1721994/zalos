@@ -6,8 +6,8 @@ Security updates are provided for the following versions:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.4.x   | :white_check_mark: |
-| < 1.4.0 | :x:                |
+| 1.5.x   | :white_check_mark: |
+| < 1.5.0 | :x:                |
 
 ---
 
@@ -15,10 +15,8 @@ Security updates are provided for the following versions:
 
 If you discover a security vulnerability in Zalos, **please do not open a public GitHub issue.**
 
-Report it privately instead:
-
-1. Use **GitHub Private Vulnerability Reporting** on the repository's *Security* tab, or
-2. Email the maintainers privately.
+Report it privately through **GitHub Private Vulnerability Reporting** on the repository's *Security* tab:
+https://github.com/cpfriend1721994/zalos/security/advisories/new
 
 Please include:
 
