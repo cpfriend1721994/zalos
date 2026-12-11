@@ -9,13 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **Recalled Messages:** Text, links, images and videos that other people recall are kept on this computer, up to 500 messages, and can be read from Settings > Chat > "Xem tin nhắn đã thu hồi…". Messages deleted for everyone are not kept.
-
-### Changed
-
-- **Call Messages:** Call entries in a conversation can be selected and deleted for you, like other messages.
 
 ### Fixed
 
@@ -28,9 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Monochrome Tray Icon:** Settings > General has a "Monochrome tray icon" option that draws the system tray icon in one colour: white in dark mode, black in light mode. It follows the theme when you switch it, and the unread badge stays on top. The bundled logo now includes a symbolic version.
+- **Undo Recall:** After you recall your own message, a "Hoàn tác" bar appears for 5 seconds. The recall is sent only when the time runs out, so Undo keeps the message.
 
 ### Changed
 
+- **Call Messages:** Call entries in a conversation can be selected and deleted for you, like other messages.
 - **Continuous Integration:** GitHub Actions are pinned to commit SHAs and updated by Dependabot.
 - **Repository Setup:** Blank issues are disabled, with a link to private security advisories. CODEOWNERS and EditorConfig were added. `docs/ARCHITECTURE.md` maps the source tree for contributors.
 - **Security Policy:** SECURITY.md lists 1.5.x as supported and points reports to GitHub's private advisory form only.

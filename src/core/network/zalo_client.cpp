@@ -341,6 +341,10 @@ void ZaloClient::wireServices() {
     m_pendingDeleteTimer->setSingleShot(true);
     m_pendingDeleteTimer->setInterval(5000);
     connect(m_pendingDeleteTimer, &QTimer::timeout, this, &ZaloClient::commitPendingDelete);
+    m_pendingRecallTimer = new QTimer(this);
+    m_pendingRecallTimer->setSingleShot(true);
+    m_pendingRecallTimer->setInterval(5000);
+    connect(m_pendingRecallTimer, &QTimer::timeout, this, &ZaloClient::commitPendingRecall);
     m_storage = new Platform::StorageManager(this);
     m_mediaArchive = new Offline::MediaArchive(this);
     m_dataTransfer = new Offline::DataTransfer(m_offlineStore, m_mediaArchive, this);
@@ -1153,6 +1157,7 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_dataTransfer) m_dataTransfer->cancel();
     if (clearMedia && m_mediaArchive) m_mediaArchive->clearArchive();
     if (m_mediaArchive) m_mediaArchive->unbindAccount();
+    commitPendingRecall();
     ++m_accountLoadGen;
     ++m_logoutGen;
     m_pendingDeleteTimer->stop();

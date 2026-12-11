@@ -192,21 +192,7 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
            "member_count INTEGER DEFAULT 0, is_friend INTEGER DEFAULT 0);");
     ensureColumns(m_db, "profiles", {{"is_oa", "INTEGER DEFAULT 0"}});
 
-    q.exec("CREATE TABLE IF NOT EXISTS recalled_archive ("
-           "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-           "owner_uid TEXT NOT NULL, "
-           "conv_id TEXT, "
-           "msg_id TEXT NOT NULL, "
-           "sender_id TEXT, "
-           "sender_name TEXT, "
-           "ts INTEGER DEFAULT 0, "
-           "message_type TEXT, "
-           "text TEXT, "
-           "media_url TEXT, "
-           "href TEXT, "
-           "received_at INTEGER DEFAULT 0, "
-           "UNIQUE (owner_uid, msg_id));");
-    q.exec("CREATE INDEX IF NOT EXISTS idx_recalled_archive_owner ON recalled_archive(owner_uid, conv_id);");
+    q.exec("DROP TABLE IF EXISTS recalled_archive;");
 
     m_ftsAvailable = q.exec("CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(body, tokenize = 'unicode61 remove_diacritics 2');");
     if (m_ftsAvailable) {
@@ -1374,91 +1360,6 @@ bool ZaloOfflineStore::markRecalled(const QString& convId, const QString& msgId,
     gone.isRecalled = true;
     if (touched) indexMessage(msgId, gone);
     return touched;
-}
-
-bool ZaloOfflineStore::archiveRecalled(const QString& convId, const Models::MessageItem& item) {
-    static const QSet<QString> kinds{QStringLiteral("text"), QStringLiteral("link"), QStringLiteral("image"),
-                                     QStringLiteral("video")};
-    constexpr int kMaxRows = 500;
-    constexpr int kMaxText = 4000;
-    const QString owner = ownerUid();
-    if (!m_db.isOpen() || owner.isEmpty() || convId.isEmpty() || item.id.isEmpty()) return false;
-    if (item.isMine || item.isRecalled || !kinds.contains(item.messageType)) return false;
-    if (item.text.trimmed().isEmpty() && item.href.isEmpty() && item.mediaUrl.isEmpty()) return false;
-    QSqlQuery q(m_db);
-    q.prepare("INSERT OR IGNORE INTO recalled_archive (owner_uid, conv_id, msg_id, sender_id, sender_name, ts, "
-              "message_type, text, media_url, href, received_at) VALUES (:owner, :conv, :msg, :sid, :sname, :ts, "
-              ":type, :text, :media, :href, :received);");
-    q.bindValue(":owner", owner);
-    q.bindValue(":conv", convId);
-    q.bindValue(":msg", item.id);
-    q.bindValue(":sid", item.senderId);
-    q.bindValue(":sname", item.senderName);
-    q.bindValue(":ts", item.ts);
-    q.bindValue(":type", item.messageType);
-    q.bindValue(":text", item.text.left(kMaxText));
-    q.bindValue(":media", item.mediaUrl);
-    q.bindValue(":href", item.href);
-    q.bindValue(":received", QDateTime::currentMSecsSinceEpoch());
-    if (!q.exec() || q.numRowsAffected() <= 0) return false;
-    QSqlQuery p(m_db);
-    p.prepare("DELETE FROM recalled_archive WHERE owner_uid = :owner AND id NOT IN "
-              "(SELECT id FROM recalled_archive WHERE owner_uid = :owner2 ORDER BY id DESC LIMIT :limit);");
-    p.bindValue(":owner", owner);
-    p.bindValue(":owner2", owner);
-    p.bindValue(":limit", kMaxRows);
-    return p.exec();
-}
-
-bool ZaloOfflineStore::archiveStoredRecalled(const QString& convId, const QString& msgId) {
-    if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty()) return false;
-    Models::MessageItem item;
-    {
-        QSqlQuery r(m_db);
-        r.prepare("SELECT sender_id, sender_name, ts, message_type, text, media_url, href, is_mine, is_recalled "
-                  "FROM messages WHERE id = :id AND conv_id = :conv;");
-        r.bindValue(":id", msgId);
-        r.bindValue(":conv", convId);
-        if (!r.exec() || !r.next() || r.value(8).toInt() == 1) return false;
-        item.id = msgId;
-        item.senderId = r.value(0).toString();
-        item.senderName = r.value(1).toString();
-        item.ts = r.value(2).toLongLong();
-        item.messageType = r.value(3).toString();
-        item.text = r.value(4).toString();
-        item.mediaUrl = r.value(5).toString();
-        item.href = r.value(6).toString();
-        item.isMine = r.value(7).toInt() == 1;
-    }
-    return archiveRecalled(convId, item);
-}
-
-QVariantList ZaloOfflineStore::recalledArchive(const QString& convId) const {
-    QVariantList out;
-    const QString owner = ownerUid();
-    if (!m_db.isOpen() || owner.isEmpty()) return out;
-    QSqlQuery q(m_db);
-    q.prepare("SELECT msg_id, conv_id, sender_id, sender_name, ts, message_type, text, media_url, href, received_at "
-              "FROM recalled_archive WHERE owner_uid = :owner AND (:anyConv = 1 OR conv_id = :conv) ORDER BY id DESC;");
-    q.bindValue(":owner", owner);
-    q.bindValue(":anyConv", convId.isEmpty() ? 1 : 0);
-    q.bindValue(":conv", convId);
-    if (!q.exec()) return out;
-    while (q.next()) {
-        QVariantMap row;
-        row.insert(QStringLiteral("msgId"), q.value(0).toString());
-        row.insert(QStringLiteral("convId"), q.value(1).toString());
-        row.insert(QStringLiteral("senderId"), q.value(2).toString());
-        row.insert(QStringLiteral("senderName"), q.value(3).toString());
-        row.insert(QStringLiteral("ts"), q.value(4).toLongLong());
-        row.insert(QStringLiteral("messageType"), q.value(5).toString());
-        row.insert(QStringLiteral("text"), q.value(6).toString());
-        row.insert(QStringLiteral("mediaUrl"), q.value(7).toString());
-        row.insert(QStringLiteral("href"), q.value(8).toString());
-        row.insert(QStringLiteral("receivedAt"), q.value(9).toLongLong());
-        out.append(row);
-    }
-    return out;
 }
 
 bool ZaloOfflineStore::deleteMessage(const QString& msgId) {

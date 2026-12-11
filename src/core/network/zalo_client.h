@@ -150,6 +150,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
     Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
+    Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
     Q_PROPERTY(int fileStateRevision READ fileStateRevision NOTIFY fileStatesChanged FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(QVariantList gifResults READ gifResults NOTIFY gifResultsChanged FINAL)
@@ -806,7 +807,6 @@ public:
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
-    Q_INVOKABLE QVariantList recalledMessages(const QString& convId) const;
     Q_INVOKABLE static bool isServerMessageId(const QString& msgId);
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
@@ -895,6 +895,9 @@ public:
     Q_INVOKABLE void deleteConversationWithUndo(const QString& id);
     Q_INVOKABLE void undoDeleteConversation();
     Q_INVOKABLE void commitPendingDelete();
+    Q_INVOKABLE void undoRecallMessage();
+    Q_INVOKABLE void commitPendingRecall();
+    QString pendingRecallMessage() const { return m_pendingRecallId; }
     QString pendingDeleteConversation() const { return m_pendingDeleteId; }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
     Q_INVOKABLE bool isConversationHidden(const QString& id) const { return m_hiddenChats->contains(id); }
@@ -970,6 +973,7 @@ signals:
     void swipeBackRequested();
     void interfaceZoomRequested(int delta);
     void pendingDeleteChanged();
+    void pendingRecallChanged();
     void fileStatesChanged();
     void composerUrgencyChanged();
     void gifResultsChanged();
@@ -1409,6 +1413,10 @@ private:
     Models::ConversationItem m_pendingDeleteItem;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
     QTimer* m_pendingDeleteTimer{nullptr};
+    QString m_pendingRecallId;
+    QString m_pendingRecallConvId;
+    QTimer* m_pendingRecallTimer{nullptr};
+    void sendRecall(const QString& convId, const QString& msgId);
     QVariantList m_pendingDraftAttachments;
     Platform::BackgroundPortal* m_backgroundPortal{nullptr};
     Platform::PrintPortal* m_printPortal{nullptr};

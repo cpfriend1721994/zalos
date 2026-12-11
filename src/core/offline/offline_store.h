@@ -146,9 +146,6 @@ public:
     static QJsonObject recalledRaw(const QJsonObject& raw);
     void maintenance();
     bool markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
-    bool archiveRecalled(const QString& convId, const Models::MessageItem& item);
-    bool archiveStoredRecalled(const QString& convId, const QString& msgId);
-    QVariantList recalledArchive(const QString& convId = QString()) const;
     bool deleteMessage(const QString& msgId);
     static qint64 expiryOf(const QJsonObject& raw, qint64 ts);
     static bool isAnimatedImageHref(const QString& msgType, const QString& href);

@@ -701,6 +701,46 @@ T.ApplicationWindow {
     }
 
     Rectangle {
+        id: undoRecallBar
+        objectName: "undoRecallBar"
+        visible: ZaloClient.pendingRecallMessage !== ""
+        z: 2501
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
+                              + (undoDeleteBar.visible ? undoDeleteBar.height + Theme.dp(8) : 0)
+                              + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
+        width: Math.min(parent.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
+        height: Theme.dp(44)
+        radius: Theme.dp(8)
+        color: ThemeManager.surfaceColor
+        border.color: ThemeManager.borderColor
+        border.width: 1
+
+        RowLayout {
+            id: undoRecallRow
+            anchors.fill: parent
+            anchors.leftMargin: Theme.dp(16)
+            anchors.rightMargin: Theme.dp(8)
+            spacing: Theme.dp(12)
+            Text {
+                Layout.fillWidth: true
+                text: I18n.t("Tin nhắn sẽ được thu hồi", "Message will be recalled")
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                color: ThemeManager.textColor
+            }
+            ZButton {
+                objectName: "undoRecallButton"
+                variant: "tonal"
+                text: I18n.t("Hoàn tác", "Undo")
+                onClicked: ZaloClient.undoRecallMessage()
+            }
+        }
+    }
+
+    Rectangle {
         id: noticeBox
         objectName: "noticeBox"
         visible: false

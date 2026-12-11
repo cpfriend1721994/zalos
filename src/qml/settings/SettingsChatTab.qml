@@ -472,7 +472,6 @@ ColumnLayout {
 
     SettingsRow {
         objectName: "messageLayoutRow"
-        flat: true
         title: I18n.t("Giao diện nhắn tin", "Message layout")
         subtitle: ZaloClient.ownMessageSide === "right"
             ? I18n.t("Tin của bạn bên phải, tin của người khác bên trái.", "Your messages on the right, others' messages on the left.")
@@ -570,19 +569,4 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
-    ZButton {
-        objectName: "openRecalledMessagesButton"
-        text: I18n.t("Xem tin nhắn đã thu hồi…", "View recalled messages…")
-        onClicked: recalledMessagesDialog.open()
-    }
-
-    RecalledMessagesDialog {
-        id: recalledMessagesDialog
-    }
 }

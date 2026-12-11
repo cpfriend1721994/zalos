@@ -915,7 +915,36 @@ void ZaloClient::recallMessage(const QString& msgId) {
     if (!isServerMessageId(msgId)) return;
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
-    const QString convId = threadOfMessage(msgId);
+    if (msgId == m_pendingRecallId) return;
+    commitPendingRecall();
+    m_pendingRecallId = msgId;
+    m_pendingRecallConvId = threadOfMessage(msgId);
+    m_pendingRecallTimer->start();
+    emit pendingRecallChanged();
+}
+
+void ZaloClient::undoRecallMessage() {
+    if (m_pendingRecallId.isEmpty()) return;
+    m_pendingRecallTimer->stop();
+    m_pendingRecallId.clear();
+    m_pendingRecallConvId.clear();
+    emit pendingRecallChanged();
+}
+
+void ZaloClient::commitPendingRecall() {
+    if (m_pendingRecallId.isEmpty()) return;
+    m_pendingRecallTimer->stop();
+    const QString convId = m_pendingRecallConvId;
+    const QString msgId = m_pendingRecallId;
+    m_pendingRecallId.clear();
+    m_pendingRecallConvId.clear();
+    emit pendingRecallChanged();
+    sendRecall(convId, msgId);
+}
+
+void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
+    const QJsonObject raw = rawMessage(msgId);
+    if (raw.isEmpty() || !m_isLoggedIn) return;
     m_apiClient->session()->undoMessage(convId, isGroupThread(convId), raw,
         [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int) {
             if (!ok) {
