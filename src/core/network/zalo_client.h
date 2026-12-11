@@ -121,6 +121,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int qrSecondsRemaining READ qrSecondsRemaining NOTIFY qrTimerTick FINAL)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY qrMatrixChanged FINAL)
     Q_PROPERTY(QVariantList qrMatrix READ qrMatrix NOTIFY qrMatrixChanged FINAL)
+    Q_PROPERTY(QString qrRenderedUrl READ qrRenderedUrl NOTIFY qrMatrixChanged FINAL)
     Q_PROPERTY(int qrLoginStep READ qrLoginStep NOTIFY qrLoginStepChanged FINAL)
     Q_PROPERTY(QString scannedUserName READ scannedUserName NOTIFY qrLoginStepChanged FINAL)
     Q_PROPERTY(QString scannedUserAvatar READ scannedUserAvatar NOTIFY qrLoginStepChanged FINAL)
@@ -311,6 +312,7 @@ public:
     int qrSecondsRemaining() const { return m_qrSecondsRemaining; }
     int qrSize() const { return m_qrSize; }
     QVariantList qrMatrix() const { return m_qrMatrix; }
+    QString qrRenderedUrl() const { return m_qrRenderedUrl; }
     int qrLoginStep() const { return m_qrLoginStep; }
     QString scannedUserName() const { return m_scannedUserName; }
     QString scannedUserAvatar() const { return m_scannedUserAvatar; }
@@ -1476,6 +1478,7 @@ private:
     QString m_scannedUserName;
     QString m_scannedUserAvatar;
     QVariantList m_qrMatrix;
+    QString m_qrRenderedUrl;
     QTimer* m_qrTimer{nullptr};
 
     QString m_currentConvId{""};

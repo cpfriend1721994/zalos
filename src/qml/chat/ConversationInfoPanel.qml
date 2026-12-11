@@ -83,13 +83,9 @@ Rectangle {
     }
 
     function openViewer(msgId: string): void {
-        const list = ZaloClient.messageModel.mediaItems();
-        let found = -1;
-        for (let i = 0; i < list.length; ++i) {
-            if (JsonField.str(list[i], "msgId") === msgId) { found = i; break; }
-        }
+        const found = ZaloClient.messageModel.mediaIndexOf(msgId);
         if (found >= 0) {
-            ImageViewerState.show(list, found);
+            ImageViewerState.show(ZaloClient.messageModel.mediaItems(), found);
             return;
         }
         const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);

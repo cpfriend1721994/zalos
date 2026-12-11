@@ -1556,6 +1556,14 @@ bool isPlayableVideoFile(const MessageItem& m) {
 
 }
 
+int MessageModel::mediaIndexOf(const QString& msgId) const {
+    const QVariantList list = mediaItems();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        if (list.at(i).toMap().value(QStringLiteral("msgId")).toString() == msgId) return int(i);
+    }
+    return -1;
+}
+
 QVariantList MessageModel::mediaItems() const {
     QVariantList out;
     for (const auto& m : m_items) {

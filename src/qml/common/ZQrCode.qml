@@ -6,47 +6,28 @@ import Zalos
 
 Rectangle {
     id: root
-    property list<bool> modules: []
-    property int dim: 0
-    property int quietZone: 2
+    property QrCodeView qr: null
+    readonly property string imageUrl: root.qr ? root.qr.imageUrl : ""
     property bool zoomable: false
     property string zoomCaption: ""
-    readonly property int moduleCount: root.modules.length
 
     implicitWidth: Theme.dp(96)
     implicitHeight: implicitWidth
     color: "#FFFFFF"
     radius: Theme.dp(4)
 
-    onModulesChanged: canvas.requestPaint()
-    onDimChanged: canvas.requestPaint()
-
-    Canvas {
-        id: canvas
+    Image {
         anchors.fill: parent
         anchors.margins: Theme.dp(4)
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            ctx.fillStyle = "#FFFFFF";
-            ctx.fillRect(0, 0, width, height);
-            const n = root.dim;
-            if (n <= 0 || root.moduleCount < n * n) return;
-            const cell = width / (n + root.quietZone * 2);
-            ctx.fillStyle = "#000000";
-            for (let y = 0; y < n; ++y) {
-                for (let x = 0; x < n; ++x) {
-                    if (root.modules[y * n + x]) {
-                        ctx.fillRect((x + root.quietZone) * cell, (y + root.quietZone) * cell, cell + 0.5, cell + 0.5);
-                    }
-                }
-            }
-        }
+        source: root.imageUrl
+        asynchronous: true
+        smooth: false
+        fillMode: Image.PreserveAspectFit
     }
 
     MouseArea {
         anchors.fill: parent
-        enabled: root.zoomable && root.dim > 0
+        enabled: root.zoomable && root.imageUrl.length > 0
         cursorShape: Qt.PointingHandCursor
         onClicked: zoomLoader.active = true
     }
@@ -63,10 +44,7 @@ Rectangle {
                 padding: Theme.dp(20)
                 closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
                 onClosed: zoomLoader.active = false
-                Component.onCompleted: {
-                    zoom.open();
-                    zoomCanvas.requestPaint();
-                }
+                Component.onCompleted: zoom.open()
 
                 background: Rectangle {
                     radius: Theme.dp(16)
@@ -87,28 +65,13 @@ Rectangle {
                         font.weight: Font.DemiBold
                         color: ThemeManager.textColor
                     }
-                    Canvas {
-                        id: zoomCanvas
+                    Image {
                         Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: Theme.dp(300)
-                        implicitHeight: implicitWidth
-                        onPaint: {
-                            const ctx = getContext("2d");
-                            ctx.reset();
-                            ctx.fillStyle = "#FFFFFF";
-                            ctx.fillRect(0, 0, width, height);
-                            const n = root.dim;
-                            if (n <= 0 || root.moduleCount < n * n) return;
-                            const cell = width / (n + 3 * 2);
-                            ctx.fillStyle = "#000000";
-                            for (let y = 0; y < n; ++y) {
-                                for (let x = 0; x < n; ++x) {
-                                    if (root.modules[y * n + x]) {
-                                        ctx.fillRect((x + 3) * cell, (y + 3) * cell, cell + 0.5, cell + 0.5);
-                                    }
-                                }
-                            }
-                        }
+                        Layout.preferredWidth: Theme.dp(300)
+                        Layout.preferredHeight: Theme.dp(300)
+                        source: root.imageUrl
+                        smooth: false
+                        fillMode: Image.PreserveAspectFit
                     }
                 }
             }

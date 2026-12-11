@@ -16,6 +16,10 @@ TextUtils::TextUtils(QObject* parent) : QObject(parent) {
     s_instance = this;
 }
 
+TextUtils::~TextUtils() {
+    if (s_instance == this) s_instance = nullptr;
+}
+
 QString TextUtils::fold(const QString& text) const {
     return Zalos::Core::Models::foldForSearch(text);
 }
@@ -181,6 +185,17 @@ QString TextUtils::dueLabel(double ms, bool english) const {
 
 QString TextUtils::lower(const QString& text) const {
     return text.toLower();
+}
+
+QString TextUtils::formatLocalTime(double ts, const QString& format) const {
+    if (ts < 946684800000.0) return {};
+    return QDateTime::fromMSecsSinceEpoch(qint64(ts)).toString(format);
+}
+
+QString TextUtils::fileExtension(const QString& name) const {
+    const qsizetype dot = name.lastIndexOf(QLatin1Char('.'));
+    if (dot <= 0) return {};
+    return name.mid(dot + 1).toLower();
 }
 
 QStringList TextUtils::keysOf(const QVariantMap& map) const {

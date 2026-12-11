@@ -7,36 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
-
-
-### Fixed
-
-- **Remote Images:** Avatars, copied pictures and bank logos only load JPEG, PNG, GIF, WebP or JXL files. Other formats sent by the server are ignored in these places.
-- **Self-Destruct Media:** Photos, videos, voice messages and files from received messages with auto-delete are no longer saved to the local media archive.
-- **Desktop Entry:** `scripts/install-user.sh` quotes the launcher path, so an install under a home folder with spaces starts from the application menu.
-
 ## [1.5.2] - 2026-12-11
 
 ### Added
 
 - **Monochrome Tray Icon:** Settings > General has a "Monochrome tray icon" option that draws the system tray icon in one colour: white in dark mode, black in light mode. It follows the theme when you switch it, and the unread badge stays on top. The bundled logo now includes a symbolic version.
+- **Keyboard Pane Switching:** `F6` / `Shift+F6` moves focus between the conversation list and the open chat. They are listed in the keyboard shortcuts dialog (`Ctrl+/`).
+- **Keyboard Navigation:** the contacts list and the Cloud list move with `↑` / `↓`, `PageUp` / `PageDown`, `Home` / `End` and open the highlighted item with `Enter`. The emoji picker moves with the arrow keys and inserts with `Enter` or `Space`, and `↓` from its search box enters the grid. In the forward dialog, `↓` from the filter box enters the list and `Enter` sends to the highlighted conversation. Settings tabs move with `↑` / `↓`.
 - **Undo Recall:** After you recall your own message, a "Hoàn tác" bar appears for 5 seconds. The recall is sent only when the time runs out, so Undo keeps the message.
 
 ### Changed
 
+- **Code Structure:** message handling is split into smaller source files, and the composer suggestion popup, the conversation list keyboard navigation and the contacts, Cloud and forward lists share one keyboard list component. No change for you.
+- **Settings Rows:** settings rows, section cards and the interface scale card use the same flat background. The scale card shows an outline only while it has keyboard focus.
+- **Drawing Background:** the background popup has two clear choices. "Màu nền" shows the colour with a live preview before you apply it, and "Ảnh từ máy" shows the picture with a crop frame once you pick it.
+- **Screenshot Menu:** hovering the screenshot button in the navigation rail opens its menu, as the zBusiness button does. Clicking the button still opens it.
+- **Welcome Screen:** each slide has 1 to 3 buttons for the feature it describes: call ringtones for calls, sync and storage for phone sync and data, my files for file sharing, the chat settings for quick messages, anti-peeking, lock and privacy for privacy, and the shortcut list for the keyboard. The buttons sit in one row when the window is wide enough, and wrap to two or three centred rows in a narrow window.
 - **Call Messages:** Call entries in a conversation can be selected and deleted for you, like other messages.
 - **Continuous Integration:** GitHub Actions are pinned to commit SHAs and updated by Dependabot.
 - **Repository Setup:** Blank issues are disabled, with a link to private security advisories. CODEOWNERS and EditorConfig were added. `docs/ARCHITECTURE.md` maps the source tree for contributors.
-- **Security Policy:** SECURITY.md lists 1.5.x as supported and points reports to GitHub's private advisory form only.
 - **Desktop Entry and Store Metadata:** The desktop entry gains a Vietnamese generic name and keywords, and no longer carries the technical "e2ee" keyword. The AppStream metadata uses the 1.0 developer block.
+
+### Optimized
+
+- **Performance:** message and contact rows that are reused while you scroll no longer start their fade and scale animations on the recycled row. Date labels, file extensions, mention matches, media lookups, QR codes, call tile layouts and poll voter lists are computed in C++ instead of in QML, so scrolling and opening these panels does less work on the interface thread. The QR codes are rendered once when their data changes, not on every paint.
 
 ### Fixed
 
-- **Backup Import:** An import now rejects a malformed entry name length before reading it, so a crafted backup file can no longer force a large memory allocation during import.
+- **Self-Destruct Media:** Photos, videos, voice messages and files from received messages with auto-delete are no longer saved to the local media archive.
+- **Desktop Entry:** `scripts/install-user.sh` quotes the launcher path, so an install under a home folder with spaces starts from the application menu.
+- **Shared Message Header:** a shared message shows the avatar and name of the person who wrote the original message, not the person who shared it.
+- **Chat Focus:** clicking the conversation list or the message area moves keyboard focus there, so arrow keys work without pressing Tab. Typing in the message area moves to the composer, and `Enter` does too.
 - **Interrupted Backups:** Temporary backup folders left behind by a crash are removed after 24 hours.
 - **Message Recall:** Recalling several messages looks up their senders in one batch.
 - **Local Store:** The offline database uses a larger page cache and waits up to 5 seconds when it is busy.
+
+### Security
+
+- **Security Policy:** SECURITY.md lists 1.5.x as supported and points reports to GitHub's private advisory form only.
+- **Remote Images:** Avatars, copied pictures and bank logos only load JPEG, PNG, GIF, WebP or JXL files. Other formats sent by the server are ignored in these places.
+- **Backup Import:** An import now rejects a malformed entry name length before reading it, so a crafted backup file can no longer force a large memory allocation during import.
 - **Call Engine:** The call engine reads its tokens only from the environment; the command-line option was removed.
 
 ## [1.5.1] - 2026-12-10

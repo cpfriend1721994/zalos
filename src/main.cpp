@@ -34,6 +34,7 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/network/guarded_network_access_manager.h"
 #include "core/platform/icon_image_provider.h"
+#include "core/platform/qr_image_provider.h"
 #include "core/platform/render_profile.h"
 #include "core/platform/vulkan_probe.h"
 #include "core/platform/window_frame.h"
@@ -632,6 +633,7 @@ int main(int argc, char* argv[]) {
     engine.addImageProvider("cover", new Zalos::Core::Platform::AvatarImageProvider(false));
     engine.addImageProvider("media", new Zalos::Core::Platform::AvatarImageProvider(false));
     engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+    engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
     engine.addImportPath("qrc:/");
     engine.addImportPath("qrc:/qt/qml");
 

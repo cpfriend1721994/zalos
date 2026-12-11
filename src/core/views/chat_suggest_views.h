@@ -107,6 +107,7 @@ public:
     Q_INVOKABLE bool quickMatch(const QString& before) const;
     Q_INVOKABLE QString quickQuery(const QString& before) const;
     Q_INVOKABLE bool gifMatch(const QString& before) const;
+    Q_INVOKABLE QVariantList mentionMatches(const QString& foldedQuery, int limit) const;
     Q_INVOKABLE QString gifQuery(const QString& before) const;
 
 signals:

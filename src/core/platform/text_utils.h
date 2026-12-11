@@ -15,6 +15,7 @@ class TextUtils : public QObject {
 
 public:
     explicit TextUtils(QObject* parent = nullptr);
+    ~TextUtils() override;
     static inline TextUtils* s_instance = nullptr;
 
     Q_INVOKABLE QString fold(const QString& text) const;
@@ -40,6 +41,8 @@ public:
     Q_INVOKABLE double reminderMs(const QString& dateText, const QString& timeText) const;
     Q_INVOKABLE QString dueLabel(double ms, bool english) const;
     Q_INVOKABLE QString lower(const QString& text) const;
+    Q_INVOKABLE QString formatLocalTime(double ts, const QString& format) const;
+    Q_INVOKABLE QString fileExtension(const QString& name) const;
     Q_INVOKABLE QStringList keysOf(const QVariantMap& map) const;
     Q_INVOKABLE QString localDateText(qint64 ms) const;
     Q_INVOKABLE QString localTimeText(qint64 ms) const;

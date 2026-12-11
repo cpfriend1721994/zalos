@@ -744,14 +744,8 @@ Rectangle {
                 items.push({ uid: "-1", name: "All", avatar: "", hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
             }
             root.suggestSource.setMembers(ZaloClient.groupMembers(ZaloClient.currentConversationId));
-            const members = root.suggestSource.members;
-            for (let i = 0; i < members.length && items.length < 50; ++i) {
-                const m = members[i];
-                if (m.isMe || m.name.length === 0) continue;
-                if (q === "" || root.suggestSource.containsText(m.foldedName, q)) {
-                    items.push({ uid: m.memberId, name: m.name, avatar: m.avatar, hint: "" });
-                }
-            }
+            const matches = root.suggestSource.mentionMatches(q, 50 - items.length);
+            for (let i = 0; i < matches.length; ++i) items.push(matches[i]);
             root.suggestMode = "mention";
             root.suggestStart = mentionAt;
             root.suggestItems = items;
@@ -842,12 +836,7 @@ Rectangle {
         return ZaloClient.messageModel.mediaItems();
     }
     function openViewer(msgId: string): void {
-        const list = root.mediaItemsOf();
-        let start = 0;
-        for (let i = 0; i < list.length; ++i) {
-            if (JsonField.str(list[i], "msgId") === msgId) { start = i; break; }
-        }
-        ImageViewerState.show(list, start);
+        ImageViewerState.show(root.mediaItemsOf(), Math.max(0, ZaloClient.messageModel.mediaIndexOf(msgId)));
     }
 
     Shortcut {

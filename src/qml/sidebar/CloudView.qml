@@ -46,8 +46,7 @@ Rectangle {
     function formatItemTime(ts: real, timeStr: string): string {
         if (timeStr && timeStr.length > 0) return timeStr;
         if (!ts || ts <= 0) return "";
-        var d = new Date(ts);
-        return Qt.formatDateTime(d, "dd/MM/yyyy HH:mm");
+        return TextUtils.formatLocalTime(ts, "dd/MM/yyyy HH:mm");
     }
 
     onActiveTabChanged: refresh()

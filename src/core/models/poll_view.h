@@ -55,6 +55,7 @@ public:
     int percent() const { return m_percent; }
     QQmlListProperty<PollVoterView> voters();
     QQmlListProperty<PollVoterView> preview();
+    const QList<PollVoterView*>& voterList() const { return m_voters; }
 
 signals:
     void changed();
@@ -134,6 +135,7 @@ public:
     QString settingsFullVi() const { return m_settingsFullVi; }
     QString settingsFullEn() const { return m_settingsFullEn; }
     QQmlListProperty<PollOptionView> options();
+    Q_INVOKABLE QVariantList voterRows(bool english) const;
 
 signals:
     void changed();

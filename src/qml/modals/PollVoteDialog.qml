@@ -46,29 +46,8 @@ Item {
     function rebuildVoters(): void {
         votersModel.clear();
         if (!root.canViewVoters) return;
-        const noVotesText = I18n.t("Chưa có ai chọn", "No votes yet");
-        const optionTotal = root.optionCount;
-        for (let i = 0; i < optionTotal; ++i) {
-            const opt = root.poll.options[i];
-            const optContent = opt.content;
-            const optVotes = opt.votes;
-            const optPercent = opt.percent;
-            const optWeight = opt.weight;
-            const optVoters = opt.voters;
-            votersModel.append({ kind: "header", label: optContent, avatar: "", isMe: false, votes: optVotes, percent: optPercent, weight: optWeight });
-            const voterTotal = optVoters.length;
-            if (voterTotal === 0) {
-                votersModel.append({ kind: "empty", label: noVotesText, avatar: "", isMe: false, votes: 0, percent: 0, weight: 0 });
-                continue;
-            }
-            for (let j = 0; j < voterTotal; ++j) {
-                const v = optVoters[j];
-                const voterName = v.name;
-                const voterAvatar = v.avatar;
-                const voterMe = v.isMe;
-                votersModel.append({ kind: "voter", label: voterName, avatar: voterAvatar, isMe: voterMe, votes: 0, percent: 0, weight: 0 });
-            }
-        }
+        const rows = root.poll.voterRows(I18n.currentLanguage === "en");
+        for (let i = 0; i < rows.length; ++i) votersModel.append(rows[i]);
     }
     readonly property bool hasChange: root.addedTexts.length > 0 || !root.sameAsSaved()
 

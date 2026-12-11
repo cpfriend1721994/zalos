@@ -109,7 +109,7 @@ ColumnLayout {
             Text {
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: String(pItem.badgeCount)
+                text: "" + pItem.badgeCount
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.dp(7)
                 font.weight: Font.Bold
@@ -241,8 +241,6 @@ ColumnLayout {
         implicitHeight: labelThemeCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ColumnLayout {
             id: labelThemeCol

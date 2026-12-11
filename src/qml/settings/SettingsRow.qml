@@ -7,15 +7,12 @@ Rectangle {
     id: settingRow
     property string title: ""
     property string subtitle: ""
-    property bool outlined: false
     default property alias trailing: trailingSlot.data
 
     Layout.fillWidth: true
     implicitHeight: Math.max(Theme.dp(48), settingLayout.implicitHeight + Theme.dp(20))
     radius: Theme.radiusMedium
     color: ThemeManager.cardBackgroundColor
-    border.color: outlined ? ThemeManager.borderColor : "transparent"
-    border.width: outlined ? 1 : 0
 
     Flow {
         id: settingLayout

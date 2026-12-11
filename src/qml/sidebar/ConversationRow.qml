@@ -51,7 +51,7 @@ Rectangle {
         if (diffHour < 24) return diffHour + I18n.t(" giờ", " h");
         var diffDay = Math.floor(diffHour / 24);
         if (diffDay < 7) return diffDay + I18n.t(" ngày", " d");
-        return Qt.formatDate(new Date(ts), "dd/MM");
+        return TextUtils.formatLocalTime(ts, "dd/MM");
     }
 
     width: listWidth

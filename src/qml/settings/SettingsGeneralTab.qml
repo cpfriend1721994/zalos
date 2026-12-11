@@ -129,8 +129,6 @@ ColumnLayout {
         implicitHeight: gpuFailedText.implicitHeight + 16
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         Text {
             textFormat: Text.PlainText

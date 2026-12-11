@@ -338,8 +338,8 @@ ColumnLayout {
         color: ThemeManager.cardBackgroundColor
         activeFocusOnTab: true
         readonly property bool cardFocused: scaleCard.activeFocus || scaleSlider.activeFocus
-        border.color: scaleCard.cardFocused ? Theme.activeness : ThemeManager.borderColor
-        border.width: scaleCard.cardFocused ? 2 : 1
+        border.color: Theme.activeness
+        border.width: scaleCard.cardFocused ? 2 : 0
         property real wheelDeltaAccum: 0
 
         MouseArea {

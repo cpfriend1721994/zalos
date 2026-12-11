@@ -100,3 +100,31 @@ QQmlListProperty<PollOptionView> PollView::options() {
 }
 
 }
+
+namespace Zalos::Core::Models {
+
+QVariantList PollView::voterRows(bool english) const {
+    QVariantList rows;
+    if (!m_canViewVoters) return rows;
+    const QString noVotes = english ? QStringLiteral("No votes yet") : QStringLiteral("Chưa có ai chọn");
+    for (const PollOptionView* option : m_options) {
+        rows.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("header")}, {QStringLiteral("label"), option->content()},
+                                {QStringLiteral("avatar"), QString()}, {QStringLiteral("isMe"), false},
+                                {QStringLiteral("votes"), option->votes()}, {QStringLiteral("percent"), option->percent()},
+                                {QStringLiteral("weight"), option->weight()}});
+        if (option->voterList().isEmpty()) {
+            rows.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("empty")}, {QStringLiteral("label"), noVotes},
+                                    {QStringLiteral("avatar"), QString()}, {QStringLiteral("isMe"), false},
+                                    {QStringLiteral("votes"), 0}, {QStringLiteral("percent"), 0}, {QStringLiteral("weight"), 0}});
+            continue;
+        }
+        for (const PollVoterView* voter : option->voterList()) {
+            rows.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("voter")}, {QStringLiteral("label"), voter->name()},
+                                    {QStringLiteral("avatar"), voter->avatar()}, {QStringLiteral("isMe"), voter->isMe()},
+                                    {QStringLiteral("votes"), 0}, {QStringLiteral("percent"), 0}, {QStringLiteral("weight"), 0}});
+        }
+    }
+    return rows;
+}
+
+}

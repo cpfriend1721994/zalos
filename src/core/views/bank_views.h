@@ -18,6 +18,7 @@ class QrCodeView : public QObject {
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY changed FINAL)
     Q_PROPERTY(int size READ size NOTIFY changed FINAL)
     Q_PROPERTY(QList<bool> modules READ modules NOTIFY changed FINAL)
+    Q_PROPERTY(QString imageUrl READ imageUrl NOTIFY changed FINAL)
 
 public:
     explicit QrCodeView(QObject* parent = nullptr);
@@ -25,6 +26,7 @@ public:
     void setText(const QString& text);
     int size() const { return m_size; }
     QList<bool> modules() const { return m_modules; }
+    QString imageUrl() const { return m_imageUrl; }
 
 signals:
     void changed();
@@ -33,6 +35,7 @@ private:
     QString m_text;
     int m_size{0};
     QList<bool> m_modules;
+    QString m_imageUrl;
 };
 
 class BankQrView : public QrCodeView {

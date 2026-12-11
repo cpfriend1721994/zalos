@@ -116,3 +116,19 @@ QString ChatSuggestView::gifQuery(const QString& before) const {
 }
 
 }
+
+namespace Zalos::Core::Views {
+
+QVariantList ChatSuggestView::mentionMatches(const QString& foldedQuery, int limit) const {
+    QVariantList out;
+    for (qsizetype i = 0; i < m_members.size() && out.size() < limit; ++i) {
+        const GroupMemberView* member = m_members.at(i);
+        if (member->isMe() || member->name().isEmpty()) continue;
+        if (!foldedQuery.isEmpty() && !member->foldedName().contains(foldedQuery)) continue;
+        out.append(QVariantMap{{QStringLiteral("uid"), member->memberId()}, {QStringLiteral("name"), member->name()},
+                               {QStringLiteral("avatar"), member->avatar()}, {QStringLiteral("hint"), QString()}});
+    }
+    return out;
+}
+
+}

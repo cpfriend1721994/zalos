@@ -31,6 +31,73 @@ Rectangle {
         return keys.length > 0 ? keys.split("+") : [];
     }
 
+    function discoverRows(): var {
+        const slots = [];
+        const widths = [];
+        for (let i = 0; i < 3; ++i) {
+            if (root.slideButtonText(i).length === 0) continue;
+            slots.push(i);
+            widths.push([measure0, measure1, measure2][i].implicitWidth);
+        }
+        const count = slots.length;
+        const spacing = Theme.dp(8);
+        let cols = Math.max(1, count);
+        for (; cols > 1; --cols) {
+            const colMax = [];
+            for (let c = 0; c < cols; ++c) colMax.push(0);
+            for (let i = 0; i < count; ++i) {
+                const c = i % cols;
+                if (widths[i] > colMax[c]) colMax[c] = widths[i];
+            }
+            let total = (cols - 1) * spacing;
+            for (let c = 0; c < cols; ++c) total += colMax[c];
+            if (total <= mainCol.width) break;
+        }
+        const rows = [];
+        for (let start = 0; start < count; start += cols) rows.push(slots.slice(start, start + cols));
+        return rows;
+    }
+    function slideButtonText(slot: int): string {
+        switch (root.currentSlide) {
+        case 0: return slot === 0 ? I18n.t("Nhạc chuông cuộc gọi", "Call ringtones") : "";
+        case 1: return slot === 0 ? I18n.t("Đồng bộ từ điện thoại", "Sync from your phone")
+                     : (slot === 1 ? I18n.t("Dữ liệu & bộ nhớ", "Data & storage") : "");
+        case 2: return slot === 0 ? I18n.t("Mở kho tệp", "Open my files")
+                     : (slot === 1 ? I18n.t("Dung lượng tệp đã tải", "Downloaded file space") : "");
+        case 3: return slot === 0 ? I18n.t("Cài đặt trò chuyện", "Chat settings") : "";
+        case 4: return slot === 0 ? (ZaloClient.antiPeeking ? I18n.t("Tắt chống nhìn trộm", "Turn off anti-peeking")
+                                                           : I18n.t("Bật chống nhìn trộm", "Turn on anti-peeking"))
+                     : (slot === 1 ? I18n.t("Khóa Zalos", "Lock Zalos") : (slot === 2 ? I18n.t("Quyền riêng tư", "Privacy settings") : ""));
+        case 5: return slot === 0 ? I18n.t("Xem phím tắt", "Keyboard shortcuts") : "";
+        default: return "";
+        }
+    }
+    function slideButtonIcon(slot: int): string {
+        switch (root.currentSlide) {
+        case 0: return "bell";
+        case 1: return slot === 0 ? "refresh" : "folder";
+        case 2: return slot === 0 ? "cloud" : "download";
+        case 3: return "chat";
+        case 4: return slot === 0 ? "eye" : (slot === 1 ? "lock" : "shield");
+        case 5: return "keyboard";
+        default: return "";
+        }
+    }
+    function runSlideButton(slot: int): void {
+        switch (root.currentSlide) {
+        case 0: ZaloClient.openSettings("notifications"); return;
+        case 1: ZaloClient.openSettings(slot === 0 ? "sync" : "storage"); return;
+        case 2: if (slot === 0) ZaloClient.openMyCloud(); else ZaloClient.openSettings("storage"); return;
+        case 3: ZaloClient.openSettings("chat"); return;
+        case 4:
+            if (slot === 0) ZaloClient.setAntiPeeking(!ZaloClient.antiPeeking);
+            else if (slot === 1) ZaloClient.appLock.lock();
+            else ZaloClient.openSettings("privacy");
+            return;
+        case 5: UiWindow.shortcutsRequested(); return;
+        default: return;
+        }
+    }
     function nextSlide(): void {
         currentSlide = (currentSlide + 1) % totalSlides;
     }
@@ -527,42 +594,40 @@ Rectangle {
                 }
             }
 
-            GridLayout {
-                id: discoverGrid
+            ColumnLayout {
                 objectName: "welcomeDiscover"
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Math.min(mainCol.width, naturalWidth)
-                columns: naturalWidth <= mainCol.width ? 3 : 1
-                columnSpacing: 8
-                rowSpacing: 8
-                readonly property real naturalWidth: shortcutsButton.implicitWidth + syncButton.implicitWidth
-                                                     + appearanceButton.implicitWidth + 2 * columnSpacing
+                Layout.maximumWidth: mainCol.width
+                spacing: Theme.dp(8)
 
-                ZButton {
-                    id: shortcutsButton
-                    objectName: "welcomeShortcuts"
-                    Layout.fillWidth: true
-                    variant: "tonal"
-                    iconName: "keyboard"
-                    text: I18n.t("Xem phím tắt", "Keyboard shortcuts")
-                    onClicked: UiWindow.shortcutsRequested()
+                Repeater {
+                    model: root.discoverRows()
+                    delegate: RowLayout {
+                        id: discoverRow
+                        required property var modelData
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: Theme.dp(8)
+
+                        Repeater {
+                            model: discoverRow.modelData
+                            delegate: ZButton {
+                                required property int modelData
+                                objectName: "welcomeSlideButton" + modelData
+                                variant: "tonal"
+                                iconName: root.slideButtonIcon(modelData)
+                                text: root.slideButtonText(modelData)
+                                onClicked: root.runSlideButton(modelData)
+                            }
+                        }
+                    }
                 }
-                ZButton {
-                    id: syncButton
-                    Layout.fillWidth: true
-                    variant: "tonal"
-                    iconName: "refresh"
-                    text: I18n.t("Đồng bộ từ điện thoại", "Sync from your phone")
-                    onClicked: ZaloClient.openSettings("sync")
-                }
-                ZButton {
-                    id: appearanceButton
-                    Layout.fillWidth: true
-                    variant: "tonal"
-                    iconName: "palette"
-                    text: I18n.t("Tùy chỉnh giao diện", "Customize appearance")
-                    onClicked: ZaloClient.openSettings("appearance")
-                }
+            }
+
+            Item {
+                visible: false
+                ZButton { id: measure0; text: root.slideButtonText(0); iconName: root.slideButtonIcon(0) }
+                ZButton { id: measure1; text: root.slideButtonText(1); iconName: root.slideButtonIcon(1) }
+                ZButton { id: measure2; text: root.slideButtonText(2); iconName: root.slideButtonIcon(2) }
             }
         }
     }

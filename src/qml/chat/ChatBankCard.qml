@@ -67,8 +67,7 @@ ColumnLayout {
             zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
             Layout.alignment: Qt.AlignTop
             implicitWidth: bankCardBox.qrEdge
-            modules: bankQr.modules
-            dim: bankQr.size
+            qr: bankQr
         }
 
         ColumnLayout {

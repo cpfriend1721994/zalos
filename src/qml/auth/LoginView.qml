@@ -75,73 +75,6 @@ Rectangle {
         ZaloClient.clearLoginError();
     }
 
-    function paintQrMatrix(ctx: var, w: real, h: real): void {
-        ctx.reset();
-        const size = ZaloClient.qrSize;
-        const matrix = ZaloClient.qrMatrix;
-        if (!matrix || size <= 0 || matrix.length < size * size) {
-            ctx.fillStyle = "#FFFFFF";
-            ctx.fillRect(0, 0, w, h);
-            return;
-        }
-        var quiet = 4;
-        var totalModules = size + 2 * quiet;
-        var cellSize = w / totalModules;
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, w, h);
-
-        function isFinderEye(x: int, y: int): bool {
-            if (x < 7 && y < 7) return true;
-            if (x >= size - 7 && y < 7) return true;
-            if (x < 7 && y >= size - 7) return true;
-            return false;
-        }
-        function fillRoundedRect(x: real, y: real, rw: real, rh: real, r: real, color: string): void {
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.lineTo(x + rw - r, y);
-            ctx.arcTo(x + rw, y, x + rw, y + r, r);
-            ctx.lineTo(x + rw, y + rh - r);
-            ctx.arcTo(x + rw, y + rh, x + rw - r, y + rh, r);
-            ctx.lineTo(x + r, y + rh);
-            ctx.arcTo(x, y + rh, x, y + rh - r, r);
-            ctx.lineTo(x, y + r);
-            ctx.arcTo(x, y, x + r, y, r);
-            ctx.closePath();
-            ctx.fill();
-        }
-        ctx.fillStyle = "#000000";
-        for (var y = 0; y < size; y++) {
-            for (var x = 0; x < size; x++) {
-                if (!isFinderEye(x, y) && matrix[y * size + x]) {
-                    ctx.fillRect(
-                        Math.floor((x + quiet) * cellSize),
-                        Math.floor((y + quiet) * cellSize),
-                        Math.ceil(cellSize),
-                        Math.ceil(cellSize)
-                    );
-                }
-            }
-        }
-        function drawZaloEye(mx: int, my: int): void {
-            var ex = (mx + quiet) * cellSize;
-            var ey = (my + quiet) * cellSize;
-            var outerSize = 7 * cellSize;
-            var middleOffset = 1 * cellSize;
-            var middleSize = 5 * cellSize;
-            var innerOffset = 2 * cellSize;
-            var innerSize = 3 * cellSize;
-            var radius = cellSize * 2.2;
-            fillRoundedRect(ex, ey, outerSize, outerSize, radius, "#0068FF");
-            fillRoundedRect(ex + middleOffset, ey + middleOffset, middleSize, middleSize, radius * 0.7, "#FFFFFF");
-            fillRoundedRect(ex + innerOffset, ey + innerOffset, innerSize, innerSize, radius * 0.45, "#0068FF");
-        }
-        drawZaloEye(0, 0);
-        drawZaloEye(size - 7, 0);
-        drawZaloEye(0, size - 7);
-    }
-
     component LinkText: Text {
         signal activated()
         Layout.fillWidth: true
@@ -377,20 +310,13 @@ Rectangle {
                                                     antialiasing: true
                                                 }
 
-                                                Canvas {
-                                                    id: qrCanvas
+                                                Image {
+                                                    id: qrImage
                                                     anchors.fill: parent
                                                     visible: !qrServerImage.visible
-                                                    antialiasing: true
-
-                                                    Connections {
-                                                        target: ZaloClient
-                                                        function onQrMatrixChanged(): void { qrCanvas.requestPaint(); }
-                                                        function onQrCodeChanged(): void { qrCanvas.requestPaint(); }
-                                                    }
-
-                                                    Component.onCompleted: requestPaint()
-                                                    onPaint: root.paintQrMatrix(getContext("2d"), width, height)
+                                                    source: ZaloClient.qrRenderedUrl
+                                                    smooth: false
+                                                    fillMode: Image.PreserveAspectFit
                                                 }
 
                                                 Rectangle {
@@ -873,7 +799,6 @@ Rectangle {
         padding: 20
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
         onClosed: root.qrZoomOpen = false
-        onOpened: qrZoomCanvas.requestPaint()
         background: Rectangle {
             radius: 16
             color: ThemeManager.surfaceColor
@@ -944,22 +869,14 @@ Rectangle {
                         antialiasing: true
                     }
 
-                    Canvas {
-                        id: qrZoomCanvas
+                    Image {
+                        id: qrZoomImage
                         anchors.centerIn: parent
                         width: parent.width - 24
                         height: parent.height - 24
-                        visible: !qrZoomServerImage.visible
-                        antialiasing: true
-
-                        Connections {
-                            target: ZaloClient
-                            function onQrMatrixChanged(): void { qrZoomCanvas.requestPaint(); }
-                            function onQrCodeChanged(): void { qrZoomCanvas.requestPaint(); }
-                        }
-
-                        Component.onCompleted: requestPaint()
-                        onPaint: root.paintQrMatrix(getContext("2d"), width, height)
+                        source: ZaloClient.qrRenderedUrl
+                        smooth: false
+                        fillMode: Image.PreserveAspectFit
                     }
                 }
 

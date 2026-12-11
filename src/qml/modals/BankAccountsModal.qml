@@ -298,8 +298,7 @@ Item {
                                 zoomable: true
                                 zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
                                 implicitWidth: Theme.dp(84)
-                                modules: bankQr.modules
-                                dim: bankQr.size
+                                qr: bankQr
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -765,8 +764,7 @@ Item {
                         objectName: "bankAccountQrCode"
                         Layout.alignment: Qt.AlignHCenter
                         implicitWidth: Theme.dp(280)
-                        modules: accountQrView.modules
-                        dim: accountQrView.size
+                        qr: accountQrView
                     }
 
                     Text {

@@ -1,6 +1,7 @@
 #include "views/bank_views.h"
 
 #include "network/qr_encoder.h"
+#include "platform/qr_image_provider.h"
 #include "network/vietqr.h"
 
 namespace Zalos::Core::Views {
@@ -12,11 +13,13 @@ void QrCodeView::setText(const QString& text) {
     m_text = text;
     m_size = 0;
     m_modules.clear();
+    m_imageUrl.clear();
     if (!text.isEmpty()) {
         if (const auto qr = Network::QrEncoder::encodeBytes(text.toUtf8())) {
             m_size = qr->size;
             m_modules.reserve(static_cast<qsizetype>(qr->modules.size()));
             for (uint8_t module : qr->modules) m_modules.append(module != 0);
+            m_imageUrl = Platform::QrImageProvider::publish(m_size, m_modules, Platform::QrImageProvider::Style::Plain);
         }
     }
     emit changed();

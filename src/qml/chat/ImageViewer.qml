@@ -161,7 +161,7 @@ Rectangle {
     }
     function timeText(ts: real): string {
         if (!ts) return "";
-        return Qt.formatDateTime(new Date(ts), "HH:mm dd/MM/yyyy");
+        return TextUtils.formatLocalTime(ts, "HH:mm dd/MM/yyyy");
     }
     function formatDuration(ms: real): string {
         if (!ms || ms < 0) return "00:00";

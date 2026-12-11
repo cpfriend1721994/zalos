@@ -514,37 +514,14 @@ Item {
 
                 function rebuildTiles(): void {
                     if (!ZaloClient.calls) return;
-                    const members = ZaloClient.calls.groupMembers;
-                    const videos = ZaloClient.calls.groupVideoSources;
-                    const live = {};
-                    for (let v = 0; v < videos.length; ++v) live["" + videos[v].src] = true;
-                    const seen = {};
-                    let sids = "";
-                    let total = members.length;
-                    for (let i = 0; i < members.length; ++i) {
-                        seen["" + members[i].src] = true;
-                        sids += members[i].src + ",";
-                    }
-                    for (let j = 0; j < videos.length; ++j) {
-                        if (!seen["" + videos[j].src]) {
-                            sids += videos[j].src + ",";
-                            total += 1;
-                        }
-                    }
-                    const sameLayout = groupVideoGrid.lastSids === sids && groupTiles.count === total;
+                    const rows = ZaloClient.calls.groupTileRows();
+                    const sids = ZaloClient.calls.groupTileKey();
+                    const sameLayout = groupVideoGrid.lastSids === sids && groupTiles.count === rows.length;
                     groupVideoGrid.lastSids = sids;
                     if (!sameLayout) groupTiles.clear();
-                    let index = 0;
-                    for (let i = 0; i < members.length; ++i) {
-                        const m = members[i];
-                        putTile(index, m.src, m.name, m.avatar, !!live["" + m.src] && !m.camOff, m.camOff, false, sameLayout);
-                        index += 1;
-                    }
-                    for (let j = 0; j < videos.length; ++j) {
-                        if (!seen["" + videos[j].src]) {
-                            putTile(index, videos[j].src, "", "", true, false, true, sameLayout);
-                            index += 1;
-                        }
+                    for (let i = 0; i < rows.length; ++i) {
+                        const row = rows[i];
+                        groupVideoGrid.putTile(i, row.sid, row.name, row.avatar, row.hasVideo, row.camOff, row.shared, sameLayout);
                     }
                 }
 

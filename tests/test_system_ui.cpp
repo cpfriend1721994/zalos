@@ -1,6 +1,19 @@
 #include <vector>
 #include "test_system_support.h"
 
+static QQuickItem* findVisualChild(QQuickItem* item, const QString& name) {
+    if (item->objectName() == name) return item;
+    for (QQuickItem* child : item->childItems())
+        if (QQuickItem* found = findVisualChild(child, name)) return found;
+    return nullptr;
+}
+
+static QQuickItem* welcomeSlideButton(QQuickWindow* window, int slot) {
+    auto* discover = window->findChild<QQuickItem*>(QStringLiteral("welcomeDiscover"));
+    if (!discover) return nullptr;
+    return findVisualChild(discover, QStringLiteral("welcomeSlideButton%1").arg(slot));
+}
+
 class TestSystemUi : public QObject {
     Q_OBJECT
 
@@ -773,8 +786,8 @@ private slots:
             QCOMPARE(welcome->property("totalSlides").toInt(), 6);
             welcome->setProperty("currentSlide", 5);
             shot("welcome_keys_" + suffix);
-            auto* welcomeShortcuts = window->findChild<QObject*>("welcomeShortcuts");
-            QVERIFY(welcomeShortcuts != nullptr);
+            QQuickItem* welcomeShortcuts = nullptr;
+            QTRY_VERIFY((welcomeShortcuts = welcomeSlideButton(window, 0)) != nullptr);
             QVERIFY(QMetaObject::invokeMethod(welcomeShortcuts, "clicked"));
             QTRY_VERIFY(window->property("shortcutsHelpOpen").toBool());
             QTest::keyClick(window, Qt::Key_Escape);
@@ -3289,7 +3302,7 @@ private slots:
 
         QStringList report;
         auto audit = [&](const QString& screen, int pct, const QSize& size, bool checkOverlap = true) {
-            QTest::qWait(250);
+            QTest::qWait(150);
             struct Label {
                 QQuickItem* item;
                 QRectF rect;

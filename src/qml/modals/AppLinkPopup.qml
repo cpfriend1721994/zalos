@@ -28,7 +28,6 @@ ZPopup {
         root.thumb = image;
         linkQr.text = link;
         root.open();
-        qrCanvas.requestPaint();
     }
 
     background: Rectangle {
@@ -96,24 +95,12 @@ ZPopup {
             radius: Theme.radiusMedium
             color: "#FFFFFF"
 
-            Canvas {
-                id: qrCanvas
+            Image {
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.reset();
-                    ctx.fillStyle = "#FFFFFF";
-                    ctx.fillRect(0, 0, width, height);
-                    const size = linkQr.size;
-                    if (size <= 0 || linkQr.modules.length < size * size) return;
-                    const cell = Math.floor(Math.min(width, height) / size);
-                    const offset = Math.floor((Math.min(width, height) - cell * size) / 2);
-                    ctx.fillStyle = "#000000";
-                    for (let y = 0; y < size; ++y)
-                        for (let x = 0; x < size; ++x)
-                            if (linkQr.modules[y * size + x]) ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
-                }
+                source: linkQr.imageUrl
+                smooth: false
+                fillMode: Image.PreserveAspectFit
             }
         }
 

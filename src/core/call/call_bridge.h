@@ -162,6 +162,8 @@ public:
     Q_INVOKABLE void setPeerVideoSink(QVideoSink* sink);
     Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
     QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
+    Q_INVOKABLE QVariantList groupTileRows() const;
+    Q_INVOKABLE QString groupTileKey() const;
 
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);

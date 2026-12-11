@@ -14,8 +14,6 @@ ColumnLayout {
         Layout.preferredHeight: aboutHeaderRow.implicitHeight + 28
         radius: 12
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         RowLayout {
             id: aboutHeaderRow
@@ -65,8 +63,6 @@ ColumnLayout {
         Layout.preferredHeight: aboutMetaCol.implicitHeight + 24
         radius: 10
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ColumnLayout {
             id: aboutMetaCol

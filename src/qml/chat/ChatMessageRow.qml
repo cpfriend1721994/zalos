@@ -21,12 +21,7 @@ Item {
     property bool selected: false
 
     function fullTimestamp(ts: real, fallback: string): string {
-        if (ts && ts >= 946684800000) {
-            const d = new Date(ts);
-            const clock = Qt.formatTime(d, "HH:mm:ss");
-            const day = Qt.formatDate(d, "dd/MM/yyyy");
-            return clock + " " + day;
-        }
+        if (ts && ts >= 946684800000) return TextUtils.formatLocalTime(ts, "HH:mm:ss dd/MM/yyyy");
         return fallback || "";
     }
 
@@ -1027,11 +1022,7 @@ Item {
                                 property bool actionHovered: false
                                 readonly property var fileState: (ZaloClient.fileStateRevision, ZaloClient.fileState(fileCardBox.fileUrl))
                                 readonly property bool hasLocalPath: JsonField.flag(fileCard.fileState, "path")
-                                readonly property string ext: {
-                                    const n = msgRow.text || "";
-                                    const dot = n.lastIndexOf(".");
-                                    return dot > 0 ? TextUtils.lower(TextUtils.substring(n, dot + 1, n.length)) : "";
-                                }
+                                readonly property string ext: TextUtils.fileExtension(msgRow.text || "")
                                 Rectangle {
                                     Layout.preferredWidth: Theme.dp(40)
                                     Layout.preferredHeight: Theme.dp(48)

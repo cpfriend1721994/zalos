@@ -169,6 +169,7 @@ public:
     Q_INVOKABLE int rowOfMessage(const QString& msgId) const;
     QString replyStep(const QString& fromId, int direction) const;
     Q_INVOKABLE QVariantList mediaItems() const;
+    Q_INVOKABLE int mediaIndexOf(const QString& msgId) const;
     struct LinkSpan {
         int start = 0;
         int length = 0;

@@ -90,8 +90,6 @@ ColumnLayout {
         implicitHeight: lockCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         property string passcodeAction: ""
         property string feedback: ""
@@ -365,8 +363,6 @@ ColumnLayout {
         implicitHeight: hiddenCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ColumnLayout {
             id: hiddenCol
@@ -463,8 +459,6 @@ ColumnLayout {
         implicitHeight: devicesCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
         Component.onCompleted: if (visible) ZaloClient.refreshLinkedDevices(false)
         onVisibleChanged: if (visible) ZaloClient.refreshLinkedDevices(false)
 

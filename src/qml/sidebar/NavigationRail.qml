@@ -229,7 +229,7 @@ Rectangle {
                 id: folderCountText
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: folder.row.count > 99 ? "99+" : String(folder.row.count)
+                text: folder.row.count > 99 ? "99+" : "" + folder.row.count
                 color: ThemeManager.textColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontMicro
@@ -336,7 +336,16 @@ Rectangle {
             icon: "screenshot"
             tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
             active: snipMenu.opened
-            onClicked: snipMenu.toggle()
+            onHoveredChanged: {
+                if (hovered) {
+                    if (!snipMenu.opened) snipMenu.open();
+                } else {
+                    snipMenu.scheduleClose();
+                }
+            }
+            onClicked: {
+                if (!snipMenu.opened) snipMenu.open();
+            }
         }
 
         ZMenuDivider { visible: root.foldersShown; Layout.leftMargin: Theme.dp(10); Layout.rightMargin: Theme.dp(10); Layout.topMargin: Theme.dp(4); Layout.bottomMargin: Theme.dp(4) }
@@ -537,8 +546,21 @@ Rectangle {
         x: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
 
+        Timer {
+            id: snipLeaveTimer
+            interval: 220
+            onTriggered: if (!snipButton.hovered && !snipMenuHover.hovered) snipMenu.close()
+        }
+        function scheduleClose(): void {
+            snipLeaveTimer.restart();
+        }
+
         contentItem: ColumnLayout {
             spacing: Theme.dp(2)
+            HoverHandler {
+                id: snipMenuHover
+                onHoveredChanged: if (!hovered) snipLeaveTimer.restart()
+            }
 
                 ZMenuHeader {
                     text: I18n.t("Chụp màn hình", "Capture Screenshot")

@@ -80,8 +80,6 @@ ColumnLayout {
         Layout.preferredHeight: Math.max(Theme.dp(56), summaryRow.implicitHeight + Theme.dp(20))
         radius: Theme.dp(10)
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
         RowLayout {
             id: summaryRow
             anchors.fill: parent
@@ -133,8 +131,6 @@ ColumnLayout {
         Layout.preferredHeight: Theme.dp(56)
         radius: Theme.dp(10)
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.dp(14)
@@ -182,7 +178,6 @@ ColumnLayout {
                      "Call recordings are saved in their own folder. Open it to listen again or delete them.")
     }
     SettingsRow {
-        outlined: true
         title: I18n.t("Ghi âm cuộc gọi", "Call recordings")
         subtitle: I18n.t("Bản ghi âm được lưu trên máy này, không gửi cho ai.", "Recordings stay on this computer and are not sent to anyone.")
         ZButton {
@@ -206,8 +201,6 @@ ColumnLayout {
         Layout.preferredHeight: Theme.dp(56)
         radius: Theme.dp(10)
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.dp(14)
@@ -269,8 +262,6 @@ ColumnLayout {
                 Layout.preferredHeight: Theme.dp(50)
                 radius: Theme.dp(10)
                 color: ThemeManager.cardBackgroundColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.dp(14)
@@ -311,7 +302,6 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            outlined: true
             title: I18n.t("Giới hạn bộ nhớ đệm ảnh đại diện", "Avatar cache limit")
             ZComboBox {
                 id: avatarLimitBox
@@ -323,7 +313,6 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            outlined: true
             title: I18n.t("Xóa bộ nhớ tạm không dùng sau", "Remove unused cache after")
             ZComboBox {
                 id: ageBox

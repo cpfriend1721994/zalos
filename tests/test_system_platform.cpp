@@ -1,6 +1,8 @@
 #include "test_system_support.h"
 #include "platform/print_portal.h"
 #include "platform/system_tray.h"
+#include "platform/text_utils.h"
+#include "platform/qr_image_provider.h"
 
 #include <QTemporaryDir>
 #include <QNetworkReply>
@@ -18,6 +20,32 @@ private slots:
     void initTestCase() { systemTestSetup(); }
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
+
+    void testTextUtilsLocalTimeAndExtension() {
+        Zalos::Core::Platform::TextUtils utils;
+        QCOMPARE(utils.formatLocalTime(0.0, QStringLiteral("dd/MM")), QString());
+        QCOMPARE(utils.formatLocalTime(946684799000.0, QStringLiteral("dd/MM")), QString());
+        const QString stamp = utils.formatLocalTime(1700000000000.0, QStringLiteral("dd/MM/yyyy"));
+        QCOMPARE(stamp.size(), 10);
+        QCOMPARE(utils.fileExtension(QStringLiteral("Report.PDF")), QStringLiteral("pdf"));
+        QCOMPARE(utils.fileExtension(QStringLiteral(".hidden")), QString());
+        QCOMPARE(utils.fileExtension(QStringLiteral("noext")), QString());
+    }
+
+    void testQrImageProviderRendersPublishedMatrix() {
+        const QList<bool> modules{true, false, false, true};
+        const QString url = Zalos::Core::Platform::QrImageProvider::publish(
+            2, modules, Zalos::Core::Platform::QrImageProvider::Style::Plain);
+        QVERIFY(url.startsWith(QStringLiteral("image://qr/")));
+        Zalos::Core::Platform::QrImageProvider provider;
+        QSize size;
+        const QImage image = provider.requestImage(url.mid(QStringLiteral("image://qr/").size()), &size, QSize(64, 64));
+        QCOMPARE(size, QSize(64, 64));
+        QCOMPARE(image.size(), QSize(64, 64));
+        QCOMPARE(image.pixelColor(0, 0), QColor(Qt::white));
+        QVERIFY(Zalos::Core::Platform::QrImageProvider::publish(
+                    0, {}, Zalos::Core::Platform::QrImageProvider::Style::Plain).isEmpty());
+    }
 
     void testNoMultimediaBackendDegradesHonestly() {
         qputenv("ZALOS_NO_MULTIMEDIA", "1");

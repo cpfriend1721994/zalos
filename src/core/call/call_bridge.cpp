@@ -24,6 +24,7 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QSet>
 #include <QSettings>
 #include <QUrl>
 #include <QVersionNumber>
@@ -1660,6 +1661,49 @@ void CallBridge::setSpeakerOff(bool off) {
     sendUi({{"action", "speaker"}, {"on", off}});
     m_ui["speakerOff"] = off;
     emit stateChanged();
+}
+
+}
+
+namespace Zalos::Core::Call {
+
+QVariantList CallBridge::groupTileRows() const {
+    QSet<int> live;
+    for (const CallVideoSourceView* video : m_groupVideoViews) live.insert(video->src());
+    QSet<int> seen;
+    QVariantList rows;
+    for (const CallMemberView* member : m_memberViews) {
+        seen.insert(member->src());
+        rows.append(QVariantMap{{QStringLiteral("sid"), member->src()},
+                                {QStringLiteral("name"), member->name()},
+                                {QStringLiteral("avatar"), member->avatar()},
+                                {QStringLiteral("hasVideo"), live.contains(member->src()) && !member->camOff()},
+                                {QStringLiteral("camOff"), member->camOff()},
+                                {QStringLiteral("shared"), false}});
+    }
+    for (const CallVideoSourceView* video : m_groupVideoViews) {
+        if (seen.contains(video->src())) continue;
+        rows.append(QVariantMap{{QStringLiteral("sid"), video->src()},
+                                {QStringLiteral("name"), QString()},
+                                {QStringLiteral("avatar"), QString()},
+                                {QStringLiteral("hasVideo"), true},
+                                {QStringLiteral("camOff"), false},
+                                {QStringLiteral("shared"), true}});
+    }
+    return rows;
+}
+
+QString CallBridge::groupTileKey() const {
+    QSet<int> seen;
+    QString key;
+    for (const CallMemberView* member : m_memberViews) {
+        seen.insert(member->src());
+        key += QString::number(member->src()) + QLatin1Char(',');
+    }
+    for (const CallVideoSourceView* video : m_groupVideoViews) {
+        if (!seen.contains(video->src())) key += QString::number(video->src()) + QLatin1Char(',');
+    }
+    return key;
 }
 
 }

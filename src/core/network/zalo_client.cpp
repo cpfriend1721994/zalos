@@ -1,5 +1,6 @@
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
+#include "platform/qr_image_provider.h"
 #include <QCollator>
 #include <cmath>
 #include <utility>
@@ -988,12 +989,18 @@ void ZaloClient::refreshQrCode() {
 void ZaloClient::generateQrMatrix() {
     m_qrSize = 0;
     m_qrMatrix.clear();
+    m_qrRenderedUrl.clear();
     if (!m_qrCodeData.isEmpty()) {
         if (const auto qr = QrEncoder::encodeBytes(m_qrCodeData.toUtf8())) {
             m_qrSize = qr->size;
             m_qrMatrix.reserve(static_cast<qsizetype>(qr->modules.size()));
-            for (uint8_t module : qr->modules)
+            QList<bool> bits;
+            bits.reserve(static_cast<qsizetype>(qr->modules.size()));
+            for (uint8_t module : qr->modules) {
                 m_qrMatrix.append(module != 0);
+                bits.append(module != 0);
+            }
+            m_qrRenderedUrl = Platform::QrImageProvider::publish(m_qrSize, bits, Platform::QrImageProvider::Style::ZaloEyes);
         }
     }
     emit qrMatrixChanged();

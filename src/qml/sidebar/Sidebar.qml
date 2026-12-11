@@ -1409,7 +1409,7 @@ Rectangle {
                     avatarUrl: hitRow.avatar
                     title: hitRow.convName
                     subtitle: (hitRow.senderName.length > 0 ? hitRow.senderName + ": " : "") + hitRow.text
-                    dateText: hitRow.ts >= 946684800000 ? Qt.formatDate(new Date(hitRow.ts), "dd/MM/yy") : ""
+                    dateText: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
                     isGroup: hitRow.isGroup
                 }
             }

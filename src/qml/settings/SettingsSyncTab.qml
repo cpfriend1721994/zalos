@@ -27,8 +27,6 @@ ColumnLayout {
         Layout.preferredHeight: syncContentCol.implicitHeight + 32
         radius: 10
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ColumnLayout {
             id: syncContentCol
@@ -159,8 +157,6 @@ ColumnLayout {
         Layout.preferredHeight: autoSaveCardCol.implicitHeight + Theme.dp(24)
         radius: Theme.dp(10)
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ColumnLayout {
             id: autoSaveCardCol
@@ -196,7 +192,6 @@ ColumnLayout {
     }
 
     SettingsRow {
-        outlined: true
         title: I18n.t("Giới hạn kích thước tự tải video & tệp", "Max size per auto-saved video or file")
         ZComboBox {
             id: mediaCapBox
@@ -229,8 +224,6 @@ ColumnLayout {
         Layout.preferredHeight: exportCardCol.implicitHeight + Theme.dp(24)
         radius: Theme.dp(10)
         color: ThemeManager.cardBackgroundColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
 
         ColumnLayout {
             id: exportCardCol
