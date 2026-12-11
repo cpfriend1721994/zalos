@@ -17,6 +17,8 @@ public:
     static QString generateCachedThumbnailFs(const QString& inputPath, const QString& cacheKey, int width = 256, int height = 256);
 
     static bool isJxlSupported();
+    static bool isAllowedImageFormat(const QByteArray& format);
+    static bool isAllowedImageBytes(const QByteArray& bytes);
 
     static bool isIrCamera(const QString& deviceLabel);
 

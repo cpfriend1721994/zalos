@@ -94,6 +94,24 @@ private slots:
         QVERIFY(!MediaUtils::isIrCamera("HD Web Camera 1080p"));
     }
 
+    void testRemoteImageFormatAllowlist() {
+        QImage pixel(2, 2, QImage::Format_RGB32);
+        pixel.fill(Qt::white);
+        QByteArray png;
+        QBuffer pngBuf(&png);
+        pngBuf.open(QIODevice::WriteOnly);
+        QVERIFY(pixel.save(&pngBuf, "PNG"));
+        QVERIFY(MediaUtils::isAllowedImageBytes(png));
+        QVERIFY(MediaUtils::isAllowedImageFormat("jpeg"));
+        QVERIFY(!MediaUtils::isAllowedImageFormat("svg"));
+
+        const QByteArray svg = QByteArrayLiteral(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"2\"><rect width=\"2\" height=\"2\"/></svg>");
+        QVERIFY(!MediaUtils::isAllowedImageBytes(svg));
+        QVERIFY(!MediaUtils::isAllowedImageBytes(QByteArrayLiteral("not an image")));
+        QVERIFY(!MediaUtils::isAllowedImageBytes(QByteArray()));
+    }
+
     void testRenderGuardFallsBackToSoftware() {
         namespace RG = Zalos::Core::Platform::RenderGuard;
         using RP = Zalos::Core::Platform::RenderProfile;

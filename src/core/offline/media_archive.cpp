@@ -376,6 +376,7 @@ void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, 
 void MediaArchive::enqueueMessage(const QString& convId, const Models::MessageItem& item) {
     if (!isBound() || convId.isEmpty() || item.id.isEmpty() || item.isRecalled) return;
     if (!item.cliMsgId.isEmpty()) rekeyMessage(convId, item.cliMsgId, item.id);
+    if (item.expireOn > 0) return;
 
     const QString t = item.messageType;
     if (t == QLatin1String("image")) {

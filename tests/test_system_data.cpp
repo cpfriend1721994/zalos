@@ -3248,6 +3248,19 @@ private slots:
         cachedMsg.ts = 500;
         archive->enqueueMessage(QStringLiteral("conv-1"), cachedMsg);
         QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(cachedUrl).isEmpty(), 5000);
+
+        const QString selfDestructUrl = cdnBase + QStringLiteral("/self-destruct.jpg");
+        MessageItem selfDestructMsg;
+        selfDestructMsg.id = QStringLiteral("m-self-destruct-1");
+        selfDestructMsg.messageType = QStringLiteral("image");
+        selfDestructMsg.mediaUrl = selfDestructUrl;
+        selfDestructMsg.href = selfDestructUrl;
+        selfDestructMsg.ts = 600;
+        selfDestructMsg.expireOn = QDateTime::currentMSecsSinceEpoch() + 60000;
+        archive->enqueueMessage(QStringLiteral("conv-1"), selfDestructMsg);
+        QTest::qWait(300);
+        QVERIFY(archive->localPathForUrl(selfDestructUrl).isEmpty());
+        QVERIFY(!requestOrder.contains(QStringLiteral("/self-destruct.jpg")));
         const QString rescuedPath = archive->localPathForUrl(cachedUrl);
         QVERIFY(QFile::exists(rescuedPath));
         QCOMPARE(AvatarImageProvider::resolveLocalMedia(cachedUrl), rescuedPath);

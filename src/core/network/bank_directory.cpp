@@ -1,6 +1,7 @@
 #include "bank_directory.h"
 
 #include "bank_catalog.h"
+#include "../media/media_utils.h"
 #include "guarded_network_access_manager.h"
 #include "url_policy.h"
 
@@ -180,7 +181,7 @@ void BankDirectory::fetchLogo(int bin, const QUrl& url) {
                 buffer.open(QIODevice::ReadOnly);
                 QImageReader probe(&buffer);
                 const QByteArray format = probe.format();
-                if (format.isEmpty() || !probe.canRead()) return;
+                if (format.isEmpty() || !probe.canRead() || !Media::MediaUtils::isAllowedImageFormat(format)) return;
                 const QString cache = guard->cacheDirectory();
                 if (!QDir().mkpath(cache)) return;
                 const QDir dir(cache);
