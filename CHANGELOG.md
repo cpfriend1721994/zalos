@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Call Messages:** Call entries in a conversation can be selected and deleted for you, like other messages.
 
+### Fixed
+
+- **Remote Images:** Avatars, copied pictures and bank logos are only shown when they are JPEG, PNG, GIF, WebP or JXL. Other formats, including SVG sent by the server, are ignored.
+- **Self-Destruct Media:** Photos, videos, voice messages and files from messages with auto-delete are no longer saved to the local media archive.
+- **Desktop Entry:** `scripts/install-user.sh` quotes the launcher path, so an install under a home folder with spaces starts from the application menu.
+
 ## [1.5.2] - 2026-12-11
 
 ### Added
