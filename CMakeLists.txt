@@ -440,6 +440,7 @@ qt_add_qml_module(zalos_app
         src/qml/modals/BusinessToolsModal.qml
     RESOURCES
         assets/icons/zalos.svg
+        assets/icons/zalos-symbolic.svg
         assets/icons/cool-laugh.svg
         assets/icons/pacman.svg
         assets/banks/banks.json

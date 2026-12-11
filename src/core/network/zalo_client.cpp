@@ -865,6 +865,7 @@ void ZaloClient::loadSession() {
     m_hiddenChats->loadDismissedAt(settings.value("settings/hiddenUnreadDismissedAt", 0).toLongLong());
     m_startHiddenInTray = settings.value("settings/startHiddenInTray", false).toBool();
     m_closeToTray = settings.value("settings/closeToTray", true).toBool();
+    m_trayMonochrome = settings.value("settings/trayMonochrome", false).toBool();
     m_antiPeeking = settings.value("settings/antiPeeking", false).toBool();
     m_hideStrangers = settings.value("settings/hideStrangers", false).toBool();
     m_conversationModel->setHideStrangers(m_hideStrangers);
@@ -914,6 +915,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/showKikiButton", m_showKikiButton);
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
     settings.setValue("settings/closeToTray", m_closeToTray);
+    settings.setValue("settings/trayMonochrome", m_trayMonochrome);
     settings.setValue("settings/language", m_appLanguage);
 
     settings.setValue("privacy/blockTyping", m_blockTyping);

@@ -68,6 +68,15 @@ ColumnLayout {
         onToggled: (value) => ZaloClient.closeToTray = value
     }
 
+    SettingsToggleRow {
+        visible: ZaloClient.trayAvailable
+        title: I18n.t("Biểu tượng khay đơn sắc", "Monochrome tray icon")
+        subtitle: I18n.t("Vẽ biểu tượng khay hệ thống một màu theo thanh trạng thái: trắng khi giao diện tối, đen khi giao diện sáng",
+                         "Draws the system tray icon in one colour that matches the panel: white in dark mode, black in light mode")
+        checked: ZaloClient.trayMonochrome
+        onToggled: (value) => ZaloClient.trayMonochrome = value
+    }
+
     SettingsRow {
         objectName: "downloadFolderRow"
         title: I18n.t("Thư mục lưu tệp tải về", "Folder for downloaded files")

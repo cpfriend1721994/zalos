@@ -243,6 +243,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Network::UpdateController* updates READ updates CONSTANT FINAL)
     Q_PROPERTY(bool startHiddenInTray READ startHiddenInTray WRITE setStartHiddenInTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool trayMonochrome READ trayMonochrome WRITE setTrayMonochrome NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool startWithSystem READ startWithSystem WRITE setStartWithSystem NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool trayAvailable READ trayAvailable NOTIFY trayAvailableChanged FINAL)
     Q_PROPERTY(bool launchHidden READ launchHidden CONSTANT FINAL)
@@ -585,6 +586,8 @@ public:
     void setStartHiddenInTray(bool val);
     bool closeToTray() const { return m_closeToTray; }
     void setCloseToTray(bool val);
+    bool trayMonochrome() const { return m_trayMonochrome; }
+    void setTrayMonochrome(bool val);
     bool startWithSystem() const;
     void setStartWithSystem(bool val);
     bool trayAvailable() const;
@@ -1559,6 +1562,7 @@ private:
     bool m_recommendationsLoading{false};
     bool m_startHiddenInTray{false};
     bool m_closeToTray{true};
+    bool m_trayMonochrome{false};
     bool m_launchHidden{false};
     int m_trayAvailableOverride{-1};
 

@@ -6,6 +6,7 @@ class QQmlEngine;
 class QJSEngine;
 
 #include <QAction>
+#include <QColor>
 #include <QDBusAbstractAdaptor>
 #include <QDBusArgument>
 #include <QDBusObjectPath>
@@ -194,6 +195,8 @@ public:
     bool offline() const { return m_offline; }
     static QStringList launcherDesktopFiles();
     static QImage dimmedImage(const QImage& source);
+    static QImage symbolicIconImage(const QColor& tint);
+    void setIconAppearance(bool monochrome, bool panelDark);
     void setAntiPeeking(bool on);
     void setHideStrangers(bool on);
     void setNotificationsEnabled(bool on);
@@ -315,6 +318,8 @@ private:
     bool m_windowVisible{true};
     QString m_language{QStringLiteral("vi")};
     QImage m_baseImage;
+    bool m_monochromeIcon{false};
+    bool m_panelDark{false};
     int m_lastBadgeCount{-1};
     bool m_lastBadgeMentions{false};
     bool m_lastBadgeMutedOnly{false};

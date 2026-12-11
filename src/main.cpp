@@ -580,6 +580,12 @@ int main(int argc, char* argv[]) {
     trayController->setAntiPeeking(zaloClient->antiPeeking());
     trayController->setHideStrangers(zaloClient->hideStrangers());
     trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
+    const auto applyTrayIconAppearance = [zaloClient, themeManager, trayController]() {
+        trayController->setIconAppearance(zaloClient->trayMonochrome(), themeManager->isDarkMode());
+    };
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController, applyTrayIconAppearance);
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::darkModeChanged, trayController, applyTrayIconAppearance);
+    applyTrayIconAppearance();
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::appLanguageChanged, trayController,
                      [zaloClient, trayController]() { trayController->setLanguage(zaloClient->appLanguage()); });
     trayController->setLanguage(zaloClient->appLanguage());

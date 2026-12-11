@@ -1625,6 +1625,12 @@ void ZaloClient::setCloseToTray(bool val) {
     setPref(QStringLiteral("settings/closeToTray"), m_closeToTray, &ZaloClient::settingsChanged);
 }
 
+void ZaloClient::setTrayMonochrome(bool val) {
+    if (m_trayMonochrome == val) return;
+    m_trayMonochrome = val;
+    setPref(QStringLiteral("settings/trayMonochrome"), m_trayMonochrome, &ZaloClient::settingsChanged);
+}
+
 bool ZaloClient::trayAvailable() const {
     if (m_trayAvailableOverride >= 0) return m_trayAvailableOverride != 0;
     const auto* tray = Platform::SystemTrayController::s_instance;

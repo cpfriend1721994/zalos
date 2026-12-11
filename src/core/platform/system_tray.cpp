@@ -717,6 +717,25 @@ QImage SystemTrayController::dimmedImage(const QImage& source) {
     return out;
 }
 
+QImage SystemTrayController::symbolicIconImage(const QColor& tint) {
+    QImage base = QIcon(QStringLiteral(":/Zalos/assets/icons/zalos-symbolic.svg"))
+                      .pixmap(64, 64).toImage().convertToFormat(QImage::Format_ARGB32);
+    if (base.isNull() || base.size().isEmpty()) return {};
+    QPainter painter(&base);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(base.rect(), tint);
+    return base;
+}
+
+void SystemTrayController::setIconAppearance(bool monochrome, bool panelDark) {
+    if (m_monochromeIcon == monochrome && m_panelDark == panelDark) return;
+    m_monochromeIcon = monochrome;
+    m_panelDark = panelDark;
+    m_baseImage = QImage();
+    m_lastBadgeCount = -1;
+    refreshIconAndTooltip();
+}
+
 void SystemTrayController::setOffline(bool offline) {
     if (!offline) {
         m_offlineDelay.stop();
@@ -821,6 +840,9 @@ void SystemTrayController::showMessage(const QString& title, const QString& mess
 }
 
 QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool mutedOnly) {
+    if (m_baseImage.isNull() && m_monochromeIcon) {
+        m_baseImage = symbolicIconImage(m_panelDark ? QColor(QStringLiteral("#FFFFFF")) : QColor(QStringLiteral("#2E3436")));
+    }
     if (m_baseImage.isNull()) {
         QIcon baseIcon(QStringLiteral(":/Zalos/assets/icons/zalos.svg"));
         QImage base = baseIcon.pixmap(64, 64).toImage().convertToFormat(QImage::Format_ARGB32);

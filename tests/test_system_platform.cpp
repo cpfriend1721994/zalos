@@ -1,5 +1,6 @@
 #include "test_system_support.h"
 #include "platform/print_portal.h"
+#include "platform/system_tray.h"
 
 #include <QTemporaryDir>
 #include <QNetworkReply>
@@ -157,6 +158,27 @@ private slots:
         QCOMPARE(reply->request().attribute(QNetworkRequest::Http2AllowedAttribute).toBool(), false);
         reply->abort();
         reply->deleteLater();
+    }
+
+    void testMonochromeTrayIconTintsOnlyTheDisc() {
+        const QColor tint(QStringLiteral("#123456"));
+        const QImage icon = Zalos::Core::Platform::SystemTrayController::symbolicIconImage(tint);
+        QVERIFY(!icon.isNull());
+        QCOMPARE(icon.size(), QSize(64, 64));
+        QCOMPARE(icon.pixelColor(0, 0).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 4).alpha(), 255);
+        int opaque = 0;
+        for (int y = 0; y < icon.height(); ++y) {
+            for (int x = 0; x < icon.width(); ++x) {
+                const QColor px = icon.pixelColor(x, y);
+                if (px.alpha() != 255) continue;
+                ++opaque;
+                QCOMPARE(px.red(), tint.red());
+                QCOMPARE(px.green(), tint.green());
+                QCOMPARE(px.blue(), tint.blue());
+            }
+        }
+        QVERIFY(opaque > 0);
     }
 
     void testExternalUrlNormalisation() {
