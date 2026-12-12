@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Minimized Group Call:** the small call window shows a screen share first, then a member with the camera on.
 - **Group Call End:** a group call that ends without the engine's end signal still sends the end request to the server.
 - **Shortcuts Layout:** the shortcuts dialog shows three columns by default, two or one on narrower windows.
+- **Group Call Mute Icon:** a group member who has muted the microphone shows a mic-off icon on their tile and in the member list.
+- **Group Call Focus:** tap any participant's tile, including your own, to show it large with the others in a strip beside it. A screen share takes focus as soon as it starts, and "Grid view" returns to the grid of every tile, including yourself. Members who leave are removed from the grid.
+- **Group Call Not Joined:** members who have been invited but have not joined the group call are marked "Not joined yet" on their tile and "Not joined" in the member list.
+- **Group Call Presentation:** when someone shares their screen it fills the main area with the other participants in a strip beside it, with a "Screen is being shared" banner.
+- **Group Call Layout:** the call screen uses a dark background, a floating control bar with the end-call button separated in red, and the group name at the bottom left.
+- **Group Call No Answer:** a member who does not answer within about a minute leaves the call and a "did not answer" notice shows for a few seconds.
+- **Group Call Leave Detection:** members who leave the call are removed from the display from the server's member list.
+- **System Notices:** the group call end and message pin or unpin appear as centred notices in the chat, and hovering a notice shows its time instead of the action bar.
 
 ### Fixed
 
@@ -34,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Minimized Call Record Button:** the record button in the minimized call bar is round like the other call controls.
 - **Mute Sync:** timed mutes expire on the server clock, so a mute with a missing start time or a skewed local clock keeps the right end time. Expired timed mutes replayed after a reconnect no longer mute the conversation again, and replayed mute events resync from the server snapshot instead. A late mute snapshot can no longer overwrite a newer mute change, and failed resyncs retry twice.
 - **Conversation Mouse Focus:** clicking a conversation moves keyboard focus to the list, so the arrow keys scroll it (#79).
+- **Outgoing Group Call Card:** starting a group video call adds an "Outgoing group call" card with a Call back button to the chat and deduplicates any server echo.
+- **Group Call Ended Screen:** the ended group call overlay shows the group's avatar without a circular ring or a blurred self-avatar background.
 
 ## [1.5.2] - 2026-12-11
 

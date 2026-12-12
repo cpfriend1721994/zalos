@@ -1386,6 +1386,34 @@ private slots:
         QCOMPARE(model.data(model.index(1), MessageModel::TextRole).toString(), serverCall.text);
         QVERIFY(model.contains(QStringLiteral("c-call"), serverCall.id));
         QVERIFY(!model.contains(QStringLiteral("c-call"), recentLocal.id));
+
+        MessageItem groupStart;
+        groupStart.id = QStringLiteral("gcall-start-%1-abcd").arg(t0 + 10000);
+        groupStart.senderId = QStringLiteral("me");
+        groupStart.isMine = true;
+        groupStart.messageType = QStringLiteral("call");
+        groupStart.text = QStringLiteral("Cuộc gọi nhóm đi");
+        groupStart.ts = t0 + 10000;
+        groupStart.extra = {{QStringLiteral("video"), true}, {QStringLiteral("outgoing"), true}, {QStringLiteral("group"), true}};
+
+        model.mergeMessages(QStringLiteral("g-call"), {groupStart});
+        model.loadConversation(QStringLiteral("g-call"));
+        QCOMPARE(model.rowCount(), 1);
+
+        MessageItem serverGroupCall;
+        serverGroupCall.id = QStringLiteral("8524449999002");
+        serverGroupCall.cliMsgId = QStringLiteral("1795515012000");
+        serverGroupCall.senderId = QStringLiteral("me");
+        serverGroupCall.isMine = true;
+        serverGroupCall.messageType = QStringLiteral("call");
+        serverGroupCall.text = QStringLiteral("Cuộc gọi nhóm đi");
+        serverGroupCall.ts = t0 + 12000;
+        serverGroupCall.extra = {{QStringLiteral("video"), false}, {QStringLiteral("outgoing"), true}, {QStringLiteral("group"), true}};
+
+        model.mergeMessages(QStringLiteral("g-call"), {serverGroupCall});
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.data(model.index(0), MessageModel::IdRole).toString(), serverGroupCall.id);
+        QVERIFY(!model.contains(QStringLiteral("g-call"), groupStart.id));
     }
 
     void testUpdateProfileReportsRealChanges() {

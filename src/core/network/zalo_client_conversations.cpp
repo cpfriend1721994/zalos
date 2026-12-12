@@ -168,6 +168,7 @@ QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
         } else if (m.messageType == QLatin1String("bankcard")) {
             e[QStringLiteral("itemType")] = QStringLiteral("bank");
             e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Thông tin chuyển khoản") : m.text;
+            e[QStringLiteral("binBank")] = m.extra.value(QStringLiteral("binBank")).toInt();
             bankList.append(e);
         } else {
             const auto match = urlRegex.match(m.text);

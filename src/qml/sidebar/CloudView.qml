@@ -156,7 +156,7 @@ Rectangle {
         if (kind === "link" || kind === "map") {
             if (url.length > 0) ZaloClient.openLink(url, title);
         } else if (kind === "bank") {
-            root.messageRequested();
+            root.openItemMessage(JsonField.str(item, "msgId"));
         } else {
             ZaloClient.openFileMessage(url, title);
         }
@@ -185,8 +185,13 @@ Rectangle {
         ZaloClient.openForwardModalMulti(root.menuTargets);
     }
 
-    function openMenuMessage(): void {
+    function openItemMessage(msgId: string): void {
         root.messageRequested();
+        if (msgId.length > 0) ZaloClient.openMessageFromSearch(ZaloClient.currentConversationId, msgId);
+    }
+
+    function openMenuMessage(): void {
+        root.openItemMessage(root.menuTargets.length === 1 ? root.menuTargets[0] : "");
     }
 
     onActiveTabChanged: refresh()
@@ -353,11 +358,11 @@ Rectangle {
                     height: Theme.dp(62)
                     radius: Theme.dp(10)
                     color: itemCard.picked ? ThemeManager.accentTonalColor
-                           : ((itemMouse.containsMouse || (ListView.isCurrentItem && cloudList.activeFocus))
+                           : ((cardHover.hovered || (ListView.isCurrentItem && cloudList.activeFocus))
                               ? ThemeManager.hoverColor : ThemeManager.surfaceColor)
                     border.color: ThemeManager.borderColor
                     border.width: 1
-                    Behavior on color { enabled: !itemCard.reusing; ColorAnimation { duration: 120 } }
+                    HoverHandler { id: cardHover }
 
                     RowLayout {
                         anchors.fill: parent
@@ -369,7 +374,7 @@ Rectangle {
                                    ? Theme.dp(64) : (itemCard.itemKind === "file" ? Theme.dp(40) : Theme.dp(42))
                             height: itemCard.itemKind === "file" ? Theme.dp(48) : Theme.dp(42)
                             radius: Theme.dp(8)
-                            color: itemCard.itemKind === "file" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
+                            color: itemCard.itemKind === "file" || itemCard.itemKind === "bank" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
                             clip: true
 
                             Image {
@@ -418,20 +423,26 @@ Rectangle {
                                 }
                             }
 
-                            Rectangle {
-                                visible: itemCard.itemKind === "bank"
+                            Item {
                                 anchors.centerIn: parent
-                                width: Theme.dp(34)
-                                height: Theme.dp(34)
-                                radius: width / 2
-                                color: ThemeManager.accentTonalColor
+                                width: Theme.dp(18) * 2.6
+                                height: Theme.dp(18)
+                                visible: itemCard.itemKind === "bank"
 
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: "bank"
-                                    size: 18
-                                    color: ThemeManager.accentTonalTextColor
+                                BankLogoImage {
+                                    id: bankLogo
+                                    anchors.fill: parent
+                                    bin: JsonField.num(itemCard.modelData, "binBank")
+                                    logoHeight: Theme.dp(18)
                                 }
+                            }
+
+                            ZIcon {
+                                visible: itemCard.itemKind === "bank" && !bankLogo.visible
+                                anchors.centerIn: parent
+                                name: "bank"
+                                size: 22
+                                color: ThemeManager.accentTonalTextColor
                             }
 
                             Rectangle {

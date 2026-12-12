@@ -208,7 +208,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     if (content.isString()) {
         item.text = content.toString();
         label = item.text;
-        if (!msg.contains(QLatin1String("quote")) && isFriendSystemNoticeText(item.text)) {
+        if (!msg.contains(QLatin1String("quote")) && (isFriendSystemNoticeText(item.text) || isPinSystemNoticeText(item.text))) {
             item.messageType = QStringLiteral("system");
         }
         for (const char* key : {"textProperties", "params", "propertyExt"}) {

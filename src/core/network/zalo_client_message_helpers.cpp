@@ -31,7 +31,15 @@ bool isGroupCallStartTitle(const QString& title) {
 void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english) {
     if (ended) {
         item.text = english ? QStringLiteral("Group call ended") : QStringLiteral("Cuộc gọi nhóm đã kết thúc");
-    } else if (item.isMine) {
+        item.messageType = QStringLiteral("system");
+        item.senderId = QStringLiteral("system");
+        item.mediaUrl.clear();
+        item.href.clear();
+        item.extra.clear();
+        label = item.text;
+        return;
+    }
+    if (item.isMine) {
         item.text = english ? QStringLiteral("Outgoing group call") : QStringLiteral("Cuộc gọi nhóm đi");
     } else {
         item.text = english ? QStringLiteral("Incoming group call") : QStringLiteral("Cuộc gọi nhóm đến");
@@ -73,6 +81,15 @@ bool isFriendSystemNoticeText(const QString& text) {
     if (t.isEmpty() || t.size() > 120 || t.contains(QLatin1Char('\n'))) return false;
     static const QRegularExpression re(
         QStringLiteral(R"(^(?:B\x{1EA1}n v\x{1EEB}a k\x{1EBF}t b\x{1EA1}n v\x{1EDB}i .+|You just became friends with .+|B\x{1EA1}n v\x{E0} .+ \x{0111}\x{E3} tr\x{1EDF} th\x{E0}nh b\x{1EA1}n b\x{E8}\.?|You and .+ are now friends\.?|.+ \x{0111}\x{E3} \x{0111}\x{1ED3}ng \x{FD} k\x{1EBF}t b\x{1EA1}n\.?|.+ accepted your friend request\.?)$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    return re.match(t).hasMatch();
+}
+
+bool isPinSystemNoticeText(const QString& text) {
+    const QString t = text.trimmed();
+    if (t.isEmpty() || t.size() > 200 || t.contains(QLatin1Char('\n'))) return false;
+    static const QRegularExpression re(
+        QStringLiteral(R"(^(?:B\x{1EA1}n|.+) \x{0111}\x{E3} (?:b\x{1ECF} )?ghim tin nh\x{1EAF}n.*|^(?:You|.+) (?:un)?pinned a message.*)"),
         QRegularExpression::CaseInsensitiveOption);
     return re.match(t).hasMatch();
 }

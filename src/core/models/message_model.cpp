@@ -53,6 +53,17 @@ QString displayText(const MessageItem& item) {
         return Zalos::Core::Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
     return item.text;
 }
+
+QString displayMessageType(const MessageItem& item) {
+    const QString text = item.text.trimmed();
+    const bool groupEnded = text == QStringLiteral("Cuộc gọi nhóm đã kết thúc")
+        || text.compare(QStringLiteral("Group call ended"), Qt::CaseInsensitive) == 0
+        || text.compare(QStringLiteral("Group call end"), Qt::CaseInsensitive) == 0;
+    if (groupEnded && (item.messageType == QLatin1String("text")
+                       || (item.messageType == QLatin1String("call") && item.extra.value(QStringLiteral("group")).toBool())))
+        return QStringLiteral("system");
+    return item.messageType;
+}
 }
 
 void MessageModel::refreshSenders() {
@@ -78,7 +89,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case IsMineRole: return item.isMine;
         case IsE2EERole: return item.isE2EE;
         case ReactionRole: return item.reaction;
-        case MessageTypeRole: return item.messageType;
+        case MessageTypeRole: return displayMessageType(item);
         case MediaUrlRole: return item.mediaUrl;
         case TimestampRole: return item.ts;
         case SenderIdRole: return item.senderId;
@@ -356,13 +367,15 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         }
         int existingIdx = (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0") && byCliId.contains(m.cliMsgId))
                               ? byCliId.value(m.cliMsgId) : -1;
-        if (existingIdx < 0 && m.messageType == QLatin1String("call") && !m.id.startsWith(QLatin1String("local-"))) {
+        if (existingIdx < 0 && m.messageType == QLatin1String("call")
+            && !m.id.startsWith(QLatin1String("local-")) && !m.id.startsWith(QLatin1String("gcall-"))) {
             const int total = baseSize + appended.size();
             for (int i = total - 1; i >= 0; --i) {
                 const MessageItem& cand = at(i);
                 if (i < baseSize && cand.ts < m.ts - 120000) break;
                 if (cand.messageType == QLatin1String("call")
-                    && cand.id.startsWith(QLatin1String("local-call-"))
+                    && (cand.id.startsWith(QLatin1String("local-call-"))
+                        || cand.id.startsWith(QLatin1String("gcall-start-")))
                     && qAbs(cand.ts - m.ts) <= 120000) {
                     existingIdx = i;
                     break;
@@ -1810,6 +1823,7 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
         } else if (kind == QLatin1String("bank")) {
             if (m.messageType != QLatin1String("bankcard")) continue;
             e["title"] = m.text;
+            e["binBank"] = m.extra.value(QStringLiteral("binBank")).toInt();
         } else if (kind == QLatin1String("link")) {
             if (m.messageType == QLatin1String("link")) {
                 e["url"] = m.href;

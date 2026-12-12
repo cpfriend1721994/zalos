@@ -261,73 +261,94 @@ Item {
             }
         }
 
-        Text {
-            id: systemNoticeText
-            visible: msgRow.isSystem
+        Loader {
+            active: msgRow.isSystem
+            visible: active
             Layout.fillWidth: true
-            Layout.leftMargin: 40
-            Layout.rightMargin: 40
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: msgRow.isSystem ? (systemLinkMouse.enabled ? msgRow.text : ZaloClient.linkifyText(msgRow.text)) : ""
-            textFormat: systemLinkMouse.enabled ? Text.PlainText : Text.StyledText
-            linkColor: Theme.linkColor
-            onLinkActivated: function(link) { ZaloClient.openLink(link); }
-            HoverHandler { cursorShape: systemNoticeText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
-            color: systemLinkMouse.enabled ? Theme.linkColor : ThemeManager.secondaryTextColor
+            sourceComponent: ColumnLayout {
+                spacing: 4
 
-            MouseArea {
-                id: systemLinkMouse
-                anchors.fill: parent
-                enabled: msgRow.isSystem && extraView.hasReminderEvent
-                hoverEnabled: true
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: ZaloClient.ui.showConversationInfo = true
-            }
-        }
+                Text {
+                    id: systemNoticeText
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 40
+                    Layout.rightMargin: 40
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: systemLinkMouse.enabled ? msgRow.text : ZaloClient.linkifyText(msgRow.text)
+                    textFormat: systemLinkMouse.enabled ? Text.PlainText : Text.StyledText
+                    linkColor: Theme.linkColor
+                    onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                    HoverHandler { cursorShape: systemNoticeText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
+                    color: systemLinkMouse.enabled ? Theme.linkColor : ThemeManager.secondaryTextColor
 
-        Rectangle {
-            id: waveButton
-            objectName: "groupWaveButton"
-            property bool waved: false
-            readonly property int waveCount: msgRow.isSystem ? extraView.waveCount : 0
-            readonly property int waveNameCount: msgRow.isSystem ? extraView.waveNameCount : 0
-            visible: waveButton.waveCount > 0 && waveButton.waveCount === waveButton.waveNameCount
-                     && !waveButton.waved && ZaloClient.composerLockReason === ""
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
-            implicitWidth: waveLabel.implicitWidth + Theme.dp(24)
-            implicitHeight: Theme.dp(28)
-            radius: height / 2
-            color: waveMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
+                    MouseArea {
+                        id: systemLinkMouse
+                        anchors.fill: parent
+                        enabled: msgRow.isSystem && extraView.hasReminderEvent
+                        hoverEnabled: true
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: ZaloClient.ui.showConversationInfo = true
+                    }
+                }
 
-            function sendWave(): void {
-                ZaloClient.sendMessageWithMentions(extraView.waveText(), extraView.waveMentions());
-                waveButton.waved = true;
-            }
+                Text {
+                    opacity: rowHover.hovered ? 1 : 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 40
+                    Layout.rightMargin: 40
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
+                }
 
-            Text {
-                id: waveLabel
-                anchors.centerIn: parent
-                text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.textColor
-            }
+                Rectangle {
+                    id: waveButton
+                    objectName: "groupWaveButton"
+                    property bool waved: false
+                    readonly property int waveCount: extraView.waveCount
+                    readonly property int waveNameCount: extraView.waveNameCount
+                    visible: waveButton.waveCount > 0 && waveButton.waveCount === waveButton.waveNameCount
+                             && !waveButton.waved && ZaloClient.composerLockReason === ""
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 4
+                    implicitWidth: waveLabel.implicitWidth + Theme.dp(24)
+                    implicitHeight: Theme.dp(28)
+                    radius: height / 2
+                    color: waveMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
+                    border.color: ThemeManager.borderColor
+                    border.width: 1
 
-            MouseArea {
-                id: waveMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: waveButton.sendWave()
+                    function sendWave(): void {
+                        ZaloClient.sendMessageWithMentions(extraView.waveText(), extraView.waveMentions());
+                        waveButton.waved = true;
+                    }
+
+                    Text {
+                        id: waveLabel
+                        anchors.centerIn: parent
+                        text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        color: ThemeManager.textColor
+                    }
+
+                    MouseArea {
+                        id: waveMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: waveButton.sendWave()
+                    }
+                }
             }
         }
 
@@ -1609,7 +1630,7 @@ Item {
     }
 
     Loader {
-        active: rowHover.hovered && msgRow.hasMenu && (!msgRow.isLocal || msgRow.isCall)
+        active: rowHover.hovered && msgRow.hasMenu && !msgRow.isSystem && (!msgRow.isLocal || msgRow.isCall)
         visible: active
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,

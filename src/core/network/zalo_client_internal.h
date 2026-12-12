@@ -99,6 +99,7 @@ bool isProtocolName(const QString& text);
 QString displayServerText(const QString& text);
 QString localizedServerNotice(const QString& text, bool english);
 bool isFriendSystemNoticeText(const QString& text);
+bool isPinSystemNoticeText(const QString& text);
 QJsonObject parseNestedJsonObject(const QJsonValue& raw);
 qint64 groupTopicPollId(const QJsonObject& data);
 void storeDeclaredMediaSize(Models::MessageItem* item, const QJsonObject& params, const char* wKey, const char* hKey);
