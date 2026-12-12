@@ -533,14 +533,14 @@ ColumnLayout {
                     Rectangle {
                         Layout.preferredWidth: Theme.dp(32)
                         Layout.preferredHeight: Theme.dp(32)
-                        radius: Theme.radiusSmall
-                        color: ThemeManager.hoverColor
+                        radius: width / 2
+                        color: Theme.zaloBlueLight
 
                         ZIcon {
                             anchors.centerIn: parent
                             name: "zalos"
-                            size: 17
-                            color: ThemeManager.secondaryTextColor
+                            size: 22
+                            color: Theme.zaloBlueTonalText
                         }
                     }
 
