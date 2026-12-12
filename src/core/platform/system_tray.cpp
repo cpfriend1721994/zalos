@@ -871,7 +871,7 @@ QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool 
     if (count > 0) {
         const QString badgeText = (count > 99) ? QStringLiteral("99+") : QString::number(count);
 
-        const int fontSize = (badgeText.length() >= 3) ? 15 : (badgeText.length() == 2 ? 18 : 20);
+        const int fontSize = (badgeText.length() >= 3) ? 22 : (badgeText.length() == 2 ? 26 : 28);
         QFont badgeFont = painter.font();
         badgeFont.setPixelSize(fontSize);
         badgeFont.setBold(true);
@@ -880,12 +880,13 @@ QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool 
 
         QFontMetrics fm(badgeFont);
         const int textWidth = fm.horizontalAdvance(badgeText);
-        const int badgeHeight = 26;
-        const int badgeWidth = qMin(50, qMax(badgeHeight, textWidth + 12));
+        const int badgeHeight = 40;
+        const int badgeWidth = qMin(62, qMax(badgeHeight, textWidth + 16));
 
         const int badgeRight = 64;
-        const int badgeY = 0;
+        const int badgeBottom = 64;
         const int badgeX = qMax(2, badgeRight - badgeWidth);
+        const int badgeY = badgeBottom - badgeHeight;
         const QRectF badgeRect(badgeX, badgeY, badgeWidth, badgeHeight);
 
         const QColor badgeColor = (hasMentions || !mutedOnly) ? QColor("#EF4444") : QColor("#6B7280");

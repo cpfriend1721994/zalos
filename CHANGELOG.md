@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repository Setup:** Blank issues are disabled, with a link to private security advisories. CODEOWNERS and EditorConfig were added. `docs/ARCHITECTURE.md` maps the source tree for contributors.
 - **Desktop Entry and Store Metadata:** The desktop entry gains a Vietnamese generic name and keywords, and no longer carries the technical "e2ee" keyword. The AppStream metadata uses the 1.0 developer block.
 
-- **Symbolic Icons:** the monochrome tray icon is the Z mark alone, without the round background, and the unread badge sits in the top-right corner so it no longer covers the mark (#80).
+- **Symbolic Icons:** the monochrome tray icon is the Z mark alone, without the round background (#80).
 - **Round Section and Device Icons:** the icons at the head of the security and devices sections are round and use the theme's accent colour. The Zalo PC entry in linked devices shows the Zalos mark in the same symbolic style (#80).
 
 ### Optimized
