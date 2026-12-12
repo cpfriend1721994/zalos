@@ -91,7 +91,7 @@ ColumnLayout {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width * 0.84
                     height: 50
-                    radius: 4
+                    radius: Theme.radiusSmall
                     color: (ThemeManager.cardBackgroundColor)
                     border.color: ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
                     border.width: 1.5
@@ -103,8 +103,8 @@ ColumnLayout {
                         anchors.rightMargin: 4
                         width: Math.min(38, parent.width - 8)
                         height: 16
-                        radius: 3
-                        color: "#FFFFFF"
+                        radius: Theme.radiusSmall
+                        color: ThemeManager.surfaceColor
                         border.color: Theme.zaloBlue
                         border.width: 1
 
@@ -112,8 +112,8 @@ ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 2
                             spacing: 2
-                            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 4; radius: 2; color: Theme.zaloBlue }
-                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: "#94A3B8" }
+                            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 4; radius: width / 2; color: Theme.zaloBlue }
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: ThemeManager.placeholderColor }
                         }
                     }
                 }
@@ -123,7 +123,7 @@ ColumnLayout {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width
                     height: 6
-                    radius: 3
+                    radius: Theme.radiusSmall
                     color: ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
                 }
             }
@@ -145,7 +145,7 @@ ColumnLayout {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width * 0.84
                     height: 50
-                    radius: 4
+                    radius: Theme.radiusSmall
                     color: (ThemeManager.cardBackgroundColor)
                     border.color: !ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
                     border.width: 1.5
@@ -156,7 +156,7 @@ ColumnLayout {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width
                     height: 6
-                    radius: 3
+                    radius: Theme.radiusSmall
                     color: !ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
                 }
             }

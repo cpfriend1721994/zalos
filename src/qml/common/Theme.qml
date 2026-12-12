@@ -21,6 +21,7 @@ QtObject {
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: "#FFFFFF"
     readonly property color textOnWarning: "#1F1400"
+    readonly property color warningColor: "#F59E0B"
     readonly property color logoPlate: "#FFFFFF"
     readonly property color linkColor: ThemeManager.uiLinkColor
     readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColorHex() + ";text-decoration:none}</style>"

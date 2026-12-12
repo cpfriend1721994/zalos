@@ -539,7 +539,7 @@ ColumnLayout {
                         ZIcon {
                             anchors.centerIn: parent
                             name: "zalos"
-                            size: 22
+                            size: 17
                             color: Theme.zaloBlueTonalText
                         }
                     }
@@ -691,7 +691,7 @@ ColumnLayout {
                                       ? "smartphone"
                                       : (devRow.platformKind === "web" ? "globe"
                                       : (devRow.platformKind === "pc" ? "zalos" : "laptop"))
-                                size: devRow.isCompanion && devRow.platformKind === "pc" ? 22 : 17
+                                size: 17
                                 color: Theme.zaloBlueTonalText
                             }
                         }

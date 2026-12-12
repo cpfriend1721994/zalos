@@ -12,7 +12,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: aboutHeaderRow.implicitHeight + 28
-        radius: 12
+        radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         RowLayout {
@@ -61,7 +61,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: aboutMetaCol.implicitHeight + 24
-        radius: 10
+        radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         ColumnLayout {
@@ -228,7 +228,7 @@ ColumnLayout {
             visible: ZaloClient.updates.updatingApp
             Layout.fillWidth: true
             Layout.preferredHeight: 6
-            radius: 3
+            radius: height / 2
             color: ThemeManager.hoverColor
 
             Rectangle {
@@ -236,7 +236,7 @@ ColumnLayout {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
-                radius: 3
+                radius: height / 2
                 color: Theme.zaloBlue
             }
         }

@@ -25,7 +25,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: syncContentCol.implicitHeight + 32
-        radius: 10
+        radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         ColumnLayout {

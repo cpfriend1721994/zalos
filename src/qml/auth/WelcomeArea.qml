@@ -220,7 +220,7 @@ Rectangle {
                                 width: Theme.dp(20)
                                 height: Theme.dp(20)
                                 radius: Theme.dp(10)
-                                color: "#FBBF24"
+                                color: Theme.warningColor
                                 anchors.top: parent.top
                                 anchors.topMargin: Theme.dp(16)
                                 anchors.left: parent.left
@@ -247,7 +247,7 @@ Rectangle {
                             width: Theme.dp(110)
                             height: Theme.dp(130)
                             radius: Theme.dp(10)
-                            color: "#FFFFFF"
+                            color: ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
 
@@ -264,13 +264,13 @@ Rectangle {
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: Font.DemiBold
-                                    color: "#1E293B"
+                                    color: ThemeManager.textColor
                                 }
 
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
-                                Rectangle { Layout.preferredWidth: Theme.dp(45); Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: "#93C5FD" }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: ThemeManager.accentTonalColor }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: ThemeManager.accentTonalColor }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: ThemeManager.accentTonalColor }
+                                Rectangle { Layout.preferredWidth: Theme.dp(45); Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: ThemeManager.accentTonalColor }
 
                                 Item { Layout.fillHeight: true }
 
@@ -288,7 +288,7 @@ Rectangle {
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTiny
                                         font.weight: Font.DemiBold
-                                        color: "#FFFFFF"
+                                        color: Theme.textOnColor
                                     }
                                 }
                             }
@@ -325,13 +325,13 @@ Rectangle {
                             width: Theme.dp(60)
                             height: Theme.dp(40)
                             radius: Theme.dp(8)
-                            color: "#A855F7"
+                            color: ThemeManager.accentColor
 
                             ZIcon {
                                 anchors.centerIn: parent
                                 name: "image"
                                 size: 20
-                                color: "#FFFFFF"
+                                color: Theme.textOnColor
                             }
                         }
 
@@ -343,7 +343,7 @@ Rectangle {
                             width: Theme.dp(70)
                             height: Theme.dp(34)
                             radius: Theme.dp(8)
-                            color: "#FCD34D"
+                            color: Theme.warningColor
                         }
 
                         Rectangle {
@@ -358,7 +358,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: "chevron_down"
                                 size: 28
-                                color: "#FFFFFF"
+                                color: Theme.textOnColor
                             }
                         }
 
@@ -369,7 +369,7 @@ Rectangle {
                             width: Theme.dp(110)
                             height: Theme.dp(75)
                             radius: Theme.dp(8)
-                            color: "#FBBF24"
+                            color: Theme.warningColor
 
                             Rectangle {
                                 anchors.top: parent.top
@@ -377,7 +377,7 @@ Rectangle {
                                 width: Theme.dp(40)
                                 height: Theme.dp(12)
                                 radius: Theme.dp(4)
-                                color: "#F59E0B"
+                                color: Theme.warningColor
                             }
 
                             Rectangle {
@@ -385,7 +385,7 @@ Rectangle {
                                 width: Theme.dp(90)
                                 height: Theme.dp(50)
                                 radius: Theme.dp(6)
-                                color: "#FFFFFF"
+                                color: ThemeManager.surfaceColor
                             }
                         }
                     }
@@ -400,13 +400,13 @@ Rectangle {
                             height: Theme.dp(120)
                             radius: Theme.dp(16)
                             color: (ThemeManager.warningBackgroundColor)
-                            border.color: "#F59E0B"
+                            border.color: Theme.warningColor
                             border.width: 1.5
 
                             ColumnLayout {
                                 anchors.centerIn: parent
                                 spacing: Theme.dp(8)
-                                ZIcon { Layout.alignment: Qt.AlignHCenter; name: "clip"; size: 36; color: "#F59E0B" }
+                                ZIcon { Layout.alignment: Qt.AlignHCenter; name: "clip"; size: 36; color: Theme.warningColor }
                                 Text { Layout.alignment: Qt.AlignHCenter; text: "1 GB"; font.family: Theme.fontFamily; font.weight: Font.DemiBold; font.pixelSize: Theme.fontTitleLarge; color: "#D97706" }
                             }
                         }

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Symbolic Icons:** the monochrome tray icon is the Z mark alone, without the round background (#80).
 - **Round Section and Device Icons:** the icons at the head of the security and devices sections are round and use the theme's accent colour. The current device and the Zalo PC entry in linked devices show the Zalos mark in the same symbolic style (#80).
+- **Design Consistency:** the Zalos mark in linked devices is the same size as the other device icons. The welcome slides, the notification and appearance previews, the composer urgency chip and the screenshot crop use theme colours instead of fixed colours, and settings corners use the theme's radius sizes.
 - **GNOME Window Colours:** on GNOME, System mode uses the Adwaita window, view and card colours in light and dark, and the navigation rail takes the neutral sidebar colour instead of the accent. Colours from a custom `gtk.css` are no longer read.
 - **GNOME Accent Text:** accent-coloured text in System mode is kept within the lightness range GNOME uses, so it stays readable in light and dark.
 

@@ -61,13 +61,13 @@ ColumnLayout {
                     x: 4; y: 4
                     width: 22
                     height: parent.height - 8
-                    radius: 4
+                    radius: Theme.radiusSmall
                     readonly property color lightRailColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "rail")
                     color: lightRailColor
 
                     Rectangle {
-                        width: 10; height: 10; radius: 5
-                        color: "#FFFFFF"
+                        width: 10; height: 10; radius: width / 2
+                        color: appearanceTab.previewFor(0, ThemeManager.lightVariant, "surface")
                         anchors.top: parent.top
                         anchors.topMargin: 4
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -78,12 +78,12 @@ ColumnLayout {
                     x: 30; y: 4
                     width: parent.width - 34
                     height: parent.height - 8
-                    radius: 4
+                    radius: Theme.radiusSmall
                     readonly property color lightChatColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "chat")
                     color: lightChatColor
 
                     Rectangle {
-                        width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                        width: Math.min(44, parent.width - 16); height: 18; radius: Theme.radiusSmall
                         readonly property color lightBubbleColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "bubbleMine")
                         color: lightBubbleColor
                         anchors.bottom: parent.bottom
@@ -106,13 +106,13 @@ ColumnLayout {
                     x: 4; y: 4
                     width: 22
                     height: parent.height - 8
-                    radius: 4
+                    radius: Theme.radiusSmall
                     readonly property color darkRailColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "rail")
                     color: darkRailColor
 
                     Rectangle {
-                        width: 10; height: 10; radius: 5
-                        color: "#64748B"
+                        width: 10; height: 10; radius: width / 2
+                        color: appearanceTab.previewFor(1, ThemeManager.darkVariant, "surface")
                         anchors.top: parent.top
                         anchors.topMargin: 4
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -123,12 +123,12 @@ ColumnLayout {
                     x: 30; y: 4
                     width: parent.width - 34
                     height: parent.height - 8
-                    radius: 4
+                    radius: Theme.radiusSmall
                     readonly property color darkChatColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "chat")
                     color: darkChatColor
 
                     Rectangle {
-                        width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                        width: Math.min(44, parent.width - 16); height: 18; radius: Theme.radiusSmall
                         readonly property color darkBubbleColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "bubbleMine")
                         color: darkBubbleColor
                         anchors.bottom: parent.bottom
@@ -152,12 +152,12 @@ ColumnLayout {
                     x: 4; y: 4
                     width: 22
                     height: parent.height - 8
-                    radius: 4
+                    radius: Theme.radiusSmall
                     readonly property color systemRailColor: ThemeManager.systemPreviewColor("rail")
                     color: systemRailColor
 
                     Rectangle {
-                        width: 10; height: 10; radius: 5
+                        width: 10; height: 10; radius: width / 2
                         color: ThemeManager.systemPreviewDark() ? "#64748B" : "#FFFFFF"
                         anchors.top: parent.top
                         anchors.topMargin: 4
@@ -169,12 +169,12 @@ ColumnLayout {
                     x: 30; y: 4
                     width: parent.width - 34
                     height: parent.height - 8
-                    radius: 4
+                    radius: Theme.radiusSmall
                     readonly property color systemChatColor: ThemeManager.systemPreviewColor("chat")
                     color: systemChatColor
 
                     Rectangle {
-                        width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                        width: Math.min(44, parent.width - 16); height: 18; radius: Theme.radiusSmall
                         readonly property color systemBubbleColor: ThemeManager.systemPreviewColor("bubbleMine")
                         color: systemBubbleColor
                         anchors.bottom: parent.bottom

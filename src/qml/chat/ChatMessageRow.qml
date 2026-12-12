@@ -564,7 +564,7 @@ Item {
                     implicitWidth: urgencyText.implicitWidth + 12
                     implicitHeight: 18
                     radius: 9
-                    color: urgency === 2 ? Theme.badgeRed : "#F59E0B"
+                    color: urgency === 2 ? Theme.badgeRed : Theme.warningColor
                     Text {
                         textFormat: Text.PlainText
                         id: urgencyText

@@ -273,8 +273,8 @@ Item {
                     y: previewImage.y + root.selY
                     width: root.selW
                     height: root.selH
-                    color: root.mode === "crop" ? "transparent" : "#33F59E0B"
-                    border.color: root.mode === "crop" ? Theme.zaloBlue : "#F59E0B"
+                    color: root.mode === "crop" ? "transparent" : Qt.alpha(Theme.warningColor, 0.2)
+                    border.color: root.mode === "crop" ? Theme.zaloBlue : Theme.warningColor
                     border.width: 2
                     radius: Theme.dp(2)
                 }

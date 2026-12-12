@@ -153,7 +153,7 @@ Rectangle {
             visible: !bar.overflow
             iconName: "priority_high"
             iconColor: ZaloClient.composerUrgency === 2 ? Theme.badgeRed
-                     : ZaloClient.composerUrgency === 1 ? "#F59E0B"
+                     : ZaloClient.composerUrgency === 1 ? Theme.warningColor
                      : (tbUrgency.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
             tooltip: I18n.t("Đánh dấu tin Quan trọng / Khẩn cấp", "Mark as Important / Urgent")
             onClicked: ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3)

@@ -2153,7 +2153,7 @@ Rectangle {
                                 implicitWidth: urgencyChipText.implicitWidth + 12
                                 implicitHeight: 20
                                 radius: 10
-                                color: ZaloClient.composerUrgency === 2 ? Theme.badgeRed : "#F59E0B"
+                                color: ZaloClient.composerUrgency === 2 ? Theme.badgeRed : Theme.warningColor
                                 Text {
                                     textFormat: Text.PlainText
                                     id: urgencyChipText

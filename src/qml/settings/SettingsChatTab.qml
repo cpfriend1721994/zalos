@@ -103,7 +103,7 @@ ColumnLayout {
                                 anchors.leftMargin: Theme.dp(6)
                                 width: Theme.dp(32)
                                 height: Theme.dp(3)
-                                radius: 1
+                                radius: height / 2
                                 color: ThemeManager.placeholderColor
                                 opacity: 0.55
                             }
@@ -139,7 +139,7 @@ ColumnLayout {
                         anchors.leftMargin: Theme.dp(6)
                         width: Theme.dp(34)
                         height: Theme.dp(3)
-                        radius: 1
+                        radius: height / 2
                         color: ThemeManager.secondaryTextColor
                         opacity: 0.45
                     }
@@ -159,7 +159,7 @@ ColumnLayout {
                         anchors.leftMargin: Theme.dp(6)
                         width: Theme.dp(28)
                         height: Theme.dp(3)
-                        radius: 1
+                        radius: height / 2
                         color: Theme.zaloBlue
                         opacity: 0.45
                     }
@@ -216,7 +216,7 @@ ColumnLayout {
                         Rectangle {
                             Layout.preferredWidth: Theme.dp(46)
                             Layout.preferredHeight: Theme.dp(3)
-                            radius: 1
+                            radius: height / 2
                             color: ThemeManager.placeholderColor
                             opacity: 0.55
                         }
@@ -381,13 +381,13 @@ ColumnLayout {
                 implicitHeight: 4
                 width: opacitySlider.availableWidth
                 height: implicitHeight
-                radius: 2
+                radius: height / 2
                 color: ThemeManager.borderColor
                 Rectangle {
                     width: opacitySlider.visualPosition * parent.width
                     height: parent.height
                     color: Theme.zaloBlue
-                    radius: 2
+                    radius: height / 2
                 }
             }
         }
