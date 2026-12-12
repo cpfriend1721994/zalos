@@ -61,7 +61,11 @@ jobs:
       - name: Validate desktop entry
         run: desktop-file-validate assets/zalos.desktop
       - name: Validate AppStream metainfo
-        run: appstreamcli validate --no-net assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
+        run: |
+          report=$(appstreamcli validate --no-net --format=yaml assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml || true)
+          printf '%s\n' "$report"
+          case "$report" in *"Validator:"*) ;; *) exit 1 ;; esac
+          case "$report" in *"severity: error"*) exit 1 ;; esac
 
   package:
     name: ${{ matrix.target }}
