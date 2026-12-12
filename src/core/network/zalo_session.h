@@ -330,7 +330,7 @@ signals:
     void syncV2RequestAcked(int err);
     void syncV2ReleaseAcked(const QString& reqId);
     void syncV2RequestSent();
-    void controlReceived(const QString& actType, const QString& act, const QJsonValue& data);
+    void controlReceived(const QString& actType, const QString& act, const QJsonValue& data, bool replayed);
 
 public:
     QJsonObject kikiAssistantConfig() const {
@@ -352,7 +352,7 @@ private:
     void sendApi(const QString& service, const QString& path, bool post, const QJsonObject& params, Callback cb,
                  const QHash<QString, QString>& extraQuery, int hostIndex);
     void pullServerQueues();
-    void handleControls(const QJsonArray& controls);
+    void handleControls(const QJsonArray& controls, bool replayed = false);
     void emitReactionArrays(const QJsonObject& data, bool users, bool groups, bool live);
     void emitMessageBuckets(const QJsonObject& data, bool isOld);
     QUrl makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion = true) const;
@@ -385,7 +385,7 @@ public:
 private:
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
-    void handleControlsForTesting(const QJsonArray& controls) { handleControls(controls); }
+    void handleControlsForTesting(const QJsonArray& controls, bool replayed = false) { handleControls(controls, replayed); }
     void applyHeadersForTesting(QNetworkRequest& req, bool isPost = false) const { applyHeaders(req, isPost); }
     int pendingWsFrameCountForTesting() const { return m_pendingWsFrames.size(); }
     QJsonValue queueCursorForTesting(int cmd, int subCmd) const { return m_queueCursors.value((cmd << 8) | subCmd); }
@@ -440,6 +440,7 @@ private:
     QList<PendingWsFrame> m_pendingWsFrames;
     QHash<int, int> m_pullPages;
     QHash<int, QJsonValue> m_queueCursors;
+    QSet<int> m_catchUpCmds;
     bool m_queueCursorsLoaded{false};
     QTimer m_queueCursorSaveTimer;
     QString m_wsAttempt;

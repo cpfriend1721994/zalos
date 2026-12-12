@@ -273,6 +273,7 @@ void ZaloClient::muteConversationFor(const QString& id, int seconds) {
                             + friendlyError(error, code));
                 return;
             }
+            ++m_muteSyncEpoch;
             if (mute) {
                 m_mutedIds.insert(id);
                 m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);

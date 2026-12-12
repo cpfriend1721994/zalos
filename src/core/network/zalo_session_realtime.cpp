@@ -70,6 +70,7 @@ void ZaloSession::connectRealtime() {
         m_cipherKey.clear();
         m_serverQueues.clear();
         m_pullPages.clear();
+        m_catchUpCmds.clear();
         if (m_ws) {
             m_ws->deleteLater();
             m_ws = nullptr;
@@ -273,7 +274,9 @@ void ZaloSession::pullServerQueues() {
     for (const auto& q : std::as_const(m_serverQueues)) {
         if (isHistoryQueue(q.first, q.second)) continue;
         const int queueKey = (q.first << 8) | q.second;
-        sendWs(q.first, q.second, initialPullPayload(m_queueCursors.value(queueKey)), QStringLiteral("reqId"));
+        const QJsonValue cursor = m_queueCursors.value(queueKey);
+        if (isValidQueueCursor(cursor)) m_catchUpCmds.insert(q.first);
+        sendWs(q.first, q.second, initialPullPayload(cursor), QStringLiteral("reqId"));
     }
 }
 
@@ -397,6 +400,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         m_cipherKey = parsed.value("key").toString();
         m_serverQueues.clear();
         m_pullPages.clear();
+        m_catchUpCmds.clear();
         if (parsed.value("data").isString()) {
             bool authOk = false;
             const QByteArray body = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
@@ -500,6 +504,8 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     }
 
     const QJsonObject next = nextPullPage(data, cmd, subCmd);
+    const bool replayed = m_catchUpCmds.contains(cmd) && !isHistoryQueue(cmd, subCmd);
+    if (next.isEmpty()) m_catchUpCmds.remove(cmd);
     const int queueKey = (cmd << 8) | subCmd;
     if (!isHistoryQueue(cmd, subCmd)) {
         const QJsonValue cursor = extractQueueCursor(data, cmd, subCmd);
@@ -595,7 +601,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     }
 
     if (cmd == 601 || cmd == 603 || cmd == 604) {
-        handleControls(data.value("controls").toArray());
+        handleControls(data.value("controls").toArray(), replayed);
         emitReactionArrays(data, true, true, true);
     }
 }
@@ -654,7 +660,7 @@ void ZaloSession::emitMessageBuckets(const QJsonObject& data, bool isOld) {
     if (!groups.isEmpty()) emit messagesReceived(groups, true, isOld);
 }
 
-void ZaloSession::handleControls(const QJsonArray& controls) {
+void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
     for (const QJsonValue& v : controls) {
         const QJsonValue rawContent = v.toObject().value("content");
         const QJsonObject content = rawContent.isString()
@@ -687,7 +693,7 @@ void ZaloSession::handleControls(const QJsonArray& controls) {
                     const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
                     cdata = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
                 }
-                emit controlReceived("pin_board", act, cdata);
+                emit controlReceived("pin_board", act, cdata, replayed);
             } else if (act != "req") {
                 QJsonValue parsedData = content.value("data");
                 if (parsedData.isString()) {
@@ -709,7 +715,7 @@ void ZaloSession::handleControls(const QJsonArray& controls) {
                 const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
                 data = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
             }
-            emit controlReceived(type, content.value("act").toString(), data);
+            emit controlReceived(type, content.value("act").toString(), data, replayed);
         }
     }
 }

@@ -274,6 +274,32 @@ struct MuteSnapshot {
     QHash<QString, qint64> until;
 };
 
+struct MuteWindow {
+    bool muted{false};
+    qint64 untilMs{0};
+};
+
+inline qint64 normalizeMuteSec(qint64 ts) {
+    return ts > 100000000000LL ? ts / 1000 : ts;
+}
+
+inline MuteWindow muteWindowFor(qint64 duration, qint64 muteMode, qint64 startTime, qint64 systemTime,
+                                qint64 currentTime, qint64 localNowSec) {
+    const bool infinite = duration < 0 || muteMode == 2 || muteMode == 3;
+    if (infinite) return MuteWindow{true, 0};
+    if (duration == 0) return MuteWindow{};
+    const qint64 system = systemTime > 0 ? normalizeMuteSec(systemTime) : 0;
+    const qint64 start = startTime > 0 ? normalizeMuteSec(startTime) : 0;
+    const qint64 current = currentTime > 0 ? normalizeMuteSec(currentTime) : 0;
+    qint64 until = 0;
+    if (current > 0 && system > 0) until = localNowSec + (duration - (current - system));
+    else if (start > 0) until = start + duration;
+    else if (system > 0) until = system + duration;
+    else until = localNowSec + duration;
+    if (until <= localNowSec) return MuteWindow{};
+    return MuteWindow{true, until * 1000};
+}
+
 inline qint64 jsonInt(const QJsonValue& v) {
     return v.toVariant().toLongLong();
 }
@@ -297,27 +323,27 @@ inline QString muteEntryId(const QJsonObject& e) {
     return {};
 }
 
-inline MuteSnapshot parseMuteSnapshot(const QJsonValue& value, qint64 fallbackNowSec) {
+inline MuteSnapshot parseMuteSnapshot(const QJsonValue& value, qint64 localNowSec) {
     const QJsonObject obj = value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object() : value.toObject();
     MuteSnapshot out;
     if (jsonInt(obj.value("error_code")) != 0) return out;
     out.valid = obj.value("chatEntries").isArray() || obj.value("groupChatEntries").isArray();
-    qint64 nowSec = jsonInt(obj.value("systemTime"));
-    if (nowSec > 100000000000LL) nowSec /= 1000;
-    if (nowSec <= 0) nowSec = fallbackNowSec;
+    const qint64 topSystem = jsonInt(obj.value("systemTime"));
+    const qint64 topCurrent = jsonInt(obj.value("currentTime"));
     for (const char* key : {"chatEntries", "groupChatEntries"}) {
         for (const QJsonValue& v : obj.value(key).toArray()) {
             const QJsonObject e = v.toObject();
             const QString id = muteEntryId(e);
             if (id.isEmpty()) continue;
-            const qint64 muteMode = jsonInt(e.value("muteMode"));
-            const qint64 duration = jsonInt(e.value("duration"));
-            qint64 start = jsonInt(e.value("startTime"));
-            if (start > 100000000000LL) start /= 1000;
-            const bool infinite = duration == -1 || muteMode == 2 || muteMode == 3;
-            if (!infinite && (duration == 0 || start + duration < nowSec)) continue;
+            const qint64 entrySystem = jsonInt(e.value("systemTime"));
+            const qint64 entryCurrent = jsonInt(e.value("currentTime"));
+            const MuteWindow window = muteWindowFor(jsonInt(e.value("duration")), jsonInt(e.value("muteMode")),
+                                                    jsonInt(e.value("startTime")),
+                                                    entrySystem > 0 ? entrySystem : topSystem,
+                                                    entryCurrent > 0 ? entryCurrent : topCurrent, localNowSec);
+            if (!window.muted) continue;
             out.muted.insert(id);
-            out.until.insert(id, !infinite && duration > 0 ? (start + duration) * 1000 : 0);
+            out.until.insert(id, window.untilMs);
         }
     }
     return out;

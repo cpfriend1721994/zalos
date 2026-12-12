@@ -274,7 +274,7 @@ QString ZaloClient::ttlText(qint64 ttlMs) const {
     return L("%1 phút", "%1 minute(s)").arg(qMax<qint64>(1, ttlMs / 60000));
 }
 
-void ZaloClient::handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data) {
+void ZaloClient::handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data, bool replayed) {
     const QJsonObject obj = data.toObject();
     if (actType == "hidden_chat") {
         auto threadOf = [](const QJsonValue& v) {
@@ -309,20 +309,29 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         if (act == "update") loadAccountData();
         else if (act == "online_status") refreshPresence();
     } else if (actType == "mute") {
+        if (replayed) {
+            requestMuteSnapshot();
+            return;
+        }
         QString id = normalizeMuteId(idOf(obj.value("toId")));
         if (id.isEmpty()) id = muteEntryId(obj);
         if (id.isEmpty()) return;
         const qint64 muteMode = jsonInt(obj.value("muteMode"));
         const qint64 duration = jsonInt(obj.value("duration"));
-        const bool mute = (act == "set") && (duration != 0 || muteMode == 2 || muteMode == 3);
-        if (mute) {
-            m_mutedIds.insert(id);
-            m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);
-        } else {
+        ++m_muteSyncEpoch;
+        const bool clears = act != "set" || (duration == 0 && muteMode != 2 && muteMode != 3);
+        if (clears) {
             m_mutedIds.remove(id);
             m_muteUntil.remove(id);
+        } else {
+            const MuteWindow window = muteWindowFor(duration, muteMode, jsonInt(obj.value("startTime")),
+                                                    jsonInt(obj.value("systemTime")), jsonInt(obj.value("currentTime")),
+                                                    QDateTime::currentSecsSinceEpoch());
+            if (!window.muted) return;
+            m_mutedIds.insert(id);
+            m_muteUntil.insert(id, window.untilMs);
         }
-        m_conversationModel->setMuted(id, mute);
+        m_conversationModel->setMuted(id, !clears);
         if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
         if (id == m_currentConvId) emit currentConversationChanged();
     } else if (actType == "pinned_convers") {

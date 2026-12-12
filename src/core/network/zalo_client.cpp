@@ -1536,11 +1536,28 @@ void ZaloClient::loadAccountData() {
         finishJob();
     });
 
-    session->apiGet("profile", "/api/social/profile/getmute", {{"imei", session->imei()}},
-                    [this, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (gen != m_accountLoadGen || !ok) return;
-        const MuteSnapshot snap = parseMuteSnapshot(data, QDateTime::currentSecsSinceEpoch());
-        if (!snap.valid) return;
+    requestMuteSnapshot();
+    refreshBlockedUsers();
+}
+
+void ZaloClient::requestMuteSnapshot(int attempt) {
+    constexpr int kMaxMuteSnapshotAttempts = 3;
+    if (!m_isLoggedIn || !m_apiClient) return;
+    const quint64 gen = m_logoutGen;
+    const quint64 epoch = m_muteSyncEpoch;
+    m_apiClient->session()->apiGet("profile", "/api/social/profile/getmute",
+                                   {{"imei", m_apiClient->session()->imei()}},
+                                   [this, gen, epoch, attempt](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_logoutGen) return;
+        const MuteSnapshot snap = ok ? parseMuteSnapshot(data, QDateTime::currentSecsSinceEpoch()) : MuteSnapshot{};
+        if (!snap.valid || epoch != m_muteSyncEpoch) {
+            if (attempt + 1 < kMaxMuteSnapshotAttempts) {
+                QTimer::singleShot(attempt == 0 ? 2000 : 4000, this, [this, gen, attempt]() {
+                    if (gen == m_logoutGen) requestMuteSnapshot(attempt + 1);
+                });
+            }
+            return;
+        }
         m_conversationModel->beginBatch();
         for (const QString& id : snap.muted) m_conversationModel->setMuted(id, true);
         for (const QString& oldId : std::as_const(m_mutedIds)) {
@@ -1551,7 +1568,6 @@ void ZaloClient::loadAccountData() {
         m_muteUntil = snap.until;
         emit currentConversationChanged();
     });
-    refreshBlockedUsers();
 }
 
 void ZaloClient::loadGroupInfo(const QStringList& groupIds) {

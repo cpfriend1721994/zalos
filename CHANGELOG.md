@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Mute Sync:** timed mutes expire on the server clock, so a mute with a missing start time or a skewed local clock keeps the right end time. Expired timed mutes replayed after a reconnect no longer mute the conversation again, and replayed mute events resync from the server snapshot instead. A late mute snapshot can no longer overwrite a newer mute change, and failed resyncs retry twice.
 - **Conversation Mouse Focus:** clicking a conversation moves keyboard focus to the list, so the arrow keys scroll it (#79).
 
 ## [1.5.2] - 2026-12-11

@@ -1600,7 +1600,7 @@ private slots:
         QCOMPARE(convs->conversation("u-sync").name, QString::fromUtf8("Anh Tư"));
 
         emit session->controlReceived("group", "update", QJsonObject{{"groupId", "g-sync"}, {"groupName", "Fixture Team"},
-                                                                     {"sourceId", "u-sync"}});
+                                                                     {"sourceId", "u-sync"}}, false);
         QCOMPARE(convs->conversation("g-sync").name, QString("Fixture Team"));
         client.selectConversation("g-sync", "Fixture Team", "");
         bool notice = false;
@@ -1610,16 +1610,16 @@ private slots:
         }
         QVERIFY(notice);
 
-        emit session->controlReceived("mute", "set", QJsonObject{{"toId", "u-sync"}, {"duration", -1}, {"muteType", 1}});
+        emit session->controlReceived("mute", "set", QJsonObject{{"toId", "u-sync"}, {"duration", -1}, {"muteType", 1}}, false);
         QVERIFY(convs->conversation("u-sync").isMuted);
-        emit session->controlReceived("mute", "unset", QJsonObject{{"toId", "u-sync"}});
+        emit session->controlReceived("mute", "unset", QJsonObject{{"toId", "u-sync"}}, false);
         QVERIFY(!convs->conversation("u-sync").isMuted);
-        emit session->controlReceived("pinned_convers", "update", QJsonObject{{"action", 1}, {"pinIds", QJsonArray{"u" + QString("u-sync")}}});
+        emit session->controlReceived("pinned_convers", "update", QJsonObject{{"action", 1}, {"pinIds", QJsonArray{"u" + QString("u-sync")}}}, false);
         QVERIFY(convs->conversation("u-sync").isPinned);
-        emit session->controlReceived("mark_unread", "add", QJsonObject{{"convsUser", QJsonArray{QJsonObject{{"id", "u-sync"}}}}});
+        emit session->controlReceived("mark_unread", "add", QJsonObject{{"convsUser", QJsonArray{QJsonObject{{"id", "u-sync"}}}}}, false);
         QVERIFY(client.isMarkedUnread("u-sync"));
         QCOMPARE(convs->conversation("u-sync").unreadCount, 1);
-        emit session->controlReceived("mark_unread", "remove", QJsonObject{{"convsUser", QJsonArray{"u-sync"}}});
+        emit session->controlReceived("mark_unread", "remove", QJsonObject{{"convsUser", QJsonArray{"u-sync"}}}, false);
         QVERIFY(!client.isMarkedUnread("u-sync"));
         QCOMPARE(convs->conversation("u-sync").unreadCount, 0);
 
@@ -2266,7 +2266,7 @@ private slots:
                 QJsonObject{{"id", "g-long"}, {"muteMode", 3}, {"duration", 0}, {"startTime", now}},
             }},
         };
-        const auto snap = parseMuteSnapshot(obj, 0);
+        const auto snap = parseMuteSnapshot(obj, now);
         QCOMPARE(snap.muted, (QSet<QString>{"u-forever", "u-hour", "g-long"}));
         QCOMPARE(snap.until.value("u-forever"), qint64(0));
         QCOMPARE(snap.until.value("u-hour"), (now - 60 + 3600) * 1000);
@@ -2291,7 +2291,7 @@ private slots:
                 QJsonObject{{"id", "u-fixture"}, {"muteMode", 2}, {"duration", -1}},
             }},
         };
-        const auto looseSnap = parseMuteSnapshot(QString::fromUtf8(QJsonDocument(loose).toJson(QJsonDocument::Compact)), 0);
+        const auto looseSnap = parseMuteSnapshot(QString::fromUtf8(QJsonDocument(loose).toJson(QJsonDocument::Compact)), now);
         QVERIFY(looseSnap.valid);
         QCOMPARE(looseSnap.muted, (QSet<QString>{"1001", "1002", "2001", "u-fixture"}));
         QCOMPARE(looseSnap.until.value("1002"), (now - 60 + 3600) * 1000);

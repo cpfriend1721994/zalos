@@ -1767,7 +1767,7 @@ private slots:
         QCOMPARE(client.myGroupRole("g-fixture"), QString("admin"));
 
         emit client.apiClient()->session()->controlReceived("group", "add_admin", QJsonObject{
-            {"groupId", "g-fixture"}, {"sourceId", "u-owner"}, {"updateMembers", QJsonArray{QJsonObject{{"id", "u-peer"}}}}});
+            {"groupId", "g-fixture"}, {"sourceId", "u-owner"}, {"updateMembers", QJsonArray{QJsonObject{{"id", "u-peer"}}}}}, false);
         bool peerIsAdmin = false;
         for (const QVariant& m : client.groupMembers("g-fixture")) {
             if (m.toMap().value("id") == "u-peer") peerIsAdmin = m.toMap().value("role") == "admin";

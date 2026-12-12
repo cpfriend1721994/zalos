@@ -9,6 +9,66 @@ private slots:
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
 
+    void testMuteWindowUsesServerClockAndDropsExpiredReplays() {
+        using Zalos::Core::Network::Detail::muteWindowFor;
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+
+        const auto skewed = muteWindowFor(3600, 1, 0, now - 1000, now - 1000, now);
+        QVERIFY(skewed.muted);
+        QCOMPARE(skewed.untilMs, (now + 3600) * 1000);
+
+        QVERIFY(!muteWindowFor(60, 1, 0, now - 7200, now, now).muted);
+
+        const auto zeroStart = muteWindowFor(3600, 1, 0, now, 0, now);
+        QVERIFY(zeroStart.muted);
+        QCOMPARE(zeroStart.untilMs, (now + 3600) * 1000);
+
+        QVERIFY(!muteWindowFor(0, 1, now, now, now, now).muted);
+        QVERIFY(muteWindowFor(-1, 1, 0, 0, 0, now).muted);
+        QCOMPARE(muteWindowFor(-1, 1, 0, 0, 0, now).untilMs, qint64(0));
+
+        const auto ahead = muteWindowFor(3600, 1, 0, now + 500, now + 500, now);
+        QCOMPARE(ahead.untilMs, (now + 3600) * 1000);
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
+        const quint64 epoch0 = client.muteSyncEpochForTesting();
+
+        client.handleSyncControlForTesting("mute", "set",
+            QJsonObject{{"toId", "u-expired"}, {"duration", 60}, {"muteMode", 1},
+                        {"systemTime", now - 7200}, {"currentTime", now}}, false);
+        QVERIFY(!client.isThreadMutedForTesting("u-expired"));
+
+        client.handleSyncControlForTesting("mute", "set",
+            QJsonObject{{"toId", "u-replay"}, {"duration", 3600}, {"muteMode", 1},
+                        {"systemTime", now}, {"currentTime", now}}, true);
+        QVERIFY(!client.isThreadMutedForTesting("u-replay"));
+
+        client.handleSyncControlForTesting("mute", "set",
+            QJsonObject{{"toId", "u-hour"}, {"duration", 3600}, {"muteMode", 1},
+                        {"systemTime", now}, {"currentTime", now}}, false);
+        QVERIFY(client.isThreadMutedForTesting("u-hour"));
+        QVERIFY(client.muteSyncEpochForTesting() > epoch0);
+
+        client.handleSyncControlForTesting("mute", "unset",
+            QJsonObject{{"toId", "u-hour"}, {"duration", 3600}, {"muteMode", 1}}, false);
+        QVERIFY(!client.isThreadMutedForTesting("u-hour"));
+    }
+
+    void testMuteControlRoutesReplayFlagToClient() {
+        ZaloClient client;
+        auto* session = client.apiClient()->session();
+        QSignalSpy controlSpy(session, &Zalos::Core::Network::ZaloSession::controlReceived);
+        const QJsonArray controls{QJsonObject{{"content", QJsonObject{
+            {"act_type", "mute"}, {"act", "set"},
+            {"data", QJsonObject{{"toId", "u-route"}, {"duration", 600}, {"muteMode", 1}}}}}}};
+        session->handleControlsForTesting(controls, true);
+        QCOMPARE(controlSpy.count(), 1);
+        QCOMPARE(controlSpy.at(0).at(0).toString(), QStringLiteral("mute"));
+        QCOMPARE(controlSpy.at(0).at(3).toBool(), true);
+    }
+
     void testOfficialAccountDetectionPersists() {
         QVERIFY(ZaloClient::isOfficialAccountForTesting(QJsonObject{{"userId", "u-oa-1"}, {"type", 1}}));
         QVERIFY(ZaloClient::isOfficialAccountForTesting(QJsonObject{{"userId", "u-oa-2"}, {"oaInfo", QJsonObject{{"id", 1}}}}));
