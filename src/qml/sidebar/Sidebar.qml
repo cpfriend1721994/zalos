@@ -1309,6 +1309,7 @@ Rectangle {
                 now: convList.now
                 initialNow: convList.initialNow
                 onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
+                    convList.forceActiveFocus();
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);
                     else ZaloClient.selectConversation(convId, convName, convAvatar);
                 }

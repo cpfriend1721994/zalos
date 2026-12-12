@@ -67,18 +67,17 @@ ColumnLayout {
     component SectionBadge: Rectangle {
         id: badge
         property string iconName: "shield"
-        property bool accent: false
         Layout.preferredWidth: Theme.dp(36)
         Layout.preferredHeight: Theme.dp(36)
         Layout.alignment: Qt.AlignTop
-        radius: Theme.radiusMedium
-        color: badge.accent ? Theme.zaloBlueLight : ThemeManager.hoverColor
+        radius: width / 2
+        color: Theme.zaloBlueLight
 
         ZIcon {
             anchors.centerIn: parent
             name: badge.iconName
             size: 18
-            color: badge.accent ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
+            color: Theme.zaloBlueTonalText
         }
     }
 
@@ -116,7 +115,6 @@ ColumnLayout {
 
                 SectionBadge {
                     iconName: "lock"
-                    accent: ZaloClient.appLock.hasPasscode
                 }
 
                 ColumnLayout {
@@ -378,7 +376,6 @@ ColumnLayout {
 
                 SectionBadge {
                     iconName: "eye_off"
-                    accent: ZaloClient.hiddenChats.hasHiddenPin
                 }
 
                 ColumnLayout {
@@ -476,7 +473,6 @@ ColumnLayout {
 
                 SectionBadge {
                     iconName: "laptop"
-                    accent: false
                 }
 
                 ColumnLayout {
@@ -686,16 +682,17 @@ ColumnLayout {
                         Rectangle {
                             Layout.preferredWidth: Theme.dp(32)
                             Layout.preferredHeight: Theme.dp(32)
-                            radius: Theme.radiusSmall
-                            color: ThemeManager.hoverColor
+                            radius: width / 2
+                            color: Theme.zaloBlueLight
 
                             ZIcon {
                                 anchors.centerIn: parent
                                 name: (!devRow.isCompanion || devRow.platformKind === "mobile")
                                       ? "smartphone"
-                                      : (devRow.platformKind === "web" ? "globe" : "laptop")
-                                size: 17
-                                color: ThemeManager.secondaryTextColor
+                                      : (devRow.platformKind === "web" ? "globe"
+                                      : (devRow.platformKind === "pc" ? "zalos" : "laptop"))
+                                size: devRow.isCompanion && devRow.platformKind === "pc" ? 22 : 17
+                                color: Theme.zaloBlueTonalText
                             }
                         }
 
