@@ -641,6 +641,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                                          : (video ? L("Cuộc gọi video đến", "Incoming video call")
                                                   : L("Cuộc gọi thoại đến", "Incoming voice call"));
                 }
+                if (groupCall) item.text = L("Cuộc gọi nhóm đã kết thúc", "Group call ended");
                 QString duration;
                 if (!missed && seconds > 0) {
                     duration = seconds >= 60 ? L("%1 phút %2 giây", "%1 min %2 s").arg(seconds / 60).arg(seconds % 60)

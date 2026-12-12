@@ -10,6 +10,8 @@ Rectangle {
     property bool headerOverflow: false
     property bool headerSearchOverflow: false
     property bool searchOpen: false
+    property bool docsOpen: false
+    signal docsToggleRequested()
     readonly property list<var> noMemberAvatars: []
     signal headerTargetRequested()
     signal searchToggled()
@@ -188,6 +190,20 @@ Rectangle {
                     if (ZaloClient.currentConversationIsGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
                     else ZaloClient.startVideoCall();
                 }
+            }
+
+            ZIconButton {
+                id: btnOpenDocs
+                objectName: "headerOpenDocsButton"
+                visible: ZaloClient.currentConversationId.length > 0
+                         && ZaloClient.currentConversationId === ZaloClient.myCloudId
+                         && !bar.headerOverflow
+                iconName: "my_docs"
+                iconColor: bar.docsOpen ? Theme.zaloBlue : ThemeManager.textColor
+                highlighted: bar.docsOpen
+                pressTint: false
+                tooltip: bar.docsOpen ? I18n.t("Mở hội thoại", "Open chat") : I18n.t("Mở Tài liệu của tôi", "Open My Documents")
+                onClicked: bar.docsToggleRequested()
             }
 
             ZIconButton {

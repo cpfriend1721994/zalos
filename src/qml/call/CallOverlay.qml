@@ -318,44 +318,42 @@ Item {
         }
     }
 
-    component DeviceOptionRow: Rectangle {
-        id: devRow
-        property string labelText: ""
-        property bool selected: false
-        signal picked()
-        implicitHeight: Theme.dp(32)
-        height: Theme.dp(32)
-        radius: Theme.dp(6)
-        color: devMouse.containsMouse ? "#28FFFFFF" : (devRow.selected ? "#290068FF" : "#00000000")
+    function deviceLabels(devices: var, defaultLabel: string): var {
+        const labels = [defaultLabel];
+        if (!devices) return labels;
+        for (let i = 0; i < devices.length; ++i) labels.push(devices[i].name);
+        return labels;
+    }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 8
-            Text {
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                text: devRow.labelText
-                elide: Text.ElideRight
-                color: "#FFFFFF"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                font.weight: devRow.selected ? Font.DemiBold : Font.Normal
-            }
-            ZIcon {
-                visible: devRow.selected
-                name: "check"
-                size: 14
-                color: "#4DA3FF"
-            }
+    function deviceIndexOf(devices: var, selectedId: string): int {
+        if (selectedId.length === 0 || !devices) return 0;
+        for (let i = 0; i < devices.length; ++i) {
+            if (devices[i].deviceId === selectedId) return i + 1;
         }
-        MouseArea {
-            id: devMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: devRow.picked()
+        return 0;
+    }
+
+    function deviceIdAt(devices: var, index: int): string {
+        if (!devices) return "";
+        return index <= 0 || index > devices.length ? "" : devices[index - 1].deviceId;
+    }
+
+    component DeviceSection: RowLayout {
+        id: devSection
+        property string iconName: ""
+        property string labelText: ""
+        Layout.fillWidth: true
+        Layout.topMargin: Theme.dp(6)
+        spacing: Theme.dp(6)
+        ZIcon { name: devSection.iconName; size: 15; color: ThemeManager.secondaryTextColor }
+        Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: devSection.labelText
+            color: ThemeManager.secondaryTextColor
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            font.weight: Font.DemiBold
         }
     }
 
@@ -501,6 +499,19 @@ Item {
                 columns: Math.max(1, Math.ceil(Math.sqrt(groupTiles.count)))
                 spacing: Theme.dp(4)
                 property string lastSids: ""
+                property int featuredIndex: 0
+                property int featuredSid: 0
+                property bool featuredHasVideo: false
+
+                function computeFeaturedIndex(): int {
+                    for (let i = 0; i < groupTiles.count; ++i) {
+                        if (groupTiles.get(i).shared) return i;
+                    }
+                    for (let i = 0; i < groupTiles.count; ++i) {
+                        if (groupTiles.get(i).hasVideo) return i;
+                    }
+                    return 0;
+                }
 
                 ListModel {
                     id: groupTiles
@@ -523,6 +534,10 @@ Item {
                         const row = rows[i];
                         groupVideoGrid.putTile(i, row.sid, row.name, row.avatar, row.hasVideo, row.camOff, row.shared, sameLayout);
                     }
+                    groupVideoGrid.featuredIndex = groupVideoGrid.computeFeaturedIndex();
+                    const fi = groupVideoGrid.featuredIndex;
+                    groupVideoGrid.featuredSid = groupTiles.count > 0 ? groupTiles.get(fi).sid : 0;
+                    groupVideoGrid.featuredHasVideo = groupTiles.count > 0 && groupTiles.get(fi).hasVideo;
                 }
 
                 Connections {
@@ -536,6 +551,7 @@ Item {
                     model: groupTiles
                     delegate: Item {
                         id: memberTile
+                        required property int index
                         required property int sid
                         required property string name
                         required property string avatar
@@ -564,9 +580,10 @@ Item {
                         Loader {
                             id: memberVideo
                             anchors.fill: parent
-                            active: memberTile.hasVideo
+                            active: memberTile.hasVideo && !root.minimized
                             source: "../common/ZVideoView.qml"
                             onLoaded: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink)
+                            onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, null)
                         }
                         Connections {
                             target: memberVideo.item
@@ -619,6 +636,30 @@ Item {
                 }
             }
 
+            Item {
+                id: miniFeatured
+                objectName: "callMiniFeatured"
+                anchors.fill: parent
+                visible: root.minimized && groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0
+                readonly property int sid: groupVideoGrid.featuredSid
+                readonly property ZVideoView featuredView: miniFeaturedVideo.item as ZVideoView
+
+                Loader {
+                    id: miniFeaturedVideo
+                    anchors.fill: parent
+                    active: miniFeatured.visible
+                    source: "../common/ZVideoView.qml"
+                    onLoaded: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(miniFeatured.sid, miniFeatured.featuredView.videoSink)
+                    onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(miniFeatured.sid, null)
+                }
+                Connections {
+                    target: miniFeaturedVideo.item
+                    function onVideoSinkChanged(): void {
+                        if (ZaloClient.calls && miniFeatured.featuredView) ZaloClient.calls.setMemberVideoSink(miniFeatured.sid, miniFeatured.featuredView.videoSink);
+                    }
+                }
+            }
+
             Text {
                 textFormat: Text.PlainText
                 visible: !ZaloClient.multimediaAvailable && !!ZaloClient.calls && ZaloClient.calls.peerVideoActive && !root.minimized
@@ -657,6 +698,7 @@ Item {
                 visible: root.minimized && !root.hasAnyVideo
                 ZAvatar {
                     size: 36
+                    isGroup: !!(ZaloClient.calls && ZaloClient.calls.isGroup)
                     avatarUrl: ZaloClient.calls ? ZaloClient.calls.peerAvatar : ""
                     name: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                 }
@@ -701,6 +743,7 @@ Item {
                 ZAvatar {
                     anchors.fill: parent
                     size: avatarBox.d
+                    isGroup: !!(ZaloClient.calls && ZaloClient.calls.isGroup)
                     avatarUrl: ZaloClient.calls ? ZaloClient.calls.peerAvatar : ""
                     name: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                 }
@@ -1128,10 +1171,10 @@ Item {
         anchors.bottom: bar.top
         anchors.bottomMargin: 8
         width: Math.min(340, parent.width - 32)
-        height: Math.min(380, Math.max(120, root.height - bar.height - 28), devCol.implicitHeight + 24)
-        radius: 12
-        color: "#EB151A22"
-        border.color: "#45FFFFFF"
+        height: Math.min(440, Math.max(120, root.height - bar.height - 28), devCol.implicitHeight + Theme.dp(24))
+        radius: Theme.dp(8)
+        color: ThemeManager.surfaceColor
+        border.color: ThemeManager.borderColor
         border.width: 1
         clip: true
 
@@ -1139,158 +1182,85 @@ Item {
             id: devFlick
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.dp(12)
             contentHeight: devCol.implicitHeight
             clip: true
 
             ColumnLayout {
                 id: devCol
                 width: devFlick.width
-                spacing: 6
+                spacing: Theme.dp(6)
+
+                DeviceSection {
+                    iconName: "mic"
+                    labelText: I18n.t("Micro", "Microphone")
+                }
+
+                ZComboBox {
+                    objectName: "callMicSelect"
+                    Layout.fillWidth: true
+                    model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : null, I18n.t("Mặc định hệ thống", "System default"))
+                    currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedMicId : "")
+                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", root.deviceIdAt(ZaloClient.calls.audioInputDeviceList, index)); }
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
-                    ZIcon { name: "mic"; size: 15; color: "#9DB2CE" }
+                    Layout.topMargin: Theme.dp(4)
+                    spacing: Theme.dp(8)
                     Text {
                         Layout.fillWidth: true
-                        text: I18n.t("Micro", "Microphone")
-                        color: "#9DB2CE"
+                        textFormat: Text.PlainText
+                        text: I18n.t("Tự động điều chỉnh", "Automatic gain")
+                        color: ThemeManager.textColor
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
-                        font.weight: Font.DemiBold
                     }
-                }
-
-                DeviceOptionRow {
-                    Layout.fillWidth: true
-                    labelText: I18n.t("Mặc định hệ thống", "System default")
-                    selected: ZaloClient.calls ? ZaloClient.calls.selectedMicId.length === 0 : true
-                    onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", "")
-                }
-
-                Repeater {
-                    model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : 0
-                    delegate: DeviceOptionRow {
-                        id: micOpt
-                        required property CallDeviceView modelData
-                        Layout.fillWidth: true
-                        labelText: micOpt.modelData.name
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedMicId === micOpt.modelData.deviceId : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", micOpt.modelData.deviceId)
+                    ZSwitch {
+                        objectName: "callMicModeToggle"
+                        checked: ZaloClient.calls ? ZaloClient.calls.micAutoGain : true
+                        onToggled: (value) => { if (ZaloClient.calls) ZaloClient.calls.setMicAutoGain(value); }
                     }
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    spacing: 6
+                    Layout.topMargin: Theme.dp(4)
+                    spacing: Theme.dp(8)
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: I18n.t("Âm lượng micro", "Microphone volume")
-                        color: "#CFD3D8"
+                        color: ThemeManager.secondaryTextColor
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
-                    }
-                    Rectangle {
-                        id: micModeToggle
-                        objectName: "callMicModeToggle"
-                        property bool autoGain: ZaloClient.calls ? ZaloClient.calls.micAutoGain : true
-                        implicitWidth: micModeRow.implicitWidth + Theme.dp(14)
-                        implicitHeight: Theme.dp(20)
-                        radius: height / 2
-                        color: autoGain ? "#2A0068FF" : "#18FFFFFF"
-                        border.color: autoGain ? "#664C9BFF" : "#30FFFFFF"
-                        border.width: 1
-                        RowLayout {
-                            id: micModeRow
-                            anchors.centerIn: parent
-                            spacing: Theme.dp(4)
-                            Rectangle {
-                                width: Theme.dp(6)
-                                height: Theme.dp(6)
-                                radius: width / 2
-                                color: micModeToggle.autoGain ? "#4CD964" : "#9DB2CE"
-                            }
-                            Text {
-                                textFormat: Text.PlainText
-                                text: micModeToggle.autoGain
-                                      ? I18n.t("Tự động", "Auto")
-                                      : I18n.t("Thủ công", "Manual")
-                                color: micModeToggle.autoGain ? "#DCEBFF" : "#CFD3D8"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontTiny
-                                font.weight: Font.DemiBold
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (ZaloClient.calls) ZaloClient.calls.setMicAutoGain(!micModeToggle.autoGain)
-                        }
                     }
                     Text {
                         textFormat: Text.PlainText
                         text: TextUtils.numberText(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
-                        color: "#FFFFFF"
+                        color: ThemeManager.textColor
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                     }
                 }
 
-                Item {
+                ZSlider {
                     id: micVolumeSlider
                     objectName: "callMicVolumeSlider"
                     Layout.fillWidth: true
-                    height: 20
-
-                    Rectangle {
-                        id: micTrack
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width
-                        height: 6
-                        radius: 3
-                        color: "#38FFFFFF"
-
-                        Rectangle {
-                            height: parent.height
-                            width: Math.max(0, Math.min(1, (ZaloClient.calls ? ZaloClient.calls.micVolume : 100) / 100.0)) * parent.width
-                            radius: 3
-                            color: "#0068FF"
-                        }
-                    }
-
-                    Rectangle {
-                        width: 14
-                        height: 14
-                        radius: 7
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: Math.max(0, Math.min(parent.width - width,
-                                                ((ZaloClient.calls ? ZaloClient.calls.micVolume : 100) / 100.0) * (parent.width - width)))
-                        color: "#FFFFFF"
-                        border.color: "#0068FF"
-                        border.width: 2
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        function updateVol(mx: real): void {
-                            if (!ZaloClient.calls || width <= 0) return;
-                            var pct = Math.round(Math.max(0, Math.min(1, mx / width)) * 100);
-                            ZaloClient.calls.setMicVolume(pct);
-                        }
-                        onPressed: function(mouse) { updateVol(mouse.x); }
-                        onPositionChanged: function(mouse) { if (pressed) updateVol(mouse.x); }
-                    }
+                    from: 0
+                    to: 1
+                    stepSize: 0.01
+                    value: (ZaloClient.calls ? ZaloClient.calls.micVolume : 100) / 100.0
+                    onMoved: { if (ZaloClient.calls) ZaloClient.calls.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 6
-                    radius: 3
-                    color: "#22FFFFFF"
+                    height: Theme.dp(4)
+                    radius: height / 2
+                    color: ThemeManager.controlBorderColor
                     clip: true
 
                     Rectangle {
@@ -1299,95 +1269,38 @@ Item {
                         height: parent.height
                         readonly property int dbov: ZaloClient.calls ? Math.max(0, Math.min(60, ZaloClient.calls.micLevel)) : 60
                         width: Math.max(0, Math.min(1, (60 - micMeterFill.dbov) / 60.0)) * parent.width
-                        radius: 3
-                        color: micMeterFill.dbov <= 9 ? "#EF4444" : "#22C55E"
+                        radius: height / 2
+                        color: micMeterFill.dbov <= 9 ? ThemeManager.badgeColor : ThemeManager.successColor
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    height: 1
-                    color: "#24FFFFFF"
+
+                DeviceSection {
+                    iconName: "volume"
+                    labelText: I18n.t("Loa", "Speaker")
                 }
 
-                RowLayout {
+                ZComboBox {
+                    objectName: "callSpeakerSelect"
                     Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    spacing: 6
-                    ZIcon { name: "volume"; size: 15; color: "#9DB2CE" }
-                    Text {
-                        Layout.fillWidth: true
-                        text: I18n.t("Loa", "Speaker")
-                        color: "#9DB2CE"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: Font.DemiBold
-                    }
+                    model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : null, I18n.t("Mặc định hệ thống", "System default"))
+                    currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId : "")
+                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", root.deviceIdAt(ZaloClient.calls.audioOutputDeviceList, index)); }
                 }
 
-                DeviceOptionRow {
-                    Layout.fillWidth: true
-                    labelText: I18n.t("Mặc định hệ thống", "System default")
-                    selected: ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId.length === 0 : true
-                    onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", "")
-                }
-
-                Repeater {
-                    model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : 0
-                    delegate: DeviceOptionRow {
-                        id: spkOpt
-                        required property CallDeviceView modelData
-                        Layout.fillWidth: true
-                        labelText: spkOpt.modelData.name
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId === spkOpt.modelData.deviceId : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", spkOpt.modelData.deviceId)
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    height: 1
-                    color: "#24FFFFFF"
+                DeviceSection {
                     visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
+                    iconName: "camera"
+                    labelText: I18n.t("Camera", "Camera")
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    spacing: 6
+                ZComboBox {
+                    objectName: "callCameraSelect"
                     visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
-                    ZIcon { name: "camera"; size: 15; color: "#9DB2CE" }
-                    Text {
-                        Layout.fillWidth: true
-                        text: I18n.t("Camera", "Camera")
-                        color: "#9DB2CE"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                DeviceOptionRow {
                     Layout.fillWidth: true
-                    visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
-                    labelText: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
-                    selected: ZaloClient.calls ? ZaloClient.calls.selectedCameraId.length === 0 : true
-                    onPicked: if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice("")
-                }
-
-                Repeater {
-                    model: (root.deviceMenuOpen && ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
-                           ? ZaloClient.calls.cameraDeviceList : 0
-                    delegate: DeviceOptionRow {
-                        id: camOpt
-                        required property CallDeviceView modelData
-                        Layout.fillWidth: true
-                        labelText: camOpt.modelData.name
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedCameraId === camOpt.modelData.deviceId : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(camOpt.modelData.deviceId)
-                    }
+                    model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.cameraDeviceList : null, I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)"))
+                    currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.cameraDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedCameraId : "")
+                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(root.deviceIdAt(ZaloClient.calls.cameraDeviceList, index)); }
                 }
             }
         }
@@ -1415,7 +1328,7 @@ Item {
                 tip: ZaloClient.calls && ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
                 onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
             }
-            PillButton {
+            MiniButton {
                 visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing") && !!ZaloClient.calls
                 icon: "record"
                 on: !!(ZaloClient.calls && ZaloClient.calls.recording)

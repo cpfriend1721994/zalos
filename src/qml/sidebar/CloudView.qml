@@ -27,8 +27,11 @@ Rectangle {
     property int activeTab: 0
     property int sortMode: 0
     property string searchText: ""
-    property bool selectMode: false
+    property var menuTargets: []
+    signal messageRequested()
+    property int menuCount: 0
     property var selectedIds: []
+    property int selectedCount: 0
     property list<var> allItems: []
     property list<var> cloudItems: []
     readonly property list<var> displayItems: root.computeDisplayItems()
@@ -45,8 +48,7 @@ Rectangle {
     }
 
     function tabText(index: int): string {
-        const count = root.countFor(root.tabKeys[index]);
-        return count > 0 ? root.tabLabels[index] + " " + count : root.tabLabels[index];
+        return root.tabLabels[index] + " (" + root.countFor(root.tabKeys[index]) + ")";
     }
 
     function computeDisplayItems(): var {
@@ -77,12 +79,24 @@ Rectangle {
         return parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : key;
     }
 
+    function fileColor(ext: string): color {
+        if (ext === "doc" || ext === "docx" || ext === "odt" || ext === "rtf" || ext === "pages") return "#2B579A";
+        if (ext === "xls" || ext === "xlsx" || ext === "xlsm" || ext === "xlsb" || ext === "csv" || ext === "tsv" || ext === "ods" || ext === "numbers") return "#217346";
+        if (ext === "ppt" || ext === "pptx" || ext === "odp" || ext === "key") return "#D24726";
+        if (ext === "pdf" || ext === "epub" || ext === "mobi" || ext === "djvu") return "#E2574C";
+        if (ext === "gif" || ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "svg" || ext === "webp" || ext === "bmp" || ext === "ico" || ext === "tif" || ext === "tiff" || ext === "heic" || ext === "heif" || ext === "avif" || ext === "psd" || ext === "ai" || ext === "fig" || ext === "xd" || ext === "sketch" || ext === "raw" || ext === "cr2" || ext === "nef") return "#2E9E6B";
+        if (ext === "zip" || ext === "rar" || ext === "7z" || ext === "tar" || ext === "gz" || ext === "tgz" || ext === "bz2" || ext === "xz" || ext === "zst" || ext === "iso" || ext === "dmg" || ext === "cab") return "#8E6E53";
+        if (ext === "mp4" || ext === "mov" || ext === "avi" || ext === "mkv" || ext === "webm" || ext === "m4v" || ext === "mpg" || ext === "mpeg" || ext === "wmv" || ext === "flv" || ext === "3gp" || ext === "ogv") return "#7E57C2";
+        if (ext === "mp3" || ext === "wav" || ext === "flac" || ext === "aac" || ext === "ogg" || ext === "oga" || ext === "opus" || ext === "m4a" || ext === "wma" || ext === "mid" || ext === "midi" || ext === "aiff") return "#EC407A";
+        if (ext === "js" || ext === "ts" || ext === "jsx" || ext === "tsx" || ext === "py" || ext === "cpp" || ext === "c" || ext === "h" || ext === "hpp" || ext === "cs" || ext === "java" || ext === "kt" || ext === "go" || ext === "rs" || ext === "rb" || ext === "php" || ext === "swift" || ext === "dart" || ext === "sh" || ext === "bash" || ext === "zsh" || ext === "ps1" || ext === "bat" || ext === "sql" || ext === "html" || ext === "htm" || ext === "css" || ext === "scss" || ext === "json" || ext === "xml" || ext === "yaml" || ext === "yml" || ext === "toml" || ext === "ini" || ext === "env" || ext === "qml" || ext === "vue" || ext === "svelte") return "#0288D1";
+        if (ext === "exe" || ext === "msi" || ext === "apk" || ext === "aab" || ext === "ipa" || ext === "deb" || ext === "rpm" || ext === "appimage" || ext === "flatpak" || ext === "snap" || ext === "pkg" || ext === "jar" || ext === "bin" || ext === "run") return "#D97706";
+        if (ext === "db" || ext === "sqlite" || ext === "sqlite3" || ext === "bak" || ext === "zbak" || ext === "ttf" || ext === "otf" || ext === "woff" || ext === "woff2" || ext === "dwg" || ext === "dxf" || ext === "stl" || ext === "obj" || ext === "fbx" || ext === "blend") return "#00897B";
+        if (ext === "txt" || ext === "log" || ext === "md" || ext === "markdown" || ext === "rst" || ext === "tex" || ext === "srt" || ext === "vtt" || ext === "ass" || ext === "ics" || ext === "vcf") return "#607D8B";
+        return "#8A94A6";
+    }
+
     function formatFileSize(bytes: real): string {
-        if (!bytes || bytes <= 0) return "";
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-        if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-        return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+        return TextUtils.fileSize(bytes, I18n.currentLanguage === "en");
     }
 
     function formatItemTime(ts: real, timeStr: string): string {
@@ -99,30 +113,40 @@ Rectangle {
         return "image";
     }
 
+    function setSelection(ids: var): void {
+        root.selectedIds = ids;
+        root.selectedCount = ids.length;
+    }
+
     function isSelected(msgId: string): bool {
         return root.selectedIds.indexOf(msgId) >= 0;
     }
 
     function toggleSelected(msgId: string): void {
         if (msgId.length === 0) return;
-        const next = root.selectedIds.slice();
-        const at = next.indexOf(msgId);
-        if (at >= 0) next.splice(at, 1);
-        else next.push(msgId);
-        root.selectedIds = next;
+        const next = [];
+        let found = false;
+        for (let i = 0; i < root.selectedIds.length; ++i) {
+            if (root.selectedIds[i] === msgId) found = true;
+            else next.push(root.selectedIds[i]);
+        }
+        if (!found) next.push(msgId);
+        root.setSelection(next);
     }
 
     function clearSelection(): void {
-        root.selectedIds = [];
-        root.selectMode = false;
+        root.setSelection([]);
     }
 
     function refresh(): void {
         root.allItems = ZaloClient.cloudSharedItems("all");
         root.cloudItems = ZaloClient.cloudSharedItems(root.tabKeys[root.activeTab]);
-        const present = [];
-        for (let i = 0; i < root.cloudItems.length; ++i) present.push(JsonField.str(root.cloudItems[i], "msgId"));
-        root.selectedIds = root.selectedIds.filter(function(id) { return present.indexOf(id) >= 0; });
+        const kept = [];
+        for (let i = 0; i < root.cloudItems.length; ++i) {
+            const id = JsonField.str(root.cloudItems[i], "msgId");
+            if (root.selectedIds.indexOf(id) >= 0) kept.push(id);
+        }
+        root.setSelection(kept);
     }
 
     function openCloudItem(item: var): void {
@@ -132,21 +156,37 @@ Rectangle {
         if (kind === "link" || kind === "map") {
             if (url.length > 0) ZaloClient.openLink(url, title);
         } else if (kind === "bank") {
-            ZaloClient.openMyCloud();
+            root.messageRequested();
         } else {
             ZaloClient.openFileMessage(url, title);
         }
     }
 
-    function activateItem(item: var): void {
+    function itemClicked(item: var, card: Item, mouse: MouseEvent): void {
         const msgId = JsonField.str(item, "msgId");
-        if (root.selectMode) root.toggleSelected(msgId);
+        if (mouse.button === Qt.RightButton) root.showItemMenu(item, card, mouse.x, mouse.y);
+        else if (mouse.modifiers & Qt.ControlModifier) root.toggleSelected(msgId);
         else root.openCloudItem(item);
     }
 
-    function forwardSelected(): void {
-        if (!root.liveDocs || root.selectedIds.length === 0) return;
-        ZaloClient.openForwardModalMulti(root.selectedIds);
+    function showItemMenu(item: var, card: Item, mx: real, my: real): void {
+        const msgId = JsonField.str(item, "msgId");
+        const targets = root.isSelected(msgId) ? root.selectedIds.slice() : [msgId];
+        root.menuTargets = targets;
+        root.menuCount = targets.length;
+        const p = card.mapToItem(root, mx, my);
+        itemMenu.x = Math.max(8, Math.min(p.x, root.width - itemMenu.width - 8));
+        itemMenu.y = Math.max(8, Math.min(p.y, root.height - itemMenu.height - 8));
+        itemMenu.open();
+    }
+
+    function forwardMenuTargets(): void {
+        if (!root.liveDocs || root.menuCount === 0) return;
+        ZaloClient.openForwardModalMulti(root.menuTargets);
+    }
+
+    function openMenuMessage(): void {
+        root.messageRequested();
     }
 
     onActiveTabChanged: refresh()
@@ -154,17 +194,12 @@ Rectangle {
 
     Connections {
         target: ZaloClient
-        function onNavigationTabChanged(): void {
-            if (ZaloClient.currentNavigationTab === "cloud") root.refresh();
-        }
-        function onCurrentConversationChanged(): void {
-            if (ZaloClient.currentNavigationTab === "cloud") root.refresh();
-        }
+        function onCurrentConversationChanged(): void { root.refresh(); }
         function onSyncStateChanged(): void {
-            if (ZaloClient.currentNavigationTab === "cloud" && !ZaloClient.isSyncing) root.refresh();
+            if (!ZaloClient.isSyncing) root.refresh();
         }
         function onHistoryLoadingChanged(): void {
-            if (ZaloClient.currentNavigationTab === "cloud" && !ZaloClient.isLoadingHistory) root.refresh();
+            if (!ZaloClient.isLoadingHistory) root.refresh();
         }
     }
 
@@ -174,143 +209,63 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(56)
+            Layout.preferredHeight: tabFlick.height + Theme.dp(20)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(20)
-                anchors.rightMargin: Theme.dp(20)
-                spacing: Theme.dp(12)
-
-                Rectangle {
-                    width: Theme.dp(36)
-                    height: Theme.dp(36)
-                    radius: width / 2
-                    color: ThemeManager.accentTonalColor
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "my_docs"
-                        size: 20
-                        color: ThemeManager.accentTonalTextColor
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Text {
-                        Layout.fillWidth: true
-                        text: I18n.t("Tài liệu của tôi", "My Documents")
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSubtitle
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: I18n.t("Hiển thị tài liệu, ảnh và liên kết đã tải từ Tài liệu của tôi",
-                                     "Displays documents, photos, and links loaded from My Documents")
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-                }
-
-                Item { Layout.preferredWidth: 1 }
-
-                Rectangle {
-                    height: Theme.dp(34)
-                    width: openCloudChatBtn.implicitWidth + Theme.dp(24)
-                    radius: height / 2
-                    color: Theme.zaloBlue
-
-                    RowLayout {
-                        id: openCloudChatBtn
-                        anchors.centerIn: parent
-                        spacing: Theme.dp(6)
-
-                        ZIcon {
-                            name: "file_transfer"
-                            size: 16
-                            color: "#FFFFFF"
-                        }
-
-                        Text {
-                            text: I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            color: "#FFFFFF"
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.openMyCloud()
-                    }
-                }
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: tabFlow.implicitHeight + Theme.dp(20)
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
-
-            Flow {
-                id: tabFlow
+            Flickable {
+                id: tabFlick
+                objectName: "cloudSubTabsBar"
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: Theme.dp(20)
                 anchors.rightMargin: Theme.dp(20)
-                spacing: Theme.dp(8)
+                height: tabRow.implicitHeight + Theme.dp(4)
+                clip: true
+                contentWidth: tabRow.implicitWidth
+                contentHeight: tabRow.implicitHeight
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentWidth > width
 
-                Repeater {
-                    model: root.tabLabels
+                Row {
+                    id: tabRow
+                    height: implicitHeight
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.dp(6)
 
-                    Rectangle {
-                        id: tabChip
-                        required property string modelData
-                        required property int index
+                    Repeater {
+                        model: root.tabLabels
 
-                        height: Theme.dp(28)
-                        width: tabChipText.implicitWidth + Theme.dp(18)
-                        radius: height / 2
-                        color: root.activeTab === index
-                               ? ThemeManager.accentTonalColor
-                               : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
+                        Rectangle {
+                            id: tabChip
+                            required property string modelData
+                            required property int index
+                            readonly property bool on: root.activeTab === tabChip.index
 
-                        Text {
-                            textFormat: Text.PlainText
-                            id: tabChipText
-                            anchors.centerIn: parent
-                            text: root.tabText(tabChip.index)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontCaption
-                            font.weight: (root.activeTab === tabChip.index) ? Font.DemiBold : Font.Normal
-                            color: root.activeTab === tabChip.index
-                                   ? ThemeManager.accentTonalTextColor
-                                   : ThemeManager.secondaryTextColor
-                        }
+                            height: Math.max(Theme.dp(28), tabChipText.implicitHeight + Theme.dp(10))
+                            width: tabChipText.implicitWidth + Theme.dp(20)
+                            radius: height / 2
+                            color: tabChip.on ? Theme.zaloBlueLight : ThemeManager.hoverColor
 
-                        MouseArea {
-                            id: tabMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.activeTab = tabChip.index
+                            Text {
+                                id: tabChipText
+                                textFormat: Text.PlainText
+                                anchors.centerIn: parent
+                                text: root.tabText(tabChip.index)
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: tabChip.on ? Font.DemiBold : Font.Normal
+                                color: tabChip.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.activeTab = tabChip.index
+                            }
                         }
                     }
                 }
@@ -339,164 +294,6 @@ Rectangle {
                 onActivated: (index) => root.sortMode = index
             }
 
-            Rectangle {
-                height: Theme.dp(34)
-                width: selectBtnText.implicitWidth + Theme.dp(24)
-                radius: height / 2
-                color: root.selectMode ? ThemeManager.accentTonalColor : ThemeManager.hoverClearColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
-
-                Text {
-                    id: selectBtnText
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: root.selectMode ? I18n.t("Xong", "Done") : I18n.t("Chọn", "Select")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontCaption
-                    font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.selectMode) root.clearSelection();
-                        else root.selectMode = true;
-                    }
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(20)
-            Layout.rightMargin: Theme.dp(20)
-            Layout.topMargin: Theme.dp(8)
-            spacing: Theme.dp(10)
-            visible: root.selectMode
-
-            Text {
-                textFormat: Text.PlainText
-                text: I18n.t("Đã chọn ", "Selected ") + root.selectedIds.length
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-                font.weight: Font.DemiBold
-                color: ThemeManager.textColor
-            }
-
-            Text {
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                visible: !root.liveDocs
-                text: I18n.t("Mở Tài liệu của tôi để chuyển tiếp các mục đã chọn.",
-                             "Open My Documents to forward the selected items.")
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
-            }
-
-            Item {
-                Layout.fillWidth: true
-                visible: root.liveDocs
-            }
-
-            ZButton {
-                variant: "primary"
-                enabled: root.liveDocs && root.selectedIds.length > 0
-                text: I18n.t("Chuyển tiếp", "Forward")
-                onClicked: root.forwardSelected()
-            }
-
-            ZButton {
-                variant: "secondary"
-                enabled: root.selectedIds.length > 0
-                text: I18n.t("Bỏ chọn", "Clear")
-                onClicked: root.clearSelection()
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.margins: Theme.dp(20)
-            Layout.bottomMargin: Theme.dp(8)
-            implicitHeight: Math.max(Theme.dp(64), cloudBannerRow.implicitHeight + Theme.dp(24))
-            Layout.preferredHeight: implicitHeight
-            radius: Theme.radiusLarge
-            color: ThemeManager.surfaceColor
-            border.color: ThemeManager.borderColor
-            border.width: 1
-
-            RowLayout {
-                id: cloudBannerRow
-                anchors.fill: parent
-                anchors.margins: Theme.dp(12)
-                spacing: Theme.dp(14)
-
-                Rectangle {
-                    width: Theme.dp(38)
-                    height: Theme.dp(38)
-                    radius: width / 2
-                    color: ThemeManager.accentTonalColor
-
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "my_docs"
-                        size: 20
-                        color: ThemeManager.accentTonalTextColor
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 3
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.t("Kho lưu trữ Tài liệu của tôi", "My Documents storage")
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
-                        }
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.fillWidth: true
-                        text: I18n.t("Hiển thị tệp, ảnh và liên kết từ các tin nhắn Cloud đã tải về máy.",
-                                     "Shows files, photos, and links from loaded Cloud messages.")
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-                }
-
-                Rectangle {
-                    height: 28
-                    width: countBadgeText.implicitWidth + 18
-                    radius: 14
-                    color: ThemeManager.hoverColor
-
-                    Text {
-                        textFormat: Text.PlainText
-                        id: countBadgeText
-                        anchors.centerIn: parent
-                        text: root.displayItems.length + " " + I18n.t("mục", "items")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
-                    }
-                }
-            }
         }
 
         Item {
@@ -505,7 +302,7 @@ Rectangle {
 
             ZKeyList {
                 id: cloudList
-                onActivated: function(index) { if (index >= 0) root.activateItem(root.displayItems[index]); }
+                onActivated: function(index) { if (index >= 0) root.openCloudItem(root.displayItems[index]); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
@@ -520,15 +317,16 @@ Rectangle {
 
                 model: root.displayItems
 
-                section.property: root.sortMode <= 1 ? "dayKey" : ""
+                section.property: "dayKey"
                 section.criteria: ViewSection.FullString
                 section.delegate: Item {
                     id: daySection
                     required property string section
                     width: cloudList.width
-                    height: Theme.dp(28)
+                    height: root.sortMode <= 1 ? Theme.dp(28) : 0
 
                     Text {
+                        visible: root.sortMode <= 1
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.dp(4)
@@ -567,28 +365,11 @@ Rectangle {
                         spacing: Theme.dp(12)
 
                         Rectangle {
-                            visible: root.selectMode
-                            width: Theme.dp(22)
-                            height: Theme.dp(22)
-                            radius: width / 2
-                            color: itemCard.picked ? Theme.zaloBlue : "transparent"
-                            border.color: itemCard.picked ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                            border.width: 1
-
-                            ZIcon {
-                                anchors.centerIn: parent
-                                visible: itemCard.picked
-                                name: "check"
-                                size: 14
-                                color: "#FFFFFF"
-                            }
-                        }
-
-                        Rectangle {
-                            width: Theme.dp(42)
-                            height: Theme.dp(42)
+                            width: (itemCard.itemKind === "media" && cloudThumb.shown && cloudThumb.implicitWidth > cloudThumb.implicitHeight * 1.2)
+                                   ? Theme.dp(64) : (itemCard.itemKind === "file" ? Theme.dp(40) : Theme.dp(42))
+                            height: itemCard.itemKind === "file" ? Theme.dp(48) : Theme.dp(42)
                             radius: Theme.dp(8)
-                            color: ThemeManager.hoverColor
+                            color: itemCard.itemKind === "file" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
                             clip: true
 
                             Image {
@@ -608,10 +389,49 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                visible: !cloudThumb.shown
+                                visible: !cloudThumb.shown && itemCard.itemKind !== "bank" && !fileTypeTile.visible
                                 name: root.iconForType(itemCard.itemKind)
                                 size: 20
                                 color: Theme.zaloBlue
+                            }
+
+                            Rectangle {
+                                id: fileTypeTile
+                                anchors.centerIn: parent
+                                visible: itemCard.itemKind === "file"
+                                width: Theme.dp(40)
+                                height: Theme.dp(48)
+                                radius: Theme.dp(6)
+                                color: root.fileColor(TextUtils.fileExtension(JsonField.str(itemCard.modelData, "title")))
+
+                                Text {
+                                    textFormat: Text.PlainText
+                                    anchors.centerIn: parent
+                                    width: parent.width - Theme.dp(4)
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: TextUtils.substring(TextUtils.upper(TextUtils.fileExtension(JsonField.str(itemCard.modelData, "title")) || "file"), 0, 4)
+                                    color: "#FFFFFF"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontTiny
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            Rectangle {
+                                visible: itemCard.itemKind === "bank"
+                                anchors.centerIn: parent
+                                width: Theme.dp(34)
+                                height: Theme.dp(34)
+                                radius: width / 2
+                                color: ThemeManager.accentTonalColor
+
+                                ZIcon {
+                                    anchors.centerIn: parent
+                                    name: "bank"
+                                    size: 18
+                                    color: ThemeManager.accentTonalTextColor
+                                }
                             }
 
                             Rectangle {
@@ -684,7 +504,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activateItem(itemCard.modelData)
+                                onClicked: root.openCloudItem(itemCard.modelData)
                             }
                         }
                     }
@@ -693,8 +513,9 @@ Rectangle {
                         id: itemMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.activateItem(itemCard.modelData)
+                        onClicked: function(mouse) { root.itemClicked(itemCard.modelData, itemCard, mouse); }
                     }
                 }
             }
@@ -720,6 +541,34 @@ Rectangle {
                                       "Send photos, files, or links to My Documents to access them anytime."))
                 actionText: cloudEmptyState.loadingNow || cloudEmptyState.filtered ? "" : I18n.t("Mở hội thoại Tài liệu của tôi", "Open My Documents chat")
                 onActionTriggered: ZaloClient.openMyCloud()
+            }
+        }
+    }
+
+    ZPopupMenu {
+        id: itemMenu
+        objectName: "cloudItemMenu"
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            ZMenuRow {
+                objectName: "cloudMenuForward"
+                Layout.fillWidth: true
+                enabled: root.liveDocs && root.menuCount > 0
+                icon: "forward"
+                label: root.menuCount > 1
+                       ? I18n.t("Chuyển tiếp " + root.menuCount + " tin nhắn", "Forward " + root.menuCount + " messages")
+                       : I18n.t("Chuyển tiếp", "Forward")
+                onTriggered: { root.forwardMenuTargets(); itemMenu.close(); }
+            }
+
+            ZMenuRow {
+                objectName: "cloudMenuOpenMessage"
+                Layout.fillWidth: true
+                visible: root.menuCount === 1
+                icon: "chat"
+                label: I18n.t("Mở tin nhắn", "Open message")
+                onTriggered: { root.openMenuMessage(); itemMenu.close(); }
             }
         }
     }

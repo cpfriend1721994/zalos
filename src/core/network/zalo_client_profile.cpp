@@ -81,6 +81,10 @@ void ZaloClient::openUserProfile() {
 }
 
 void ZaloClient::viewProfile(const QString& userId) {
+    if (!userId.isEmpty() && userId == myCloudId()) {
+        m_ui->setShowMyDocsProfileModal(true);
+        return;
+    }
     m_profileRelatedGroups.clear();
     if (userId.isEmpty() || userId == m_myUid) {
         if (m_myProfile.userId.isEmpty()) {

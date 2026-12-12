@@ -296,21 +296,23 @@ Item {
             clip: true
 
             Rectangle {
-                anchors.fill: parent
+                width: parent.width
+                height: parent.height + card.radius
+                radius: card.radius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: ThemeManager.isDarkMode ? ThemeManager.surfaceColor : Theme.zaloBlue }
                     GradientStop { position: 1.0; color: ThemeManager.isDarkMode ? ThemeManager.cardBackgroundColor : Theme.zaloBlueHover }
                 }
             }
 
-            Image {
-                anchors.fill: parent
+            ZRoundedImage {
+                width: parent.width
+                height: parent.height + card.radius
+                radius: card.radius
                 visible: (ZaloClient.profileCover || "").length > 0
                 source: ZaloClient.profileCover
                 sourceSize.width: Math.max(1, Math.min(4096, Math.round(width * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                smooth: true
             }
 
             MouseArea {

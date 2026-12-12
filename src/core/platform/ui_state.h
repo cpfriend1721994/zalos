@@ -14,6 +14,7 @@ class UiState : public QObject {
     Q_PROPERTY(bool showSettingsModal READ showSettingsModal WRITE setShowSettingsModal NOTIFY settingsModalChanged FINAL)
     Q_PROPERTY(QString settingsInitialTab READ settingsInitialTab NOTIFY settingsModalChanged FINAL)
     Q_PROPERTY(bool showUserProfileModal READ showUserProfileModal WRITE setShowUserProfileModal NOTIFY userProfileModalChanged FINAL)
+    Q_PROPERTY(bool showMyDocsProfileModal READ showMyDocsProfileModal WRITE setShowMyDocsProfileModal NOTIFY myDocsProfileModalChanged FINAL)
     Q_PROPERTY(bool showAddFriendModal READ showAddFriendModal WRITE setShowAddFriendModal NOTIFY addFriendModalChanged FINAL)
     Q_PROPERTY(bool showCreateGroupModal READ showCreateGroupModal WRITE setShowCreateGroupModal NOTIFY createGroupModalChanged FINAL)
     Q_PROPERTY(QString addMembersGroupId READ addMembersGroupId NOTIFY createGroupModalChanged FINAL)
@@ -48,6 +49,8 @@ public:
 
     bool showUserProfileModal() const { return m_showUserProfileModal; }
     void setShowUserProfileModal(bool show);
+    bool showMyDocsProfileModal() const { return m_showMyDocsProfileModal; }
+    void setShowMyDocsProfileModal(bool show);
 
     bool showAddFriendModal() const { return m_showAddFriendModal; }
     void setShowAddFriendModal(bool show);
@@ -98,6 +101,7 @@ public:
 signals:
     void settingsModalChanged();
     void userProfileModalChanged();
+    void myDocsProfileModalChanged();
     void addFriendModalChanged();
     void createGroupModalChanged();
     void conversationInfoChanged();
@@ -112,6 +116,7 @@ private:
     bool m_showSettingsModal{false};
     QString m_settingsInitialTab{QStringLiteral("appearance")};
     bool m_showUserProfileModal{false};
+    bool m_showMyDocsProfileModal{false};
     bool m_showAddFriendModal{false};
     bool m_showCreateGroupModal{false};
     QString m_addMembersGroupId;

@@ -7,6 +7,8 @@ import Zalos
 Rectangle {
     id: root
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
+    property bool docsView: ZaloClient.currentConversationId === ZaloClient.myCloudId
+    readonly property bool docsMode: root.docsView && ZaloClient.currentConversationId === ZaloClient.myCloudId
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property bool windowShowing: UiWindow.showing
     objectName: "chatArea"
@@ -965,6 +967,8 @@ Rectangle {
             ChatHeaderBar {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(56)
+                docsOpen: root.docsMode
+                onDocsToggleRequested: root.docsView = !root.docsView
                 compactWindow: root.compactWindow
                 headerOverflow: root.headerOverflow
                 headerSearchOverflow: root.headerSearchOverflow
@@ -1359,6 +1363,7 @@ Rectangle {
 
             ListView {
                 id: messageList
+                visible: !root.docsMode
                 objectName: "messageList"
                 activeFocusOnTab: true
                 anchors.fill: parent
@@ -2609,11 +2614,31 @@ Rectangle {
     }
 
     Item {
+        id: infoSlot
         objectName: "conversationInfoSlot"
         visible: ZaloClient.ui.showConversationInfo && !root.infoOverlay
         Layout.fillHeight: true
         Layout.preferredWidth: visible ? root.infoPanelWidth : 0
     }
+    }
+
+    Loader {
+        id: docsLoader
+        active: root.docsMode
+        visible: active
+        z: 4
+        anchors.top: parent.top
+        anchors.topMargin: Theme.dp(56)
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: infoSlot.visible ? infoSlot.left : parent.right
+        source: active ? Qt.resolvedUrl("../sidebar/CloudView.qml") : ""
+    }
+
+    Connections {
+        target: docsLoader.item
+        ignoreUnknownSignals: true
+        function onMessageRequested(): void { root.docsView = false; }
     }
 
     Rectangle {

@@ -203,6 +203,11 @@ public:
 
     void handleVoipControl(const QJsonObject& content);
     void shutdown();
+    void sendGroupEndFallback(const QJsonObject& params);
+    int connectedSeconds() const;
+    void rememberPendingGroupEnd();
+    void clearPendingGroupEnd();
+    void recoverPendingGroupEnd();
     void refreshAvailability();
 
     static QString findEngine();
@@ -339,6 +344,10 @@ private:
     bool m_activeOutgoing{false};
     bool m_activeConnected{false};
     bool m_endSignalSent{false};
+    qint64 m_connectedAtMs{0};
+    QString m_lastMemberKey;
+    mutable QString m_lastTileKey;
+    QJsonObject m_groupEndParams;
     bool m_bubbleEmitted{false};
     int m_micVolume{100};
     bool m_micAutoGain{true};

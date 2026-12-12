@@ -374,6 +374,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsPreviewOption.qml
         src/qml/settings/SettingsSoundPicker.qml
         src/qml/modals/UserProfileModal.qml
+        src/qml/modals/MyDocsProfileModal.qml
         src/qml/common/ZConfirmDialog.qml
         src/qml/modals/AddFriendModal.qml
         src/qml/modals/CreateGroupModal.qml

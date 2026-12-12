@@ -11,7 +11,8 @@ Item {
 
     signal closeRequested()
 
-    readonly property bool twoColumns: root.width >= Theme.dp(760)
+    readonly property int columnCount: root.width >= Theme.dp(960) ? 3 : (root.width >= Theme.dp(640) ? 2 : 1)
+    readonly property int groupsPerColumn: Math.max(1, Math.ceil(shortcutLayout.groupCount / root.columnCount))
 
     ShortcutLayout {
         id: shortcutLayout
@@ -193,7 +194,7 @@ Item {
     Rectangle {
         objectName: "shortcutsDialogCard"
         anchors.centerIn: parent
-        width: Math.min(root.width - Theme.dp(32), root.twoColumns ? Theme.dp(760) : Theme.dp(520))
+        width: Math.min(root.width - Theme.dp(32), root.columnCount === 3 ? Theme.dp(920) : (root.columnCount === 2 ? Theme.dp(640) : Theme.dp(440)))
         height: Math.min(root.height - Theme.dp(40), Theme.dp(660))
         radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
@@ -252,35 +253,27 @@ Item {
                     width: parent.width
                     spacing: Theme.dp(24)
 
-                    readonly property real columnWidth: root.twoColumns ? Math.floor((columns.width - columns.spacing) / 2) : columns.width
+                    readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)
 
-                    Column {
-                        id: leftColumn
-                        width: columns.columnWidth
-                        spacing: Theme.dp(16)
+                    Repeater {
+                        model: 3
 
-                        Repeater {
-                            model: root.twoColumns ? Math.min(2, shortcutLayout.groupCount) : shortcutLayout.groupCount
-                            delegate: ShortcutGroup {
-                                required property int index
-                                groupData: shortcutLayout.groupAt(index)
-                                width: leftColumn.width
-                            }
-                        }
-                    }
+                        Column {
+                            id: shortcutColumn
+                            required property int index
+                            visible: shortcutColumn.index < root.columnCount
+                            width: columns.columnWidth
+                            spacing: Theme.dp(16)
 
-                    Column {
-                        id: rightColumn
-                        visible: root.twoColumns && shortcutLayout.groupCount > 2
-                        width: columns.columnWidth
-                        spacing: Theme.dp(16)
-
-                        Repeater {
-                            model: root.twoColumns ? Math.max(0, shortcutLayout.groupCount - 2) : 0
-                            delegate: ShortcutGroup {
-                                required property int index
-                                groupData: shortcutLayout.groupAt(index + 2)
-                                width: rightColumn.width
+                            Repeater {
+                                model: shortcutColumn.visible
+                                       ? Math.max(0, Math.min(root.groupsPerColumn, shortcutLayout.groupCount - shortcutColumn.index * root.groupsPerColumn))
+                                       : 0
+                                delegate: ShortcutGroup {
+                                    required property int index
+                                    groupData: shortcutLayout.groupAt(shortcutColumn.index * root.groupsPerColumn + index)
+                                    width: shortcutColumn.width
+                                }
                             }
                         }
                     }

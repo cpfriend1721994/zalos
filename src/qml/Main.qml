@@ -22,6 +22,7 @@ T.ApplicationWindow {
     property bool shortcutsHelpOpen: false
     readonly property bool anyModalOpen: mainWindow.shortcutsHelpOpen
                                       || ZaloClient.ui.showUserProfileModal
+                                      || ZaloClient.ui.showMyDocsProfileModal
                                       || ZaloClient.pollDialogId > 0
                                       || ZaloClient.ui.showSettingsModal
                                       || ZaloClient.ui.showAddFriendModal
@@ -59,6 +60,7 @@ T.ApplicationWindow {
         else if (ZaloClient.ui.showUserProfileModal) {
             if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
         }
+        else if (ZaloClient.ui.showMyDocsProfileModal) ZaloClient.ui.showMyDocsProfileModal = false;
         else if (ZaloClient.pollDialogId > 0) {
             if (pollOverlay.item) (pollOverlay.item as PollVoteDialog).requestClose();
             else ZaloClient.closePollDialog();
@@ -460,14 +462,6 @@ T.ApplicationWindow {
         }
 
         Loader {
-            active: ZaloClient.currentNavigationTab === "cloud"
-            visible: active
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            source: active ? Qt.resolvedUrl("sidebar/CloudView.qml") : ""
-        }
-
-        Loader {
             active: ZaloClient.currentNavigationTab === "kiki"
             visible: active
             Layout.fillWidth: true
@@ -803,6 +797,7 @@ T.ApplicationWindow {
     }
     LazyOverlay { active: ZaloClient.ui.showSettingsModal; source: active ? Qt.resolvedUrl("settings/SettingsModal.qml") : "" }
     LazyOverlay { id: profileOverlay; z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("modals/UserProfileModal.qml") : "" }
+    LazyOverlay { id: myDocsProfileOverlay; z: 920; active: ZaloClient.ui.showMyDocsProfileModal; source: active ? Qt.resolvedUrl("modals/MyDocsProfileModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showAddFriendModal; source: active ? Qt.resolvedUrl("modals/AddFriendModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("modals/CreateGroupModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }

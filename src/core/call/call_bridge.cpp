@@ -40,11 +40,28 @@
 #include <QVideoSink>
 
 #include "fs/file_utils.h"
+#include "platform/app_settings.h"
 
 #include <algorithm>
 #include <utility>
 
 namespace Zalos::Core::Call {
+
+namespace AppSettings = Zalos::Core::Platform::AppSettings;
+
+namespace {
+
+void callDebugLog(const QString& line) {
+    static const bool enabled = qEnvironmentVariableIsSet("ZALOS_CALL_DEBUG");
+    if (!enabled) return;
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(dir);
+    QFile f(QDir(dir).filePath(QStringLiteral("call-debug.log")));
+    if (!f.open(QIODevice::Append | QIODevice::Text)) return;
+    f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + QLatin1Char(' ') + line + QLatin1Char('\n')).toUtf8());
+}
+
+}
 
 namespace {
 
@@ -119,6 +136,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     connect(m_hangupWatchdog, &QTimer::timeout, this, [this] {
         const QString p = phase();
         if (p.isEmpty() || p == QLatin1String("ended")) return;
+        if (isGroup()) sendGroupEndFallback(m_groupEndParams);
         const QString savedName = peerName();
         const QString savedAvatar = peerAvatar();
         const bool savedGroup = isGroup();
@@ -126,6 +144,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
         const bool savedOutgoing = m_activeOutgoing;
         const bool savedVideo = m_isVideoMode;
         const bool savedBubble = m_bubbleEmitted;
+        const int savedSeconds = connectedSeconds();
         if (m_process && m_engineReady && m_sendSocket && m_sendSocket->state() == QAbstractSocket::ConnectedState) {
             sendToEngine({{"type", "request"}, {"command", "endCall"}, {"data", QJsonObject()}});
             m_sendSocket->flush();
@@ -135,9 +154,10 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
                            {"group", savedGroup}, {"statusCode", "ended"}};
         emit stateChanged();
         emit cameraStateChanged();
-        if (!savedPeer.isEmpty() && !savedGroup && !savedBubble) {
+        callDebugLog(QStringLiteral("hangup watchdog ended ui group=%1 seconds=%2").arg(savedGroup).arg(savedSeconds));
+        if (!savedPeer.isEmpty() && !savedBubble) {
             m_bubbleEmitted = true;
-            emit callFinished(savedPeer, savedOutgoing, 0, savedVideo, false);
+            emit callFinished(savedPeer, savedOutgoing, savedGroup ? savedSeconds : 0, savedVideo, savedGroup);
         }
     });
     m_micVolumeTimer = new QTimer(this);
@@ -145,6 +165,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     m_micVolumeTimer->setInterval(50);
     connect(m_micVolumeTimer, &QTimer::timeout, this, &CallBridge::flushMicVolume);
     refreshAvailability();
+    QTimer::singleShot(4000, this, [this] { recoverPendingGroupEnd(); });
 }
 
 CallBridge::~CallBridge() {
@@ -197,7 +218,19 @@ void CallBridge::setMemberVideoSink(int src, QVideoSink* sink) {
 }
 
 void CallBridge::syncStateViews() {
-    syncViews(m_memberViews, this, m_ui.value(QStringLiteral("members")).toArray().toVariantList());
+    const QJsonArray members = m_ui.value(QStringLiteral("members")).toArray();
+    QStringList parts;
+    for (const QJsonValue& v : members) {
+        const QJsonObject o = v.toObject();
+        parts << QStringLiteral("%1:%2:%3").arg(o.value("src").toVariant().toString(), o.value("state").toString(),
+                                                 o.value("camOff").toBool() ? QStringLiteral("camOff") : QStringLiteral("camOn"));
+    }
+    const QString key = parts.join(QLatin1Char(','));
+    if (key != m_lastMemberKey) {
+        m_lastMemberKey = key;
+        callDebugLog(QStringLiteral("members [%1]").arg(key));
+    }
+    syncViews(m_memberViews, this, members.toVariantList());
 }
 
 void CallBridge::syncGroupVideoViews() {
@@ -220,6 +253,7 @@ void CallBridge::syncDeviceViews() {
 
 void CallBridge::noteGroupVideo(int src) {
     const bool added = !m_groupVideoSeen.contains(src);
+    if (added) callDebugLog(QStringLiteral("video source +%1").arg(src));
     m_groupVideoSeen.insert(src, QDateTime::currentMSecsSinceEpoch());
     if (!m_groupVideoPrune) {
         m_groupVideoPrune = new QTimer(this);
@@ -488,6 +522,9 @@ bool CallBridge::ensureEngine() {
         const bool isGroup = m_isGroupMode;
         const bool endSent = m_endSignalSent;
         const bool bubbleEmitted = m_bubbleEmitted;
+        const QJsonObject groupEnd = m_groupEndParams;
+        const int secondsBefore = connectedSeconds();
+        callDebugLog(QStringLiteral("engine exited group=%1 endSent=%2").arg(isGroup).arg(endSent));
         shutdown();
         if (!peer.isEmpty() && !isGroup && !endSent && !callId.isUndefined() && !callId.isNull() && m_session) {
             const QString imei = m_session->imei();
@@ -501,14 +538,15 @@ bool CallBridge::ensureEngine() {
                 if (!ok) qWarning() << "CallBridge fallback" << path << "failed:" << code << err;
             });
         }
+        if (isGroup && !endSent) sendGroupEndFallback(groupEnd);
         if (wasInCall || showing) {
             m_ui = QJsonObject{{"phase", "ended"}, {"name", peerName()}, {"avatar", peerAvatar()}, {"group", isGroup},
                                {"statusCode", "disconnected"}};
             emit stateChanged();
         }
-        if (!peer.isEmpty() && !isGroup && !bubbleEmitted) {
+        if (!peer.isEmpty() && !bubbleEmitted) {
             m_bubbleEmitted = true;
-            emit callFinished(peer, outgoing, 0, wasVideo, false);
+            emit callFinished(peer, outgoing, isGroup ? secondsBefore : 0, wasVideo, isGroup);
         }
     });
     connect(m_process, &QProcess::errorOccurred, this, [this, self, gen, proc](QProcess::ProcessError error) {
@@ -557,8 +595,50 @@ bool CallBridge::deferUntilEngineRetired(std::function<void()> start) {
     return true;
 }
 
+int CallBridge::connectedSeconds() const {
+    if (m_connectedAtMs <= 0) return 0;
+    return int((QDateTime::currentMSecsSinceEpoch() - m_connectedAtMs) / 1000);
+}
+
+void CallBridge::rememberPendingGroupEnd() {
+    if (m_groupEndParams.isEmpty() || !m_isGroupMode) return;
+    AppSettings::setValue(QStringLiteral("call/pendingGroupEnd"),
+                          QString::fromUtf8(QJsonDocument(m_groupEndParams).toJson(QJsonDocument::Compact)));
+    callDebugLog(QStringLiteral("pending group end saved"));
+}
+
+void CallBridge::clearPendingGroupEnd() {
+    if (!AppSettings::value(QStringLiteral("call/pendingGroupEnd")).toString().isEmpty())
+        callDebugLog(QStringLiteral("pending group end cleared"));
+    AppSettings::removeKey(QStringLiteral("call/pendingGroupEnd"));
+}
+
+void CallBridge::recoverPendingGroupEnd() {
+    const QString raw = AppSettings::value(QStringLiteral("call/pendingGroupEnd")).toString();
+    if (raw.isEmpty() || !m_session) return;
+    const QJsonObject params = QJsonDocument::fromJson(raw.toUtf8()).object();
+    callDebugLog(QStringLiteral("pending group end found, sending group/endcall"));
+    m_session->apiGet("voice_call", QStringLiteral("/api/voicecall/group/endcall"), params,
+        [](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (ok) AppSettings::removeKey(QStringLiteral("call/pendingGroupEnd"));
+            callDebugLog(QStringLiteral("recovery group/endcall ok=%1 code=%2 %3").arg(ok).arg(code).arg(err));
+        });
+}
+
+void CallBridge::sendGroupEndFallback(const QJsonObject& params) {
+    if (!m_session || params.isEmpty() || m_endSignalSent) return;
+    m_endSignalSent = true;
+    m_session->apiGet("voice_call", QStringLiteral("/api/voicecall/group/endcall"), params,
+        [](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!ok) qWarning() << "CallBridge group end fallback failed:" << code << err;
+        });
+    clearPendingGroupEnd();
+    callDebugLog(QStringLiteral("group end fallback sent"));
+}
+
 void CallBridge::shutdown() {
     ++m_engineGen;
+    m_groupEndParams = QJsonObject();
     if (m_idleShutdownTimer) m_idleShutdownTimer->stop();
     if (m_hangupWatchdog) m_hangupWatchdog->stop();
     if (m_peerVideoIdle) m_peerVideoIdle->stop();
@@ -596,6 +676,7 @@ void CallBridge::shutdown() {
     m_activeConnected = false;
     m_endSignalSent = false;
     m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
     m_isVideoMode = false;
     m_isGroupMode = false;
     clearGroupVideo();
@@ -664,7 +745,9 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
                 if (m_process && m_idleShutdownTimer) m_idleShutdownTimer->start();
             }
         } else if (command == "bubble") {
+            if (m_bubbleEmitted) return;
             m_bubbleEmitted = true;
+            clearPendingGroupEnd();
             const QString peer = data.value("partnerId").toVariant().toString();
             const bool group = data.value("group").toBool();
             const QString target = (group && !m_activePeer.isEmpty()) || peer.isEmpty() ? m_activePeer : peer;
@@ -691,6 +774,16 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
 
 void CallBridge::onSendSignal(int command, const QJsonObject& d) {
     if (!m_session) return;
+    if (command == 12439 || command == 12445) {
+        QJsonObject keep;
+        for (const char* key : {"calleeId", "callId", "callType", "hostCall", "data", "partners", "groupId"}) {
+            if (d.contains(QLatin1String(key))) keep.insert(QLatin1String(key), d.value(QLatin1String(key)));
+        }
+        if (!keep.isEmpty()) {
+            m_groupEndParams = keep;
+            rememberPendingGroupEnd();
+        }
+    }
     const QString imei = m_session->imei();
     QString path;
     QJsonObject params;
@@ -714,6 +807,7 @@ void CallBridge::onSendSignal(int command, const QJsonObject& d) {
             m_activeOutgoing = true;
             m_endSignalSent = false;
             m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
             break;
         case 416:
             path = "/api/voicecall/request";
@@ -730,6 +824,7 @@ void CallBridge::onSendSignal(int command, const QJsonObject& d) {
             m_activeOutgoing = false;
             m_endSignalSent = false;
             m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
             break;
         case 408:
             path = "/api/voicecall/answerack";
@@ -806,6 +901,7 @@ void CallBridge::onSendSignal(int command, const QJsonObject& d) {
             };
             path = command == 12437 ? "/api/voicecall/group/cancel" : "/api/voicecall/group/endcall";
             m_endSignalSent = true;
+            clearPendingGroupEnd();
             for (const char* key : {"calleeId", "callId", "callType", "hostCall", "data", "partners", "groupId"}) {
                 putPresent(key);
             }
@@ -825,6 +921,7 @@ void CallBridge::onSendSignal(int command, const QJsonObject& d) {
             break;
         case 12446:
             path = "/api/voicecall/group/finish";
+            clearPendingGroupEnd();
             params = {{"callId", d.value("callId")}, {"callType", d.value("callType")},
                       {"data", d.value("data")}, {"duration", d.value("duration")},
                       {"hostCall", d.value("hostCall")}, {"partners", d.value("partners")},
@@ -911,6 +1008,7 @@ void CallBridge::startVoiceCall(const QString& peerId, const QString& peerName, 
     m_activeConnected = false;
     m_endSignalSent = false;
     m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
     m_isVideoMode = false;
     m_isGroupMode = false;
     m_ui = QJsonObject{{"phase", "outgoing"}, {"name", peerName}, {"avatar", peerAvatar}, {"video", false}};
@@ -933,6 +1031,7 @@ void CallBridge::startVideoCall(const QString& peerId, const QString& peerName, 
     m_activeConnected = false;
     m_endSignalSent = false;
     m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
     m_isVideoMode = true;
     m_isGroupMode = false;
     m_cameraError.clear();
@@ -963,6 +1062,7 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
     m_activeConnected = false;
     m_endSignalSent = false;
     m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
     m_isVideoMode = isVideo;
     m_isGroupMode = true;
     m_cameraError.clear();
@@ -1373,6 +1473,11 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
         const QString previous = phase();
         m_ui = msg;
         if (phase() == QLatin1String("connected")) m_activeConnected = true;
+        if (phase() != previous) {
+            if (phase() == QLatin1String("connected")) m_connectedAtMs = QDateTime::currentMSecsSinceEpoch();
+            callDebugLog(QStringLiteral("phase %1 -> %2 group=%3 members=%4").arg(previous, phase()).arg(isGroup())
+                         .arg(msg.value("members").toArray().size()));
+        }
         if (m_cameraSender) {
             const bool connected = phase() == QLatin1String("connected");
             m_cameraSender->setEncodingEnabled(connected);
@@ -1470,6 +1575,7 @@ void CallBridge::resetUi() {
     m_activeConnected = false;
     m_endSignalSent = false;
     m_bubbleEmitted = false;
+    m_connectedAtMs = 0;
     m_cameraOffAnnounced = false;
     m_isVideoMode = false;
     if (m_cameraSender) m_cameraSender->stop();
@@ -1689,6 +1795,17 @@ QVariantList CallBridge::groupTileRows() const {
                                 {QStringLiteral("hasVideo"), true},
                                 {QStringLiteral("camOff"), false},
                                 {QStringLiteral("shared"), true}});
+    }
+    QStringList tileParts;
+    for (const QVariant& v : rows) {
+        const QVariantMap m = v.toMap();
+        tileParts << QStringLiteral("%1:%2:%3:%4").arg(m.value("sid").toString(), m.value("hasVideo").toBool() ? QStringLiteral("v") : QStringLiteral("-"),
+                                                       m.value("shared").toBool() ? QStringLiteral("s") : QStringLiteral("-"), m.value("camOff").toBool() ? QStringLiteral("off") : QStringLiteral("on"));
+    }
+    const QString tileKey = tileParts.join(QLatin1Char(','));
+    if (tileKey != m_lastTileKey) {
+        m_lastTileKey = tileKey;
+        callDebugLog(QStringLiteral("tiles [%1]").arg(tileKey));
     }
     return rows;
 }

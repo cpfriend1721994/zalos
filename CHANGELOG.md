@@ -20,9 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **My Documents Filters:** the My Documents tabs are All, Photos, Files, Link, Map and Bank, with a count on each tab.
 - **My Documents Sorting and Search:** items are grouped by day when sorted newest or oldest; sort by newest, oldest, name or size, and search by name or link.
 - **My Documents Selection:** select several items to forward them to chats, and save a chat message to My Documents from its menu.
+- **My Documents Profile:** the My Documents profile opens a dedicated panel with an overview of the loaded items, and its avatar matches the conversation avatar.
+- **My Documents in Chat:** My Documents opens in the chat pane beside the conversation list, and the chat header has a button to open it.
+- **My Documents Filter Chips:** the filter tabs use the same chip style as the friend-invitation tabs, with a count on each.
+- **Call Device Menu:** the microphone, speaker and camera are chosen from compact selectors instead of long lists.
+- **Minimized Group Call:** the small call window shows a screen share first, then a member with the camera on.
+- **Group Call End:** a group call that ends without the engine's end signal still sends the end request to the server.
+- **Shortcuts Layout:** the shortcuts dialog shows three columns by default, two or one on narrower windows.
 
 ### Fixed
 
+- **Profile Cover Corners:** the cover image in the user profile follows the card's rounded top corners.
+- **Minimized Call Record Button:** the record button in the minimized call bar is round like the other call controls.
 - **Mute Sync:** timed mutes expire on the server clock, so a mute with a missing start time or a skewed local clock keeps the right end time. Expired timed mutes replayed after a reconnect no longer mute the conversation again, and replayed mute events resync from the server snapshot instead. A late mute snapshot can no longer overwrite a newer mute change, and failed resyncs retry twice.
 - **Conversation Mouse Focus:** clicking a conversation moves keyboard focus to the list, so the arrow keys scroll it (#79).
 

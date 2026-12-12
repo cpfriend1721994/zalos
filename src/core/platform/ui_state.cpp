@@ -16,6 +16,7 @@ void UiState::showSettings(const QString& initialTab) {
     m_settingsInitialTab = initialTab.isEmpty() ? QStringLiteral("appearance") : initialTab;
     m_showSettingsModal = true;
     setShowUserProfileModal(false);
+    setShowMyDocsProfileModal(false);
     emit settingsModalChanged();
 }
 
@@ -25,6 +26,12 @@ void UiState::setShowUserProfileModal(bool show) {
     if (m_showUserProfileModal == show) return;
     m_showUserProfileModal = show;
     emit userProfileModalChanged();
+}
+
+void UiState::setShowMyDocsProfileModal(bool show) {
+    if (m_showMyDocsProfileModal == show) return;
+    m_showMyDocsProfileModal = show;
+    emit myDocsProfileModalChanged();
 }
 
 void UiState::setShowAddFriendModal(bool show) {
@@ -142,6 +149,7 @@ void UiState::requestLogoutConfirm() {
 void UiState::reset() {
     setShowSettingsModal(false);
     setShowUserProfileModal(false);
+    setShowMyDocsProfileModal(false);
     closeGroupCallPicker();
     m_forward.sourceMsgIds.clear();
 }
