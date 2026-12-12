@@ -772,6 +772,7 @@ public:
     Q_INVOKABLE void openMessagesTab();
     QString lastChatId() const { return m_lastChatId; }
     Q_INVOKABLE QVariantList cloudSharedItems(const QString& kind = QStringLiteral("all")) const;
+    QVariantList cloudSharedItemsUnkeyed(const QString& kind) const;
     Q_INVOKABLE void loadOlderMessages();
     Q_INVOKABLE void refreshContacts();
 

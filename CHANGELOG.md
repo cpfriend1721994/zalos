@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Design Consistency:** the Zalos mark in linked devices is the same size as the other device icons. The welcome slides, the notification and appearance previews, the composer urgency chip and the screenshot crop use theme colours instead of fixed colours, and settings corners use the theme's radius sizes.
 - **GNOME Window Colours:** on GNOME, System mode uses the Adwaita window, view and card colours in light and dark, and the navigation rail takes the neutral sidebar colour instead of the accent. Colours from a custom `gtk.css` are no longer read.
 - **GNOME Accent Text:** accent-coloured text in System mode is kept within the lightness range GNOME uses, so it stays readable in light and dark.
+- **My Documents Filters:** the My Documents tabs are All, Photos, Files, Link, Map and Bank, with a count on each tab.
+- **My Documents Sorting and Search:** items are grouped by day when sorted newest or oldest; sort by newest, oldest, name or size, and search by name or link.
+- **My Documents Selection:** select several items to forward them to chats, and save a chat message to My Documents from its menu.
 
 ### Fixed
 

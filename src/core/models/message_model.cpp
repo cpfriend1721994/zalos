@@ -1802,6 +1802,14 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
             e["title"] = m.text;
             e["url"] = m.href.isEmpty() ? m.mediaUrl : m.href;
             e["fileSize"] = m.fileSize;
+        } else if (kind == QLatin1String("map")) {
+            if (m.messageType != QLatin1String("location")) continue;
+            e["title"] = m.text;
+            e["url"] = m.href;
+            e["thumb"] = m.mediaUrl;
+        } else if (kind == QLatin1String("bank")) {
+            if (m.messageType != QLatin1String("bankcard")) continue;
+            e["title"] = m.text;
         } else if (kind == QLatin1String("link")) {
             if (m.messageType == QLatin1String("link")) {
                 e["url"] = m.href;

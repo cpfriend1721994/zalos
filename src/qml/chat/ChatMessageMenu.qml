@@ -282,6 +282,14 @@ ZPopupMenu {
             onTriggered: { ZaloClient.openForwardModal(messageMenu.msgId, messageMenu.messageText); messageMenu.close(); }
         }
         ZMenuRow {
+            objectName: "menuSaveToDocsRow"
+            visible: messageMenu.canForward && ZaloClient.myCloudId.length > 0
+                     && ZaloClient.currentConversationId !== ZaloClient.myCloudId
+            icon: "my_docs"
+            label: I18n.t("Lưu vào Tài liệu của tôi", "Save to My Documents")
+            onTriggered: { ZaloClient.forwardMessage(ZaloClient.myCloudId, messageMenu.msgId); messageMenu.close(); }
+        }
+        ZMenuRow {
             objectName: "menuShareRow"
             visible: messageMenu.canForward && messageMenu.isServerMessage
             icon: "forward"

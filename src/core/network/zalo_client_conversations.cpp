@@ -60,6 +60,19 @@ void ZaloClient::openMessagesTab() {
 }
 
 QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
+    QVariantList items = cloudSharedItemsUnkeyed(kind);
+    for (auto& item : items) {
+        QVariantMap m = item.toMap();
+        const qint64 ts = m.value(QStringLiteral("ts")).toLongLong();
+        m[QStringLiteral("dayKey")] = ts >= 946684800000LL
+            ? QDateTime::fromMSecsSinceEpoch(ts).toString(QStringLiteral("yyyy-MM-dd"))
+            : QString();
+        item = m;
+    }
+    return items;
+}
+
+QVariantList ZaloClient::cloudSharedItemsUnkeyed(const QString& kind) const {
     const QString cloudId = myCloudId();
     if (cloudId.isEmpty() || !m_isLoggedIn) {
         return {};
@@ -70,9 +83,17 @@ QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
             QVariantMap m = item.toMap();
             m[QStringLiteral("itemType")] = type;
             if (m.value(QStringLiteral("title")).toString().isEmpty()) {
-                m[QStringLiteral("title")] = (type == QLatin1String("media"))
-                    ? (m.value(QStringLiteral("isVideo")).toBool() ? QStringLiteral("Video") : QStringLiteral("Hình ảnh"))
-                    : (type == QLatin1String("file") ? QStringLiteral("Tập tin") : QStringLiteral("Liên kết"));
+                QString fallback = QStringLiteral("Liên kết");
+                if (type == QLatin1String("media")) {
+                    fallback = m.value(QStringLiteral("isVideo")).toBool() ? QStringLiteral("Video") : QStringLiteral("Hình ảnh");
+                } else if (type == QLatin1String("file")) {
+                    fallback = QStringLiteral("Tập tin");
+                } else if (type == QLatin1String("map")) {
+                    fallback = QStringLiteral("Vị trí được chia sẻ");
+                } else if (type == QLatin1String("bank")) {
+                    fallback = QStringLiteral("Thông tin chuyển khoản");
+                }
+                m[QStringLiteral("title")] = fallback;
             }
             item = m;
         }
@@ -83,10 +104,14 @@ QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
         if (kind == QLatin1String("media")) return tagList(m_messageModel->sharedItems(QStringLiteral("media"), 100), QStringLiteral("media"));
         if (kind == QLatin1String("file")) return tagList(m_messageModel->sharedItems(QStringLiteral("file"), 100), QStringLiteral("file"));
         if (kind == QLatin1String("link")) return tagList(m_messageModel->sharedItems(QStringLiteral("link"), 100), QStringLiteral("link"));
+        if (kind == QLatin1String("map")) return tagList(m_messageModel->sharedItems(QStringLiteral("map"), 100), QStringLiteral("map"));
+        if (kind == QLatin1String("bank")) return tagList(m_messageModel->sharedItems(QStringLiteral("bank"), 100), QStringLiteral("bank"));
         QVariantList all;
         all.append(tagList(m_messageModel->sharedItems(QStringLiteral("media"), 50), QStringLiteral("media")));
         all.append(tagList(m_messageModel->sharedItems(QStringLiteral("file"), 50), QStringLiteral("file")));
         all.append(tagList(m_messageModel->sharedItems(QStringLiteral("link"), 50), QStringLiteral("link")));
+        all.append(tagList(m_messageModel->sharedItems(QStringLiteral("map"), 50), QStringLiteral("map")));
+        all.append(tagList(m_messageModel->sharedItems(QStringLiteral("bank"), 50), QStringLiteral("bank")));
         std::sort(all.begin(), all.end(), [](const QVariant& a, const QVariant& b) {
             return a.toMap().value("ts").toLongLong() > b.toMap().value("ts").toLongLong();
         });
@@ -100,6 +125,8 @@ QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
     QVariantList mediaList;
     QVariantList fileList;
     QVariantList linkList;
+    QVariantList mapList;
+    QVariantList bankList;
 
     for (int i = msgs.size() - 1; i >= 0; --i) {
         const auto& m = msgs.at(i);
@@ -132,6 +159,16 @@ QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
             e[QStringLiteral("title")] = m.text.isEmpty() ? m.href : m.text;
             e[QStringLiteral("thumb")] = m.mediaUrl;
             linkList.append(e);
+        } else if (m.messageType == QLatin1String("location")) {
+            e[QStringLiteral("itemType")] = QStringLiteral("map");
+            e[QStringLiteral("url")] = m.href;
+            e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Vị trí được chia sẻ") : m.text;
+            e[QStringLiteral("thumb")] = m.mediaUrl;
+            mapList.append(e);
+        } else if (m.messageType == QLatin1String("bankcard")) {
+            e[QStringLiteral("itemType")] = QStringLiteral("bank");
+            e[QStringLiteral("title")] = m.text.isEmpty() ? QStringLiteral("Thông tin chuyển khoản") : m.text;
+            bankList.append(e);
         } else {
             const auto match = urlRegex.match(m.text);
             if (match.hasMatch()) {
@@ -148,10 +185,14 @@ QVariantList ZaloClient::cloudSharedItems(const QString& kind) const {
     if (kind == QLatin1String("media")) return mediaList;
     if (kind == QLatin1String("file")) return fileList;
     if (kind == QLatin1String("link")) return linkList;
+    if (kind == QLatin1String("map")) return mapList;
+    if (kind == QLatin1String("bank")) return bankList;
 
     QVariantList all = mediaList;
     all.append(fileList);
     all.append(linkList);
+    all.append(mapList);
+    all.append(bankList);
     std::sort(all.begin(), all.end(), [](const QVariant& a, const QVariant& b) {
         return a.toMap().value("ts").toLongLong() > b.toMap().value("ts").toLongLong();
     });
