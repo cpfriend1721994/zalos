@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.3] - 2026-12-12
 
+### Changed
+
+- **Symbolic Icons:** the monochrome tray icon is the Z mark alone, without the round background (#80).
+- **Round Section and Device Icons:** the icons at the head of the security and devices sections are round and use the theme's accent colour. The current device and the Zalo PC entry in linked devices show the Zalos mark in the same symbolic style (#80).
+
+### Fixed
+
+- **Conversation Mouse Focus:** clicking a conversation moves keyboard focus to the list, so the arrow keys scroll it (#79).
+
+## [1.5.2] - 2026-12-11
+
 ### Added
 
 - **Monochrome Tray Icon:** Settings > General has a "Monochrome tray icon" option that draws the system tray icon in one colour: white in dark mode, black in light mode. It follows the theme when you switch it, and the unread badge stays on top. The bundled logo now includes a symbolic version.
@@ -28,9 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repository Setup:** Blank issues are disabled, with a link to private security advisories. CODEOWNERS and EditorConfig were added. `docs/ARCHITECTURE.md` maps the source tree for contributors.
 - **Desktop Entry and Store Metadata:** The desktop entry gains a Vietnamese generic name and keywords, and no longer carries the technical "e2ee" keyword. The AppStream metadata uses the 1.0 developer block.
 
-- **Symbolic Icons:** the monochrome tray icon is the Z mark alone, without the round background (#80).
-- **Round Section and Device Icons:** the icons at the head of the security and devices sections are round and use the theme's accent colour. The Zalo PC entry in linked devices shows the Zalos mark in the same symbolic style (#80).
-
 ### Optimized
 
 - **Performance:** message and contact rows that are reused while you scroll no longer start their fade and scale animations on the recycled row. Date labels, file extensions, mention matches, media lookups, QR codes, call tile layouts and poll voter lists are computed in C++ instead of in QML, so scrolling and opening these panels does less work on the interface thread. The QR codes are rendered once when their data changes, not on every paint.
@@ -40,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Self-Destruct Media:** Photos, videos, voice messages and files from received messages with auto-delete are no longer saved to the local media archive.
 - **Desktop Entry:** `scripts/install-user.sh` quotes the launcher path, so an install under a home folder with spaces starts from the application menu.
 - **Shared Message Header:** a shared message shows the avatar and name of the person who wrote the original message, not the person who shared it.
-- **Chat Focus:** clicking the conversation list or the message area moves keyboard focus there, so arrow keys work without pressing Tab. Typing in the message area moves to the composer, and `Enter` does too. Opening a conversation with the mouse also moves focus to the list, so the arrow keys scroll it (#79).
+- **Chat Focus:** clicking the conversation list or the message area moves keyboard focus there, so arrow keys work without pressing Tab. Typing in the message area moves to the composer, and `Enter` does too.
 - **Interrupted Backups:** Temporary backup folders left behind by a crash are removed after 24 hours.
 - **Message Recall:** Recalling several messages looks up their senders in one batch.
 - **Local Store:** The offline database uses a larger page cache and waits up to 5 seconds when it is busy.
@@ -50,27 +58,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Security Policy:** SECURITY.md lists 1.5.x as supported and points reports to GitHub's private advisory form only.
 - **Remote Images:** Avatars, copied pictures and bank logos only load JPEG, PNG, GIF, WebP or JXL files. Other formats sent by the server are ignored in these places.
 - **Backup Import:** An import now rejects a malformed entry name length before reading it, so a crafted backup file can no longer force a large memory allocation during import.
-- **Call Engine:** The call engine reads its tokens only from the environment; the command-line option was removed.
-
-## [1.5.2] - 2026-12-11
-
-### Added
-
-- **Monochrome Tray Icon:** Settings > General has a "Monochrome tray icon" option that draws the system tray icon in one colour: white in dark mode, black in light mode. It follows the theme when you switch it, and the unread badge stays on top. The bundled logo now includes a symbolic version.
-
-### Changed
-
-- **Continuous Integration:** GitHub Actions are pinned to commit SHAs and updated by Dependabot.
-- **Repository Setup:** Blank issues are disabled, with a link to private security advisories. CODEOWNERS and EditorConfig were added. `docs/ARCHITECTURE.md` maps the source tree for contributors.
-- **Security Policy:** SECURITY.md lists 1.5.x as supported and points reports to GitHub's private advisory form only.
-- **Desktop Entry and Store Metadata:** The desktop entry gains a Vietnamese generic name and keywords, and no longer carries the technical "e2ee" keyword. The AppStream metadata uses the 1.0 developer block.
-
-### Fixed
-
-- **Backup Import:** An import now rejects a malformed entry name length before reading it, so a crafted backup file can no longer force a large memory allocation during import.
-- **Interrupted Backups:** Temporary backup folders left behind by a crash are removed after 24 hours.
-- **Message Recall:** Recalling several messages looks up their senders in one batch.
-- **Local Store:** The offline database uses a larger page cache and waits up to 5 seconds when it is busy.
 - **Call Engine:** The call engine reads its tokens only from the environment; the command-line option was removed.
 
 ## [1.5.1] - 2026-12-10
