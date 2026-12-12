@@ -590,6 +590,12 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         const Profile p = m_users.value(uid);
         return qMakePair(p.name, p.avatar);
     });
+    m_calls->setGroupInfoResolver([this](const QString& convId) {
+        const Models::ConversationItem conv = m_conversationModel->conversation(convId);
+        return QVariantMap{{QStringLiteral("name"), conv.name},
+                           {QStringLiteral("memberAvatars"), m_conversationModel->memberAvatars(convId)},
+                           {QStringLiteral("memberCount"), conv.memberCount}};
+    });
     connect(session, &ZaloSession::voipControlReceived, m_calls, &Call::CallBridge::handleVoipControl);
     connect(m_calls, &Call::CallBridge::stateChanged, this, [this]() {
         const QString phase = m_calls->phase();
@@ -617,7 +623,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     });
     connect(m_calls, &Call::CallBridge::groupCallStarted, this,
             [this](const QString& groupId, bool isVideo) {
-        if (groupId.isEmpty() || !isGroupThread(groupId)) return;
+        if (groupId.isEmpty()) return;
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         Models::MessageItem item;
         item.id = QStringLiteral("gcall-start-%1-%2").arg(now).arg(qHash(groupId), 0, 16);
@@ -636,9 +642,54 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         if (m_offlineStore) m_offlineStore->saveMessage(groupId, item, {}, true);
         m_conversationModel->recordMessage(groupId, "[" + item.text + "]", L("Bạn: ", "You: "), now, false);
     });
+    connect(m_calls, &Call::CallBridge::groupCallIncoming, this,
+            [this](const QString& convId, const QString& callId, const QString& rawCallerId) {
+        if (convId.isEmpty() || callId.isEmpty()) return;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        auto post = [this, convId, callId, now](const QString& callerId) {
+            const QString callerName = callerId.isEmpty() ? QString() : displayNameOf(callerId);
+            Models::MessageItem item;
+            item.id = QStringLiteral("gcall-in-%1").arg(callId);
+            item.messageType = QStringLiteral("call");
+            item.isMine = false;
+            item.senderId = callerId;
+            item.senderName = callerName;
+            item.senderAvatar = callerId.isEmpty() ? QString() : avatarOf(callerId);
+            item.ts = now;
+            item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+            item.text = L("Cuộc gọi nhóm đến", "Incoming group call");
+            item.extra = {{"video", false}, {"missed", false}, {"outgoing", false}, {"seconds", 0},
+                          {"duration", QString()}, {"group", true}};
+            if (!callerId.isEmpty() && callerId != m_myUid && callerName.isEmpty()) {
+                m_pendingUserLookups.insert(callerId);
+                if (m_isLoggedIn) m_userLookupTimer->start();
+            }
+            mergeCachedThread(convId);
+            touchResidentThread(convId);
+            m_messageModel->mergeMessages(convId, {item});
+            if (m_offlineStore) m_offlineStore->saveMessage(convId, item, {}, true);
+            m_conversationModel->recordMessage(convId, "[" + item.text + "]", callerName.isEmpty() ? QString() : callerName + ": ", now, false);
+        };
+        if (rawCallerId.isEmpty() || !m_apiClient || !m_apiClient->session()) {
+            post(rawCallerId);
+            return;
+        }
+        const quint64 gen = m_accountLoadGen;
+        m_apiClient->session()->fetchNoisedIds({rawCallerId}, {}, [this, post, rawCallerId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+            if (gen != m_accountLoadGen) return;
+            QString uid;
+            if (ok) {
+                const QJsonValue fids = data.toObject().value(QStringLiteral("fids"));
+                if (fids.isArray() && !fids.toArray().isEmpty()) uid = fids.toArray().at(0).toVariant().toString();
+                else if (fids.isObject()) uid = fids.toObject().value(rawCallerId).toVariant().toString();
+            }
+            if (uid == QLatin1String("0")) uid.clear();
+            post(uid.isEmpty() ? rawCallerId : uid);
+        });
+    });
     connect(m_calls, &Call::CallBridge::callFinished, this,
             [this](const QString& peerId, bool outgoing, int seconds, bool isVideo, bool groupCall) {
-        if (groupCall && (peerId.isEmpty() || !isGroupThread(peerId))) return;
+        if (groupCall && peerId.isEmpty()) return;
         const QString targetId = peerId.isEmpty() ? m_currentConvId : peerId;
         const bool isGroup = groupCall || (!targetId.isEmpty() && isGroupThread(targetId));
         if (!targetId.isEmpty()) {
@@ -687,7 +738,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                 m_messageModel->mergeMessages(targetId, {item});
                 if (groupCall && m_offlineStore) m_offlineStore->saveMessage(targetId, item, {}, true);
                 m_conversationModel->recordMessage(targetId, "[" + item.text + "]",
-                                                  outgoing ? L("Bạn: ", "You: ") : (item.senderName + ": "), now, false);
+                                                  outgoing ? L("Bạn: ", "You: ") : (item.senderName.isEmpty() ? QString() : item.senderName + ": "), now, false);
             }
         }
         if (m_isLoggedIn && m_apiClient && m_apiClient->session()) {

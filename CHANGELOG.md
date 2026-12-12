@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Forward to Many:** a text message can be forwarded to several chats in one request; when the server refuses, it is sent one chat at a time and a partial result shows as "N/M".
 - **Sticker Suggestions:** typing a word in the composer suggests matching stickers above the input; suggestions pause while an input method is composing.
 - **Full-Size Avatar:** the avatar viewer shows the full-size avatar when the server provides one.
-- **Block Timeline Viewing:** a friend's feed can be hidden from you, per friend, from their profile.
+- **Hide Diary:** your diary can be hidden from a specific friend from their profile (Hide diary / Show diary).
 - **Weak Connection Label:** the call window shows a label when the network is weak, with a delay before it appears and clears.
 - **Headless Session Check:** `--api-check` checks the saved session without opening the window and exits with a status code.
 - **Local File Errors:** unreadable, too-large and blocked files show a specific message.
@@ -26,9 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Monochrome Tray Icon:** the symbolic tray icon is now a solid round mark that fills the tray slot, with the Z cut out, so it reads larger at panel size.
-- **Symbolic Icons:** the monochrome tray icon is the Z mark alone, without the round background (#80).
-- **Round Section and Device Icons:** the icons at the head of the security and devices sections are round and use the theme's accent colour. The current device and the Zalo PC entry in linked devices show the Zalos mark in the same symbolic style (#80).
+- **Symbolic Icons:** the monochrome tray icon is a round mark with the Z cut out, following light or dark mode; security section and linked device icons are round in the accent colour and use the same mark (#80).
 - **Design Consistency:** the Zalos mark in linked devices is the same size as the other device icons. The welcome slides, the notification and appearance previews, the composer urgency chip and the screenshot crop use theme colours instead of fixed colours, and settings corners use the theme's radius sizes. The quick lookup and add-friend icons are circles like the other icon chips, and the login tabs, business tools and avatar initials use theme text colours.
 - **GNOME Window Colours:** on GNOME, System mode uses the Adwaita window, view and card colours in light and dark, and the navigation rail takes the neutral sidebar colour instead of the accent. Colours from a custom `gtk.css` are no longer read.
 - **GNOME Accent Text:** accent-coloured text in System mode is kept within the lightness range GNOME uses, so it stays readable in light and dark.
@@ -36,12 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **My Documents Sorting and Search:** items are grouped by day when sorted newest or oldest; sort by newest, oldest, name or size, and search by name or link.
 - **My Documents Selection:** select several items to forward them to chats, and save a chat message to My Documents from its menu.
 - **My Documents Profile:** the My Documents profile opens a dedicated panel with an overview of the loaded items, and its avatar matches the conversation avatar.
-- **My Documents in Chat:** My Documents opens in the chat pane beside the conversation list, and the chat header has a button to open it.
+- **My Documents in Chat:** the My Documents conversation opens as a chat by default; the chat header has a button to switch to the documents view beside the conversation list.
 - **My Documents Filter Chips:** the filter tabs use the same chip style as the friend-invitation tabs, with a count on each.
 - **Call Device Menu:** the microphone, speaker and camera are chosen from compact selectors instead of long lists.
 - **Minimized Group Call:** the small call window shows a screen share first, then a member with the camera on.
 - **Group Call End:** a group call that ends without the engine's end signal still sends the end request to the server.
-- **Shortcuts Layout:** the shortcuts dialog shows three columns by default, two or one on narrower windows.
+- **Shortcuts Layout:** the shortcuts dialog shows three columns by default, two or one on narrower windows, and sizes its columns to the longest shortcut so labels are not cut off; it grows to fit every group without scrolling when the window is large enough.
 - **Group Call Mute Icon:** a group member who has muted the microphone shows a mic-off icon on their tile and in the member list.
 - **Group Call Focus:** tap any participant's tile, including your own, to show it large with the others in a strip beside it. A screen share takes focus as soon as it starts, and "Grid view" returns to the grid of every tile, including yourself. Members who leave are removed from the grid.
 - **Group Call Not Joined:** members who have been invited but have not joined the group call are marked "Not joined yet" on their tile and "Not joined" in the member list.
@@ -80,6 +78,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stale Call End:** an end signal from an earlier call no longer ends a newer call.
 - **Double Submit:** a double click cannot delete or forward the same message twice.
 - **One-to-One Seen Receipts:** a seen receipt without a message id uses the real message id.
+- **Incoming Group Call Notices:** a group call started by someone else adds an "Incoming group call" card to the right group chat, sent by the caller with their name, avatar and profile, and the "Group call ended" notice lands in the same chat.
+- **Group Call Screens:** the ringing and ended screens of a group call show the group's member composite, the same as in the conversation list, instead of your own avatar or an empty area.
+- **Outgoing Group Call Notices:** the outgoing and ended notices of your own group calls are added even when the group list is still loading.
+- **One-to-One Ended Screen:** the ended screen of an incoming one-to-one call keeps the caller's avatar and name.
+- **Call Notice Preview:** the conversation preview of a group call notice no longer starts with a stray colon.
+- **Bank Card Avatar:** a shared bank account card shows the sender's avatar like other messages, including the single-column chat layout.
+- **Profile Action Buttons:** the Report, Block, Hide diary and Unfriend buttons size to their labels, the profile card widens to fit them, and they are no longer cut off at 80% interface scale.
 
 ## [1.5.2] - 2026-12-11
 

@@ -73,11 +73,14 @@ bool CallBridge::tokenMatches(const QByteArray& got, const QByteArray& expected)
 }
 
 QStringList CallBridge::engineArguments(quint16 recvPort, quint16 sendPort, quint16 uiPort, const QString& keyFile) {
-    return {QStringLiteral("--recv"), QString::number(recvPort),
-            QStringLiteral("--send"), QString::number(sendPort),
-            QStringLiteral("--media"), QStringLiteral("zrtc"), QStringLiteral("--send-udp"), QStringLiteral("--group"),
-            QStringLiteral("--key-file"), keyFile,
-            QStringLiteral("--ui-port"), QString::number(uiPort)};
+    QStringList args{QStringLiteral("--recv"), QString::number(recvPort),
+                     QStringLiteral("--send"), QString::number(sendPort),
+                     QStringLiteral("--media"), QStringLiteral("zrtc"), QStringLiteral("--send-udp"), QStringLiteral("--group"),
+                     QStringLiteral("--key-file"), keyFile,
+                     QStringLiteral("--ui-port"), QString::number(uiPort)};
+    const QString logDir = qEnvironmentVariable("ZALOS_CALL_LOG_DIR");
+    if (!logDir.isEmpty()) args << QStringLiteral("--log-dir") << logDir;
+    return args;
 }
 
 QString CallBridge::recordingFolder() {
@@ -146,7 +149,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
         emit cameraStateChanged();
         if (!savedPeer.isEmpty() && !savedBubble) {
             m_bubbleEmitted = true;
-            emit callFinished(savedPeer, savedOutgoing, savedGroup ? savedSeconds : 0, savedVideo, savedGroup);
+            emit callFinished(savedGroup && !m_groupConvId.isEmpty() ? m_groupConvId : savedPeer, savedOutgoing, savedGroup ? savedSeconds : 0, savedVideo, savedGroup);
         }
     });
     m_micVolumeTimer = new QTimer(this);
@@ -395,6 +398,10 @@ void CallBridge::setProfileResolver(std::function<QPair<QString, QString>(const 
     m_resolver = std::move(resolver);
 }
 
+void CallBridge::setGroupInfoResolver(std::function<QVariantMap(const QString& convId)> resolver) {
+    m_groupInfoResolver = std::move(resolver);
+}
+
 bool CallBridge::ensureEngine() {
     if (m_idleShutdownTimer) m_idleShutdownTimer->stop();
     if (m_process) return true;
@@ -522,7 +529,7 @@ bool CallBridge::ensureEngine() {
         }
         if (!peer.isEmpty() && !bubbleEmitted) {
             m_bubbleEmitted = true;
-            emit callFinished(peer, outgoing, isGroup ? secondsBefore : 0, wasVideo, isGroup);
+            emit callFinished(isGroup && !m_groupConvId.isEmpty() ? m_groupConvId : peer, outgoing, isGroup ? secondsBefore : 0, wasVideo, isGroup);
         }
     });
     connect(m_process, &QProcess::errorOccurred, this, [this, self, gen, proc](QProcess::ProcessError error) {
@@ -724,7 +731,7 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
             const QString activeOrLast = !m_activePeer.isEmpty() ? m_activePeer : m_lastCallPeer;
             const QString target = (group && !activeOrLast.isEmpty()) || peer.isEmpty() ? activeOrLast : peer;
             const bool wasVideo = m_isVideoMode || m_lastCallVideo;
-            emit callFinished(target, data.value("role").toBool(), data.value("duration").toInt(), wasVideo, group);
+            emit callFinished(group && !m_groupConvId.isEmpty() ? m_groupConvId : target, data.value("role").toBool(), data.value("duration").toInt(), wasVideo, group);
         }
         return;
     }
@@ -1020,6 +1027,7 @@ void CallBridge::startVoiceCall(const QString& peerId, const QString& peerName, 
     m_isVideoMode = false;
     m_isGroupMode = false;
     m_groupName.clear();
+    m_groupConvId.clear();
     m_groupAvatar.clear();
     m_lastCallPeer = peerId;
     m_lastCallVideo = false;
@@ -1049,6 +1057,7 @@ void CallBridge::startVideoCall(const QString& peerId, const QString& peerName, 
     m_isVideoMode = true;
     m_isGroupMode = false;
     m_groupName.clear();
+    m_groupConvId.clear();
     m_groupAvatar.clear();
     m_lastCallPeer = peerId;
     m_lastCallVideo = true;
@@ -1076,6 +1085,7 @@ void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, co
     if (m_activePeer.isEmpty()) {
         if (isVideo) startVideoPipeline();
         m_activePeer = groupId;
+        m_groupConvId = groupId;
         m_activeCallId = callId;
         m_activeCallType = 0;
         m_activeOutgoing = false;
@@ -1129,6 +1139,7 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
     }
     m_groupName = groupName;
     m_groupAvatar = groupAvatar;
+    m_groupConvId = groupId;
     if (!ensureEngine()) return;
     if (isVideo) startVideoPipeline();
     m_activePeer = groupId;
@@ -1490,6 +1501,24 @@ void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
     if (incoming) {
         content["inCallStatus"] = m_activePeer.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue("zalo");
     }
+    if (act == QLatin1String("group_request")) {
+        const QJsonObject groupData = content.value("data").toObject();
+        const QString groupId = groupData.value(QLatin1String("groupId")).toVariant().toString();
+        const QString callId = groupData.value(QLatin1String("id")).toVariant().toString();
+        const QString callerId = groupData.value(QLatin1String("fromId")).toVariant().toString();
+        m_groupConvId = groupData.value(QLatin1String("groupNoiseId")).toVariant().toString();
+        const QVariantMap local = (m_groupInfoResolver && !m_groupConvId.isEmpty())
+            ? m_groupInfoResolver(m_groupConvId) : QVariantMap();
+        m_groupName = local.value(QStringLiteral("name")).toString();
+        m_groupAvatar.clear();
+        m_groupMemberAvatars = local.value(QStringLiteral("memberAvatars")).toList();
+        m_groupMemberCount = local.value(QStringLiteral("memberCount")).toInt();
+        emit groupCallIncoming(m_groupConvId.isEmpty() ? groupId : m_groupConvId, callId, callerId);
+        if (!groupId.isEmpty() && groupId != QLatin1String("0")) {
+            m_activePeer = groupId;
+            m_isGroupMode = true;
+        }
+    }
     if (!m_process && !incoming) return;
     if (!ensureEngine()) return;
     sendToEngine({{"type", "control"}, {"data", content}});
@@ -1567,7 +1596,11 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
     const QString type = msg.value("type").toString();
     if (type == "state") {
         const QString previous = phase();
+        const QString knownAvatar = m_ui.value("avatar").toString();
+        const QString knownName = m_ui.value("name").toString();
         m_ui = msg;
+        if (m_ui.value("avatar").toString().isEmpty() && !knownAvatar.isEmpty()) m_ui["avatar"] = knownAvatar;
+        if (m_ui.value("name").toString().isEmpty() && !knownName.isEmpty()) m_ui["name"] = knownName;
         if (phase() == QLatin1String("connected")) m_activeConnected = true;
         if (phase() != previous && phase() == QLatin1String("connected")) m_connectedAtMs = QDateTime::currentMSecsSinceEpoch();
         if (m_cameraSender) {
@@ -1596,6 +1629,7 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
                                              scrEnc.value("fps").toInt(10),
                                              scrEnc.value("bitrate").toInt(1500000));
         }
+        if (msg.value("group").toBool()) m_isGroupMode = true;
         if (msg.value("phase").toString() == "incoming" && previous != "incoming") {
             if (!msg.value("group").toBool()) {
                 m_groupName.clear();
@@ -1873,8 +1907,26 @@ void CallBridge::setSpeakerOff(bool off) {
 
 namespace Zalos::Core::Call {
 
+QVariantList CallBridge::peerMemberAvatars() const {
+    if (!isGroup()) return {};
+    if (!m_groupConvId.isEmpty() && m_groupInfoResolver) {
+        const QVariantList local = m_groupInfoResolver(m_groupConvId).value(QStringLiteral("memberAvatars")).toList();
+        if (!local.isEmpty()) return local;
+    }
+    return m_groupMemberAvatars;
+}
+
+int CallBridge::peerMemberCount() const {
+    if (!isGroup()) return 0;
+    if (!m_groupConvId.isEmpty() && m_groupInfoResolver) {
+        const int local = m_groupInfoResolver(m_groupConvId).value(QStringLiteral("memberCount")).toInt();
+        if (local > 0) return local;
+    }
+    return m_groupMemberCount;
+}
+
 QVariantList CallBridge::groupTileRows() const {
-    if (!isGroup() || phase().isEmpty() || phase() == QLatin1String("ended")) return {};
+    if (!isGroup() || phase().isEmpty() || phase() == QLatin1String("ended") || phase() == QLatin1String("incoming")) return {};
     QSet<int> live;
     for (const CallVideoSourceView* video : m_groupVideoViews) live.insert(video->src());
     QSet<int> seen;

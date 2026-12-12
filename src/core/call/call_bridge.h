@@ -111,11 +111,14 @@ public:
         return m_groupName.isEmpty() ? m_ui.value("name").toString() : m_groupName;
     }
     QString peerAvatar() const {
-        const bool groupCall = !m_groupName.isEmpty() || !m_groupAvatar.isEmpty() || m_ui.value("group").toBool();
-        return groupCall ? m_groupAvatar : m_ui.value("avatar").toString();
+        if (isGroup()) return QString();
+        const QString avatar = m_ui.value("avatar").toString();
+        if (!avatar.isEmpty() || !m_resolver) return avatar;
+        const QString peer = !m_activePeer.isEmpty() ? m_activePeer : m_lastCallPeer;
+        return peer.isEmpty() ? avatar : m_resolver(peer).second;
     }
-    QVariantList peerMemberAvatars() const { return isGroup() ? m_groupMemberAvatars : QVariantList{}; }
-    int peerMemberCount() const { return isGroup() ? m_groupMemberCount : 0; }
+    QVariantList peerMemberAvatars() const;
+    int peerMemberCount() const;
     QString statusText() const { return m_ui.value("text").toString(); }
     QString statusCode() const { return m_ui.value("statusCode").toString(); }
     QVariantMap statusParams() const { return m_ui.value("statusParams").toObject().toVariantMap(); }
@@ -184,6 +187,7 @@ public:
 
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);
+    void setGroupInfoResolver(std::function<QVariantMap(const QString& convId)> resolver);
 
     Q_INVOKABLE void startVoiceCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
     Q_INVOKABLE void startVideoCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
@@ -253,6 +257,7 @@ signals:
     void devicesChanged();
     void incomingCall(const QString& peerName);
     void groupCallStarted(const QString& groupId, bool isVideo);
+    void groupCallIncoming(const QString& conversationId, const QString& callId, const QString& callerId);
     void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo, bool isGroup);
     void videoFrameReceived(bool isKey, const QString& codec, const QByteArray& data, int src);
     void peerVideoChanged();
@@ -280,6 +285,7 @@ private:
 
     Network::ZaloSession* m_session{nullptr};
     std::function<QPair<QString, QString>(const QString&)> m_resolver;
+    std::function<QVariantMap(const QString&)> m_groupInfoResolver;
     QString m_unavailableReason;
     QString m_enginePath;
     QString m_keyFilePath;
@@ -312,6 +318,7 @@ private:
     bool m_isVideoMode{false};
     bool m_isGroupMode{false};
     QString m_groupName;
+    QString m_groupConvId;
     QString m_groupAvatar;
     QString m_lastCallPeer;
     bool m_lastCallVideo{false};

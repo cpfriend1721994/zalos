@@ -489,7 +489,7 @@ Item {
             Item { visible: msgRow.bubbleRight; Layout.fillWidth: true }
 
             Item {
-                visible: !msgRow.bubbleRight && msgRow.messageType !== "bankcard"
+                visible: !msgRow.bubbleRight
                 Layout.leftMargin: Theme.dp(16)
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: Theme.dp(32)

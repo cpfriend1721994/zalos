@@ -39,7 +39,7 @@ Item {
             root.selectedScreenId = root.firstScreenSourceId();
         }
     }
-    readonly property bool groupVideoShown: !!(ZaloClient.calls && ZaloClient.calls.isGroup
+    readonly property bool groupVideoShown: !!(ZaloClient.calls && ZaloClient.calls.isGroup && root.phase !== "ended"
                                                && ((ZaloClient.calls.groupMembers.length > 0)
                                                    || (ZaloClient.calls.groupVideoSources.length > 0)))
     readonly property bool peerVideoShown: root.groupVideoShown

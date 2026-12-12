@@ -7,7 +7,7 @@ import Zalos
 Rectangle {
     id: root
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
-    property bool docsView: ZaloClient.currentConversationId === ZaloClient.myCloudId
+    property bool docsView: false
     readonly property bool docsMode: root.docsView && ZaloClient.currentConversationId === ZaloClient.myCloudId
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property bool windowShowing: UiWindow.showing
@@ -2651,6 +2651,11 @@ Rectangle {
         target: docsLoader.item
         ignoreUnknownSignals: true
         function onMessageRequested(): void { root.docsView = false; }
+    }
+
+    Connections {
+        target: ZaloClient
+        function onCurrentConversationChanged(): void { root.docsView = false; }
     }
 
     Rectangle {

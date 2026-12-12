@@ -223,8 +223,11 @@ Item {
         property color iconColor: ThemeManager.secondaryTextColor
         property color hoverBg: ThemeManager.inputFillHoverColor
         signal clicked()
+        readonly property real contentWidth: Theme.dp(14) + Theme.dp(5) + footerLabel.implicitWidth + Theme.dp(20)
 
         Layout.fillWidth: true
+        Layout.minimumWidth: footerBtn.contentWidth
+        Layout.preferredWidth: footerBtn.contentWidth
         Layout.preferredHeight: Theme.dp(32)
         radius: Theme.radiusSmall
         color: footerBtnMouse.containsMouse ? footerBtn.hoverBg : ThemeManager.inputFillColor
@@ -243,8 +246,11 @@ Item {
                 color: footerBtn.iconColor
             }
             Text {
+                id: footerLabel
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, footerBtn.width - Theme.dp(14) - Theme.dp(5) - Theme.dp(16))
+                elide: Text.ElideRight
                 text: footerBtn.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
@@ -271,9 +277,9 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(parent.width - Theme.dp(32), Theme.dp(396)))
+        width: Math.max(0, Math.min(parent.width - Theme.dp(32), Math.max(Theme.dp(396), footerRow.implicitWidth + 48)))
         height: Math.max(0, Math.min(parent.height - Theme.dp(40),
-                avatarBorder.y + avatarBorder.height + Theme.dp(8) + bodyColumn.implicitHeight + Theme.dp(16)))
+                avatarBorder.y + avatarBorder.height + bodyScroll.anchors.topMargin + bodyColumn.implicitHeight + bodyScroll.anchors.bottomMargin))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
         scale: root.visible ? 1.0 : 0.92
         opacity: root.visible ? 1.0 : 0.0
@@ -1131,6 +1137,7 @@ Item {
                         }
 
                         RowLayout {
+                            id: footerRow
                             visible: !root.isEditing && !ZaloClient.profileIsSelf
                             Layout.fillWidth: true
                             spacing: Theme.dp(6)
@@ -1170,8 +1177,8 @@ Item {
                                 iconName: ZaloClient.profileFeedBlocked ? "check" : "block"
                                 iconColor: ZaloClient.profileFeedBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
                                 label: ZaloClient.profileFeedBlocked
-                                       ? I18n.t("Bỏ chặn xem nhật ký", "Allow diary")
-                                       : I18n.t("Chặn xem nhật ký của tôi", "Hide my diary")
+                                       ? I18n.t("Hiện nhật ký", "Show diary")
+                                       : I18n.t("Ẩn nhật ký", "Hide diary")
                                 tooltipText: ZaloClient.profileFeedBlocked
                                              ? I18n.t("Cho người này xem lại nhật ký của bạn", "Let this person view your diary again")
                                              : I18n.t("Không cho người này xem nhật ký của bạn", "Stop this person from viewing your diary")

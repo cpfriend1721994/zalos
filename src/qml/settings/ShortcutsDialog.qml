@@ -11,7 +11,16 @@ Item {
 
     signal closeRequested()
 
-    readonly property int columnCount: root.width >= Theme.dp(960) ? 3 : (root.width >= Theme.dp(640) ? 2 : 1)
+    property real rowWidthMax: 0
+    readonly property real columnGap: Theme.dp(24)
+    readonly property real requiredColumnWidth: root.rowWidthMax + Theme.dp(24)
+    readonly property real availableWidth: root.width - Theme.dp(32) - Theme.dp(40)
+    readonly property int columnCount: root.requiredColumnWidth * 3 + root.columnGap * 2 <= root.availableWidth ? 3
+                                       : (root.requiredColumnWidth * 2 + root.columnGap <= root.availableWidth ? 2 : 1)
+
+    function noteRowWidth(w: real): void {
+        if (w > root.rowWidthMax) root.rowWidthMax = w;
+    }
     readonly property int groupsPerColumn: Math.max(1, Math.ceil(shortcutLayout.groupCount / root.columnCount))
 
     ShortcutLayout {
@@ -116,6 +125,8 @@ Item {
         property string label: ""
         property list<string> combos: []
         spacing: 12
+        onImplicitWidthChanged: if (shortcutRow.combos.length > 0) root.noteRowWidth(shortcutRow.implicitWidth)
+        Component.onCompleted: if (shortcutRow.combos.length > 0) root.noteRowWidth(shortcutRow.implicitWidth)
 
         Text {
             textFormat: Text.PlainText
@@ -194,8 +205,10 @@ Item {
     Rectangle {
         objectName: "shortcutsDialogCard"
         anchors.centerIn: parent
-        width: Math.min(root.width - Theme.dp(32), root.columnCount === 3 ? Theme.dp(920) : (root.columnCount === 2 ? Theme.dp(640) : Theme.dp(440)))
-        height: Math.min(root.height - Theme.dp(40), Theme.dp(660))
+        width: Math.min(root.width - Theme.dp(32),
+                        Math.max(Theme.dp(440), root.requiredColumnWidth * root.columnCount + root.columnGap * (root.columnCount - 1) + Theme.dp(40)))
+        height: Math.min(root.height - Theme.dp(40),
+                         Theme.dp(40) + headerRow.implicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight)
         radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
@@ -208,6 +221,7 @@ Item {
             spacing: 12
 
             RowLayout {
+                id: headerRow
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -229,6 +243,7 @@ Item {
             }
 
             Text {
+                id: noteText
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -251,7 +266,7 @@ Item {
                 Row {
                     id: columns
                     width: parent.width
-                    spacing: Theme.dp(24)
+                    spacing: root.columnGap
 
                     readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)
 
