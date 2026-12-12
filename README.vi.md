@@ -203,7 +203,7 @@ docker compose run --rm package-appimage
 
 Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix do CI build khi đẩy tag phiên bản.
 
-Đẩy một tag theo chuẩn semantic (`git tag v1.5.2 && git push origin v1.5.2 sẽ build toàn bộ gói. GitHub Release, kho APT/DNF, Snap store và cập nhật Flathub chỉ được phát hành khi mọi job đóng gói đều thành công.
+Đẩy một tag theo chuẩn semantic (`git tag v1.5.3 && git push origin v1.5.3 sẽ build toàn bộ gói. GitHub Release, kho APT/DNF, Snap store và cập nhật Flathub chỉ được phát hành khi mọi job đóng gói đều thành công.
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.
 

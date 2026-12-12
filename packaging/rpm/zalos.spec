@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.5.2
+Version:        1.5.3
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -94,6 +94,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Sat Dec 12 2026 Zalos Team <dev@zalos.local> - 1.5.3-1
+- Monochrome tray icon is now a plain Z mark, without the round background.
+- Section and linked-device icons are round and use the theme accent colour.
+- Opening a conversation with the mouse moves keyboard focus to the list, so arrow keys scroll it.
+
+
 * Fri Dec 11 2026 Zalos Team <dev@zalos.local> - 1.5.2-1
 - Add a monochrome tray icon option that follows the light or dark interface.
 - Pin GitHub Actions to commit SHAs, and update the security policy and repository settings.

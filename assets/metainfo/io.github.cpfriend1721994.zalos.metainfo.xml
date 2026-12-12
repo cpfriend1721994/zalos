@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.5.3" date="2026-12-12">
+      <description>
+        <p>Monochrome tray icon is now a plain Z mark. Section and linked-device icons are round and use the theme accent colour. Opening a conversation with the mouse moves focus to the list, so the arrow keys scroll it.</p>
+      </description>
+    </release>
     <release version="1.5.2" date="2026-12-11">
       <description>
         <p>Adds a monochrome tray icon option that draws the system tray icon in white on dark interfaces and black on light ones, keeping the unread badge. The repository gains a security reporting link, CODEOWNERS and EditorConfig. The desktop entry and store metadata are updated.</p>
