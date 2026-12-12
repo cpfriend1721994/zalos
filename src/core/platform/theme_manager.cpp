@@ -198,7 +198,6 @@ void ThemeManager::setThemeMode(int mode) {
         setDarkMode(true);
     } else {
         detectGnomeOrPortalTheme();
-        detectGtkTheme();
         detectKdeTheme();
         detectSystemAccentColor();
         setDarkMode(m_systemIsDark);
@@ -468,58 +467,50 @@ QPalette ThemeManager::adwaitaPalette(bool dark) {
 QPalette ThemeManager::buildAdwaitaPalette(bool dark) {
     QPalette pal;
     if (dark) {
-        pal.setColor(QPalette::Window, QColor("#242424"));
-        pal.setColor(QPalette::Base, QColor("#1E1E1E"));
-        pal.setColor(QPalette::AlternateBase, QColor("#303030"));
+        pal.setColor(QPalette::Window, QColor("#222226"));
+        pal.setColor(QPalette::Base, QColor("#1D1D20"));
+        pal.setColor(QPalette::AlternateBase, QColor("#333337"));
         pal.setColor(QPalette::WindowText, QColor("#FFFFFF"));
         pal.setColor(QPalette::Text, QColor("#FFFFFF"));
         pal.setColor(QPalette::PlaceholderText, QColor("#9A9996"));
     } else {
-        pal.setColor(QPalette::Window, QColor("#FAFAFA"));
+        pal.setColor(QPalette::Window, QColor("#FAFAFB"));
         pal.setColor(QPalette::Base, QColor("#FFFFFF"));
-        pal.setColor(QPalette::AlternateBase, QColor("#EBEBEB"));
-        pal.setColor(QPalette::WindowText, QColor("#323232"));
-        pal.setColor(QPalette::Text, QColor("#323232"));
+        pal.setColor(QPalette::AlternateBase, QColor("#FFFFFF"));
+        pal.setColor(QPalette::WindowText, QColor("#323237"));
+        pal.setColor(QPalette::Text, QColor("#323237"));
         pal.setColor(QPalette::PlaceholderText, QColor("#636363"));
     }
     return pal;
 }
 
+bool ThemeManager::adwaitaStyleActive() const {
+    return m_isGtkEnv && !isKdeSession();
+}
+
+bool ThemeManager::gnomeStyleActive() const {
+    return adwaitaStyleActive()
+           && qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("GNOME"), Qt::CaseInsensitive);
+}
+
 QColor ThemeManager::systemPaletteColor(QPalette::ColorRole role) const {
-    if (m_gtkCssRoles.valid && m_gtkCssRoles.dark == m_isDarkMode) {
-        switch (role) {
-        case QPalette::Window:
-            return m_gtkCssRoles.window;
-        case QPalette::WindowText:
-        case QPalette::Text:
-            return m_gtkCssRoles.windowText;
-        case QPalette::Base:
-            return m_gtkCssRoles.base;
-        case QPalette::AlternateBase:
-            return m_gtkCssRoles.alternateBase;
-        default:
-            return {};
-        }
-    }
     if (m_hasExplicitSystemPalette) {
         const QColor win = m_systemPalette.color(QPalette::Window);
         if (win.isValid() && paletteIsDark(m_systemPalette) == m_isDarkMode) {
             return m_systemPalette.color(role);
         }
     }
-    if (m_isGtkEnv) {
-        if (!isKdeSession()) {
-            switch (role) {
-            case QPalette::Window:
-            case QPalette::WindowText:
-            case QPalette::Text:
-            case QPalette::Base:
-            case QPalette::AlternateBase:
-            case QPalette::PlaceholderText:
-                return adwaitaPalette(m_isDarkMode).color(role);
-            default:
-                return {};
-            }
+    if (adwaitaStyleActive()) {
+        switch (role) {
+        case QPalette::Window:
+        case QPalette::WindowText:
+        case QPalette::Text:
+        case QPalette::Base:
+        case QPalette::AlternateBase:
+        case QPalette::PlaceholderText:
+            return adwaitaPalette(m_isDarkMode).color(role);
+        default:
+            return {};
         }
     }
     const QColor win = m_systemPalette.color(QPalette::Window);
@@ -862,10 +853,17 @@ QColor ThemeManager::accentTonalColor() const {
                         : QColor(acc.red(), acc.green(), acc.blue(), 35);
 }
 
+QColor ThemeManager::adwaitaAccentTextColor(const QColor& accent) const {
+    if (!gnomeStyleActive() || !accent.isValid()) return accent;
+    const double l = oklabLightness(accent);
+    const double target = m_isDarkMode ? std::max(l, 0.85) : std::min(l, 0.5);
+    return liftLightness(accent, target - l);
+}
+
 QColor ThemeManager::accentTonalTextColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accentTonalText);
     const QColor effectiveBg = compositeOver(accentTonalColor(), cardBackgroundColor());
-    return ensureContrast(accentColor(), effectiveBg, 4.5, m_isDarkMode);
+    return ensureContrast(adwaitaAccentTextColor(accentColor()), effectiveBg, 4.5, m_isDarkMode);
 }
 
 QColor ThemeManager::tonalButtonTextColor() const {
@@ -879,6 +877,7 @@ QColor ThemeManager::tonalButtonTextColor() const {
 
 QColor ThemeManager::railBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->rail);
+    if (gnomeStyleActive()) return m_isDarkMode ? QColor("#2E2E32") : QColor("#EBEBED");
     if (m_isDarkMode) {
         const QColor surf = surfaceColor();
         return oklabLightness(surf) >= 0.21 ? liftLightness(surf, -0.055) : liftLightness(surf, -0.035);
@@ -1191,24 +1190,6 @@ bool isKdeSession() {
     return kde;
 }
 
-QString stripCssComments(const QString& input) {
-    QString out;
-    out.reserve(input.size());
-    int i = 0;
-    const int n = input.size();
-    while (i < n) {
-        if (i + 1 < n && input[i] == QLatin1Char('/') && input[i + 1] == QLatin1Char('*')) {
-            const int end = input.indexOf(QLatin1String("*/"), i + 2);
-            if (end < 0) break;
-            i = end + 2;
-            continue;
-        }
-        out.append(input[i]);
-        ++i;
-    }
-    return out;
-}
-
 int parseCssColorChannel(const QString& token) {
     const QString t = token.trimmed();
     if (t.endsWith(QLatin1Char('%'))) {
@@ -1235,83 +1216,6 @@ int parseCssAlpha(const QString& token) {
     const double val = t.toDouble(&ok);
     if (!ok || !std::isfinite(val)) return -1;
     return std::clamp(int(std::lround(val * 255.0)), 0, 255);
-}
-
-QColor parseCssColorValue(const QString& rawValue) {
-    const QString v = rawValue.trimmed();
-    if (v.isEmpty()) return {};
-    if (v.startsWith(QLatin1Char('#'))) {
-        const QString hex = v.mid(1);
-        auto parseHexByte = [](const QString& s, int pos, bool* ok) -> int {
-            return s.mid(pos, 2).toInt(ok, 16);
-        };
-        auto parseHexNibble = [](const QChar ch, bool* ok) -> int {
-            const int n = QString(ch).toInt(ok, 16);
-            return n * 17;
-        };
-        if (hex.size() == 3 || hex.size() == 4) {
-            bool okR = false, okG = false, okB = false, okA = true;
-            const int r = parseHexNibble(hex[0], &okR);
-            const int g = parseHexNibble(hex[1], &okG);
-            const int b = parseHexNibble(hex[2], &okB);
-            const int a = hex.size() == 4 ? parseHexNibble(hex[3], &okA) : 255;
-            if (okR && okG && okB && okA) return QColor(r, g, b, a);
-            return {};
-        }
-        if (hex.size() == 6 || hex.size() == 8) {
-            bool okR = false, okG = false, okB = false, okA = true;
-            const int r = parseHexByte(hex, 0, &okR);
-            const int g = parseHexByte(hex, 2, &okG);
-            const int b = parseHexByte(hex, 4, &okB);
-            const int a = hex.size() == 8 ? parseHexByte(hex, 6, &okA) : 255;
-            if (okR && okG && okB && okA) return QColor(r, g, b, a);
-            return {};
-        }
-        return {};
-    }
-
-    const QString lower = v.toLower();
-    const bool isRgba = lower.startsWith(QLatin1String("rgba("));
-    const bool isRgb = lower.startsWith(QLatin1String("rgb("));
-    if ((isRgb || isRgba) && v.endsWith(QLatin1Char(')'))) {
-        const int open = v.indexOf(QLatin1Char('('));
-        const QString inner = v.mid(open + 1, v.size() - open - 2).trimmed();
-        QStringList parts;
-        QString alphaStr;
-        if (inner.contains(QLatin1Char(','))) {
-            parts = inner.split(QLatin1Char(','), Qt::SkipEmptyParts);
-            if (parts.size() == 4) alphaStr = parts.takeLast();
-        } else {
-            const int slash = inner.indexOf(QLatin1Char('/'));
-            const QString rgbPart = slash >= 0 ? inner.left(slash) : inner;
-            if (slash >= 0) alphaStr = inner.mid(slash + 1);
-            parts = rgbPart.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-        }
-        if (parts.size() != 3) return {};
-        const int r = parseCssColorChannel(parts[0]);
-        const int g = parseCssColorChannel(parts[1]);
-        const int b = parseCssColorChannel(parts[2]);
-        const int a = alphaStr.isEmpty() ? 255 : parseCssAlpha(alphaStr);
-        if (r < 0 || g < 0 || b < 0 || a < 0) return {};
-        return QColor(r, g, b, a);
-    }
-    return {};
-}
-
-QColor resolveCssDefineColor(const QHash<QString, QString>& defs, const QString& key) {
-    QString val = defs.value(key);
-    for (int hop = 0; hop < 4 && val.startsWith(QLatin1Char('@')); ++hop) {
-        val = defs.value(val.mid(1).trimmed().toLower());
-    }
-    return parseCssColorValue(val);
-}
-
-QColor firstValidCssColor(const QHash<QString, QString>& defs, std::initializer_list<const char*> keys) {
-    for (const char* k : keys) {
-        const QColor c = resolveCssDefineColor(defs, QString::fromLatin1(k));
-        if (c.isValid()) return c;
-    }
-    return {};
 }
 
 QString stripMatchingQuotes(QString val) {
@@ -1361,7 +1265,6 @@ QStringList gtkConfigDirs() {
 
 void ThemeManager::initSystemThemeDetection() {
     detectGnomeOrPortalTheme();
-    detectGtkTheme();
     detectKdeTheme();
     detectSystemAccentColor();
 
@@ -1462,11 +1365,6 @@ void ThemeManager::watchKdeGlobals() {
 
 void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
     QColor next = detectedAccent;
-    bool fromGtkCss = false;
-    if (!next.isValid() && (m_isGtkEnv || m_gtkCssRoles.valid) && !isKdeSession() && m_gtkCssAccent.isValid()) {
-        next = m_gtkCssAccent;
-        fromGtkCss = true;
-    }
     if (!next.isValid()) {
         QFile kdeGlobals(kdeGlobalsPath());
         if (kdeGlobals.open(QIODevice::ReadOnly)) next = kdeAccentFromGlobals(kdeGlobals.readAll());
@@ -1477,24 +1375,11 @@ void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
             next = highlight;
         }
     }
-    if (next.isValid()) {
-        m_accentFromGtkCss = fromGtkCss;
-        if (next != m_systemAccentColor) {
-            m_systemAccentColor = next;
-            emit systemAccentColorChanged(m_systemAccentColor);
-            if (m_themeMode == 2) {
-                emit themeColorsChanged();
-            }
-        }
-    } else if (m_accentFromGtkCss) {
-        m_accentFromGtkCss = false;
-        if (m_systemAccentColor.isValid()) {
-            m_systemAccentColor = QColor();
-            emit systemAccentColorChanged(m_systemAccentColor);
-            if (m_themeMode == 2) {
-                emit themeColorsChanged();
-            }
-        }
+    if (!next.isValid() || next == m_systemAccentColor) return;
+    m_systemAccentColor = next;
+    emit systemAccentColorChanged(m_systemAccentColor);
+    if (m_themeMode == 2) {
+        emit themeColorsChanged();
     }
 }
 
@@ -1814,60 +1699,6 @@ QString pickUiFont(const QStringList& specs) {
 
 }
 
-ThemeManager::GtkCssColors ThemeManager::gtkColorsFromCss(const QByteArray& content) {
-    GtkCssColors out;
-    if (content.isEmpty()) return out;
-    const QString clean = stripCssComments(QString::fromUtf8(content));
-    QHash<QString, QString> defs;
-    static const QRegularExpression kDefineRe(
-        QStringLiteral("@define-color\\s+([A-Za-z0-9_-]+)\\s+([^;]+);"),
-        QRegularExpression::CaseInsensitiveOption);
-    QRegularExpressionMatchIterator it = kDefineRe.globalMatch(clean);
-    while (it.hasNext()) {
-        const QRegularExpressionMatch m = it.next();
-        defs.insert(m.captured(1).trimmed().toLower(), m.captured(2).trimmed());
-    }
-    if (defs.isEmpty()) return out;
-
-    auto sanitizeSurface = [](QColor c) -> QColor {
-        if (!c.isValid() || c.alpha() < 128) return {};
-        c.setAlpha(255);
-        return c;
-    };
-
-    out.windowBg = sanitizeSurface(firstValidCssColor(defs, {"window_bg_color", "theme_bg_color"}));
-    out.viewBg = sanitizeSurface(firstValidCssColor(defs, {"view_bg_color", "theme_base_color"}));
-    out.headerbarBg = sanitizeSurface(firstValidCssColor(defs, {"headerbar_bg_color"}));
-
-    const QColor backdrop = out.windowBg.isValid() ? out.windowBg : out.headerbarBg;
-    out.windowFg = firstValidCssColor(defs, {"window_fg_color", "theme_fg_color"});
-    if (out.windowFg.isValid()) {
-        if (out.windowFg.alpha() < 255) {
-            if (backdrop.isValid()) out.windowFg = compositeOver(out.windowFg, backdrop);
-            else if (out.windowFg.alpha() < 128) out.windowFg = QColor();
-            else out.windowFg.setAlpha(255);
-        }
-    }
-
-    out.cardBg = firstValidCssColor(defs, {"card_bg_color"});
-    if (out.cardBg.isValid() && out.cardBg.alpha() < 255) {
-        if (out.cardBg.alpha() >= 16 && backdrop.isValid()) {
-            out.cardBg = compositeOver(out.cardBg, backdrop);
-        } else if (out.cardBg.alpha() >= 128) {
-            out.cardBg.setAlpha(255);
-        } else {
-            out.cardBg = QColor();
-        }
-    }
-
-    out.accentBg = sanitizeSurface(firstValidCssColor(defs, {"accent_bg_color", "accent_color", "theme_selected_bg_color"}));
-    if (out.accentBg.isValid()) {
-        const double l = oklabLightness(out.accentBg);
-        if (l < 0.15 || l > 0.92) out.accentBg = QColor();
-    }
-    return out;
-}
-
 QString ThemeManager::gtkFontFromSettingsIni(const QByteArray& content) {
     return gtkSettingsIniValue(content, QStringLiteral("gtk-font-name"));
 }
@@ -1907,62 +1738,12 @@ ThemeManager::WindowButtonLayout ThemeManager::parseWindowButtonLayout(const QSt
     return parsed;
 }
 
-void ThemeManager::applyGtkCssColors(const GtkCssColors& colors) {
-    m_gtkCssRoles = {};
-    m_gtkCssAccent = colors.accentBg;
-
-    const QColor win = colors.windowBg.isValid() ? colors.windowBg : colors.headerbarBg;
-    if (win.isValid()) {
-        m_gtkCssRoles.window = win;
-        m_gtkCssRoles.windowText = colors.windowFg;
-        m_gtkCssRoles.base = colors.viewBg.isValid() ? colors.viewBg : win;
-        m_gtkCssRoles.alternateBase = colors.cardBg.isValid()
-                                          ? colors.cardBg
-                                          : (colors.headerbarBg.isValid() && colors.headerbarBg != win
-                                                 ? colors.headerbarBg
-                                                 : QColor());
-        m_gtkCssRoles.dark = 0.299 * win.red() + 0.587 * win.green() + 0.114 * win.blue() < 128.0;
-        m_gtkCssRoles.valid = true;
-    }
-
-    if (!colors.accentBg.isValid() && m_accentFromGtkCss) {
-        m_accentFromGtkCss = false;
-        if (m_systemAccentColor.isValid()) {
-            m_systemAccentColor = QColor();
-            emit systemAccentColorChanged(m_systemAccentColor);
-        }
-    }
-
-    if (m_themeMode == 2) {
-        syncApplicationPalette();
-        emit themeColorsChanged();
-    }
-    refreshSystemPreview();
-}
-
-void ThemeManager::detectGtkTheme() {
-    if (!m_isGtkEnv || isKdeSession()) return;
-    GtkCssColors merged;
-    for (const QString& dir : gtkConfigDirs()) {
-        const QByteArray raw = readBoundedFile(dir + QStringLiteral("/gtk.css"), 256 * 1024);
-        if (raw.isEmpty()) continue;
-        const GtkCssColors parsed = gtkColorsFromCss(raw);
-        if (!merged.windowBg.isValid() && parsed.windowBg.isValid()) merged.windowBg = parsed.windowBg;
-        if (!merged.windowFg.isValid() && parsed.windowFg.isValid()) merged.windowFg = parsed.windowFg;
-        if (!merged.viewBg.isValid() && parsed.viewBg.isValid()) merged.viewBg = parsed.viewBg;
-        if (!merged.cardBg.isValid() && parsed.cardBg.isValid()) merged.cardBg = parsed.cardBg;
-        if (!merged.headerbarBg.isValid() && parsed.headerbarBg.isValid()) merged.headerbarBg = parsed.headerbarBg;
-        if (!merged.accentBg.isValid() && parsed.accentBg.isValid()) merged.accentBg = parsed.accentBg;
-    }
-    applyGtkCssColors(merged);
-}
-
 void ThemeManager::watchGtkConfigs() {
     const QStringList dirs = gtkConfigDirs();
     QStringList watchPaths;
     for (const QString& dir : dirs) {
         if (QDir(dir).exists()) watchPaths << dir;
-        for (const QString& name : {QStringLiteral("/settings.ini"), QStringLiteral("/gtk.css")}) {
+        for (const QString& name : {QStringLiteral("/settings.ini")}) {
             const QString filePath = dir + name;
             if (QFile::exists(filePath)) watchPaths << filePath;
         }
@@ -1974,14 +1755,13 @@ void ThemeManager::watchGtkConfigs() {
         m_gtkDebounce.setInterval(150);
         connect(&m_gtkDebounce, &QTimer::timeout, this, [this]() {
             for (const QString& dir : gtkConfigDirs()) {
-                for (const QString& name : {QStringLiteral("/settings.ini"), QStringLiteral("/gtk.css")}) {
+                for (const QString& name : {QStringLiteral("/settings.ini")}) {
                     const QString filePath = dir + name;
                     if (QFile::exists(filePath) && !m_gtkWatcher->files().contains(filePath)) {
                         m_gtkWatcher->addPath(filePath);
                     }
                 }
             }
-            detectGtkTheme();
             detectGnomeOrPortalTheme();
             detectSystemAccentColor();
             detectSystemFont();
@@ -2040,11 +1820,6 @@ void ThemeManager::detectWindowButtonLayout() {
 
 QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
     return pickUiFont({spec});
-}
-
-void ThemeManager::setGtkCssForTesting(const QByteArray& css) {
-    applyGtkCssColors(gtkColorsFromCss(css));
-    applySystemAccentColor(QColor());
 }
 
 void ThemeManager::setWindowButtonLayoutForTesting(const QString& spec) {

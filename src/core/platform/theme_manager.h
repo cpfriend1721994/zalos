@@ -108,18 +108,6 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QStringList titleBarRightButtons READ titleBarRightButtons NOTIFY windowButtonLayoutChanged FINAL)
 
 public:
-    struct GtkCssColors {
-        QColor windowBg;
-        QColor windowFg;
-        QColor viewBg;
-        QColor cardBg;
-        QColor headerbarBg;
-        QColor accentBg;
-        bool hasAny() const {
-            return windowBg.isValid() || windowFg.isValid() || viewBg.isValid()
-                   || cardBg.isValid() || headerbarBg.isValid() || accentBg.isValid();
-        }
-    };
     struct WindowButtonLayout {
         QStringList left;
         QStringList right;
@@ -274,7 +262,6 @@ public:
     Q_INVOKABLE void toggleTheme();
 
     static bool isGtkDesktop(const QString& desktopEnv);
-    static GtkCssColors gtkColorsFromCss(const QByteArray& content);
     static QPalette adwaitaPalette(bool dark);
     static QPalette buildAdwaitaPalette(bool dark);
     static QString gtkFontFromSettingsIni(const QByteArray& content);
@@ -290,7 +277,6 @@ public:
     void setSystemPaletteForTesting(const QPalette& pal) {
         m_systemPalette = pal;
         m_hasExplicitSystemPalette = true;
-        m_gtkCssRoles = {};
         m_systemIsDark = paletteIsDark(pal);
         if (m_themeMode == 2) {
             m_isDarkMode = m_systemIsDark;
@@ -308,7 +294,6 @@ public:
         }
         refreshSystemPreview();
     }
-    void setGtkCssForTesting(const QByteArray& css);
     void setWindowButtonLayoutForTesting(const QString& spec);
 
 signals:
@@ -333,10 +318,11 @@ public slots:
 private:
     void initSystemThemeDetection();
     void detectKdeTheme();
-    void detectGtkTheme();
-    void applyGtkCssColors(const GtkCssColors& colors);
     void watchKdeGlobals();
     void watchGtkConfigs();
+    bool adwaitaStyleActive() const;
+    bool gnomeStyleActive() const;
+    QColor adwaitaAccentTextColor(const QColor& accent) const;
     void detectSystemFont();
     void detectWindowButtonLayout();
     void applyWindowButtonLayout(const QString& spec, bool persist);
@@ -353,15 +339,6 @@ private:
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
 
-    struct GtkPaletteRoles {
-        QColor window;
-        QColor windowText;
-        QColor base;
-        QColor alternateBase;
-        bool dark{false};
-        bool valid{false};
-    };
-
     int m_themeMode{2};
     int m_lightVariant{LightStandard};
     int m_darkVariant{DarkStandard};
@@ -370,11 +347,8 @@ private:
     mutable QVariantMap m_systemPreview;
     bool m_isGtkEnv{false};
     bool m_hasExplicitSystemPalette{false};
-    bool m_accentFromGtkCss{false};
     QColor m_systemAccentColor;
-    QColor m_gtkCssAccent;
     QPalette m_systemPalette;
-    GtkPaletteRoles m_gtkCssRoles;
     QString m_systemFontFamily;
     QString m_fontChoice;
     QString m_desktopFontFamily;

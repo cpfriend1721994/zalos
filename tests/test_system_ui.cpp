@@ -2575,7 +2575,7 @@ private slots:
         WindowFrame::setCustomFrameEnabled(saved);
     }
 
-    void testGtkCssAndSettingsParsing() {
+    void testGtkSettingsParsing() {
         using Zalos::Core::Platform::ThemeManager;
         QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("GNOME")));
         QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("ubuntu:GNOME")));
@@ -2586,51 +2586,6 @@ private slots:
         QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("Pantheon")));
         QVERIFY(!ThemeManager::isGtkDesktop(QStringLiteral("KDE")));
         QVERIFY(!ThemeManager::isGtkDesktop(QString()));
-
-        const QByteArray css =
-            "/* comment @define-color window_bg_color #000000; */\n"
-            "@define-color base_bg #1E1F24;\n"
-            "@define-color window_bg_color @base_bg;\n"
-            "@define-color window_fg_color #EAECEF;\n"
-            "@define-color view_bg_color #141519;\n"
-            "@define-color card_bg_color rgba(255, 255, 255, 0.1);\n"
-            "@define-color accent_bg_color #3584E480;\n"
-            "@define-color headerbar_bg_color shade(#242424, 1.1);\n";
-        const ThemeManager::GtkCssColors parsed = ThemeManager::gtkColorsFromCss(css);
-        QVERIFY(parsed.hasAny());
-        QCOMPARE(parsed.windowBg, QColor(0x1E, 0x1F, 0x24));
-        QCOMPARE(parsed.windowFg, QColor(0xEA, 0xEC, 0xEF));
-        QCOMPARE(parsed.viewBg, QColor(0x14, 0x15, 0x19));
-        QVERIFY(parsed.cardBg.isValid());
-        QCOMPARE(parsed.cardBg.alpha(), 255);
-        QVERIFY(parsed.cardBg != parsed.windowBg);
-        QCOMPARE(parsed.accentBg, QColor(0x35, 0x84, 0xE4, 0xFF));
-        QVERIFY(!parsed.headerbarBg.isValid());
-
-        const QByteArray edgeCss =
-            "@define-color window_bg_color rgba(0, 0, 0, 0);\n"
-            "@define-color headerbar_bg_color rgba(30, 30, 30, 0.85);\n"
-            "@define-color window_fg_color rgba(255, 255, 255, 0.85);\n"
-            "@define-color accent_bg_color #3584E440;\n";
-        const ThemeManager::GtkCssColors parsedEdge = ThemeManager::gtkColorsFromCss(edgeCss);
-        QVERIFY(!parsedEdge.windowBg.isValid());
-        QCOMPARE(parsedEdge.headerbarBg, QColor(30, 30, 30, 255));
-        QVERIFY(parsedEdge.windowFg.isValid());
-        QCOMPARE(parsedEdge.windowFg.alpha(), 255);
-        QVERIFY(!parsedEdge.accentBg.isValid());
-        QVERIFY(!ThemeManager::gtkColorsFromCss("@define-color accent_bg_color #FFFFFF;\n").accentBg.isValid());
-        QVERIFY(!ThemeManager::gtkColorsFromCss("@define-color accent_bg_color #000000;\n").accentBg.isValid());
-
-        const QByteArray gtk3Css =
-            "@define-color theme_bg_color #F6F5F4;\n"
-            "@define-color theme_fg_color #2E3436;\n"
-            "@define-color theme_base_color #FFFFFF;\n"
-            "@define-color theme_selected_bg_color rgb(53, 132, 228);\n";
-        const ThemeManager::GtkCssColors parsedGtk3 = ThemeManager::gtkColorsFromCss(gtk3Css);
-        QCOMPARE(parsedGtk3.windowBg, QColor(0xF6, 0xF5, 0xF4));
-        QCOMPARE(parsedGtk3.windowFg, QColor(0x2E, 0x34, 0x36));
-        QCOMPARE(parsedGtk3.viewBg, QColor(0xFF, 0xFF, 0xFF));
-        QCOMPARE(parsedGtk3.accentBg, QColor(53, 132, 228));
 
         const QByteArray ini =
             "[Settings]\n"
@@ -2659,22 +2614,11 @@ private slots:
             QVERIFY(tm.uiLinkColor() != QColor(QStringLiteral("#0000ff")));
         }
         tm.setDarkMode(true);
-        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#1E1E1E")));
+        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#1D1D20")));
         QVERIFY(ThemeManager::oklabLightness(tm.surfaceColor()) - ThemeManager::oklabLightness(tm.chatBackgroundColor()) >= 0.05);
         tm.setDarkMode(false);
-        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#FAFAFA")));
+        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#FAFAFB")));
 
-        tm.setDarkMode(true);
-        tm.setGtkCssForTesting(
-            "@define-color window_bg_color #2E3440;\n"
-            "@define-color window_fg_color #ECEFF4;\n"
-            "@define-color view_bg_color #1B1F27;\n"
-            "@define-color accent_bg_color #61AFEF;\n");
-        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#2E3440")));
-        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#1B1F27")));
-        QCOMPARE(tm.accentColor(), QColor(QStringLiteral("#61AFEF")));
-
-        tm.setGtkCssForTesting("@define-color window_bg_color #1E1E1E;\n");
         QVERIFY(tm.linkColor() != QColor(QStringLiteral("#0000ff")));
         QVERIFY(tm.uiLinkColor() != QColor(QStringLiteral("#0000ff")));
         QVERIFY(ThemeManager::oklabLightness(tm.cardBackgroundColor()) < 0.5);
@@ -2684,8 +2628,6 @@ private slots:
         QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
         QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
 
-        tm.setGtkCssForTesting("");
-        QVERIFY(tm.accentColor() != QColor(QStringLiteral("#61AFEF")));
     }
 
     void testWindowFrameDecorationAndButtonLayout() {
