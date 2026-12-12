@@ -2032,7 +2032,8 @@ QString MobileHistorySync::v2PartitionOf(const V2::ParsedSyncV2Conversation& con
 bool MobileHistorySync::v2QueryRange(quint64 phoneLastTs, qint64 checkpoint, qint64* from, qint64* to) {
     const bool known = phoneLastTs > 0;
     if (known && checkpoint > 0 && quint64(checkpoint) >= phoneLastTs) return false;
-    if (from) *from = known && checkpoint > 0 ? checkpoint : 0;
+    constexpr qint64 kOverlapMs = 60 * 1000;
+    if (from) *from = known && checkpoint > 0 ? qMax<qint64>(0, checkpoint - kOverlapMs) : 0;
     if (to) *to = known ? qint64(phoneLastTs) : qint64(9007199254740991LL);
     return true;
 }

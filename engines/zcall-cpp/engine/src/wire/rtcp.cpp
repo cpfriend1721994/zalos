@@ -17,6 +17,7 @@ constexpr double kNackRetryMs = 40;
 constexpr int kNackMaxTries = 5;
 constexpr double kNackDropMs = 400;
 constexpr size_t kNackKeep = 128;
+constexpr double kLossAlpha = 0.25;
 
 void reportBlock(QByteArray& buf, int o, const ReportBlock& blk) {
     wr32be(buf, o, blk.ssrc);
@@ -283,6 +284,94 @@ QByteArray buildNack(uint32_t senderSsrc, uint32_t mediaSsrc, const QVector<uint
         wr16be(b, 14 + 4 * i, items[i].second);
     }
     return b;
+}
+
+std::optional<NackRequest> parseNack(const QByteArray& pkt) {
+    if (pkt.size() < 16 || (u8at(pkt, 0) >> 6) != 2 || (u8at(pkt, 0) & 0x1f) != 1 || u8at(pkt, 1) != 205) {
+        return std::nullopt;
+    }
+    const int len = (rd16be(pkt, 2) + 1) * 4;
+    if (len < 16 || len > pkt.size()) return std::nullopt;
+    NackRequest out;
+    out.ssrc = rd32be(pkt, 8);
+    for (int o = 12; o + 4 <= len; o += 4) {
+        const uint16_t pid = rd16be(pkt, o);
+        const uint16_t blp = rd16be(pkt, o + 2);
+        out.seqs.push_back(pid);
+        for (int bit = 0; bit < 16; ++bit) {
+            if (blp & (1 << bit)) out.seqs.push_back(uint16_t(pid + bit + 1));
+        }
+    }
+    return out;
+}
+
+std::optional<double> rrFractionLost(const QByteArray& buf, uint32_t ssrc) {
+    std::optional<double> out;
+    for (int o = 0; o + 4 <= buf.size();) {
+        if ((u8at(buf, o) >> 6) != 2) break;
+        const int len = (rd16be(buf, o + 2) + 1) * 4;
+        if (len <= 0 || o + len > buf.size()) break;
+        const int pt = u8at(buf, o + 1);
+        if (pt == 200 || pt == 201) {
+            const int count = u8at(buf, o) & 0x1f;
+            const int first = pt == 200 ? 28 : 8;
+            for (int i = 0; i < count; ++i) {
+                const int b = first + 24 * i;
+                if (b + 24 > len) break;
+                if (rd32be(buf, o + b) == ssrc) out = u8at(buf, o + b + 4) / 256.0;
+            }
+        }
+        o += len;
+    }
+    return out;
+}
+
+RtxBuffer::RtxBuffer(size_t capacity, double maxAgeMs, int maxPerSec, double minGapMs)
+    : m_slots(capacity), m_maxAgeMs(maxAgeMs), m_maxPerSec(maxPerSec), m_minGapMs(minGapMs) {}
+
+void RtxBuffer::push(uint16_t seq, double nowMs, QByteArray pkt) {
+    if (m_slots.empty()) return;
+    Slot& s = m_slots[m_next];
+    s.used = true;
+    s.seq = seq;
+    s.at = nowMs;
+    s.lastResend = -1e18;
+    s.pkt = std::move(pkt);
+    m_next = (m_next + 1) % m_slots.size();
+}
+
+RtxBuffer::Slot* RtxBuffer::find(uint16_t seq) {
+    for (Slot& s : m_slots) {
+        if (s.used && s.seq == seq) return &s;
+    }
+    return nullptr;
+}
+
+QVector<QByteArray> RtxBuffer::take(const QVector<uint16_t>& seqs, double nowMs) {
+    QVector<QByteArray> out;
+    for (const uint16_t seq : seqs) {
+        Slot* s = find(seq);
+        if (!s || nowMs - s->at > m_maxAgeMs) continue;
+        if (nowMs - s->lastResend < m_minGapMs) continue;
+        if (nowMs - m_windowStart >= 1000) {
+            m_windowStart = nowMs;
+            m_windowCount = 0;
+        }
+        if (m_windowCount >= m_maxPerSec) break;
+        ++m_windowCount;
+        s->lastResend = nowMs;
+        out.push_back(s->pkt);
+    }
+    return out;
+}
+
+std::optional<int> LossEstimate::push(double fraction) {
+    const double f = std::clamp(fraction, 0.0, 1.0);
+    m_ewma = m_ewma ? *m_ewma + kLossAlpha * (f - *m_ewma) : f;
+    const int pct = std::clamp(int(std::lround(*m_ewma * 100)), 0, kOpusLossCapPct);
+    if (pct == m_sent) return std::nullopt;
+    m_sent = pct;
+    return pct;
 }
 
 QVector<NackRequest> NackTracker::note(uint32_t ssrc, uint16_t seq, double now) {

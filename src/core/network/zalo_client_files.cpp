@@ -4,6 +4,7 @@
 #include "platform/app_settings.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
+#include "file_name_policy.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -90,7 +91,7 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
 
 QString ZaloClient::suggestedMediaFileName(const QString& url) const {
     const QUrl u(url);
-    QString name = u.fileName();
+    QString name = FileNamePolicy::sanitize(u.fileName());
     if (name.isEmpty() || !name.contains('.') || name.compare(QLatin1String("renewMedia"), Qt::CaseInsensitive) == 0) {
         const QString lower = url.toLower();
         const bool isVid = lower.contains(QLatin1String("video")) || lower.contains(QLatin1String(".mp4"))
@@ -435,7 +436,8 @@ void ZaloClient::revealFile(const QString& path) {
 }
 
 QString ZaloClient::uniqueFilePath(const QString& dir, const QString& fileName) {
-    const QString name = fileName.isEmpty() ? QStringLiteral("file") : fileName;
+    const QString cleaned = FileNamePolicy::sanitize(fileName);
+    const QString name = cleaned.isEmpty() ? QStringLiteral("file") : cleaned;
     QString candidate = QDir(dir).filePath(name);
     if (!QFileInfo::exists(candidate)) return candidate;
     const QFileInfo info(name);

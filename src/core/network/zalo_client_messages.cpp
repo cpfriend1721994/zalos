@@ -560,7 +560,9 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         if (item.text.isEmpty()) item.text = L("Danh thiếp", "Contact card");
         label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
     } else if ((type == "chat.recommended" || type == "chat.link") && isGroupCallStartTitle(obj.value("title").toString())) {
-        applyGroupCallCard(item, label, false, m_appLanguage == QLatin1String("en"));
+        applyGroupCallCard(item, label, false, m_appLanguage == QLatin1String("en"), idOf(objParams.value(QLatin1String("callId"))),
+                           item.isMine ? m_myUid : idOf(msg.value(QLatin1String("uidFrom"))),
+                           objParams.value(QLatin1String("type")).toInt() == 1);
     } else if (type == "chat.recommended" || type == "chat.link") {
         const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), m_appLanguage == QLatin1String("en")));
         const QString href = linkHrefOf(obj, objParams);
@@ -708,6 +710,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     QHash<QString, QPair<QString, QString>> recalls;
     QHash<QString, QString> recallKinds;
     QHash<QString, QString> recallers;
+    QHash<QString, qint64> recallTs;
+    QHash<QString, qulonglong> ownNewest;
     const auto senderKey = [this](const QString& uid) { return uid == QLatin1String("0") ? m_myUid : uid; };
     struct PendingNotice {
         QString title;
@@ -730,6 +734,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
                                                          : L("Tin nhắn đã được thu hồi", "Message recalled")));
         recallKinds.insert(target, deleted ? QStringLiteral("delete") : QStringLiteral("undo"));
         recallers.insert(target, senderKey(uidFrom));
+        recallTs.insert(target, msg.value("ts").toVariant().toLongLong());
     }
 
     for (const QJsonValue& v : messages) {
@@ -753,6 +758,22 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (threadId.isEmpty() || item.id.isEmpty()) {
             ++m_ingestDrops[QStringLiteral("no_thread_or_id")];
             continue;
+        }
+        if (cacheUsable() && m_offlineStore) {
+            const auto tomb = m_offlineStore->tombstoneFor(threadId, item.id, item.senderId);
+            if (tomb.kind == QLatin1String("remove")) {
+                ++m_ingestDrops[QStringLiteral("tombstone")];
+                continue;
+            }
+            if (!tomb.kind.isEmpty()) {
+                item.isRecalled = true;
+                item.text = tomb.text;
+                item.extra.insert(QStringLiteral("recall"), tomb.kind);
+                item.messageType = "text";
+                item.mediaUrl.clear();
+                item.href.clear();
+                preview = tomb.text;
+            }
         }
         if (const auto recall = recalls.constFind(item.id);
             recall != recalls.cend() && !senderKey(item.senderId).isEmpty() && recallers.value(item.id) == senderKey(item.senderId)) {
@@ -780,7 +801,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
                 if (item.extra.contains(QStringLiteral("pollEvent")) && !isOld) refreshPoll(pollId, true);
             }
         }
-        const bool alreadySeen = m_messageThread.contains(item.id) || m_recentIds.contains(item.id);
+        const bool replayOfPreloaded = !isOld && m_preloadPendingIds.remove(item.id) > 0 && readPointOf(threadId) == 0;
+        const bool alreadySeen = !replayOfPreloaded && (m_messageThread.contains(item.id) || m_recentIds.contains(item.id));
         rememberMessageId(item.id);
         if (storeOnlyIngest(isThreadResident(threadId), cacheUsable(), m_phoneImporting)) {
             coldThreads[threadId].append(qMakePair(item, msg));
@@ -821,6 +843,11 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         }
         const bool fresh = !isOld && !item.isMine && !alreadySeen;
         if (fresh) receiptCandidates.append(msg);
+        if (!isOld && item.isMine && !item.isRecalled) {
+            bool ownNumeric = false;
+            const qulonglong ownId = item.id.toULongLong(&ownNumeric);
+            if (ownNumeric && ownId > 0) ownNewest[threadId] = qMax(ownNewest.value(threadId), ownId);
+        }
         const bool quiet = isQuietMessageType(msg.value("msgType").toString())
                            || item.extra.contains(QStringLiteral("pollEvent"));
         bool numericId = false;
@@ -897,22 +924,37 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     }
     for (auto it = recalls.cbegin(); it != recalls.cend(); ++it) {
         const QString& thread = it.value().first;
-        QString storedSender = m_messageModel->message(thread, it.key()).senderId;
+        const QString recallKind = recallKinds.value(it.key(), QStringLiteral("undo"));
+        const auto target = m_messageModel->message(thread, it.key());
+        if (target.id.isEmpty() && !offlineSenders.contains(it.key())) {
+            if (m_offlineStore && cacheUsable()) {
+                m_offlineStore->recordRecall(thread, it.key(), recallKind, recallers.value(it.key()), it.value().second,
+                                             recallTs.value(it.key()));
+            }
+            continue;
+        }
+        QString storedSender = target.senderId;
         if (storedSender.isEmpty()) storedSender = offlineSenders.value(it.key());
         if (senderKey(storedSender).isEmpty() || senderKey(storedSender) != recallers.value(it.key())) continue;
-        m_messageModel->markRecalled(thread, it.key(), it.value().second, recallKinds.value(it.key(), QStringLiteral("undo")));
+        m_messageModel->markRecalled(thread, it.key(), it.value().second, recallKind);
         forgetRecalledContent(it.key());
         if (m_notifiedMsgIds.value(thread) == it.key()) {
             m_notifiedMsgIds.remove(thread);
             m_notifications->close(QStringLiteral("thread:") + thread);
         }
         if (isThreadResident(thread) && !m_messageModel->message(thread, it.key()).id.isEmpty()) persistMessage(thread, it.key());
-        else if (m_offlineStore) m_offlineStore->markRecalled(thread, it.key(), it.value().second);
+        if (m_offlineStore && cacheUsable()) {
+            m_offlineStore->recordRecall(thread, it.key(), recallKind, recallers.value(it.key()), it.value().second,
+                                         recallTs.value(it.key()));
+        } else if (m_offlineStore) {
+            m_offlineStore->markRecalled(thread, it.key(), it.value().second);
+        }
         if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
         if (m_mediaArchive) m_mediaArchive->removeForMessage(thread, it.key());
     }
     if (m_mediaArchive) m_mediaArchive->endBatch();
     if (m_offlineStore) m_offlineStore->endBatch();
+    settleOwnReplies(ownNewest);
     refreshUnreadReactions();
     scheduleExpiry();
     if (!byThread.isEmpty()) evictColdThreads();
@@ -921,6 +963,17 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     if (m_windowVisible && byThread.contains(m_currentConvId)) {
         sendSeenForCurrent();
         emit conversationStatusChanged();
+    }
+}
+
+void ZaloClient::settleOwnReplies(const QHash<QString, qulonglong>& newest) {
+    for (auto it = newest.cbegin(); it != newest.cend(); ++it) {
+        const QString& thread = it.key();
+        if (!advanceReadPoint(thread, QString::number(it.value()))) continue;
+        const int unread = incomingUnreadAfterReadPoint(thread);
+        m_conversationModel->setUnreadCount(thread, unread);
+        if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + thread);
+        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(thread));
     }
 }
 

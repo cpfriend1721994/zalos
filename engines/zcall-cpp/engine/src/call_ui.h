@@ -61,6 +61,9 @@ public:
     virtual void uiScreen(bool on) = 0;
     virtual void uiNeedKey(const QString& why, const QJsonValue& src) = 0;
     virtual void uiTile(uint32_t src, double width) = 0;
+    virtual void uiHold(bool on) = 0;
+    virtual void uiVideoUpgradeRequest() = 0;
+    virtual void uiVideoUpgradeResponse(bool accept) = 0;
 };
 
 class CallUi {
@@ -86,11 +89,13 @@ public:
     virtual void peer(bool, bool, bool) {}
     virtual void setCameraEncode(const QJsonObject&) {}
     virtual void setScreenEncode(const QJsonObject&) {}
+    virtual void setNetwork(const QJsonObject&) {}
     virtual void requestKeyFrame() {}
     virtual void rename(const QString&) {}
     virtual void members(const QJsonArray&) {}
     virtual void speaking(uint32_t, bool) {}
     virtual void video(const UiVideo&) {}
+    virtual void extra(const QString&, const QJsonValue&) {}
 
 protected:
     UiListener* m_listener{nullptr};

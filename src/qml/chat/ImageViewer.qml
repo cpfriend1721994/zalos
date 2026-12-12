@@ -18,6 +18,8 @@ Rectangle {
     readonly property bool isVideo: ImageViewerState.currentIsVideo
     readonly property bool isAnimated: ImageViewerState.currentIsAnimated
     property real zoom: 1.0
+    property bool fullResDecode: false
+    readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
     property real angle: 0
     readonly property real minZoom: 0.25
     readonly property real maxZoom: 8.0
@@ -157,6 +159,7 @@ Rectangle {
     function zoomBy(factor: real): void {
         if (root.isVideo) return;
         zoom = Math.max(minZoom, Math.min(maxZoom, zoom * factor));
+        if (zoom > 1.0) root.fullResDecode = true;
         if (zoom <= 1.0) { photo.x = 0; photo.y = 0; }
     }
     function timeText(ts: real): string {
@@ -215,6 +218,7 @@ Rectangle {
 
     onCurrentUrlChanged: {
         root.stopVideo();
+        root.fullResDecode = false;
         if (root.isVideo && root.currentUrl.length > 0) {
             root.loadVideo(root.currentUrl);
         } else if (videoPlayer) {
@@ -316,8 +320,8 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 mipmap: true
-                sourceSize.width: 2048
-                sourceSize.height: 2048
+                sourceSize.width: root.fullResDecode ? 0 : root.decodeSide
+                sourceSize.height: root.fullResDecode ? 0 : root.decodeSide
             }
 
             AnimatedImage {

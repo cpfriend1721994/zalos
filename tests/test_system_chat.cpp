@@ -1,6 +1,104 @@
 #include "test_system_support.h"
 #include "core/network/media_caption.h"
+#include "core/offline/offline_backfill.h"
 #include "core/offline/pc_backup.h"
+#include "core/models/text_fold.h"
+#include "core/platform/app_settings.h"
+#include <QSqlRecord>
+
+namespace AppSettings = Zalos::Core::Platform::AppSettings;
+
+namespace {
+
+using Zalos::Core::Offline::BackfillOptions;
+using Zalos::Core::Offline::BackfillOutcome;
+using Zalos::Core::Offline::runOfflineBackfill;
+using Zalos::Core::Offline::ZaloOfflineStore;
+
+bool runFixtureSql(const QString& path, const QStringList& statements) {
+    const QString connName = QStringLiteral("backfill_fixture_write");
+    bool ok = false;
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+        db.setDatabaseName(path);
+        if (db.open()) {
+            ok = true;
+            for (const QString& sql : statements) {
+                QSqlQuery query(db);
+                if (!query.exec(sql)) {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(connName);
+    return ok;
+}
+
+QList<QVariantList> fixtureRows(const QString& path, const QString& sql) {
+    const QString connName = QStringLiteral("backfill_fixture_read");
+    QList<QVariantList> rows;
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+        db.setDatabaseName(path);
+        if (db.open()) {
+            QSqlQuery query(db);
+            if (query.exec(sql)) {
+                const int columns = query.record().count();
+                while (query.next()) {
+                    QVariantList row;
+                    for (int i = 0; i < columns; ++i) row << query.value(i);
+                    rows << row;
+                }
+            }
+        }
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(connName);
+    return rows;
+}
+
+QStringList actualFtsRows(const QString& path) {
+    QStringList out;
+    for (const QVariantList& row : fixtureRows(path, QStringLiteral("SELECT rowid, body FROM messages_fts ORDER BY rowid;"))) {
+        out << QStringLiteral("%1|%2").arg(row.at(0).toLongLong()).arg(row.at(1).toString());
+    }
+    return out;
+}
+
+QStringList expectedFtsRows(const QString& path) {
+    QStringList out;
+    const auto rows = fixtureRows(path, QStringLiteral("SELECT rowid, text, is_recalled, message_type FROM messages ORDER BY rowid;"));
+    for (const QVariantList& row : rows) {
+        const QString text = row.at(1).toString();
+        const bool indexed = row.at(2).toInt() == 0 && row.at(3).toString() != QLatin1String("system") && !text.isEmpty();
+        if (indexed) {
+            out << QStringLiteral("%1|%2").arg(row.at(0).toLongLong()).arg(Zalos::Core::Models::foldForSearch(text));
+        }
+    }
+    return out;
+}
+
+void seedFixtureMessages(ZaloOfflineStore& store, int count, const QJsonObject& raw = {}) {
+    using Zalos::Core::Models::MessageItem;
+    for (int i = 1; i <= count; ++i) {
+        const bool isSystem = i % 4 == 0;
+        MessageItem m;
+        m.id = QStringLiteral("bf-%1").arg(i);
+        m.text = isSystem ? QStringLiteral("Fixture system note %1").arg(i) : QStringLiteral("Fixture resume %1").arg(i);
+        m.messageType = isSystem ? QStringLiteral("system") : QStringLiteral("text");
+        m.senderName = QStringLiteral("Fixture");
+        m.ts = 1000 + i;
+        store.saveMessage(QStringLiteral("u-bf"), m, raw);
+    }
+}
+
+const QString kResetFtsSql = QStringLiteral("DELETE FROM messages_fts;");
+const QString kResetFtsMetaSql = QStringLiteral("DELETE FROM meta WHERE key IN ('fts_version', 'fts_cursor');");
+
+}
 
 class TestSystemChat : public QObject {
     Q_OBJECT
@@ -83,6 +181,142 @@ private slots:
             QCOMPARE(upgraded.rawMessage("7100").value("legacy").toBool(), true);
             QCOMPARE(upgraded.pragmaForTesting("auto_vacuum"), QString("2"));
             upgraded.clearCache();
+        }
+    }
+
+    void testOfflineBackfillResumesAtChunkBoundary() {
+        using Zalos::Core::Models::MessageItem;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        ZaloOfflineStore store(path);
+        QVERIFY(store.isDatabaseOpen());
+        seedFixtureMessages(store, 25);
+        QVERIFY(runFixtureSql(path, {kResetFtsSql, kResetFtsMetaSql}));
+        BackfillOptions limited;
+        limited.chunkRows = 10;
+        limited.maxChunks = 1;
+        QCOMPARE(int(runOfflineBackfill(path, limited)), int(BackfillOutcome::Pending));
+        const auto cursor = fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_cursor';"));
+        const auto tenth = fixtureRows(path, QStringLiteral("SELECT rowid FROM messages ORDER BY rowid LIMIT 1 OFFSET 9;"));
+        QCOMPARE(cursor.size(), 1);
+        QCOMPARE(tenth.size(), 1);
+        QCOMPARE(cursor.first().first().toLongLong(), tenth.first().first().toLongLong());
+        QVERIFY(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_version';")).isEmpty());
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT COUNT(*) FROM messages_fts;")).first().first().toInt(), 8);
+
+        MessageItem late;
+        late.id = QStringLiteral("bf-26");
+        late.text = QStringLiteral("Fixture resume late");
+        late.messageType = QStringLiteral("text");
+        late.senderName = QStringLiteral("Fixture");
+        late.ts = 2026;
+        QVERIFY(store.saveMessage(QStringLiteral("u-bf"), late));
+        MessageItem rewritten = late;
+        rewritten.id = QStringLiteral("bf-3");
+        rewritten.text = QStringLiteral("Fixture rewritten alpha");
+        rewritten.ts = 1003;
+        QVERIFY(store.saveMessage(QStringLiteral("u-bf"), rewritten));
+
+        QCOMPARE(int(runOfflineBackfill(path, limited)), int(BackfillOutcome::Pending));
+        limited.maxChunks = -1;
+        QCOMPARE(int(runOfflineBackfill(path, limited)), int(BackfillOutcome::Complete));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_version';")).first().first().toString(),
+                 QStringLiteral("1"));
+        QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
+        QCOMPARE(store.searchMessages(QStringLiteral("resume")).size(), 19);
+        QCOMPARE(store.searchMessages(QStringLiteral("rewritten")).size(), 1);
+    }
+
+    void testOfflineBackfillReopenFinishesInterruptedRun() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore store(path);
+            seedFixtureMessages(store, 25);
+        }
+        QVERIFY(runFixtureSql(path, {kResetFtsSql, kResetFtsMetaSql}));
+        BackfillOptions limited;
+        limited.chunkRows = 10;
+        limited.maxChunks = 1;
+        QCOMPARE(int(runOfflineBackfill(path, limited)), int(BackfillOutcome::Pending));
+        {
+            ZaloOfflineStore reopened(path);
+            QVERIFY(reopened.isDatabaseOpen());
+            QCOMPARE(reopened.searchMessages(QStringLiteral("resume")).size(), 19);
+        }
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_version';")).first().first().toString(),
+                 QStringLiteral("1"));
+        QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
+    }
+
+    void testOfflineBackfillFailureKeepsStepPending() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore store(path);
+            seedFixtureMessages(store, 12, QJsonObject{{"msgId", "bf-raw"}, {"ttl", 3600000}});
+        }
+        QVERIFY(runFixtureSql(path, {QStringLiteral("UPDATE messages SET expire_on = 7;"),
+                                     QStringLiteral("DELETE FROM meta WHERE key IN ('ttl_version', 'ttl_cursor');"),
+                                     QStringLiteral("CREATE TRIGGER fixture_ttl_fail BEFORE UPDATE OF expire_on ON messages "
+                                                    "BEGIN SELECT RAISE(ABORT, 'fixture'); END;")}));
+        QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Failed));
+        QVERIFY(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'ttl_version';")).isEmpty());
+        QVERIFY(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'ttl_cursor';")).isEmpty());
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT COUNT(*) FROM messages WHERE expire_on = 7;")).first().first().toInt(), 12);
+
+        QVERIFY(runFixtureSql(path, {QStringLiteral("DROP TRIGGER fixture_ttl_fail;")}));
+        QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Complete));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'ttl_version';")).first().first().toString(),
+                 QStringLiteral("2"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT COUNT(*) FROM messages WHERE expire_on = 7;")).first().first().toInt(), 0);
+        QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
+    }
+
+    void testOfflineBackfillTtlMatchesSynchronousReparse() {
+        using Zalos::Core::Models::MessageItem;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore store(path);
+            MessageItem timed;
+            timed.id = QStringLiteral("bf-ttl-1");
+            timed.text = QStringLiteral("Fixture timed");
+            timed.messageType = QStringLiteral("text");
+            timed.senderName = QStringLiteral("Fixture");
+            timed.ts = 5000;
+            QVERIFY(store.saveMessage(QStringLiteral("u-bf"), timed, QJsonObject{{"msgId", "bf-ttl-1"}, {"ttl", 60000}}));
+            MessageItem broadcast = timed;
+            broadcast.id = QStringLiteral("bf-ttl-2");
+            QVERIFY(store.saveMessage(QStringLiteral("u-bf"), broadcast,
+                                      QJsonObject{{"msgId", "bf-ttl-2"}, {"msgType", "chat.webcontent"}, {"ttl", 60000}}));
+            MessageItem untimed = timed;
+            untimed.id = QStringLiteral("bf-ttl-3");
+            QVERIFY(store.saveMessage(QStringLiteral("u-bf"), untimed));
+        }
+        QVERIFY(runFixtureSql(path, {QStringLiteral("UPDATE messages SET expire_on = 123456;"),
+                                     QStringLiteral("DELETE FROM meta WHERE key IN ('ttl_version', 'ttl_cursor');")}));
+        QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Complete));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'ttl_version';")).first().first().toString(),
+                 QStringLiteral("2"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT expire_on FROM messages WHERE id = 'bf-ttl-1';")).first().first().toLongLong(),
+                 qint64(65000));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT expire_on FROM messages WHERE id = 'bf-ttl-2';")).first().first().toLongLong(),
+                 qint64(0));
+        const auto rows = fixtureRows(path, QStringLiteral("SELECT id, raw, ts, expire_on FROM messages ORDER BY rowid;"));
+        QCOMPARE(rows.size(), 3);
+        for (const QVariantList& row : rows) {
+            const QJsonObject raw = ZaloOfflineStore::decodeRaw(row.at(1));
+            if (raw.isEmpty()) {
+                QCOMPARE(row.at(3).toLongLong(), qint64(123456));
+                continue;
+            }
+            const qint64 expected = ZaloOfflineStore::expiryOf(raw, row.at(2).toLongLong());
+            QCOMPARE(row.at(3).toLongLong(), expected);
         }
     }
 
@@ -390,16 +624,54 @@ private slots:
         QCOMPARE(client.currentConversationId(), QString("g-search"));
     }
 
+    void testHiddenPinAttemptsAreThrottled() {
+        const auto clearPersisted = []() {
+            AppSettings::Scope settings;
+            settings.remove(QStringLiteral("security/hiddenPinFailures"));
+            settings.remove(QStringLiteral("security/hiddenPinBlockedUntil"));
+        };
+        clearPersisted();
+        HiddenChats chats(nullptr);
+        chats.applyRemotePin(HiddenChats::pinDigest("2468"));
+        for (const char* partial : {"1", "12", "123"}) QVERIFY(!chats.revealForQuery(partial));
+        QCOMPARE(chats.retryAfterSeconds(), 0);
+        for (int i = 0; i < 10; ++i) QVERIFY(!chats.revealForQuery(QStringLiteral("0000")));
+        QCOMPARE(chats.retryAfterSeconds(), 0);
+        for (const char* wrong : {"0001", "0002", "0003"}) QVERIFY(!chats.attemptPin(wrong));
+        QCOMPARE(chats.retryAfterSeconds(), 0);
+        QVERIFY(!chats.attemptPin("0004"));
+        QVERIFY(chats.retryAfterSeconds() > 0 && chats.retryAfterSeconds() <= 30);
+        QVERIFY(!chats.attemptPin("2468"));
+        QVERIFY(!chats.revealForQuery(QStringLiteral("2468")));
+
+        HiddenChats restarted(nullptr);
+        restarted.applyRemotePin(HiddenChats::pinDigest("2468"));
+        QVERIFY(restarted.retryAfterSeconds() > 0);
+        QVERIFY(!restarted.attemptPin("2468"));
+
+        {
+            AppSettings::Scope settings;
+            settings.setValue(QStringLiteral("security/hiddenPinBlockedUntil"), QDateTime::currentMSecsSinceEpoch() - 1);
+        }
+        HiddenChats expired(nullptr);
+        expired.applyRemotePin(HiddenChats::pinDigest("2468"));
+        QCOMPARE(expired.retryAfterSeconds(), 0);
+        QVERIFY(expired.revealForQuery(QStringLiteral("2468")));
+        AppSettings::Scope settings;
+        QVERIFY(!settings.contains(QStringLiteral("security/hiddenPinFailures")));
+        clearPersisted();
+    }
+
     void testHiddenConversationsZaloStyle() {
         QCOMPARE(HiddenChats::pinDigest("1234"), QString("81dc9bdb52d04dc20036dbd8313ed055"));
         ZaloClient client;
         client.setMyUidForTesting("u-me");
         QVERIFY(!client.hiddenChats()->hasHiddenPin());
-        QVERIFY(!client.hiddenChats()->verifyPin("1234"));
+        QVERIFY(!client.hiddenChats()->attemptPin("1234"));
         client.setHiddenPinHashForTesting(HiddenChats::pinDigest("2468"));
         QVERIFY(client.hiddenChats()->hasHiddenPin());
-        QVERIFY(client.hiddenChats()->verifyPin("2468"));
-        for (const char* bad : {"2469", "24680", "246", "abcd", ""}) QVERIFY2(!client.hiddenChats()->verifyPin(bad), bad);
+        QVERIFY(client.hiddenChats()->attemptPin("2468"));
+        for (const char* bad : {"2469", "24680", "246", "abcd", ""}) QVERIFY2(!client.hiddenChats()->attemptPin(bad), bad);
 
         auto* model = client.conversationModel();
         model->addConversation({"u-hide-a", "Fixture Hidden Friend", "fixture secret words", "10:00", 0, false, false, "", "priority", ""});
@@ -465,8 +737,8 @@ private slots:
         QVERIFY(has("u-hide-a"));
         client.handleSyncControlForTesting("hidden_chat", "change_pin",
                                            QJsonObject{{"pin", HiddenChats::pinDigest("1357").toUpper()}});
-        QVERIFY(client.hiddenChats()->verifyPin("1357"));
-        QVERIFY(!client.hiddenChats()->verifyPin("2468"));
+        QVERIFY(client.hiddenChats()->attemptPin("1357"));
+        QVERIFY(!client.hiddenChats()->attemptPin("2468"));
         client.handleSyncControlForTesting("hidden_chat", "add_remove", QJsonObject{
             {"add_items", QJsonArray{QJsonObject{{"thread_id", "u-hide-b"}, {"is_group", 0}}}}, {"del_items", QJsonArray{}}});
         client.handleSyncControlForTesting("hidden_chat", "reset", QJsonObject{});
@@ -788,6 +1060,253 @@ private slots:
         model.mergeMessages("g-poll", {voted});
         QVERIFY(!model.threadOf("g-poll").at(0).pollCard);
         QVERIFY(model.threadOf("g-poll").at(1).pollCard);
+    }
+
+    void testWsPushParsersAndForwardPayloads() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QJsonObject buckets{
+            {"msgs", QJsonArray{QJsonObject{{"msgId", "m-1"}}}},
+            {"pageMsgs", QJsonArray{QJsonObject{{"msgId", "p-1"}}}},
+            {"oaMsgs", QJsonArray{QJsonObject{{"msgId", "o-1"}}, QJsonObject{{"msgId", "o-2"}}}},
+            {"znsMsgs", QJsonArray{QJsonObject{{"msgId", "z-1"}}}},
+            {"officialMsgs", QJsonArray{QJsonObject{{"msgId", "f-1"}}}},
+        };
+        QCOMPARE(ZS::officialMessagesOf(buckets).size(), 5);
+        QVERIFY(ZS::officialMessagesOf(QJsonObject{{"msgs", QJsonArray{}}}).isEmpty());
+
+        const auto online = ZS::presenceOfAction(QJsonObject{
+            {"act_type", "online_status"},
+            {"data", QJsonObject{{"uid", "u-presence"}, {"lastOnline", "1765500000000"}, {"online", true}}}});
+        QVERIFY(online.has_value());
+        QCOMPARE(online->userId, QStringLiteral("u-presence"));
+        QCOMPARE(online->lastOnline, qint64(1765500000000));
+        QCOMPARE(online->online, 1);
+        const auto fromString = ZS::presenceOfAction(QJsonObject{
+            {"act_type", "online_status"},
+            {"data", QStringLiteral("{\"userId\":\"u-presence\",\"lastActionTime\":1765500001000}")}});
+        QVERIFY(fromString.has_value());
+        QCOMPARE(fromString->lastOnline, qint64(1765500001000));
+        QCOMPARE(fromString->online, -1);
+        QVERIFY(!ZS::presenceOfAction(QJsonObject{{"act_type", "typing"}, {"data", "{}"}}).has_value());
+        QVERIFY(!ZS::presenceOfAction(QJsonObject{{"act_type", "online_status"}, {"data", QJsonObject{}}}).has_value());
+
+        const QJsonValue groupStatus(QJsonDocument::fromJson(
+            R"({"statusInfos":[{"tId":"g-status","ids":[{"id":"u-peer","seen":"1005","deliver":"1008"},{"id":"u-me","seen":"1009","deliver":"1009"}]}]})")
+            .object());
+        const auto group = ZS::msgStatusEntriesOf(groupStatus, QStringLiteral("u-me"));
+        QCOMPARE(group.size(), 1);
+        QCOMPARE(group.at(0).uid, QStringLiteral("u-peer"));
+        QCOMPARE(group.at(0).seenMsgId, QStringLiteral("1005"));
+        QCOMPARE(group.at(0).deliveredMsgId, QStringLiteral("1008"));
+        const QJsonValue flatStatus(QJsonDocument::fromJson(
+            R"({"statusInfos":[{"tId":"u-flat","seen":"2001","deliver":2002}]})").object());
+        const auto flat = ZS::msgStatusEntriesOf(flatStatus, QStringLiteral("u-me"));
+        QCOMPARE(flat.size(), 1);
+        QCOMPARE(flat.at(0).uid, QStringLiteral("u-flat"));
+        QCOMPARE(flat.at(0).seenMsgId, QStringLiteral("2001"));
+        QCOMPARE(flat.at(0).deliveredMsgId, QStringLiteral("2002"));
+        const QJsonValue arrayStatus(QJsonDocument::fromJson(R"([{"tId":"u-arr","seen":"3001"}])").array());
+        QCOMPARE(ZS::msgStatusEntriesOf(arrayStatus, QStringLiteral("u-me")).size(), 1);
+        QVERIFY(ZS::msgStatusEntriesOf(QJsonValue(QJsonObject{{"statusInfos", QJsonArray{}}}), QStringLiteral("u-me")).isEmpty());
+
+        const QJsonObject toUsers = ZS::mforwardPayload({"u-a", "u-b"}, false, QStringLiteral("hi"), 1700000000123,
+                                                         QStringLiteral("imei-x"));
+        QCOMPARE(toUsers.value("toIds").toArray().size(), 2);
+        QCOMPARE(toUsers.value("toIds").toArray().at(0).toObject().value("toUid").toString(), QStringLiteral("u-a"));
+        QCOMPARE(toUsers.value("toIds").toArray().at(0).toObject().value("clientId").toString(), QStringLiteral("1700000000123"));
+        QCOMPARE(toUsers.value("totalIds").toInt(), 2);
+        QCOMPARE(toUsers.value("msgType").toString(), QStringLiteral("1"));
+        QCOMPARE(toUsers.value("msgInfo").toString(), QStringLiteral("{\"message\":\"hi\"}"));
+        QCOMPARE(toUsers.value("decorLog").toString(), QStringLiteral("null"));
+        QCOMPARE(toUsers.value("imei").toString(), QStringLiteral("imei-x"));
+        const QJsonObject toGroups = ZS::mforwardPayload({"g-a"}, true, QStringLiteral("hi"), 1, QStringLiteral("imei-x"));
+        QCOMPARE(toGroups.value("grids").toArray().at(0).toObject().value("grid").toString(), QStringLiteral("g-a"));
+        QVERIFY(!toGroups.contains(QStringLiteral("imei")));
+        QVERIFY(!toGroups.contains(QStringLiteral("toIds")));
+    }
+
+    void testColdStartUnreadHintsAndOwnReplies() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QString owner = QStringLiteral("u-cold-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto incoming = [](const char* id, const char* from, int countUnread) {
+            QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                          {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                          {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+            if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
+            return m;
+        };
+        auto mine = [](const char* id, const char* to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.openOfflineCacheForTesting(owner);
+        ZS* session = client.apiClient()->session();
+        auto unread = [&client](const char* id) {
+            return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
+        };
+
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4101", "u-cold-a", 3)}}});
+        QCOMPARE(unread("u-cold-a"), 3);
+
+        emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-b"}, {"lastMsgId", "4201"}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4201", "u-cold-b", 3)}}});
+        QCOMPARE(unread("u-cold-b"), 0);
+
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4301", "u-cold-c", 0),
+                                                                        incoming("4302", "u-cold-c", 0)}}});
+        QCOMPARE(unread("u-cold-c"), 0);
+        emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-c"}, {"lastMsgId", "4300"}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4303", "u-cold-c", 0)}}});
+        QCOMPARE(unread("u-cold-c"), 3);
+
+        emit session->messagesReceived(QJsonArray{incoming("4401", "u-cold-d", 0), incoming("4402", "u-cold-d", 0)}, false, false);
+        QCOMPARE(unread("u-cold-d"), 2);
+        emit session->messagesReceived(QJsonArray{mine("4403", "u-cold-d")}, false, false);
+        QCOMPARE(unread("u-cold-d"), 0);
+        QCOMPARE(client.readPointForTesting("u-cold-d"), 4403ULL);
+        emit session->messagesReceived(QJsonArray{incoming("4402", "u-cold-d", 0)}, false, false);
+        QCOMPARE(unread("u-cold-d"), 0);
+
+        emit session->messagesReceived(QJsonArray{incoming("4601", "u-cold-e", 0)}, false, false);
+        QCOMPARE(unread("u-cold-e"), 1);
+        emit session->messagesReceived(QJsonArray{mine("4600", "u-cold-e")}, false, false);
+        QCOMPARE(unread("u-cold-e"), 1);
+        QCOMPARE(client.readPointForTesting("u-cold-e"), 4600ULL);
+    }
+
+    void testColdStartClearUnreadsInSameResponseCountsStoredRows() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QString owner = QStringLiteral("u-cs2-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto incoming = [](const char* id, const char* from) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        auto mine = [](const char* id, const char* to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.openOfflineCacheForTesting(owner);
+        ZS* session = client.apiClient()->session();
+        auto unread = [&client](const char* id) {
+            return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
+        };
+        auto clearAt = [](const char* id, const char* point) {
+            return QJsonObject{{"idTo", id}, {"lastMsgId", point}};
+        };
+
+        client.ingestPreloadForTesting(QJsonObject{
+            {"msgs", QJsonArray{incoming("5101", "u-cs-a"), incoming("5102", "u-cs-a")}},
+            {"clearUnreads", QJsonArray{clearAt("u-cs-a", "5000")}}});
+        QCOMPARE(unread("u-cs-a"), 2);
+        QCOMPARE(client.readPointForTesting("u-cs-a"), 5000ULL);
+
+        emit session->readPointsReceived(QJsonArray{clearAt("u-cs-b", "5200")});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("5199", "u-cs-b"), incoming("5201", "u-cs-b"),
+                                                                        incoming("5202", "u-cs-b")}}});
+        QCOMPARE(unread("u-cs-b"), 2);
+
+        client.ingestPreloadForTesting(QJsonObject{
+            {"msgs", QJsonArray{incoming("5301", "u-cs-c"), incoming("5302", "u-cs-c")}},
+            {"clearUnreads", QJsonArray{clearAt("u-cs-c", "5302")}}});
+        QCOMPARE(unread("u-cs-c"), 0);
+
+        emit session->messagesReceived(QJsonArray{incoming("5401", "u-cs-d"), incoming("5402", "u-cs-d")}, false, false);
+        QCOMPARE(unread("u-cs-d"), 2);
+        emit session->messagesReceived(QJsonArray{mine("5403", "u-cs-d")}, false, false);
+        QCOMPARE(unread("u-cs-d"), 0);
+        QCOMPARE(client.readPointForTesting("u-cs-d"), 5403ULL);
+        emit session->messagesReceived(QJsonArray{incoming("5402", "u-cs-d")}, false, false);
+        QCOMPARE(unread("u-cs-d"), 0);
+    }
+
+    void testRestartUnreadStoredRowsAndLiveReplay() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QString owner = QStringLiteral("u-me");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto incoming = [](const char* id, const char* from, int countUnread) {
+            QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                          {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                          {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+            if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
+            return m;
+        };
+        auto mine = [](const char* id, const char* to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        auto unreadOf = [](ZaloClient& client, const char* id) {
+            return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
+        };
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            ZS* session = client.apiClient()->session();
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rs-a"}, {"lastMsgId", "9100"}},
+                                                        QJsonObject{{"idTo", "u-rs-b"}, {"lastMsgId", "9200"}}});
+            emit session->messagesReceived(QJsonArray{incoming("9101", "u-rs-a", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incoming("9201", "u-rs-b", 0)}, false, false);
+            QCOMPARE(unreadOf(client, "u-rs-a"), 1);
+            QCOMPARE(unreadOf(client, "u-rs-b"), 1);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            QCOMPARE(unreadOf(client, "u-rs-a"), 1);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9102", "u-rs-a", 0)}}});
+            QCOMPARE(unreadOf(client, "u-rs-a"), 2);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
+            QCOMPARE(unreadOf(client, "u-rs-b"), 2);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
+            QCOMPARE(unreadOf(client, "u-rs-b"), 2);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            ZS* session = client.apiClient()->session();
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9302", "u-rs-c", 0)}}});
+            QCOMPARE(unreadOf(client, "u-rs-c"), 0);
+            emit session->messagesReceived(QJsonArray{incoming("9301", "u-rs-c", 0), incoming("9302", "u-rs-c", 0)}, false, false);
+            QCOMPARE(unreadOf(client, "u-rs-c"), 2);
+            emit session->messagesReceived(QJsonArray{incoming("9302", "u-rs-c", 0)}, false, false);
+            QCOMPARE(unreadOf(client, "u-rs-c"), 2);
+
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9402", "u-rs-d", 0)}}});
+            QCOMPARE(unreadOf(client, "u-rs-d"), 0);
+            emit session->messagesReceived(QJsonArray{incoming("9401", "u-rs-d", 0), incoming("9402", "u-rs-d", 0)}, false, false);
+            QCOMPARE(unreadOf(client, "u-rs-d"), 2);
+
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9502", "u-rs-e", 0)}}});
+            QCOMPARE(unreadOf(client, "u-rs-e"), 0);
+            emit session->messagesReceived(QJsonArray{mine("9503", "u-rs-e")}, false, false);
+            QCOMPARE(unreadOf(client, "u-rs-e"), 0);
+            emit session->messagesReceived(QJsonArray{incoming("9502", "u-rs-e", 0)}, false, false);
+            QCOMPARE(unreadOf(client, "u-rs-e"), 0);
+        }
     }
 
     void testReadPointsPersistAndCoverLateMessages() {
@@ -3493,6 +4012,7 @@ private slots:
     void testForwardToManyReportsPartialFailure() {
         int textSends = 0;
         TestSupport::LoopbackApi api([&textSends](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/message/mforward"))) return TestSupport::jsonEnvelope(1);
             if (!r.target.contains(QStringLiteral("/api/message/sms"))) return TestSupport::jsonEnvelope(0, QJsonObject{});
             ++textSends;
             if (textSends == 2) return TestSupport::jsonEnvelope(1);
@@ -3918,6 +4438,37 @@ private slots:
         const auto reloaded = store.loadMessages(QStringLiteral("u-andy"), nullptr, 10);
         QCOMPARE(reloaded.size(), 1);
         QCOMPARE(reloaded.first().messageType, QStringLiteral("system"));
+    }
+
+    void testForwardDoubleSubmitSendsOnce() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        MessageItem source;
+        source.id = QStringLiteral("fwd-guard-1");
+        source.messageType = QStringLiteral("text");
+        source.senderId = QStringLiteral("u-peer");
+        source.text = QStringLiteral("Fixture forward text");
+        source.ts = 1700000000000LL;
+        client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {source});
+
+        QSignalSpy fwdSpy(&client, &ZaloClient::forwardResult);
+        client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("fwd-guard-1"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/sms")), 1, 3000);
+        client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("fwd-guard-1"));
+        QCOMPARE(fwdSpy.count(), 1);
+        QCOMPARE(fwdSpy.first().at(1).toBool(), false);
+        QTest::qWait(100);
+        QCOMPARE(api.count(QStringLiteral("/api/message/sms")), 1);
+
+        api.answerHeld(TestSupport::jsonEnvelope(0, QJsonObject{{"msgId", "9902"}}));
+        QTRY_COMPARE_WITH_TIMEOUT(fwdSpy.count(), 2, 3000);
+        QCOMPARE(fwdSpy.last().at(1).toBool(), true);
+
+        client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("fwd-guard-1"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/sms")), 2, 3000);
     }
 
     void testPhotoShareNoUrlLeak() {

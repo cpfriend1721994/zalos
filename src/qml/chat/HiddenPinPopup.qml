@@ -63,6 +63,11 @@ ZPopup {
     }
 
     function wrongPin(): void {
+        const wait = ZaloClient.hiddenChats.retryAfterSeconds;
+        if (wait > 0) {
+            root.fail(I18n.t("Nhập sai quá nhiều lần. Vui lòng thử lại sau %1 giây.", "Too many wrong attempts. Try again in %1 seconds.").arg(wait));
+            return;
+        }
         root.fail(I18n.t("Mã PIN không đúng. Vui lòng thử lại.", "Wrong PIN. Please try again."));
     }
 
@@ -81,7 +86,7 @@ ZPopup {
             root.busy = true;
             root.pendingOp = root.flow === "hide" ? "hide" : "pin";
             ZaloClient.setHiddenPin(pin, root.flow === "hide" ? root.convId : "");
-        } else if (!ZaloClient.hiddenChats.verifyPin(pin)) {
+        } else if (!ZaloClient.hiddenChats.attemptPin(pin)) {
             root.wrongPin();
         } else if (root.step === "enterHide") {
             root.busy = true;

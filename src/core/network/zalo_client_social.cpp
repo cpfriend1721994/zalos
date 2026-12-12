@@ -114,6 +114,42 @@ void ZaloClient::searchStickers(const QString& keyword) {
     m_stickerStore->search(keyword);
 }
 
+QString ZaloClient::stickerSuggestionKeyword(const QString& draft) {
+    const QString trimmed = draft.trimmed();
+    if (trimmed.contains(QLatin1Char('\n'))) return {};
+    const QStringList words = trimmed.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (words.isEmpty()) return {};
+    const QString word = words.constLast();
+    return word.size() >= 2 && word.size() <= 32 ? word : QString();
+}
+
+void ZaloClient::updateStickerSuggestions(const QString& draft) {
+    m_stickerSuggestDraft = draft;
+    if (!m_stickerSuggestTimer) {
+        m_stickerSuggestTimer = new QTimer(this);
+        m_stickerSuggestTimer->setSingleShot(true);
+        m_stickerSuggestTimer->setInterval(350);
+        connect(m_stickerSuggestTimer, &QTimer::timeout, this, &ZaloClient::runStickerSuggestions);
+    }
+    m_stickerSuggestTimer->start();
+}
+
+void ZaloClient::runStickerSuggestions() {
+    constexpr int kSuggestionLimit = 12;
+    const QString keyword = stickerSuggestionKeyword(m_stickerSuggestDraft);
+    const quint64 seq = ++m_stickerSuggestSeq;
+    if (!m_stickerSuggestions.isEmpty()) {
+        m_stickerSuggestions.clear();
+        emit stickerSuggestionsChanged();
+    }
+    if (keyword.isEmpty() || !m_isLoggedIn || !m_stickerStore) return;
+    m_stickerStore->lookup(keyword, kSuggestionLimit, [this, seq](const QVariantList& list) {
+        if (seq != m_stickerSuggestSeq || !m_isLoggedIn) return;
+        m_stickerSuggestions = list;
+        emit stickerSuggestionsChanged();
+    });
+}
+
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     if (m_currentConvId.isEmpty() || !m_isLoggedIn) return;
     const QString convId = m_currentConvId;
@@ -171,6 +207,15 @@ namespace {
 QString localPath(const QString& fileUrlOrPath) {
     const QUrl url(fileUrlOrPath);
     return url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
+}
+int reactionTypeOf(const QJsonValue& value) {
+    if (value.isDouble()) return value.toInt(-1);
+    if (value.isString()) {
+        bool ok = false;
+        const int type = value.toString().trimmed().toInt(&ok);
+        return ok ? type : -1;
+    }
+    return -1;
 }
 }
 
@@ -387,6 +432,44 @@ void ZaloClient::forwardMessageToMany(const QStringList& targetThreadIds, const 
         if (!tid.isEmpty()) targets.append(tid);
     }
     if (targets.isEmpty()) return;
+    if (forwardTextToMany(targets, msgId)) return;
+    forwardMessageSequentially(targets, msgId);
+}
+
+bool ZaloClient::forwardTextToMany(const QStringList& targets, const QString& msgId) {
+    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return false;
+    const QVariantMap item = m_messageModel->getMessageById(msgId);
+    if (item.isEmpty() || !(item.value("actions").toInt() & Models::MessageModel::ActionForward)) return false;
+    if (item.value("messageType").toString() != QLatin1String("text")) return false;
+    if (!item.value("href").toString().trimmed().isEmpty()) return false;
+    const QString text = item.value("text").toString();
+    if (text.trimmed().isEmpty()) return false;
+    QStringList userIds;
+    QStringList groupIds;
+    for (const QString& tid : targets) {
+        if (isGroupThread(tid)) groupIds.append(tid);
+        else userIds.append(tid);
+    }
+    const int total = targets.size();
+    QPointer<ZaloClient> guard(this);
+    m_apiClient->session()->forwardTextMulti(userIds, groupIds, text,
+        [guard, targets, msgId, total](bool ok, const QJsonValue&, const QString&, int errorCode) {
+            if (!guard || !guard->m_isLoggedIn) return;
+            if (ok) {
+                emit guard->notice(guard->L("Đã chuyển tiếp %1/%2 hội thoại", "Forwarded to %1/%2 chats").arg(total).arg(total));
+                return;
+            }
+            if (errorCode == -1) {
+                emit guard->notice(guard->L("Chưa xác nhận được việc chuyển tiếp, hãy kiểm tra hội thoại nhận trước khi thử lại",
+                                            "Forwarding could not be confirmed, check the receiving chats before retrying"));
+                return;
+            }
+            guard->forwardMessageSequentially(targets, msgId);
+        });
+    return true;
+}
+
+void ZaloClient::forwardMessageSequentially(const QStringList& targets, const QString& msgId) {
     const int total = targets.size();
     auto remaining = std::make_shared<int>(total);
     auto succeeded = std::make_shared<int>(0);
@@ -668,7 +751,7 @@ void ZaloClient::handleReactions(const QJsonArray& reactions, bool isGroup, bool
         const QString thread = (isGroup || self) ? idOf(r.value("idTo")) : uidFrom;
         const QJsonObject content = r.value("content").toObject();
         QString icon = content.value("rIcon").toString();
-        const int rType = content.value("rType").toInt(-1);
+        const int rType = reactionTypeOf(content.value("rType"));
         if (icon.isEmpty() && rType >= 0) {
             for (const auto& def : kReactions) {
                 if (def.rType == rType) { icon = QString::fromLatin1(def.icon); break; }
@@ -951,9 +1034,11 @@ void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
                 emit notice(L("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ") + friendlyError(error));
                 return;
             }
-            m_messageModel->markRecalled(convId, msgId, L("Tin nhắn đã được thu hồi", "Message recalled"));
+            const QString placeholder = L("Tin nhắn đã được thu hồi", "Message recalled");
+            m_messageModel->markRecalled(convId, msgId, placeholder);
             forgetRecalledContent(msgId);
             persistMessage(convId, msgId);
+            if (m_offlineStore && cacheUsable()) m_offlineStore->recordRecall(convId, msgId, QStringLiteral("undo"), m_myUid, placeholder, 0);
             if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
         });
 }
@@ -971,8 +1056,11 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
         emit notice(L("Chưa xóa được tin nhắn này cho mọi người.", "This message couldn't be deleted for everyone."));
         return;
     }
+    const QString opKey = QStringLiteral("delete:%1").arg(msgId);
+    if (!m_messageOps.claim(opKey)) return;
     m_apiClient->session()->deleteMessage(convId, true, raw, false,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
+        [this, convId, msgId, opKey](bool ok, const QJsonValue&, const QString& error, int code) {
+            m_messageOps.release(opKey);
             if (!ok) {
                 emit notice(L("Không xóa được tin nhắn: ", "Couldn't delete the message: ") + friendlyError(error, code));
                 return;
@@ -1130,8 +1218,11 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         removeLocal();
         return;
     }
+    const QString opKey = QStringLiteral("delete:%1").arg(msgId);
+    if (!m_messageOps.claim(opKey)) return;
     m_apiClient->session()->deleteMessage(convId, isGroupThread(convId), raw, true,
-        [this, removeLocal](bool ok, const QJsonValue&, const QString& error, int) {
+        [this, removeLocal, opKey](bool ok, const QJsonValue&, const QString& error, int) {
+            m_messageOps.release(opKey);
             if (!ok) {
                 emit notice(L("Không xóa được tin nhắn: ", "Couldn't delete the message: ") + friendlyError(error));
                 return;
@@ -1409,6 +1500,28 @@ void ZaloClient::refreshPresence() {
             });
         }
     });
+}
+
+void ZaloClient::handlePresencePush(const QString& userId, qint64 lastOnline, int online) {
+    if (!m_isLoggedIn || userId.isEmpty()) return;
+    if (online == 0 || online == 1) {
+        const bool isOnline = online == 1;
+        if (isOnline != m_onlineIds.contains(userId)) {
+            if (isOnline) m_onlineIds.insert(userId);
+            else m_onlineIds.remove(userId);
+            m_conversationModel->setOnlineIds(m_onlineIds);
+            m_contactModel->setOnlineIds(m_onlineIds);
+            emit conversationStatusChanged();
+        }
+    }
+    if (userId == m_currentConvId && !currentConversationIsGroup() && lastOnline > 0) {
+        const qint64 ts = epochMs(lastOnline);
+        const qint64 nextLast = ts < kMinPlausibleEpochMs ? -1 : ts;
+        if (m_currentLastOnline != nextLast) {
+            m_currentLastOnline = nextLast;
+            emit conversationStatusChanged();
+        }
+    }
 }
 
 void ZaloClient::loadLabels() {

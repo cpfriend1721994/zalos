@@ -82,6 +82,10 @@ class CallBridge : public QObject {
     Q_PROPERTY(QString cameraError READ cameraError NOTIFY cameraStateChanged FINAL)
     Q_PROPERTY(bool peerCamOff READ peerCamOff NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool peerSharing READ peerSharing NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool weakNetwork READ weakNetwork NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool held READ held NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool peerHeld READ peerHeld NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool upgradeRequest READ upgradeRequest NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool videoSupported READ videoSupported CONSTANT FINAL)
     Q_PROPERTY(bool peerVideoActive READ peerVideoActive NOTIFY peerVideoChanged FINAL)
     Q_PROPERTY(bool recording READ recording NOTIFY stateChanged FINAL)
@@ -148,6 +152,10 @@ public:
     CameraSender* cameraSenderForTesting() { return cameraSender(); }
     bool peerCamOff() const { return m_ui.value("peerCamOff").toBool(); }
     bool peerSharing() const { return m_ui.value("peerSharing").toBool(); }
+    bool weakNetwork() const { return m_ui.value("network").toObject().value("weak").toBool(); }
+    bool held() const { return m_ui.value("held").toBool(); }
+    bool peerHeld() const { return m_ui.value("peerHeld").toBool(); }
+    bool upgradeRequest() const { return m_ui.value("upgradeRequest").toBool(); }
     static bool videoSupported();
     bool peerVideoActive() const { return m_peerVideoActive; }
     int micVolume() const { return m_micVolume; }
@@ -182,6 +190,11 @@ public:
     Q_INVOKABLE void startGroupCall(const QString& groupId, const QString& groupName, const QString& groupAvatar,
                                    const QVariantList& members, bool isVideo = false,
                                    const QVariantList& groupMemberAvatars = {}, int groupMemberCount = 0);
+    Q_INVOKABLE void joinGroupCall(const QString& callId, const QString& groupId, const QString& hostId,
+                                   const QString& name, const QString& avatar, bool isVideo = false);
+    Q_INVOKABLE void setHold(bool on);
+    Q_INVOKABLE void requestVideoUpgrade();
+    Q_INVOKABLE void respondVideoUpgrade(bool accept);
     Q_INVOKABLE void setCamera(bool on);
     Q_INVOKABLE void setScreenShare(bool on);
     Q_INVOKABLE void requestScreenShare();
@@ -228,6 +241,7 @@ public:
     static QStringList engineArguments(quint16 recvPort, quint16 sendPort, quint16 uiPort, const QString& keyFile);
     static QProcessEnvironment engineEnvironment(QProcessEnvironment base, const QString& token, const QString& uiToken);
 
+    static bool peerSignalRequest(int command, const QJsonObject& d, const QString& imei, QString& path, QJsonObject& params);
     static QByteArray encodeFrame(const QJsonObject& frame, const QByteArray& key);
     static QList<QJsonObject> decodeFrames(QByteArray& buffer, const QByteArray& key, QHash<QString, QStringList>* chunks);
 

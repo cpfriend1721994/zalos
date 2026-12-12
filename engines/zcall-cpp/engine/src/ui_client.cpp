@@ -196,10 +196,24 @@ void ElectronCallUi::setCameraEncode(const QJsonObject& p) {
     setState(s);
 }
 
+void ElectronCallUi::setNetwork(const QJsonObject& n) {
+    if (!m_hasState) return;
+    QJsonObject s = m_state;
+    s.insert("network", n);
+    setState(s);
+}
+
 void ElectronCallUi::setScreenEncode(const QJsonObject& p) {
     if (!m_hasState) return;
     QJsonObject s = m_state;
     s.insert("screenEncode", p);
+    setState(s);
+}
+
+void ElectronCallUi::extra(const QString& key, const QJsonValue& value) {
+    if (!m_hasState) return;
+    QJsonObject s = m_state;
+    s.insert(key, value);
     setState(s);
 }
 
@@ -315,6 +329,12 @@ void ElectronCallUi::onAction(const QJsonObject& m) {
     } else if (action == QLatin1String("mute")) {
         m_state.insert("muted", m.value("on").toBool());
         m_listener->uiMute(m.value("on").toBool());
+    } else if (action == QLatin1String("hold")) {
+        m_listener->uiHold(m.value("on").toBool());
+    } else if (action == QLatin1String("upgradeRequest")) {
+        m_listener->uiVideoUpgradeRequest();
+    } else if (action == QLatin1String("upgradeResponse")) {
+        m_listener->uiVideoUpgradeResponse(m.value("accept").toBool());
     } else if (action == QLatin1String("record")) {
         m_state.insert("recording", m.value("on").toBool());
         m_listener->uiRecord(m.value("on").toBool());

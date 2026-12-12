@@ -268,7 +268,8 @@ private slots:
 
     void echoCancelConfigMatchesTemplate() {
         const std::string conf = ecConfig("zcall_ec_9", std::string("alsa_input.mic"), std::nullopt, true, false, false);
-        QVERIFY(conf.find("node.name = \"zcall_ec_9.capture\" node.passive = true node.force-quantum = 256 target.object = \"alsa_input.mic\" node.dont-reconnect = true }") != std::string::npos);
+        QVERIFY(conf.find("node.name = \"zcall_ec_9.capture\" node.passive = true node.force-quantum = 256 target.object = \"alsa_input.mic\" }") != std::string::npos);
+        QVERIFY(conf.find("dont-reconnect") == std::string::npos);
         QVERIFY(conf.find("node.name = \"zcall_ec_9.playback\" node.passive = true node.force-quantum = 256  }") != std::string::npos);
         QVERIFY(conf.find("webrtc.high_pass_filter = true") != std::string::npos);
         QVERIFY(conf.find("webrtc.noise_suppression = false") != std::string::npos);

@@ -197,8 +197,10 @@ RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \
     && rm -rf /tmp/opus-src /tmp/opus-build
 
 RUN ARCH_EFF="$(uname -m)" \
+    && case "${ARCH_EFF}" in x86_64) AT_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0;; aarch64) AT_SHA256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158;; *) false;; esac \
     && mkdir -p /opt/appimagetool \
-    && curl -fsSL --retry 5 "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${ARCH_EFF}.AppImage" -o "/opt/appimagetool/appimagetool-${ARCH_EFF}" \
+    && curl -fsSL --retry 5 "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${ARCH_EFF}.AppImage" -o "/opt/appimagetool/appimagetool-${ARCH_EFF}" \
+    && echo "${AT_SHA256}  /opt/appimagetool/appimagetool-${ARCH_EFF}" | sha256sum -c - \
     && chmod +x "/opt/appimagetool/appimagetool-${ARCH_EFF}" \
     && OFFSET="$("/opt/appimagetool/appimagetool-${ARCH_EFF}" --appimage-offset)" \
     && head -c "${OFFSET}" "/opt/appimagetool/appimagetool-${ARCH_EFF}" > "/opt/appimagetool/runtime-${ARCH_EFF}" \

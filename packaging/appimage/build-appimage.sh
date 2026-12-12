@@ -537,8 +537,17 @@ else
         TOOL="/tmp/tools/appimagetool-${HOST_ARCH}"
         if [ ! -f "${TOOL}" ]; then
             echo "==> Downloading appimagetool (${HOST_ARCH})..."
-            if ! curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${HOST_ARCH}.AppImage"; then
+            case "${HOST_ARCH}" in
+                x86_64) APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 ;;
+                aarch64) APPIMAGETOOL_SHA256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 ;;
+                *) APPIMAGETOOL_SHA256="" ;;
+            esac
+            if ! curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${HOST_ARCH}.AppImage"; then
                 echo "==> appimagetool download failed (no network access to github.com from this environment)"
+                rm -f "${TOOL}"
+            fi
+            if [ -f "${TOOL}" ] && ! printf '%s  %s\n' "${APPIMAGETOOL_SHA256}" "${TOOL}" | sha256sum -c --status -; then
+                echo "==> appimagetool checksum mismatch; discarding download"
                 rm -f "${TOOL}"
             fi
             [ -f "${TOOL}" ] && chmod +x "${TOOL}" || true

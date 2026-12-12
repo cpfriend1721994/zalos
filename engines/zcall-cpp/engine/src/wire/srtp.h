@@ -6,6 +6,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace zcall {
 
@@ -13,6 +15,16 @@ struct SrtpKeys {
     QByteArray enc;
     QByteArray auth;
     QByteArray salt;
+
+    SrtpKeys() = default;
+    SrtpKeys(const SrtpKeys&) = default;
+    SrtpKeys(SrtpKeys&& other) noexcept
+        : enc(std::move(other.enc)), auth(std::move(other.auth)), salt(std::move(other.salt)) {}
+    SrtpKeys& operator=(const SrtpKeys& other);
+    SrtpKeys& operator=(SrtpKeys&& other) noexcept;
+    ~SrtpKeys();
+
+    void wipe();
 };
 
 struct RtpView {
@@ -29,6 +41,7 @@ struct Unprotected {
 
 QByteArray aesCmExpand(const QByteArray& key, const QByteArray& iv16, int n);
 std::optional<SrtpKeys> sessionKeys(const QByteArray& master30);
+std::vector<uint32_t> rocCandidates(uint32_t guessed);
 std::optional<QByteArray> masterFromSessId(const QByteArray& sessIdUtf8);
 QByteArray packetIv(const QByteArray& sessionSalt, uint32_t ssrc, uint16_t seq, uint32_t roc = 0);
 std::optional<RtpView> parseRtp(const QByteArray& buf);
@@ -49,8 +62,11 @@ public:
     static constexpr int kMaxStreams = 64;
     static constexpr int kMinKeystream = 1504;
 
+    ~IndexZeroStreams();
+
 private:
     const QByteArray& keystream(uint32_t ssrc, int n);
+    void wipeStreams();
 
     SrtpKeys m_keys;
     QHash<uint32_t, QByteArray> m_keystreams;

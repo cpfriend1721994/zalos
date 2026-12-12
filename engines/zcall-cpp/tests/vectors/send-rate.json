@@ -15670,7 +15670,7 @@
    }
   ],
   "logs": [
-   "send-rate: ladder 2:240p10/100k 3:360p15/300k 4:360p20/500k 5:360p24/700k 6:480p24/900k 7:720p24/1100k, start id 3 640x360 15 fps 300 kbps, loss marks 2..10 %, queue marks 40..150 ms, key every 10000 ms",
+   "send-rate: ladder 2:240p10/100k 3:360p15/300k 4:360p20/500k 5:360p24/700k 6:480p24/900k 7:720p24/1100k, start id 3 640x360 15 fps 300 kbps, loss marks 2..10 %, queue marks 40..150 ms, key every 3000 ms",
    "send-rate: id 3 640x360 15 fps 300 kbps; loss%/queue ms/downlink% per s [0/2/-]; rtcp from phone v205/15:1",
    "send-rate: id 3 640x360 15 fps 300 kbps -> id 4 640x360 20 fps 500 kbps (clean for 4 s (loss 0.0 %, queue 2 ms))",
    "send-rate: id 4 640x360 20 fps 500 kbps; loss%/queue ms/downlink% per s [0/2/1 0/2/1 0/2/1 0/2/1 0/2/1]; rtcp from phone v205/15:5 a201/1:1 a202/1:1",
@@ -15705,7 +15705,7 @@
     "height": 360,
     "fps": 15,
     "bitrate": 300000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 3
    },
@@ -15714,7 +15714,7 @@
     "height": 360,
     "fps": 20,
     "bitrate": 500000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 4
    },
@@ -15723,7 +15723,7 @@
     "height": 360,
     "fps": 24,
     "bitrate": 700000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 5
    },
@@ -15732,7 +15732,7 @@
     "height": 480,
     "fps": 24,
     "bitrate": 900000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 6
    },
@@ -15741,7 +15741,7 @@
     "height": 720,
     "fps": 24,
     "bitrate": 1100000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 7
    },
@@ -15750,7 +15750,7 @@
     "height": 480,
     "fps": 24,
     "bitrate": 900000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 6
    },
@@ -15759,7 +15759,7 @@
     "height": 360,
     "fps": 24,
     "bitrate": 700000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 5
    },
@@ -15768,7 +15768,7 @@
     "height": 360,
     "fps": 20,
     "bitrate": 500000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 4
    },
@@ -15777,7 +15777,7 @@
     "height": 360,
     "fps": 15,
     "bitrate": 300000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 3
    },
@@ -15786,7 +15786,7 @@
     "height": 240,
     "fps": 10,
     "bitrate": 100000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 2
    }
@@ -15803,7 +15803,7 @@
    "height": 240,
    "fps": 10,
    "bitrate": 100000,
-   "keyMs": 10000,
+   "keyMs": 3000,
    "captureBig": true,
    "rung": 2
   }
@@ -31509,7 +31509,7 @@
    }
   ],
   "logs": [
-   "send-rate: ladder 9:360p20/600k 4:720p20/1200k, start id 9 640x360 20 fps 600 kbps, loss marks 2..5 %, queue marks 40..150 ms, key every 10000 ms",
+   "send-rate: ladder 9:360p20/600k 4:720p20/1200k, start id 9 640x360 20 fps 600 kbps, loss marks 2..5 %, queue marks 40..150 ms, key every 3000 ms",
    "send-rate: id 9 640x360 20 fps 600 kbps; loss%/queue ms/downlink% per s [0/2/-]; rtcp from phone v205/15:1",
    "send-rate: id 9 640x360 20 fps 600 kbps -> id 4 1280x720 20 fps 1200 kbps (clean for 4 s (loss 0.0 %, queue 2 ms))",
    "send-rate: id 4 1280x720 20 fps 1200 kbps; loss%/queue ms/downlink% per s [0/1/1 0/2/1 0/2/1 0/2/1 0/2/1]; rtcp from phone v205/15:5 a201/1:1 a202/1:1",
@@ -31539,7 +31539,7 @@
     "height": 360,
     "fps": 20,
     "bitrate": 600000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 9
    },
@@ -31548,7 +31548,7 @@
     "height": 720,
     "fps": 20,
     "bitrate": 1200000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 4
    },
@@ -31557,7 +31557,7 @@
     "height": 360,
     "fps": 20,
     "bitrate": 600000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 9
    },
@@ -31566,7 +31566,7 @@
     "height": 720,
     "fps": 20,
     "bitrate": 1200000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 4
    },
@@ -31575,7 +31575,7 @@
     "height": 360,
     "fps": 20,
     "bitrate": 600000,
-    "keyMs": 10000,
+    "keyMs": 3000,
     "captureBig": true,
     "rung": 9
    }
@@ -31592,7 +31592,7 @@
    "height": 360,
    "fps": 20,
    "bitrate": 600000,
-   "keyMs": 10000,
+   "keyMs": 3000,
    "captureBig": true,
    "rung": 9
   }

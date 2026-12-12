@@ -148,6 +148,15 @@ Message transportError(const QString& raw) {
     if (raw == QLatin1String("local_file_error")) {
         return make("không đọc hoặc ghi được tệp trên máy này", "couldn't read or write the file on this computer");
     }
+    if (raw == QLatin1String("file_unreadable")) {
+        return make("không đọc được tệp trên máy này", "the file on this computer couldn't be read");
+    }
+    if (raw == QLatin1String("file_too_large")) {
+        return make("Tệp quá lớn để gửi.", "The file is too large to send.");
+    }
+    if (raw == QLatin1String("file_type_blocked")) {
+        return make("Zalo không cho phép gửi loại tệp này.", "Zalo doesn't allow sending this file type.");
+    }
     if (raw == QLatin1String("unsupported_url")) {
         return make("liên kết của tệp không hợp lệ", "the file link isn't valid");
     }

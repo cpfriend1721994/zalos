@@ -69,4 +69,27 @@ RowLayout {
             }
         }
     }
+    Rectangle {
+        visible: JsonField.flag(card.extra, "joinable")
+        Layout.leftMargin: Theme.dp(6)
+        Layout.preferredHeight: Theme.dp(28)
+        Layout.preferredWidth: joinText.implicitWidth + Theme.dp(20)
+        radius: height / 2
+        color: joinMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
+        Text {
+            id: joinText
+            anchors.centerIn: parent
+            text: I18n.t("Tham gia", "Join")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            color: Theme.zaloBlueTonalText
+        }
+        MouseArea {
+            id: joinMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (ZaloClient.calls) ZaloClient.calls.joinGroupCall(JsonField.str(card.extra, "callId"), ZaloClient.currentConversationId, JsonField.str(card.extra, "hostId"), ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, JsonField.flag(card.extra, "joinVideo"))
+        }
+    }
 }

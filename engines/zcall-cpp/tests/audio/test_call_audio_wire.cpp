@@ -157,6 +157,21 @@ private slots:
         QCOMPARE(parseOptions({"--nope"}, bad, &err), 2);
         QCOMPARE(parseOptions({"--min-delay"}, bad, &err), 2);
     }
+
+    void parsesOpusLossByte() {
+        const std::vector<uint8_t> stream{'P', 20, 'P', 0};
+        InParser p;
+        p.feed(stream.data(), stream.size());
+        InMessage m;
+        QVERIFY(p.next(m));
+        QVERIFY(m.kind == InMessage::Kind::Loss);
+        QCOMPARE(int(m.value), 20);
+        QVERIFY(p.next(m));
+        QVERIFY(m.kind == InMessage::Kind::Loss);
+        QCOMPARE(int(m.value), 0);
+        QVERIFY(!p.next(m));
+        QVERIFY(!p.failed());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestCallAudioWire)

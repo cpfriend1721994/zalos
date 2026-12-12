@@ -1948,6 +1948,17 @@ Rectangle {
             }
         }
 
+        ChatStickerSuggestStrip {
+            id: stickerSuggestStrip
+            Layout.fillWidth: true
+            suggestions: ZaloClient.stickerSuggestions
+            active: ZaloClient.composerLockReason === "" && !root.selectionMode
+            onStickerPicked: function(sticker: var): void {
+                ZaloClient.stickers.send(sticker);
+                msgInput.forceActiveFocus();
+            }
+        }
+
         Rectangle {
             id: composerBox
             objectName: "composerBox"
@@ -2415,6 +2426,7 @@ Rectangle {
                                 onTextChanged: {
                                     root.updateSuggestions();
                                     root.refreshBankHint();
+                                    if (msgInput.preeditText.length === 0) ZaloClient.updateStickerSuggestions(msgInput.text);
                                     if (!root.loadingDraft) {
                                         draftSaveTimer.restart();
                                         if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {

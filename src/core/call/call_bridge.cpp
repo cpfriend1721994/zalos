@@ -931,10 +931,39 @@ void CallBridge::onSendSignal(int command, const QJsonObject& d) {
                       {"data", d.value("data")}};
             break;
         default:
-            return;
+            if (!peerSignalRequest(command, d, imei, path, params)) return;
+            break;
     }
 
     sendSignalRequest(command, path, params, d.value("callId"), m_engineGen, command == 12433);
+}
+
+bool CallBridge::peerSignalRequest(int command, const QJsonObject& d, const QString& imei, QString& path, QJsonObject& params) {
+    switch (command) {
+        case 411:
+        case 413:
+            path = command == 411 ? QStringLiteral("/api/voicecall/holdreq") : QStringLiteral("/api/voicecall/unholdreq");
+            params = {{"toId", d.value("toId")}, {"callId", d.value("callId")}};
+            return true;
+        case 12043:
+            path = QStringLiteral("/api/voicecall/group/join");
+            params = QJsonObject();
+            for (const char* key : {"userId", "callId", "hostCall", "status", "srcJoinCall", "audioState", "videoState", "data"}) {
+                params.insert(QLatin1String(key), d.value(QLatin1String(key)));
+            }
+            return true;
+        case 12056:
+            path = QStringLiteral("/api/voicecall/requestaudio2video");
+            break;
+        case 12065:
+            path = QStringLiteral("/api/voicecall/sharescreen");
+            break;
+        default:
+            return false;
+    }
+    params = {{"callId", d.value("callId")}, {"calleeId", d.value("calleeId")}, {"toId", d.value("toId")},
+              {"uidTo", d.value("uidTo")}, {"status", d.value("status")}, {"imei", imei}};
+    return true;
 }
 
 void CallBridge::sendSignalRequest(int command, const QString& path, const QJsonObject& params, const QJsonValue& callId,
@@ -962,10 +991,16 @@ void CallBridge::sendSignalRequest(int command, const QString& path, const QJson
                 }
             }
             if (ok) {
-                sendToEngine({{"type", "recvSignal"}, {"command", command}, {"data", data}});
-            } else if (command == 401 || command == 12433) {
+                QJsonObject reply = data.isObject() ? data.toObject() : QJsonObject();
+                if (!reply.contains(QLatin1String("callId")) && !callId.isUndefined() && !callId.isNull()) {
+                    reply.insert(QLatin1String("callId"), callId);
+                }
+                sendToEngine({{"type", "recvSignal"}, {"command", command}, {"data", reply}});
+            } else if (command == 401 || command == 12433 || command == 411 || command == 413 || command == 12056
+                       || command == 12043) {
                 sendToEngine({{"type", "recvSignal"}, {"command", command},
-                              {"data", QJsonObject{{"status", code != 0 ? code : -1}, {"msg", error}, {"callId", callId}}}});
+                              {"data", QJsonObject{{"status", code != 0 ? code : -1}, {"msg", error}, {"callId", callId},
+                                                   {"failed", true}}}});
             }
         });
 }
@@ -1029,6 +1064,57 @@ void CallBridge::startVideoCall(const QString& peerId, const QString& peerName, 
                                                                          {"avatar", peerAvatar}}}},
                                        {"type", 3}}}});
 }
+
+void CallBridge::joinGroupCall(const QString& callId, const QString& groupId, const QString& hostId, const QString& name,
+                               const QString& avatar, bool isVideo) {
+    if (deferUntilEngineRetired([this, callId, groupId, hostId, name, avatar, isVideo]() {
+            joinGroupCall(callId, groupId, hostId, name, avatar, isVideo);
+        })) {
+        return;
+    }
+    if (!ensureEngine()) return;
+    if (m_activePeer.isEmpty()) {
+        if (isVideo) startVideoPipeline();
+        m_activePeer = groupId;
+        m_activeCallId = callId;
+        m_activeCallType = 0;
+        m_activeOutgoing = false;
+        m_activeConnected = false;
+        m_endSignalSent = false;
+        m_bubbleEmitted = false;
+        m_isVideoMode = isVideo;
+        m_isGroupMode = true;
+        m_cameraError.clear();
+        m_cameraOn = false;
+        m_ui = QJsonObject{
+            {"phase", "outgoing"},
+            {"name", name.isEmpty() ? QStringLiteral("Cuộc gọi nhóm") : name},
+            {"avatar", avatar},
+            {"video", isVideo},
+            {"group", true}
+        };
+        emit stateChanged();
+        emit cameraStateChanged();
+    }
+    sendToEngine({
+        {"type", "request"},
+        {"command", "joinGroup"},
+        {"data", QJsonObject{
+            {"callId", callId},
+            {"groupId", groupId},
+            {"hostCall", hostId},
+            {"groupName", name},
+            {"groupAvatar", avatar},
+            {"video", isVideo}
+        }}
+    });
+}
+
+void CallBridge::setHold(bool on) { sendUi({{"action", "hold"}, {"on", on}}); }
+
+void CallBridge::requestVideoUpgrade() { sendUi({{"action", "upgradeRequest"}}); }
+
+void CallBridge::respondVideoUpgrade(bool accept) { sendUi({{"action", "upgradeResponse"}, {"accept", accept}}); }
 
 void CallBridge::startGroupCall(const QString& groupId, const QString& groupName, const QString& groupAvatar,
                                const QVariantList& members, bool isVideo,

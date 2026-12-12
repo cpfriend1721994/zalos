@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QJsonArray>
 #include <QString>
+#include <QUrl>
 
 #include <optional>
 
@@ -40,8 +41,16 @@ SelectedAssets selectAssetsForKind(PackageKind kind,
                                    const QJsonArray& assets);
 
 QString parseSha256ForFile(const QByteArray& sha256SumsContent, const QString& fileName);
+enum class AppImageReplaceResult {
+    Replaced,
+    HashMismatch,
+    Failed
+};
+
+bool isAllowedUpdateUrl(const QUrl& url);
 bool verifyFileSha256(const QString& filePath, const QString& expectedHex);
-bool replaceAppImageFile(const QString& targetPath, const QString& downloadedPath, QString* errorOut = nullptr);
+AppImageReplaceResult replaceAppImageFile(const QString& targetPath, const QString& downloadedPath,
+                                          const QString& expectedSha256, QString* errorOut = nullptr);
 QString prepareUpdateDirectory(const QString& baseDir);
 QString updateFilePath(const QString& dir, const QString& assetName);
 

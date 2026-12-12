@@ -47,9 +47,25 @@ jobs:
             echo "ℹ️ Not a release: packaging is skipped"
           fi
 
+  desktop-metadata:
+    name: Desktop metadata lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+      - name: Install validators
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
+      - name: Validate desktop entry
+        run: desktop-file-validate assets/zalos.desktop
+      - name: Validate AppStream metainfo
+        run: appstreamcli validate --no-net assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
+
   package:
     name: ${{ matrix.target }}
-    needs: [release-gate]
+    needs: [release-gate, desktop-metadata]
     if: needs.release-gate.outputs.is_release == 'true'
     runs-on: [self-hosted, Linux, X64, tunnm-cicd]
     strategy:
@@ -155,7 +171,8 @@ jobs:
             TOOL="/tmp/tools/appimagetool-x86_64"
             if [ ! -f "${TOOL}" ]; then
               curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors \
-                -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+                -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+              echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  ${TOOL}" | sha256sum -c -
               chmod +x "${TOOL}"
             fi
             for ARCHIVE in "${ARCHIVES[@]}"; do

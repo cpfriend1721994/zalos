@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "core/network/file_name_policy.h"
 #include <QSqlError>
 
 namespace {
@@ -424,6 +425,65 @@ private slots:
         QCOMPARE(store.searchMessages(secret).size(), 0);
     }
 
+    void testTombstonesHoldAcrossSavesAndImports() {
+        using Zalos::Core::Models::MessageItem;
+        QTemporaryDir tmp;
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("tombstones.db")));
+        store.bindOwner(QStringLiteral("u-tomb-owner"));
+        const QString conv = QStringLiteral("u-tomb-peer");
+        const QString peer = QStringLiteral("u-tomb-peer");
+        auto item = [](const QString& id, const QString& sender) {
+            MessageItem m;
+            m.id = id;
+            m.senderId = sender;
+            m.text = QStringLiteral("Fixture body ") + id;
+            m.messageType = QStringLiteral("text");
+            m.ts = 5000;
+            return m;
+        };
+        auto stored = [&store, &conv](const QString& id) {
+            for (const auto& m : store.loadMessages(conv)) {
+                if (m.id == id) return m;
+            }
+            return MessageItem();
+        };
+
+        QVERIFY(store.recordRecall(conv, "t-1", "undo", peer, "Recalled", 4000));
+        QCOMPARE(store.tombstoneFor(conv, "t-1", peer).kind, QStringLiteral("undo"));
+        QVERIFY(store.saveMessage(conv, item("t-1", peer), {}, false));
+        QVERIFY(stored("t-1").isRecalled);
+        QCOMPARE(stored("t-1").text, QStringLiteral("Recalled"));
+
+        QVERIFY(store.recordRecall(conv, "t-2", "undo", peer, "Recalled", 4000));
+        QVERIFY(store.saveMessage(conv, item("t-2", QStringLiteral("u-tomb-third")), {}, false));
+        QVERIFY(!stored("t-2").isRecalled);
+        QCOMPARE(stored("t-2").text, QStringLiteral("Fixture body t-2"));
+
+        QVERIFY(store.saveMessage(conv, item("t-3", peer), {}, false));
+        QVERIFY(store.deleteMessage("t-3"));
+        QVERIFY(!store.saveMessage(conv, item("t-3", peer), {}, false));
+        QVERIFY(stored("t-3").id.isEmpty());
+
+        ZaloOfflineStore source;
+        QVERIFY(source.initializeDatabase(tmp.filePath("tombstones-source.db")));
+        source.bindOwner(QStringLiteral("u-tomb-owner"));
+        QVERIFY(source.saveMessage(conv, item("t-3", peer), {}, false));
+        QVERIFY(source.saveMessage(conv, item("t-4", peer), {}, false));
+        QVERIFY(source.recordRecall(conv, "t-5", "undo", peer, "Recalled", 4000));
+        QVERIFY(source.snapshotTo(tmp.filePath("tombstones-snapshot.db")));
+        QVERIFY(store.mergeFromSnapshot(tmp.filePath("tombstones-snapshot.db")).ok);
+        QVERIFY(stored("t-3").id.isEmpty());
+        QVERIFY(!stored("t-4").id.isEmpty());
+        QVERIFY(stored("t-5").isRecalled);
+        QVERIFY(store.saveMessage(conv, item("t-5", peer), {}, false));
+        QVERIFY(stored("t-5").isRecalled);
+
+        store.clearCache();
+        QVERIFY(store.tombstoneFor(conv, "t-1", peer).kind.isEmpty());
+        QVERIFY(store.tombstoneFor(conv, "t-3", peer).kind.isEmpty());
+    }
+
     void testOfflineCacheTimelineAndOwner() {
         {
             ZaloOfflineStore store;
@@ -726,8 +786,13 @@ private slots:
         QCOMPARE(from, qint64(0));
         QCOMPARE(to, qint64(5000));
         QVERIFY(MHS::v2QueryRange(5000, 4000, &from, &to));
-        QCOMPARE(from, qint64(4000));
+        QCOMPARE(from, qint64(0));
         QCOMPARE(to, qint64(5000));
+        QVERIFY(MHS::v2QueryRange(1000000, 900000, &from, &to));
+        QCOMPARE(from, qint64(840000));
+        QCOMPARE(to, qint64(1000000));
+        QVERIFY(MHS::v2QueryRange(1000000, 1000, &from, &to));
+        QCOMPARE(from, qint64(0));
         QVERIFY(!MHS::v2QueryRange(5000, 5000, &from, &to));
         QVERIFY(!MHS::v2QueryRange(5000, 6000, &from, &to));
         QVERIFY(MHS::v2QueryRange(0, 4000, &from, &to));
@@ -1551,6 +1616,35 @@ private slots:
         c.close();
         QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "README"), dir.filePath("README (1)"));
         QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), ""), dir.filePath("file"));
+    }
+
+    void testDownloadFileNameSanitizing() {
+        using Zalos::Core::Network::FileNamePolicy::sanitize;
+        QCOMPARE(sanitize(QStringLiteral("exe\u202Efdp.exe")), QStringLiteral("exefdp.exe"));
+        QCOMPARE(sanitize(QStringLiteral("invoice\u2066\u2069.pdf")), QStringLiteral("invoice.pdf"));
+        QCOMPARE(sanitize(QStringLiteral("a\u200B\u200C\u200D\u200E\u200Fb.txt")), QStringLiteral("ab.txt"));
+        QCOMPARE(sanitize(QStringLiteral("\uFEFFdoc.txt")), QStringLiteral("doc.txt"));
+        QCOMPARE(sanitize(QStringLiteral("bad\x01name\x7F.txt")), QStringLiteral("badname.txt"));
+        QCOMPARE(sanitize(QStringLiteral("report.pdf. ")), QStringLiteral("report.pdf"));
+        QCOMPARE(sanitize(QStringLiteral("notes...")), QStringLiteral("notes"));
+        QCOMPARE(sanitize(QStringLiteral("   ")), QString());
+        QCOMPARE(sanitize(QStringLiteral("CON")), QStringLiteral("_CON"));
+        QCOMPARE(sanitize(QStringLiteral("con.txt")), QStringLiteral("_con.txt"));
+        QCOMPARE(sanitize(QStringLiteral("NUL.tar.gz")), QStringLiteral("_NUL.tar.gz"));
+        QCOMPARE(sanitize(QStringLiteral("lpt9")), QStringLiteral("_lpt9"));
+        QCOMPARE(sanitize(QStringLiteral("COM1 .txt")), QStringLiteral("_COM1 .txt"));
+        QCOMPARE(sanitize(QStringLiteral("COM10.txt")), QStringLiteral("COM10.txt"));
+        QCOMPARE(sanitize(QStringLiteral("LPT0")), QStringLiteral("LPT0"));
+        QCOMPARE(sanitize(QStringLiteral("CONSOLE.txt")), QStringLiteral("CONSOLE.txt"));
+        QCOMPARE(sanitize(QStringLiteral("a:b?c.txt")), QStringLiteral("a_b_c.txt"));
+        QCOMPARE(sanitize(QStringLiteral("\u1EA2nh \U0001F600.jpg")), QStringLiteral("\u1EA2nh \U0001F600.jpg"));
+        QCOMPARE(sanitize(QStringLiteral(".env")), QStringLiteral(".env"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "CON"), dir.filePath("_CON"));
+        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), QStringLiteral("\u202E")), dir.filePath("file"));
+        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), QStringLiteral("exe\u202Efdp.exe")), dir.filePath("exefdp.exe"));
     }
 
     void testMobileSyncDownloadRetryPolicy() {

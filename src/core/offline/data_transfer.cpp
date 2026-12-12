@@ -100,6 +100,7 @@ bool dropHiddenThreads(const QString& messagesDb, const QString& mediaIndex, con
                QStringLiteral("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE conv_id IN (SELECT id FROM dropped))"),
                QStringLiteral("DELETE FROM unread_reactions WHERE conv_id IN (SELECT id FROM dropped)"),
                QStringLiteral("DELETE FROM read_points WHERE conv_id IN (SELECT id FROM dropped)"),
+               QStringLiteral("DELETE FROM message_tombstones WHERE conv_id IN (SELECT id FROM dropped)"),
                QStringLiteral("DELETE FROM messages WHERE conv_id IN (SELECT id FROM dropped)"),
                QStringLiteral("DELETE FROM conversations WHERE id IN (SELECT id FROM dropped)")})
         && dropThreads(mediaIndex, ids, {QStringLiteral("DELETE FROM media_items WHERE conv_id IN (SELECT id FROM dropped)")});

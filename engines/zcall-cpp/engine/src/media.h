@@ -71,7 +71,7 @@ public:
     virtual ~MediaListener() = default;
     virtual void mediaTimeout() = 0;
     virtual void mediaFailed(const QString& why) = 0;
-    virtual void mediaPeerEnd(const QString& why) = 0;
+    virtual void mediaPeerEnd(const QString& why, double callId) = 0;
     virtual void mediaEarlyAudio(const QString& phase) = 0;
     virtual void mediaAudioFault(const QString& kind) = 0;
     virtual void mediaAudioRecovered(const QString& kind) = 0;
@@ -85,6 +85,7 @@ public:
     virtual void mediaVideo(const VideoPacket& pkt) = 0;
     virtual void mediaKeyframe(const QString& why) = 0;
     virtual void mediaSendProfile(const SendProfile& p) = 0;
+    virtual void mediaNetwork(const NetworkState&) {}
 };
 
 class MediaBackend {

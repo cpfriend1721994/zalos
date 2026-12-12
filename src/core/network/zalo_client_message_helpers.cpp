@@ -28,7 +28,8 @@ bool isGroupCallStartTitle(const QString& title) {
     return title.trimmed().compare(QLatin1String("sendGroupCallMessage"), Qt::CaseInsensitive) == 0;
 }
 
-void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english) {
+void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english, const QString& callId,
+                        const QString& hostId, bool video) {
     if (ended) {
         item.text = english ? QStringLiteral("Group call ended") : QStringLiteral("Cuộc gọi nhóm đã kết thúc");
         item.messageType = QStringLiteral("system");
@@ -50,6 +51,12 @@ void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, b
     item.extra = {{"video", false}, {"missed", false}, {"outgoing", item.isMine}, {"seconds", 0},
                   {"duration", QString()}, {"group", true}};
     label = item.text;
+    if (!ended && !callId.isEmpty()) {
+        item.extra.insert(QStringLiteral("joinable"), true);
+        item.extra.insert(QStringLiteral("callId"), callId);
+        item.extra.insert(QStringLiteral("hostId"), hostId);
+        item.extra.insert(QStringLiteral("joinVideo"), video);
+    }
 }
 
 bool isProtocolName(const QString& text) {

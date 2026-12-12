@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
+#include "call_signalling.h"
 #include "call_ui.h"
 #include "group_invites.h"
 #include "json_cpp.h"
@@ -107,6 +108,45 @@ class TestCallWire : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void peerSignalActsClassify() {
+        QVERIFY(signalling::classifyPeerAct(QStringLiteral("holdreq")) == signalling::PeerAct::HoldRequest);
+        QVERIFY(signalling::classifyPeerAct(QStringLiteral("unholdreq")) == signalling::PeerAct::UnholdRequest);
+        QVERIFY(signalling::classifyPeerAct(QStringLiteral("requestaudio2video")) == signalling::PeerAct::VideoRequest);
+        QVERIFY(signalling::classifyPeerAct(QStringLiteral("accept_audio2video")) == signalling::PeerAct::VideoAccepted);
+        QVERIFY(signalling::classifyPeerAct(QStringLiteral("share_screen")) == signalling::PeerAct::Unknown);
+    }
+
+    void peerCallPayloadCarriesCallAndPeer() {
+        const QJsonObject p = signalling::peerCallPayload(42, QStringLiteral("peer-1"), 1);
+        QCOMPARE(p.value("callId").toDouble(), 42.0);
+        QCOMPARE(p.value("calleeId").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(p.value("toId").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(p.value("uidTo").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(p.value("status").toInt(), 1);
+    }
+
+    void holdAndGroupJoinPayloadShape() {
+        const QJsonObject h = signalling::holdPayload(QStringLiteral("peer-1"), 42);
+        QCOMPARE(h.value("toId").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(h.value("callId").toDouble(), 42.0);
+        const QJsonObject j = signalling::groupJoinPayload(7, 42, 9, true, false);
+        QCOMPARE(j.value("userId").toDouble(), 7.0);
+        QCOMPARE(j.value("callId").toDouble(), 42.0);
+        QCOMPARE(j.value("hostCall").toDouble(), 9.0);
+        QCOMPARE(j.value("status").toInt(), 1);
+        QCOMPARE(j.value("srcJoinCall").toInt(), 1);
+        QCOMPARE(j.value("audioState").toInt(), 1);
+        QCOMPARE(j.value("videoState").toInt(), 1);
+        QCOMPARE(j.value("data").toString(), QString());
+    }
+
+    void stalePeerEndIgnored() {
+        QVERIFY(!signalling::peerEndApplies(0, 0));
+        QVERIFY(!signalling::peerEndApplies(7, 0));
+        QVERIFY(!signalling::peerEndApplies(7, 6));
+        QVERIFY(signalling::peerEndApplies(7, 7));
+    }
+
     void publicIPv4Policy() {
         for (const char* publicHost : {"8.8.8.8", "14.0.0.1", "203.113.1.9"}) {
             QVERIFY2(zcall::isPublicIPv4(QString::fromLatin1(publicHost)), publicHost);
@@ -574,6 +614,109 @@ private Q_SLOTS:
         asmb.push(pkt);
         QCOMPARE(emitted, QList<uint32_t>{4000});
         QVERIFY(largest <= kMaxVideoFrameBytes);
+    }
+
+    void keyframeIntervalIsCappedAtThreeSeconds() {
+        SendRate::Options o;
+        o.localSsrc = 4242;
+        o.log = [](const QString&) {};
+        o.onProfile = [](const SendProfile&) {};
+        o.now = [] { return 0.0; };
+        QCOMPARE(SendRate(QJsonObject{}, o).profile().keyMs, 3000.0);
+        QCOMPARE(SendRate(QJsonObject{{"keyFrameIntervalMs", 10000}}, o).profile().keyMs, 3000.0);
+        QCOMPARE(SendRate(QJsonObject{{"keyFrameIntervalMs", 2000}}, o).profile().keyMs, 2000.0);
+    }
+
+    void weakNetworkTrackerNeedsSustainedSignals() {
+        WeakNetworkTracker t;
+        QVERIFY(!t.push(true, false));
+        QVERIFY(!t.push(false, true));
+        QVERIFY(!t.push(true, false));
+        QVERIFY(t.push(true, false));
+        QVERIFY(t.push(false, false));
+        for (int i = 0; i < 4; ++i) QVERIFY(t.push(false, true));
+        QVERIFY(t.push(false, false));
+        for (int i = 0; i < 4; ++i) QVERIFY(t.push(false, true));
+        QVERIFY(!t.push(false, true));
+        QVERIFY(!t.push(false, false));
+    }
+
+    void networkStateJsonCarriesWeakFlagAndRung() {
+        NetworkState n;
+        n.weak = true;
+        n.lossPct = 7.46;
+        n.rung = QJsonValue(4);
+        const QJsonObject o = n.toJson();
+        QVERIFY(o.value("weak").toBool());
+        QCOMPARE(o.value("lossPct").toDouble(), 7.5);
+        QCOMPARE(o.value("rung").toInt(), 4);
+    }
+
+    void nackRoundTripsThroughParser() {
+        const QVector<uint16_t> seqs{65534, 65535, 1, 3, 18, 40000};
+        const auto got = parseNack(buildNack(111, 4242, seqs));
+        QVERIFY(got.has_value());
+        QCOMPARE(got->ssrc, 4242u);
+        QVERIFY(got->seqs == seqs);
+        QVERIFY(!parseNack(QByteArray(16, '\0')).has_value());
+        QVERIFY(!parseNack(buildPli(111, 4242)).has_value());
+    }
+
+    void rtxBufferResendsRecentRequestedPacketsWithinBudget() {
+        RtxBuffer rtx(4, 1000, 3, 40);
+        for (uint16_t s = 10; s < 16; ++s) rtx.push(s, 100.0 + s, QByteArray(1, char(s)));
+        QCOMPARE(rtx.take(QVector<uint16_t>{10}, 200).size(), 0);
+        const auto first = rtx.take(QVector<uint16_t>{12, 13}, 200);
+        QCOMPARE(first.size(), 2);
+        QCOMPARE(uint8_t(first[0][0]), uint8_t(12));
+        QCOMPARE(uint8_t(first[1][0]), uint8_t(13));
+        QCOMPARE(rtx.take(QVector<uint16_t>{12}, 210).size(), 0);
+        QCOMPARE(rtx.take(QVector<uint16_t>{14, 15}, 250).size(), 1);
+        QCOMPARE(rtx.take(QVector<uint16_t>{14}, 1200).size(), 0);
+        rtx.push(20, 1300, QByteArray(1, char(20)));
+        QCOMPARE(rtx.take(QVector<uint16_t>{20}, 1300).size(), 1);
+    }
+
+    void rrFractionLostPicksOwnSsrcOnly() {
+        ReportBlock blk;
+        blk.ssrc = 4242;
+        blk.fractionLost = 64;
+        const QByteArray rr = buildRr(9, {blk});
+        const auto frac = rrFractionLost(rr, 4242);
+        QVERIFY(frac.has_value());
+        QCOMPARE(*frac, 0.25);
+        QVERIFY(!rrFractionLost(rr, 7).has_value());
+    }
+
+    void lossEstimateSmoothsAndCapsOpusLoss() {
+        LossEstimate e;
+        const auto first = e.push(0.0);
+        QVERIFY(first.has_value() && *first == 0);
+        QVERIFY(!e.push(0.0).has_value());
+        const auto spike = e.push(1.0);
+        QVERIFY(spike.has_value() && *spike == kOpusLossCapPct);
+        LossEstimate smooth;
+        smooth.push(0.0);
+        const auto blip = smooth.push(0.4);
+        QVERIFY(blip.has_value() && *blip == 10);
+        for (int i = 0; i < 40; ++i) smooth.push(0.0);
+        QCOMPARE(smooth.percent(), 0);
+    }
+
+    void rocCandidatesAreBoundedAndDistinct() {
+        const std::vector<uint32_t> ten = rocCandidates(10);
+        QVERIFY(ten == std::vector<uint32_t>({10, 0, 11, 9}));
+        const std::vector<uint32_t> zero = rocCandidates(0);
+        QVERIFY(zero == std::vector<uint32_t>({0, 1}));
+        QVERIFY(rocCandidates(0xffffffffu).size() <= 4);
+    }
+
+    void srtpKeysWipeOnDemand() {
+        auto keys = sessionKeys(QByteArray(30, 'k'));
+        QVERIFY(keys.has_value());
+        QVERIFY(!keys->enc.isEmpty());
+        keys->wipe();
+        QVERIFY(keys->enc.isEmpty() && keys->auth.isEmpty() && keys->salt.isEmpty());
     }
 
     void sendRate() {

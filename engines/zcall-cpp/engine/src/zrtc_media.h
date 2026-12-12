@@ -204,6 +204,8 @@ private:
     void sendTwcc();
     void sendRtcpReports();
     void peerRtcp(bool video, const QByteArray& buf);
+    void noteAudioLoss(const QByteArray& buf);
+    void resendVideo(const QVector<uint16_t>& seqs);
     std::optional<double> downlinkLoss();
 
     void sendPing();
@@ -260,6 +262,8 @@ private:
     bool m_noSeqVideo{false};
     std::unique_ptr<RtcpFeedback> m_rtcp;
     std::unique_ptr<NackTracker> m_nack;
+    RtxBuffer m_vRtx{512, 1000, 64, 40};
+    LossEstimate m_audioLoss;
     std::unique_ptr<SendRate> m_sendRate;
 
     QUdpSocket* m_socket{nullptr};

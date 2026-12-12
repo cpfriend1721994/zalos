@@ -215,12 +215,14 @@ RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \
     && rm -rf /tmp/opus-src /tmp/opus-build
 
 RUN mkdir -p /opt/appimagetool \
-    && curl -fsSL --retry 5 "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /opt/appimagetool/appimagetool-x86_64 \
+    && curl -fsSL --retry 5 "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage" -o /opt/appimagetool/appimagetool-x86_64 \
+    && echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  /opt/appimagetool/appimagetool-x86_64" | sha256sum -c - \
     && chmod +x /opt/appimagetool/appimagetool-x86_64 \
     && cd /opt/appimagetool && ./appimagetool-x86_64 --appimage-extract >/dev/null \
     && chmod -R a+rX /opt/appimagetool \
     && rm -f /opt/appimagetool/appimagetool-x86_64 \
-    && curl -fsSL --retry 5 "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-aarch64" -o /opt/appimagetool/runtime-aarch64 \
+    && curl -fsSL --retry 5 "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64" -o /opt/appimagetool/runtime-aarch64 \
+    && echo "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444  /opt/appimagetool/runtime-aarch64" | sha256sum -c - \
     && ln -sf /usr/bin/mold /usr/bin/aarch64-linux-gnu-ld.mold
 
 ENV QT_ROOT=/opt/qt6

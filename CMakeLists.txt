@@ -201,6 +201,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/vulkan_probe.cpp
     src/core/platform/multimedia_support.cpp
     src/core/platform/app_updater.cpp
+    src/core/platform/desktop_entry.cpp
+    src/core/platform/desktop_entry.h
     src/core/platform/avatar_image_provider.h
     src/core/platform/avatar_image_provider.cpp
     src/core/offline/pc_backup.h
@@ -266,6 +268,8 @@ set(ZALOS_APP_SOURCES
     src/core/sync/mobile_history_sync.cpp
     src/core/offline/offline_store.h
     src/core/offline/offline_store.cpp
+    src/core/offline/offline_backfill.h
+    src/core/offline/offline_backfill.cpp
     src/core/offline/media_archive.h
     src/core/offline/media_archive.cpp
     src/core/offline/data_transfer.h
@@ -277,6 +281,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_session.cpp
     src/core/network/zalo_session_api.cpp
     src/core/network/zalo_session_realtime.cpp
+    src/core/network/protocol_health_check.h
+    src/core/network/protocol_health_check.cpp
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
@@ -335,6 +341,7 @@ qt_add_qml_module(zalos_app
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
         src/qml/chat/ChatSuggestPopup.qml
+        src/qml/chat/ChatStickerSuggestStrip.qml
         src/qml/chat/ChatComposerToolbar.qml
         src/qml/chat/ComposerSendButtons.qml
         src/qml/chat/ChatHeaderBar.qml

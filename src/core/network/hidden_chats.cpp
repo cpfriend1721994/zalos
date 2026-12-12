@@ -1,5 +1,6 @@
 #include "hidden_chats.h"
 
+#include "platform/app_lock.h"
 #include "platform/app_settings.h"
 #include "zalo_api_client.h"
 #include "zalo_client_internal.h"
@@ -12,10 +13,25 @@
 
 namespace Zalos::Core::Network {
 
+namespace {
+
+constexpr auto kFailedAttemptsKey = "security/hiddenPinFailures";
+constexpr auto kBlockedUntilKey = "security/hiddenPinBlockedUntil";
+
+bool isPinShaped(const QString& text) {
+    static const QRegularExpression fourDigits(QStringLiteral("^\\d{4}$"));
+    return fourDigits.match(text).hasMatch();
+}
+
+}
+
 HiddenChats::HiddenChats(ZaloApiClient* api, QObject* parent)
     : QObject(parent), m_api(api), m_refreshTimer(new QTimer(this)) {
     m_refreshTimer->setInterval(24 * 60 * 60 * 1000);
     connect(m_refreshTimer, &QTimer::timeout, this, &HiddenChats::load);
+    Platform::AppSettings::Scope settings;
+    m_failedAttempts = qMax(0, settings.value(kFailedAttemptsKey, 0).toInt());
+    m_blockedUntil = settings.value(kBlockedUntilKey, 0).toLongLong();
 }
 
 QString HiddenChats::localized(const QString& vi, const QString& en) const {
@@ -30,10 +46,61 @@ QString HiddenChats::pinDigest(const QString& pin) {
     return QString::fromLatin1(QCryptographicHash::hash(pin.toUtf8(), QCryptographicHash::Md5).toHex());
 }
 
-bool HiddenChats::verifyPin(const QString& pin) const {
-    static const QRegularExpression fourDigits(QStringLiteral("^\\d{4}$"));
-    if (m_pinHash.isEmpty() || !fourDigits.match(pin).hasMatch()) return false;
-    return pinDigest(pin) == m_pinHash;
+int HiddenChats::retryAfterSeconds() const {
+    const qint64 left = m_blockedUntil - QDateTime::currentMSecsSinceEpoch();
+    return left > 0 ? int((left + 999) / 1000) : 0;
+}
+
+bool HiddenChats::attemptPin(const QString& pin) {
+    if (retryAfterSeconds() > 0 || !isPinShaped(pin)) return false;
+    return checkPin(pin);
+}
+
+bool HiddenChats::revealForQuery(const QString& query) {
+    if (!isPinShaped(query) || m_pinHash.isEmpty()) {
+        m_lastRevealKey.clear();
+        return false;
+    }
+    if (retryAfterSeconds() > 0) return false;
+    const QString key = QStringLiteral("%1|%2").arg(query, m_pinHash);
+    if (key == m_lastRevealKey) return m_lastRevealResult;
+    m_lastRevealKey = key;
+    m_lastRevealResult = checkPin(query);
+    return m_lastRevealResult;
+}
+
+bool HiddenChats::checkPin(const QString& pin) {
+    if (m_pinHash.isEmpty()) return false;
+    if (pinDigest(pin) == m_pinHash) {
+        resetAttempts();
+        return true;
+    }
+    if (++m_failedAttempts >= Platform::AppLock::kFreeAttempts) {
+        m_blockedUntil = QDateTime::currentMSecsSinceEpoch() + Platform::AppLock::kPenaltySeconds * 1000;
+        m_lastRevealKey.clear();
+    }
+    saveAttempts();
+    emit retryChanged();
+    return false;
+}
+
+void HiddenChats::resetAttempts() {
+    if (m_failedAttempts == 0 && m_blockedUntil == 0) return;
+    m_failedAttempts = 0;
+    m_blockedUntil = 0;
+    saveAttempts();
+    emit retryChanged();
+}
+
+void HiddenChats::saveAttempts() const {
+    Platform::AppSettings::Scope settings;
+    if (m_failedAttempts > 0 || m_blockedUntil > 0) {
+        settings.setValue(kFailedAttemptsKey, m_failedAttempts);
+        settings.setValue(kBlockedUntilKey, m_blockedUntil);
+    } else {
+        settings.remove(kFailedAttemptsKey);
+        settings.remove(kBlockedUntilKey);
+    }
 }
 
 void HiddenChats::relockUnless(const QString& currentId) {

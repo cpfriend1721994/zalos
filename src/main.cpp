@@ -47,6 +47,7 @@
 #include "core/platform/dependency_report.h"
 #include "core/platform/single_instance.h"
 #include "core/network/deep_link.h"
+#include "core/network/protocol_health_check.h"
 
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
@@ -427,6 +428,11 @@ int main(int argc, char* argv[]) {
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
         QGuiApplication probe(argc, argv);
         return Zalos::Core::Platform::DependencyReport::run();
+    }
+    for (int i = 1; i < argc; ++i) {
+        if (QByteArray(argv[i]) != "--api-check") continue;
+        QCoreApplication check(argc, argv);
+        return Zalos::Core::Network::ProtocolHealth::run();
     }
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) != "--probe-vulkan") continue;

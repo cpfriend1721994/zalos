@@ -81,6 +81,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
             m_cipherKey.clear();
             m_serverQueues.clear();
             m_pullPages.clear();
+            m_pullRequested.clear();
             ws->disconnect(this);
             ws->abort();
             ws->deleteLater();
@@ -116,6 +117,7 @@ void ZaloSession::reset() {
     m_uploadWaiters.clear();
     m_earlyFileDone.clear();
     m_pullPages.clear();
+    m_pullRequested.clear();
     if (m_queueCursorSaveTimer.isActive()) {
         m_queueCursorSaveTimer.stop();
         saveQueueCursors();

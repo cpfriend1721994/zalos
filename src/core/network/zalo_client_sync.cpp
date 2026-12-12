@@ -13,7 +13,9 @@
 #include <QThreadPool>
 #include <QUuid>
 
+#include <algorithm>
 #include <functional>
+#include <utility>
 
 namespace Zalos::Core::Network {
 
@@ -31,6 +33,53 @@ void ZaloClient::resyncAfterReconnect() {
             fetchInitialConversationHistory(m_currentConvId);
         }
     }
+    backfillReceipts();
+}
+
+void ZaloClient::backfillReceipts() {
+    constexpr int kMaxThreads = 5;
+    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
+    QStringList threads;
+    if (!m_currentConvId.isEmpty()) threads.append(m_currentConvId);
+    for (const QString& id : std::as_const(m_residentThreads)) {
+        if (threads.size() >= kMaxThreads) break;
+        if (!threads.contains(id)) threads.append(id);
+    }
+    for (const QString& convId : std::as_const(threads)) {
+        if (convId == myCloudId() || convId.isEmpty()) continue;
+        const auto& items = m_messageModel->threadOf(convId);
+        const bool hasOwn = std::any_of(items.cbegin(), items.cend(), [](const Models::MessageItem& item) {
+            return item.isMine && !item.id.isEmpty() && !item.id.startsWith(QLatin1String("local-"));
+        });
+        if (!hasOwn) continue;
+        const bool isGroup = isGroupThread(convId);
+        QStringList members;
+        if (isGroup) {
+            const auto roster = m_groupRosters.constFind(convId);
+            if (roster == m_groupRosters.constEnd()) continue;
+            for (const QString& uid : roster->members) {
+                if (!uid.isEmpty() && uid != m_myUid) members.append(uid);
+            }
+        }
+        const quint64 gen = m_logoutGen;
+        m_apiClient->session()->fetchMsgStatus(convId, isGroup, members,
+            [this, convId, isGroup, gen](bool ok, const QJsonValue& data, const QString&, int) {
+                if (!ok || gen != m_logoutGen || !m_isLoggedIn) return;
+                const QList<ZaloSession::MsgStatusEntry> entries = ZaloSession::msgStatusEntriesOf(data, m_myUid);
+                for (const ZaloSession::MsgStatusEntry& entry : entries) {
+                    if (!entry.seenMsgId.isEmpty()) handleSeen(convId, entry.seenMsgId, entry.uid, isGroup);
+                    if (!entry.deliveredMsgId.isEmpty()) handleDeliveredReceipt(convId, entry.deliveredMsgId, isGroup);
+                }
+            });
+    }
+}
+
+void ZaloClient::refreshMyCloud() {
+    if (!m_isLoggedIn) return;
+    const QString cloudId = myCloudId();
+    if (cloudId.isEmpty() || m_currentConvId != cloudId || m_loadingHistory) return;
+    m_historyLoaded.remove(cloudId);
+    fetchInitialConversationHistory(cloudId);
 }
 
 void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,

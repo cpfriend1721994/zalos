@@ -42,6 +42,7 @@ class QNetworkAccessManager;
 #include "network/label_manager.h"
 #include "network/sticker_store.h"
 #include "network/pin_board.h"
+#include "network/in_flight_keys.h"
 #include "models/rich_composer.h"
 #include "models/message_search_model.h"
 #include "models/emoji_catalog.h"
@@ -180,6 +181,9 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString profileDisplayName READ profileDisplayName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileZaloName READ profileZaloName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileAvatar READ profileAvatar NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(QString profileFullAvatar READ profileFullAvatar NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(bool profileFeedBlocked READ profileFeedBlocked NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(QVariantList stickerSuggestions READ stickerSuggestions NOTIFY stickerSuggestionsChanged FINAL)
     Q_PROPERTY(QString profileCover READ profileCover NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(int profileGender READ profileGender NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileDob READ profileDob NOTIFY currentProfileChanged FINAL)
@@ -411,6 +415,12 @@ public:
     QString profileDisplayName() const;
     QString profileZaloName() const;
     QString profileAvatar() const;
+    QString profileFullAvatar() const { return m_activeProfileFullAvatar; }
+    bool profileFeedBlocked() const { return m_feedBlockedIds.contains(m_activeProfile.userId); }
+    QVariantList stickerSuggestions() const { return m_stickerSuggestions; }
+    Q_INVOKABLE void setProfileFeedBlocked(bool blocked);
+    Q_INVOKABLE void updateStickerSuggestions(const QString& draft);
+    static QString stickerSuggestionKeyword(const QString& draft);
     QString profileCover() const;
     int profileGender() const;
     QString profileDob() const;
@@ -681,6 +691,7 @@ public:
         return loadOfflineCache();
     }
     qulonglong readPointForTesting(const QString& convId) { return readPointOf(convId); }
+    void ingestPreloadForTesting(const QJsonObject& response) { ingestPreloadedThreads(response); }
     void setLoggedInForTesting(bool loggedIn) {
         m_isLoggedIn = loggedIn;
         m_restoringSession = false;
@@ -883,6 +894,8 @@ public:
     Q_INVOKABLE void refreshSentFriendRequests();
     Q_INVOKABLE void cancelSentFriendRequest(const QString& uid);
     Q_INVOKABLE void forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId);
+    bool forwardTextToMany(const QStringList& targets, const QString& msgId);
+    void forwardMessageSequentially(const QStringList& targets, const QString& msgId);
     Q_INVOKABLE void loadMyAvatarHistory();
     Q_INVOKABLE void reuseMyAvatar(const QString& photoId);
     Q_INVOKABLE void deleteMyAvatar(const QString& photoId);
@@ -1024,6 +1037,7 @@ signals:
     void systemSoundsChanged();
 
     void currentProfileChanged();
+    void stickerSuggestionsChanged();
     void pollDialogChanged();
     void pollRevisionChanged();
     void pinnedMessageChanged();
@@ -1151,6 +1165,8 @@ private:
     void sendDeliveredReceipts(const QJsonArray& msgs, bool isGroup);
     void loadUnreadMarks();
     void resyncAfterReconnect();
+    void backfillReceipts();
+    void refreshMyCloud();
     bool loadOfflineCache();
     void hydrateProfilesFromStore();
     bool hydrateConversations();
@@ -1175,6 +1191,16 @@ private:
     void persistProfile(const QString& id, bool isGroup);
     QSet<QString> ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options,
                                  QSet<QString>* changed = nullptr);
+    void ingestPreloadedThreads(const QJsonObject& response);
+    struct UnreadHint {
+        qulonglong newest{0};
+        int count{0};
+    };
+    QHash<QString, UnreadHint> unreadHintsOf(const QJsonArray& msgs, bool isGroup) const;
+    void markPreloadPending(const QJsonArray& msgs, bool isGroup, const QHash<QString, UnreadHint>& hints);
+    void applyUnreadHints(const QHash<QString, UnreadHint>& hints);
+    int incomingUnreadAfterReadPoint(const QString& convId);
+    void settleOwnReplies(const QHash<QString, qulonglong>& newest);
     void applyReadPoints(const QJsonArray& clearUnreads);
     qulonglong readPointOf(const QString& convId);
     bool advanceReadPoint(const QString& convId, const QString& msgId);
@@ -1205,6 +1231,7 @@ private:
     void updateGroupComposite(const QString& groupId);
     void lookupCompositeMembers();
     void resolveUnknownUsers();
+    QSet<QString> ingestMiniProfiles(const QJsonValue& data);
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
     QString quotePreviewText(const QJsonObject& quote) const;
@@ -1229,6 +1256,7 @@ private:
     void handleDeliveredReceipt(const QString& threadId, const QString& msgId, bool isGroup);
     void sendSeenForCurrent();
     void refreshPresence();
+    void handlePresencePush(const QString& userId, qint64 lastOnline, int online);
     void loadLabels();
     void dropHiddenConversationsLocally(const QSet<QString>& ids);
     void loadArchivedChats();
@@ -1260,6 +1288,14 @@ private:
     QSet<QString> m_officialIds;
     QSet<QString> m_inactiveIds;
     QSet<QString> m_blockedIds;
+    QSet<QString> m_feedBlockedIds;
+    QString m_activeProfileFullAvatar;
+    void loadFullProfileAvatar(const QString& userId);
+    QVariantList m_stickerSuggestions;
+    quint64 m_stickerSuggestSeq{0};
+    QString m_stickerSuggestDraft;
+    QTimer* m_stickerSuggestTimer{nullptr};
+    void runStickerSuggestions();
     static constexpr qint64 kMinPlausibleEpochMs = 946684800000LL;
     QSet<QString> m_seenSent;
     QSet<QString> m_seenInFlight;
@@ -1322,6 +1358,7 @@ private:
     QHash<QString, qint64> m_cacheFloor;
     QStringList m_residentThreads;
     QSet<QString> m_recentIds;
+    QSet<QString> m_preloadPendingIds;
     QStringList m_recentIdOrder;
     QTimer* m_trimTimer{nullptr};
     QTimer* m_idleTrimTimer{nullptr};
@@ -1383,6 +1420,7 @@ private:
     int m_readPointSyncRetries{0};
     QTimer* m_profileRefreshTimer{nullptr};
     QTimer* m_friendEventDebounce{nullptr};
+    QTimer* m_cloudPushDebounce{nullptr};
     QTimer* m_rebuildContactsTimer{nullptr};
     QSet<QString> m_historyExhausted;
     struct CloudPageState {
@@ -1461,6 +1499,7 @@ private:
     QTimer* m_reconnectProbeTimer{nullptr};
     qint64 m_lastPreconnectMs{0};
     QSet<QString> m_downloadsInFlight;
+    InFlightKeys m_messageOps;
     bool m_loadingHistory{false};
     bool m_syncing{false};
     quint64 m_accountLoadGen{0};

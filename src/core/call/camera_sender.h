@@ -31,7 +31,7 @@ class CameraSender : public QObject {
     Q_OBJECT
 
 public:
-    static constexpr int kKeyIntervalMs = 10000;
+    static constexpr int kKeyIntervalMs = 3000;
     static constexpr int kScreenKeyIntervalMs = 2000;
     static constexpr int kMaxCameraSide = 1920;
 

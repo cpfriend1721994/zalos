@@ -1,6 +1,7 @@
 #include "zalo_session.h"
 #include "json_view.h"
 #include "url_policy.h"
+#include "zalo_crypto.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -15,6 +16,8 @@
 namespace Zalos::Core::Network {
 
 namespace {
+
+constexpr int kLogOutTimeoutMs = 4000;
 
 }
 
@@ -79,6 +82,66 @@ QJsonArray ZaloSession::readPointsOf(const QJsonObject& data) {
     take(data.value("statusMap").toObject().value("clearUnreads"));
     if (points.isEmpty() && data.value("data").isObject()) return readPointsOf(data.value("data").toObject());
     return points;
+}
+
+QJsonArray ZaloSession::officialMessagesOf(const QJsonObject& data) {
+    QJsonArray out;
+    for (const char* key : {"pageMsgs", "oaMsgs", "znsMsgs", "officialMsgs"}) {
+        for (const QJsonValue& v : data.value(key).toArray()) out.append(v);
+    }
+    return out;
+}
+
+std::optional<ZaloSession::PresenceUpdate> ZaloSession::presenceOfAction(const QJsonObject& action) {
+    if (!jsonStringIs(action.value("act_type"), QLatin1StringView("online_status"))) return std::nullopt;
+    const QJsonObject d = jsonObjectOf(action.value("data"));
+    PresenceUpdate out;
+    out.userId = jsonIdText(d.contains("uid") ? d.value("uid") : d.value("userId")).trimmed();
+    if (out.userId.isEmpty() || out.userId == QLatin1String("0")) return std::nullopt;
+    const QJsonValue last = d.contains("lastOnline") ? d.value("lastOnline") : d.value("lastActionTime");
+    out.lastOnline = last.isString() ? last.toString().trimmed().toLongLong() : last.toVariant().toLongLong();
+    const QJsonValue flag = d.contains("online") ? d.value("online") : d.value("isOnline");
+    if (flag.isBool()) out.online = flag.toBool() ? 1 : 0;
+    else if (flag.isDouble()) out.online = flag.toInt() != 0 ? 1 : 0;
+    return out;
+}
+
+QList<ZaloSession::MsgStatusEntry> ZaloSession::msgStatusEntriesOf(const QJsonValue& data, const QString& myUid) {
+    const QJsonValue root = parseMaybeJsonString(data);
+    auto idOf = [](const QJsonObject& o, std::initializer_list<const char*> keys) {
+        for (const char* key : keys) {
+            const QString id = jsonIdText(o.value(key)).trimmed();
+            if (!id.isEmpty() && id != QLatin1String("0")) return id;
+        }
+        return QString();
+    };
+    QList<MsgStatusEntry> out;
+    auto pushItem = [&out, &myUid, &idOf](const QJsonObject& item) {
+        const QString seen = idOf(item, {"seen", "seenMsgId", "lastSeenMsgId", "seen_msg_id"});
+        const QString delivered = idOf(item, {"deliver", "deliverMsgId", "delivered", "lastDeliverMsgId", "deliver_msg_id"});
+        if (seen.isEmpty() && delivered.isEmpty()) return;
+        QString uid;
+        for (const char* key : {"id", "uid", "userId", "idTo", "tId"}) {
+            const QString candidate = jsonIdText(item.value(key)).trimmed();
+            if (!candidate.isEmpty() && candidate != QLatin1String("0") && candidate != myUid) {
+                uid = candidate;
+                break;
+            }
+        }
+        if (uid.isEmpty()) return;
+        out.append(MsgStatusEntry{uid, seen, delivered});
+    };
+    QJsonArray infos = root.isArray() ? root.toArray() : root.toObject().value("statusInfos").toArray();
+    if (infos.isEmpty() && root.isObject()) infos.append(root.toObject());
+    for (const QJsonValue& info : std::as_const(infos)) {
+        const QJsonObject o = info.toObject();
+        if (o.value("ids").isArray()) {
+            for (const QJsonValue& item : o.value("ids").toArray()) pushItem(item.toObject());
+        } else {
+            pushItem(o);
+        }
+    }
+    return out;
 }
 
 void ZaloSession::fetchCloudHistory(const QString& threadId, bool isMyCloud, const QString& beforeMsgId, int count,
@@ -584,7 +647,112 @@ void ZaloSession::sendSyncV2WakeUp(const QString& syncId) {
 }
 
 void ZaloSession::fetchAliasList(int page, int count, Callback cb) {
-    apiGet("alias", "/api/alias/list", {{"page", page}, {"count", count}, {"imei", m_imei}}, cb);
+    const QJsonObject v1Params{{"page", page}, {"count", count}, {"imei", m_imei}};
+    apiGet("alias", "/api/alias/list/v2", {{"page", page}, {"count", count}, {"src", -1}, {"imei", m_imei}},
+           [this, v1Params, cb](bool ok, const QJsonValue& data, const QString& error, int errorCode) {
+               if (ok && data.toObject().value("items").isArray()) {
+                   cb(ok, data, error, errorCode);
+                   return;
+               }
+               apiGet("alias", "/api/alias/list", v1Params, cb);
+           });
+}
+
+void ZaloSession::logOutServer(Callback cb) {
+    if (m_secretKey.isEmpty()) {
+        cb(false, {}, QStringLiteral("not_logged_in"), -1);
+        return;
+    }
+    const QStringList hosts = serviceUrls(QStringLiteral("settings"));
+    const QString base = hosts.isEmpty() ? QStringLiteral("https://wpa.chat.zalo.me") : hosts.constFirst();
+    const QJsonObject params{
+        {"time", QDateTime::currentSecsSinceEpoch()},
+        {"imei", m_imei},
+        {"computer_name", QStringLiteral("Web")},
+        {"language", m_language},
+    };
+    const QString encrypted = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
+    const QByteArray body = "params=" + QUrl::toPercentEncoding(encrypted);
+    QNetworkRequest req(makeUrl(base + QStringLiteral("/api/v2/login/logOut"), {}));
+    applyHeaders(req, true);
+    req.setTransferTimeout(kLogOutTimeoutMs);
+    QNetworkReply* reply = m_nam->post(req, body);
+    connect(reply, &QNetworkReply::finished, this, [reply, cb]() {
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        const QString error = ok ? QString() : reply->errorString();
+        reply->deleteLater();
+        cb(ok, {}, error, ok ? 0 : -1);
+    });
+}
+
+void ZaloSession::fetchMsgStatus(const QString& threadId, bool isGroup, const QStringList& memberIds, Callback cb) {
+    QJsonObject item{{"tId", threadId}};
+    if (isGroup) {
+        QJsonArray ids;
+        for (const QString& id : memberIds) ids.append(id);
+        item.insert(QStringLiteral("ids"), ids);
+    }
+    apiPost(isGroup ? "group" : "chat", isGroup ? "/api/group/getStatusMsg" : "/api/message/getStatusMsg",
+            {{"data", QJsonArray{item}}}, cb);
+}
+
+QJsonObject ZaloSession::mforwardPayload(const QStringList& targets, bool isGroup, const QString& text,
+                                         qint64 clientId, const QString& imei) {
+    const QString clientIdText = QString::number(clientId);
+    QJsonArray entries;
+    for (const QString& target : targets) {
+        QJsonObject entry{{"clientId", clientIdText}, {"ttl", 0}};
+        entry.insert(isGroup ? QStringLiteral("grid") : QStringLiteral("toUid"), target);
+        entries.append(entry);
+    }
+    QJsonObject payload{
+        {"ttl", 0},
+        {"msgType", QStringLiteral("1")},
+        {"totalIds", int(targets.size())},
+        {"msgInfo", compactJson(QJsonObject{{"message", text}})},
+        {"decorLog", QStringLiteral("null")},
+    };
+    payload.insert(isGroup ? QStringLiteral("grids") : QStringLiteral("toIds"), entries);
+    if (!isGroup) payload.insert(QStringLiteral("imei"), imei);
+    return payload;
+}
+
+void ZaloSession::forwardTextMulti(const QStringList& userIds, const QStringList& groupIds, const QString& text,
+                                   Callback cb) {
+    if (!userIds.isEmpty() && !groupIds.isEmpty()) {
+        forwardTextMulti(userIds, {}, text, [this, groupIds, text, cb](bool ok, const QJsonValue& data,
+                                                                      const QString& error, int errorCode) {
+            if (!ok) {
+                cb(ok, data, error, errorCode);
+                return;
+            }
+            forwardTextMulti({}, groupIds, text, cb);
+        });
+        return;
+    }
+    const bool isGroup = userIds.isEmpty();
+    const QStringList& targets = isGroup ? groupIds : userIds;
+    if (targets.isEmpty()) {
+        cb(false, {}, QStringLiteral("no_targets"), -1);
+        return;
+    }
+    const QJsonObject params = mforwardPayload(targets, isGroup, text, QDateTime::currentMSecsSinceEpoch(), m_imei);
+    apiPost("file", isGroup ? "/api/group/mforward" : "/api/message/mforward", params, cb);
+}
+
+void ZaloSession::fetchMiniProfiles(const QStringList& userIds, Callback cb) {
+    QJsonArray ids;
+    for (const QString& id : userIds) ids.append(id);
+    apiPost("profile", "/api/social/friend/getminiprofiles",
+            {{"friend_ids", ids}, {"avatar_size", 120}, {"incInvalid", 1}, {"srcReq", -1}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::fetchFullAvatar(const QString& userId, Callback cb) {
+    apiGet("profile", "/api/social/profile/avatar", {{"fid", userId}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::setFeedBlocked(const QString& userId, bool blocked, Callback cb) {
+    apiPost("friend", "/api/friend/feed/block", {{"fid", userId}, {"isBlockFeed", blocked ? 1 : 0}, {"imei", m_imei}}, cb);
 }
 
 void ZaloSession::fetchUnreadMarks(Callback cb) {

@@ -3,6 +3,7 @@
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
 #include "json_view.h"
+#include "log_redaction.h"
 #include "zalo_crypto.h"
 
 #include <QDateTime>
@@ -71,6 +72,7 @@ void ZaloSession::connectRealtime() {
         m_serverQueues.clear();
         m_pullPages.clear();
         m_catchUpCmds.clear();
+        m_pullRequested.clear();
         if (m_ws) {
             m_ws->deleteLater();
             m_ws = nullptr;
@@ -143,7 +145,27 @@ namespace {
 bool isHistoryQueue(int cmd, int subCmd) {
     return subCmd == 1 && (cmd == 510 || cmd == 511 || cmd == 610 || cmd == 611);
 }
-constexpr int kMaxPullPages = 20;
+constexpr int kMaxPullPages = 150;
+
+bool parsePullMoreFlag(const QJsonValue& v) {
+    if (v.isBool()) return v.toBool();
+    if (v.isDouble()) return v.toInteger() == 1;
+    if (v.isString()) {
+        const QString s = v.toString().trimmed();
+        return s == QLatin1String("1") || s.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0;
+    }
+    return false;
+}
+
+QJsonValue lastMessageIdOf(const QJsonObject& data) {
+    for (const char* key : {"msgs", "groupMsgs"}) {
+        const QJsonArray items = data.value(key).toArray();
+        if (items.isEmpty()) continue;
+        const QString id = items.last().toObject().value("msgId").toVariant().toString().trimmed();
+        if (!id.isEmpty() && id != QLatin1String("0")) return QJsonValue(id);
+    }
+    return QJsonValue();
+}
 
 bool parseCursorUint64(const QJsonValue& v, quint64* out) {
     if (v.isDouble()) {
@@ -219,14 +241,39 @@ QList<QPair<int, int>> ZaloSession::queuesFromAuth(const QJsonObject& auth) {
     return out;
 }
 
-QJsonObject ZaloSession::nextPullPage(const QJsonObject& data, int cmd, int subCmd) {
-    if (data.value("more").toInt() != 1) return {};
+QJsonObject ZaloSession::nextPullPage(const QJsonObject& data, int cmd, int subCmd, const QJsonValue& requested) {
+    if (!parsePullMoreFlag(data.value("more"))) return {};
     const QJsonObject status = data.value("queueStatus").toObject()
                                    .value(QStringLiteral("%1_%2").arg(cmd).arg(subCmd)).toObject();
     QJsonValue lastId = data.value("lastActionId");
     if (lastId.isUndefined() || lastId.isNull()) lastId = status.value("lastId");
+    if (lastId.isUndefined() || lastId.isNull()) lastId = lastMessageIdOf(data);
     if (lastId.isUndefined() || lastId.isNull()) return {};
+    if (!requested.isUndefined() && !requested.isNull()
+        && lastId.toVariant().toString() == requested.toVariant().toString()) {
+        return {};
+    }
     return {{"first", false}, {"lastId", lastId}, {"preIds", status.value("ids").toArray()}};
+}
+
+QPair<QString, QString> ZaloSession::seenTargetOf(const QJsonObject& seen, const QString& myUid) {
+    QString msgId;
+    for (const char* key : {"msgId", "realMsgId"}) {
+        const QString id = seen.value(key).toVariant().toString();
+        if (!id.isEmpty() && id != QLatin1String("0")) {
+            msgId = id;
+            break;
+        }
+    }
+    QString thread;
+    for (const char* key : {"idTo", "uidFrom"}) {
+        const QString id = seen.value(key).toVariant().toString();
+        if (!id.isEmpty() && id != QLatin1String("0") && id != myUid) {
+            thread = id;
+            break;
+        }
+    }
+    return {thread, msgId};
 }
 
 void ZaloSession::restoreQueueCursors() {
@@ -282,6 +329,7 @@ void ZaloSession::pullServerQueues() {
 
 void ZaloSession::requestOldMessages(bool isGroup, const QString& lastMsgId) {
     m_pullPages.remove(((isGroup ? 511 : 510) << 8) | 1);
+    m_pullRequested.remove(((isGroup ? 511 : 510) << 8) | 1);
     sendWs(isGroup ? 511 : 510, 1,
            {{"first", true}, {"lastId", lastMsgId.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(lastMsgId)},
             {"preIds", QJsonArray()}});
@@ -319,7 +367,7 @@ void ZaloSession::sendWs(int cmd, int subCmd, QJsonObject data, const QString& r
     if (cmd == 591 && !reqIdKey.isEmpty()) m_syncV2ReleaseReqId = data.value(reqIdKey).toString();
     if (cmd == 591 || cmd == 592) {
         ErrorCatalog::trace("phone-sync", QStringLiteral("ws send cmd=%1 %2").arg(cmd).arg(
-                                              QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact))));
+                                              jsonShapeForLog(QJsonDocument(data).toJson(QJsonDocument::Compact))));
     }
     const QByteArray payload = QJsonDocument(data).toJson(QJsonDocument::Compact);
     QByteArray frame(4, '\0');
@@ -401,6 +449,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         m_serverQueues.clear();
         m_pullPages.clear();
         m_catchUpCmds.clear();
+        m_pullRequested.clear();
         if (parsed.value("data").isString()) {
             bool authOk = false;
             const QByteArray body = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
@@ -446,7 +495,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
                 emit syncV2RequestAcked(err);
             }
         }
-        ErrorCatalog::trace("phone-sync", QStringLiteral("ws cmd=%1 sub=%2 %3").arg(cmd).arg(subCmd).arg(detail.left(400)));
+        ErrorCatalog::trace("phone-sync", QStringLiteral("ws cmd=%1 sub=%2 %3").arg(cmd).arg(subCmd).arg(jsonShapeForLog(detail.toUtf8())));
         if (cmd == 591) {
             QString reqId;
             int err = 0;
@@ -475,6 +524,8 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
             return false;
         }
     };
+    if (cmd == 617) emit friendListChanged();
+    if (cmd == 620) emit cloudPushReceived();
     if (!isKnownCommand()) {
         bool decoded = false;
         const QByteArray raw = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
@@ -503,10 +554,10 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         return;
     }
 
-    const QJsonObject next = nextPullPage(data, cmd, subCmd);
+    const int queueKey = (cmd << 8) | subCmd;
+    const QJsonObject next = nextPullPage(data, cmd, subCmd, m_pullRequested.value(queueKey));
     const bool replayed = m_catchUpCmds.contains(cmd) && !isHistoryQueue(cmd, subCmd);
     if (next.isEmpty()) m_catchUpCmds.remove(cmd);
-    const int queueKey = (cmd << 8) | subCmd;
     if (!isHistoryQueue(cmd, subCmd)) {
         const QJsonValue cursor = extractQueueCursor(data, cmd, subCmd);
         if (isValidQueueCursor(cursor)) {
@@ -524,10 +575,15 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     if (!next.isEmpty()) {
         int& pages = m_pullPages[queueKey];
         if (pages++ < kMaxPullPages) {
+            m_pullRequested.insert(queueKey, next.value("lastId"));
             sendWs(cmd, subCmd, next, isHistoryQueue(cmd, subCmd) ? QStringLiteral("req_id") : QStringLiteral("reqId"));
+        } else {
+            m_pullPages.remove(queueKey);
+            m_pullRequested.remove(queueKey);
         }
     } else {
         m_pullPages.remove(queueKey);
+        m_pullRequested.remove(queueKey);
     }
 
     const QJsonArray readPoints = readPointsOf(data);
@@ -538,8 +594,11 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
 
     if (userLive || groupLive || userOld || groupOld) {
         const bool isGroup = groupLive || groupOld;
-        const QJsonArray msgs = splitReactionMessages(data.value(isGroup ? "groupMsgs" : "msgs").toArray(), isGroup,
-                                                     userLive || groupLive);
+        QJsonArray rawMsgs = data.value(isGroup ? "groupMsgs" : "msgs").toArray();
+        if (userLive) {
+            for (const QJsonValue& v : officialMessagesOf(data)) rawMsgs.append(v);
+        }
+        const QJsonArray msgs = splitReactionMessages(rawMsgs, isGroup, userLive || groupLive);
         if (!msgs.isEmpty() || userOld || groupOld) emit messagesReceived(msgs, isGroup, userOld || groupOld);
         return;
     }
@@ -556,6 +615,12 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     if (cmd == 602) {
         for (const QJsonValue& v : data.value("actions").toArray()) {
             const QJsonObject action = v.toObject();
+            if (jsonStringIs(action.value("act_type"), QLatin1StringView("online_status"))) {
+                if (const auto presence = presenceOfAction(action)) {
+                    emit presenceReceived(presence->userId, presence->lastOnline, presence->online);
+                }
+                continue;
+            }
             if (!jsonStringIs(action.value("act_type"), QLatin1StringView("typing"))) continue;
             QString rawData = action.value("data").toString().trimmed();
             if (!rawData.startsWith('{') && !rawData.isEmpty()) rawData = "{" + rawData + "}";
@@ -578,9 +643,9 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         }
         if (cmd == 502) {
             for (const QJsonValue& v : data.value("seens").toArray()) {
-                const QJsonObject seen = v.toObject();
-                const QString thread = seen.value("idTo").toVariant().toString();
-                const QString msgId = seen.value("msgId").toVariant().toString();
+                const QPair<QString, QString> seen = seenTargetOf(v.toObject(), m_uid);
+                const QString& thread = seen.first;
+                const QString& msgId = seen.second;
                 if (thread.isEmpty() || msgId.isEmpty()) continue;
                 emit seenReceived(thread, msgId, thread, false);
             }
@@ -652,7 +717,7 @@ QJsonArray ZaloSession::splitReactionMessages(const QJsonArray& msgs, bool isGro
 
 void ZaloSession::emitMessageBuckets(const QJsonObject& data, bool isOld) {
     QJsonArray users = data.value("msgs").toArray();
-    for (const QJsonValue& v : data.value("pageMsgs").toArray()) users.append(v);
+    for (const QJsonValue& v : officialMessagesOf(data)) users.append(v);
     users = splitReactionMessages(users, false, false);
     const QJsonArray groups = splitReactionMessages(data.value("groupMsgs").toArray(), true, false);
     emitReactionArrays(data, true, true, false);

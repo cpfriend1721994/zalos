@@ -1,6 +1,8 @@
 #include <QtTest>
 
 #include "network/error_catalog.h"
+#include "network/in_flight_keys.h"
+#include "network/log_redaction.h"
 
 using namespace Zalos::Core::Network;
 
@@ -19,6 +21,32 @@ private slots:
         const QString text = ErrorCatalog::render(821, "x", false);
         QVERIFY(text.contains(QString::fromUtf8("tin nhắn nhanh")));
         QVERIFY(!text.contains("821"));
+    }
+
+    void localFileErrorsReadAsLocalProblems() {
+        QCOMPARE(ErrorCatalog::render(-1, "file_unreadable", true), QStringLiteral("the file on this computer couldn't be read"));
+        QCOMPARE(ErrorCatalog::render(-2, "file_too_large", true), QStringLiteral("The file is too large to send."));
+        QCOMPARE(ErrorCatalog::render(-3, "file_type_blocked", true), QStringLiteral("Zalo doesn't allow sending this file type."));
+        QVERIFY(!ErrorCatalog::render(-1, "file_unreadable", false).contains("file_unreadable"));
+    }
+
+    void inFlightKeysRejectDuplicateClaimsUntilReleased() {
+        InFlightKeys ops;
+        QVERIFY(ops.claim(QStringLiteral("delete:9001")));
+        QVERIFY(!ops.claim(QStringLiteral("delete:9001")));
+        QVERIFY(ops.claim(QStringLiteral("forward:u-target:9001")));
+        ops.release(QStringLiteral("delete:9001"));
+        QVERIFY(ops.claim(QStringLiteral("delete:9001")));
+        ops.clear();
+        QVERIFY(ops.claim(QStringLiteral("forward:u-target:9001")));
+    }
+
+    void traceShapesDropStringValues() {
+        using Zalos::Core::Network::jsonShapeForLog;
+        QCOMPARE(jsonShapeForLog(QByteArray(R"({"error_code":0,"data":{"name":"Fixture","tags":["a","b"],"ok":true}})")),
+                 QStringLiteral("{data:{name:str(7),ok:true,tags:array[2]},error_code:0}"));
+        QCOMPARE(jsonShapeForLog(QByteArray("not json")), QStringLiteral("unparsed(8 bytes)"));
+        QVERIFY(!jsonShapeForLog(QByteArray("{\"url\":\"https://f.invalid/a?sig=secret\"}")).contains("secret"));
     }
 
     void unknownCodeNeverLeaksRawTextAndKeepsTheCode() {

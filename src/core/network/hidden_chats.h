@@ -20,6 +20,7 @@ class HiddenChats : public QObject {
     QML_ANONYMOUS
     Q_PROPERTY(bool hasHiddenPin READ hasHiddenPin NOTIFY pinChanged FINAL)
     Q_PROPERTY(bool hiddenUnread READ hiddenUnread NOTIFY unreadChanged FINAL)
+    Q_PROPERTY(int retryAfterSeconds READ retryAfterSeconds NOTIFY retryChanged FINAL)
 
 public:
     struct Hooks {
@@ -51,7 +52,9 @@ public:
     void applyRemotePin(const QString& hash);
     void applyRemoteReset();
 
-    Q_INVOKABLE bool verifyPin(const QString& pin) const;
+    int retryAfterSeconds() const;
+    Q_INVOKABLE bool attemptPin(const QString& pin);
+    bool revealForQuery(const QString& query);
     Q_INVOKABLE void resetPin();
     Q_INVOKABLE void dismissUnread();
 
@@ -62,9 +65,13 @@ signals:
     void dropRequested(const QSet<QString>& ids);
     void opFinished(const QString& op, bool ok);
     void notice(const QString& message);
+    void retryChanged();
 
 private:
     bool loggedIn() const { return m_hooks.loggedIn && m_hooks.loggedIn(); }
+    bool checkPin(const QString& pin);
+    void resetAttempts();
+    void saveAttempts() const;
     QString localized(const QString& vi, const QString& en) const;
     QString friendly(const QString& error) const;
 
@@ -75,6 +82,10 @@ private:
     QString m_unlockedId;
     bool m_unread{false};
     qint64 m_dismissedAt{0};
+    int m_failedAttempts{0};
+    qint64 m_blockedUntil{0};
+    QString m_lastRevealKey;
+    bool m_lastRevealResult{false};
     QTimer* m_refreshTimer{nullptr};
 };
 

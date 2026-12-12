@@ -20,6 +20,7 @@ Item {
     readonly property bool screenShareOn: !!(ZaloClient.calls && ZaloClient.calls.screenShareOn)
     readonly property bool screenSharePending: !!(ZaloClient.calls && ZaloClient.calls.screenSharePending)
     readonly property bool screenPickerOpen: !!(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
+    readonly property bool weakNetwork: !!(ZaloClient.calls && ZaloClient.calls.weakNetwork)
     readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
     readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
     readonly property list<var> emptyMemberAvatars: []
@@ -126,6 +127,11 @@ Item {
         case "groupCallFailed": return I18n.t("Không gọi được nhóm", "Couldn't start the group call");
         case "groupCallFailedReason": return I18n.t("Không gọi được nhóm. Kiểm tra kết nối mạng rồi thử lại.", "Couldn't start the group call. Check your connection and try again.");
         case "groupJoinRejected": return I18n.t("Không vào được cuộc gọi nhóm (máy chủ từ chối)", "Couldn't join the group call (refused by the server)");
+        case "groupJoinFailed": return I18n.t("Không vào được cuộc gọi nhóm. Kiểm tra kết nối mạng rồi thử lại.", "Couldn't join the group call. Check your connection and try again.");
+        case "groupJoinBusy": return I18n.t("Bạn đang trong một cuộc gọi khác", "You're already in another call");
+        case "holdFailed": return I18n.t("Không giữ máy được. Thử lại sau.", "Couldn't put the call on hold. Try again later.");
+        case "resumeFailed": return I18n.t("Không tiếp tục được cuộc gọi. Thử lại sau.", "Couldn't resume the call. Try again later.");
+        case "videoUpgradeFailed": return I18n.t("Không chuyển được sang video", "Couldn't switch the call to video");
         case "groupDeclined": return I18n.t("Đã từ chối cuộc gọi nhóm", "Group call declined");
         case "groupKicked": return I18n.t("Bạn đã bị mời ra khỏi cuộc gọi", "You were removed from the call");
         case "groupNoAnswer": return I18n.t("Không ai trả lời", "Nobody answered");
@@ -854,6 +860,21 @@ Item {
                 }
             }
 
+            Text {
+                id: weakNetworkLabel
+                textFormat: Text.PlainText
+                anchors.left: stage.left
+                anchors.top: stage.top
+                anchors.leftMargin: 17
+                anchors.topMargin: 30
+                visible: !root.minimized && root.phase === "connected" && root.weakNetwork
+                text: I18n.t("Mạng yếu", "Weak connection")
+                color: "#FFB020"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontCaption
+                font.weight: Font.Medium
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
@@ -1033,6 +1054,56 @@ Item {
                     color: "#FFFFFF"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBody
+                }
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                visible: !!(ZaloClient.calls && (ZaloClient.calls.held || ZaloClient.calls.peerHeld) && root.phase === "connected")
+                Layout.preferredHeight: 26
+                Layout.preferredWidth: holdNoteText.implicitWidth + 20
+                radius: 13
+                color: "#B2000000"
+                Text {
+                    id: holdNoteText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: ZaloClient.calls && ZaloClient.calls.held ? I18n.t("Bạn đang giữ máy", "You put the call on hold") : I18n.t("Người kia đang giữ máy", "The other person put the call on hold")
+                    color: "#FFFFFF"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                }
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                visible: !!(ZaloClient.calls && ZaloClient.calls.upgradeRequest && !ZaloClient.calls.isVideo && root.phase === "connected")
+                Layout.preferredHeight: 44
+                Layout.preferredWidth: upgradeRow.implicitWidth + 24
+                radius: 22
+                color: "#D9000000"
+                Row {
+                    id: upgradeRow
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: I18n.t("Người kia muốn chuyển sang video", "The other person wants to switch to video")
+                        color: "#FFFFFF"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontBody
+                    }
+                    ZButton {
+                        variant: "secondary"
+                        text: I18n.t("Từ chối", "Decline")
+                        onClicked: if (ZaloClient.calls) ZaloClient.calls.respondVideoUpgrade(false)
+                    }
+                    ZButton {
+                        variant: "primary"
+                        text: I18n.t("Đồng ý", "Accept")
+                        onClicked: if (ZaloClient.calls) ZaloClient.calls.respondVideoUpgrade(true)
+                    }
                 }
             }
 
@@ -1338,6 +1409,19 @@ Item {
                 onClicked: ZaloClient.calls.setSpeakerOff(!ZaloClient.calls.speakerOff)
             }
             PillButton {
+                visible: root.phase === "connected" && !!ZaloClient.calls && !ZaloClient.calls.isGroup
+                icon: "pause"
+                on: !!(ZaloClient.calls && ZaloClient.calls.held)
+                tip: ZaloClient.calls && ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
+                onClicked: if (ZaloClient.calls) ZaloClient.calls.setHold(!ZaloClient.calls.held)
+            }
+            PillButton {
+                visible: root.phase === "connected" && !!ZaloClient.calls && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
+                icon: "camera"
+                tip: I18n.t("Chuyển sang video", "Switch to video")
+                onClicked: if (ZaloClient.calls) ZaloClient.calls.requestVideoUpgrade()
+            }
+            PillButton {
                 visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 enabled: !!(ZaloClient.calls && (ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn))
                 icon: ZaloClient.calls && ZaloClient.calls.cameraOn ? "camera" : "camera_off"
@@ -1421,6 +1505,7 @@ Item {
                 ZComboBox {
                     objectName: "callMicSelect"
                     Layout.fillWidth: true
+                    measureLabels: false
                     model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : null, I18n.t("Mặc định hệ thống", "System default"))
                     currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedMicId : "")
                     onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", root.deviceIdAt(ZaloClient.calls.audioInputDeviceList, index)); }
@@ -1505,6 +1590,7 @@ Item {
                 ZComboBox {
                     objectName: "callSpeakerSelect"
                     Layout.fillWidth: true
+                    measureLabels: false
                     model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : null, I18n.t("Mặc định hệ thống", "System default"))
                     currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId : "")
                     onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", root.deviceIdAt(ZaloClient.calls.audioOutputDeviceList, index)); }
@@ -1520,6 +1606,7 @@ Item {
                     objectName: "callCameraSelect"
                     visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
                     Layout.fillWidth: true
+                    measureLabels: false
                     model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.cameraDeviceList : null, I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)"))
                     currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.cameraDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedCameraId : "")
                     onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(root.deviceIdAt(ZaloClient.calls.cameraDeviceList, index)); }

@@ -16,6 +16,7 @@
 #include "sink.h"
 #include "wire.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -48,7 +49,7 @@ bool envNot(const char* name, const char* value) { return !envIs(name, value); }
 
 void encoderLoop(const Options& args, std::atomic<bool>* muted,
                  std::atomic<bool>* stopFlag, Mic* mic, std::shared_ptr<ClipGuard> guard,
-                 std::function<bool()> farActive) {
+                 std::function<bool()> farActive, std::atomic<int>* lossPct) {
     int err = 0;
     ::OpusEncoder* enc = opus_encoder_create(16000, 1, OPUS_APPLICATION_VOIP, &err);
     if (err != OPUS_OK || !enc) {
@@ -66,7 +67,8 @@ void encoderLoop(const Options& args, std::atomic<bool>* muted,
     opus_encoder_ctl(enc, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
     const int fec = args.noFec ? 0 : 1;
     opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(fec));
-    opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(args.noFec ? 0 : args.loss));
+    int appliedLoss = args.noFec ? 0 : args.loss;
+    opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(appliedLoss));
     logLine(fmt("encode %d bps complexity %d fec %d high-pass %s", args.bitrate, args.complexity, fec,
                 pyBool(!args.noHighPass).c_str()));
 
@@ -101,6 +103,12 @@ void encoderLoop(const Options& args, std::atomic<bool>* muted,
             continue;
         }
         misses = 0;
+        const int wantLoss = args.noFec ? 0 : std::clamp(lossPct->load(), 0, 100);
+        if (wantLoss != appliedLoss) {
+            opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(wantLoss));
+            logLine(fmt("opus expected loss %d %%", wantLoss));
+            appliedLoss = wantLoss;
+        }
         const bool isMuted = muted->load();
         if (guard && !isMuted) guard->feed(raw.data(), raw.size());
         const int16_t* processed = raw.data();
@@ -211,6 +219,7 @@ int main(int argc, char** argv) {
     playout.start();
     std::atomic<bool> muted{false};
     std::atomic<bool> stopEnc{false};
+    std::atomic<int> opusLoss{args.loss};
     std::unique_ptr<Mic> mic;
     std::thread encThread;
     if (!args.noMic) {
@@ -220,7 +229,7 @@ int main(int argc, char** argv) {
         }
         encThread = std::thread(encoderLoop, std::cref(args), &muted, &stopEnc, mic.get(),
                                 mic ? mic->guard : nullptr,
-                                std::function<bool()>([&playout] { return playout.farActive(); }));
+                                std::function<bool()>([&playout] { return playout.farActive(); }), &opusLoss);
     }
     std::unique_ptr<Diag> diag;
     if (pulse && envNot("ZCALL_AUDIO_DIAG", "0")) {
@@ -259,6 +268,9 @@ int main(int argc, char** argv) {
             case InMessage::Kind::AutoGain:
                 if (mic && mic->guard) mic->guard->setAutoGain(msg.on);
                 else logLine("mic mode: manual");
+                break;
+            case InMessage::Kind::Loss:
+                opusLoss.store(msg.value);
                 break;
             case InMessage::Kind::Mute:
                 muted.store(msg.on);

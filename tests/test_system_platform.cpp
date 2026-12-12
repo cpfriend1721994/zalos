@@ -1,4 +1,6 @@
 #include "test_system_support.h"
+#include "platform/app_updater.h"
+#include "platform/desktop_entry.h"
 #include "platform/print_portal.h"
 #include "platform/system_tray.h"
 #include "platform/text_utils.h"
@@ -911,12 +913,84 @@ private slots:
         QCOMPARE(parseSha256ForFile(sums, QStringLiteral("Zalos-1.2.5-x86_64.AppImage")), expectedHex);
         QVERIFY(verifyFileSha256(newPath, expectedHex));
         QVERIFY(!verifyFileSha256(newPath, QString(64, QLatin1Char('0'))));
-        QVERIFY(replaceAppImageFile(targetPath, newPath));
+        QCOMPARE(replaceAppImageFile(targetPath, newPath, expectedHex), AppImageReplaceResult::Replaced);
         {
             QFile f(targetPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QCOMPARE(f.readAll(), newBytes);
         }
+    }
+
+    void testAppImageReplaceRejectsHashMismatch() {
+        using namespace Zalos::Core::Platform;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString targetPath = dir.filePath(QStringLiteral("Zalos.AppImage"));
+        const QString newPath = dir.filePath(QStringLiteral("Zalos-new.AppImage"));
+        const QByteArray oldBytes("old-appimage-payload");
+        const QByteArray newBytes("new-appimage-payload");
+        {
+            QFile f(targetPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(oldBytes);
+        }
+        {
+            QFile f(newPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(newBytes);
+        }
+        const QString newHex = QString::fromLatin1(
+            QCryptographicHash::hash(newBytes, QCryptographicHash::Sha256).toHex());
+        const QString wrongHex = QString::fromLatin1(
+            QCryptographicHash::hash(oldBytes, QCryptographicHash::Sha256).toHex());
+
+        QCOMPARE(replaceAppImageFile(targetPath, newPath, wrongHex), AppImageReplaceResult::HashMismatch);
+        QVERIFY(!QFile::exists(targetPath + QStringLiteral(".new")));
+        {
+            QFile f(targetPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), oldBytes);
+        }
+
+        QCOMPARE(replaceAppImageFile(targetPath, newPath, QString()), AppImageReplaceResult::HashMismatch);
+        QCOMPARE(replaceAppImageFile(targetPath, newPath, newHex), AppImageReplaceResult::Replaced);
+        {
+            QFile f(targetPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), newBytes);
+        }
+    }
+
+    void testUpdaterUrlAllowlist() {
+        using namespace Zalos::Core::Platform;
+        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://github.com/owner/repo/releases/download/v1/Zalos.AppImage"))));
+        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://api.github.com/repos/owner/repo/releases/latest"))));
+        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://objects.githubusercontent.com/asset/1"))));
+        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://release-assets.githubusercontent.com/asset/1"))));
+        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://GitHub.com:443/owner/repo"))));
+
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("http://github.com/owner/repo"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://example.invalid/asset"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://github.com.example.invalid/asset"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://objects.githubusercontent.com.example.invalid/asset"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://github.com:8443/owner/repo"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://user@github.com/owner/repo"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("file:///tmp/Zalos.AppImage"))));
+        QVERIFY(!isAllowedUpdateUrl(QUrl()));
+    }
+
+    void testDesktopEntryExecQuote() {
+        using namespace Zalos::Core::Platform;
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("/opt/zalos/Zalos.AppImage")),
+                 QStringLiteral("\"/opt/zalos/Zalos.AppImage\""));
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("/home/u/My Apps/Zalos.AppImage")),
+                 QStringLiteral("\"/home/u/My Apps/Zalos.AppImage\""));
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("/tmp/a%b")), QStringLiteral("\"/tmp/a%%b\""));
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("/tmp/a$b")), QStringLiteral("\"/tmp/a\\\\$b\""));
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("/tmp/a`b")), QStringLiteral("\"/tmp/a\\\\`b\""));
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("C:\\x")), QStringLiteral("\"C:\\\\\\\\x\""));
+        QCOMPARE(desktopEntryExecQuote(QStringLiteral("a\"b")), QStringLiteral("\"a\\\\\"b\""));
+        QCOMPARE(desktopEntryExecQuote(QString()), QStringLiteral("\"\""));
     }
 
     void testPhase1To3Regressions() {

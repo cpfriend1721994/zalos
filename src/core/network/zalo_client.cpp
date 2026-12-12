@@ -222,6 +222,13 @@ void ZaloClient::wireSession(ZaloSession* session) {
         m_friendEventDebounce->start();
     });
     connect(session, &ZaloSession::mobileSyncControlReceived, this, &ZaloClient::handleMobileSyncControl);
+    connect(session, &ZaloSession::friendListChanged, this, [this]() {
+        if (m_friendEventDebounce) m_friendEventDebounce->start();
+    });
+    connect(session, &ZaloSession::cloudPushReceived, this, [this]() {
+        if (m_cloudPushDebounce) m_cloudPushDebounce->start();
+    });
+    connect(session, &ZaloSession::presenceReceived, this, &ZaloClient::handlePresencePush);
 }
 
 void ZaloClient::wireHistorySync(ZaloSession* session) {
@@ -507,7 +514,7 @@ void ZaloClient::wireSocialServices() {
         connect(m_hiddenChats, &HiddenChats::notice, this, &ZaloClient::notice);
         m_hiddenSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
-            if (!m_hiddenChats->verifyPin(query.trimmed())) return out;
+            if (!m_hiddenChats->revealForQuery(query.trimmed())) return out;
             for (const QString& id : std::as_const(m_hiddenChats->threads())) {
                 const Models::ConversationItem conv = m_conversationModel->conversation(id);
                 const bool isGroup = conv.id.isEmpty() ? isGroupThread(id) : conv.isGroup;
@@ -520,7 +527,7 @@ void ZaloClient::wireSocialServices() {
             return out;
         }, this, 4);
         auto syncHiddenReveal = [this]() {
-            m_conversationModel->setHiddenPinReveal(m_hiddenChats->verifyPin(m_conversationModel->searchQuery().trimmed()));
+            m_conversationModel->setHiddenPinReveal(m_hiddenChats->revealForQuery(m_conversationModel->searchQuery().trimmed()));
         };
         connect(m_conversationModel, &Models::ConversationModel::filterChanged, this, syncHiddenReveal);
         connect(m_hiddenChats, &HiddenChats::pinChanged, this, syncHiddenReveal);
@@ -704,6 +711,11 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
     m_friendEventDebounce->setSingleShot(true);
     m_friendEventDebounce->setInterval(1000);
     connect(m_friendEventDebounce, &QTimer::timeout, this, &ZaloClient::refreshContacts);
+
+    m_cloudPushDebounce = new QTimer(this);
+    m_cloudPushDebounce->setSingleShot(true);
+    m_cloudPushDebounce->setInterval(1500);
+    connect(m_cloudPushDebounce, &QTimer::timeout, this, &ZaloClient::refreshMyCloud);
 
     m_rebuildContactsTimer = new QTimer(this);
     m_rebuildContactsTimer->setSingleShot(true);
@@ -1248,9 +1260,13 @@ void ZaloClient::logout(bool clearMedia) {
     resetReadPoints();
     m_residentThreads.clear();
     m_recentIds.clear();
+    m_preloadPendingIds.clear();
     m_recentIdOrder.clear();
+    if (m_apiClient && m_isLoggedIn && m_apiClient->session()) {
+        m_apiClient->session()->logOutServer([](bool, const QJsonValue&, const QString&, int) {});
+    }
     m_calls->shutdown();
-    m_apiClient->forgetSession();
+    if (m_apiClient) m_apiClient->forgetSession();
     m_isLoggedIn = false;
     m_restoringSession = false;
     emit restoringSessionChanged();
@@ -1288,6 +1304,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_memberLookupInFlight.clear();
     m_unresolvedMembers.clear();
     m_downloadsInFlight.clear();
+    m_messageOps.clear();
     m_officialIds.clear();
     m_inactiveIds.clear();
     m_readOnlyThreads.clear();
@@ -1321,6 +1338,13 @@ void ZaloClient::logout(bool clearMedia) {
     m_markedUnread.clear();
     m_hiddenChats->reset();
     m_aliases.clear();
+    m_feedBlockedIds.clear();
+    m_activeProfileFullAvatar.clear();
+    ++m_stickerSuggestSeq;
+    if (!m_stickerSuggestions.isEmpty()) {
+        m_stickerSuggestions.clear();
+        emit stickerSuggestionsChanged();
+    }
     m_lastGroupSender.clear();
     m_realtimeWasUp = false;
     if (m_profileRefreshTimer) m_profileRefreshTimer->stop();
@@ -2527,25 +2551,54 @@ void ZaloClient::resolveUnknownUsers() {
             }
         }
         if (missing.isEmpty() || !m_isLoggedIn || !m_apiClient->session()) return;
-        m_apiClient->session()->fetchGroupMembersInfo(missing, [this, missing, gen](bool ok2, const QJsonValue& d2,
-                                                                                    const QString&, int) {
-            if (gen != m_accountLoadGen || !ok2) return;
-            m_conversationModel->beginBatch();
-            ProfileIngestOptions options;
-            options.conversations = ProfileIngestOptions::Conversations::IfPresent;
-            const QSet<QString> resolved2 = ingestProfiles(d2.toObject().value("profiles").toObject(), options);
-            refreshGroupSenderPrefixes(resolved2);
+        m_apiClient->session()->fetchMiniProfiles(missing, [this, missing, gen](bool okMini, const QJsonValue& dataMini,
+                                                                                const QString&, int) {
+            if (gen != m_accountLoadGen) return;
+            const QSet<QString> miniResolved = okMini ? ingestMiniProfiles(dataMini) : QSet<QString>();
+            QStringList stillMissing;
             for (const QString& id : missing) {
-                if (displayNameOf(id).isEmpty()) {
-                    if (!m_unresolvedMembers.contains(id)) dropOldestIfFull(m_unresolvedMembers);
-                    m_unresolvedMembers.insert(id);
+                if (!miniResolved.contains(id) && displayNameOf(id).isEmpty() && !m_unresolvedMembers.contains(id)) {
+                    stillMissing << id;
                 }
             }
-            m_conversationModel->endBatch();
-            m_groupMembersCache.clear();
-            m_messageModel->refreshSenders();
+            if (stillMissing.isEmpty() || !m_isLoggedIn || !m_apiClient->session()) return;
+            m_apiClient->session()->fetchGroupMembersInfo(stillMissing, [this, stillMissing, gen](bool ok2, const QJsonValue& d2,
+                                                                                        const QString&, int) {
+                if (gen != m_accountLoadGen || !ok2) return;
+                m_conversationModel->beginBatch();
+                ProfileIngestOptions options;
+                options.conversations = ProfileIngestOptions::Conversations::IfPresent;
+                const QSet<QString> resolved2 = ingestProfiles(d2.toObject().value("profiles").toObject(), options);
+                refreshGroupSenderPrefixes(resolved2);
+                for (const QString& id : stillMissing) {
+                    if (displayNameOf(id).isEmpty()) {
+                        if (!m_unresolvedMembers.contains(id)) dropOldestIfFull(m_unresolvedMembers);
+                        m_unresolvedMembers.insert(id);
+                    }
+                }
+                m_conversationModel->endBatch();
+                m_groupMembersCache.clear();
+                m_messageModel->refreshSenders();
+            });
         });
     });
+}
+
+QSet<QString> ZaloClient::ingestMiniProfiles(const QJsonValue& data) {
+    const QJsonObject root = data.toObject();
+    QJsonObject profiles = root.value("profiles").toObject();
+    if (profiles.isEmpty()) profiles = root.value("changed_profiles").toObject();
+    if (profiles.isEmpty()) profiles = root.value("data").toObject();
+    if (profiles.isEmpty()) return {};
+    m_conversationModel->beginBatch();
+    ProfileIngestOptions options;
+    options.conversations = ProfileIngestOptions::Conversations::IfPresent;
+    const QSet<QString> resolved = ingestProfiles(profiles, options);
+    refreshGroupSenderPrefixes(resolved);
+    m_conversationModel->endBatch();
+    m_groupMembersCache.clear();
+    m_messageModel->refreshSenders();
+    return resolved;
 }
 
 void ZaloClient::queueUnknownSenders(int first, int last) {

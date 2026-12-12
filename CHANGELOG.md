@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.3] - 2026-12-12
 
+### Added
+
+- **Hold and Resume:** a one-to-one call can be put on hold and resumed; the other side sees the hold state.
+- **Voice to Video:** a one-to-one voice call can be upgraded to video; the other side accepts or declines the request.
+- **Screen Share State:** the start and stop of a one-to-one screen share are reported to the server.
+- **Group Call Rejoin:** a running group call can be joined from its card in the chat.
+- **Forward to Many:** a text message can be forwarded to several chats in one request; when the server refuses, it is sent one chat at a time and a partial result shows as "N/M".
+- **Sticker Suggestions:** typing a word in the composer suggests matching stickers above the input; suggestions pause while an input method is composing.
+- **Full-Size Avatar:** the avatar viewer shows the full-size avatar when the server provides one.
+- **Block Timeline Viewing:** a friend's feed can be hidden from you, per friend, from their profile.
+- **Weak Connection Label:** the call window shows a label when the network is weak, with a delay before it appears and clears.
+- **Headless Session Check:** `--api-check` checks the saved session without opening the window and exits with a status code.
+- **Local File Errors:** unreadable, too-large and blocked files show a specific message.
+- **Packaging Metadata Check:** the desktop file and the AppStream metadata are validated in CI.
+
 ### Changed
 
 - **Monochrome Tray Icon:** the symbolic tray icon is now a solid round mark that fills the tray slot, with the Z cut out, so it reads larger at panel size.
@@ -35,6 +50,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Call No Answer:** a member who does not answer within about a minute leaves the call and a "did not answer" notice shows for a few seconds.
 - **Group Call Leave Detection:** members who leave the call are removed from the display from the server's member list.
 - **System Notices:** the group call end and message pin or unpin appear as centred notices in the chat, and hovering a notice shows its time instead of the action bar.
+- **Camera Keyframes:** a safety keyframe is sent every 3 seconds instead of every 10.
+- **Echo Cancellation on Device Change:** the echo-cancel chain follows the default device, so audio continues when a headset is unplugged.
+- **Opus Loss Adaptation:** the audio encoder adjusts its expected packet loss from the loss measured on the call.
+- **Video Retransmission:** lost video packets are resent when the other side asks, within a rate limit.
+- **Updater Downloads:** update downloads follow redirects only to GitHub hosts; the downloaded AppImage is checked again before it replaces the installed one.
+- **Pinned Packaging Tools:** appimagetool and the Ubuntu runtime are pinned to fixed versions and verified with SHA-256.
+- **Autostart Entry:** the autostart command quotes the application path and escapes special characters.
+- **Offline Queues:** queued messages are read across up to 150 pages and stop early when the cursor repeats.
+- **Offline Database Startup:** the full-text index rebuild and expiry migration run in the background and resume after an interruption, so startup no longer waits for them.
+- **Hidden Chat PIN:** wrong attempts are limited with a waiting period; the search box does not reveal a hidden chat while locked.
+- **Logout:** the server is told about logout with a short timeout; the local logout never waits for it.
+- **Deleted and Recalled Messages:** they stay hidden when history or phone sync brings them back.
+- **Unread after Own Reply:** a message sent from another device clears unread up to that message.
+- **Phone Sync Overlap:** incremental phone history sync re-reads 60 seconds before its checkpoint; duplicates are ignored.
+- **Protocol Trace Logs:** trace lines record the shape of a payload, not its values.
 
 ### Fixed
 
@@ -44,6 +74,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Conversation Mouse Focus:** clicking a conversation moves keyboard focus to the list, so the arrow keys scroll it (#79).
 - **Outgoing Group Call Card:** starting a group video call adds an "Outgoing group call" card with a Call back button to the chat and deduplicates any server echo.
 - **Group Call Ended Screen:** the ended group call overlay shows the group's avatar without a circular ring or a blurred self-avatar background.
+- **Official Account Messages:** messages from official accounts in the offline queues are read.
+- **Receipts after Reconnect:** delivered and seen ticks for recent messages are refreshed after reconnecting.
+- **Alias List:** the newer alias endpoint is used, and the previous list is kept if the new reply is empty.
+- **Stale Call End:** an end signal from an earlier call no longer ends a newer call.
+- **Double Submit:** a double click cannot delete or forward the same message twice.
+- **One-to-One Seen Receipts:** a seen receipt without a message id uses the real message id.
 
 ## [1.5.2] - 2026-12-11
 

@@ -45,6 +45,7 @@ double num(const QJsonValue& v) { return js::number(v); }
 double jsOr0(double d) { return (std::isnan(d) || d == 0) ? 0 : d; }
 QString fmtNum(double d) { return js::numberString(d); }
 bool isNum(const QJsonValue& v, double n) { return v.isDouble() && v.toDouble() == n; }
+bool hasVideo(const Call& c) { return isNum(c.type, 3) || c.videoUpgraded; }
 
 
 }
@@ -142,6 +143,7 @@ void EngineCore::onUpdate(const QString& command, const QJsonObject& data) {
 
 void EngineCore::onRequest(const QString& command, const QJsonObject& data) {
     if (command == QLatin1String("makeCall")) return makeCall(data);
+    if (command == QLatin1String("joinGroup")) return groupRejoin(data);
     if (command == QLatin1String("endCall")) return hangup(QStringLiteral("zalo"));
     if (command == QLatin1String("listDevice") || command == QLatin1String("ping") || command == QLatin1String("hide")) return;
     log(QStringLiteral("unhandled request %1").arg(command));
@@ -239,6 +241,7 @@ void EngineCore::screenShare(bool on) {
         return;
     }
     send(QStringLiteral("sendSignal"), 12064, {{"callId", c->callId}, {"status", on ? 1 : 0}, {"uidTo", c->peerId}});
+    send(QStringLiteral("sendSignal"), 12065, signalling::peerCallPayload(c->callId, c->peerId, on ? 1 : 0));
 }
 
 void EngineCore::groupNotSupported(const QString& title, const QString& avatar) {
@@ -365,6 +368,11 @@ void EngineCore::onControl(const QJsonValue& actv, const QJsonObject& data) {
         return;
     }
     if (act == QLatin1String("answer_ack")) return;
+    const signalling::PeerAct peerAct = signalling::classifyPeerAct(act);
+    if (peerAct != signalling::PeerAct::Unknown) {
+        if (c && !otherCall) onPeerSignal(peerAct, c);
+        return;
+    }
     if (act == QLatin1String("onoff_camera") || act == QLatin1String("mute_audio") || act == QLatin1String("share_screen")) {
         if (!c || (js::truthy(d.value("callId")) && str(d.value("callId")) != fmtNum(c->callId))) return;
         const QJsonObject p = js::parseMaybeJson(d.value(QStringLiteral("params")));
@@ -709,6 +717,34 @@ void EngineCore::audioRecovered(const QString& kind) {
 
 void EngineCore::mediaAudioRecovered(const QString& kind) { audioRecovered(kind); }
 
+void EngineCore::onPeerSignal(signalling::PeerAct kind, const CallPtr& c) {
+    if (c->group || c->state != QLatin1String("connected")) return;
+    switch (kind) {
+    case signalling::PeerAct::HoldRequest:
+    case signalling::PeerAct::UnholdRequest: {
+        const bool held = kind == signalling::PeerAct::HoldRequest;
+        c->peerHeld = held;
+        log(QStringLiteral("peer %1 the call").arg(held ? QStringLiteral("put on hold") : QStringLiteral("resumed")));
+        m_ui->extra(QStringLiteral("peerHeld"), held);
+        return;
+    }
+    case signalling::PeerAct::VideoRequest:
+        if (hasVideo(*c) || c->upgradeAsked) return;
+        c->upgradeAsked = true;
+        log(QStringLiteral("peer asks to switch the call to video"));
+        m_ui->extra(QStringLiteral("upgradeRequest"), true);
+        return;
+    case signalling::PeerAct::VideoAccepted:
+        c->videoUpgraded = true;
+        c->upgradePending = false;
+        log(QStringLiteral("peer accepted the video upgrade"));
+        m_ui->extra(QStringLiteral("video"), true);
+        return;
+    case signalling::PeerAct::Unknown:
+        return;
+    }
+}
+
 void EngineCore::peerEnded(const QString& why) {
     const CallPtr c = m_call;
     if (!c || c->state == QLatin1String("ended")) return;
@@ -778,6 +814,18 @@ void EngineCore::onRecvSignal(const QString& command, const QJsonObject& data) {
         }
         return;
     }
+    if (command == QLatin1String("411") || command == QLatin1String("413")) {
+        onHoldReply(command == QLatin1String("411"), data);
+        return;
+    }
+    if (command == QLatin1String("12056")) {
+        onVideoUpgradeReply(data);
+        return;
+    }
+    if (command == QLatin1String("12043")) {
+        groupJoinResponse(data);
+        return;
+    }
     if (command == QLatin1String("12097")) {
         if (!c || !c->group || c->state != QLatin1String("connected")) return;
         const QJsonObject r = js::parseMaybeJson(data.value("data"));
@@ -804,7 +852,7 @@ void EngineCore::onRecvSignal(const QString& command, const QJsonObject& data) {
         }
         return;
     }
-    static const QStringList acks{"402", "407", "416", "408", "406", "12006", "12064"};
+    static const QStringList acks{"402", "407", "416", "408", "406", "12006", "12064", "12065"};
     if (acks.contains(command)) return;
     if (command == QLatin1String("12044")) {
         if (!c || !c->group) return;
@@ -1257,6 +1305,73 @@ void EngineCore::groupAnswer(bool camStartOff) {
     });
 }
 
+void EngineCore::groupRejoin(const QJsonObject& d) {
+    if (m_call) {
+        m_ui->notice(QStringLiteral("groupJoinBusy"));
+        return;
+    }
+    const double callId = jsOr0(num(d.value("callId")));
+    const double hostCall = jsOr0(num(d.value("hostCall")));
+    if (!m_groupEnabled || callId == 0 || hostCall == 0) {
+        m_ui->close(QStringLiteral("groupJoinFailed"));
+        return;
+    }
+    auto c = std::make_shared<Call>();
+    c->group = true;
+    c->role = QStringLiteral("callee");
+    c->state = QStringLiteral("joining");
+    c->callId = callId;
+    c->hostCall = hostCall;
+    c->groupId = jsOr0(num(d.value("groupId")));
+    c->localUid = jsOr0(num(m_local.value("id")));
+    c->callType = d.value("video").toBool() ? 1 : 0;
+    c->title = strOr(d.value("groupName"), QStringLiteral("Cuộc gọi nhóm"));
+    c->avatar = strOr(d.value("groupAvatar"));
+    c->rejoin = true;
+    m_call = c;
+    send(QStringLiteral("update"), QStringLiteral("callState"), {{"state", "incall"}});
+    UiOpen o;
+    o.title = c->title;
+    o.statusCode = QStringLiteral("connecting");
+    o.avatar = c->avatar;
+    o.video = c->callType == 1;
+    o.group = true;
+    o.selfAvatar = selfAvatar();
+    m_ui->open(o);
+    send(QStringLiteral("sendSignal"), 12043, signalling::groupJoinPayload(c->localUid, c->callId, c->hostCall, false, false));
+}
+
+void EngineCore::groupJoinResponse(const QJsonObject& data) {
+    const CallPtr c = m_call;
+    if (!c || !c->group || !c->rejoin || c->state != QLatin1String("joining")) return;
+    QJsonObject r = data;
+    const QJsonObject inner = js::parseMaybeJson(data.value(QStringLiteral("params")));
+    for (auto it = inner.begin(); it != inner.end(); ++it) {
+        if (!r.contains(it.key())) r.insert(it.key(), it.value());
+    }
+    const QJsonValue st = r.value(QStringLiteral("status"));
+    if (r.value(QStringLiteral("failed")).toBool() || (js::truthy(st) && num(st) != 0)) {
+        log(QStringLiteral("group join refused: %1").arg(str(st)));
+        groupFinish(0, QStringLiteral("groupJoinFailed"), false);
+        return;
+    }
+    const QJsonObject setting = js::parseMaybeJson(r.value(QStringLiteral("callSetting")));
+    c->sessId = strOr(setting.value(QStringLiteral("session")), strOr(r.value(QStringLiteral("session"))));
+    c->servers = setting.value(QStringLiteral("servers")).isArray() ? setting.value(QStringLiteral("servers")).toArray() : QJsonArray();
+    c->config = js::parseMaybeJson(setting.value(QStringLiteral("zrtcConfig")));
+    const double receiver = jsOr0(num(r.value(QStringLiteral("receiverId"))));
+    if (receiver != 0) c->localUid = receiver;
+    const double interval = jsOr0(num(r.value(QStringLiteral("interval"))));
+    c->pingMs = interval != 0 ? (interval < 1000 ? interval * 1000 : interval) : 10000;
+    if (str(c->sessId).isEmpty() || c->servers.isEmpty() || c->localUid == 0) {
+        log(QStringLiteral("group join without session, servers or receiver id"));
+        groupFinish(0, QStringLiteral("groupJoinFailed"), false);
+        return;
+    }
+    c->state = QStringLiteral("incoming");
+    groupAnswer(true);
+}
+
 void EngineCore::groupReject(const QString& why) {
     const CallPtr c = m_call;
     if (!c || !c->group || c->state != QLatin1String("incoming")) return;
@@ -1266,6 +1381,7 @@ void EngineCore::groupReject(const QString& why) {
 }
 
 void EngineCore::groupSendAnswer(const Call& c, int status) {
+    if (c.rejoin) return;
     send(QStringLiteral("sendSignal"), 12436,
          {{"callId", c.callId},
           {"data", jsonCpp(QJsonObject{{"callType", c.callType}, {"codec", ""}, {"extendData", ""}, {"groupId", c.groupId}, {"status", status}})},
@@ -1607,8 +1723,13 @@ void EngineCore::finish(int status, const QString& closeCode, bool emitSignals) 
 
 void EngineCore::mediaTimeout() { hangup(QStringLiteral("media-timeout")); }
 void EngineCore::mediaFailed(const QString& why) { hangup(QStringLiteral("media-%1").arg(why)); }
-void EngineCore::mediaPeerEnd(const QString& why) {
-    if (m_call && m_call->group) groupEnded(why.isEmpty() ? QStringLiteral("server") : why);
+void EngineCore::mediaPeerEnd(const QString& why, double callId) {
+    const CallPtr c = m_call;
+    if (!c || !signalling::peerEndApplies(c->callId, callId)) {
+        log(QStringLiteral("stale peer end ignored: %1").arg(why));
+        return;
+    }
+    if (c->group) groupEnded(why.isEmpty() ? QStringLiteral("server") : why);
     else peerEnded(QStringLiteral("server"));
 }
 void EngineCore::mediaEarlyAudio(const QString& phase) { earlyAudio(phase); }
@@ -1634,6 +1755,10 @@ void EngineCore::mediaSendProfile(const SendProfile& p) {
     if (m_call && m_ui->rich()) m_ui->setCameraEncode(p.toJson());
 }
 
+void EngineCore::mediaNetwork(const NetworkState& n) {
+    if (m_call && m_ui->rich()) m_ui->setNetwork(n.toJson());
+}
+
 void EngineCore::uiHangup() { hangup(QStringLiteral("local")); }
 void EngineCore::uiRecord(bool on) {
     m_media->setRecording(on);
@@ -1648,6 +1773,66 @@ void EngineCore::uiMute(bool on) {
         micState(!on);
     }
 }
+void EngineCore::uiHold(bool on) {
+    const CallPtr c = m_call;
+    if (!c || c->group || c->state != QLatin1String("connected") || c->held == on || c->holdPending) return;
+    c->holdPending = true;
+    c->holdTarget = on;
+    send(QStringLiteral("sendSignal"), on ? 411 : 413, signalling::holdPayload(c->peerId, c->callId));
+}
+
+void EngineCore::onHoldReply(bool wanted, const QJsonObject& data) {
+    const CallPtr c = m_call;
+    if (!c || c->group || !c->holdPending || c->holdTarget != wanted) return;
+    c->holdPending = false;
+    if (data.value(QStringLiteral("failed")).toBool()) {
+        log(QStringLiteral("hold request failed"));
+        m_ui->notice(wanted ? QStringLiteral("holdFailed") : QStringLiteral("resumeFailed"));
+        return;
+    }
+    c->held = wanted;
+    m_media->setMute(wanted || c->muted);
+    micState(!(wanted || c->muted));
+    m_ui->extra(QStringLiteral("held"), wanted);
+}
+
+void EngineCore::sendVideoUpgrade(const Call& c, int status) {
+    send(QStringLiteral("sendSignal"), 12056, signalling::peerCallPayload(c.callId, c.peerId, status));
+}
+
+void EngineCore::uiVideoUpgradeRequest() {
+    const CallPtr c = m_call;
+    if (!c || c->group || c->state != QLatin1String("connected") || hasVideo(*c) || c->upgradeAsked || c->upgradePending) return;
+    c->upgradePending = true;
+    sendVideoUpgrade(*c, 1);
+}
+
+void EngineCore::uiVideoUpgradeResponse(bool accept) {
+    const CallPtr c = m_call;
+    if (!c || c->group || !c->upgradeAsked) return;
+    c->upgradeAsked = false;
+    m_ui->extra(QStringLiteral("upgradeRequest"), false);
+    if (!accept) {
+        sendVideoUpgrade(*c, 0);
+        return;
+    }
+    c->upgradePending = true;
+    sendVideoUpgrade(*c, 1);
+}
+
+void EngineCore::onVideoUpgradeReply(const QJsonObject& data) {
+    const CallPtr c = m_call;
+    if (!c || c->group || !c->upgradePending) return;
+    c->upgradePending = false;
+    if (data.value(QStringLiteral("failed")).toBool()) {
+        log(QStringLiteral("video upgrade failed"));
+        m_ui->notice(QStringLiteral("videoUpgradeFailed"));
+        return;
+    }
+    c->videoUpgraded = true;
+    m_ui->extra(QStringLiteral("video"), true);
+}
+
 void EngineCore::uiSpeaker(bool on) {
     if (m_call) m_call->speakerOff = on;
     m_media->setSpeaker(on);

@@ -16,7 +16,11 @@ namespace {
 
 constexpr double kStartKbps = 300;
 constexpr double kMinKbps = 100;
-constexpr double kSafetyKeyMs = 10000;
+constexpr double kSafetyKeyMs = 3000;
+constexpr double kWeakLoss = 0.05;
+constexpr size_t kMaxRtcpTypes = 64;
+constexpr int kWeakEnterTicks = 2;
+constexpr int kWeakExitTicks = 5;
 constexpr double kDownGapMs = 2000;
 constexpr int kUpHoldS = 4;
 constexpr double kBackoffMinMs = 10000;
@@ -73,6 +77,7 @@ SendRate::SendRate(const QJsonObject& c, Options opts)
     : m_localSsrc(opts.localSsrc),
       m_log(opts.log ? std::move(opts.log) : [](const QString&) {}),
       m_onProfile(opts.onProfile ? std::move(opts.onProfile) : [](const SendProfile&) {}),
+      m_onNetwork(opts.onNetwork ? std::move(opts.onNetwork) : [](const NetworkState&) {}),
       m_now(std::move(opts.now)) {
     if (opts.layers && !opts.layers->isEmpty()) {
         for (int i = 0; i < opts.layers->size(); ++i) {
@@ -151,7 +156,7 @@ SendRate::SendRate(const QJsonObject& c, Options opts)
     m_fixed = qEnvironmentVariable("ZCALL_VIDEO_ADAPT") == QLatin1String("0");
     m_highLoss = num(c.value(QStringLiteral("bweSendSideHighLoss")), 10) / 100;
     m_lowLoss = num(c.value(QStringLiteral("bweSendSideLowLoss")), 2) / 100;
-    m_keyMs = num(c.value(QStringLiteral("keyFrameIntervalMs")), kSafetyKeyMs);
+    m_keyMs = std::min(num(c.value(QStringLiteral("keyFrameIntervalMs")), kSafetyKeyMs), kSafetyKeyMs);
     m_captureBig = std::any_of(m_ladder.begin(), m_ladder.end(), [this](const Rung& p) { return dims(p).first > 640; });
     QStringList rungs;
     for (const Rung& p : m_ladder) {
@@ -224,8 +229,8 @@ void SendRate::onRtcp(char kind, const QByteArray& buf) {
         const int fmtv = u8at(buf, o) & 0x1f;
         const QString key = QStringLiteral("%1%2/%3").arg(QLatin1Char(kind)).arg(pt).arg(fmtv);
         auto t = std::find_if(m_types.begin(), m_types.end(), [&key](const auto& e) { return e.first == key; });
-        if (t == m_types.end()) m_types.push_back({key, 1});
-        else ++t->second;
+        if (t != m_types.end()) ++t->second;
+        else if (m_types.size() < kMaxRtcpTypes) m_types.push_back({key, 1});
         const QByteArray pkt = buf.mid(o, len);
         if (pt == 205 && fmtv == 15) {
             onTwcc(pkt);
@@ -303,6 +308,7 @@ void SendRate::tick(bool sending, std::optional<double> downLoss) {
     m_history << QStringLiteral("%1/%2/%3")
                      .arg(loss ? tenth(*loss) : QStringLiteral("-"), queue ? fmt(*queue) : QStringLiteral("-"),
                           downLoss ? tenth(*downLoss) : QStringLiteral("-"));
+    const int levelBefore = m_level;
     if (!m_fixed && sending) {
         auto pct = [](double x) { return js::toFixed1(x * 100) + QStringLiteral(" %"); };
         QString down;
@@ -337,6 +343,17 @@ void SendRate::tick(bool sending, std::optional<double> downLoss) {
                                       queue ? fmt(*queue) + QStringLiteral(" ms") : QStringLiteral("-")));
         }
     }
+    const bool bad = m_level < levelBefore || (loss && *loss > kWeakLoss) || (queue && *queue > kQueueDownMs);
+    const bool calm = !bad && (!loss || *loss < m_lowLoss) && (!queue || *queue <= kQueueHoldMs)
+                      && (!downLoss || *downLoss <= kDownlinkHold);
+    const bool wasWeak = m_weak.weak();
+    if (m_weak.push(bad, calm) != wasWeak) {
+        NetworkState ns;
+        ns.weak = m_weak.weak();
+        ns.lossPct = loss ? *loss * 100 : 0;
+        ns.rung = profile().rung;
+        m_onNetwork(ns);
+    }
     if (now - m_lastLogAt >= kLogMs) {
         m_lastLogAt = now;
         QStringList types;
@@ -355,6 +372,34 @@ void SendRate::set(int level, const QString& why) {
     ++m_totals.changes;
     m_log(QStringLiteral("send-rate: %1 -> %2 (%3)").arg(from, name(), why));
     m_onProfile(profile());
+}
+
+QJsonObject NetworkState::toJson() const {
+    QJsonObject o;
+    o.insert(QStringLiteral("weak"), weak);
+    o.insert(QStringLiteral("lossPct"), std::round(lossPct * 10) / 10);
+    o.insert(QStringLiteral("rung"), rung);
+    return o;
+}
+
+bool WeakNetworkTracker::push(bool bad, bool calm) {
+    if (bad) {
+        m_calm = 0;
+        if (!m_weak && ++m_bad >= kWeakEnterTicks) {
+            m_weak = true;
+            m_bad = 0;
+        }
+    } else if (calm) {
+        m_bad = 0;
+        if (m_weak && ++m_calm >= kWeakExitTicks) {
+            m_weak = false;
+            m_calm = 0;
+        }
+    } else {
+        m_bad = 0;
+        m_calm = 0;
+    }
+    return m_weak;
 }
 
 QString SendRate::totalsJson() const {

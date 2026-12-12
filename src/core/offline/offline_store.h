@@ -22,6 +22,8 @@
 
 namespace Zalos::Core::Offline {
 
+class OfflineBackfillThread;
+
 class ZaloOfflineStore : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -89,6 +91,8 @@ public:
     QString connectionNameForTesting() const { return m_db.connectionName(); }
 
     static constexpr int kReparseChunkRows = 500;
+    static constexpr const char* kSqlCreateMessagesFts =
+        "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(body, tokenize = 'unicode61 remove_diacritics 2');";
 
     static constexpr const char* kSqlFindCliDuplicates =
         "SELECT id, sender_id FROM messages WHERE conv_id = :conv AND cli_msg_id = :cli AND cli_msg_id <> '' "
@@ -147,6 +151,14 @@ public:
     void maintenance();
     bool markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
     bool deleteMessage(const QString& msgId);
+    struct Tombstone {
+        QString kind;
+        QString actor;
+        QString text;
+    };
+    Tombstone tombstoneFor(const QString& convId, const QString& msgId, const QString& senderId) const;
+    bool recordRecall(const QString& convId, const QString& msgId, const QString& kind, const QString& actor,
+                      const QString& placeholder, qint64 ts);
     static qint64 expiryOf(const QJsonObject& raw, qint64 ts);
     static bool isAnimatedImageHref(const QString& msgType, const QString& href);
     QVector<QPair<QString, QString>> purgeExpired(qint64 now);
@@ -228,6 +240,7 @@ private:
     SaveStats m_saveStats;
     std::unique_ptr<QSqlQuery> m_checkCliMsgQuery;
     std::unique_ptr<QSqlQuery> m_deleteMessageByIdQuery;
+    mutable std::unique_ptr<QSqlQuery> m_tombstoneQuery;
     std::unique_ptr<QSqlQuery> m_ftsRowidQuery;
     std::unique_ptr<QSqlQuery> m_ftsCheckQuery;
     std::unique_ptr<QSqlQuery> m_ftsDeleteQuery;
@@ -235,11 +248,21 @@ private:
     mutable QString m_ownerUid;
     mutable bool m_ownerUidLoaded{false};
     bool m_ftsAvailable{false};
+    bool m_ftsReady{false};
+    bool m_inlineBackfill{false};
     int m_batchDepth{0};
+    std::unique_ptr<OfflineBackfillThread> m_backfill;
     void resetCachedQueries();
     void closeDatabase();
+    bool beginWriteTransaction();
+    void startBackfill();
+    void retireBackfill();
+    bool backfillPending() const;
+    void onBackfillFinished();
     void indexMessage(const QString& msgId, const Models::MessageItem& item, qint64 newRowid = -1);
     void scrubRecalled(const QString& msgId);
+    void upsertTombstone(const QString& convId, const QString& msgId, const QString& kind, const QString& actor,
+                         const QString& text, qint64 ts);
 };
 
 }

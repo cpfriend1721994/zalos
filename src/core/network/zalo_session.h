@@ -168,6 +168,12 @@ public:
     QString lastSyncV2ReleaseReqId() const { return m_syncV2ReleaseReqId; }
     void sendSyncV2WakeUp(const QString& syncId);
     void fetchAliasList(int page, int count, Callback cb);
+    void logOutServer(Callback cb);
+    void fetchMsgStatus(const QString& threadId, bool isGroup, const QStringList& memberIds, Callback cb);
+    void forwardTextMulti(const QStringList& userIds, const QStringList& groupIds, const QString& text, Callback cb);
+    void fetchMiniProfiles(const QStringList& userIds, Callback cb);
+    void fetchFullAvatar(const QString& userId, Callback cb);
+    void setFeedBlocked(const QString& userId, bool blocked, Callback cb);
     void fetchUnreadMarks(Callback cb);
     void fetchNoisedIds(const QStringList& userIds, const QStringList& groupIds, Callback cb);
     void decryptGlobalIds(const QStringList& globalIds, Callback cb);
@@ -305,8 +311,24 @@ public:
     static bool syncV2AckOf(const QJsonObject& frame, QString* reqId, int* err);
     static QJsonValue extractQueueCursor(const QJsonObject& data, int cmd, int subCmd);
     static QJsonObject initialPullPayload(const QJsonValue& cursor);
-    static QJsonObject nextPullPage(const QJsonObject& data, int cmd, int subCmd);
+    static QJsonObject nextPullPage(const QJsonObject& data, int cmd, int subCmd, const QJsonValue& requested = {});
     static QJsonArray readPointsOf(const QJsonObject& data);
+    static QJsonArray officialMessagesOf(const QJsonObject& data);
+    struct MsgStatusEntry {
+        QString uid;
+        QString seenMsgId;
+        QString deliveredMsgId;
+    };
+    static QList<MsgStatusEntry> msgStatusEntriesOf(const QJsonValue& data, const QString& myUid);
+    struct PresenceUpdate {
+        QString userId;
+        qint64 lastOnline{0};
+        int online{-1};
+    };
+    static std::optional<PresenceUpdate> presenceOfAction(const QJsonObject& action);
+    static QJsonObject mforwardPayload(const QStringList& targets, bool isGroup, const QString& text, qint64 clientId,
+                                       const QString& imei);
+    static QPair<QString, QString> seenTargetOf(const QJsonObject& seen, const QString& myUid);
     static bool isFailoverError(int networkError, int httpStatus);
     enum class LoginStep { Unavailable, Failed, Proceed };
     static LoginStep classifyLoginHttp(int httpStatus, bool transportError);
@@ -331,6 +353,9 @@ signals:
     void syncV2ReleaseAcked(const QString& reqId);
     void syncV2RequestSent();
     void controlReceived(const QString& actType, const QString& act, const QJsonValue& data, bool replayed);
+    void friendListChanged();
+    void cloudPushReceived();
+    void presenceReceived(const QString& userId, qint64 lastOnline, int online);
 
 public:
     QJsonObject kikiAssistantConfig() const {
@@ -439,6 +464,7 @@ private:
     QList<QPair<int, int>> m_serverQueues;
     QList<PendingWsFrame> m_pendingWsFrames;
     QHash<int, int> m_pullPages;
+    QHash<int, QJsonValue> m_pullRequested;
     QHash<int, QJsonValue> m_queueCursors;
     QSet<int> m_catchUpCmds;
     bool m_queueCursorsLoaded{false};

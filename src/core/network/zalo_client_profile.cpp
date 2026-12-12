@@ -1,6 +1,7 @@
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
+#include "platform/desktop_entry.h"
 #include "platform/print_portal.h"
 #include "platform/theme_manager.h"
 #include "platform/vulkan_probe.h"
@@ -102,6 +103,7 @@ void ZaloClient::viewProfile(const QString& userId) {
 
     m_profileLoading = true;
     m_activeProfile = UserProfileData{};
+    m_activeProfileFullAvatar.clear();
     m_activeProfile.userId = userId;
     if (m_users.contains(userId)) {
         m_activeProfile.displayName = m_users[userId].name;
@@ -111,6 +113,7 @@ void ZaloClient::viewProfile(const QString& userId) {
     m_activeProfile.isBlocked = false;
     emit currentProfileChanged();
     m_ui->setShowUserProfileModal(true);
+    loadFullProfileAvatar(userId);
 
     if (m_isLoggedIn && m_apiClient->session()) {
         if (userId != myCloudId()) {
@@ -200,6 +203,45 @@ void ZaloClient::viewProfile(const QString& userId) {
 }
 
 void ZaloClient::closeUserProfile() { m_ui->setShowUserProfileModal(false); }
+
+void ZaloClient::loadFullProfileAvatar(const QString& userId) {
+    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session() || userId.isEmpty() || userId == myCloudId()) return;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchFullAvatar(userId, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_logoutGen || m_activeProfile.userId != userId) return;
+        const QJsonObject obj = data.toObject();
+        QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
+        if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
+        const QString next = ok ? UrlPolicy::sanitizeRemoteReference(url) : QString();
+        if (next == m_activeProfileFullAvatar) return;
+        m_activeProfileFullAvatar = next;
+        emit currentProfileChanged();
+    });
+}
+
+void ZaloClient::setProfileFeedBlocked(bool blocked) {
+    const QString userId = m_activeProfile.userId;
+    if (userId.isEmpty() || userId == m_myUid || userId == myCloudId()) return;
+    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) {
+        emit notice(L("Chưa đổi được quyền xem nhật ký lúc này", "Diary visibility can't be changed right now"));
+        return;
+    }
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->setFeedBlocked(userId, blocked,
+        [this, userId, blocked, gen](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (gen != m_logoutGen) return;
+            if (!ok) {
+                emit notice(L("Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ") + friendlyError(err, code));
+                return;
+            }
+            if (blocked) m_feedBlockedIds.insert(userId);
+            else m_feedBlockedIds.remove(userId);
+            emit currentProfileChanged();
+            emit notice(blocked
+                ? L("Người này không còn xem được nhật ký của bạn", "This person can no longer view your diary")
+                : L("Người này đã xem được nhật ký của bạn trở lại", "This person can view your diary again"));
+        });
+}
 
 void ZaloClient::updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio) {
     if (name.trimmed().isEmpty()) {
@@ -942,6 +984,16 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         if (done) done(false);
         return;
     }
+    const QString opKey = QStringLiteral("forward:%1:%2").arg(targetThreadId, msgId);
+    if (!m_messageOps.claim(opKey)) {
+        if (done) done(false);
+        return;
+    }
+    QPointer<ZaloClient> opGuard(this);
+    done = [opGuard, opKey, inner = std::move(done)](bool ok) {
+        if (opGuard) opGuard->m_messageOps.release(opKey);
+        if (inner) inner(ok);
+    };
 
     const QString text = item.value("text").toString();
     const QString href = item.value("href").toString().trimmed();
@@ -1685,11 +1737,9 @@ void ZaloClient::setStartWithSystem(bool val) {
             emit notice(L("Không tạo được mục khởi động cùng hệ thống.", "Couldn't create the autostart entry."));
             return;
         }
-        QString quoted = exe;
-        quoted.replace('"', "\\\"");
         file.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Zalos\nComment=Zalo cho Linux\n"
-                                  "Exec=\"%1\" --autostart\nIcon=zalos\nTerminal=false\nStartupNotify=false\n"
-                                  "X-GNOME-Autostart-enabled=true\n").arg(quoted).toUtf8());
+                                  "Exec=%1 --autostart\nIcon=zalos\nTerminal=false\nStartupNotify=false\n"
+                                  "X-GNOME-Autostart-enabled=true\n").arg(Platform::desktopEntryExecQuote(exe)).toUtf8());
     }
     emit settingsChanged();
 }

@@ -119,13 +119,7 @@ std::optional<Unprotected> unprotectWithTracker(const QByteArray& rtp, const Srt
                                                 const RocTracker& tracker, uint32_t* outRoc) {
     const uint16_t seq = rd16be(rtp, 2);
     const uint32_t guessed = tracker.guess(seq);
-    if (auto got = unprotectRtp(rtp, srtp, guessed)) {
-        *outRoc = guessed;
-        return got;
-    }
-    const uint32_t candidates[3] = {0u, guessed + 1u, guessed > 0u ? guessed - 1u : guessed};
-    for (const uint32_t cand : candidates) {
-        if (cand == guessed) continue;
+    for (const uint32_t cand : rocCandidates(guessed)) {
         if (auto got = unprotectRtp(rtp, srtp, cand)) {
             *outRoc = cand;
             return got;
@@ -254,6 +248,9 @@ void ZrtcMedia::onNegotiated(const NegotiatedParams& params) {
     opts.localSsrc = u32mod(params.localUid);
     opts.log = [](const QString& l) { zlog(l); };
     opts.onProfile = [this](const SendProfile& p) { applySendProfile(p); };
+    opts.onNetwork = [this](const NetworkState& n) {
+        if (m_listener) m_listener->mediaNetwork(n);
+    };
     opts.now = [this] { return mono(); };
     m_sendRate.reset();
     if (rateOn && m_group && m_plan && !m_plan->rows.isEmpty()) {
@@ -1261,6 +1258,7 @@ void ZrtcMedia::sendVideoFrame(const OutVideoFrame& f) {
         const QByteArray rtp = m_plainMedia ? hdr + chunks[i]
                                : m_noSeqVideo ? m_indexZero->protect(hdr, chunks[i], ssrc)
                                               : protectRtp(hdr, chunks[i], *m_srtp, uint16_t(m_vSeq), ssrc, m_vRoc);
+        m_vRtx.push(uint16_t(m_vSeq), now, rtp);
         const QByteArray relay = wrapMediaPacket(MsgType::VideoRtp, m_serverToken, rtp);
         if (chunks.size() > kVideoBurst || !m_vOut.isEmpty()) {
             constexpr int kMaxVOutQueue = 240;
@@ -1370,17 +1368,37 @@ void ZrtcMedia::sendRtcpReports() {
     if (!v.isEmpty()) sendRtcp(true, v);
     if (now - m_lastRtcpLogAt >= kRtcpLogMs) {
         m_lastRtcpLogAt = now;
-        zlog(QStringLiteral("rtcp: sent twcc %1, reports %2, pli %3, nack %4")
+        zlog(QStringLiteral("rtcp: sent twcc %1, reports %2, pli %3, nack %4, resent %5")
                  .arg(m_rtcp->counters().twcc)
                  .arg(m_rtcp->counters().reports)
                  .arg(m_rtcp->counters().pli)
-                 .arg(m_rtcp->counters().nack));
+                 .arg(m_rtcp->counters().nack)
+                 .arg(m_rtcp->counters().resent));
     }
 }
 
 void ZrtcMedia::peerRtcp(bool video, const QByteArray& buf) {
     if (m_rtcp) m_rtcp->onRtcp(video, buf, mono());
     if (m_sendRate) m_sendRate->onRtcp(video ? 'v' : 'a', buf);
+    if (!video) noteAudioLoss(buf);
+}
+
+void ZrtcMedia::noteAudioLoss(const QByteArray& buf) {
+    const auto fraction = rrFractionLost(buf, u32mod(m_params.localUid));
+    if (!fraction) return;
+    const auto pct = m_audioLoss.push(*fraction);
+    if (pct && m_audio) m_audio->write(QByteArray(1, char(0x50)) + QByteArray(1, char(*pct)));
+}
+
+void ZrtcMedia::resendVideo(const QVector<uint16_t>& seqs) {
+    if (!m_active || !m_activeServer) return;
+    const bool callee = m_params.role == QLatin1String("callee");
+    const uint32_t callId = u32mod(m_params.callId);
+    for (const QByteArray& rtp : m_vRtx.take(seqs, mono())) {
+        sendTo(wrapMediaPacket(MsgType::VideoRtp, m_serverToken, rtp), *m_activeServer);
+        if (m_p2pPath) sendTo(wrapP2pVideo(callee, callId, rtp), *m_p2pPath);
+        if (m_rtcp) m_rtcp->counters().resent++;
+    }
 }
 
 void ZrtcMedia::requestPeerKeyFrame(const QString& why, const QJsonValue& src) {
@@ -1393,6 +1411,7 @@ void ZrtcMedia::requestPeerKeyFrame(const QString& why, const QJsonValue& src) {
     const QByteArray pli = key ? buildPli(m_rtcp->localSsrc(), key) : m_rtcp->pli();
     if (pli.isEmpty()) return;
     if (key) {
+        if (!m_pliAt.contains(key) && m_pliAt.size() >= kMaxTrackedSsrcs) m_pliAt.clear();
         m_pliAt[key] = now;
         m_rtcp->counters().pli++;
     } else {
@@ -1411,6 +1430,10 @@ void ZrtcMedia::onVideoRtcp(const QByteArray& buf) {
         if (u8at(buf, o + 1) == 206 && (fmtv == 1 || (fmtv == 4 && o + 16 <= buf.size()))) {
             const uint32_t target = fmtv == 1 ? rd32be(buf, o + 8) : rd32be(buf, o + 12);
             if (target == ours && m_listener) m_listener->mediaKeyframe(fmtv == 1 ? QStringLiteral("pli") : QStringLiteral("fir"));
+        }
+        if (u8at(buf, o + 1) == 205 && fmtv == 1 && o + len <= buf.size()) {
+            const auto nack = parseNack(buf.mid(o, len));
+            if (nack && nack->ssrc == ours) resendVideo(nack->seqs);
         }
         if (len <= 0) return;
         o += len;
@@ -1670,7 +1693,7 @@ void ZrtcMedia::onGroupControl(const Unwrapped& p) {
             return;
         }
         zlog(QStringLiteral("media: removed from the room, reason %1").arg(p.subCmd));
-        if (m_listener) m_listener->mediaPeerEnd(p.subCmd == 2 ? QStringLiteral("kicked") : QStringLiteral("host-ended"));
+        if (m_listener) m_listener->mediaPeerEnd(p.subCmd == 2 ? QStringLiteral("kicked") : QStringLiteral("host-ended"), double(m_params.callId));
     } else {
         zlog(QStringLiteral("media: member left %1 reason %2").arg(p.uid).arg(p.subCmd));
         if (m_listener) m_listener->mediaMemberLeft(p.uid);
@@ -1738,7 +1761,7 @@ void ZrtcMedia::onUdp(const QByteArray& msg, const QHostAddress& addr, quint16 p
         if (isPeer) {
             if (m_active && m_startedAt) {
                 zlog(QStringLiteral("media: EndCall from the active server"));
-                if (m_listener) m_listener->mediaPeerEnd(QStringLiteral("server"));
+                if (m_listener) m_listener->mediaPeerEnd(QStringLiteral("server"), double(m_params.callId));
             }
         } else {
             zlog(QStringLiteral("media: EndCall ignored from %1:%2 (not the active server)").arg(from.host).arg(port));

@@ -359,7 +359,7 @@ bool Mic::nextFrame(int16_t* out) {
 std::string ecConfig(const std::string& tag, const MaybeName& mic, const MaybeName& speaker, bool highPass,
                      bool noiseSuppression, bool voiceDetection) {
     auto target = [](const MaybeName& n) {
-        return n && !n->empty() ? "target.object = \"" + *n + "\" node.dont-reconnect = true" : std::string();
+        return n && !n->empty() ? "target.object = \"" + *n + "\"" : std::string();
     };
     std::string conf = kEcConf;
     replaceAll(conf, "@TAG@", tag);

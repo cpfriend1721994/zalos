@@ -16,6 +16,11 @@ namespace zcall {
 
 namespace {
 
+void wipeBytes(QByteArray& b) {
+    if (!b.isEmpty()) OPENSSL_cleanse(b.data(), size_t(b.size()));
+    b.clear();
+}
+
 struct CtxDeleter {
     void operator()(EVP_CIPHER_CTX* c) const { EVP_CIPHER_CTX_free(c); }
 };
@@ -30,7 +35,7 @@ EVP_CIPHER_CTX* aesCtrFor(const QByteArray& key) {
     if (!st.ctx) st.ctx.reset(EVP_CIPHER_CTX_new());
     if (!st.ctx) return nullptr;
     if (st.key != key) {
-        st.key.clear();
+        wipeBytes(st.key);
         if (EVP_EncryptInit_ex(st.ctx.get(), EVP_aes_128_ctr(), nullptr, reinterpret_cast<const unsigned char*>(key.constData()),
                                nullptr) != 1) {
             return nullptr;
@@ -94,6 +99,7 @@ QByteArray hmac10Pair(const QByteArray& key, const char* data, int len, const ch
     }
     int initOk = 0;
     if (!st.initialized || st.lastKey != key) {
+        wipeBytes(st.lastKey);
         char sha1[] = "SHA1";
         const OSSL_PARAM params[] = {
             OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, sha1, 0),
@@ -113,7 +119,7 @@ QByteArray hmac10Pair(const QByteArray& key, const char* data, int len, const ch
             && EVP_MAC_update(st.ctx.get(), reinterpret_cast<const unsigned char*>(tail), size_t(tailLen)) != 1)
         || EVP_MAC_final(st.ctx.get(), md, &mdLen, sizeof(md)) != 1 || mdLen < 10) {
         st.initialized = false;
-        st.lastKey.clear();
+        wipeBytes(st.lastKey);
         return QByteArray();
     }
     return QByteArray(reinterpret_cast<const char*>(md), 10);
@@ -139,7 +145,48 @@ std::optional<SrtpKeys> sessionKeys(const QByteArray& master30) {
     if (master30.size() < 30) return std::nullopt;
     const QByteArray mk = master30.left(16);
     const QByteArray ms = master30.mid(16, 14);
-    return SrtpKeys{kdf(mk, ms, 0x00, 16), kdf(mk, ms, 0x01, 20), kdf(mk, ms, 0x02, 14)};
+    SrtpKeys keys;
+    keys.enc = kdf(mk, ms, 0x00, 16);
+    keys.auth = kdf(mk, ms, 0x01, 20);
+    keys.salt = kdf(mk, ms, 0x02, 14);
+    return keys;
+}
+
+std::vector<uint32_t> rocCandidates(uint32_t guessed) {
+    std::vector<uint32_t> out{guessed};
+    const uint32_t extras[3] = {0u, guessed + 1u, guessed > 0u ? guessed - 1u : guessed};
+    for (const uint32_t cand : extras) {
+        if (std::find(out.begin(), out.end(), cand) == out.end()) out.push_back(cand);
+    }
+    return out;
+}
+
+SrtpKeys& SrtpKeys::operator=(const SrtpKeys& other) {
+    if (this != &other) {
+        wipe();
+        enc = other.enc;
+        auth = other.auth;
+        salt = other.salt;
+    }
+    return *this;
+}
+
+SrtpKeys& SrtpKeys::operator=(SrtpKeys&& other) noexcept {
+    if (this != &other) {
+        wipe();
+        enc = std::move(other.enc);
+        auth = std::move(other.auth);
+        salt = std::move(other.salt);
+    }
+    return *this;
+}
+
+SrtpKeys::~SrtpKeys() { wipe(); }
+
+void SrtpKeys::wipe() {
+    wipeBytes(enc);
+    wipeBytes(auth);
+    wipeBytes(salt);
 }
 
 std::optional<QByteArray> masterFromSessId(const QByteArray& sessIdUtf8) {
@@ -240,10 +287,21 @@ QByteArray protectRtpIndexZero(const QByteArray& headerAndExt, const QByteArray&
 
 IndexZeroStreams::IndexZeroStreams(SrtpKeys keys) : m_keys(std::move(keys)) {}
 
+IndexZeroStreams::~IndexZeroStreams() { wipeStreams(); }
+
+void IndexZeroStreams::wipeStreams() {
+    for (QByteArray& ks : m_keystreams) wipeBytes(ks);
+    m_keystreams.clear();
+}
+
 const QByteArray& IndexZeroStreams::keystream(uint32_t ssrc, int n) {
     auto it = m_keystreams.find(ssrc);
     if (it != m_keystreams.end() && it->size() >= n) return *it;
-    if (it == m_keystreams.end() && m_keystreams.size() >= kMaxStreams) m_keystreams.clear();
+    if (it != m_keystreams.end()) {
+        wipeBytes(*it);
+    } else if (m_keystreams.size() >= kMaxStreams) {
+        wipeStreams();
+    }
     const int len = (std::max(n, kMinKeystream) + 15) & ~15;
     QByteArray ks(len, '\0');
     ctrXor(m_keys.enc, packetIv(m_keys.salt, ssrc, 0, 0), ks.constData(), ks.data(), len);

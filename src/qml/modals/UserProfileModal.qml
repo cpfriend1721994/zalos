@@ -419,7 +419,7 @@ Item {
                 cursorShape: (ZaloClient.profileAvatar || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
                     if ((ZaloClient.profileAvatar || "").length > 0) {
-                        root.showProfileImage(ZaloClient.profileAvatar, ZaloClient.profileDisplayName);
+                        root.showProfileImage(ZaloClient.profileFullAvatar || ZaloClient.profileAvatar, ZaloClient.profileDisplayName);
                     }
                 }
                 ZTip {
@@ -1161,6 +1161,21 @@ Item {
                                         blockConfirm.open();
                                     }
                                 }
+                            }
+
+                            ProfileFooterButton {
+                                objectName: "profileFeedBlock"
+                                visible: ZaloClient.isLoggedIn && ZaloClient.profileIsFriend && !ZaloClient.profileIsSelf
+                                         && ZaloClient.profileUserId !== ZaloClient.myCloudId
+                                iconName: ZaloClient.profileFeedBlocked ? "check" : "block"
+                                iconColor: ZaloClient.profileFeedBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
+                                label: ZaloClient.profileFeedBlocked
+                                       ? I18n.t("Bỏ chặn xem nhật ký", "Allow diary")
+                                       : I18n.t("Chặn xem nhật ký của tôi", "Hide my diary")
+                                tooltipText: ZaloClient.profileFeedBlocked
+                                             ? I18n.t("Cho người này xem lại nhật ký của bạn", "Let this person view your diary again")
+                                             : I18n.t("Không cho người này xem nhật ký của bạn", "Stop this person from viewing your diary")
+                                onClicked: ZaloClient.setProfileFeedBlocked(!ZaloClient.profileFeedBlocked)
                             }
 
                             ProfileFooterButton {

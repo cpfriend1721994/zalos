@@ -202,6 +202,42 @@ private slots:
         QCOMPARE(frames.first().value("command").toString(), QString("native-ready"));
     }
 
+    void testQueuePagingFallbacksAndSeenTargets() {
+        QJsonValue requested;
+        int chained = 0;
+        for (int page = 0; page < 30; ++page) {
+            const QJsonObject data{{"more", 1}, {"lastActionId", QString::number(300 + page)}};
+            const QJsonObject next = ZaloSession::nextPullPage(data, 603, 1, requested);
+            QVERIFY(!next.isEmpty());
+            requested = next.value("lastId");
+            ++chained;
+        }
+        QCOMPARE(chained, 30);
+        QCOMPARE(requested.toString(), QString("329"));
+        QVERIFY(ZaloSession::nextPullPage({{"more", 1}, {"lastActionId", "329"}}, 603, 1, QJsonValue("329")).isEmpty());
+        QVERIFY(!ZaloSession::nextPullPage({{"more", 1}, {"lastActionId", "329"}}, 603, 1, QJsonValue("328")).isEmpty());
+
+        QVERIFY(!ZaloSession::nextPullPage({{"more", true}, {"lastActionId", "400"}}, 603, 1).isEmpty());
+        QVERIFY(!ZaloSession::nextPullPage({{"more", "1"}, {"lastActionId", "401"}}, 603, 1).isEmpty());
+        QVERIFY(!ZaloSession::nextPullPage({{"more", "true"}, {"lastActionId", "402"}}, 603, 1).isEmpty());
+        QVERIFY(ZaloSession::nextPullPage({{"more", "0"}, {"lastActionId", "403"}}, 603, 1).isEmpty());
+        QVERIFY(ZaloSession::nextPullPage({{"more", false}, {"lastActionId", "404"}}, 603, 1).isEmpty());
+
+        const QJsonObject history{{"more", 1}, {"msgs", QJsonArray{QJsonObject{{"msgId", "5001"}}, QJsonObject{{"msgId", "5002"}}}}};
+        QCOMPARE(ZaloSession::nextPullPage(history, 510, 1).value("lastId").toString(), QString("5002"));
+        QCOMPARE(ZaloSession::nextPullPage({{"more", 1}, {"msgs", QJsonArray{QJsonObject{{"msgId", 5003}}}}}, 510, 1)
+                     .value("lastId").toString(), QString("5003"));
+        QVERIFY(ZaloSession::nextPullPage({{"more", 1}}, 510, 1).isEmpty());
+
+        const auto direct = ZaloSession::seenTargetOf({{"idTo", "u-seen-me"}, {"uidFrom", "u-seen-peer"},
+                                                       {"msgId", "0"}, {"realMsgId", "7701"}}, "u-seen-me");
+        QCOMPARE(direct.first, QStringLiteral("u-seen-peer"));
+        QCOMPARE(direct.second, QStringLiteral("7701"));
+        const auto plain = ZaloSession::seenTargetOf({{"idTo", "u-seen-peer"}, {"msgId", "7702"}}, "u-seen-me");
+        QCOMPARE(plain.first, QStringLiteral("u-seen-peer"));
+        QCOMPARE(plain.second, QStringLiteral("7702"));
+    }
+
     void testSocketQueuesAndFailoverRules() {
         const QJsonObject auth{{"error_code", 0},
             {"data", QJsonObject{
@@ -934,6 +970,53 @@ private slots:
         QCOMPARE(apiOk, true);
         QCOMPARE(hits, 2);
         QCOMPARE(apiData.toObject().value("ok").toBool(), true);
+    }
+
+    void testPeerSignalRequestsAndHoldState() {
+        using namespace Zalos::Core::Call;
+        QString path;
+        QJsonObject params;
+        QVERIFY(CallBridge::peerSignalRequest(411, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/holdreq"));
+        QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(params.value("callId").toInt(), 42);
+        QVERIFY(!params.contains(QStringLiteral("imei")));
+        QVERIFY(CallBridge::peerSignalRequest(413, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/unholdreq"));
+        QVERIFY(CallBridge::peerSignalRequest(12056,
+                                              QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
+                                                          {"uidTo", "peer-1"}, {"status", 1}},
+                                              "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/requestaudio2video"));
+        QCOMPARE(params.value("imei").toString(), QStringLiteral("imei-1"));
+        QCOMPARE(params.value("status").toInt(), 1);
+        QVERIFY(CallBridge::peerSignalRequest(12065,
+                                              QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
+                                                          {"uidTo", "peer-1"}, {"status", 0}},
+                                              "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/sharescreen"));
+        QCOMPARE(params.value("status").toInt(), 0);
+        QVERIFY(CallBridge::peerSignalRequest(12043,
+                                              QJsonObject{{"userId", 7}, {"callId", 42}, {"hostCall", 9}, {"status", 1},
+                                                          {"srcJoinCall", 1}, {"audioState", 0}, {"videoState", 1},
+                                                          {"data", ""}},
+                                              "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/group/join"));
+        QCOMPARE(params.value("hostCall").toInt(), 9);
+        QCOMPARE(params.value("srcJoinCall").toInt(), 1);
+        QVERIFY(!params.contains(QStringLiteral("imei")));
+        QVERIFY(!CallBridge::peerSignalRequest(12097, QJsonObject(), "imei-1", path, params));
+
+        ZaloClient client;
+        auto* calls = client.calls();
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":false,"name":"Fixture","since":1,"held":true,"peerHeld":true,"upgradeRequest":true})");
+        QVERIFY(calls->held());
+        QVERIFY(calls->peerHeld());
+        QVERIFY(calls->upgradeRequest());
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":false,"name":"Fixture","since":1})");
+        QVERIFY(!calls->held());
+        QVERIFY(!calls->peerHeld());
+        QVERIFY(!calls->upgradeRequest());
     }
 
     void testCallHangupPreUiSocketAndGroupSignalParams() {

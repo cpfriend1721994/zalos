@@ -32,6 +32,25 @@ struct SendProfile {
     QJsonObject toJson() const;
 };
 
+struct NetworkState {
+    bool weak{false};
+    double lossPct{0};
+    QJsonValue rung;
+
+    QJsonObject toJson() const;
+};
+
+class WeakNetworkTracker {
+public:
+    bool push(bool bad, bool calm);
+    bool weak() const { return m_weak; }
+
+private:
+    bool m_weak{false};
+    int m_bad{0};
+    int m_calm{0};
+};
+
 struct SendRateTotals {
     int64_t twccPkts{0};
     int64_t twccLost{0};
@@ -46,6 +65,7 @@ public:
         uint32_t localSsrc{0};
         std::function<void(const QString&)> log;
         std::function<void(const SendProfile&)> onProfile;
+        std::function<void(const NetworkState&)> onNetwork;
         std::function<double()> now;
         std::optional<QVector<VideoRow>> layers;
         int startIndex{0};
@@ -87,7 +107,9 @@ private:
     uint32_t m_localSsrc;
     std::function<void(const QString&)> m_log;
     std::function<void(const SendProfile&)> m_onProfile;
+    std::function<void(const NetworkState&)> m_onNetwork;
     std::function<double()> m_now;
+    WeakNetworkTracker m_weak;
     bool m_seenTwcc{false};
     QVector<Rung> m_ladder;
     int m_level{0};
@@ -96,7 +118,7 @@ private:
     bool m_fixed{false};
     double m_highLoss{0.1};
     double m_lowLoss{0.02};
-    double m_keyMs{10000};
+    double m_keyMs{3000};
     bool m_captureBig{false};
     std::unordered_map<uint16_t, double> m_sent;
     std::deque<uint16_t> m_sentOrder;

@@ -96,6 +96,14 @@ private slots:
         QVERIFY(!client.isOfficialOrSystemAccount("g-sys-6", "Zalo Video"));
     }
 
+    void testStickerSuggestionKeyword() {
+        QCOMPARE(ZaloClient::stickerSuggestionKeyword(QString::fromUtf8("chào bạn")), QString::fromUtf8("bạn"));
+        QCOMPARE(ZaloClient::stickerSuggestionKeyword(QStringLiteral("  hello  ")), QStringLiteral("hello"));
+        QVERIFY(ZaloClient::stickerSuggestionKeyword(QStringLiteral("a")).isEmpty());
+        QVERIFY(ZaloClient::stickerSuggestionKeyword(QStringLiteral("hello\nworld")).isEmpty());
+        QVERIFY(ZaloClient::stickerSuggestionKeyword(QString()).isEmpty());
+    }
+
     void testGroupPollsAndManagement() {
         ZaloClient client;
         client.selectConversation("grp-100", "Nhóm Dự Án", "");

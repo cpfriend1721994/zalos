@@ -94,7 +94,8 @@ inline void runOffThread(std::function<bool()> work, std::function<void(bool)> d
 
 bool isGroupCallEndedText(const QString& text);
 bool isGroupCallStartTitle(const QString& title);
-void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english);
+void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english,
+                        const QString& callId = QString(), const QString& hostId = QString(), bool video = false);
 bool isProtocolName(const QString& text);
 QString displayServerText(const QString& text);
 QString localizedServerNotice(const QString& text, bool english);

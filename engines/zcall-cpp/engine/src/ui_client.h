@@ -33,11 +33,13 @@ public:
     void peer(bool camOff, bool muted, bool sharing) override;
     void setCameraEncode(const QJsonObject& p) override;
     void setScreenEncode(const QJsonObject& p) override;
+    void setNetwork(const QJsonObject& n) override;
     void requestKeyFrame() override;
     void rename(const QString& name) override;
     void members(const QJsonArray& list) override;
     void speaking(uint32_t src, bool on) override;
     void video(const UiVideo& v) override;
+    void extra(const QString& key, const QJsonValue& value) override;
 
 private:
     void setState(const QJsonObject& s);

@@ -18,18 +18,89 @@
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+namespace {
+QString threadOfPreloaded(const QJsonObject& msg, bool isGroup, const QString& myUid) {
+    const QString uidFrom = idOf(msg.value("uidFrom"));
+    if (isGroup) return idOf(msg.value("idTo"));
+    return (uidFrom == QLatin1String("0") || uidFrom == myUid) ? idOf(msg.value("idTo")) : uidFrom;
+}
+}
+
 void ZaloClient::preloadRecentThreads() {
     m_apiClient->session()->fetchLastMessages({}, {}, [this](bool ok, const QJsonValue& data, const QString&, int) {
         if (!ok) return;
-        QJsonObject obj = data.toObject();
-        if (obj.value("data").isObject()) obj = obj.value("data").toObject();
-        QJsonArray users = obj.value("msgs").toArray();
-        for (const QJsonValue& v : obj.value("pageMsgs").toArray()) users.append(v);
-        handleIncomingMessages(users, false, true);
-        handleIncomingMessages(obj.value("groupMsgs").toArray(), true, true);
-        applyReadPoints(obj.value("clearUnreads").toArray());
+        ingestPreloadedThreads(data.toObject());
         maybeOfferMobileSync();
     });
+}
+
+void ZaloClient::ingestPreloadedThreads(const QJsonObject& response) {
+    QJsonObject obj = response;
+    if (obj.value("data").isObject()) obj = obj.value("data").toObject();
+    QJsonArray users = obj.value("msgs").toArray();
+    for (const QJsonValue& v : obj.value("pageMsgs").toArray()) users.append(v);
+    const QJsonArray groups = obj.value("groupMsgs").toArray();
+    QHash<QString, UnreadHint> hints = unreadHintsOf(users, false);
+    const QHash<QString, UnreadHint> groupHints = unreadHintsOf(groups, true);
+    for (auto it = groupHints.cbegin(); it != groupHints.cend(); ++it) hints.insert(it.key(), it.value());
+    markPreloadPending(users, false, hints);
+    markPreloadPending(groups, true, hints);
+    handleIncomingMessages(users, false, true);
+    handleIncomingMessages(groups, true, true);
+    applyReadPoints(obj.value("clearUnreads").toArray());
+    applyUnreadHints(hints);
+}
+
+void ZaloClient::markPreloadPending(const QJsonArray& msgs, bool isGroup, const QHash<QString, UnreadHint>& hints) {
+    for (const QJsonValue& v : msgs) {
+        const QJsonObject msg = v.toObject();
+        const QString uidFrom = idOf(msg.value("uidFrom"));
+        if (uidFrom == QLatin1String("0") || uidFrom == m_myUid) continue;
+        const QString thread = threadOfPreloaded(msg, isGroup, m_myUid);
+        if (thread.isEmpty() || thread == QLatin1String("0") || hints.value(thread).count > 0) continue;
+        if (readPointOf(thread) != 0) continue;
+        const QString id = idOf(msg.value("msgId"));
+        if (id.isEmpty() || m_recentIds.contains(id)) continue;
+        m_preloadPendingIds.insert(id);
+    }
+}
+
+QHash<QString, ZaloClient::UnreadHint> ZaloClient::unreadHintsOf(const QJsonArray& msgs, bool isGroup) const {
+    QHash<QString, UnreadHint> out;
+    for (const QJsonValue& v : msgs) {
+        const QJsonObject msg = v.toObject();
+        const QString thread = threadOfPreloaded(msg, isGroup, m_myUid);
+        if (thread.isEmpty() || thread == QLatin1String("0")) continue;
+        UnreadHint& hint = out[thread];
+        bool numeric = false;
+        const qulonglong id = idOf(msg.value("msgId")).toULongLong(&numeric);
+        if (numeric) hint.newest = qMax(hint.newest, id);
+        const QJsonObject ext = parseNestedJsonObject(msg.value("paramsExt"));
+        hint.count = qMax(hint.count, ext.value("countUnread").toVariant().toInt());
+    }
+    return out;
+}
+
+void ZaloClient::applyUnreadHints(const QHash<QString, UnreadHint>& hints) {
+    for (auto it = hints.cbegin(); it != hints.cend(); ++it) {
+        const QString& thread = it.key();
+        const UnreadHint& hint = it.value();
+        if (thread == m_currentConvId || m_markedUnread.contains(thread) || m_hiddenChats->contains(thread)) continue;
+        if (!m_conversationModel->contains(thread)) continue;
+        if (hint.newest > 0 && readPointOf(thread) >= hint.newest) continue;
+        const int target = qMax(hint.count, incomingUnreadAfterReadPoint(thread));
+        if (target <= m_conversationModel->conversation(thread).unreadCount) continue;
+        m_conversationModel->setUnreadCount(thread, target);
+        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(thread));
+    }
+}
+
+int ZaloClient::incomingUnreadAfterReadPoint(const QString& convId) {
+    const qulonglong point = readPointOf(convId);
+    if (point == 0) return 0;
+    if (m_messageModel->threadSize(convId) > 0) return m_messageModel->countIncomingAfter(convId, QString::number(point));
+    return m_offlineStore ? qMax(0, m_offlineStore->countIncomingAfter(convId, point)) : 0;
 }
 
 void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {

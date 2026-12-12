@@ -34,6 +34,23 @@
 
 namespace Zalos::Core::Network {
 
+namespace {
+
+QNetworkReply* getUpdateReply(QNetworkAccessManager* nam, QNetworkRequest req) {
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::UserVerifiedRedirectPolicy);
+    QNetworkReply* reply = nam->get(req);
+    QObject::connect(reply, &QNetworkReply::redirected, reply, [reply](const QUrl& target) {
+        if (Platform::isAllowedUpdateUrl(target)) {
+            reply->redirectAllowed();
+        } else {
+            reply->abort();
+        }
+    });
+    return reply;
+}
+
+}
+
 UpdateController::UpdateController(std::function<QString(const QString&, const QString&)> tr, QObject* parent)
     : QObject(parent), m_tr(std::move(tr)) {
     if (const std::optional<Platform::PackageKind> fast = Platform::fastRuntimePackageKind()) {
@@ -183,7 +200,7 @@ void UpdateController::checkForUpdates() {
     req.setRawHeader("Accept", "application/vnd.github+json");
     req.setRawHeader("User-Agent", QByteArray("Zalos/") + appVersion().toUtf8());
 
-    QNetworkReply* reply = nam->get(req);
+    QNetworkReply* reply = getUpdateReply(nam, req);
     const QPointer<UpdateController> guard(this);
     connect(reply, &QNetworkReply::finished, this, [guard, reply]() {
         const auto err = reply->error();
@@ -372,7 +389,7 @@ void UpdateController::installAvailableUpdate() {
 
     const Platform::PackageKind kind = m_packageKind;
     const QString appImageTarget = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
-    if (m_updateShaSumsUrl.isEmpty()) {
+    if (m_updateShaSumsUrl.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(m_updateShaSumsUrl))) {
         m_updateState = UpdateCheckState::VerifyFailed;
         emit updateCheckChanged();
         return;
@@ -380,7 +397,7 @@ void UpdateController::installAvailableUpdate() {
     const QString destPath = Platform::updateFilePath(
         Platform::prepareUpdateDirectory(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)),
         m_updateAssetName);
-    if (destPath.isEmpty()) {
+    if (destPath.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(m_updateAssetUrl))) {
         m_updateState = UpdateCheckState::DownloadFailed;
         emit updateCheckChanged();
         return;
@@ -413,11 +430,10 @@ void UpdateController::installAvailableUpdate() {
 
     QNetworkRequest req((QUrl(m_updateAssetUrl)));
     req.setTransferTimeout(120000);
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setRawHeader("User-Agent", QByteArray("Zalos/") + appVersion().toUtf8());
 
     auto writeFailed = std::make_shared<bool>(false);
-    QNetworkReply* reply = nam->get(req);
+    QNetworkReply* reply = getUpdateReply(nam, req);
     const QPointer<UpdateController> guard(this);
     connect(reply, &QNetworkReply::readyRead, this, [reply, outFile, writeFailed]() {
         const QByteArray chunk = reply->readAll();
@@ -470,7 +486,7 @@ void UpdateController::installAvailableUpdate() {
         }
         outFile->deleteLater();
 
-        auto applyPackage = [guard, destPath, kind, appImageTarget, exportUpdate]() {
+        auto applyPackage = [guard, destPath, kind, appImageTarget, exportUpdate](const QString& expectedSha) {
             if (!guard) return;
             if (kind == Platform::PackageKind::AppImage) {
                 const QFileInfo targetInfo(appImageTarget);
@@ -485,16 +501,20 @@ void UpdateController::installAvailableUpdate() {
                 }
                 guard->m_updateState = UpdateCheckState::Installing;
                 emit guard->updateCheckChanged();
-                QThreadPool::globalInstance()->start([guard, appImageTarget, destPath, exportUpdate]() {
+                QThreadPool::globalInstance()->start([guard, appImageTarget, destPath, exportUpdate, expectedSha]() {
                     QString replaceErr;
-                    const bool replaced = Platform::replaceAppImageFile(appImageTarget, destPath, &replaceErr);
-                    if (replaced) QFile::remove(destPath);
+                    const Platform::AppImageReplaceResult result =
+                        Platform::replaceAppImageFile(appImageTarget, destPath, expectedSha, &replaceErr);
+                    const bool replaced = result == Platform::AppImageReplaceResult::Replaced;
+                    if (replaced || result == Platform::AppImageReplaceResult::HashMismatch) QFile::remove(destPath);
                     QObject* app = QCoreApplication::instance();
                     if (!app) return;
-                    QMetaObject::invokeMethod(app, [guard, replaced, destPath, exportUpdate]() {
+                    QMetaObject::invokeMethod(app, [guard, result, destPath, exportUpdate]() {
                         if (!guard) return;
                         guard->m_updatingApp = false;
-                        if (!replaced) {
+                        if (result == Platform::AppImageReplaceResult::HashMismatch) {
+                            guard->m_updateState = UpdateCheckState::VerifyFailed;
+                        } else if (result == Platform::AppImageReplaceResult::Failed) {
                             guard->m_updateSavedPath = exportUpdate(destPath);
                             guard->m_updateState = UpdateCheckState::InstallFailed;
                         } else {
@@ -548,7 +568,7 @@ void UpdateController::installAvailableUpdate() {
             proc->start(pkexec, args);
         };
 
-        if (guard->m_updateShaSumsUrl.isEmpty()) {
+        if (guard->m_updateShaSumsUrl.isEmpty() || !Platform::isAllowedUpdateUrl(QUrl(guard->m_updateShaSumsUrl))) {
             QFile::remove(destPath);
             guard->m_updatingApp = false;
             guard->m_updateState = UpdateCheckState::VerifyFailed;
@@ -560,9 +580,8 @@ void UpdateController::installAvailableUpdate() {
         emit guard->updateCheckChanged();
         QNetworkRequest sumReq((QUrl(guard->m_updateShaSumsUrl)));
         sumReq.setTransferTimeout(15000);
-        sumReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
         sumReq.setRawHeader("User-Agent", QByteArray("Zalos/") + guard->appVersion().toUtf8());
-        QNetworkReply* sumReply = nam->get(sumReq);
+        QNetworkReply* sumReply = getUpdateReply(nam, sumReq);
         connect(sumReply, &QNetworkReply::finished, guard, [guard, sumReply, destPath, applyPackage]() {
             const auto sumErr = sumReply->error();
             const QByteArray sumBody = sumReply->readAll();
@@ -584,7 +603,7 @@ void UpdateController::installAvailableUpdate() {
                 if (!verified) QFile::remove(destPath);
                 QObject* app = QCoreApplication::instance();
                 if (!app) return;
-                QMetaObject::invokeMethod(app, [guard, verified, applyPackage]() {
+                QMetaObject::invokeMethod(app, [guard, verified, expected, applyPackage]() {
                     if (!guard) return;
                     if (!verified) {
                         guard->m_updatingApp = false;
@@ -592,7 +611,7 @@ void UpdateController::installAvailableUpdate() {
                         emit guard->updateCheckChanged();
                         return;
                     }
-                    applyPackage();
+                    applyPackage(expected);
                 }, Qt::QueuedConnection);
             });
         });

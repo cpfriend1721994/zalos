@@ -57,12 +57,14 @@ bool InParser::next(InMessage& out) {
     case 'S':
     case 'M':
     case 'R':
+    case 'P':
     case 'V': {
         if (avail < 2) return false;
         resetMessage(out, kind == 'A' ? InMessage::Kind::AutoGain
                         : kind == 'S' ? InMessage::Kind::Speaker
                         : kind == 'M' ? InMessage::Kind::Mute
                         : kind == 'R' ? InMessage::Kind::Record
+                        : kind == 'P' ? InMessage::Kind::Loss
                                       : InMessage::Kind::Volume);
         out.value = p[1];
         out.on = p[1] != 0;
