@@ -19,7 +19,7 @@ RowLayout {
         color: card.isCall && JsonField.flag(card.extra, "missed") ? Theme.badgeRed : ThemeManager.hoverColor
         ZIcon {
             anchors.centerIn: parent
-            name: card.isCall && JsonField.flag(card.extra, "video") ? "video" : "phone"
+            name: card.isCall && (JsonField.flag(card.extra, "video") || ZaloClient.currentConversationIsGroup) ? "video" : "phone"
             size: 16
             color: card.isCall && JsonField.flag(card.extra, "missed") ? "#FFFFFF" : ThemeManager.textColor
         }
@@ -44,7 +44,6 @@ RowLayout {
         }
     }
     Rectangle {
-        visible: !ZaloClient.currentConversationIsGroup || JsonField.flag(card.extra, "group")
         Layout.leftMargin: Theme.dp(6)
         Layout.preferredHeight: Theme.dp(28)
         Layout.preferredWidth: callBackText.implicitWidth + Theme.dp(20)
@@ -64,7 +63,7 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (JsonField.flag(card.extra, "group")) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
+                if (ZaloClient.currentConversationIsGroup || JsonField.flag(card.extra, "group")) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
                 else if (JsonField.flag(card.extra, "video")) ZaloClient.startVideoCall();
                 else ZaloClient.startVoiceCall();
             }

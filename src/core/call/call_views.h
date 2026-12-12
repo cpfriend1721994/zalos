@@ -16,6 +16,7 @@ class CallMemberView : public QObject {
     Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
     Q_PROPERTY(QString state READ state NOTIFY changed FINAL)
     Q_PROPERTY(bool camOff READ camOff NOTIFY changed FINAL)
+    Q_PROPERTY(bool muted READ muted NOTIFY changed FINAL)
     Q_PROPERTY(QString lastWord READ lastWord NOTIFY changed FINAL)
 
 public:
@@ -26,6 +27,7 @@ public:
     QString avatar() const { return m_avatar; }
     QString state() const { return m_state; }
     bool camOff() const { return m_camOff; }
+    bool muted() const { return m_muted; }
     QString lastWord() const { return m_lastWord; }
 
 signals:
@@ -37,6 +39,7 @@ private:
     QString m_avatar;
     QString m_state;
     bool m_camOff{false};
+    bool m_muted{false};
     QString m_lastWord;
 };
 

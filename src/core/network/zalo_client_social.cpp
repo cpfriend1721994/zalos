@@ -1870,7 +1870,10 @@ void ZaloClient::startGroupCall(bool isVideo) {
         return;
     }
     const QVariantList members = groupMembers(m_currentConvId);
-    m_calls->startGroupCall(m_currentConvId, m_currentConvName, m_currentConvAvatar, members, isVideo);
+    const auto conv = m_conversationModel->conversation(m_currentConvId);
+    const QString groupAvatar = m_currentConvAvatar.isEmpty() ? conv.avatarUrl : m_currentConvAvatar;
+    m_calls->startGroupCall(m_currentConvId, m_currentConvName, groupAvatar, members, isVideo,
+                            m_conversationModel->memberAvatars(m_currentConvId), conv.memberCount);
 }
 
 void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& memberIds) {
@@ -1887,7 +1890,10 @@ void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& m
         if (wanted.contains(m.value("id").toString())) chosen.append(item);
     }
     if (chosen.isEmpty()) return;
-    m_calls->startGroupCall(m_currentConvId, m_currentConvName, m_currentConvAvatar, chosen, true);
+    const auto conv = m_conversationModel->conversation(m_currentConvId);
+    const QString groupAvatar = m_currentConvAvatar.isEmpty() ? conv.avatarUrl : m_currentConvAvatar;
+    m_calls->startGroupCall(m_currentConvId, m_currentConvName, groupAvatar, chosen, true,
+                            m_conversationModel->memberAvatars(m_currentConvId), conv.memberCount);
 }
 
 void ZaloClient::setAppLanguage(const QString& lang) {

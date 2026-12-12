@@ -85,6 +85,8 @@ Item {
                 return "M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z";
             case "send":
                 return "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z";
+            case "grid_view":
+                return "M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z";
             case "window_minimize":
                 return "M19 13H5v-2h14v2z";
             case "window_maximize":

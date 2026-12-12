@@ -12,6 +12,7 @@ void CallMemberView::apply(const QVariantMap& map) {
     m_avatar = map.value(QStringLiteral("avatar")).toString();
     m_state = map.value(QStringLiteral("state")).toString();
     m_camOff = map.value(QStringLiteral("camOff")).toBool();
+    m_muted = map.value(QStringLiteral("muted")).toBool();
     const QStringList parts = m_name.split(QLatin1Char(' '));
     m_lastWord = parts.isEmpty() ? QString() : parts.last();
     emit changed();

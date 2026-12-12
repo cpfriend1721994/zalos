@@ -42,6 +42,7 @@ struct Member {
     QString state;
     bool muted{false};
     bool camOff{false};
+    double ringSince{0};
 };
 
 struct MemberInfo {
@@ -235,12 +236,13 @@ private:
     void groupMemberIn(double uid);
     void groupRoster(const QVector<uint32_t>& uids);
     void groupMemberLeft(double uid, const QString& why);
+    void groupPresence(const QJsonArray& partners);
     void groupCheckEmpty(const QString& why);
     void groupStatus();
     void groupEnded(const QString& why);
     void groupHangup(const QString& why);
     void groupCancel(const QString& why);
-    void groupFinish(int status, const QString& closeCode = QString(), bool emitSignals = true);
+    void groupFinish(int status, const QString& closeCode = QString(), bool emitSignals = true, bool emitBubble = true);
     void finish(int status, const QString& closeCode = QString(), bool emitSignals = true);
     void clearCallTimers(Call& c);
 

@@ -48,6 +48,8 @@ class CallBridge : public QObject {
     Q_PROPERTY(QString phase READ phase NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString peerName READ peerName NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString peerAvatar READ peerAvatar NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QVariantList peerMemberAvatars READ peerMemberAvatars NOTIFY stateChanged FINAL)
+    Q_PROPERTY(int peerMemberCount READ peerMemberCount NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString statusCode READ statusCode NOTIFY stateChanged FINAL)
     Q_PROPERTY(QVariantMap statusParams READ statusParams NOTIFY stateChanged FINAL)
@@ -101,8 +103,15 @@ public:
     bool isAvailable() const { return m_unavailableReason.isEmpty(); }
     QString unavailableReason() const { return m_unavailableReason; }
     QString phase() const { return m_ui.value("phase").toString(); }
-    QString peerName() const { return m_ui.value("name").toString(); }
-    QString peerAvatar() const { return m_ui.value("avatar").toString(); }
+    QString peerName() const {
+        return m_groupName.isEmpty() ? m_ui.value("name").toString() : m_groupName;
+    }
+    QString peerAvatar() const {
+        const bool groupCall = !m_groupName.isEmpty() || !m_groupAvatar.isEmpty() || m_ui.value("group").toBool();
+        return groupCall ? m_groupAvatar : m_ui.value("avatar").toString();
+    }
+    QVariantList peerMemberAvatars() const { return isGroup() ? m_groupMemberAvatars : QVariantList{}; }
+    int peerMemberCount() const { return isGroup() ? m_groupMemberCount : 0; }
     QString statusText() const { return m_ui.value("text").toString(); }
     QString statusCode() const { return m_ui.value("statusCode").toString(); }
     QVariantMap statusParams() const { return m_ui.value("statusParams").toObject().toVariantMap(); }
@@ -125,7 +134,7 @@ public:
     bool peerMuted() const { return m_ui.value("peerMuted").toBool(); }
     bool canAnswer() const { return phase() == "incoming" && !m_ui.value("noAnswer").toBool(); }
     bool isVideo() const { return m_ui.value("video").toBool() || m_isVideoMode; }
-    bool isGroup() const { return m_ui.value("group").toBool() || m_isGroupMode; }
+    bool isGroup() const { return m_ui.value("group").toBool() || m_isGroupMode || !m_groupName.isEmpty(); }
     QQmlListProperty<CallMemberView> groupMembers() { return viewList(this, &m_memberViews); }
     bool cameraOn() const { return m_cameraOn; }
     bool cameraAvailable() const;
@@ -171,7 +180,8 @@ public:
     Q_INVOKABLE void startVoiceCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
     Q_INVOKABLE void startVideoCall(const QString& peerId, const QString& peerName, const QString& peerAvatar);
     Q_INVOKABLE void startGroupCall(const QString& groupId, const QString& groupName, const QString& groupAvatar,
-                                   const QVariantList& members, bool isVideo = false);
+                                   const QVariantList& members, bool isVideo = false,
+                                   const QVariantList& groupMemberAvatars = {}, int groupMemberCount = 0);
     Q_INVOKABLE void setCamera(bool on);
     Q_INVOKABLE void setScreenShare(bool on);
     Q_INVOKABLE void requestScreenShare();
@@ -196,6 +206,7 @@ public:
     Q_INVOKABLE void setSpeakerOff(bool off);
 
     void injectUiLineForTesting(const QByteArray& line) { onUiLine(line); }
+    void injectEngineFrameForTesting(const QJsonObject& frame) { onEngineFrame(frame); }
     void injectUiBytesForTesting(const QByteArray& bytes) { m_uiBuffer += bytes; drainUiBuffer(); }
     void callSendSignalForTesting(int command, const QJsonObject& data) { onSendSignal(command, data); }
     int pendingEngineFrameCountForTesting() const { return m_pending.size(); }
@@ -227,6 +238,7 @@ signals:
     void micStateChanged();
     void devicesChanged();
     void incomingCall(const QString& peerName);
+    void groupCallStarted(const QString& groupId, bool isVideo);
     void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo, bool isGroup);
     void videoFrameReceived(bool isKey, const QString& codec, const QByteArray& data, int src);
     void peerVideoChanged();
@@ -285,6 +297,12 @@ private:
     void clearGroupVideo();
     bool m_isVideoMode{false};
     bool m_isGroupMode{false};
+    QString m_groupName;
+    QString m_groupAvatar;
+    QString m_lastCallPeer;
+    bool m_lastCallVideo{false};
+    QVariantList m_groupMemberAvatars;
+    int m_groupMemberCount{0};
     bool m_cameraOn{false};
     bool m_prevCameraOn{false};
     bool m_screenShareOn{false};
@@ -345,8 +363,6 @@ private:
     bool m_activeConnected{false};
     bool m_endSignalSent{false};
     qint64 m_connectedAtMs{0};
-    QString m_lastMemberKey;
-    mutable QString m_lastTileKey;
     QJsonObject m_groupEndParams;
     bool m_bubbleEmitted{false};
     int m_micVolume{100};

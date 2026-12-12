@@ -22,6 +22,7 @@ Item {
     readonly property bool screenPickerOpen: !!(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
     readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
     readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
+    readonly property list<var> emptyMemberAvatars: []
 
     function firstScreenSourceId(): string {
         if (!ZaloClient.calls) return "";
@@ -61,8 +62,8 @@ Item {
         }
     }
     onScreenShareOnChanged: {
-        if (screenShareOn) root.minimized = true;
-        else if (!!(ZaloClient.calls && ZaloClient.calls.cameraError.length > 0)) root.minimized = false;
+        if (screenShareOn && !(ZaloClient.calls && ZaloClient.calls.isGroup)) root.minimized = true;
+        else if (!screenShareOn && !!(ZaloClient.calls && ZaloClient.calls.cameraError.length > 0)) root.minimized = false;
     }
     onMinimizedChanged: if (minimized) root.deviceMenuOpen = false
 
@@ -116,6 +117,7 @@ Item {
         case "disconnected": return I18n.t("Mất kết nối với bộ gọi điện", "Lost connection to the call engine");
         case "recipientUnreachable": return I18n.t("Người nhận không liên lạc được", "The recipient can't be reached");
         case "recipientNoAnswer": return I18n.t("Người nhận không trả lời", "No answer");
+        case "memberNoAnswer": return (inviterName.length > 0 ? inviterName : I18n.t("Một thành viên", "A member")) + I18n.t(" không trả lời", " did not answer");
         case "recipientDeclined": return I18n.t("Người nhận đã từ chối cuộc gọi", "The recipient declined the call");
         case "callFailed": return I18n.t("Không gọi được", "Couldn't place the call");
         case "serverUnreachable": return I18n.t("Không kết nối được máy chủ cuộc gọi", "Couldn't reach the call server");
@@ -198,7 +200,7 @@ Item {
         id: pbRoot
         property real pillWidth: Math.min(76, Math.max(44, Math.floor((root.width - 72) / 7)))
         width: pillWidth
-        height: 56
+        height: Theme.dp(56)
         property alias tip: pb.tip
         property alias icon: pb.icon
         property alias on: pb.on
@@ -398,7 +400,7 @@ Item {
         width: root.minimized ? Theme.dp(300) : root.width
         height: root.minimized ? (root.hasAnyVideo ? Theme.dp(200) : Theme.dp(96)) : root.height
         radius: root.minimized ? 14 : 0
-        color: root.minimized ? "#F2181C24" : "#000000"
+        color: root.minimized ? "#F2181C24" : "#202124"
         border.width: root.minimized ? 1 : 0
         border.color: "#45FFFFFF"
         clip: true
@@ -443,14 +445,18 @@ Item {
                 height: 256
                 anchors.centerIn: parent
                 scale: Math.max((stage.width + 120) / 256, (stage.height + 120) / 256, 1)
-                visible: !root.minimized && !root.peerVideoShown && bgAvatar.status === Image.Ready
+                visible: !root.minimized && !root.peerVideoShown
+                         && !(ZaloClient.calls && ZaloClient.calls.isGroup)
+                         && bgAvatar.status === Image.Ready
 
                 Image {
                     id: bgAvatar
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectCrop
                     source: (!root.minimized && !root.peerVideoShown && root.visible && root.phase !== ""
-                             && root.phase !== "ended" && ZaloClient.calls && ZaloClient.calls.peerAvatar.length > 0)
+                             && root.phase !== "ended"
+                             && !(ZaloClient.calls && ZaloClient.calls.isGroup)
+                             && ZaloClient.calls && ZaloClient.calls.peerAvatar.length > 0)
                             ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : ""
                     sourceSize.width: 256
                     sourceSize.height: 256
@@ -490,20 +496,48 @@ Item {
                 }
             }
 
-            Grid {
+            Item {
                 id: groupVideoGrid
                 objectName: "groupVideoGrid"
-                readonly property int rowsCount: Math.max(1, Math.ceil(groupTiles.count / groupVideoGrid.columns))
                 anchors.fill: parent
-                visible: !root.minimized && groupTiles.count > 0
-                columns: Math.max(1, Math.ceil(Math.sqrt(groupTiles.count)))
-                spacing: Theme.dp(4)
+                visible: !root.minimized && root.phase !== "ended" && groupTiles.count > 0
+                readonly property real spacing: Theme.dp(8)
+                readonly property int columns: Math.max(1, Math.ceil(Math.sqrt(groupTiles.count)))
+                readonly property int rowsCount: Math.max(1, Math.ceil(groupTiles.count / groupVideoGrid.columns))
+                readonly property int focusSid: viewMode === "spotlight" ? pinnedSid : (viewMode === "auto" ? presenterSid : 0)
+                readonly property bool spotlight: focusSid !== 0
+                readonly property real mainWidth: spotlight ? Math.round((width - spacing) * 0.74) : width
+                readonly property real stripWidth: spotlight ? width - mainWidth - spacing : 0
+                readonly property real cellWidth: (width - spacing * (columns - 1)) / columns
+                readonly property real cellHeight: (height - spacing * (rowsCount - 1)) / rowsCount
+                readonly property int stripCount: Math.max(1, groupTiles.count - 1)
+                readonly property real stripCellHeight: (height - spacing * (stripCount - 1)) / stripCount
+                property string viewMode: "auto"
+                property int pinnedSid: 0
+                property int presenterSid: 0
                 property string lastSids: ""
                 property int featuredIndex: 0
                 property int featuredSid: 0
                 property bool featuredHasVideo: false
 
+                function pinTile(sid: int): void {
+                    groupVideoGrid.pinnedSid = sid;
+                    groupVideoGrid.viewMode = "spotlight";
+                    groupVideoGrid.rebuildTiles();
+                }
+
+                function showAll(): void {
+                    groupVideoGrid.viewMode = "grid";
+                    groupVideoGrid.pinnedSid = 0;
+                    groupVideoGrid.rebuildTiles();
+                }
+
                 function computeFeaturedIndex(): int {
+                    if (groupVideoGrid.spotlight) {
+                        for (let i = 0; i < groupTiles.count; ++i) {
+                            if (groupTiles.get(i).sid === groupVideoGrid.focusSid) return i;
+                        }
+                    }
                     for (let i = 0; i < groupTiles.count; ++i) {
                         if (groupTiles.get(i).shared) return i;
                     }
@@ -517,8 +551,8 @@ Item {
                     id: groupTiles
                 }
 
-                function putTile(index: int, sid: int, name: string, avatar: string, hasVideo: bool, camOff: bool, shared: bool, sameLayout: bool): void {
-                    const row = { sid: sid, name: name, avatar: avatar, hasVideo: hasVideo, camOff: camOff, shared: shared };
+                function putTile(index: int, sid: int, name: string, avatar: string, hasVideo: bool, camOff: bool, shared: bool, memberState: string, muted: bool, stripIndex: int, sameLayout: bool): void {
+                    const row = { sid: sid, name: name, avatar: avatar, hasVideo: hasVideo, camOff: camOff, shared: shared, memberState: memberState, muted: muted, stripIndex: stripIndex };
                     if (sameLayout) groupTiles.set(index, row);
                     else groupTiles.append(row);
                 }
@@ -530,9 +564,28 @@ Item {
                     const sameLayout = groupVideoGrid.lastSids === sids && groupTiles.count === rows.length;
                     groupVideoGrid.lastSids = sids;
                     if (!sameLayout) groupTiles.clear();
+                    let presenter = 0;
+                    let pinnedFound = false;
+                    for (let i = 0; i < rows.length; ++i) {
+                        if (rows[i].shared && presenter === 0) presenter = rows[i].sid;
+                        if (rows[i].sid === groupVideoGrid.pinnedSid) pinnedFound = true;
+                    }
+                    if (presenter !== 0 && presenter !== groupVideoGrid.presenterSid) {
+                        groupVideoGrid.pinnedSid = 0;
+                        groupVideoGrid.viewMode = "auto";
+                    }
+                    groupVideoGrid.presenterSid = presenter;
+                    if (!pinnedFound && groupVideoGrid.pinnedSid !== 0) {
+                        groupVideoGrid.pinnedSid = 0;
+                        groupVideoGrid.viewMode = "auto";
+                    }
+                    let stripCounter = 0;
                     for (let i = 0; i < rows.length; ++i) {
                         const row = rows[i];
-                        groupVideoGrid.putTile(i, row.sid, row.name, row.avatar, row.hasVideo, row.camOff, row.shared, sameLayout);
+                        const isStrip = groupVideoGrid.spotlight && row.sid !== groupVideoGrid.focusSid;
+                        const stripIndex = isStrip ? stripCounter : 0;
+                        if (isStrip) stripCounter += 1;
+                        groupVideoGrid.putTile(i, row.sid, row.name, row.avatar, row.hasVideo, row.camOff, row.shared, row.memberState, row.muted, stripIndex, sameLayout);
                     }
                     groupVideoGrid.featuredIndex = groupVideoGrid.computeFeaturedIndex();
                     const fi = groupVideoGrid.featuredIndex;
@@ -544,6 +597,7 @@ Item {
                     target: ZaloClient.calls
                     function onStateChanged(): void { groupVideoGrid.rebuildTiles(); }
                     function onGroupVideoChanged(): void { groupVideoGrid.rebuildTiles(); }
+                    function onCameraStateChanged(): void { groupVideoGrid.rebuildTiles(); }
                 }
                 Component.onCompleted: rebuildTiles()
 
@@ -558,15 +612,31 @@ Item {
                         required property bool hasVideo
                         required property bool camOff
                         required property bool shared
+                        required property string memberState
+                        required property bool muted
+                        required property int stripIndex
+                        readonly property bool isPinned: groupVideoGrid.spotlight && memberTile.sid === groupVideoGrid.focusSid
                         readonly property int src: memberTile.sid
+                        function bindVideoSink(): void {
+                            if (!ZaloClient.calls || !memberTile.memberVideoView) return;
+                            if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(memberTile.memberVideoView.videoSink);
+                            else ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink);
+                        }
+                        function unbindVideoSink(): void {
+                            if (!ZaloClient.calls) return;
+                            if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(null);
+                            else ZaloClient.calls.setMemberVideoSink(memberTile.src, null);
+                        }
                         readonly property ZVideoView memberVideoView: memberVideo.item as ZVideoView
-                        width: (groupVideoGrid.width - groupVideoGrid.spacing * (groupVideoGrid.columns - 1)) / groupVideoGrid.columns
-                        height: (groupVideoGrid.height - groupVideoGrid.spacing * (groupVideoGrid.rowsCount - 1)) / groupVideoGrid.rowsCount
+                        width: groupVideoGrid.spotlight ? (memberTile.isPinned ? groupVideoGrid.mainWidth : groupVideoGrid.stripWidth) : groupVideoGrid.cellWidth
+                        height: groupVideoGrid.spotlight ? (memberTile.isPinned ? groupVideoGrid.height : groupVideoGrid.stripCellHeight) : groupVideoGrid.cellHeight
+                        x: groupVideoGrid.spotlight ? (memberTile.isPinned ? 0 : groupVideoGrid.mainWidth + groupVideoGrid.spacing) : (memberTile.index % groupVideoGrid.columns) * (groupVideoGrid.cellWidth + groupVideoGrid.spacing)
+                        y: groupVideoGrid.spotlight ? (memberTile.isPinned ? 0 : memberTile.stripIndex * (groupVideoGrid.stripCellHeight + groupVideoGrid.spacing)) : Math.floor(memberTile.index / groupVideoGrid.columns) * (groupVideoGrid.cellHeight + groupVideoGrid.spacing)
 
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.dp(8)
-                            color: "#1F2328"
+                            color: "#3C4043"
                             visible: !memberTile.hasVideo
 
                             ZAvatar {
@@ -577,21 +647,51 @@ Item {
                             }
                         }
 
+                        Timer {
+                            id: bindTileSinkTimer
+                            interval: 0
+                            onTriggered: memberTile.bindVideoSink()
+                        }
                         Loader {
                             id: memberVideo
                             anchors.fill: parent
                             active: memberTile.hasVideo && !root.minimized
                             source: "../common/ZVideoView.qml"
-                            onLoaded: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink)
-                            onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, null)
+                            onLoaded: bindTileSinkTimer.restart()
+                            onActiveChanged: if (!active) memberTile.unbindVideoSink()
                         }
                         Connections {
                             target: memberVideo.item
                             function onVideoSinkChanged(): void {
-                                if (ZaloClient.calls && memberTile.memberVideoView) ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink);
+                                memberTile.bindVideoSink();
                             }
                         }
-                        Component.onDestruction: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(memberTile.src, null)
+                        Component.onDestruction: memberTile.unbindVideoSink()
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.dp(8)
+                            color: "#00000000"
+                            border.width: memberTile.isPinned ? Theme.dp(2) : 0
+                            border.color: Theme.zaloBlue
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: groupVideoGrid.pinTile(memberTile.sid)
+                        }
+
+                        Text {
+                            visible: memberTile.memberState !== "incall"
+                            textFormat: Text.PlainText
+                            text: I18n.t("Chưa vào cuộc gọi", "Not joined yet")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                            color: "#FFFFFF"
+                            x: (parent.width - width) / 2
+                            y: parent.height / 2 + Math.min(parent.width, parent.height) * 0.3
+                        }
 
                         Rectangle {
                             anchors.left: parent.left
@@ -613,6 +713,13 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 ZIcon {
+                                    visible: memberTile.muted
+                                    name: "mic_off"
+                                    size: 14
+                                    color: "#FFFFFF"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                ZIcon {
                                     visible: memberTile.camOff
                                     name: "camera_off"
                                     size: 14
@@ -621,7 +728,7 @@ Item {
                                 }
                                 Text {
                                     id: memberNameText
-                                    text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : memberTile.name
+                                    text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : (memberTile.sid === -1 ? I18n.t("Bạn", "You") : memberTile.name)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     width: Math.min(implicitWidth, Theme.dp(160))
@@ -636,6 +743,27 @@ Item {
                 }
             }
 
+            Rectangle {
+                visible: !root.minimized && groupVideoGrid.presenterSid !== 0 && groupVideoGrid.viewMode === "auto"
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.topMargin: Theme.dp(10)
+                height: Theme.dp(30)
+                width: presentText.implicitWidth + Theme.dp(28)
+                radius: height / 2
+                color: "#CC202124"
+
+                Text {
+                    id: presentText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: I18n.t("Đang chia sẻ màn hình", "Screen is being shared")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    color: "#FFFFFF"
+                }
+            }
+
             Item {
                 id: miniFeatured
                 objectName: "callMiniFeatured"
@@ -643,20 +771,48 @@ Item {
                 visible: root.minimized && groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0
                 readonly property int sid: groupVideoGrid.featuredSid
                 readonly property ZVideoView featuredView: miniFeaturedVideo.item as ZVideoView
+                property int boundSid: 0
 
+                function unbindSink(): void {
+                    if (boundSid !== 0 && ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(boundSid, null);
+                    boundSid = 0;
+                }
+
+                function bindSink(): void {
+                    if (!ZaloClient.calls) return;
+                    if (boundSid !== sid) unbindSink();
+                    if (sid === 0 || !featuredView) return;
+                    boundSid = sid;
+                    ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
+                }
+
+                onSidChanged: bindSink()
+
+                Timer {
+                    id: bindMiniSinkTimer
+                    interval: 0
+                    onTriggered: miniFeatured.bindSink()
+                }
                 Loader {
                     id: miniFeaturedVideo
                     anchors.fill: parent
                     active: miniFeatured.visible
                     source: "../common/ZVideoView.qml"
-                    onLoaded: if (ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(miniFeatured.sid, miniFeatured.featuredView.videoSink)
-                    onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(miniFeatured.sid, null)
+                    onLoaded: bindMiniSinkTimer.restart()
+                    onActiveChanged: if (!active) miniFeatured.unbindSink()
                 }
                 Connections {
                     target: miniFeaturedVideo.item
-                    function onVideoSinkChanged(): void {
-                        if (ZaloClient.calls && miniFeatured.featuredView) ZaloClient.calls.setMemberVideoSink(miniFeatured.sid, miniFeatured.featuredView.videoSink);
-                    }
+                    function onVideoSinkChanged(): void { miniFeatured.bindSink(); }
+                }
+                Connections {
+                    target: ZaloClient.calls
+                    function onStateChanged(): void { bindMiniSinkTimer.restart(); }
+                    function onGroupVideoChanged(): void { bindMiniSinkTimer.restart(); }
+                }
+                Connections {
+                    target: root
+                    function onMinimizedChanged(): void { bindMiniSinkTimer.restart(); }
                 }
             }
 
@@ -676,18 +832,26 @@ Item {
                 color: "#FFFFFF"
             }
 
-            Text {
-                textFormat: Text.PlainText
+            Rectangle {
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.leftMargin: 17
-                anchors.topMargin: 8
+                anchors.margins: Theme.dp(14)
                 visible: !root.minimized && root.phase === "connected"
-                text: root.durationText()
-                color: "#42D58C"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                font.weight: Font.DemiBold
+                height: Theme.dp(34)
+                width: callTimerText.implicitWidth + Theme.dp(24)
+                radius: height / 2
+                color: "#99000000"
+
+                Text {
+                    id: callTimerText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: root.durationText()
+                    color: "#42D58C"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                }
             }
 
             RowLayout {
@@ -701,6 +865,8 @@ Item {
                     isGroup: !!(ZaloClient.calls && ZaloClient.calls.isGroup)
                     avatarUrl: ZaloClient.calls ? ZaloClient.calls.peerAvatar : ""
                     name: ZaloClient.calls ? ZaloClient.calls.peerName : ""
+                    memberAvatars: ZaloClient.calls ? ZaloClient.calls.peerMemberAvatars : root.emptyMemberAvatars
+                    memberCount: ZaloClient.calls ? ZaloClient.calls.peerMemberCount : 0
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -736,16 +902,20 @@ Item {
 
             Item {
                 id: avatarBox
+                visible: !(ZaloClient.calls && ZaloClient.calls.isGroup) || root.phase === "ended" || root.phase === "incoming"
                 readonly property int d: root.phase === "connected" ? 160 : 125
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: d
-                Layout.preferredHeight: d
+                Layout.preferredWidth: callAvatar.scaledSize
+                Layout.preferredHeight: callAvatar.scaledSize
                 ZAvatar {
-                    anchors.fill: parent
+                    id: callAvatar
+                    anchors.centerIn: parent
                     size: avatarBox.d
                     isGroup: !!(ZaloClient.calls && ZaloClient.calls.isGroup)
                     avatarUrl: ZaloClient.calls ? ZaloClient.calls.peerAvatar : ""
                     name: ZaloClient.calls ? ZaloClient.calls.peerName : ""
+                    memberAvatars: ZaloClient.calls ? ZaloClient.calls.peerMemberAvatars : root.emptyMemberAvatars
+                    memberCount: ZaloClient.calls ? ZaloClient.calls.peerMemberCount : 0
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -753,7 +923,7 @@ Item {
                     color: "transparent"
                     border.width: 6
                     border.color: "#8C969696"
-                    visible: root.phase !== "connected"
+                    visible: root.phase !== "connected" && !(ZaloClient.calls && ZaloClient.calls.isGroup)
                 }
             }
 
@@ -892,12 +1062,27 @@ Item {
                                 name: partCol.modelData.name
                             }
                             Rectangle {
+                                visible: partCol.modelData.muted
+                                width: Theme.dp(16)
+                                height: Theme.dp(16)
+                                radius: Theme.dp(8)
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                color: "#99000000"
+                                ZIcon {
+                                    anchors.centerIn: parent
+                                    name: "mic_off"
+                                    size: 11
+                                    color: "#FFFFFF"
+                                }
+                            }
+                            Rectangle {
                                 width: Theme.dp(14)
                                 height: Theme.dp(14)
                                 radius: Theme.dp(7)
                                 anchors.bottom: parent.bottom
                                 anchors.right: parent.right
-                                color: partCol.modelData.state === "connected" ? "#34C759" : (partCol.modelData.state === "calling" ? "#FF9500" : "#8E8E93")
+                                color: partCol.modelData.state === "incall" ? "#34C759" : (partCol.modelData.state === "calling" || partCol.modelData.state === "ringing" ? "#FF9500" : "#8E8E93")
                                 border.width: 2
                                 border.color: "#000000"
                             }
@@ -910,6 +1095,17 @@ Item {
                             font.pixelSize: Theme.fontCaption
                             color: "#FFFFFF"
                             elide: Text.ElideRight
+                            width: 56
+                            horizontalAlignment: Text.AlignHCenter
+                        }
+                        Text {
+                            visible: partCol.modelData.state !== "incall"
+                            textFormat: Text.PlainText
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: I18n.t("Chưa vào", "Not joined")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            color: "#FF9500"
                             width: 56
                             horizontalAlignment: Text.AlignHCenter
                         }
@@ -936,13 +1132,13 @@ Item {
             color: "#000000"
             border.width: (root.isSplitActive || (root.minimized && !root.peerVideoShown)) ? 0 : 1
             border.color: "#40FFFFFF"
-            visible: !!(ZaloClient.calls && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn) && root.phase !== "ended")
+            visible: !!(ZaloClient.calls && !ZaloClient.calls.isGroup && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn) && root.phase !== "ended")
             clip: true
             Loader {
                 id: selfVideo
                 anchors.fill: parent
-                active: ZaloClient.multimediaAvailable && root.hasLocalVideo
-                onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(null)
+                active: ZaloClient.multimediaAvailable && root.hasLocalVideo && !(ZaloClient.calls && ZaloClient.calls.isGroup)
+                onActiveChanged: if (!active && ZaloClient.calls && !ZaloClient.calls.isGroup) ZaloClient.calls.setLocalVideoSink(null)
                 source: active ? "../common/ZVideoView.qml" : ""
                 transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls && ZaloClient.calls.screenShareOn ? 1 : -1 }
                 Binding {
@@ -1014,6 +1210,14 @@ Item {
                 text: I18n.t("Cửa sổ nhỏ", "Mini window")
                 onClicked: root.minimized = true
             }
+
+            OverlayActionButton {
+                objectName: "callGridViewBtn"
+                visible: root.groupVideoShown && groupVideoGrid.spotlight
+                iconName: "grid_view"
+                text: I18n.t("Dạng lưới", "Grid view")
+                onClicked: groupVideoGrid.showAll()
+            }
         }
 
         Rectangle {
@@ -1073,7 +1277,19 @@ Item {
             GradientStop { position: 1.0; color: "#73000000" }
         }
 
+        Rectangle {
+            visible: controlRow.visible
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 18
+            width: controlRow.width + Theme.dp(28)
+            height: Theme.dp(72)
+            radius: height / 2
+            color: "#E6202124"
+        }
+
         Row {
+            id: controlRow
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 28
@@ -1145,8 +1361,14 @@ Item {
                 tip: I18n.t("Thiết bị & âm lượng", "Devices & volume")
                 onClicked: root.deviceMenuOpen = !root.deviceMenuOpen
             }
+            Item {
+                visible: root.phase !== "incoming" && root.phase !== "ended"
+                width: Theme.dp(16)
+                height: 1
+            }
             CircleButton {
                 visible: root.phase !== "incoming"
+                tint: "#EA4335"
                 icon: root.phase === "ended" ? "close" : "call_end"
                 tip: root.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
                 onClicked: ZaloClient.calls.hangup()

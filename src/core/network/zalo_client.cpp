@@ -608,6 +608,27 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     connect(m_calls, &Call::CallBridge::incomingCall, this, [this](const QString& name) {
         notifyIncomingCallDbus(name);
     });
+    connect(m_calls, &Call::CallBridge::groupCallStarted, this,
+            [this](const QString& groupId, bool isVideo) {
+        if (groupId.isEmpty() || !isGroupThread(groupId)) return;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        Models::MessageItem item;
+        item.id = QStringLiteral("gcall-start-%1-%2").arg(now).arg(qHash(groupId), 0, 16);
+        item.messageType = QStringLiteral("call");
+        item.isMine = true;
+        item.senderId = m_myUid.isEmpty() ? QStringLiteral("0") : m_myUid;
+        item.senderName = L("Tôi", "Me");
+        item.ts = now;
+        item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+        item.text = L("Cuộc gọi nhóm đi", "Outgoing group call");
+        item.extra = {{"video", isVideo}, {"missed", false}, {"outgoing", true}, {"seconds", 0},
+                      {"duration", QString()}, {"group", true}};
+        mergeCachedThread(groupId);
+        touchResidentThread(groupId);
+        m_messageModel->mergeMessages(groupId, {item});
+        if (m_offlineStore) m_offlineStore->saveMessage(groupId, item, {}, true);
+        m_conversationModel->recordMessage(groupId, "[" + item.text + "]", L("Bạn: ", "You: "), now, false);
+    });
     connect(m_calls, &Call::CallBridge::callFinished, this,
             [this](const QString& peerId, bool outgoing, int seconds, bool isVideo, bool groupCall) {
         if (groupCall && (peerId.isEmpty() || !isGroupThread(peerId))) return;
@@ -649,6 +670,11 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                 }
                 item.extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
                               {"duration", duration}, {"group", isGroup}};
+                if (groupCall) {
+                    item.messageType = QStringLiteral("system");
+                    item.senderId = QStringLiteral("system");
+                    item.extra.clear();
+                }
                 mergeCachedThread(targetId);
                 touchResidentThread(targetId);
                 m_messageModel->mergeMessages(targetId, {item});

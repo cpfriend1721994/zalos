@@ -781,6 +781,7 @@ void EngineCore::onRecvSignal(const QString& command, const QJsonObject& data) {
     if (command == QLatin1String("12097")) {
         if (!c || !c->group || c->state != QLatin1String("connected")) return;
         const QJsonObject r = js::parseMaybeJson(data.value("data"));
+        if (num(r.value("error")) == 0) groupPresence(r.value("partnerInfo").toArray());
         if (num(r.value("error")) == -3 && c->role == QLatin1String("caller") && !c->answered) return;
         if (r.contains("error") && num(r.value("error")) != 0) {
             const double lastRx = m_media->lastRxAt();
@@ -915,7 +916,7 @@ void EngineCore::onGroupControl(const QString& act, const QJsonObject& d) {
     if (act == QLatin1String("group_answer")) {
         if (c->state == QLatin1String("incoming") && (who == 0 || who == c->localUid)) {
             log(QStringLiteral("group call over before we answered: answered on another device"));
-            groupFinish(0, QStringLiteral("groupEnded"), false);
+            groupFinish(0, QStringLiteral("groupEnded"), false, false);
             return;
         }
         if (who != 0 && who != c->localUid) {
@@ -935,12 +936,12 @@ void EngineCore::onGroupControl(const QString& act, const QJsonObject& d) {
         if (c->state == QLatin1String("incoming") && (who == 0 || who == c->hostCall || who == c->localUid)) {
             log(QStringLiteral("group call over before we answered: %1 %2")
                     .arg(act, who == c->localUid ? QStringLiteral("handled on another device") : QStringLiteral("cancelled")));
-            groupFinish(0, QStringLiteral("groupEnded"), false);
+            groupFinish(0, QStringLiteral("groupEnded"), false, false);
             return;
         }
         if (who == c->localUid) {
             log(QStringLiteral("group call: Zalo reports our own end_call"));
-            groupFinish(c->state == QLatin1String("connected") ? 50 : 0, QStringLiteral("groupEnded"), false);
+            groupFinish(c->state == QLatin1String("connected") ? 50 : 0, QStringLiteral("groupEnded"), false, true);
             return;
         }
         if (who != 0) groupMemberLeft(who, act);
@@ -1058,7 +1059,7 @@ void EngineCore::groupRequestAnswered(const QJsonObject& data) {
         later(3000, [this, weak] {
             const CallPtr cur = weak.lock();
             if (cur && m_call == cur && cur->state != QLatin1String("ended")) {
-                groupFinish(0, QStringLiteral("groupCallFailed"), false);
+                groupFinish(0, QStringLiteral("groupCallFailed"), false, false);
             }
         });
         return;
@@ -1090,7 +1091,7 @@ void EngineCore::groupRequestAnswered(const QJsonObject& data) {
             later(3000, [this, weak] {
                 const CallPtr cur = weak.lock();
                 if (cur && m_call == cur && cur->state != QLatin1String("ended")) {
-                    groupFinish(0, QStringLiteral("groupJoinRejected"), false);
+                    groupFinish(0, QStringLiteral("groupJoinRejected"), false, false);
                 }
             });
             return;
@@ -1240,7 +1241,7 @@ void EngineCore::groupAnswer(bool camStartOff) {
             later(3000, [this, weak] {
                 const CallPtr cur = weak.lock();
                 if (cur && m_call == cur && cur->state != QLatin1String("ended")) {
-                    groupFinish(0, QStringLiteral("groupJoinRejected"), false);
+                    groupFinish(0, QStringLiteral("groupJoinRejected"), false, false);
                 }
             });
             return;
@@ -1261,7 +1262,7 @@ void EngineCore::groupReject(const QString& why) {
     if (!c || !c->group || c->state != QLatin1String("incoming")) return;
     log(QStringLiteral("group reject: %1").arg(why));
     groupSendAnswer(*c, 3);
-    groupFinish(0, QStringLiteral("groupDeclined"), false);
+    groupFinish(0, QStringLiteral("groupDeclined"), false, false);
 }
 
 void EngineCore::groupSendAnswer(const Call& c, int status) {
@@ -1336,7 +1337,11 @@ void EngineCore::groupMember(double uid, const MemberInfo& info) {
         next.avatar = QString();
         next.state = QString();
     }
+    const QString prevState = next.state;
     if (info.state) next.state = *info.state;
+    const bool ringingNow = next.state == QLatin1String("ringing") || next.state == QLatin1String("calling");
+    if (!ringingNow) next.ringSince = 0;
+    else if (prevState != next.state) next.ringSince = now();
     if (info.muted) next.muted = *info.muted;
     if (info.camOff) next.camOff = *info.camOff;
     if (next.name.isEmpty()) {
@@ -1418,6 +1423,36 @@ void EngineCore::groupMemberLeft(double uid, const QString& why) {
     groupCheckEmpty(why);
 }
 
+void EngineCore::groupPresence(const QJsonArray& partners) {
+    const CallPtr c = m_call;
+    if (!c || !c->group) return;
+    constexpr double kNoAnswerMs = 50000;
+    const double t = now();
+    QVector<double> present;
+    for (const QJsonValue& v : partners) {
+        const QJsonObject p = v.toObject();
+        if (num(p.value("callState")) == 3) present.push_back(num(p.value("userId")));
+    }
+    QVector<std::pair<double, QString>> absent;
+    QVector<std::pair<double, QString>> noAnswer;
+    for (auto& [k, m] : c->members) {
+        if (!k.numeric) continue;
+        if (m.state == QLatin1String("ringing") || m.state == QLatin1String("calling")) {
+            if (m.ringSince <= 0) m.ringSince = t;
+            else if (t - m.ringSince >= kNoAnswerMs) noAnswer.append({k.uid, m.name});
+            continue;
+        }
+        if (m.state == QLatin1String("incall") && !partners.isEmpty() && !present.contains(k.uid))
+            absent.append({k.uid, m.name});
+    }
+    for (const auto& [uid, name] : noAnswer) {
+        m_ui->notice(QStringLiteral("memberNoAnswer"), QJsonObject{{"inviter", name}});
+        timer(5000, false, [this] { m_ui->clearNotice(); });
+        groupMemberLeft(uid, QStringLiteral("noAnswer"));
+    }
+    for (const auto& [uid, name] : absent) groupMemberLeft(uid, QStringLiteral("roster"));
+}
+
 void EngineCore::groupCheckEmpty(const QString& why) {
     const CallPtr c = m_call;
     if (!c || !c->group || c->state != QLatin1String("connected")) return;
@@ -1487,7 +1522,7 @@ void EngineCore::groupCancel(const QString& why) {
               {"data", jsonCpp(QJsonObject{{"callType", c->callType}, {"duration", 0}, {"extraData", ""}, {"groupId", c->groupId}})},
               {"hostCall", c->hostCall}});
     }
-    groupFinish(0, why == QLatin1String("no-answer") ? QStringLiteral("groupNoAnswer") : QStringLiteral("groupCancelled"), false);
+    groupFinish(0, why == QLatin1String("no-answer") ? QStringLiteral("groupNoAnswer") : QStringLiteral("groupCancelled"), false, true);
 }
 
 void EngineCore::clearCallTimers(Call& c) {
@@ -1500,7 +1535,7 @@ void EngineCore::clearCallTimers(Call& c) {
     }
 }
 
-void EngineCore::groupFinish(int status, const QString& closeCode, bool emitSignals) {
+void EngineCore::groupFinish(int status, const QString& closeCode, bool emitSignals, bool emitBubble) {
     const CallPtr c = m_call;
     if (!c || c->state == QLatin1String("ended")) return;
     const bool connected = c->state == QLatin1String("connected");
@@ -1525,7 +1560,7 @@ void EngineCore::groupFinish(int status, const QString& closeCode, bool emitSign
               {"status", status}});
     }
     const QString groupKey = !c->groupIdStr.isEmpty() ? c->groupIdStr : (c->groupId != 0 ? fmtNum(c->groupId) : QString());
-    if (emitSignals && !groupKey.isEmpty()) {
+    if (emitBubble && !groupKey.isEmpty()) {
         send(QStringLiteral("update"), QStringLiteral("bubble"),
              {{"duration", duration}, {"partnerId", groupKey}, {"role", c->role == QLatin1String("caller")}, {"group", true}});
     }

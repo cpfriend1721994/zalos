@@ -1221,6 +1221,46 @@ private slots:
         calls->hangup();
     }
 
+    void testGroupCallEndedUiAndBubble() {
+        CallBridge bridge(nullptr);
+        QVERIFY(bridge.isAvailable());
+        QSignalSpy finishedSpy(&bridge, &CallBridge::callFinished);
+        const QVariantList members{
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("u-1")}, {QStringLiteral("name"), QStringLiteral("Alice")}, {QStringLiteral("avatar"), QString()}},
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("u-2")}, {QStringLiteral("name"), QStringLiteral("Bob")}, {QStringLiteral("avatar"), QString()}}
+        };
+        bridge.startGroupCall(QStringLiteral("g-call-end"), QStringLiteral("Group Fixture"), QString(), members, false);
+        QCOMPARE(bridge.isGroup(), true);
+        QCOMPARE(bridge.peerMemberCount(), 2);
+        QCOMPARE(bridge.peerMemberAvatars().size(), 2);
+        QVERIFY(!bridge.groupTileRows().isEmpty());
+
+        const QJsonObject freeFrame{
+            {QStringLiteral("type"), QStringLiteral("update")},
+            {QStringLiteral("command"), QStringLiteral("callState")},
+            {QStringLiteral("data"), QJsonObject{{QStringLiteral("state"), QStringLiteral("free")}}}
+        };
+        bridge.injectEngineFrameForTesting(freeFrame);
+        QCOMPARE(bridge.phase(), QStringLiteral("ended"));
+        QVERIFY(bridge.groupTileRows().isEmpty());
+
+        const QJsonObject bubbleFrame{
+            {QStringLiteral("type"), QStringLiteral("update")},
+            {QStringLiteral("command"), QStringLiteral("bubble")},
+            {QStringLiteral("data"), QJsonObject{{QStringLiteral("duration"), 0},
+                                                 {QStringLiteral("partnerId"), QString()},
+                                                 {QStringLiteral("role"), true},
+                                                 {QStringLiteral("group"), true}}}
+        };
+        bridge.injectEngineFrameForTesting(bubbleFrame);
+        QCOMPARE(finishedSpy.count(), 1);
+        const QList<QVariant> args = finishedSpy.takeFirst();
+        QCOMPARE(args.at(0).toString(), QStringLiteral("g-call-end"));
+        QCOMPARE(args.at(1).toBool(), true);
+        QCOMPARE(args.at(2).toInt(), 0);
+        QCOMPARE(args.at(4).toBool(), true);
+    }
+
 };
 
 int runCallTests(int argc, char** argv) {
