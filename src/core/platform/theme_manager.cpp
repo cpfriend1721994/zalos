@@ -939,6 +939,7 @@ QColor ThemeManager::surfaceColor() const {
 
 QColor ThemeManager::cardBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->card);
+    if (adwaitaStyleActive()) return adwaitaPalette(m_isDarkMode).color(QPalette::AlternateBase);
     const QColor surf = surfaceColor();
     const QColor alt = systemPaletteColor(QPalette::AlternateBase);
     const bool altMatchesMode = m_isDarkMode ? (oklabLightness(alt) < 0.5) : (oklabLightness(alt) > 0.5);

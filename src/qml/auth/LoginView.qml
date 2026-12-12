@@ -211,7 +211,7 @@ Rectangle {
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: Font.DemiBold
-                                    color: root.activeTab === 0 ? "#FFFFFF" : ThemeManager.textColor
+                                    color: root.activeTab === 0 ? Theme.textOnColor : ThemeManager.textColor
                                 }
 
                                 MouseArea {
@@ -233,7 +233,7 @@ Rectangle {
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: Font.DemiBold
-                                    color: root.activeTab === 1 ? "#FFFFFF" : ThemeManager.textColor
+                                    color: root.activeTab === 1 ? Theme.textOnColor : ThemeManager.textColor
                                 }
 
                                 MouseArea {
@@ -281,7 +281,7 @@ Rectangle {
                                         Layout.preferredHeight: qrCardColumn.implicitHeight + 20
                                         radius: 12
                                         color: "#FFFFFF"
-                                        border.color: qrHoverArea.containsMouse ? Theme.zaloBlue : "#E2E8F0"
+                                        border.color: qrHoverArea.containsMouse ? Theme.zaloBlue : ThemeManager.borderColor
                                         border.width: qrHoverArea.containsMouse ? 2 : 1
 
                                         ColumnLayout {
@@ -325,7 +325,7 @@ Rectangle {
                                                     anchors.fill: parent
                                                     anchors.margins: 8
                                                     radius: 10
-                                                    color: "#EEF1F5"
+                                                    color: ThemeManager.inputFillColor
                                                     clip: true
                                                     visible: !qrServerImage.visible && ZaloClient.qrSize <= 0 && ZaloClient.qrSecondsRemaining > 0
 
@@ -360,7 +360,7 @@ Rectangle {
                                                         text: I18n.t("Đang tải mã QR…", "Loading QR code…")
                                                         font.family: Theme.fontFamily
                                                         font.pixelSize: Theme.fontSmall
-                                                        color: "#64748B"
+                                                        color: ThemeManager.secondaryTextColor
                                                     }
                                                 }
 
@@ -419,7 +419,7 @@ Rectangle {
                                                                 id: refreshLabel
                                                                 anchors.centerIn: parent
                                                                 text: I18n.t("Lấy mã mới", "Get new code")
-                                                                color: "#FFFFFF"
+                                                                color: Theme.textOnColor
                                                                 font.family: Theme.fontFamily
                                                                 font.pixelSize: Theme.fontCaption
                                                                 font.weight: Font.DemiBold
@@ -445,7 +445,7 @@ Rectangle {
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSmall
                                                 font.weight: Font.DemiBold
-                                                color: "#0068FF"
+                                                color: Theme.zaloBlue
 
                                                 MouseArea {
                                                     anchors.fill: parent
@@ -851,7 +851,7 @@ Rectangle {
                     Layout.preferredHeight: qrBoxSize + 24
                     radius: 14
                     color: "#FFFFFF"
-                    border.color: "#E2E8F0"
+                    border.color: ThemeManager.borderColor
                     border.width: 1
 
                     Image {

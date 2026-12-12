@@ -290,7 +290,7 @@ ZPopup {
                 objectName: "drawingBackgroundCropArea"
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(300)
-                color: "#111111"
+                color: ThemeManager.backgroundColor
                 clip: true
 
                 Image {
@@ -309,7 +309,7 @@ ZPopup {
                     textFormat: Text.PlainText
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBody
-                    color: "#CFD3D8"
+                    color: ThemeManager.secondaryTextColor
                 }
 
                 Rectangle {

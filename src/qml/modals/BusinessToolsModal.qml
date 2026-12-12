@@ -568,7 +568,7 @@ Item {
                                                     anchors.centerIn: parent
                                                     name: "close"
                                                     size: 9
-                                                    color: catDelMouse.containsMouse ? "#FFFFFF" : ThemeManager.secondaryTextColor
+                                                    color: catDelMouse.containsMouse ? Theme.textOnColor : ThemeManager.secondaryTextColor
                                                 }
                                                 MouseArea {
                                                     id: catDelMouse
@@ -1123,8 +1123,8 @@ Item {
                             radius: Theme.dp(12)
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0.0; color: pkgTab.pkgActive ? "#1A56DB" : "#374151" }
-                                GradientStop { position: 1.0; color: pkgTab.pkgActive ? "#0084FF" : "#4B5563" }
+                                GradientStop { position: 0.0; color: pkgTab.pkgActive ? Theme.zaloBlue : ThemeManager.controlFillColor }
+                                GradientStop { position: 1.0; color: pkgTab.pkgActive ? Theme.zaloBlueHover : ThemeManager.controlFillHoverColor }
                             }
 
                             RowLayout {
@@ -1141,7 +1141,7 @@ Item {
                                         anchors.centerIn: parent
                                         name: "biz_tools"
                                         size: 24
-                                        color: "#FFFFFF"
+                                        color: Theme.textOnColor
                                     }
                                 }
                                 ColumnLayout {
@@ -1157,7 +1157,7 @@ Item {
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTitle
                                         font.weight: Font.DemiBold
-                                        color: "#FFFFFF"
+                                        color: Theme.textOnColor
                                     }
                                     Text {
                                         Layout.fillWidth: true
@@ -1168,7 +1168,7 @@ Item {
                                               : I18n.t("Chưa đăng ký gói zBusiness • Nâng cấp để mở rộng tính năng kinh doanh", "No active zBusiness package • Upgrade for business tools")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
-                                        color: "#E0EFFF"
+                                        color: Theme.zaloBlueTonalText
                                     }
                                 }
                             }

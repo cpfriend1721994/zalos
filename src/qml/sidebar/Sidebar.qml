@@ -249,7 +249,7 @@ Rectangle {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontMicro
                     font.weight: Font.DemiBold
-                    color: stab.selected ? "#FFFFFF" : ThemeManager.secondaryTextColor
+                    color: stab.selected ? Theme.textOnColor : ThemeManager.secondaryTextColor
                 }
             }
         }
@@ -638,13 +638,13 @@ Rectangle {
                     Rectangle {
                         Layout.preferredWidth: Theme.dp(32)
                         Layout.preferredHeight: Theme.dp(32)
-                        radius: Theme.radiusSmall
+                        radius: width / 2
                         color: Theme.zaloBlueLight
 
                         ZIcon {
                             anchors.centerIn: parent
                             name: sidebarQuickLookupCard.phoneQuery ? "phone" : "user"
-                            size: 16
+                            size: 17
                             color: Theme.zaloBlueTonalText
                         }
                     }

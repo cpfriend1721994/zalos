@@ -206,13 +206,14 @@ private slots:
         reply->deleteLater();
     }
 
-    void testMonochromeTrayIconTintsOnlyTheDisc() {
+    void testMonochromeTrayIconIsSolidDiscWithCutoutMark() {
         const QColor tint(QStringLiteral("#123456"));
         const QImage icon = Zalos::Core::Platform::SystemTrayController::symbolicIconImage(tint);
         QVERIFY(!icon.isNull());
         QCOMPARE(icon.size(), QSize(64, 64));
         QCOMPARE(icon.pixelColor(0, 0).alpha(), 0);
         QCOMPARE(icon.pixelColor(32, 4).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 18).alpha(), 0);
         int opaque = 0;
         for (int y = 0; y < icon.height(); ++y) {
             for (int x = 0; x < icon.width(); ++x) {

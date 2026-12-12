@@ -2621,7 +2621,10 @@ private slots:
 
         QVERIFY(tm.linkColor() != QColor(QStringLiteral("#0000ff")));
         QVERIFY(tm.uiLinkColor() != QColor(QStringLiteral("#0000ff")));
-        QVERIFY(ThemeManager::oklabLightness(tm.cardBackgroundColor()) < 0.5);
+        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#FFFFFF")));
+        tm.setDarkMode(true);
+        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#333337")));
+        tm.setDarkMode(false);
         QVERIFY(ThemeManager::oklabLightness(tm.inactiveDisabledColor()) > 0.15);
         QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 4.5);
         QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);

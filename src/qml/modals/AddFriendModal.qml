@@ -210,7 +210,7 @@ Item {
                 Rectangle {
                     Layout.preferredWidth: Theme.dp(36)
                     Layout.preferredHeight: Theme.dp(36)
-                    radius: Theme.radiusMedium
+                    radius: width / 2
                     color: Theme.zaloBlueLight
 
                     ZIcon {

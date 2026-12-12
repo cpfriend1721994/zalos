@@ -718,13 +718,20 @@ QImage SystemTrayController::dimmedImage(const QImage& source) {
 }
 
 QImage SystemTrayController::symbolicIconImage(const QColor& tint) {
-    QImage base = QIcon(QStringLiteral(":/Zalos/assets/icons/zalos-symbolic.svg"))
-                      .pixmap(64, 64).toImage().convertToFormat(QImage::Format_ARGB32);
-    if (base.isNull() || base.size().isEmpty()) return {};
-    QPainter painter(&base);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(base.rect(), tint);
-    return base;
+    constexpr int kSize = 64;
+    const QImage mark = QIcon(QStringLiteral(":/Zalos/assets/icons/zalos-symbolic.svg"))
+                            .pixmap(kSize, kSize).toImage().convertToFormat(QImage::Format_ARGB32);
+    if (mark.isNull() || mark.size().isEmpty()) return {};
+    QImage disc(kSize, kSize, QImage::Format_ARGB32_Premultiplied);
+    disc.fill(Qt::transparent);
+    QPainter painter(&disc);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(tint);
+    painter.drawEllipse(QRectF(0, 0, kSize, kSize));
+    painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+    painter.drawImage(0, 0, mark);
+    return disc;
 }
 
 void SystemTrayController::setIconAppearance(bool monochrome, bool panelDark) {

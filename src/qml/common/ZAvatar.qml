@@ -52,7 +52,7 @@ Item {
             font.family: Theme.fontFamily
             font.weight: Font.DemiBold
             font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
-            color: "#FFFFFF"
+            color: Theme.textOnColor
         }
 
         ZIcon {
@@ -61,7 +61,7 @@ Item {
             name: root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user")
             scaleWithUi: false
             size: Math.max(12, Math.floor(root.scaledSize * 0.5))
-            color: "#FFFFFF"
+            color: Theme.textOnColor
         }
     }
 
@@ -134,7 +134,7 @@ Item {
             name: "verified_check"
             scaleWithUi: false
             size: Math.max(10, Math.round((verifiedBadgeBox.width - 2) * 0.78))
-            color: "#FFFFFF"
+            color: Theme.textOnColor
         }
     }
 
@@ -179,7 +179,7 @@ Item {
                     name: "user"
                     scaleWithUi: false
                     size: Math.max(8, Math.floor(compositeBox.cell * 0.6))
-                    color: "#FFFFFF"
+                    color: Theme.textOnColor
                 }
                 Text {
                     textFormat: Text.PlainText
@@ -189,7 +189,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
-                    color: "#FFFFFF"
+                    color: Theme.textOnColor
                 }
                 Image {
                     id: memberImage
