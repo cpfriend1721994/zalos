@@ -134,6 +134,11 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(QString desc READ desc NOTIFY changed FINAL)
     Q_PROPERTY(int waveCount READ waveCount NOTIFY changed FINAL)
     Q_PROPERTY(int waveNameCount READ waveNameCount NOTIFY changed FINAL)
+    Q_PROPERTY(QString sharedMsgId READ sharedMsgId NOTIFY changed FINAL)
+    Q_PROPERTY(QString sharedConvId READ sharedConvId NOTIFY changed FINAL)
+    Q_PROPERTY(QString sharedConvName READ sharedConvName NOTIFY changed FINAL)
+    Q_PROPERTY(QString sharedName READ sharedName NOTIFY changed FINAL)
+    Q_PROPERTY(QString sharedAvatar READ sharedAvatar NOTIFY changed FINAL)
 
 public:
     explicit MessageExtraView(QObject* parent = nullptr);
@@ -156,6 +161,11 @@ public:
     QString desc() const { return m_desc; }
     int waveCount() const { return static_cast<int>(m_waveIds.size()); }
     int waveNameCount() const { return static_cast<int>(m_waveNames.size()); }
+    QString sharedMsgId() const { return m_sharedMsgId; }
+    QString sharedConvId() const { return m_sharedConvId; }
+    QString sharedConvName() const { return m_sharedConvName; }
+    QString sharedName() const { return m_sharedName; }
+    QString sharedAvatar() const { return m_sharedAvatar; }
     Q_INVOKABLE QString waveText() const;
     Q_INVOKABLE QVariantList waveMentions() const;
 
@@ -182,6 +192,11 @@ private:
     QVariantList m_stickers;
     PooledList<StickerEntryView> m_stickerViews;
     QString m_desc;
+    QString m_sharedMsgId;
+    QString m_sharedConvId;
+    QString m_sharedConvName;
+    QString m_sharedName;
+    QString m_sharedAvatar;
 };
 
 }

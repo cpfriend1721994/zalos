@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.4] - 2026-12-13
+
+### Changed
+
+- **Keyboard Focus Between Panes:** Left or Escape in the message list moves focus back to the chat list, Up in an empty composer moves focus to the message list, and the chat list takes keyboard focus when it appears, so the arrow keys work right after opening Zalos (#81).
+- **Faster Lists:** file type colours, relative times in the chat list, My Documents day headers and tab counts, and shared-message headers are computed in native code instead of in the interface scripts.
+
 ## [1.5.3] - 2026-12-12
 
 ### Added

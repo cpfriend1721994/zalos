@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.5.4" date="2026-12-13">
+      <description>
+        <p>The keyboard can move between the chat list and the conversation: Left or Escape in the message list returns to the chat list, Up in an empty composer moves to the messages, and the chat list takes focus when it appears. Several list labels and counts are computed natively for smoother scrolling.</p>
+      </description>
+    </release>
     <release version="1.5.3" date="2026-12-12">
       <description>
         <p>Monochrome tray icon is now a plain Z mark. Section and linked-device icons are round and use the theme accent colour. Opening a conversation with the mouse moves focus to the list, so the arrow keys scroll it.</p>

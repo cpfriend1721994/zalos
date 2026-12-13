@@ -32,6 +32,26 @@ private slots:
         QCOMPARE(utils.fileExtension(QStringLiteral("Report.PDF")), QStringLiteral("pdf"));
         QCOMPARE(utils.fileExtension(QStringLiteral(".hidden")), QString());
         QCOMPARE(utils.fileExtension(QStringLiteral("noext")), QString());
+        QCOMPARE(utils.fileTypeIndex(QStringLiteral("docx")), 0);
+        QCOMPARE(utils.fileTypeIndex(QStringLiteral("pdf")), 3);
+        QCOMPARE(utils.fileTypeIndex(QStringLiteral("appimage")), 9);
+        QCOMPARE(utils.fileTypeIndex(QStringLiteral("txt")), 11);
+        QCOMPARE(utils.fileTypeIndex(QStringLiteral("unknown")), 12);
+        QCOMPARE(utils.fileTypeIndex(QString()), 12);
+        const double now = 1700000000000.0;
+        QCOMPARE(utils.relativeTime(0.0, QStringLiteral("fb"), now, false), QStringLiteral("fb"));
+        QCOMPARE(utils.relativeTime(now - 30000.0, {}, now, false), QStringLiteral("Vừa xong"));
+        QCOMPARE(utils.relativeTime(now + 60000.0, {}, now, true), QStringLiteral("Now"));
+        QCOMPARE(utils.relativeTime(now - 5 * 60000.0, {}, now, true), QStringLiteral("5 min"));
+        QCOMPARE(utils.relativeTime(now - 3 * 3600000.0, {}, now, false), QStringLiteral("3 giờ"));
+        QCOMPARE(utils.relativeTime(now - 2 * 86400000.0, {}, now, true), QStringLiteral("2 d"));
+        QCOMPARE(utils.relativeTime(now - 8 * 86400000.0, {}, now, true), utils.formatLocalTime(now - 8 * 86400000.0, QStringLiteral("dd/MM")));
+        const QDate today = QDate::currentDate();
+        QCOMPARE(utils.dayKeyLabel(today.toString(QStringLiteral("yyyy-MM-dd")), true), QStringLiteral("Today"));
+        QCOMPARE(utils.dayKeyLabel(today.addDays(-1).toString(QStringLiteral("yyyy-MM-dd")), false), QStringLiteral("Hôm qua"));
+        QCOMPARE(utils.dayKeyLabel(QStringLiteral("2024-03-05"), true), QStringLiteral("05/03/2024"));
+        QCOMPARE(utils.dayKeyLabel(QString(), true), QString());
+        QCOMPARE(utils.dayKeyLabel(QStringLiteral("bad"), true), QStringLiteral("bad"));
     }
 
     void testQrImageProviderRendersPublishedMatrix() {

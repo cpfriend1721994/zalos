@@ -3,11 +3,14 @@
 #include "../models/text_fold.h"
 
 #include <QDate>
+#include <QHash>
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QUrl>
 #include <QtMath>
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 #include <QTimeZone>
 
 namespace Zalos::Core::Platform {
@@ -283,6 +286,55 @@ QString TextUtils::fileSize(double bytes, bool english) const {
     if (bytes < 1048576) return QString::number(bytes / 1024, 'f', 1) + QStringLiteral(" KB");
     if (bytes < 1073741824) return QString::number(bytes / 1048576, 'f', 1) + QStringLiteral(" MB");
     return QString::number(bytes / 1073741824, 'f', 2) + QStringLiteral(" GB");
+}
+
+int TextUtils::fileTypeIndex(const QString& ext) const {
+    static const QHash<QString, int> kIndex = [] {
+        static constexpr const char* kGroups[] = {
+            "doc docx odt rtf pages",
+            "xls xlsx xlsm xlsb csv tsv ods numbers",
+            "ppt pptx odp key",
+            "pdf epub mobi djvu",
+            "gif jpg jpeg png svg webp bmp ico tif tiff heic heif avif psd ai fig xd sketch raw cr2 nef",
+            "zip rar 7z tar gz tgz bz2 xz zst iso dmg cab",
+            "mp4 mov avi mkv webm m4v mpg mpeg wmv flv 3gp ogv",
+            "mp3 wav flac aac ogg oga opus m4a wma mid midi aiff",
+            "js ts jsx tsx py cpp c h hpp cs java kt go rs rb php swift dart sh bash zsh ps1 bat sql html htm css scss json xml yaml yml toml ini env qml vue svelte",
+            "exe msi apk aab ipa deb rpm appimage flatpak snap pkg jar bin run",
+            "db sqlite sqlite3 bak zbak ttf otf woff woff2 dwg dxf stl obj fbx blend",
+            "txt log md markdown rst tex srt vtt ass ics vcf",
+        };
+        QHash<QString, int> out;
+        for (int i = 0; i < int(std::size(kGroups)); ++i) {
+            const QStringList exts = QString::fromLatin1(kGroups[i]).split(QLatin1Char(' '));
+            for (const QString& e : exts) out.insert(e, i);
+        }
+        return out;
+    }();
+    return kIndex.value(ext, 12);
+}
+
+
+QString TextUtils::relativeTime(double ts, const QString& fallback, double nowMs, bool english) const {
+    if (ts < 946684800000.0) return fallback;
+    const qint64 diffMin = qint64(std::floor((nowMs - ts) / 60000.0));
+    if (diffMin < 1) return english ? QStringLiteral("Now") : QStringLiteral("Vừa xong");
+    if (diffMin < 60) return QString::number(diffMin) + (english ? QStringLiteral(" min") : QStringLiteral(" phút"));
+    const qint64 diffHour = diffMin / 60;
+    if (diffHour < 24) return QString::number(diffHour) + (english ? QStringLiteral(" h") : QStringLiteral(" giờ"));
+    const qint64 diffDay = diffHour / 24;
+    if (diffDay < 7) return QString::number(diffDay) + (english ? QStringLiteral(" d") : QStringLiteral(" ngày"));
+    return formatLocalTime(ts, QStringLiteral("dd/MM"));
+}
+
+QString TextUtils::dayKeyLabel(const QString& key, bool english) const {
+    if (key.isEmpty()) return {};
+    const QDate day = QDate::fromString(key, QStringLiteral("yyyy-MM-dd"));
+    if (!day.isValid()) return key;
+    const qint64 diff = day.daysTo(QDate::currentDate());
+    if (diff == 0) return english ? QStringLiteral("Today") : QStringLiteral("Hôm nay");
+    if (diff == 1) return english ? QStringLiteral("Yesterday") : QStringLiteral("Hôm qua");
+    return day.toString(QStringLiteral("dd/MM/yyyy"));
 }
 
 }

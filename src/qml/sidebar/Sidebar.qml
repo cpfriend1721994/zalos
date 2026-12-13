@@ -1274,6 +1274,11 @@ Rectangle {
             Keys.onRightPressed: function(event) {
                 if (ZaloClient.currentConversationId !== "") { root.focusChatRequested(); event.accepted = true; }
             }
+            onVisibleChanged: if (convList.visible) convList.claimIdleFocus()
+            function claimIdleFocus(): void {
+                const current = convList.Window.activeFocusItem;
+                if (current === null || current === convList.Window.contentItem) convList.forceActiveFocus();
+            }
 
             property bool pinnedToTop: true
             onMovementEnded: convList.pinnedToTop = convList.atYBeginning

@@ -74,4 +74,22 @@ QtObject {
     readonly property int radiusMedium: dp(10)
     readonly property int radiusLarge: dp(16)
     readonly property int radiusRound: 999
+
+    function fileTypeColor(ext: string): color {
+        switch (TextUtils.fileTypeIndex(ext)) {
+        case 0: return "#2B579A";
+        case 1: return "#217346";
+        case 2: return "#D24726";
+        case 3: return "#E2574C";
+        case 4: return "#2E9E6B";
+        case 5: return "#8E6E53";
+        case 6: return "#7E57C2";
+        case 7: return "#EC407A";
+        case 8: return "#0288D1";
+        case 9: return "#D97706";
+        case 10: return "#00897B";
+        case 11: return "#607D8B";
+        default: return "#8A94A6";
+        }
+    }
 }

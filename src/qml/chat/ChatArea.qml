@@ -365,10 +365,7 @@ Rectangle {
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
     readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
     function isSelectedId(msgId: string): bool {
-        for (let i = 0; i < root.selectedIds.length; ++i) {
-            if (root.selectedIds[i] === msgId) return true;
-        }
-        return false;
+        return root.selectedIds.indexOf(msgId) >= 0;
     }
 
     Timer {
@@ -1408,6 +1405,12 @@ Rectangle {
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         msgInput.forceActiveFocus();
                         event.accepted = true;
+                    } else if (event.key === Qt.Key_Left && event.modifiers === Qt.NoModifier && !UiWindow.isChatFocused) {
+                        root.focusSidebarRequested();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Escape && !UiWindow.isChatFocused) {
+                        if (!root.handleEscape()) root.focusSidebarRequested();
+                        event.accepted = true;
                     } else if (event.text !== "" && event.text >= " "
                                && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0) {
                         msgInput.forceActiveFocus();
@@ -2445,6 +2448,13 @@ Rectangle {
                                     if (root.suggestMode !== "") root.updateSuggestions();
                                 }
                                 Keys.onUpPressed: function(event) {
+                                    if (root.suggestCount === 0 && msgInput.text === "" && msgInput.preeditText === ""
+                                            && event.modifiers === Qt.NoModifier && messageList.visible) {
+                                        messageList.forceActiveFocus();
+                                        messageList.scrollMessagesBy(-Theme.dp(64));
+                                        event.accepted = true;
+                                        return;
+                                    }
                                     if (root.suggestCount === 0) { event.accepted = false; return; }
                                     root.suggestIndex = (root.suggestIndex + root.suggestCount - 1) % root.suggestCount;
                                 }

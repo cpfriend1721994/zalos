@@ -25,22 +25,6 @@ Item {
         return fallback || "";
     }
 
-    function fileColor(ext: string): color {
-        if (ext === "doc" || ext === "docx" || ext === "odt" || ext === "rtf" || ext === "pages") return "#2B579A";
-        if (ext === "xls" || ext === "xlsx" || ext === "xlsm" || ext === "xlsb" || ext === "csv" || ext === "tsv" || ext === "ods" || ext === "numbers") return "#217346";
-        if (ext === "ppt" || ext === "pptx" || ext === "odp" || ext === "key") return "#D24726";
-        if (ext === "pdf" || ext === "epub" || ext === "mobi" || ext === "djvu") return "#E2574C";
-        if (ext === "gif" || ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "svg" || ext === "webp" || ext === "bmp" || ext === "ico" || ext === "tif" || ext === "tiff" || ext === "heic" || ext === "heif" || ext === "avif" || ext === "psd" || ext === "ai" || ext === "fig" || ext === "xd" || ext === "sketch" || ext === "raw" || ext === "cr2" || ext === "nef") return "#2E9E6B";
-        if (ext === "zip" || ext === "rar" || ext === "7z" || ext === "tar" || ext === "gz" || ext === "tgz" || ext === "bz2" || ext === "xz" || ext === "zst" || ext === "iso" || ext === "dmg" || ext === "cab") return "#8E6E53";
-        if (ext === "mp4" || ext === "mov" || ext === "avi" || ext === "mkv" || ext === "webm" || ext === "m4v" || ext === "mpg" || ext === "mpeg" || ext === "wmv" || ext === "flv" || ext === "3gp" || ext === "ogv") return "#7E57C2";
-        if (ext === "mp3" || ext === "wav" || ext === "flac" || ext === "aac" || ext === "ogg" || ext === "oga" || ext === "opus" || ext === "m4a" || ext === "wma" || ext === "mid" || ext === "midi" || ext === "aiff") return "#EC407A";
-        if (ext === "js" || ext === "ts" || ext === "jsx" || ext === "tsx" || ext === "py" || ext === "cpp" || ext === "c" || ext === "h" || ext === "hpp" || ext === "cs" || ext === "java" || ext === "kt" || ext === "go" || ext === "rs" || ext === "rb" || ext === "php" || ext === "swift" || ext === "dart" || ext === "sh" || ext === "bash" || ext === "zsh" || ext === "ps1" || ext === "bat" || ext === "sql" || ext === "html" || ext === "htm" || ext === "css" || ext === "scss" || ext === "json" || ext === "xml" || ext === "yaml" || ext === "yml" || ext === "toml" || ext === "ini" || ext === "env" || ext === "qml" || ext === "vue" || ext === "svelte") return "#0288D1";
-        if (ext === "exe" || ext === "msi" || ext === "apk" || ext === "aab" || ext === "ipa" || ext === "deb" || ext === "rpm" || ext === "appimage" || ext === "flatpak" || ext === "snap" || ext === "pkg" || ext === "jar" || ext === "bin" || ext === "run") return "#D97706";
-        if (ext === "db" || ext === "sqlite" || ext === "sqlite3" || ext === "bak" || ext === "zbak" || ext === "ttf" || ext === "otf" || ext === "woff" || ext === "woff2" || ext === "dwg" || ext === "dxf" || ext === "stl" || ext === "obj" || ext === "fbx" || ext === "blend") return "#00897B";
-        if (ext === "txt" || ext === "log" || ext === "md" || ext === "markdown" || ext === "rst" || ext === "tex" || ext === "srt" || ext === "vtt" || ext === "ass" || ext === "ics" || ext === "vcf") return "#607D8B";
-        return "#8A94A6";
-    }
-
     function statusLabel(status: string): string {
         if (status === "sending") return I18n.t("Đang gửi", "Sending");
         if (status === "seen") return I18n.t("Đã xem", "Seen");
@@ -533,7 +517,7 @@ Item {
 
                 Loader {
                     id: shareHeaderLoader
-                    active: JsonField.str(msgRow.extra, "sharedMsgId").length > 0
+                    active: extraView.sharedMsgId !== ""
                     visible: active
                     sourceComponent: Item {
                         id: shareHeader
@@ -552,20 +536,20 @@ Item {
                                 ZAvatar {
                                     anchors.fill: shareAvatarBox
                                     size: 22
-                                    avatarUrl: JsonField.str(msgRow.extra, "sharedAvatar")
-                                    name: JsonField.str(msgRow.extra, "sharedName")
+                                    avatarUrl: extraView.sharedAvatar
+                                    name: extraView.sharedName
                                     showStatusDot: false
                                 }
                                 MouseArea {
                                     anchors.fill: shareAvatarBox
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.openMessageFromSearch(JsonField.str(msgRow.extra, "sharedConvId"), JsonField.str(msgRow.extra, "sharedMsgId"))
+                                    onClicked: ZaloClient.openMessageFromSearch(extraView.sharedConvId, extraView.sharedMsgId)
                                 }
                             }
                             Text {
                                 width: Math.min(implicitWidth, shareHeader.width - Theme.dp(40))
                                 textFormat: Text.PlainText
-                                text: I18n.t("Đã chia sẻ từ ", "Shared from ") + JsonField.str(msgRow.extra, "sharedConvName")
+                                text: I18n.t("Đã chia sẻ từ ", "Shared from ") + extraView.sharedConvName
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
@@ -1048,7 +1032,7 @@ Item {
                                     Layout.preferredWidth: Theme.dp(40)
                                     Layout.preferredHeight: Theme.dp(48)
                                     radius: Theme.dp(6)
-                                    color: msgRow.fileColor(fileCard.ext)
+                                    color: Theme.fileTypeColor(fileCard.ext)
                                     Text {
                                         textFormat: Text.PlainText
                                         anchors.centerIn: parent

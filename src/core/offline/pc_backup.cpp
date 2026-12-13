@@ -401,7 +401,8 @@ KeyPtr takeLoginKey(QByteArray& response, const QString& owner) {
 
 bool unpack(const QString& source, const QString& directory, const QString& uid,
             KeyPtr key, const Cancel& cancel, QString* error) {
-    if (!QRegularExpression(QStringLiteral("^[0-9]+$")).match(uid).hasMatch())
+    static const QRegularExpression kDigits(QStringLiteral("^[0-9]+$"));
+    if (!kDigits.match(uid).hasMatch())
         return fail(error, QStringLiteral("Invalid account UID."));
     if (!QDir().mkpath(directory)) return fail(error, QStringLiteral("Cannot create staging directory."));
     QFile input(source);

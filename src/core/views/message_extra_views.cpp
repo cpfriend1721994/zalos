@@ -178,6 +178,11 @@ void MessageExtraView::refresh() {
     const QVariantList own = map.value(QStringLiteral("stickers")).toList();
     m_stickers = !own.isEmpty() ? own : (m_suggestStickers ? m_fallbackStickers : QVariantList());
     m_desc = m_suggestStickers && m_stickers.isEmpty() ? QString() : textOf(map, QStringLiteral("desc"));
+    m_sharedMsgId = textOf(map, QStringLiteral("sharedMsgId"));
+    m_sharedConvId = textOf(map, QStringLiteral("sharedConvId"));
+    m_sharedConvName = textOf(map, QStringLiteral("sharedConvName"));
+    m_sharedName = textOf(map, QStringLiteral("sharedName"));
+    m_sharedAvatar = textOf(map, QStringLiteral("sharedAvatar"));
     m_stickerViews.resize(this, m_stickers.size());
     for (qsizetype i = 0; i < m_stickers.size(); ++i) m_stickerViews[i]->apply(m_stickers.at(i).toMap());
     emit changed();

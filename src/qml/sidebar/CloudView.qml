@@ -38,17 +38,26 @@ Rectangle {
     readonly property bool liveDocs: ZaloClient.currentConversationId.length > 0
                                      && ZaloClient.currentConversationId === ZaloClient.myCloudId
 
-    function countFor(key: string): int {
-        if (key === "all") return root.allItems.length;
-        let n = 0;
+    property list<int> tabCounts: []
+    function recount(): void {
+        let media = 0;
+        let file = 0;
+        let link = 0;
+        let map = 0;
+        let bank = 0;
         for (let i = 0; i < root.allItems.length; ++i) {
-            if (JsonField.str(root.allItems[i], "itemType") === key) n += 1;
+            const type = JsonField.str(root.allItems[i], "itemType");
+            if (type === "media") ++media;
+            else if (type === "file") ++file;
+            else if (type === "link") ++link;
+            else if (type === "map") ++map;
+            else if (type === "bank") ++bank;
         }
-        return n;
+        root.tabCounts = [root.allItems.length, media, file, link, map, bank];
     }
 
     function tabText(index: int): string {
-        return root.tabLabels[index] + " (" + root.countFor(root.tabKeys[index]) + ")";
+        return root.tabLabels[index] + " (" + (index < root.tabCounts.length ? root.tabCounts[index] : 0) + ")";
     }
 
     function computeDisplayItems(): var {
@@ -68,31 +77,6 @@ Rectangle {
         });
         else out.sort(function(a, b) { return JsonField.num(b, "fileSize") - JsonField.num(a, "fileSize"); });
         return out;
-    }
-
-    function dayLabel(key: string): string {
-        if (key.length === 0) return "";
-        const now = Date.now();
-        if (key === TextUtils.formatLocalTime(now, "yyyy-MM-dd")) return I18n.t("Hôm nay", "Today");
-        if (key === TextUtils.formatLocalTime(now - 86400000, "yyyy-MM-dd")) return I18n.t("Hôm qua", "Yesterday");
-        const parts = key.split("-");
-        return parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : key;
-    }
-
-    function fileColor(ext: string): color {
-        if (ext === "doc" || ext === "docx" || ext === "odt" || ext === "rtf" || ext === "pages") return "#2B579A";
-        if (ext === "xls" || ext === "xlsx" || ext === "xlsm" || ext === "xlsb" || ext === "csv" || ext === "tsv" || ext === "ods" || ext === "numbers") return "#217346";
-        if (ext === "ppt" || ext === "pptx" || ext === "odp" || ext === "key") return "#D24726";
-        if (ext === "pdf" || ext === "epub" || ext === "mobi" || ext === "djvu") return "#E2574C";
-        if (ext === "gif" || ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "svg" || ext === "webp" || ext === "bmp" || ext === "ico" || ext === "tif" || ext === "tiff" || ext === "heic" || ext === "heif" || ext === "avif" || ext === "psd" || ext === "ai" || ext === "fig" || ext === "xd" || ext === "sketch" || ext === "raw" || ext === "cr2" || ext === "nef") return "#2E9E6B";
-        if (ext === "zip" || ext === "rar" || ext === "7z" || ext === "tar" || ext === "gz" || ext === "tgz" || ext === "bz2" || ext === "xz" || ext === "zst" || ext === "iso" || ext === "dmg" || ext === "cab") return "#8E6E53";
-        if (ext === "mp4" || ext === "mov" || ext === "avi" || ext === "mkv" || ext === "webm" || ext === "m4v" || ext === "mpg" || ext === "mpeg" || ext === "wmv" || ext === "flv" || ext === "3gp" || ext === "ogv") return "#7E57C2";
-        if (ext === "mp3" || ext === "wav" || ext === "flac" || ext === "aac" || ext === "ogg" || ext === "oga" || ext === "opus" || ext === "m4a" || ext === "wma" || ext === "mid" || ext === "midi" || ext === "aiff") return "#EC407A";
-        if (ext === "js" || ext === "ts" || ext === "jsx" || ext === "tsx" || ext === "py" || ext === "cpp" || ext === "c" || ext === "h" || ext === "hpp" || ext === "cs" || ext === "java" || ext === "kt" || ext === "go" || ext === "rs" || ext === "rb" || ext === "php" || ext === "swift" || ext === "dart" || ext === "sh" || ext === "bash" || ext === "zsh" || ext === "ps1" || ext === "bat" || ext === "sql" || ext === "html" || ext === "htm" || ext === "css" || ext === "scss" || ext === "json" || ext === "xml" || ext === "yaml" || ext === "yml" || ext === "toml" || ext === "ini" || ext === "env" || ext === "qml" || ext === "vue" || ext === "svelte") return "#0288D1";
-        if (ext === "exe" || ext === "msi" || ext === "apk" || ext === "aab" || ext === "ipa" || ext === "deb" || ext === "rpm" || ext === "appimage" || ext === "flatpak" || ext === "snap" || ext === "pkg" || ext === "jar" || ext === "bin" || ext === "run") return "#D97706";
-        if (ext === "db" || ext === "sqlite" || ext === "sqlite3" || ext === "bak" || ext === "zbak" || ext === "ttf" || ext === "otf" || ext === "woff" || ext === "woff2" || ext === "dwg" || ext === "dxf" || ext === "stl" || ext === "obj" || ext === "fbx" || ext === "blend") return "#00897B";
-        if (ext === "txt" || ext === "log" || ext === "md" || ext === "markdown" || ext === "rst" || ext === "tex" || ext === "srt" || ext === "vtt" || ext === "ass" || ext === "ics" || ext === "vcf") return "#607D8B";
-        return "#8A94A6";
     }
 
     function formatFileSize(bytes: real): string {
@@ -140,6 +124,7 @@ Rectangle {
 
     function refresh(): void {
         root.allItems = ZaloClient.cloudSharedItems("all");
+        root.recount();
         root.cloudItems = ZaloClient.cloudSharedItems(root.tabKeys[root.activeTab]);
         const kept = [];
         for (let i = 0; i < root.cloudItems.length; ++i) {
@@ -336,7 +321,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.dp(4)
                         textFormat: Text.PlainText
-                        text: root.dayLabel(daySection.section)
+                        text: TextUtils.dayKeyLabel(daySection.section, I18n.currentLanguage === "en")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
@@ -407,7 +392,7 @@ Rectangle {
                                 width: Theme.dp(40)
                                 height: Theme.dp(48)
                                 radius: Theme.dp(6)
-                                color: root.fileColor(TextUtils.fileExtension(JsonField.str(itemCard.modelData, "title")))
+                                color: Theme.fileTypeColor(TextUtils.fileExtension(JsonField.str(itemCard.modelData, "title")))
 
                                 Text {
                                     textFormat: Text.PlainText

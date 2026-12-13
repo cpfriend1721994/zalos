@@ -623,6 +623,20 @@ private slots:
                 QVERIFY2(pillTop <= 19.0 + 10.0 - 3.0, "the typing pill must fit in the gap under the last row");
             }
             if (mode == 0) {
+                auto* ml = window->findChild<QQuickItem*>("messageList");
+                auto* convList = window->findChild<QQuickItem*>("convList");
+                QVERIFY(ml != nullptr && convList != nullptr);
+                ml->forceActiveFocus();
+                QTRY_VERIFY(ml->hasActiveFocus());
+                QTest::keyClick(window, Qt::Key_Left);
+                QTRY_VERIFY2(convList->hasActiveFocus(), "Left in the message list must move focus to the chat list");
+                QTest::keyClick(window, Qt::Key_Right);
+                QTRY_VERIFY2(!convList->hasActiveFocus(), "Right in the chat list must move focus into the chat");
+                ml->forceActiveFocus();
+                QTest::keyClick(window, Qt::Key_Escape);
+                QTRY_VERIFY2(convList->hasActiveFocus(), "Escape in the message list must move focus to the chat list");
+            }
+            if (mode == 0) {
                 QList<QQuickItem*> rows;
                 std::function<void(QQuickItem*)> findRows = [&](QQuickItem* item) {
                     if (item->objectName() == QLatin1String("messageRow")) { rows.append(item); return; }

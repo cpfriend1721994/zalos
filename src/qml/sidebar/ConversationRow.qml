@@ -42,18 +42,6 @@ Rectangle {
     ListView.onPooled: conversationRow.reusing = true
     ListView.onReused: conversationRow.reusing = false
 
-    function relativeTime(ts: real, fallback: string, nowMs: double): string {
-        if (!ts || ts < 946684800000) return fallback || "";
-        var diffMin = Math.floor((nowMs - ts) / 60000);
-        if (diffMin < 1) return I18n.t("Vừa xong", "Now");
-        if (diffMin < 60) return diffMin + I18n.t(" phút", " min");
-        var diffHour = Math.floor(diffMin / 60);
-        if (diffHour < 24) return diffHour + I18n.t(" giờ", " h");
-        var diffDay = Math.floor(diffHour / 24);
-        if (diffDay < 7) return diffDay + I18n.t(" ngày", " d");
-        return TextUtils.formatLocalTime(ts, "dd/MM");
-    }
-
     width: listWidth
     height: rowHeight
     color: "transparent"
@@ -161,8 +149,9 @@ Rectangle {
                 Text {
                     textFormat: Text.PlainText
                     visible: text !== ""
-                    text: conversationRow.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
-                                                       (conversationRow.initialNow - conversationRow.lastTs) < 604800000 ? conversationRow.now : conversationRow.initialNow)
+                    text: TextUtils.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
+                                                 (conversationRow.initialNow - conversationRow.lastTs) < 604800000 ? conversationRow.now : conversationRow.initialNow,
+                                                 I18n.currentLanguage === "en")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: conversationRow.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
