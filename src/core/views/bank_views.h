@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/qr_image_provider.h"
 #include "views/view_list_pool.h"
 
 #include <QList>
@@ -27,15 +28,18 @@ public:
     int size() const { return m_size; }
     QList<bool> modules() const { return m_modules; }
     QString imageUrl() const { return m_imageUrl; }
+    void setBrandStyle();
 
 signals:
     void changed();
 
 private:
+    void render();
     QString m_text;
     int m_size{0};
     QList<bool> m_modules;
     QString m_imageUrl;
+    Platform::QrImageProvider::Style m_style{Platform::QrImageProvider::Style::Plain};
 };
 
 class BankQrView : public QrCodeView {

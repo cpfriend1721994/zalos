@@ -706,6 +706,13 @@ Item {
                     }
 
                     ProfileIconButton {
+                        objectName: "myQrButton"
+                        iconName: "qr_code"
+                        tooltipText: I18n.t("Mã QR của tôi", "My QR code")
+                        onClicked: myQrPopup.open()
+                    }
+
+                    ProfileIconButton {
                         objectName: "profileSelfShareContact"
                         visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId.length > 0
                         iconName: "contact_card"
@@ -1346,6 +1353,98 @@ Item {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    ZPopup {
+        id: myQrPopup
+        objectName: "myQrPopup"
+        parent: root
+        anchors.centerIn: parent
+        width: Math.min(root.width - 32, Theme.dp(360))
+        modal: true
+        padding: Theme.dp(20)
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onOpened: ZaloClient.loadMyQr()
+
+        background: Rectangle {
+            radius: Theme.dp(16)
+            color: ThemeManager.surfaceColor
+            border.color: ThemeManager.borderColor
+            border.width: 1
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Theme.dp(12)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: I18n.t("Mã QR của tôi", "My QR code")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSubtitle
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.textColor
+                }
+
+                ZIconButton {
+                    objectName: "myQrCloseButton"
+                    iconName: "close"
+                    iconSize: 18
+                    tooltip: I18n.t("Đóng", "Close")
+                    onClicked: myQrPopup.close()
+                }
+            }
+
+            Image {
+                objectName: "myQrImage"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Theme.dp(300)
+                Layout.preferredHeight: Theme.dp(300)
+                source: ZaloClient.myQr.imageUrl
+                smooth: true
+                mipmap: true
+                fillMode: Image.PreserveAspectFit
+            }
+
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+                text: I18n.t("Bạn bè có thể tìm và kết nối với bạn khi quét mã QR này. Chia sẻ để có nhiều bạn hơn.",
+                             "Friends can find and connect with you by scanning this QR code. Share it to get more friends.")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontCaption
+                color: ThemeManager.secondaryTextColor
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(10)
+
+                ZButton {
+                    objectName: "shareMyQrButton"
+                    Layout.fillWidth: true
+                    variant: "tonal"
+                    iconName: "share"
+                    text: I18n.t("Chia sẻ mã QR", "Share QR code")
+                    onClicked: ZaloClient.shareMyQr()
+                }
+
+                ZButton {
+                    objectName: "saveMyQrButton"
+                    Layout.fillWidth: true
+                    variant: "primary"
+                    iconName: "download"
+                    text: I18n.t("Tải mã QR về máy", "Save QR code")
+                    onClicked: ZaloClient.saveMyQrPng()
                 }
             }
         }

@@ -3,10 +3,13 @@
 #include "platform/background_portal.h"
 #include "platform/desktop_entry.h"
 #include "platform/print_portal.h"
+#include "platform/qr_image_provider.h"
 #include "platform/theme_manager.h"
 #include "platform/vulkan_probe.h"
 
+#include <QClipboard>
 #include <QCollator>
+#include <QGuiApplication>
 #include <QSysInfo>
 #include <QTimeZone>
 #include <algorithm>
@@ -241,6 +244,58 @@ void ZaloClient::setProfileFeedBlocked(bool blocked) {
                 ? L("Người này không còn xem được nhật ký của bạn", "This person can no longer view your diary")
                 : L("Người này đã xem được nhật ký của bạn trở lại", "This person can view your diary again"));
         });
+}
+
+Views::QrCodeView* ZaloClient::myQr() {
+    if (!m_myQr) {
+        m_myQr = new Views::QrCodeView(this);
+        m_myQr->setBrandStyle();
+    }
+    return m_myQr;
+}
+
+void ZaloClient::loadMyQr() {
+    if (!m_isLoggedIn || m_myUid.isEmpty()) return;
+    myQr();
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchUserQr({m_myUid}, [self](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || !self->m_myQr) return;
+        self->m_myQr->setText(ok ? data.toObject().value(self->m_myUid).toString() : QString());
+    });
+}
+
+QImage ZaloClient::myQrImage() {
+    const QString url = myQr()->imageUrl();
+    if (url.isEmpty()) return {};
+    Platform::QrImageProvider provider;
+    QSize size;
+    return provider.requestImage(url.mid(QStringLiteral("image://qr/").size()), &size, QSize(1024, 1024));
+}
+
+bool ZaloClient::saveMyQrPng() {
+    const QImage image = myQrImage();
+    if (image.isNull()) {
+        emit notice(L("Chưa có mã QR để tải về", "No QR code to save yet"));
+        return false;
+    }
+    const QString path = uniqueFilePath(downloadDirectory(), QStringLiteral("zalo-qr.png"));
+    if (!image.save(path, "PNG")) {
+        emit notice(L("Không lưu được mã QR", "Couldn't save the QR code"));
+        return false;
+    }
+    emit notice(L("Đã lưu mã QR vào thư mục tải về", "QR code saved to the downloads folder"));
+    return true;
+}
+
+bool ZaloClient::shareMyQr() {
+    const QImage image = myQrImage();
+    if (image.isNull()) {
+        emit notice(L("Chưa có mã QR để chia sẻ", "No QR code to share yet"));
+        return false;
+    }
+    QGuiApplication::clipboard()->setImage(image);
+    emit notice(L("Đã sao chép mã QR, dán vào cuộc trò chuyện để chia sẻ", "QR code copied; paste it into a chat to share it"));
+    return true;
 }
 
 void ZaloClient::updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio) {
@@ -1265,6 +1320,7 @@ void ZaloClient::setHideStrangers(bool val) {
     m_hideStrangers = val;
     m_conversationModel->setHideStrangers(val);
     setPref(QStringLiteral("settings/hideStrangers"), m_hideStrangers, &ZaloClient::settingsChanged);
+    rebuildContacts();
 }
 
 void ZaloClient::setNotifySound(bool val) {

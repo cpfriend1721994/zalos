@@ -11,15 +11,25 @@ QrCodeView::QrCodeView(QObject* parent) : QObject(parent) {}
 void QrCodeView::setText(const QString& text) {
     if (text == m_text) return;
     m_text = text;
+    render();
+}
+
+void QrCodeView::setBrandStyle() {
+    if (m_style == Platform::QrImageProvider::Style::ZaloBrand) return;
+    m_style = Platform::QrImageProvider::Style::ZaloBrand;
+    render();
+}
+
+void QrCodeView::render() {
     m_size = 0;
     m_modules.clear();
     m_imageUrl.clear();
-    if (!text.isEmpty()) {
-        if (const auto qr = Network::QrEncoder::encodeBytes(text.toUtf8())) {
+    if (!m_text.isEmpty()) {
+        if (const auto qr = Network::QrEncoder::encodeBytes(m_text.toUtf8())) {
             m_size = qr->size;
             m_modules.reserve(static_cast<qsizetype>(qr->modules.size()));
             for (uint8_t module : qr->modules) m_modules.append(module != 0);
-            m_imageUrl = Platform::QrImageProvider::publish(m_size, m_modules, Platform::QrImageProvider::Style::Plain);
+            m_imageUrl = Platform::QrImageProvider::publish(m_size, m_modules, m_style);
         }
     }
     emit changed();

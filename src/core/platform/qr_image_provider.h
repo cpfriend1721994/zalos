@@ -8,7 +8,7 @@ namespace Zalos::Core::Platform {
 
 class QrImageProvider : public QQuickImageProvider {
 public:
-    enum class Style { Plain, ZaloEyes };
+    enum class Style { Plain, ZaloEyes, ZaloBrand };
 
     QrImageProvider();
     QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override;

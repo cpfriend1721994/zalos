@@ -114,6 +114,8 @@ public:
     void upsertConversation(const ConversationItem& item);
     void setConversations(const QVector<ConversationItem>& items);
     const QVector<ConversationItem>& conversations() const { return m_allItems; }
+    bool isOfficialConversation(const ConversationItem& item) const;
+    bool isStrangerConversation(const ConversationItem& item) const;
     bool contains(const QString& convId) const;
     ConversationItem conversation(const QString& convId) const;
     QString adjacentId(const QString& convId, int delta) const;

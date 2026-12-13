@@ -764,6 +764,12 @@ public:
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE void closeUserProfile();
     Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
+    Q_INVOKABLE void loadMyQr();
+    Q_INVOKABLE bool saveMyQrPng();
+    Q_INVOKABLE bool shareMyQr();
+    QImage myQrImage();
+    Q_PROPERTY(Zalos::Core::Views::QrCodeView* myQr READ myQr CONSTANT FINAL)
+    Zalos::Core::Views::QrCodeView* myQr();
     Q_INVOKABLE void updateMyStatus(const QString& status);
     Q_INVOKABLE void blockUser(const QString& userId);
     Q_INVOKABLE void unblockUser(const QString& userId);
@@ -1348,6 +1354,7 @@ private:
     QHash<QString, qint64> m_autoDeleteTtl;
     QSet<QString> m_historyLoaded;
     QString m_myUid;
+    Views::QrCodeView* m_myQr{nullptr};
     bool m_restoringSession{false};
     int m_restoreAttempts{0};
     qint64 m_lastClientId{0};

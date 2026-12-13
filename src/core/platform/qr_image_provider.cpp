@@ -1,5 +1,7 @@
 #include "qr_image_provider.h"
 
+#include <QFont>
+#include <QFontMetricsF>
 #include <QHash>
 #include <QMutex>
 #include <QMutexLocker>
@@ -46,6 +48,61 @@ void drawRounded(QPainter& p, const QRectF& rect, qreal radius, const QColor& co
     p.fillPath(path, color);
 }
 
+void drawBrandFinder(QPainter& p, qreal cell, int quiet, int mx, int my) {
+    const QPointF origin((mx + quiet) * cell, (my + quiet) * cell);
+    p.setBrush(Qt::black);
+    p.drawRoundedRect(QRectF(origin, QSizeF(7 * cell, 7 * cell)), 2.2 * cell, 2.2 * cell, Qt::AbsoluteSize);
+    p.setBrush(Qt::white);
+    p.drawRoundedRect(QRectF(origin + QPointF(cell, cell), QSizeF(5 * cell, 5 * cell)), 1.4 * cell, 1.4 * cell, Qt::AbsoluteSize);
+    p.setBrush(Qt::black);
+    p.drawRoundedRect(QRectF(origin + QPointF(2 * cell, 2 * cell), QSizeF(3 * cell, 3 * cell)), 0.9 * cell, 0.9 * cell, Qt::AbsoluteSize);
+}
+
+void drawBrandBadge(QPainter& p, qreal cell, int quiet, int dim) {
+    const QPointF centre((quiet + dim / 2.0) * cell, (quiet + dim / 2.0) * cell);
+    const qreal radius = dim * cell * 0.125;
+    const QString text = QStringLiteral("Zalo");
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawEllipse(centre, radius * 1.18, radius * 1.18);
+    p.setBrush(Qt::black);
+    p.drawEllipse(centre, radius, radius);
+    QFont font;
+    font.setBold(true);
+    font.setPixelSize(qMax(1, qRound(radius * 0.8)));
+    const qreal maxWidth = radius * 1.5;
+    const qreal width = QFontMetricsF(font).horizontalAdvance(text);
+    if (width > maxWidth) font.setPixelSize(qMax(1, qRound(font.pixelSize() * maxWidth / width)));
+    p.setFont(font);
+    p.setPen(Qt::white);
+    p.drawText(QRectF(centre.x() - radius, centre.y() - radius, 2 * radius, 2 * radius), Qt::AlignCenter, text);
+}
+
+QImage renderBrand(const QrEntry& entry, int pixels) {
+    constexpr int quiet = 4;
+    const int total = entry.dim + 2 * quiet;
+    const qreal cell = static_cast<qreal>(pixels) / total;
+    QImage image(pixels, pixels, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::white);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::black);
+    for (int y = 0; y < entry.dim; ++y) {
+        for (int x = 0; x < entry.dim; ++x) {
+            const bool finder = (x < 7 && y < 7) || (x >= entry.dim - 7 && y < 7) || (x < 7 && y >= entry.dim - 7);
+            if (finder || !entry.modules.at(y * entry.dim + x)) continue;
+            p.drawEllipse(QRectF((x + quiet) * cell, (y + quiet) * cell, cell, cell).adjusted(cell * 0.06, cell * 0.06, -cell * 0.06, -cell * 0.06));
+        }
+    }
+    drawBrandFinder(p, cell, quiet, 0, 0);
+    drawBrandFinder(p, cell, quiet, entry.dim - 7, 0);
+    drawBrandFinder(p, cell, quiet, 0, entry.dim - 7);
+    drawBrandBadge(p, cell, quiet, entry.dim);
+    p.end();
+    return image;
+}
+
 void drawZaloEye(QPainter& p, qreal cell, int quiet, int mx, int my) {
     const QPointF origin((mx + quiet) * cell, (my + quiet) * cell);
     const QColor blue(QStringLiteral("#0068FF"));
@@ -76,6 +133,11 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
         entry = registry().value(id);
     }
     const int pixels = requestedSize.isValid() ? qMax(requestedSize.width(), requestedSize.height()) : kDefaultPixels;
+    if (entry.dim > 0 && entry.style == Style::ZaloBrand) {
+        QImage branded = renderBrand(entry, pixels);
+        if (size) *size = branded.size();
+        return branded;
+    }
     if (entry.dim <= 0) {
         QImage blank(pixels, pixels, QImage::Format_ARGB32_Premultiplied);
         blank.fill(Qt::white);

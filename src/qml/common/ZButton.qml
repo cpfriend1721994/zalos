@@ -7,7 +7,8 @@ T.Button {
     property string variant: "primary"
     property string iconName: ""
     property bool active: false
-    readonly property bool filled: variant === "primary" || variant === "danger"
+    readonly property color dangerHoverColor: Qt.darker(Theme.badgeRed, 1.1)
+    readonly property bool filled: variant === "primary" || variant === "danger" || variant === "accent"
 
     implicitHeight: Theme.dp(34)
     implicitWidth: Math.max(Theme.dp(72), row.implicitWidth + Theme.dp(24))
@@ -23,7 +24,8 @@ T.Button {
         color: {
             if (control.themedDisabled) return ThemeManager.disabledButtonFillColor;
             switch (control.variant) {
-            case "danger": return control.hovered || control.pressed ? Qt.darker(Theme.badgeRed, 1.1) : Theme.badgeRed;
+            case "danger": return control.hovered || control.pressed ? control.dangerHoverColor : Theme.badgeRed;
+            case "accent": return control.hovered || control.pressed ? ThemeManager.accentHoverColor : ThemeManager.accentColor;
             case "secondary": return control.pressed || control.hovered ? ThemeManager.secondaryButtonHoverColor : ThemeManager.secondaryButtonFillColor;
             case "tonal": return control.hovered || control.pressed ? ThemeManager.tonalButtonHoverColor : ThemeManager.tonalButtonFillColor;
             }

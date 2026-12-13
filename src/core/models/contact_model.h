@@ -31,6 +31,8 @@ class ContactModel : public QAbstractListModel {
     Q_PROPERTY(int friendCount READ friendCount NOTIFY countChanged FINAL)
     Q_PROPERTY(int groupCount READ groupCount NOTIFY countChanged FINAL)
     Q_PROPERTY(int inviteCount READ inviteCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(int oaCount READ oaCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(int strangerCount READ strangerCount NOTIFY countChanged FINAL)
 
 public:
     enum Roles {
@@ -56,6 +58,8 @@ public:
     int friendCount() const { return m_friendCount; }
     int groupCount() const { return m_groupCount; }
     int inviteCount() const { return m_inviteCount; }
+    int oaCount() const { return m_oaCount; }
+    int strangerCount() const { return m_strangerCount; }
 
     Q_INVOKABLE void setCategoryFilter(const QString& category);
     Q_INVOKABLE void setSearchFilter(const QString& query);
@@ -85,6 +89,8 @@ private:
     int m_friendCount{0};
     int m_groupCount{0};
     int m_inviteCount{0};
+    int m_oaCount{0};
+    int m_strangerCount{0};
 };
 
 }

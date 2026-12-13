@@ -77,7 +77,11 @@ void ContactModel::recomputeCounts() {
     int friends = 0;
     int groups = 0;
     int invites = 0;
+    int oas = 0;
+    int strangers = 0;
     for (const auto& item : m_allItems) {
+        if (item.category == QLatin1String("oa")) ++oas;
+        if (item.category == QLatin1String("strangers")) ++strangers;
         if (!item.isGroup && item.category == QLatin1String("friends")) ++friends;
         if (item.isGroup || item.category == QLatin1String("groups")) ++groups;
         if (item.category == QLatin1String("invites")) ++invites;
@@ -85,6 +89,8 @@ void ContactModel::recomputeCounts() {
     m_friendCount = friends;
     m_groupCount = groups;
     m_inviteCount = invites;
+    m_oaCount = oas;
+    m_strangerCount = strangers;
 }
 
 void ContactModel::setCategoryFilter(const QString& category) {
@@ -219,6 +225,8 @@ void ContactModel::clearAll() {
     m_friendCount = 0;
     m_groupCount = 0;
     m_inviteCount = 0;
+    m_oaCount = 0;
+    m_strangerCount = 0;
     endResetModel();
     emit countChanged();
 }

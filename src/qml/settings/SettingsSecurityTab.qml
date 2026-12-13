@@ -81,6 +81,8 @@ ColumnLayout {
         }
     }
 
+    PasscodePopup { id: passcodePopup }
+
     SettingsSectionTitle { text: I18n.t("Bảo mật & thiết bị", "Security & devices") }
 
     Rectangle {
@@ -90,16 +92,7 @@ ColumnLayout {
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
-        property string passcodeAction: ""
-        property string feedback: ""
-        property bool feedbackOk: false
         readonly property string lockShortcut: ZaloClient.shortcuts.primaryText("app.lock") || "Ctrl+L"
-
-        function resetInputs(): void {
-            currentPasscode.text = "";
-            newPasscode.text = "";
-            confirmPasscode.text = "";
-        }
 
         ColumnLayout {
             id: lockCol
@@ -142,25 +135,38 @@ ColumnLayout {
                                    ? I18n.t("Đang bật", "Enabled")
                                    : I18n.t("Chưa bật", "Off")
                         }
+
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    RowLayout {
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: I18n.t("Tự khóa cửa sổ lúc mở, khi nhấn %1 hoặc lúc không dùng; ẩn nội dung thông báo khi đang khóa.",
-                                     "Locks the window on launch, on %1, or when idle; hides notification content while locked.")
-                              .arg(lockCard.lockShortcut)
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
+                        spacing: Theme.dp(12)
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: I18n.t("Tự khóa khi mở app, khi nhấn %1 hoặc khi không dùng; ẩn nội dung thông báo lúc khóa. Chỉ khóa giao diện trên máy này, tin nhắn lưu cục bộ không mã hóa thêm.",
+                                         "Locks on launch, on %1, or when idle, and hides notification content. Only locks the window on this computer; saved messages are not encrypted further.")
+                                  .arg(lockCard.lockShortcut)
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            color: ThemeManager.secondaryTextColor
+                        }
+                        ZButton {
+                            objectName: "setPasscodeButton"
+                            Layout.alignment: Qt.AlignVCenter
+                            visible: !ZaloClient.appLock.hasPasscode
+                            variant: "accent"
+                            text: I18n.t("Đặt mã khóa", "Set passcode")
+                            onClicked: passcodePopup.start("set")
+                        }
                     }
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                visible: ZaloClient.appLock.hasPasscode && lockCard.passcodeAction === ""
+                visible: ZaloClient.appLock.hasPasscode
                 spacing: Theme.dp(8)
 
                 Text {
@@ -191,19 +197,7 @@ ColumnLayout {
 
             Flow {
                 Layout.fillWidth: true
-                visible: lockCard.passcodeAction === ""
                 spacing: Theme.dp(8)
-
-                ZButton {
-                    visible: !ZaloClient.appLock.hasPasscode
-                    variant: "primary"
-                    iconName: "lock"
-                    text: I18n.t("Đặt mã khóa", "Set passcode")
-                    onClicked: {
-                        lockCard.feedback = "";
-                        lockCard.passcodeAction = "set";
-                    }
-                }
 
                 ZButton {
                     visible: ZaloClient.appLock.hasPasscode
@@ -220,139 +214,17 @@ ColumnLayout {
                     visible: ZaloClient.appLock.hasPasscode
                     variant: "secondary"
                     text: I18n.t("Đổi mã", "Change passcode")
-                    onClicked: {
-                        lockCard.feedback = "";
-                        lockCard.passcodeAction = "change";
-                    }
+                    onClicked: passcodePopup.start("change")
                 }
 
                 ZButton {
                     visible: ZaloClient.appLock.hasPasscode
                     variant: "danger"
                     text: I18n.t("Xóa mã", "Remove passcode")
-                    onClicked: {
-                        lockCard.feedback = "";
-                        lockCard.passcodeAction = "remove";
-                    }
+                    onClicked: passcodePopup.start("remove")
                 }
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: lockCard.passcodeAction !== ""
-                spacing: Theme.dp(8)
-
-                ZTextField {
-                    id: currentPasscode
-                    Layout.fillWidth: true
-                    visible: lockCard.passcodeAction === "change" || lockCard.passcodeAction === "remove"
-                    echoMode: TextInput.Password
-                    placeholderText: I18n.t("Mã hiện tại", "Current passcode")
-                }
-
-                ZTextField {
-                    id: newPasscode
-                    Layout.fillWidth: true
-                    visible: lockCard.passcodeAction === "set" || lockCard.passcodeAction === "change"
-                    echoMode: TextInput.Password
-                    placeholderText: I18n.t("Mã mới", "New passcode")
-                }
-
-                ZTextField {
-                    id: confirmPasscode
-                    objectName: "confirmPasscodeInput"
-                    Layout.fillWidth: true
-                    visible: (lockCard.passcodeAction === "set" || lockCard.passcodeAction === "change") && newPasscode.text.length > 0
-                    echoMode: TextInput.Password
-                    placeholderText: I18n.t("Nhập lại mã mới", "Re-enter new passcode")
-                    onAccepted: if (savePasscodeButton.enabled) savePasscodeButton.clicked()
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: lockCard.passcodeAction !== "remove"
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                    text: newPasscode.text.length > 0 && confirmPasscode.text.length > 0 && confirmPasscode.text !== newPasscode.text
-                          ? I18n.t("Hai lần nhập chưa khớp.", "The two entries do not match.")
-                          : I18n.t("Ít nhất 4 ký tự.", "At least 4 characters.")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontCaption
-                    color: newPasscode.text.length > 0 && confirmPasscode.text.length > 0 && confirmPasscode.text !== newPasscode.text
-                           ? Theme.badgeRed : ThemeManager.secondaryTextColor
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(8)
-
-                    ZButton {
-                        id: savePasscodeButton
-                        visible: lockCard.passcodeAction !== "remove"
-                        variant: "primary"
-                        text: lockCard.passcodeAction === "change" ? I18n.t("Lưu mã mới", "Save new passcode") : I18n.t("Đặt mã", "Set passcode")
-                        enabled: (lockCard.passcodeAction !== "change" || currentPasscode.text.length > 0)
-                                 && newPasscode.text.length >= 4
-                                 && confirmPasscode.text === newPasscode.text
-                        onClicked: {
-                            const ok = ZaloClient.appLock.setPasscode(currentPasscode.text, newPasscode.text);
-                            lockCard.feedbackOk = ok;
-                            lockCard.feedback = ok ? I18n.t("Đã lưu mã khóa.", "Passcode saved.")
-                                                   : I18n.t("Mã hiện tại không đúng.", "The current passcode is wrong.");
-                            lockCard.resetInputs();
-                            if (ok) lockCard.passcodeAction = "";
-                        }
-                    }
-
-                    ZButton {
-                        visible: lockCard.passcodeAction === "remove"
-                        variant: "danger"
-                        text: I18n.t("Xác nhận xóa mã", "Confirm removal")
-                        enabled: currentPasscode.text.length > 0
-                        onClicked: {
-                            const ok = ZaloClient.appLock.removePasscode(currentPasscode.text);
-                            lockCard.feedbackOk = ok;
-                            lockCard.feedback = ok ? I18n.t("Đã xóa mã khóa.", "Passcode removed.")
-                                                   : I18n.t("Mã hiện tại không đúng.", "The current passcode is wrong.");
-                            lockCard.resetInputs();
-                            if (ok) lockCard.passcodeAction = "";
-                        }
-                    }
-
-                    ZButton {
-                        variant: "secondary"
-                        text: I18n.t("Hủy", "Cancel")
-                        onClicked: {
-                            lockCard.resetInputs();
-                            lockCard.passcodeAction = "";
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-                }
-            }
-
-            Text {
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                visible: lockCard.feedback.length > 0
-                text: lockCard.feedback
-                color: lockCard.feedbackOk ? Theme.onlineGreen : Theme.badgeRed
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-            }
-
-            Text {
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: I18n.t("Lưu ý: mã chỉ khóa giao diện trên máy này, tin nhắn lưu cục bộ không được mã hóa thêm.",
-                             "Note: the passcode only locks the app window; messages saved on this computer are not additionally encrypted.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontCaption
-                color: ThemeManager.secondaryTextColor
-            }
         }
     }
 
@@ -403,20 +275,33 @@ ColumnLayout {
                                    ? I18n.t("Đã đặt PIN", "PIN set")
                                    : I18n.t("Chưa đặt", "Not set")
                         }
+
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    RowLayout {
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: ZaloClient.hiddenChats.hasHiddenPin
-                              ? I18n.t("Nhập mã PIN hoặc tên trò chuyện vào ô tìm kiếm để mở lại; mã PIN đồng bộ với Zalo trên điện thoại.",
-                                       "Type the PIN or conversation name in Search to reopen hidden chats; the PIN syncs with Zalo on your phone.")
-                              : I18n.t("Đặt mã PIN để giấu những cuộc trò chuyện riêng tư khỏi danh sách tin nhắn chính.",
-                                       "Set a PIN to hide private conversations from your main chat list.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
+                        spacing: Theme.dp(12)
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                              text: ZaloClient.hiddenChats.hasHiddenPin
+                                  ? I18n.t("Ẩn trò chuyện bằng menu chuột phải. Để mở lại, nhập mã PIN hoặc tên trò chuyện vào ô tìm kiếm. PIN đồng bộ với Zalo trên điện thoại.",
+                                  "Hide chats from the right-click menu. To reopen them, type the PIN or chat name in Search. The PIN syncs with Zalo on your phone.")
+                                  : I18n.t("Đặt mã PIN trước, sau đó ẩn trò chuyện riêng tư bằng menu chuột phải để đưa chúng khỏi danh sách chính.",
+                                  "Set a PIN first, then hide private chats from the right-click menu to remove them from the main list.")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            color: ThemeManager.secondaryTextColor
+                        }
+                        ZButton {
+                            objectName: "setHiddenPinButton"
+                            Layout.alignment: Qt.AlignVCenter
+                            visible: !ZaloClient.hiddenChats.hasHiddenPin
+                            variant: "accent"
+                            text: I18n.t("Đặt mã PIN", "Set PIN")
+                            onClicked: ZaloClient.requestHiddenFlow("setPin", "", false)
+                        }
                     }
                 }
             }
@@ -425,13 +310,6 @@ ColumnLayout {
                 objectName: "hiddenPinSettings"
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
-
-                ZButton {
-                    visible: !ZaloClient.hiddenChats.hasHiddenPin
-                    variant: "primary"
-                    text: I18n.t("Đặt mã PIN", "Set PIN")
-                    onClicked: ZaloClient.requestHiddenFlow("setPin", "", false)
-                }
 
                 ZButton {
                     visible: ZaloClient.hiddenChats.hasHiddenPin

@@ -58,6 +58,16 @@ private slots:
         QVERIFY(!client.isThreadMutedForTesting("u-hour"));
     }
 
+    void testMyQrIsEmptyBeforeLoginAndNotSaved() {
+        ZaloClient client;
+        QVERIFY(client.myQr() != nullptr);
+        QVERIFY(client.myQr()->imageUrl().isEmpty());
+        QVERIFY(!client.saveMyQrPng());
+        QSignalSpy spy(&client, &ZaloClient::notice);
+        QVERIFY(!client.saveMyQrPng());
+        QCOMPARE(spy.count(), 1);
+    }
+
     void testMuteControlRoutesReplayFlagToClient() {
         ZaloClient client;
         auto* session = client.apiClient()->session();

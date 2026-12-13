@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.4] - 2026-12-13
 
+### Added
+
+- **Contacts Tabs:** the contacts view has an Official accounts tab (OA) listing official accounts from your conversations, and a Strangers tab listing people who messaged you but are not friends. The Strangers tab is empty when Hide strangers is on.
+- **My QR Code:** the QR icon on your profile (next to Edit profile and Share contact card) opens your Zalo QR code with a close button, a button to copy it to the clipboard for sharing, and a button to save it as a PNG to the downloads folder.
+
 ### Changed
 
 - **Keyboard Focus Between Panes:** Left or Escape in the message list moves focus back to the chat list, Up in an empty composer moves focus to the message list, and the chat list takes keyboard focus when it appears, so the arrow keys work right after opening Zalos (#81).

@@ -385,6 +385,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsNotificationsTab.qml
         src/qml/settings/SettingsPrivacyTab.qml
         src/qml/settings/SettingsSecurityTab.qml
+        src/qml/settings/PasscodePopup.qml
         src/qml/settings/SettingsSectionTitle.qml
         src/qml/settings/SettingsSectionHint.qml
         src/qml/settings/SettingsRow.qml

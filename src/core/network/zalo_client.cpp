@@ -2718,6 +2718,25 @@ void ZaloClient::rebuildContactsNow() {
         c.category = "groups";
         items.append(c);
     }
+    if (m_conversationModel) {
+        const QString cloudId = myCloudId();
+        for (const Models::ConversationItem& conv : m_conversationModel->conversations()) {
+            if (conv.id == cloudId || m_friendIds.contains(conv.id)) continue;
+            Models::ContactItem c;
+            c.id = conv.id;
+            c.name = conv.name;
+            c.avatarUrl = conv.avatarUrl;
+            c.isOnline = m_onlineIds.contains(conv.id);
+            if (m_conversationModel->isOfficialConversation(conv)) {
+                c.category = "oa";
+            } else if (!m_hideStrangers && m_conversationModel->isStrangerConversation(conv)) {
+                c.category = "strangers";
+            } else {
+                continue;
+            }
+            items.append(c);
+        }
+    }
     for (Models::ContactItem c : m_friendRequests) {
         c.isOnline = m_onlineIds.contains(c.id);
         items.append(c);

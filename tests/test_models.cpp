@@ -476,6 +476,22 @@ private slots:
         QVERIFY(!(MessageModel::actionsFor(echo) & MessageModel::ActionForward));
     }
 
+    void testOfficialAndStrangerConversationClassification() {
+        ConversationModel convs;
+        convs.setFriendContext({QStringLiteral("f1")}, {QStringLiteral("oa1")}, QStringLiteral("me"), true);
+        ConversationItem buddy; buddy.id = "f1"; buddy.name = QStringLiteral("Fixture Friend");
+        ConversationItem oa; oa.id = "oa1"; oa.name = QStringLiteral("Fixture Shop");
+        ConversationItem stranger; stranger.id = "s1"; stranger.name = QStringLiteral("Fixture Stranger");
+        ConversationItem group; group.id = "g1"; group.name = QStringLiteral("Fixture Group"); group.isGroup = true;
+        convs.setConversations({buddy, oa, stranger, group});
+        QVERIFY(convs.isOfficialConversation(oa));
+        QVERIFY(!convs.isOfficialConversation(stranger));
+        QVERIFY(convs.isStrangerConversation(stranger));
+        QVERIFY(!convs.isStrangerConversation(buddy));
+        QVERIFY(!convs.isStrangerConversation(oa));
+        QVERIFY(!convs.isStrangerConversation(group));
+    }
+
     void testGifCommandMatchesOnlyAtMessageStart() {
         Zalos::Core::Views::ChatSuggestView view;
         QVERIFY(view.gifMatch("@gif"));

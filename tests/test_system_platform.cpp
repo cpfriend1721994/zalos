@@ -103,6 +103,24 @@ private slots:
         QVERIFY(!roles.roleBool(QVariant(QVariantMap{}), QStringLiteral("isFriend")));
     }
 
+    void testZaloBrandQrIsWhiteWithBlackDotsAndBadge() {
+        const int dim = 21;
+        QList<bool> modules(dim * dim, false);
+        for (int i = 0; i < dim * dim; i += 3) modules[i] = true;
+        const QString url = Zalos::Core::Platform::QrImageProvider::publish(
+            dim, modules, Zalos::Core::Platform::QrImageProvider::Style::ZaloBrand);
+        QVERIFY(!url.isEmpty());
+        Zalos::Core::Platform::QrImageProvider provider;
+        QSize size;
+        const QImage image = provider.requestImage(url.mid(QStringLiteral("image://qr/").size()), &size, QSize(300, 300));
+        QCOMPARE(image.size(), QSize(300, 300));
+        QCOMPARE(image.pixelColor(0, 0), QColor(Qt::white));
+        const double cell = 300.0 / (dim + 8);
+        const double centre = (4 + dim / 2.0) * cell;
+        const double radius = dim * cell * 0.125;
+        QCOMPARE(image.pixelColor(int(centre), int(centre - 0.95 * radius)), QColor(Qt::black));
+    }
+
     void testQrImageProviderRendersPublishedMatrix() {
         const QList<bool> modules{true, false, false, true};
         const QString url = Zalos::Core::Platform::QrImageProvider::publish(

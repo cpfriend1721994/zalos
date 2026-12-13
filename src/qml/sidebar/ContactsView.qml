@@ -282,6 +282,18 @@ Rectangle {
                         count: ZaloClient.contactModel.inviteCount
                         highlightBadge: ZaloClient.unreadFriendRequestCount > 0
                     }
+                    CategoryItem {
+                        key: "oa"
+                        icon: "briefcase"
+                        label: I18n.t("Tài khoản OA", "Official accounts")
+                        count: ZaloClient.contactModel.oaCount
+                    }
+                    CategoryItem {
+                        key: "strangers"
+                        icon: "user"
+                        label: I18n.t("Người lạ", "Strangers")
+                        count: ZaloClient.contactModel.strangerCount
+                    }
                 }
 
                 Item { Layout.fillHeight: true }
@@ -347,6 +359,8 @@ Rectangle {
                                 ListElement { key: "friends"; vi: "Bạn bè"; en: "Friends" }
                                 ListElement { key: "groups"; vi: "Nhóm"; en: "Groups" }
                                 ListElement { key: "invites"; vi: "Lời mời"; en: "Requests" }
+                                ListElement { key: "oa"; vi: "OA"; en: "OA" }
+                                ListElement { key: "strangers"; vi: "Người lạ"; en: "Strangers" }
                             }
                             Repeater {
                                 model: categoryChipModel

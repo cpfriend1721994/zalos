@@ -627,6 +627,18 @@ bool ConversationModel::isOfficialTitle(const ConversationItem& item, const QStr
         || key == QLatin1String("thoi tiet") || key.contains(QLatin1String("medlatec"));
 }
 
+bool ConversationModel::isOfficialConversation(const ConversationItem& item) const {
+    if (item.isGroup || item.id.isEmpty()) return false;
+    const QString key = !item.foldedName.isEmpty() ? item.foldedName : foldForSearch(item.name).simplified();
+    if (key == QLatin1String("my documents") || key == QLatin1String("cloud cua toi") || key == QLatin1String("truyen file"))
+        return false;
+    return m_officialIds.contains(item.id) || isOfficialTitle(item, key);
+}
+
+bool ConversationModel::isStrangerConversation(const ConversationItem& item) const {
+    return !item.isGroup && strangerId(item.id, false) && !isOfficialConversation(item);
+}
+
 bool ConversationModel::isSystemOrOfficial(const ConversationItem& item) const {
     if (item.isGroup || item.id.isEmpty()) return false;
     if (m_officialIds.contains(item.id)) return true;
