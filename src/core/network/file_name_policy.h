@@ -2,6 +2,7 @@
 
 #include <QChar>
 #include <QString>
+#include <QStringList>
 
 namespace Zalos::Core::Network::FileNamePolicy {
 
@@ -13,6 +14,12 @@ inline bool isReservedDeviceStem(const QString& stem) {
     }
     return upper.size() == 4 && (upper.startsWith(QLatin1String("COM")) || upper.startsWith(QLatin1String("LPT")))
            && upper.at(3) >= QChar(u'1') && upper.at(3) <= QChar(u'9');
+}
+
+inline QString localAttachmentType(const QString& lowerExt) {
+    static const QStringList kImageExts{QStringLiteral("gif"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                        QStringLiteral("png"), QStringLiteral("webp")};
+    return kImageExts.contains(lowerExt) ? QStringLiteral("image") : QStringLiteral("file");
 }
 
 inline QString sanitize(const QString& raw) {

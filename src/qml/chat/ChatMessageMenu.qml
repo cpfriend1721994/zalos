@@ -34,6 +34,7 @@ ZPopupMenu {
 
     readonly property string msgId: messageMenu.messageId
     readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)
+    readonly property bool inMyDocs: ZaloClient.currentConversationId === ZaloClient.myCloudId
     readonly property bool isBankCardSavable: messageMenu.messageType === "bankcard"
                                               && (messageMenu.messageBankAccount !== "" || messageMenu.messageBankBin > 0)
     readonly property bool hasMapSubmenu: messageMenu.messageType === "location" && messageMenu.messageHasCoords
@@ -312,7 +313,7 @@ ZPopupMenu {
             visible: messageMenu.isServerMessage
         }
         ZMenuRow {
-            visible: messageMenu.isServerMessage && messageMenu.messageIsMine === true
+            visible: messageMenu.isServerMessage && messageMenu.messageIsMine === true && !messageMenu.inMyDocs
                      && messageMenu.messageType !== "call" && ZaloClient.canRecall(messageMenu.msgId)
             icon: "undo"
             danger: true
@@ -342,7 +343,7 @@ ZPopupMenu {
             visible: messageMenu.isServerMessage
             icon: "trash"
             danger: true
-            label: I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
+            label: messageMenu.inMyDocs ? I18n.t("Xóa tệp", "Delete file") : I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
             onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
         }
     }

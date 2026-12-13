@@ -1619,6 +1619,11 @@ private slots:
     }
 
     void testDownloadFileNameSanitizing() {
+        using Zalos::Core::Network::FileNamePolicy::localAttachmentType;
+        QCOMPARE(localAttachmentType(QStringLiteral("png")), QStringLiteral("image"));
+        QCOMPARE(localAttachmentType(QStringLiteral("gif")), QStringLiteral("image"));
+        QCOMPARE(localAttachmentType(QStringLiteral("mp4")), QStringLiteral("file"));
+        QCOMPARE(localAttachmentType(QStringLiteral("pdf")), QStringLiteral("file"));
         using Zalos::Core::Network::FileNamePolicy::sanitize;
         QCOMPARE(sanitize(QStringLiteral("exe\u202Efdp.exe")), QStringLiteral("exefdp.exe"));
         QCOMPARE(sanitize(QStringLiteral("invoice\u2066\u2069.pdf")), QStringLiteral("invoice.pdf"));

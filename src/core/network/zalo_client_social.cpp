@@ -1,4 +1,5 @@
 #include "epoch_time.h"
+#include "file_name_policy.h"
 #include "zalo_client_internal.h"
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
@@ -75,7 +76,7 @@ void ZaloClient::sendFileWithAlbum(const QString& fileUrlOrPath, const QString& 
     local.senderId = m_myUid;
     local.senderName = m_userName;
     local.status = QStringLiteral("sending");
-    local.messageType = isImage ? QStringLiteral("image") : (isVideo ? QStringLiteral("video") : QStringLiteral("file"));
+    local.messageType = Zalos::Core::Network::FileNamePolicy::localAttachmentType(ext);
     local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
     if (!album.isEmpty()) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());

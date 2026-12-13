@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Monochrome Tray Icon:** the symbolic tray icon is written to the standard user icon folder when Monochrome tray icon is on, so the panel finds and recolours it. Desktop installs get it from the install script.
+- **Sent Video Preview:** a video just sent from this device shows as a file card with play and download buttons, instead of "Couldn't open this video", until the conversation is reloaded.
+- **My Documents Menu:** the message menu in My Documents no longer offers Recall, and its delete action is labelled "Delete file" ("Xóa tệp").
 
 ### Optimized
 
