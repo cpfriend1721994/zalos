@@ -7,6 +7,7 @@
 #include "file_name_policy.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QFile>
 #include <QPointer>
 #include <QImage>
@@ -19,6 +20,16 @@
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+namespace {
+
+QString downloadIndexKeyOf(const QString& url) {
+    if (url.isEmpty()) return {};
+    return QStringLiteral("downloadIndex/")
+           + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
+}
+
+}
 
 void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
     constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
@@ -277,8 +288,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         emit notice(L("Tệp này không còn đường dẫn tải.", "This file has no download link."));
         return;
     }
-    const QString key = QStringLiteral("downloadIndex/")
-                        + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
+    const QString key = downloadIndexKeyOf(url);
     const QString known = knownDownloadPath(key);
     if (!known.isEmpty() && QFileInfo::exists(known)) {
         if (openAfter) {
@@ -306,12 +316,12 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         const QString path = uniqueFilePath(dir, safe);
         m_downloadsInFlight.insert(key);
         m_downloadProgress.insert(url, 0.0);
-        bumpFileStates();
+        refreshFileState(url, false);
         emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
         downloadToFile(url, path, [this, url, path, key, goneText, openAfter](const QString& error) {
             m_downloadsInFlight.remove(key);
             m_downloadProgress.remove(url);
-            bumpFileStates();
+            refreshFileState(url, true);
             if (isGoneError(error)) {
                 emit notice(goneText);
                 return;
@@ -321,7 +331,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
                 return;
             }
             rememberDownload(key, path);
-            bumpFileStates();
+            refreshFileState(url, true);
             emit notice(L("Đã tải về ", "Downloaded to ") + path);
             if (openAfter) openLocalFile(path);
         }, [this, url](qint64 received, qint64 total) {
@@ -329,7 +339,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             const double ratio = qBound(0.0, double(received) / double(total), 1.0);
             if (int(ratio * 20) == int(m_downloadProgress.value(url, -1.0) * 20)) return;
             m_downloadProgress.insert(url, ratio);
-            bumpFileStates();
+            refreshFileState(url, false);
         });
     };
     if (!hasArchived) {
@@ -348,7 +358,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     m_downloadsInFlight.insert(key);
     QPointer<ZaloClient> self(this);
     runOffThread([archivedFile, destPath]() { return QFile::copy(archivedFile, destPath); },
-                 [self, key, destPath, startDownload](bool copied) {
+                 [self, url, key, destPath, startDownload](bool copied) {
                      if (!self) return;
                      self->m_downloadsInFlight.remove(key);
                      if (!copied) {
@@ -356,27 +366,43 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
                          return;
                      }
                      self->rememberDownload(key, destPath);
-                     self->bumpFileStates();
+                     self->refreshFileState(url, true);
                      emit self->notice(self->L("Đã tải về ", "Downloaded to ") + destPath);
                  });
 }
 
-void ZaloClient::bumpFileStates() {
-    ++m_fileStateRevision;
-    emit fileStatesChanged();
+Zalos::Core::Views::FileStateView* ZaloClient::fileStateView(const QString& url) {
+    const auto found = m_fileStateViews.constFind(url);
+    if (found != m_fileStateViews.constEnd()) return found.value();
+    auto* view = new Views::FileStateView(url, downloadIndexKeyOf(url), this);
+    m_fileStateViews.insert(url, view);
+    applyFileState(view, true);
+    return view;
 }
 
-QVariantMap ZaloClient::fileState(const QString& url) const {
-    QVariantMap out;
-    if (url.isEmpty()) return out;
-    const auto progress = m_downloadProgress.constFind(url);
-    out.insert(QStringLiteral("downloading"), progress != m_downloadProgress.constEnd());
-    out.insert(QStringLiteral("progress"), progress != m_downloadProgress.constEnd() ? *progress : 0.0);
-    const QString key = QStringLiteral("downloadIndex/")
-                        + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
-    const QString known = knownDownloadPath(key);
-    out.insert(QStringLiteral("path"), !known.isEmpty() && QFileInfo::exists(known) ? known : QString());
-    return out;
+void ZaloClient::applyFileState(Views::FileStateView* view, bool recheckPath) {
+    const auto progress = m_downloadProgress.constFind(view->url());
+    const bool downloading = progress != m_downloadProgress.constEnd();
+    QString path = view->path();
+    qint64 size = view->size();
+    if (recheckPath) {
+        const QString known = knownDownloadPath(view->indexKey());
+        const QFileInfo info(known);
+        const bool present = !known.isEmpty() && info.exists();
+        path = present ? known : QString();
+        size = present ? info.size() : 0;
+    }
+    view->apply(downloading, downloading ? *progress : 0.0, path, size);
+}
+
+void ZaloClient::refreshFileState(const QString& url, bool recheckPath) {
+    const auto found = m_fileStateViews.constFind(url);
+    if (found != m_fileStateViews.constEnd()) applyFileState(found.value(), recheckPath);
+}
+
+void ZaloClient::refreshAllFileStates(bool recheckPath) {
+    const QList<Views::FileStateView*> views = m_fileStateViews.values();
+    for (Views::FileStateView* view : views) applyFileState(view, recheckPath);
 }
 
 void ZaloClient::ensureDownloadIndex() const {

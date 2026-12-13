@@ -13,7 +13,7 @@ namespace Zalos::Core::Network {
 using namespace Detail;
 
 BusinessTools::BusinessTools(Hooks hooks, Platform::UiState* ui, QObject* parent)
-    : QObject(parent), m_hooks(std::move(hooks)), m_ui(ui) {}
+    : QObject(parent), m_hooks(std::move(hooks)), m_ui(ui), m_profileView(new Views::BusinessProfileView(this)) {}
 
 ZaloSession* BusinessTools::session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
 
@@ -21,10 +21,32 @@ QString BusinessTools::myUid() const { return m_hooks.myUid ? m_hooks.myUid() : 
 
 QString BusinessTools::language() const { return m_hooks.language ? m_hooks.language() : QString(); }
 
+bool BusinessTools::english() const { return language() == QLatin1String("en"); }
+
 QString BusinessTools::tr(const QString& vi, const QString& en) const { return m_hooks.tr ? m_hooks.tr(vi, en) : en; }
 
 void BusinessTools::notice(const QString& text) const {
     if (m_hooks.notice) m_hooks.notice(text);
+}
+
+bool BusinessTools::packageActive() const { return m_hasPackage || m_profileView->pkgId() > 0; }
+
+QString BusinessTools::packageTitle() const {
+    if (!packageActive()) return tr("Tài khoản Zalo Cá nhân (Tiêu chuẩn)", "Standard Zalo Account");
+    if (m_packageName.isEmpty()) return tr("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account");
+    return m_packageName;
+}
+
+QString BusinessTools::packageSubtitle() const {
+    if (packageActive()) return tr("Đang hoạt động • Bộ công cụ bán hàng & chăm sóc khách hàng tối ưu", "Active • Full sales and CRM toolkit");
+    return tr("Chưa đăng ký gói zBusiness • Nâng cấp để mở rộng tính năng kinh doanh", "No active zBusiness package • Upgrade for business tools");
+}
+
+QStringList BusinessTools::autoReplyScopeLabels() const {
+    const bool en = english();
+    QStringList labels;
+    for (int scope = 0; scope <= 3; ++scope) labels.append(Views::businessAutoReplyScopeText(scope, en));
+    return labels;
 }
 
 void BusinessTools::setPackage(bool has, const QString& name) {
@@ -64,7 +86,7 @@ void BusinessTools::setTab(const QString& tab) {
 
 void BusinessTools::reset() {
     m_loading = false;
-    m_profile.clear();
+    m_profileView->apply(QVariantMap{}, english());
     m_catalogs.clear();
     m_selectedCatalogId.clear();
     m_products.clear();
@@ -90,7 +112,7 @@ void BusinessTools::loadProfile() {
         const QJsonObject biz = obj.value(QLatin1String("biz")).toObject();
         const QJsonObject startPage = obj.value(QLatin1String("setting_start_page")).toObject();
         const int pkgId = obj.value(QLatin1String("pkgId")).toVariant().toInt();
-        self->m_profile = QVariantMap{
+        self->m_profileView->apply(QVariantMap{
             {"pkgId", pkgId},
             {"cate", biz.value(QLatin1String("cate")).toVariant().toInt()},
             {"addr", biz.value(QLatin1String("addr")).toString()},
@@ -98,11 +120,9 @@ void BusinessTools::loadProfile() {
             {"email", biz.value(QLatin1String("email")).toString()},
             {"desc", biz.value(QLatin1String("desc")).toString()},
             {"ctaCatalog", startPage.value(QLatin1String("cta_catalog")).toString()}
-        };
-        if (pkgId > 0 && !self->m_hasPackage) {
-            self->m_hasPackage = true;
-            emit self->packageChanged();
-        }
+        }, self->english());
+        if (pkgId > 0 && !self->m_hasPackage) self->m_hasPackage = true;
+        emit self->packageChanged();
         emit self->dataChanged();
     });
 }
@@ -157,7 +177,8 @@ void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 g
 }
 
 void BusinessTools::applyCatalogs(const QVariantList& cats) {
-    m_catalogs = cats;
+    m_catalogs.resize(this, cats.size());
+    for (qsizetype i = 0; i < cats.size(); ++i) m_catalogs[i]->apply(cats.at(i).toMap());
     QString nextSelected = m_selectedCatalogId;
     bool selectedFound = false;
     for (const QVariant& c : cats) {
@@ -175,6 +196,11 @@ void BusinessTools::applyCatalogs(const QVariantList& cats) {
         return;
     }
     selectCatalog(nextSelected);
+}
+
+void BusinessTools::applyProducts(const QVariantList& items, const QString& catalogId) {
+    m_products.resize(this, items.size());
+    for (qsizetype i = 0; i < items.size(); ++i) m_products[i]->apply(items.at(i).toMap(), catalogId);
 }
 
 void BusinessTools::selectCatalog(const QString& catalogId) {
@@ -218,11 +244,10 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
                 {"description", p.value(QLatin1String("description")).toString()},
                 {"path", p.value(QLatin1String("path")).toString()},
                 {"photos", photos},
-                {"image", photos.isEmpty() ? QString() : photos.first()},
                 {"createTime", p.value(QLatin1String("create_time")).toVariant().toLongLong()}
             });
         }
-        self->m_products = prods;
+        self->applyProducts(prods, catalogId);
         emit self->dataChanged();
     });
 }
@@ -299,10 +324,9 @@ void BusinessTools::updateProduct(const QString& catalogId, const QString& produ
     if (cid.isEmpty() || productId.isEmpty() || name.trimmed().isEmpty()
         || !session()) return;
     QStringList photos;
-    for (const QVariant& item : std::as_const(m_products)) {
-        const QVariantMap m = item.toMap();
-        if (m.value(QLatin1String("productId")).toString() == productId) {
-            photos = m.value(QLatin1String("photos")).toStringList();
+    for (const Views::BusinessProductView* item : m_products.active) {
+        if (item->productId() == productId) {
+            photos = item->photos();
             break;
         }
     }
@@ -364,9 +388,15 @@ void BusinessTools::loadAutoReplies() {
                 {"uids", r.value(QLatin1String("uids")).toVariant().toStringList()}
             });
         }
-        self->m_autoReplies = rules;
+        self->applyAutoReplies(rules);
         emit self->dataChanged();
     });
+}
+
+void BusinessTools::applyAutoReplies(const QVariantList& rules) {
+    const bool en = english();
+    m_autoReplies.resize(this, rules.size());
+    for (qsizetype i = 0; i < rules.size(); ++i) m_autoReplies[i]->apply(rules.at(i).toMap(), en);
 }
 
 void BusinessTools::createAutoReply(const QString& content, bool enable, int scope,
@@ -392,10 +422,9 @@ void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enab
     const QString trimmed = content.trimmed();
     if (id <= 0 || trimmed.isEmpty() || !session()) return;
     QStringList uids;
-    for (const QVariant& v : std::as_const(m_autoReplies)) {
-        const QVariantMap m = v.toMap();
-        if (m.value(QLatin1String("id")).toLongLong() == id) {
-            uids = m.value(QLatin1String("uids")).toStringList();
+    for (const Views::BusinessAutoReplyView* rule : m_autoReplies.active) {
+        if (rule->ruleId() == id) {
+            uids = rule->uids();
             break;
         }
     }

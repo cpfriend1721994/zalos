@@ -11,6 +11,8 @@ ColumnLayout {
 
     OptionListModel { id: fontOptions }
 
+    readonly property list<int> scaleMilestones: [80, 100, 125, 150]
+
     function refreshFontOptions(): void {
         fontOptions.clear();
         const desktop = ThemeManager.desktopFontFamily;
@@ -21,7 +23,52 @@ ColumnLayout {
     }
 
     function previewFor(mode: int, variant: int, role: string): color {
-        return ThemeManager.previewColor(mode, variant, role);
+        const p = mode * 3 + variant;
+        if (role === "surface") {
+            switch (p) {
+            case 0: return "#FFFFFF";
+            case 1: return "#FAF7F1";
+            case 2: return "#FFFFFF";
+            case 3: return "#22262B";
+            case 4: return "#0C0D0F";
+            case 5: return "#1A1D21";
+            default: return "transparent";
+            }
+        }
+        if (role === "rail") {
+            switch (p) {
+            case 0: return "#005AE0";
+            case 1: return "#1E5CC0";
+            case 2: return "#003C99";
+            case 3: return "#121416";
+            case 4: return "#000000";
+            case 5: return "#0A0B0D";
+            default: return "transparent";
+            }
+        }
+        if (role === "chat") {
+            switch (p) {
+            case 0: return "#EBECF0";
+            case 1: return "#EDE7DC";
+            case 2: return "#E2E5EA";
+            case 3: return "#16191D";
+            case 4: return "#000000";
+            case 5: return "#0E1013";
+            default: return "transparent";
+            }
+        }
+        if (role === "bubbleMine") {
+            switch (p) {
+            case 0: return "#E5F1FF";
+            case 1: return "#DDE8F6";
+            case 2: return "#D6E6FF";
+            case 3: return "#1F344D";
+            case 4: return "#10294A";
+            case 5: return "#173A66";
+            default: return "transparent";
+            }
+        }
+        return "transparent";
     }
 
     Component.onCompleted: appearanceTab.refreshFontOptions()
@@ -484,22 +531,24 @@ ColumnLayout {
                         Keys.onLeftPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
 
                         background: Item {
+                            id: scaleBackground
                             x: scaleSlider.leftPadding
                             y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - height / 2
                             width: scaleSlider.availableWidth
                             height: Theme.dp(12)
 
                             Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
+                                id: scaleTrack
+                                anchors.verticalCenter: scaleBackground.verticalCenter
+                                width: scaleBackground.width
                                 height: Theme.dp(4)
                                 radius: height / 2
                                 color: ThemeManager.controlBorderColor
 
                                 Rectangle {
-                                    width: scaleSlider.visualPosition * parent.width
-                                    height: parent.height
-                                    radius: parent.radius
+                                    width: scaleSlider.visualPosition * scaleTrack.width
+                                    height: scaleTrack.height
+                                    radius: scaleTrack.radius
                                     color: Theme.zaloBlue
                                 }
                             }
@@ -537,7 +586,7 @@ ColumnLayout {
                         implicitHeight: Theme.dp(18)
 
                         Repeater {
-                            model: [80, 100, 125, 150]
+                            model: appearanceTab.scaleMilestones
                             Item {
                                 id: milestoneItem
                                 required property int modelData

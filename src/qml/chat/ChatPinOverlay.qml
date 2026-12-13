@@ -9,7 +9,7 @@ Rectangle {
     signal collapseRequested()
     signal pinActivated(string pinId)
     signal pinMenuRequested(var topic, int index, Item anchor)
-    color: Qt.rgba(0, 0, 0, ThemeManager.isDarkMode ? 0.5 : 0.3)
+    color: ThemeManager.isDarkMode ? "#80000000" : "#4D000000"
     focus: visible
     onVisibleChanged: if (visible) forceActiveFocus()
     Keys.onEscapePressed: overlay.collapseRequested()

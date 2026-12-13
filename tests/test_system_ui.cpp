@@ -1298,6 +1298,31 @@ private slots:
         QCOMPARE(client.ui()->showBusinessToolsModal(), false);
     }
 
+    void testBusinessViewText() {
+        using namespace Zalos::Core::Views;
+        QCOMPARE(businessCategoryText(1, true), QStringLiteral("Real Estate"));
+        QCOMPARE(businessCategoryText(99, false), QStringLiteral("Dịch vụ khác"));
+        QCOMPARE(businessAutoReplyScopeText(0, true), QStringLiteral("Everyone"));
+        QCOMPARE(businessAutoReplyScopeText(3, false), QStringLiteral("Bạn bè (trừ một số người)"));
+
+        BusinessProfileView profile;
+        profile.apply(QVariantMap{{"pkgId", 0}, {"cate", 5}, {"ctaCatalog", "shop"}}, true);
+        QCOMPARE(profile.categoryLabel(), QStringLiteral("Shopping & Retail"));
+        QCOMPARE(profile.publicCatalogUrl(), QStringLiteral("https://catalog.zalo.me/shop"));
+
+        BusinessProductView product;
+        product.apply(QVariantMap{{"productId", "p1"}, {"price", "1000"}, {"currency", ""}}, QStringLiteral("c1"));
+        QCOMPARE(product.catalogId(), QStringLiteral("c1"));
+        QCOMPARE(product.priceLabel(), QStringLiteral("1000 ₫"));
+        QCOMPARE(product.image(), QString());
+
+        BusinessAutoReplyView rule;
+        rule.apply(QVariantMap{{"id", 7}, {"scope", 9}}, false);
+        QCOMPARE(rule.ruleId(), qint64(7));
+        QCOMPARE(rule.scopeIndex(), 0);
+        QCOMPARE(rule.scopeLabel(), QStringLiteral("Mọi người"));
+    }
+
     void testUiFeatureSettingsAndKikiFallback() {
         QSettings settings;
         settings.remove("settings/showBusinessButton");

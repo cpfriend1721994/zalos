@@ -12,17 +12,22 @@
 #include "models/poll_view.h"
 #include "views/label_views.h"
 #include "views/bank_views.h"
+#include "views/business_views.h"
 #include "views/settings_views.h"
 #include "views/social_views.h"
 #include "views/media_views.h"
+#include "views/avatar_views.h"
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
 #include "views/chat_suggest_views.h"
+#include "views/file_state_views.h"
 #include "views/chat_composer_views.h"
 #include "views/message_extra_views.h"
 #include "platform/input_method_control.h"
 #include "call/call_views.h"
 #include "platform/text_utils.h"
+#include "platform/popup_placement.h"
+#include "platform/variant_roles.h"
 #include "platform/theme_manager.h"
 
 class QQmlEngine;
@@ -80,6 +85,28 @@ public:
     }
 };
 
+struct PopupPlacementSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::PopupPlacement)
+    QML_NAMED_ELEMENT(PopupPlacement)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::PopupPlacement* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::PopupPlacement>();
+    }
+};
+
+struct VariantRolesSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::VariantRoles)
+    QML_NAMED_ELEMENT(VariantRoles)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::VariantRoles* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::VariantRoles>();
+    }
+};
+
 struct TrayControllerSingleton {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Platform::SystemTrayController)
@@ -132,6 +159,16 @@ struct PollVoterViewForeign {
     QML_FOREIGN(Zalos::Core::Models::PollVoterView)
     QML_NAMED_ELEMENT(PollVoterView)
     QML_UNCREATABLE("Read it from PollOptionView.voters")
+};
+struct PollVoteDraftForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::PollVoteDraft)
+    QML_NAMED_ELEMENT(PollVoteDraft)
+};
+struct PollCreateDraftForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::PollCreateDraft)
+    QML_NAMED_ELEMENT(PollCreateDraft)
 };
 struct CallMemberViewForeign {
     Q_GADGET
@@ -267,6 +304,34 @@ struct BankAccountListViewForeign {
     QML_UNCREATABLE("Read it from ZaloClient.bankAccountList")
 };
 
+struct BusinessProfileViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BusinessProfileView)
+    QML_NAMED_ELEMENT(BusinessProfileView)
+    QML_UNCREATABLE("Read it from ZaloClient.business.profileView")
+};
+
+struct BusinessCatalogViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BusinessCatalogView)
+    QML_NAMED_ELEMENT(BusinessCatalogView)
+    QML_UNCREATABLE("Read it from ZaloClient.business.catalogs")
+};
+
+struct BusinessProductViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BusinessProductView)
+    QML_NAMED_ELEMENT(BusinessProductView)
+    QML_UNCREATABLE("Read it from ZaloClient.business.products")
+};
+
+struct BusinessAutoReplyViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::BusinessAutoReplyView)
+    QML_NAMED_ELEMENT(BusinessAutoReplyView)
+    QML_UNCREATABLE("Read it from ZaloClient.business.autoReplies")
+};
+
 struct SocialMemberViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::SocialMemberView)
@@ -378,6 +443,19 @@ struct ImageViewerEntryForeign {
     QML_UNCREATABLE("Read it from ImageViewerEntries.items")
 };
 
+struct AvatarCompositeViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::AvatarCompositeView)
+    QML_NAMED_ELEMENT(AvatarCompositeView)
+};
+
+struct AvatarMemberViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::AvatarMemberView)
+    QML_NAMED_ELEMENT(AvatarMemberView)
+    QML_UNCREATABLE("Read it from AvatarCompositeView.cells")
+};
+
 struct AnnotationStrokesForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::AnnotationStrokes)
@@ -424,6 +502,13 @@ struct ReactionDetailViewForeign {
     QML_FOREIGN(Zalos::Core::Views::ReactionDetailView)
     QML_NAMED_ELEMENT(ReactionDetailView)
     QML_UNCREATABLE("Use ZaloClient.reactionDetailView")
+};
+
+struct FileStateViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::FileStateView)
+    QML_NAMED_ELEMENT(FileStateView)
+    QML_UNCREATABLE("Use ZaloClient.fileStateView")
 };
 
 struct GroupMemberViewForeign {
@@ -479,6 +564,11 @@ struct ChatComposerViewForeign {
     QML_FOREIGN(Zalos::Core::Views::ChatComposerView)
     QML_NAMED_ELEMENT(ChatComposerView)
 };
+struct DraftAttachmentModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::DraftAttachmentModel)
+    QML_NAMED_ELEMENT(DraftAttachmentModel)
+};
 
 struct ContactModelForeign {
     Q_GADGET
@@ -507,6 +597,12 @@ struct MessageModelForeign {
 struct MessageSearchModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::MessageSearchModel)
+    QML_ANONYMOUS
+};
+
+struct CloudItemsModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::CloudItemsModel)
     QML_ANONYMOUS
 };
 

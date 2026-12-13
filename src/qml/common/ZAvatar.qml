@@ -20,14 +20,22 @@ Item {
     property bool showStatusDot: false
     property list<var> memberAvatars: []
 
+    AvatarCompositeView {
+        id: compositeMembers
+    }
+
+    onMemberAvatarsChanged: compositeMembers.assign(root.memberAvatars, root.memberCount)
+    onMemberCountChanged: compositeMembers.assign(root.memberAvatars, root.memberCount)
+    Component.onCompleted: compositeMembers.assign(root.memberAvatars, root.memberCount)
+
     readonly property bool hasImage: avatarImage.status === Image.Ready
     readonly property bool imagePending: root.avatarUrl.length > 0 && (avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: ThemeManager.cardBackgroundColor
-    readonly property int memberAvatarCount: root.memberAvatars.length
+    readonly property int memberAvatarCount: compositeMembers.total
     readonly property bool composite: root.isGroup && root.avatarUrl.length === 0 && root.memberAvatarCount > 0
-    readonly property int shownMembers: root.memberCount > 4 ? 3 : Math.min(4, root.memberAvatarCount)
+    readonly property int shownMembers: compositeMembers.shownCount
     readonly property bool countCell: root.memberCount > 4
 
     function paletteColor(key: string): color {
@@ -156,17 +164,17 @@ Item {
         }
 
         Repeater {
-            model: root.composite ? TextUtils.sliceList(root.memberAvatars, 0, root.shownMembers) : 0
+            model: root.composite ? compositeMembers.cells : 0
             delegate: Rectangle {
                 id: memberCell
-                required property var modelData
+                required property AvatarMemberView modelData
                 required property int index
                 x: compositeBox.cellX(memberCell.index)
                 y: compositeBox.cellY(memberCell.index)
                 width: compositeBox.cell
                 height: compositeBox.cell
-                readonly property bool unnamed: (memberCell.modelData.name || "").length === 0
-                readonly property bool pending: (memberCell.modelData.avatar || "").length > 0 && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
+                readonly property bool unnamed: memberCell.modelData.unnamed
+                readonly property bool pending: memberCell.modelData.hasAvatar && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
                 radius: width / 2
                 color: memberCell.pending ? root.placeholderColor
                        : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
@@ -185,7 +193,7 @@ Item {
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
-                    text: root.initials(memberCell.modelData.name).charAt(0)
+                    text: TextUtils.substring(TextUtils.avatarInitials(memberCell.modelData.name), 0, 1)
                     font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
@@ -201,7 +209,7 @@ Item {
                     mipmap: true
                     sourceSize.width: compositeBox.cell
                     sourceSize.height: compositeBox.cell
-                    source: (memberCell.modelData.avatar || "").length > 0
+                    source: memberCell.modelData.hasAvatar
                             ? "image://avatar/" + TextUtils.urlEncode(memberCell.modelData.avatar) : ""
                     visible: status === Image.Ready
                 }

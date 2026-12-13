@@ -4,6 +4,7 @@
 #include "core/offline/pc_backup.h"
 #include "core/models/text_fold.h"
 #include "core/platform/app_settings.h"
+#include "core/views/chat_composer_views.h"
 #include <QSqlRecord>
 
 namespace AppSettings = Zalos::Core::Platform::AppSettings;
@@ -3192,9 +3193,12 @@ private slots:
         updates->setUpdateCheckHours(0);
         QCOMPARE(updates->updateCheckHours(), 0);
         updates->setUpdateCheckHours(previousHours);
-        const QVariantMap noFile = client.fileState(QStringLiteral("https://example.invalid/none.bin"));
-        QVERIFY(!noFile.value("downloading").toBool());
-        QVERIFY(noFile.value("path").toString().isEmpty());
+        auto* noFile = client.fileStateView(QStringLiteral("https://example.invalid/none.bin"));
+        QVERIFY(!noFile->downloading());
+        QVERIFY(noFile->path().isEmpty());
+        QVERIFY(!noFile->hasLocalPath());
+        QCOMPARE(noFile->size(), qint64(0));
+        QCOMPARE(client.fileStateView(QStringLiteral("https://example.invalid/none.bin")), noFile);
 
         client.deleteConversationWithUndo("u-old");
         QVERIFY(!convModel->contains("u-old"));
@@ -4612,6 +4616,65 @@ private slots:
         const auto parsedQuote = client.toMessageItemForTesting(quotedPhonePhoto, false);
         QVERIFY(!parsedQuote.quoteText.contains(QStringLiteral("/storage/emulated")));
         QVERIFY(parsedQuote.quoteText == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText == QStringLiteral("[Photo]"));
+    }
+    void testComposerMentionQuickAndDraftModels() {
+        using Zalos::Core::Views::ChatComposerView;
+        using Zalos::Core::Views::DraftAttachmentModel;
+
+        ChatComposerView composer;
+        QCOMPARE(composer.mentionCandidates(QString(), QStringLiteral("hint")).size(), 1);
+        const QVariantMap notifyAll = composer.mentionCandidates(QString(), QStringLiteral("hint")).at(0).toMap();
+        QCOMPARE(notifyAll.value(QStringLiteral("uid")).toString(), QStringLiteral("-1"));
+        QCOMPARE(notifyAll.value(QStringLiteral("hint")).toString(), QStringLiteral("hint"));
+        QVERIFY(composer.mentionCandidates(QStringLiteral("zz"), QStringLiteral("hint")).isEmpty());
+        QCOMPARE(composer.mentionCandidates(QStringLiteral("TẤT"), QStringLiteral("hint")).size(), 1);
+
+        composer.addMentionPick(QStringLiteral("u-1"), QStringLiteral("@An"));
+        composer.addMentionPick(QStringLiteral("u-2"), QStringLiteral("@An"));
+        const QVariantList picks = composer.collectMentions(QStringLiteral("@An hi @An"));
+        QCOMPARE(picks.size(), 2);
+        QCOMPARE(picks.at(0).toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-1"));
+        QCOMPARE(picks.at(0).toMap().value(QStringLiteral("pos")).toInt(), 0);
+        QCOMPARE(picks.at(1).toMap().value(QStringLiteral("uid")).toString(), QStringLiteral("u-2"));
+        QCOMPARE(picks.at(1).toMap().value(QStringLiteral("pos")).toInt(), 7);
+        QCOMPARE(picks.at(1).toMap().value(QStringLiteral("len")).toInt(), 3);
+        composer.clearMentionPicks();
+        QVERIFY(composer.collectMentions(QStringLiteral("@An")).isEmpty());
+
+        QVERIFY(!composer.hasQuickMessages());
+        QVERIFY(composer.quickMatches(QStringLiteral("he"), 8).isEmpty());
+        QObject fakeClient;
+        fakeClient.setProperty("quickMessages", QVariantList{
+            QVariantMap{{QStringLiteral("keyword"), QStringLiteral("hello")}, {QStringLiteral("text"), QStringLiteral("Xin  chào bạn")}},
+            QVariantMap{{QStringLiteral("keyword"), QStringLiteral("bye")}, {QStringLiteral("text"), QStringLiteral("Tạm biệt")}}});
+        composer.setClient(&fakeClient);
+        QVERIFY(composer.hasQuickMessages());
+        const QVariantList quick = composer.quickMatches(QStringLiteral("HE"), 8);
+        QCOMPARE(quick.size(), 1);
+        QCOMPARE(quick.at(0).toMap().value(QStringLiteral("preview")).toString(), QStringLiteral("Xin chào bạn"));
+        composer.setClient(nullptr);
+
+        DraftAttachmentModel drafts;
+        QSignalSpy countSpy(&drafts, &DraftAttachmentModel::countChanged);
+        drafts.addRows(QVariantList{
+            QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///synthetic/a.png")}, {QStringLiteral("name"), QStringLiteral("a.png")},
+                        {QStringLiteral("isImage"), true}, {QStringLiteral("size"), 12}},
+            QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///synthetic/b.pdf")}, {QStringLiteral("name"), QStringLiteral("b.pdf")},
+                        {QStringLiteral("isVideo"), false}, {QStringLiteral("size"), 99}},
+            QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///synthetic/a.png")}, {QStringLiteral("name"), QStringLiteral("dup")}}});
+        QCOMPARE(drafts.count(), 2);
+        QCOMPARE(countSpy.count(), 2);
+        QVERIFY(drafts.isImageAt(0));
+        QVERIFY(!drafts.isImageAt(1));
+        QCOMPARE(drafts.urlAt(1), QStringLiteral("file:///synthetic/b.pdf"));
+        QCOMPARE(drafts.data(drafts.index(1), DraftAttachmentModel::FileSizeRole).toLongLong(), 99);
+        QCOMPARE(drafts.data(drafts.index(1), DraftAttachmentModel::NameRole).toString(), QStringLiteral("b.pdf"));
+        drafts.removeAt(0);
+        QCOMPARE(drafts.count(), 1);
+        QCOMPARE(drafts.urlAt(0), QStringLiteral("file:///synthetic/b.pdf"));
+        drafts.clear();
+        QCOMPARE(drafts.count(), 0);
+        QCOMPARE(countSpy.count(), 4);
     }
 };
 

@@ -54,6 +54,13 @@ public:
     Q_INVOKABLE int fileTypeIndex(const QString& ext) const;
     Q_INVOKABLE QString relativeTime(double ts, const QString& fallback, double nowMs, bool english) const;
     Q_INVOKABLE QString dayKeyLabel(const QString& key, bool english) const;
+    Q_INVOKABLE QStringList toggledString(const QStringList& list, const QString& value) const;
+    Q_INVOKABLE QVariantList toggledInt(const QVariantList& list, int value) const;
+    Q_INVOKABLE QVariantList exclusiveInt(const QVariantList& list, int value) const;
+    Q_INVOKABLE QList<int> indexRange(int count) const;
+    Q_INVOKABLE QList<int> toggledIndex(const QList<int>& list, int value) const;
+    Q_INVOKABLE QVariantList votedOptionIds(const QVariantList& options) const;
+    Q_INVOKABLE QStringList reversedTail(const QStringList& list, int count) const;
 };
 
 }

@@ -25,7 +25,7 @@ Rectangle {
     readonly property real maxZoom: 8.0
     property bool annotating: false
     property string currentDrawTool: "pen"
-    property color drawColor: "#FF3B30"
+    property string drawHex: "#FF3B30"
     readonly property AnnotationStrokes strokes: AnnotationStrokes {}
     readonly property int strokeCount: root.strokes.count
     property AnnotationStroke currentStroke: null
@@ -114,8 +114,8 @@ Rectangle {
     }
     function downloadSelected(): void {
         for (let i = 0; i < ImageViewerState.selectedCount; ++i) {
-            const url = JsonField.str(ImageViewerState.items[ImageViewerState.selectedIndexes[i]], "url");
-            if (url.length > 0) ZaloClient.downloadFileMessage(url, "");
+            const entry = ImageViewerState.entries.at(ImageViewerState.selectedIndexes[i]) as ImageViewerEntry;
+            if (entry && entry.url !== "") ZaloClient.downloadFileMessage(entry.url, "");
         }
     }
     property MediaPlayer videoPlayer: null
@@ -299,7 +299,7 @@ Rectangle {
             width: stage.width
             height: stage.height
             readonly property string animSourceText: TextUtils.urlText(animPhoto.source)
-            readonly property bool animReady: animSourceText.length > 0 && animPhoto.status === Image.Ready
+            readonly property bool animReady: animSourceText !== "" && animPhoto.status === Image.Ready
             readonly property real paintedWidth: animReady ? animPhoto.paintedWidth : stillPhoto.paintedWidth
             readonly property real paintedHeight: animReady ? animPhoto.paintedHeight : stillPhoto.paintedHeight
             readonly property int status: animReady ? Image.Ready
@@ -422,11 +422,11 @@ Rectangle {
                         preventStealing: true
                         onPressed: function(mouse) {
                             if (root.currentDrawTool === "pen") {
-                                root.currentStroke = root.strokes.startStroke("pen", root.drawColor.toString(), mouse.x, mouse.y)
+                                root.currentStroke = root.strokes.startStroke("pen", root.drawHex, mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "rect") {
-                                root.currentStroke = root.strokes.startStroke("rect", root.drawColor.toString(), mouse.x, mouse.y)
+                                root.currentStroke = root.strokes.startStroke("rect", root.drawHex, mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "arrow") {
-                                root.currentStroke = root.strokes.startStroke("arrow", root.drawColor.toString(), mouse.x, mouse.y)
+                                root.currentStroke = root.strokes.startStroke("arrow", root.drawHex, mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "text") {
                                 textInputDialog.targetX = mouse.x;
                                 textInputDialog.targetY = mouse.y;
@@ -904,7 +904,7 @@ Rectangle {
         onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
         delegate: Rectangle {
             id: thumbTile
-            required property var modelData
+            required property ImageViewerEntry modelData
             required property int index
             width: Theme.dp(56)
             height: Theme.dp(56)
@@ -916,14 +916,14 @@ Rectangle {
             Image {
                 anchors.fill: parent
                 anchors.margins: 2
-                source: MediaSource.toSource(JsonField.str(thumbTile.modelData, "thumb") || JsonField.str(thumbTile.modelData, "url"))
+                source: MediaSource.toSource(thumbTile.modelData.thumb !== "" ? thumbTile.modelData.thumb : thumbTile.modelData.url)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.width: 112
                 sourceSize.height: 112
             }
             Rectangle {
-                visible: JsonField.flag(thumbTile.modelData, "isVideo")
+                visible: thumbTile.modelData.isVideo
                 anchors.centerIn: parent
                 width: Theme.dp(22)
                 height: Theme.dp(22)
@@ -963,10 +963,10 @@ Rectangle {
                I18n.t("Tất cả tệp (*)", "All files (*)")]
         onAccepted: {
             if (root.strokeCount > 0 && !root.isVideo) {
-                root.pendingSaveUrl = selectedFile.toString();
+                root.pendingSaveUrl = TextUtils.urlText(selectedFile);
                 photo.grabToImage(root.grabForSave);
             } else {
-                ZaloClient.saveMediaTo(root.currentUrl, selectedFile.toString())
+                ZaloClient.saveMediaTo(root.currentUrl, TextUtils.urlText(selectedFile))
             }
         }
     }
@@ -1056,13 +1056,13 @@ Rectangle {
                         height: Theme.dp(22)
                         radius: width / 2
                         color: swatchBtn.hex
-                        border.color: Qt.colorEqual(root.drawColor, swatchBtn.hex) ? "#FFFFFF" : "#4C000000"
-                        border.width: Qt.colorEqual(root.drawColor, swatchBtn.hex) ? 2 : 1
-                        scale: Qt.colorEqual(root.drawColor, swatchBtn.hex) ? 1.15 : 1.0
+                        border.color: swatchBtn.hex === root.drawHex ? "#FFFFFF" : "#4C000000"
+                        border.width: swatchBtn.hex === root.drawHex ? 2 : 1
+                        scale: swatchBtn.hex === root.drawHex ? 1.15 : 1.0
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.drawColor = swatchBtn.hex
+                            onClicked: root.drawHex = swatchBtn.hex
                         }
                     }
                 }
@@ -1141,8 +1141,7 @@ Rectangle {
             if (!TextUtils.isBlank(note)) {
                 const posX = textInputDialog.targetX;
                 const posY = textInputDialog.targetY;
-                const drawHex = root.drawColor.toString();
-                root.strokes.appendText(drawHex, note, posX, posY)
+                root.strokes.appendText(root.drawHex, note, posX, posY)
                 root.requestCanvasRepaint()
             }
             annotationField.text = ""

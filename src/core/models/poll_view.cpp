@@ -128,3 +128,218 @@ QVariantList PollView::voterRows(bool english) const {
 }
 
 }
+
+namespace Zalos::Core::Models {
+
+namespace {
+
+const QStringList& voterRowKeys() {
+    static const QStringList keys{QStringLiteral("kind"), QStringLiteral("label"), QStringLiteral("avatar"),
+                                  QStringLiteral("isMe"), QStringLiteral("votes"), QStringLiteral("percent"),
+                                  QStringLiteral("weight")};
+    return keys;
+}
+
+}
+
+PollVoterRowModel::PollVoterRowModel(QObject* parent) : QAbstractListModel(parent) {}
+
+int PollVoterRowModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() ? 0 : static_cast<int>(m_rows.size());
+}
+
+QVariant PollVoterRowModel::data(const QModelIndex& index, int role) const {
+    const int column = role - Qt::UserRole;
+    if (!index.isValid() || index.row() >= m_rows.size() || column < 0 || column >= voterRowKeys().size()) return {};
+    return m_rows.at(index.row()).toMap().value(voterRowKeys().at(column));
+}
+
+QHash<int, QByteArray> PollVoterRowModel::roleNames() const {
+    QHash<int, QByteArray> names;
+    const QStringList& keys = voterRowKeys();
+    for (qsizetype i = 0; i < keys.size(); ++i) names.insert(Qt::UserRole + static_cast<int>(i), keys.at(i).toUtf8());
+    return names;
+}
+
+void PollVoterRowModel::setRows(const QVariantList& rows) {
+    beginResetModel();
+    m_rows = rows;
+    endResetModel();
+}
+
+PollVoteDraft::PollVoteDraft(QObject* parent) : QObject(parent), m_voters(new PollVoterRowModel(this)) {}
+
+void PollVoteDraft::setPoll(PollView* view) {
+    if (m_poll.data() == view) return;
+    if (m_poll.data()) QObject::disconnect(m_pollConnection);
+    m_poll = view;
+    if (view) m_pollConnection = connect(view, &PollView::changed, this, &PollVoteDraft::notifyChanged);
+    syncFromPoll();
+    notifyChanged();
+}
+
+bool PollVoteDraft::hasChange() const {
+    return !m_addedTexts.isEmpty() || !sameAsSaved();
+}
+
+bool PollVoteDraft::isSelected(qint64 optionId) const {
+    return m_selected.contains(optionId);
+}
+
+bool PollVoteDraft::isAddedVoted(int index) const {
+    return index >= 0 && index < m_addedVotes.size() && m_addedVotes.at(index);
+}
+
+void PollVoteDraft::toggle(qint64 optionId) {
+    if (!canVote()) return;
+    if (multiChoice()) {
+        if (m_selected.contains(optionId)) {
+            m_selected.removeAll(optionId);
+        } else {
+            m_selected.append(optionId);
+        }
+    } else {
+        const bool wasSelected = m_selected.contains(optionId);
+        m_selected.clear();
+        if (!wasSelected) m_selected.append(optionId);
+        clearAddedVotes();
+    }
+    m_dirty = true;
+    notifyChanged();
+}
+
+void PollVoteDraft::toggleAdded(int index) {
+    if (index < 0 || index >= m_addedVotes.size()) return;
+    const bool multi = multiChoice();
+    for (qsizetype i = 0; i < m_addedVotes.size(); ++i) {
+        m_addedVotes[i] = i == index ? !m_addedVotes.at(i) : (multi && m_addedVotes.at(i));
+    }
+    if (!multi && m_addedVotes.at(index)) m_selected.clear();
+    m_dirty = true;
+    notifyChanged();
+}
+
+bool PollVoteDraft::isDuplicateOption(const QString& text) const {
+    const QString value = text.trimmed();
+    if (value.isEmpty()) return false;
+    const QString key = value.toLower();
+    if (m_poll.data()) {
+        for (const PollOptionView* option : m_poll->optionList()) {
+            if (option->content().trimmed().toLower() == key) return true;
+        }
+    }
+    for (const QString& added : m_addedTexts) {
+        if (added.toLower() == key) return true;
+    }
+    return false;
+}
+
+void PollVoteDraft::addOption(const QString& text) {
+    const QString value = text.trimmed();
+    if (value.isEmpty() || isDuplicateOption(value)) return;
+    m_addedTexts.append(value);
+    m_addedVotes.append(false);
+    toggleAdded(static_cast<int>(m_addedTexts.size()) - 1);
+}
+
+void PollVoteDraft::removeAdded(int index) {
+    if (index < 0 || index >= m_addedTexts.size()) return;
+    m_addedTexts.removeAt(index);
+    m_addedVotes.removeAt(index);
+    m_dirty = true;
+    notifyChanged();
+}
+
+bool PollVoteDraft::canSubmit() const {
+    return !m_selected.isEmpty() || !m_addedTexts.isEmpty() || (m_poll.data() && m_poll->joined());
+}
+
+QVariantList PollVoteDraft::selectedIds() const {
+    QVariantList ids;
+    for (qint64 id : m_selected) ids.append(QVariant::fromValue(id));
+    return ids;
+}
+
+QVariantList PollVoteDraft::addedVotes() const {
+    QVariantList votes;
+    for (bool voted : m_addedVotes) votes.append(voted);
+    return votes;
+}
+
+void PollVoteDraft::clearAdded() {
+    m_addedTexts.clear();
+    m_addedVotes.clear();
+    notifyChanged();
+}
+
+void PollVoteDraft::markClean() {
+    m_dirty = false;
+}
+
+void PollVoteDraft::rebuildVoters(bool english) {
+    m_voters->setRows(m_poll.data() ? m_poll->voterRows(english) : QVariantList{});
+}
+
+bool PollVoteDraft::sameAsSaved() const {
+    qsizetype savedCount = 0;
+    if (m_poll.data()) {
+        for (const PollOptionView* option : m_poll->optionList()) {
+            if (!option->voted()) continue;
+            ++savedCount;
+            if (!isSelected(option->optionId())) return false;
+        }
+    }
+    return savedCount == m_selected.size();
+}
+
+void PollVoteDraft::syncFromPoll() {
+    if (m_dirty || !m_poll.data() || !m_poll->loaded()) return;
+    m_selected.clear();
+    for (const PollOptionView* option : m_poll->optionList()) {
+        if (option->voted()) m_selected.append(option->optionId());
+    }
+}
+
+void PollVoteDraft::clearAddedVotes() {
+    m_addedVotes.fill(false);
+}
+
+void PollVoteDraft::notifyChanged() {
+    ++m_revision;
+    emit changed();
+}
+
+PollCreateDraft::PollCreateDraft(QObject* parent) : QObject(parent), m_options{QString(), QString()} {}
+
+QString PollCreateDraft::optionAt(int index) const {
+    return index >= 0 && index < m_options.size() ? m_options.at(index) : QString();
+}
+
+void PollCreateDraft::setOption(int index, const QString& text) {
+    if (index < 0 || index >= m_options.size() || m_options.at(index) == text) return;
+    m_options[index] = text;
+    notifyChanged();
+}
+
+void PollCreateDraft::appendOption() {
+    m_options.append(QString());
+    notifyChanged();
+}
+
+void PollCreateDraft::removeOption(int index) {
+    if (index < 0 || index >= m_options.size()) return;
+    m_options.removeAt(index);
+    notifyChanged();
+}
+
+void PollCreateDraft::reset() {
+    m_options = QStringList{QString(), QString()};
+    notifyChanged();
+}
+
+void PollCreateDraft::notifyChanged() {
+    ++m_revision;
+    emit changed();
+}
+
+}

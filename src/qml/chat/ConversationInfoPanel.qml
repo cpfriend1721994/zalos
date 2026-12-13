@@ -64,9 +64,11 @@ Rectangle {
         const cid = ZaloClient.currentConversationId;
         const limit = root.memberLimit;
         const all = ZaloClient.groupMembers(cid);
+        const preview = TextUtils.sliceList(all, 0, limit);
+        const role = ZaloClient.myGroupRole(cid);
         root.members = all;
-        root.memberPreview = TextUtils.sliceList(all, 0, limit);
-        root.myRole = ZaloClient.myGroupRole(cid);
+        root.memberPreview = preview;
+        root.myRole = role;
     }
 
     function refreshShared(): void {
@@ -1271,9 +1273,10 @@ Rectangle {
                                             memberMenu.targetMemberId = memberRow.memberId
                                             memberMenu.targetMemberName = memberRow.memberName
                                             memberMenu.targetMemberRole = memberRow.memberRole
-                                            const p = moreBtn.mapToItem(T.Overlay.overlay, moreBtn.width, moreBtn.height)
-                                            memberMenu.x = p.x - menuWidth
-                                            memberMenu.y = p.y + Theme.dp(4)
+                                            const px = PopupPlacement.mapX(moreBtn, T.Overlay.overlay, moreBtn.width, moreBtn.height);
+                                            const py = PopupPlacement.mapY(moreBtn, T.Overlay.overlay, moreBtn.width, moreBtn.height);
+                                            memberMenu.x = px - menuWidth
+                                            memberMenu.y = py + Theme.dp(4)
                                             memberMenu.open()
                                         }
                                     }

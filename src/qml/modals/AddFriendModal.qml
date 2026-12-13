@@ -20,6 +20,7 @@ Item {
     readonly property string foundName: root.foundProfile.name
     readonly property bool foundIsFriend: root.foundProfile.isFriend
     property string searchError: ""
+    readonly property string trimmedInput: TextUtils.trimmed(searchInput.text)
     property bool requestPending: false
     property string requestMessage: ""
     property bool requestOk: false
@@ -43,11 +44,11 @@ Item {
         const hits = ZaloClient.searchLocalPeople(q);
         for (let i = 0; i < hits.length; ++i) {
             localMatchesModel.append({
-                uid: String(hits[i].uid || ""),
-                name: String(hits[i].name || ""),
-                avatar: String(hits[i].avatar || ""),
-                isFriend: !!hits[i].isFriend,
-                subtitle: String(hits[i].subtitle || "")
+                uid: VariantRoles.roleText(hits[i], "uid"),
+                name: VariantRoles.roleText(hits[i], "name"),
+                avatar: VariantRoles.roleText(hits[i], "avatar"),
+                isFriend: VariantRoles.roleBool(hits[i], "isFriend"),
+                subtitle: VariantRoles.roleText(hits[i], "subtitle")
             });
         }
     }
@@ -95,7 +96,7 @@ Item {
         root.requestMessage = "";
         root.requestPending = false;
         root.requestOk = false;
-        const inputText = TextUtils.trimmed(searchInput.text);
+        const inputText = root.trimmedInput;
         if (inputText === "") {
             root.searchError = root.searchMode === "phone"
                                ? I18n.t("Vui lòng nhập số điện thoại để tìm kiếm.", "Please enter a phone number to search.")
@@ -499,7 +500,7 @@ Item {
                         }
 
                         ZButton {
-                            visible: root.searchMode === "auto" && TextUtils.trimmed(searchInput.text) !== "" && !root.searching
+                            visible: root.searchMode === "auto" && root.trimmedInput !== "" && !root.searching
                             Layout.fillWidth: true
                             variant: "secondary"
                             iconName: "search"

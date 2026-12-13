@@ -17,6 +17,7 @@
 #include <QVariantMap>
 #include <QVideoSink>
 #include <QPointer>
+#include <QStringList>
 #include "camera_sender.h"
 #include "call_views.h"
 
@@ -99,6 +100,7 @@ class CallBridge : public QObject {
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> audioInputDeviceList READ audioInputDeviceViews NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> audioOutputDeviceList READ audioOutputDeviceViews NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> cameraDeviceList READ cameraDeviceViews NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(int deviceRevision READ deviceRevision NOTIFY devicesChanged FINAL)
 
 public:
     explicit CallBridge(Network::ZaloSession* session, QObject* parent = nullptr);
@@ -167,12 +169,17 @@ public:
     QString selectedMicId() const { return m_selectedMicId; }
     QString selectedSpeakerId() const { return m_selectedSpeakerId; }
     QString selectedCameraId() const { return m_selectedCameraId; }
+    int deviceRevision() const { return m_deviceRevision; }
 
     Q_INVOKABLE QVariantList audioInputDevices() const;
     Q_INVOKABLE QVariantList cameraDevices() const;
     QQmlListProperty<CallDeviceView> audioInputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioInputViews); }
     QQmlListProperty<CallDeviceView> audioOutputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioOutputViews); }
     QQmlListProperty<CallDeviceView> cameraDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_cameraViews); }
+    Q_INVOKABLE QStringList deviceLabels(const QString& kind, const QString& defaultLabel);
+    Q_INVOKABLE int deviceIndexOf(const QString& kind, const QString& selectedId);
+    Q_INVOKABLE QString deviceIdAt(const QString& kind, int index);
+    void setDevicesForTesting(const QVariantList& mics, const QVariantList& speakers, const QVariantList& cameras);
     Q_INVOKABLE void refreshDevicesAsync();
     Q_INVOKABLE void selectAudioDevice(const QString& kind, const QString& id);
     Q_INVOKABLE void selectCameraDevice(const QString& id);
@@ -337,6 +344,7 @@ private:
     QList<CallDeviceView*> m_audioOutputViews;
     QList<CallDeviceView*> m_cameraViews;
     bool m_cameraOffAnnounced{false};
+    int m_deviceRevision{0};
     QString m_cameraError;
     CameraSender* m_cameraSender{nullptr};
     QPointer<QVideoSink> m_localSink;
@@ -349,6 +357,7 @@ private:
     bool deferUntilEngineRetired(std::function<void()> start);
     void flushMicVolume();
     void requestDevicesIfNeeded();
+    QList<CallDeviceView*> deviceViews(const QString& kind);
     void syncStateViews();
     void syncGroupVideoViews();
     void syncScreenSourceViews();

@@ -1,0 +1,95 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Zalos
+
+QtObject {
+    id: suggest
+    property ChatComposerView source: null
+    property bool isGroup: false
+    property string mode: ""
+    property int start: -1
+    property list<var> items: []
+    readonly property int count: suggest.items.length
+    property int index: 0
+    property string lastText: ""
+    property int lastCursor: -1
+    property string gifPendingQuery: ""
+
+    signal textReplaced(text: string, cursor: int)
+
+    readonly property Timer gifQueryTimer: Timer {
+        interval: 250
+        onTriggered: ZaloClient.loadGifs(suggest.gifPendingQuery)
+    }
+
+    readonly property Connections gifResultsConnections: Connections {
+        target: ZaloClient
+        function onGifResultsChanged(): void {
+            if (suggest.mode !== "gif") return;
+            suggest.items = ZaloClient.gifResults;
+            suggest.index = 0;
+        }
+    }
+
+    function close(): void {
+        if (suggest.mode === "" && suggest.count === 0 && suggest.start < 0) return;
+        suggest.mode = "";
+        suggest.items = [];
+        suggest.start = -1;
+        suggest.index = 0;
+        suggest.lastText = "";
+        suggest.lastCursor = -1;
+    }
+
+    function update(composed: string, curPos: int): void {
+        if (composed === suggest.lastText && curPos === suggest.lastCursor) return;
+        suggest.lastText = composed;
+        suggest.lastCursor = curPos;
+        const before = TextUtils.substring(composed, 0, curPos);
+        if (suggest.source.gifMatch(before)) {
+            suggest.gifPendingQuery = suggest.source.gifQuery(before);
+            suggest.mode = "gif";
+            suggest.start = 0;
+            suggest.index = 0;
+            suggest.items = ZaloClient.gifResults;
+            gifQueryTimer.restart();
+            return;
+        }
+        const mentionAt = suggest.isGroup ? suggest.source.mentionStart(before) : -1;
+        if (mentionAt >= 0) {
+            suggest.items = suggest.source.mentionCandidates(suggest.source.mentionQuery(before), I18n.t("Báo cho cả nhóm", "Notify everyone"));
+            suggest.mode = "mention";
+            suggest.start = mentionAt;
+            suggest.index = 0;
+            return;
+        }
+        if (suggest.source.quickMatch(before) && suggest.source.hasQuickMessages()) {
+            suggest.items = suggest.source.quickMatches(suggest.source.quickQuery(before), 8);
+            suggest.mode = "quick";
+            suggest.start = 0;
+            suggest.index = 0;
+            return;
+        }
+        suggest.close();
+    }
+
+    function accept(at: int, composed: string, cursor: int): void {
+        if (at < 0 || at >= suggest.count) return;
+        const item = suggest.items[at];
+        ZaloClient.composer.resetPreedit();
+        if (suggest.mode === "mention") {
+            const label = "@" + JsonField.str(item, "name");
+            const head = TextUtils.substring(composed, 0, suggest.start);
+            const tail = TextUtils.substring(composed, cursor, composed.length);
+            suggest.textReplaced(head + label + " " + tail, suggest.start + label.length + 1);
+            suggest.source.addMentionPick(JsonField.str(item, "uid"), label);
+        } else if (suggest.mode === "quick") {
+            const quickText = JsonField.str(item, "text");
+            suggest.textReplaced(quickText, quickText.length);
+        } else if (suggest.mode === "gif") {
+            suggest.textReplaced(TextUtils.substring(composed, cursor, composed.length), -1);
+            ZaloClient.sendGifFromUrl(JsonField.str(item, "url"));
+        }
+        suggest.close();
+    }
+}

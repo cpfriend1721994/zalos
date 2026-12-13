@@ -5,6 +5,11 @@
 #include "platform/system_tray.h"
 #include "platform/text_utils.h"
 #include "platform/qr_image_provider.h"
+#include "platform/popup_placement.h"
+#include "platform/variant_roles.h"
+
+#include <QVariantList>
+#include <QVariantMap>
 
 #include <QTemporaryDir>
 #include <QNetworkReply>
@@ -52,6 +57,50 @@ private slots:
         QCOMPARE(utils.dayKeyLabel(QStringLiteral("2024-03-05"), true), QStringLiteral("05/03/2024"));
         QCOMPARE(utils.dayKeyLabel(QString(), true), QString());
         QCOMPARE(utils.dayKeyLabel(QStringLiteral("bad"), true), QStringLiteral("bad"));
+        QCOMPARE(utils.toggledString({QStringLiteral("a"), QStringLiteral("b")}, QStringLiteral("a")), QStringList{QStringLiteral("b")});
+        QCOMPARE(utils.toggledString({QStringLiteral("a")}, QStringLiteral("c")), (QStringList{QStringLiteral("a"), QStringLiteral("c")}));
+        QCOMPARE(utils.toggledInt({1, 2, 1}, 1), QVariantList{2});
+        QCOMPARE(utils.toggledInt({2}, 3), (QVariantList{2, 3}));
+        QCOMPARE(utils.exclusiveInt({4}, 4), QVariantList{});
+        QCOMPARE(utils.exclusiveInt({4}, 5), QVariantList{5});
+        QCOMPARE(utils.indexRange(3), (QList<int>{0, 1, 2}));
+        QCOMPARE(utils.indexRange(0), QList<int>{});
+        QCOMPARE(utils.toggledIndex({0, 2}, 2), QList<int>{0});
+        QCOMPARE(utils.toggledIndex({0}, 2), (QList<int>{0, 2}));
+        QVariantMap voted{{QStringLiteral("voted"), true}, {QStringLiteral("optionId"), 7}};
+        QVariantMap open{{QStringLiteral("voted"), false}, {QStringLiteral("optionId"), 8}};
+        QCOMPARE(utils.votedOptionIds({voted, open}), QVariantList{7});
+        QCOMPARE(utils.reversedTail({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}, 2),
+                 (QStringList{QStringLiteral("c"), QStringLiteral("b")}));
+        QCOMPARE(utils.reversedTail({QStringLiteral("a")}, 9), QStringList{QStringLiteral("a")});
+    }
+
+    void testPopupPlacementAndVariantRoles() {
+        Zalos::Core::Platform::PopupPlacement placement;
+        QCOMPARE(placement.contextLeft(100, 50, 300), 100.0);
+        QCOMPARE(placement.contextLeft(290, 50, 300), 242.0);
+        QCOMPARE(placement.contextLeft(-5, 50, 300), 8.0);
+        QCOMPARE(placement.contextTop(100, 40, 500), 100.0);
+        QCOMPARE(placement.contextTop(480, 40, 500), 440.0);
+        QCOMPARE(placement.dropdownLeft(200, 80, 120, 400, 10), 160.0);
+        QCOMPARE(placement.dropdownTop(100, 30, 200, 400, 10), 140.0);
+        QCOMPARE(placement.dropdownTop(350, 30, 200, 400, 10), 140.0);
+
+        Zalos::Core::Platform::VariantRoles roles;
+        QCOMPARE(roles.labelText(QVariant(QStringLiteral("Alpha")), QString()), QStringLiteral("Alpha"));
+        QCOMPARE(roles.labelText(QVariant(QVariantMap{{QStringLiteral("text"), QStringLiteral("Beta")}}), QStringLiteral("text")),
+                 QStringLiteral("Beta"));
+        QCOMPARE(roles.roleText(QVariant(QStringLiteral("plain")), QStringLiteral("icon")), QString());
+        const QVariantList rows{QVariantMap{{QStringLiteral("icon"), QStringLiteral("star")}}};
+        QCOMPARE(roles.indexedRoleText(QVariant(rows), 0, QStringLiteral("icon")), QStringLiteral("star"));
+        QCOMPARE(roles.indexedRoleText(QVariant(rows), 3, QStringLiteral("icon")), QString());
+        QCOMPARE(roles.familyFor(QVariant(QVariantMap{}), QStringLiteral("family"), true, QStringLiteral("Fallback")),
+                 QStringLiteral("Fallback"));
+        QCOMPARE(roles.familyFor(QVariant(QVariantMap{{QStringLiteral("family"), QStringLiteral("Sans")}}),
+                                 QStringLiteral("family"), false, QStringLiteral("Fallback")),
+                 QStringLiteral("Fallback"));
+        QVERIFY(roles.roleBool(QVariant(QVariantMap{{QStringLiteral("isFriend"), true}}), QStringLiteral("isFriend")));
+        QVERIFY(!roles.roleBool(QVariant(QVariantMap{}), QStringLiteral("isFriend")));
     }
 
     void testQrImageProviderRendersPublishedMatrix() {

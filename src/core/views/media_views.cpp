@@ -191,6 +191,20 @@ void ImageViewerEntries::assign(const QVariant& list) {
     emit changed();
 }
 
+void ImageViewerEntries::assignDrawing(const QString& url) {
+    m_items.resize(this, 1);
+    m_items[0]->apply(QVariantMap{
+        {QStringLiteral("msgId"), QString()},
+        {QStringLiteral("url"), url},
+        {QStringLiteral("thumb"), url},
+        {QStringLiteral("isVideo"), false},
+        {QStringLiteral("senderName"), QString()},
+        {QStringLiteral("isMine"), true},
+        {QStringLiteral("ts"), 0},
+    });
+    emit changed();
+}
+
 void ImageViewerEntries::clear() {
     m_items.resize(this, 0);
     emit changed();

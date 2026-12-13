@@ -7,6 +7,7 @@
 #include "models/contact_model.h"
 #include "models/text_fold.h"
 #include "models/emoji_catalog.h"
+#include "models/cloud_items_model.h"
 #include "views/chat_suggest_views.h"
 
 using namespace Zalos::Core::Models;
@@ -1693,6 +1694,84 @@ private slots:
         MessageModel fresh;
         loadFreshCopy(model, conv, 0, fresh);
         compareRows(model, fresh);
+    }
+
+    void testCloudItemsFilterSortGroupAndCounts() {
+        const qint64 base = QDateTime(QDate(2026, 11, 2), QTime(9, 0)).toMSecsSinceEpoch();
+        auto fixture = [](const char* msgId, const char* type, const char* title, const char* url,
+                          qint64 ts, double size, const char* dayKey) {
+            QVariantMap m{{QStringLiteral("msgId"), QString::fromLatin1(msgId)},
+                          {QStringLiteral("itemType"), QString::fromLatin1(type)},
+                          {QStringLiteral("title"), QString::fromLatin1(title)},
+                          {QStringLiteral("url"), QString::fromLatin1(url)},
+                          {QStringLiteral("ts"), ts},
+                          {QStringLiteral("fileSize"), size},
+                          {QStringLiteral("dayKey"), QString::fromLatin1(dayKey)}};
+            return QVariant(m);
+        };
+        const QVariantList items{
+            fixture("m1", "media", "alpha photo", "https://img.test/a.jpg", base, 300, "2026-11-02"),
+            fixture("m2", "file", "gamma.pdf", "https://files.test/g", base - 86400000LL, 5000, "2026-11-01"),
+            fixture("m3", "link", "beta note", "https://example.test/beta", base + 1000, 0, "2026-11-02"),
+            fixture("m4", "file", "delta.txt", "https://files.test/d", base - 2000, 100, "2026-11-02"),
+        };
+        CloudItemsModel model([items](const QString& kind) {
+            if (kind == QLatin1String("all")) return items;
+            QVariantList out;
+            for (const QVariant& v : items) {
+                if (v.toMap().value(QStringLiteral("itemType")).toString() == kind) out.append(v);
+            }
+            return out;
+        });
+        auto rowIds = [&model]() {
+            QStringList ids;
+            for (int row = 0; row < model.rowCount(); ++row) {
+                ids.append(model.data(model.index(row), CloudItemsModel::MsgIdRole).toString());
+            }
+            return ids.join(QLatin1Char(','));
+        };
+
+        model.refresh();
+        QCOMPARE(rowIds(), QStringLiteral("m3,m1,m4,m2"));
+        QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 2, 1, 0, 0}));
+        QVERIFY(model.groupedByDay());
+        QCOMPARE(model.data(model.index(0), CloudItemsModel::DayKeyRole).toString(), QStringLiteral("2026-11-02"));
+
+        model.setSearchText(QStringLiteral("  BETA "));
+        QCOMPARE(rowIds(), QStringLiteral("m3"));
+        model.setSearchText(QStringLiteral("files.test"));
+        QCOMPARE(rowIds(), QStringLiteral("m4,m2"));
+        model.setSearchText(QString());
+
+        model.setSortMode(1);
+        QCOMPARE(rowIds(), QStringLiteral("m2,m4,m1,m3"));
+        model.setSortMode(2);
+        QCOMPARE(rowIds(), QStringLiteral("m1,m3,m4,m2"));
+        QVERIFY(!model.groupedByDay());
+        QCOMPARE(model.data(model.index(0), CloudItemsModel::DayKeyRole).toString(), QString());
+        model.setSortMode(3);
+        QCOMPARE(rowIds(), QStringLiteral("m2,m1,m4,m3"));
+
+        model.setSortMode(0);
+        model.setActiveTab(1);
+        QCOMPARE(rowIds(), QStringLiteral("m1"));
+        QCOMPARE(model.sourceCount(), 1);
+        QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 2, 1, 0, 0}));
+        model.setActiveTab(0);
+
+        model.toggleSelected(QStringLiteral("m1"));
+        model.toggleSelected(QStringLiteral("m2"));
+        QCOMPARE(model.selectedIds(), (QStringList{QStringLiteral("m1"), QStringLiteral("m2")}));
+        QVERIFY(model.data(model.index(1), CloudItemsModel::PickedRole).toBool());
+        model.prepareMenu(QStringLiteral("m1"));
+        QCOMPARE(model.menuTargets(), (QStringList{QStringLiteral("m1"), QStringLiteral("m2")}));
+        model.prepareMenu(QStringLiteral("m3"));
+        QCOMPARE(model.menuTargets(), (QStringList{QStringLiteral("m3")}));
+
+        model.setActiveTab(1);
+        QCOMPARE(model.selectedIds(), (QStringList{QStringLiteral("m1")}));
+        model.toggleSelected(QStringLiteral("m1"));
+        QCOMPARE(model.selectedCount(), 0);
     }
 };
 

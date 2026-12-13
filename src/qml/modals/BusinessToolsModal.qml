@@ -85,35 +85,6 @@ Item {
         ZaloClient.ui.closeBusinessTools();
     }
 
-    function categoryName(code: int): string {
-        switch (code) {
-        case 1: return I18n.t("Bất động sản", "Real Estate");
-        case 2: return I18n.t("Công nghệ & Thiết bị", "Technology & Devices");
-        case 3: return I18n.t("Du lịch & Lưu trú", "Travel & Hospitality");
-        case 4: return I18n.t("Giáo dục & Đào tạo", "Education & Training");
-        case 5: return I18n.t("Mua sắm & Bán lẻ", "Shopping & Retail");
-        case 6: return I18n.t("Mỹ phẩm & Làm đẹp", "Cosmetics & Beauty");
-        case 7: return I18n.t("Nhà hàng & Quán", "Restaurant & Cafe");
-        case 8: return I18n.t("Ô tô & Xe máy", "Auto & Motorbike");
-        case 9: return I18n.t("Thời trang & May mặc", "Fashion & Apparel");
-        case 10: return I18n.t("Thực phẩm & Đồ uống", "Food & Beverage");
-        case 11: return I18n.t("Truyền thông & Giải trí", "Media & Entertainment");
-        case 12: return I18n.t("Truyền thông nội bộ", "Internal Communications");
-        case 13: return I18n.t("Vận tải", "Transportation");
-        case 14: return I18n.t("Viễn thông", "Telecommunications");
-        default: return I18n.t("Dịch vụ khác", "Other Services");
-        }
-    }
-
-    function autoReplyScopeLabel(scope: int): string {
-        switch (scope) {
-        case 1: return I18n.t("Người lạ", "Strangers");
-        case 2: return I18n.t("Bạn bè cụ thể", "Specific friends");
-        case 3: return I18n.t("Bạn bè (trừ một số người)", "Friends except");
-        default: return I18n.t("Mọi người", "Everyone");
-        }
-    }
-
     ZModalScrim {
         onDismissed: root.close()
     }
@@ -396,23 +367,21 @@ Item {
 
                         InfoBox {
                             label: I18n.t("Ngành hàng kinh doanh", "Business Category")
-                            value: ZaloClient.business.profile
-                                   ? root.categoryName(Math.round(JsonField.num(ZaloClient.business.profile, "cate")))
-                                   : ""
+                            value: ZaloClient.business.profileView.categoryLabel
                         }
                         InfoBox {
                             label: I18n.t("Địa chỉ kinh doanh", "Business Address")
-                            value: JsonField.str(ZaloClient.business.profile, "addr")
+                            value: ZaloClient.business.profileView.addr
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 10
                             InfoBox {
                                 label: I18n.t("Email liên hệ", "Contact Email")
-                                value: JsonField.str(ZaloClient.business.profile, "email")
+                                value: ZaloClient.business.profileView.email
                             }
                             InfoBox {
-                                readonly property string webUrl: JsonField.str(ZaloClient.business.profile, "website")
+                                readonly property string webUrl: ZaloClient.business.profileView.website
                                 label: I18n.t("Website / Gian hàng", "Website / Store URL")
                                 value: webUrl
                                 linkUrl: webUrl
@@ -420,14 +389,14 @@ Item {
                         }
                         InfoBox {
                             label: I18n.t("Mô tả kinh doanh", "Business Description")
-                            value: JsonField.str(ZaloClient.business.profile, "desc")
+                            value: ZaloClient.business.profileView.desc
                         }
                         InfoBox {
-                            readonly property string slug: JsonField.str(ZaloClient.business.profile, "ctaCatalog")
-                            visible: slug.length > 0
+                            readonly property string publicUrl: ZaloClient.business.profileView.publicCatalogUrl
+                            visible: publicUrl !== ""
                             label: I18n.t("Đường dẫn danh mục công khai", "Public Catalog URL")
-                            value: slug.length > 0 ? ("https://catalog.zalo.me/" + slug) : ""
-                            linkUrl: slug.length > 0 ? ("https://catalog.zalo.me/" + slug) : ""
+                            value: publicUrl
+                            linkUrl: publicUrl
                         }
 
                         Text {
@@ -459,17 +428,12 @@ Item {
                         catalogTab.productFormOpen = true;
                     }
 
-                    function startEditProduct(p: var): void {
-                        const productId = JsonField.str(p, "productId");
-                        const createTime = JsonField.num(p, "createTime");
-                        const productName = JsonField.str(p, "name");
-                        const productPrice = JsonField.str(p, "price");
-                        const productDesc = JsonField.str(p, "description");
-                        catalogTab.editingProductId = productId;
-                        catalogTab.editingCreateTime = createTime;
-                        prodName.text = productName;
-                        prodPrice.text = productPrice;
-                        prodDesc.text = productDesc;
+                    function startEditProduct(p: BusinessProductView): void {
+                        catalogTab.editingProductId = p.productId;
+                        catalogTab.editingCreateTime = p.createTime;
+                        prodName.text = p.name;
+                        prodPrice.text = p.price;
+                        prodDesc.text = p.description;
                         catalogTab.productFormOpen = true;
                     }
 
@@ -506,7 +470,7 @@ Item {
                             }
                             ZButton {
                                 text: "+ " + I18n.t("Sản phẩm", "Product")
-                                enabled: ZaloClient.business.selectedCatalogId.length > 0
+                                enabled: ZaloClient.business.selectedCatalogId !== ""
                                 onClicked: {
                                     if (catalogTab.productFormOpen && catalogTab.editingProductId === "") {
                                         catalogTab.productFormOpen = false;
@@ -518,7 +482,7 @@ Item {
                         }
 
                         Flickable {
-                            visible: ZaloClient.business.catalogs.length > 0
+                            visible: ZaloClient.business.catalogCount > 0
                             Layout.fillWidth: true
                             Layout.preferredHeight: 34
                             contentWidth: catStrip.width
@@ -535,11 +499,11 @@ Item {
                                     model: ZaloClient.business.catalogs
                                     Rectangle {
                                         id: catChip
-                                        required property var modelData
-                                        readonly property string cid: JsonField.str(catChip.modelData, "id")
-                                        readonly property string cname: JsonField.str(catChip.modelData, "name")
+                                        required property BusinessCatalogView modelData
+                                        readonly property string cid: catChip.modelData.catalogId
+                                        readonly property string cname: catChip.modelData.name
                                         readonly property bool active: cid === ZaloClient.business.selectedCatalogId
-                                        readonly property bool isDefault: JsonField.flag(catChip.modelData, "isDefault")
+                                        readonly property bool isDefault: catChip.modelData.isDefault
                                         anchors.verticalCenter: parent.verticalCenter
                                         height: Theme.dp(28)
                                         width: catChipRow.implicitWidth + Theme.dp(16)
@@ -702,20 +666,13 @@ Item {
 
                                 delegate: Rectangle {
                                     id: prodRow
-                                    required property var modelData
-                                    readonly property string pImg: JsonField.str(prodRow.modelData, "image")
-                                    readonly property string pName: JsonField.str(prodRow.modelData, "name")
-                                    readonly property string pDesc: JsonField.str(prodRow.modelData, "description")
-                                    readonly property string pPrice: JsonField.str(prodRow.modelData, "price")
-                                    readonly property string pCur: {
-                                        const c = JsonField.str(prodRow.modelData, "currency");
-                                        return c.length > 0 ? c : "₫";
-                                    }
-                                    readonly property string pCatId: {
-                                        const c = JsonField.str(prodRow.modelData, "catalogId");
-                                        return c.length > 0 ? c : ZaloClient.business.selectedCatalogId;
-                                    }
-                                    readonly property string pId: JsonField.str(prodRow.modelData, "productId")
+                                    required property BusinessProductView modelData
+                                    readonly property string pImg: prodRow.modelData.image
+                                    readonly property string pName: prodRow.modelData.name
+                                    readonly property string pDesc: prodRow.modelData.description
+                                    readonly property string pPriceLabel: prodRow.modelData.priceLabel
+                                    readonly property string pCatId: prodRow.modelData.catalogId
+                                    readonly property string pId: prodRow.modelData.productId
                                     width: prodList.width
                                     height: Theme.dp(74)
                                     radius: Theme.dp(8)
@@ -734,13 +691,13 @@ Item {
                                             color: ThemeManager.cardBackgroundColor
                                             clip: true
                                             ZRoundedImage {
-                                                visible: prodRow.pImg.length > 0
+                                                visible: prodRow.pImg !== ""
                                                 anchors.fill: parent
                                                 radius: Theme.dp(6)
                                                 source: prodRow.pImg
                                             }
                                             ZIcon {
-                                                visible: prodRow.pImg.length === 0
+                                                visible: prodRow.pImg === ""
                                                 anchors.centerIn: parent
                                                 name: "catalog"
                                                 size: 22
@@ -776,7 +733,7 @@ Item {
                                             }
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: prodRow.pPrice + (prodRow.pCur.length > 0 ? " " + prodRow.pCur : "")
+                                                text: prodRow.pPriceLabel
                                                 textFormat: Text.PlainText
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSmall
@@ -788,14 +745,11 @@ Item {
 
                                         ZButton {
                                             text: I18n.t("Gửi vào chat", "Send")
-                                            onClicked: {
-                                                const priceLabel = prodRow.pPrice + (prodRow.pCur.length > 0 ? " " + prodRow.pCur : "");
-                                                ZaloClient.sendProductToCurrentChat(
-                                                    prodRow.pName,
-                                                    priceLabel,
-                                                    prodRow.pDesc,
-                                                    prodRow.pImg);
-                                            }
+                                            onClicked: ZaloClient.sendProductToCurrentChat(
+                                                prodRow.pName,
+                                                prodRow.pPriceLabel,
+                                                prodRow.pDesc,
+                                                prodRow.pImg)
                                         }
                                         ZButton {
                                             variant: "secondary"
@@ -814,16 +768,16 @@ Item {
                             ZEmptyState {
                                 anchors.centerIn: parent
                                 width: Math.min(catalogTab.width - 40, 380)
-                                visible: ZaloClient.business.products.length === 0
+                                visible: ZaloClient.business.productCount === 0
                                 busy: ZaloClient.business.loading
                                 iconName: "catalog"
                                 title: ZaloClient.business.loading
                                        ? I18n.t("Đang tải sản phẩm…", "Loading products…")
-                                       : (ZaloClient.business.catalogs.length === 0
+                                       : (ZaloClient.business.catalogCount === 0
                                           ? I18n.t("Chưa có danh mục sản phẩm", "No product catalogs yet")
                                           : I18n.t("Chưa có sản phẩm nào trong danh mục này", "No products in this catalog"))
                                 subtitle: ZaloClient.business.loading ? ""
-                                          : (ZaloClient.business.catalogs.length === 0
+                                          : (ZaloClient.business.catalogCount === 0
                                              ? I18n.t("Bấm \"+ Danh mục\" phía trên để tạo danh mục đầu tiên.",
                                                       "Click \"+ Catalog\" above to create your first catalog.")
                                              : I18n.t("Bấm \"+ Sản phẩm\" phía trên để thêm sản phẩm và đồng bộ lên Zalo.",
@@ -850,19 +804,13 @@ Item {
                         autoReplyTab.formOpen = true;
                     }
 
-                    function startEdit(r: var): void {
-                        const ruleId = JsonField.num(r, "id");
-                        const startTime = JsonField.num(r, "startTime");
-                        const endTime = JsonField.num(r, "endTime");
-                        const enabled = JsonField.flag(r, "enable");
-                        const content = JsonField.str(r, "content");
-                        const sc = Math.round(JsonField.num(r, "scope"));
-                        autoReplyTab.editingId = ruleId;
-                        autoReplyTab.editingStartTime = startTime;
-                        autoReplyTab.editingEndTime = endTime;
-                        ruleSwitch.checked = enabled;
-                        ruleContent.text = content;
-                        ruleScopeCombo.currentIndex = (sc >= 0 && sc <= 3) ? sc : 0;
+                    function startEdit(r: BusinessAutoReplyView): void {
+                        autoReplyTab.editingId = r.ruleId;
+                        autoReplyTab.editingStartTime = r.startTime;
+                        autoReplyTab.editingEndTime = r.endTime;
+                        ruleSwitch.checked = r.enable;
+                        ruleContent.text = r.content;
+                        ruleScopeCombo.currentIndex = r.scopeIndex;
                         autoReplyTab.formOpen = true;
                     }
 
@@ -947,13 +895,7 @@ Item {
                                     ZComboBox {
                                         id: ruleScopeCombo
                                         Layout.fillWidth: true
-                                        readonly property list<string> scopeLabels: [
-                                            I18n.t("Mọi người", "Everyone"),
-                                            I18n.t("Người lạ", "Strangers"),
-                                            I18n.t("Bạn bè cụ thể", "Specific friends"),
-                                            I18n.t("Bạn bè (trừ một số người)", "Friends except")
-                                        ]
-                                        model: ruleScopeCombo.scopeLabels
+                                        model: ZaloClient.business.autoReplyScopeLabels
                                     }
                                 }
                                 RowLayout {
@@ -1006,13 +948,13 @@ Item {
 
                                 delegate: Rectangle {
                                     id: ruleRow
-                                    required property var modelData
-                                    readonly property real rId: JsonField.num(ruleRow.modelData, "id")
-                                    readonly property bool rEnable: JsonField.flag(ruleRow.modelData, "enable")
-                                    readonly property string rContent: JsonField.str(ruleRow.modelData, "content")
-                                    readonly property int rScope: Math.round(JsonField.num(ruleRow.modelData, "scope"))
-                                    readonly property real rStart: JsonField.num(ruleRow.modelData, "startTime")
-                                    readonly property real rEnd: JsonField.num(ruleRow.modelData, "endTime")
+                                    required property BusinessAutoReplyView modelData
+                                    readonly property real rId: ruleRow.modelData.ruleId
+                                    readonly property bool rEnable: ruleRow.modelData.enable
+                                    readonly property string rContent: ruleRow.modelData.content
+                                    readonly property int rScope: ruleRow.modelData.scope
+                                    readonly property real rStart: ruleRow.modelData.startTime
+                                    readonly property real rEnd: ruleRow.modelData.endTime
                                     width: autoList.width
                                     height: ruleInner.implicitHeight + 20
                                     radius: 8
@@ -1060,7 +1002,7 @@ Item {
                                             Text {
                                                 textFormat: Text.PlainText
                                                 Layout.fillWidth: true
-                                                text: root.autoReplyScopeLabel(ruleRow.rScope)
+                                                text: ruleRow.modelData.scopeLabel
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontCaption
                                                 color: ThemeManager.secondaryTextColor
@@ -1084,7 +1026,7 @@ Item {
                             ZEmptyState {
                                 anchors.centerIn: parent
                                 width: Math.min(autoReplyTab.width - 40, 380)
-                                visible: ZaloClient.business.autoReplies.length === 0
+                                visible: ZaloClient.business.autoReplyCount === 0
                                 busy: ZaloClient.business.loading
                                 iconName: "autoreply"
                                 title: ZaloClient.business.loading
@@ -1106,8 +1048,7 @@ Item {
                     contentHeight: pkgCol.implicitHeight + 40
                     boundsBehavior: Flickable.StopAtBounds
 
-                    readonly property bool pkgActive: ZaloClient.business.hasPackage
-                                                   || Math.round(JsonField.num(ZaloClient.business.profile, "pkgId")) > 0
+                    readonly property bool pkgActive: ZaloClient.business.packageActive
 
                     ColumnLayout {
                         id: pkgCol
@@ -1150,9 +1091,7 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
-                                        text: pkgTab.pkgActive
-                                              ? (ZaloClient.business.packageName.length > 0 ? ZaloClient.business.packageName : I18n.t("Tài Khoản zBusiness Chuyên Nghiệp", "zBusiness Pro Account"))
-                                              : I18n.t("Tài khoản Zalo Cá nhân (Tiêu chuẩn)", "Standard Zalo Account")
+                                        text: ZaloClient.business.packageTitle
                                         textFormat: Text.PlainText
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTitle
@@ -1163,9 +1102,7 @@ Item {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
                                         textFormat: Text.PlainText
-                                        text: pkgTab.pkgActive
-                                              ? I18n.t("Đang hoạt động • Bộ công cụ bán hàng & chăm sóc khách hàng tối ưu", "Active • Full sales and CRM toolkit")
-                                              : I18n.t("Chưa đăng ký gói zBusiness • Nâng cấp để mở rộng tính năng kinh doanh", "No active zBusiness package • Upgrade for business tools")
+                                        text: ZaloClient.business.packageSubtitle
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: Theme.zaloBlueTonalText
@@ -1194,7 +1131,12 @@ Item {
                                     width: Theme.dp(20)
                                     height: Theme.dp(20)
                                     radius: width / 2
-                                    color: Qt.alpha(Theme.onlineGreen, 0.16)
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: width / 2
+                                        color: Theme.onlineGreen
+                                        opacity: 0.16
+                                    }
                                     ZIcon {
                                         anchors.centerIn: parent
                                         name: "check"

@@ -230,6 +230,7 @@ void CallBridge::syncDeviceViews() {
     syncViews(m_audioInputViews, this, m_cachedAudioInputs);
     syncViews(m_audioOutputViews, this, m_cachedAudioOutputs);
     syncViews(m_cameraViews, this, m_cachedCameras);
+    ++m_deviceRevision;
 }
 
 void CallBridge::noteGroupVideo(int src) {
@@ -1796,6 +1797,43 @@ QVariantList CallBridge::cameraDevices() const {
 void CallBridge::requestDevicesIfNeeded() {
     if (!Platform::MultimediaSupport::available() || m_devicesCached) return;
     refreshDevicesAsync();
+}
+
+QList<CallDeviceView*> CallBridge::deviceViews(const QString& kind) {
+    requestDevicesIfNeeded();
+    if (kind == QLatin1String("mic")) return m_audioInputViews;
+    if (kind == QLatin1String("speaker")) return m_audioOutputViews;
+    if (kind == QLatin1String("camera")) return m_cameraViews;
+    return {};
+}
+
+QStringList CallBridge::deviceLabels(const QString& kind, const QString& defaultLabel) {
+    QStringList labels{defaultLabel};
+    for (const CallDeviceView* device : deviceViews(kind)) labels.append(device->name());
+    return labels;
+}
+
+int CallBridge::deviceIndexOf(const QString& kind, const QString& selectedId) {
+    if (selectedId.isEmpty()) return 0;
+    const QList<CallDeviceView*> views = deviceViews(kind);
+    for (qsizetype i = 0; i < views.size(); ++i) {
+        if (views.at(i)->deviceId() == selectedId) return static_cast<int>(i) + 1;
+    }
+    return 0;
+}
+
+QString CallBridge::deviceIdAt(const QString& kind, int index) {
+    const QList<CallDeviceView*> views = deviceViews(kind);
+    if (index <= 0 || index > views.size()) return {};
+    return views.at(index - 1)->deviceId();
+}
+
+void CallBridge::setDevicesForTesting(const QVariantList& mics, const QVariantList& speakers, const QVariantList& cameras) {
+    m_cachedAudioInputs = mics;
+    m_cachedAudioOutputs = speakers;
+    m_cachedCameras = cameras;
+    m_devicesCached = true;
+    emit devicesChanged();
 }
 
 void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {

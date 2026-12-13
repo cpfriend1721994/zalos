@@ -9,16 +9,6 @@ T.ComboBox {
     property bool measureLabels: true
     property string fontFamilyRole: ""
     property string iconRole: ""
-    function labelOf(item: var): string {
-        return control.textRole.length > 0 && typeof item === "object" && item !== null
-               ? String(item[control.textRole])
-               : String(item);
-    }
-    function iconOf(item: var): string {
-        return control.iconRole.length > 0 && typeof item === "object" && item !== null && item[control.iconRole]
-               ? String(item[control.iconRole])
-               : "";
-    }
     Item {
         visible: false
         Repeater {
@@ -29,7 +19,7 @@ T.ComboBox {
                 required property var modelData
                 font: control.font
                 color: ThemeManager.textColor
-                text: control.labelOf(modelData)
+                text: VariantRoles.labelText(modelData, control.textRole)
             }
         }
     }
@@ -59,7 +49,7 @@ T.ComboBox {
             visible: control.iconRole.length > 0 && name !== ""
             Layout.leftMargin: Theme.dp(10)
             Layout.alignment: Qt.AlignVCenter
-            name: control.iconOf(control.currentIndex >= 0 && control.model ? control.model[control.currentIndex] : null)
+            name: VariantRoles.indexedRoleText(control.model, control.currentIndex, control.iconRole)
             size: 16
             color: ThemeManager.iconColor
         }
@@ -110,7 +100,7 @@ T.ComboBox {
             ZIcon {
                 visible: control.iconRole.length > 0 && name !== ""
                 Layout.alignment: Qt.AlignVCenter
-                name: control.iconOf(row.modelData)
+                name: VariantRoles.roleText(row.modelData, control.iconRole)
                 size: 16
                 color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.iconColor
             }
@@ -118,10 +108,9 @@ T.ComboBox {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 textFormat: Text.PlainText
-                text: control.labelOf(row.modelData)
+                text: VariantRoles.labelText(row.modelData, control.textRole)
                 color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                font.family: control.fontFamilyRole.length > 0 && (row.highlighted || control.currentIndex === row.index)
-                             && row.modelData[control.fontFamilyRole] ? row.modelData[control.fontFamilyRole] : control.font.family
+                font.family: VariantRoles.familyFor(row.modelData, control.fontFamilyRole, row.highlighted || control.currentIndex === row.index, control.font.family)
                 font.pixelSize: control.font.pixelSize
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight

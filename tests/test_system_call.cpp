@@ -175,6 +175,27 @@ private slots:
         s.remove("render/hardwareFailed");
     }
 
+    void testCallDeviceHelpersMapSelection() {
+        using Zalos::Core::Call::CallBridge;
+        CallBridge bridge(nullptr);
+        bridge.setDevicesForTesting(
+            QVariantList{QVariantMap{{"id", "mic-a"}, {"name", "Mic A"}}, QVariantMap{{"id", "mic-b"}, {"name", "Mic B"}}},
+            QVariantList{QVariantMap{{"id", "spk-a"}, {"name", "Speaker A"}}}, QVariantList{});
+        const QStringList mics = bridge.deviceLabels(QStringLiteral("mic"), QStringLiteral("Default"));
+        QCOMPARE(mics.size(), qsizetype(3));
+        QCOMPARE(mics.at(0), QStringLiteral("Default"));
+        QCOMPARE(mics.at(2), QStringLiteral("Mic B"));
+        QCOMPARE(bridge.deviceLabels(QStringLiteral("camera"), QStringLiteral("Auto")).size(), qsizetype(1));
+        QCOMPARE(bridge.deviceIndexOf(QStringLiteral("mic"), QStringLiteral("mic-b")), 2);
+        QCOMPARE(bridge.deviceIndexOf(QStringLiteral("mic"), QStringLiteral("missing")), 0);
+        QCOMPARE(bridge.deviceIndexOf(QStringLiteral("mic"), QString()), 0);
+        QCOMPARE(bridge.deviceIdAt(QStringLiteral("mic"), 1), QStringLiteral("mic-a"));
+        QCOMPARE(bridge.deviceIdAt(QStringLiteral("mic"), 0), QString());
+        QCOMPARE(bridge.deviceIdAt(QStringLiteral("mic"), 3), QString());
+        QCOMPARE(bridge.deviceIdAt(QStringLiteral("speaker"), 1), QStringLiteral("spk-a"));
+        QVERIFY(bridge.deviceRevision() > 0);
+    }
+
     void testCallBridgeFraming() {
         using Zalos::Core::Call::CallBridge;
         const QByteArray key(16, char(0x11));

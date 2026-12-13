@@ -1,9 +1,14 @@
 #pragma once
 
+#include <QAbstractListModel>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QQmlListProperty>
 #include <QString>
+#include <QStringList>
+#include <QVariant>
+#include <QVariantList>
 #include <QVariantMap>
 
 namespace Zalos::Core::Models {
@@ -135,6 +140,7 @@ public:
     QString settingsFullVi() const { return m_settingsFullVi; }
     QString settingsFullEn() const { return m_settingsFullEn; }
     QQmlListProperty<PollOptionView> options();
+    const QList<PollOptionView*>& optionList() const { return m_options; }
     Q_INVOKABLE QVariantList voterRows(bool english) const;
 
 signals:
@@ -170,6 +176,100 @@ private:
     QString m_settingsFullVi;
     QString m_settingsFullEn;
     QList<PollOptionView*> m_options;
+};
+
+class PollVoterRowModel : public QAbstractListModel {
+    Q_OBJECT
+
+public:
+    explicit PollVoterRowModel(QObject* parent = nullptr);
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void setRows(const QVariantList& rows);
+
+private:
+    QVariantList m_rows;
+};
+
+class PollVoteDraft : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(Zalos::Core::Models::PollView* poll READ poll WRITE setPoll NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasChange READ hasChange NOTIFY changed FINAL)
+    Q_PROPERTY(QStringList addedTexts READ addedTexts NOTIFY changed FINAL)
+    Q_PROPERTY(int addedCount READ addedCount NOTIFY changed FINAL)
+    Q_PROPERTY(QAbstractItemModel* voters READ voters CONSTANT FINAL)
+
+public:
+    explicit PollVoteDraft(QObject* parent = nullptr);
+    PollView* poll() const { return m_poll.data(); }
+    void setPoll(PollView* view);
+    int revision() const { return m_revision; }
+    bool hasChange() const;
+    QStringList addedTexts() const { return m_addedTexts; }
+    int addedCount() const { return static_cast<int>(m_addedTexts.size()); }
+    QAbstractItemModel* voters() const { return m_voters; }
+    Q_INVOKABLE bool isSelected(qint64 optionId) const;
+    Q_INVOKABLE bool isAddedVoted(int index) const;
+    Q_INVOKABLE void toggle(qint64 optionId);
+    Q_INVOKABLE void toggleAdded(int index);
+    Q_INVOKABLE bool isDuplicateOption(const QString& text) const;
+    Q_INVOKABLE void addOption(const QString& text);
+    Q_INVOKABLE void removeAdded(int index);
+    Q_INVOKABLE bool canSubmit() const;
+    Q_INVOKABLE QVariantList selectedIds() const;
+    Q_INVOKABLE QVariantList addedVotes() const;
+    Q_INVOKABLE void clearAdded();
+    Q_INVOKABLE void markClean();
+    Q_INVOKABLE void rebuildVoters(bool english);
+
+signals:
+    void changed();
+
+private:
+    bool canVote() const { return m_poll.data() && m_poll->canVote(); }
+    bool multiChoice() const { return m_poll.data() && m_poll->allowMultiChoices(); }
+    bool sameAsSaved() const;
+    void syncFromPoll();
+    void clearAddedVotes();
+    void notifyChanged();
+
+    QPointer<PollView> m_poll;
+    QMetaObject::Connection m_pollConnection;
+    PollVoterRowModel* m_voters{nullptr};
+    QList<qint64> m_selected;
+    QStringList m_addedTexts;
+    QList<bool> m_addedVotes;
+    bool m_dirty{false};
+    int m_revision{0};
+};
+
+class PollCreateDraft : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QStringList options READ options NOTIFY changed FINAL)
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
+
+public:
+    explicit PollCreateDraft(QObject* parent = nullptr);
+    QStringList options() const { return m_options; }
+    int count() const { return static_cast<int>(m_options.size()); }
+    int revision() const { return m_revision; }
+    Q_INVOKABLE QString optionAt(int index) const;
+    Q_INVOKABLE void setOption(int index, const QString& text);
+    Q_INVOKABLE void appendOption();
+    Q_INVOKABLE void removeOption(int index);
+    Q_INVOKABLE void reset();
+
+signals:
+    void changed();
+
+private:
+    void notifyChanged();
+
+    QStringList m_options;
+    int m_revision{0};
 };
 
 }

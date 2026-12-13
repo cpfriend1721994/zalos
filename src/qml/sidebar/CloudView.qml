@@ -8,7 +8,6 @@ Rectangle {
     id: root
     color: ThemeManager.chatBackgroundColor
 
-    readonly property list<string> tabKeys: ["all", "media", "file", "link", "map", "bank"]
     readonly property list<string> tabLabels: [
         I18n.t("Tất cả", "All"),
         I18n.t("Ảnh", "Photos"),
@@ -24,69 +23,17 @@ Rectangle {
         I18n.t("Dung lượng", "Size")
     ]
 
-    property int activeTab: 0
-    property int sortMode: 0
-    property string searchText: ""
-    property var menuTargets: []
     signal messageRequested()
-    property int menuCount: 0
-    property var selectedIds: []
-    property int selectedCount: 0
-    property list<var> allItems: []
-    property list<var> cloudItems: []
-    readonly property list<var> displayItems: root.computeDisplayItems()
-    readonly property bool liveDocs: ZaloClient.currentConversationId.length > 0
+
+    readonly property bool liveDocs: ZaloClient.currentConversationId !== ""
                                      && ZaloClient.currentConversationId === ZaloClient.myCloudId
 
-    property list<int> tabCounts: []
-    function recount(): void {
-        let media = 0;
-        let file = 0;
-        let link = 0;
-        let map = 0;
-        let bank = 0;
-        for (let i = 0; i < root.allItems.length; ++i) {
-            const type = JsonField.str(root.allItems[i], "itemType");
-            if (type === "media") ++media;
-            else if (type === "file") ++file;
-            else if (type === "link") ++link;
-            else if (type === "map") ++map;
-            else if (type === "bank") ++bank;
-        }
-        root.tabCounts = [root.allItems.length, media, file, link, map, bank];
-    }
-
     function tabText(index: int): string {
-        return root.tabLabels[index] + " (" + (index < root.tabCounts.length ? root.tabCounts[index] : 0) + ")";
-    }
-
-    function computeDisplayItems(): var {
-        const needle = root.searchText.trim().toLowerCase();
-        const out = [];
-        for (let i = 0; i < root.cloudItems.length; ++i) {
-            const item = root.cloudItems[i];
-            if (needle.length > 0
-                    && JsonField.str(item, "title").toLowerCase().indexOf(needle) < 0
-                    && JsonField.str(item, "url").toLowerCase().indexOf(needle) < 0) continue;
-            out.push(item);
-        }
-        if (root.sortMode === 0) out.sort(function(a, b) { return JsonField.num(b, "ts") - JsonField.num(a, "ts"); });
-        else if (root.sortMode === 1) out.sort(function(a, b) { return JsonField.num(a, "ts") - JsonField.num(b, "ts"); });
-        else if (root.sortMode === 2) out.sort(function(a, b) {
-            return JsonField.str(a, "title").localeCompare(JsonField.str(b, "title"));
-        });
-        else out.sort(function(a, b) { return JsonField.num(b, "fileSize") - JsonField.num(a, "fileSize"); });
-        return out;
+        return root.tabLabels[index] + " (" + ZaloClient.cloudItems.tabCounts[index] + ")";
     }
 
     function formatFileSize(bytes: real): string {
         return TextUtils.fileSize(bytes, I18n.currentLanguage === "en");
-    }
-
-    function formatItemTime(ts: real, timeStr: string): string {
-        if (timeStr && timeStr.length > 0) return timeStr;
-        if (!ts || ts <= 0) return "";
-        return TextUtils.formatLocalTime(ts, "dd/MM/yyyy HH:mm");
     }
 
     function iconForType(kind: string): string {
@@ -97,49 +44,12 @@ Rectangle {
         return "image";
     }
 
-    function setSelection(ids: var): void {
-        root.selectedIds = ids;
-        root.selectedCount = ids.length;
-    }
-
-    function isSelected(msgId: string): bool {
-        return root.selectedIds.indexOf(msgId) >= 0;
-    }
-
-    function toggleSelected(msgId: string): void {
-        if (msgId.length === 0) return;
-        const next = [];
-        let found = false;
-        for (let i = 0; i < root.selectedIds.length; ++i) {
-            if (root.selectedIds[i] === msgId) found = true;
-            else next.push(root.selectedIds[i]);
-        }
-        if (!found) next.push(msgId);
-        root.setSelection(next);
-    }
-
-    function clearSelection(): void {
-        root.setSelection([]);
-    }
-
-    function refresh(): void {
-        root.allItems = ZaloClient.cloudSharedItems("all");
-        root.recount();
-        root.cloudItems = ZaloClient.cloudSharedItems(root.tabKeys[root.activeTab]);
-        const kept = [];
-        for (let i = 0; i < root.cloudItems.length; ++i) {
-            const id = JsonField.str(root.cloudItems[i], "msgId");
-            if (root.selectedIds.indexOf(id) >= 0) kept.push(id);
-        }
-        root.setSelection(kept);
-    }
-
     function openCloudItem(item: var): void {
         const url = JsonField.str(item, "url");
         const title = JsonField.str(item, "title");
         const kind = JsonField.str(item, "itemType");
         if (kind === "link" || kind === "map") {
-            if (url.length > 0) ZaloClient.openLink(url, title);
+            if (url !== "") ZaloClient.openLink(url, title);
         } else if (kind === "bank") {
             root.openItemMessage(JsonField.str(item, "msgId"));
         } else {
@@ -149,16 +59,13 @@ Rectangle {
 
     function itemClicked(item: var, card: Item, mouse: MouseEvent): void {
         const msgId = JsonField.str(item, "msgId");
-        if (mouse.button === Qt.RightButton) root.showItemMenu(item, card, mouse.x, mouse.y);
-        else if (mouse.modifiers & Qt.ControlModifier) root.toggleSelected(msgId);
+        if (mouse.button === Qt.RightButton) root.showItemMenu(msgId, card, mouse.x, mouse.y);
+        else if (mouse.modifiers & Qt.ControlModifier) ZaloClient.cloudItems.toggleSelected(msgId);
         else root.openCloudItem(item);
     }
 
-    function showItemMenu(item: var, card: Item, mx: real, my: real): void {
-        const msgId = JsonField.str(item, "msgId");
-        const targets = root.isSelected(msgId) ? root.selectedIds.slice() : [msgId];
-        root.menuTargets = targets;
-        root.menuCount = targets.length;
+    function showItemMenu(msgId: string, card: Item, mx: real, my: real): void {
+        ZaloClient.cloudItems.prepareMenu(msgId);
         const p = card.mapToItem(root, mx, my);
         itemMenu.x = Math.max(8, Math.min(p.x, root.width - itemMenu.width - 8));
         itemMenu.y = Math.max(8, Math.min(p.y, root.height - itemMenu.height - 8));
@@ -166,30 +73,29 @@ Rectangle {
     }
 
     function forwardMenuTargets(): void {
-        if (!root.liveDocs || root.menuCount === 0) return;
-        ZaloClient.openForwardModalMulti(root.menuTargets);
+        if (!root.liveDocs || ZaloClient.cloudItems.menuCount === 0) return;
+        ZaloClient.openForwardModalMulti(ZaloClient.cloudItems.menuTargets);
     }
 
     function openItemMessage(msgId: string): void {
         root.messageRequested();
-        if (msgId.length > 0) ZaloClient.openMessageFromSearch(ZaloClient.currentConversationId, msgId);
+        if (msgId !== "") ZaloClient.openMessageFromSearch(ZaloClient.currentConversationId, msgId);
     }
 
     function openMenuMessage(): void {
-        root.openItemMessage(root.menuTargets.length === 1 ? root.menuTargets[0] : "");
+        root.openItemMessage(ZaloClient.cloudItems.menuCount === 1 ? ZaloClient.cloudItems.menuTargets[0] : "");
     }
 
-    onActiveTabChanged: refresh()
-    Component.onCompleted: refresh()
+    Component.onCompleted: ZaloClient.cloudItems.reset()
 
     Connections {
         target: ZaloClient
-        function onCurrentConversationChanged(): void { root.refresh(); }
+        function onCurrentConversationChanged(): void { ZaloClient.cloudItems.refresh(); }
         function onSyncStateChanged(): void {
-            if (!ZaloClient.isSyncing) root.refresh();
+            if (!ZaloClient.isSyncing) ZaloClient.cloudItems.refresh();
         }
         function onHistoryLoadingChanged(): void {
-            if (!ZaloClient.isLoadingHistory) root.refresh();
+            if (!ZaloClient.isLoadingHistory) ZaloClient.cloudItems.refresh();
         }
     }
 
@@ -233,7 +139,7 @@ Rectangle {
                             id: tabChip
                             required property string modelData
                             required property int index
-                            readonly property bool on: root.activeTab === tabChip.index
+                            readonly property bool on: ZaloClient.cloudItems.activeTab === tabChip.index
 
                             height: Math.max(Theme.dp(28), tabChipText.implicitHeight + Theme.dp(10))
                             width: tabChipText.implicitWidth + Theme.dp(20)
@@ -254,7 +160,7 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = tabChip.index
+                                onClicked: ZaloClient.cloudItems.activeTab = tabChip.index
                             }
                         }
                     }
@@ -272,16 +178,16 @@ Rectangle {
             ZTextField {
                 id: searchField
                 Layout.fillWidth: true
-                text: root.searchText
+                text: ZaloClient.cloudItems.searchText
                 placeholderText: I18n.t("Tìm theo tên hoặc liên kết", "Search by name or link")
-                onTextChanged: root.searchText = text
+                onTextChanged: ZaloClient.cloudItems.searchText = text
             }
 
             ZComboBox {
                 id: sortBox
                 model: root.sortLabels
-                currentIndex: root.sortMode
-                onActivated: (index) => root.sortMode = index
+                currentIndex: ZaloClient.cloudItems.sortMode
+                onActivated: function(index) { ZaloClient.cloudItems.sortMode = index; }
             }
 
         }
@@ -292,7 +198,7 @@ Rectangle {
 
             ZKeyList {
                 id: cloudList
-                onActivated: function(index) { if (index >= 0) root.openCloudItem(root.displayItems[index]); }
+                onActivated: function(index) { if (index >= 0) root.openCloudItem(ZaloClient.cloudItems.rowAt(index)); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
@@ -303,9 +209,9 @@ Rectangle {
                 reuseItems: true
                 cacheBuffer: Theme.dp(240)
                 spacing: 8
-                visible: root.displayItems.length > 0
+                visible: ZaloClient.cloudItems.count > 0
 
-                model: root.displayItems
+                model: ZaloClient.cloudItems
 
                 section.property: "dayKey"
                 section.criteria: ViewSection.FullString
@@ -313,10 +219,10 @@ Rectangle {
                     id: daySection
                     required property string section
                     width: cloudList.width
-                    height: root.sortMode <= 1 ? Theme.dp(28) : 0
+                    height: ZaloClient.cloudItems.groupedByDay ? Theme.dp(28) : 0
 
                     Text {
-                        visible: root.sortMode <= 1
+                        visible: ZaloClient.cloudItems.groupedByDay
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.dp(4)
@@ -331,11 +237,19 @@ Rectangle {
 
                 delegate: Rectangle {
                     id: itemCard
-                    required property var modelData
+                    required property string msgId
+                    required property string itemType
+                    required property string title
+                    required property string url
+                    required property string thumb
+                    required property bool isVideo
+                    required property real fileSize
+                    required property int binBank
+                    required property string label
+                    required property string timeText
+                    required property bool picked
                     required property int index
                     property bool reusing: false
-                    readonly property string itemKind: JsonField.str(itemCard.modelData, "itemType")
-                    readonly property bool picked: root.isSelected(JsonField.str(itemCard.modelData, "msgId"))
                     ListView.onPooled: itemCard.reusing = true
                     ListView.onReused: itemCard.reusing = false
 
@@ -355,22 +269,21 @@ Rectangle {
                         spacing: Theme.dp(12)
 
                         Rectangle {
-                            width: (itemCard.itemKind === "media" && cloudThumb.shown && cloudThumb.implicitWidth > cloudThumb.implicitHeight * 1.2)
-                                   ? Theme.dp(64) : (itemCard.itemKind === "file" ? Theme.dp(40) : Theme.dp(42))
-                            height: itemCard.itemKind === "file" ? Theme.dp(48) : Theme.dp(42)
+                            width: (itemCard.itemType === "media" && cloudThumb.shown && cloudThumb.implicitWidth > cloudThumb.implicitHeight * 1.2)
+                                   ? Theme.dp(64) : (itemCard.itemType === "file" ? Theme.dp(40) : Theme.dp(42))
+                            height: itemCard.itemType === "file" ? Theme.dp(48) : Theme.dp(42)
                             radius: Theme.dp(8)
-                            color: itemCard.itemKind === "file" || itemCard.itemKind === "bank" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
+                            color: itemCard.itemType === "file" || itemCard.itemType === "bank" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
                             clip: true
 
                             Image {
                                 id: cloudThumb
                                 anchors.fill: parent
                                 readonly property string sourceText: TextUtils.urlText(source)
-                                readonly property bool shown: status === Image.Ready && sourceText.length > 0
+                                readonly property bool shown: status === Image.Ready && sourceText !== ""
                                 visible: shown
-                                source: (itemCard.itemKind === "media" || itemCard.itemKind === "map")
-                                        && JsonField.str(itemCard.modelData, "thumb").length > 0
-                                        ? MediaSource.toSource(JsonField.str(itemCard.modelData, "thumb")) : ""
+                                source: (itemCard.itemType === "media" || itemCard.itemType === "map") && itemCard.thumb !== ""
+                                        ? MediaSource.toSource(itemCard.thumb) : ""
                                 sourceSize.width: 84
                                 sourceSize.height: 84
                                 asynchronous: true
@@ -379,8 +292,8 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                visible: !cloudThumb.shown && itemCard.itemKind !== "bank" && !fileTypeTile.visible
-                                name: root.iconForType(itemCard.itemKind)
+                                visible: !cloudThumb.shown && itemCard.itemType !== "bank" && !fileTypeTile.visible
+                                name: root.iconForType(itemCard.itemType)
                                 size: 20
                                 color: Theme.zaloBlue
                             }
@@ -388,18 +301,18 @@ Rectangle {
                             Rectangle {
                                 id: fileTypeTile
                                 anchors.centerIn: parent
-                                visible: itemCard.itemKind === "file"
+                                visible: itemCard.itemType === "file"
                                 width: Theme.dp(40)
                                 height: Theme.dp(48)
                                 radius: Theme.dp(6)
-                                color: Theme.fileTypeColor(TextUtils.fileExtension(JsonField.str(itemCard.modelData, "title")))
+                                color: Theme.fileTypeColor(TextUtils.fileExtension(itemCard.title))
 
                                 Text {
                                     textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     width: parent.width - Theme.dp(4)
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: TextUtils.substring(TextUtils.upper(TextUtils.fileExtension(JsonField.str(itemCard.modelData, "title")) || "file"), 0, 4)
+                                    text: TextUtils.substring(TextUtils.upper(TextUtils.fileExtension(itemCard.title) || "file"), 0, 4)
                                     color: "#FFFFFF"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontTiny
@@ -412,18 +325,18 @@ Rectangle {
                                 anchors.centerIn: parent
                                 width: Theme.dp(18) * 2.6
                                 height: Theme.dp(18)
-                                visible: itemCard.itemKind === "bank"
+                                visible: itemCard.itemType === "bank"
 
                                 BankLogoImage {
                                     id: bankLogo
                                     anchors.fill: parent
-                                    bin: JsonField.num(itemCard.modelData, "binBank")
+                                    bin: itemCard.binBank
                                     logoHeight: Theme.dp(18)
                                 }
                             }
 
                             ZIcon {
-                                visible: itemCard.itemKind === "bank" && !bankLogo.visible
+                                visible: itemCard.itemType === "bank" && !bankLogo.visible
                                 anchors.centerIn: parent
                                 name: "bank"
                                 size: 22
@@ -436,7 +349,7 @@ Rectangle {
                                 height: Theme.dp(22)
                                 radius: width / 2
                                 color: "#99000000"
-                                visible: itemCard.itemKind === "media" && JsonField.flag(itemCard.modelData, "isVideo")
+                                visible: itemCard.itemType === "media" && itemCard.isVideo
 
                                 ZIcon {
                                     anchors.centerIn: parent
@@ -453,7 +366,7 @@ Rectangle {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: JsonField.str(itemCard.modelData, "title") || JsonField.str(itemCard.modelData, "url")
+                                text: itemCard.label
                                 textFormat: Text.PlainText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
@@ -466,15 +379,15 @@ Rectangle {
                                 spacing: 8
                                 Text {
                                     textFormat: Text.PlainText
-                                    text: root.formatItemTime(JsonField.num(itemCard.modelData, "ts"), JsonField.str(itemCard.modelData, "timeStr"))
+                                    text: itemCard.timeText
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
                                 Text {
                                     textFormat: Text.PlainText
-                                    visible: JsonField.num(itemCard.modelData, "fileSize") > 0
-                                    text: "• " + root.formatFileSize(JsonField.num(itemCard.modelData, "fileSize"))
+                                    visible: itemCard.fileSize > 0
+                                    text: "• " + root.formatFileSize(itemCard.fileSize)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
@@ -490,7 +403,7 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                name: root.iconForType(itemCard.itemKind)
+                                name: root.iconForType(itemCard.itemType)
                                 size: 16
                                 color: ThemeManager.secondaryTextColor
                             }
@@ -500,7 +413,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.openCloudItem(itemCard.modelData)
+                                onClicked: root.openCloudItem(ZaloClient.cloudItems.rowAt(itemCard.index))
                             }
                         }
                     }
@@ -511,7 +424,7 @@ Rectangle {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: function(mouse) { root.itemClicked(itemCard.modelData, itemCard, mouse); }
+                        onClicked: function(mouse) { root.itemClicked(ZaloClient.cloudItems.rowAt(itemCard.index), itemCard, mouse); }
                     }
                 }
             }
@@ -519,10 +432,10 @@ Rectangle {
             ZEmptyState {
                 id: cloudEmptyState
                 readonly property bool loadingNow: ZaloClient.isSyncing || ZaloClient.isLoadingHistory
-                readonly property bool filtered: root.cloudItems.length > 0
+                readonly property bool filtered: ZaloClient.cloudItems.sourceCount > 0
                 anchors.centerIn: parent
                 width: Math.min(root.width - 40, 320)
-                visible: root.displayItems.length === 0
+                visible: ZaloClient.cloudItems.count === 0
                 busy: cloudEmptyState.loadingNow
                 iconName: "my_docs"
                 title: cloudEmptyState.loadingNow
@@ -550,10 +463,10 @@ Rectangle {
             ZMenuRow {
                 objectName: "cloudMenuForward"
                 Layout.fillWidth: true
-                enabled: root.liveDocs && root.menuCount > 0
+                enabled: root.liveDocs && ZaloClient.cloudItems.menuCount > 0
                 icon: "forward"
-                label: root.menuCount > 1
-                       ? I18n.t("Chuyển tiếp " + root.menuCount + " tin nhắn", "Forward " + root.menuCount + " messages")
+                label: ZaloClient.cloudItems.menuCount > 1
+                       ? I18n.t("Chuyển tiếp " + ZaloClient.cloudItems.menuCount + " tin nhắn", "Forward " + ZaloClient.cloudItems.menuCount + " messages")
                        : I18n.t("Chuyển tiếp", "Forward")
                 onTriggered: { root.forwardMenuTargets(); itemMenu.close(); }
             }
@@ -561,7 +474,7 @@ Rectangle {
             ZMenuRow {
                 objectName: "cloudMenuOpenMessage"
                 Layout.fillWidth: true
-                visible: root.menuCount === 1
+                visible: ZaloClient.cloudItems.menuCount === 1
                 icon: "chat"
                 label: I18n.t("Mở tin nhắn", "Open message")
                 onTriggered: { root.openMenuMessage(); itemMenu.close(); }

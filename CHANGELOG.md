@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **My Documents:** day headers are computed natively, and tab counts are counted once per refresh instead of once per tab.
 - **Shared Messages:** the "Shared from" header reads typed fields instead of parsing message data on every row.
 - **Message Selection:** checking whether a message is selected no longer loops in the interface script.
+- **Chat Composer:** group members for @mentions and quick-message matches are looked up natively, so typing no longer passes the whole member list through the interface on every key. The chat area's selection, suggestions and draft attachments moved into their own controllers.
+- **My Documents:** filtering, sorting, day grouping, tab counts and selection run in a native model.
+- **Downloads:** each file card reads a typed per-file state. The checksum of a download is computed once instead of on every refresh, and progress updates touch only the file being downloaded.
+- **Group Avatars:** group avatar members are read from a typed view instead of untyped data.
+- **Image Viewer:** drawing colour and selection use typed values, and the viewer no longer builds temporary objects on open.
+- **Calls and Polls:** call device labels and selection, and poll voting and poll creation drafts, are native; the poll dialog keeps no script arrays.
+- **Business Tools:** catalog, product, auto-reply and profile data are parsed into typed views, and labels come from native helpers.
+- **Sidebar and Settings:** menu placement and variant-row reads are native helpers; appearance previews use literal colour tables.
+- **QML AOT Coverage:** 99.40 % of QML bindings and functions now compile to C++ (up from 99.07 %).
 
 ## [1.5.3] - 2026-12-12
 

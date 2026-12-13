@@ -31,16 +31,13 @@ Rectangle {
     property string filterMode: "type"
 
     function placeFilterMenu(menu: ZPopupMenu, anchor: Item): void {
-        const gap = Theme.menuGap;
-        const origin = anchor.mapToItem(root, 0, 0);
+        const originX = PopupPlacement.mapX(anchor, root, 0, 0);
+        const originY = PopupPlacement.mapY(anchor, root, 0, 0);
         const h = Math.max(menu.height, menu.implicitHeight);
-        const w = menu.width;
-        const left = Math.max(8, Math.min(origin.x + anchor.width - w, root.width - w - Theme.menuGap));
-        let top = origin.y + anchor.height + gap;
-        if (top + h > root.height - 8) top = origin.y - h - gap;
-        top = Math.max(8, Math.min(top, root.height - h - 8));
-        menu.x = left - origin.x;
-        menu.y = top - origin.y;
+        const left = PopupPlacement.dropdownLeft(originX, anchor.width, menu.width, root.width, Theme.menuGap);
+        const top = PopupPlacement.dropdownTop(originY, anchor.height, h, root.height, Theme.menuGap);
+        menu.x = left - originX;
+        menu.y = top - originY;
     }
     function refreshFilterMenu(): void {
         if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton);
@@ -68,35 +65,33 @@ Rectangle {
             typeFilterMenu.open();
         }
     }
-    function openConvMenuFor(id: string, revealed: bool, p: point): void {
-        const state = (ZaloClient.menuStateOf(id) as ConversationMenuState);
+    function openConvMenuFor(id: string, revealed: bool, source: Item, x: real, y: real): void {
+        const state = ZaloClient.menuStateOf(id) as ConversationMenuState;
         const pinned = state.pinned;
         const muted = state.muted;
         const unread = state.unread;
         const labelId = state.labelId;
-        const marked = ZaloClient.isMarkedUnread(id);
-        root.openConvMenu(id, pinned, muted, unread, marked, labelId, revealed, p);
+        const px = PopupPlacement.mapX(source, root, x, y);
+        const py = PopupPlacement.mapY(source, root, x, y);
+        root.openConvMenu(id, pinned, muted, unread, labelId, revealed, px, py);
     }
-    function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, marked: bool, labelId: int,
-                          revealed: bool, p: point): void {
+    function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, labelId: int,
+                          revealed: bool, px: real, py: real): void {
         root.menuConvId = id;
         root.menuConvPinned = pinned;
         root.menuConvMuted = muted;
         root.menuConvUnread = unread;
-        root.menuConvMarked = marked;
+        root.menuConvMarked = ZaloClient.isMarkedUnread(id);
         root.menuConvLabelId = labelId;
         root.menuConvRevealed = revealed;
         root.menuRevision++;
-        root.placeConvMenu(p);
+        root.placeConvMenu(px, py);
         convMenu.open();
     }
-    function placeConvMenu(p: point): void {
+    function placeConvMenu(px: real, py: real): void {
         const h = Math.max(convMenu.height, convMenu.implicitHeight);
-        const w = convMenu.width;
-        const rootW = root.width;
-        const rootH = root.height;
-        convMenu.x = Math.max(8, Math.min(p.x, rootW - w - 8));
-        convMenu.y = Math.max(8, p.y + h > rootH - 8 ? p.y - h : p.y);
+        convMenu.x = PopupPlacement.contextLeft(px, convMenu.width, root.width);
+        convMenu.y = PopupPlacement.contextTop(py, h, root.height);
     }
     property int menuRevision: 0
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
@@ -210,7 +205,7 @@ Rectangle {
         readonly property bool selected: root.searchTab === stab.tabKey
         readonly property int hits: root.searchTabCount(stab.tabKey)
         objectName: "searchTab_" + stab.tabKey
-        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        anchors.verticalCenter: searchTabRow.verticalCenter
         height: Theme.dp(28)
         width: stabRow.implicitWidth + Theme.dp(18)
         radius: Theme.radiusRound
@@ -245,7 +240,7 @@ Rectangle {
                     id: stabHitText
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
-                    text: stab.hits > 99 ? "99+" : "" + stab.hits
+                    text: TextUtils.numberText(stab.hits)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontMicro
                     font.weight: Font.DemiBold
@@ -307,7 +302,7 @@ Rectangle {
                     id: vtabBadgeText
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
-                    text: vtab.badgeCount > 99 ? "99+" : "" + vtab.badgeCount
+                    text: TextUtils.numberText(vtab.badgeCount)
                     font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Theme.fontMicro
@@ -1195,8 +1190,7 @@ Rectangle {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: function(point) {
-                        const pos = hiddenRow.mapToItem(root, point.position.x, point.position.y);
-                        root.openConvMenuFor(hiddenRow.convId, true, pos);
+                        root.openConvMenuFor(hiddenRow.convId, true, hiddenRow, point.position.x, point.position.y);
                     }
                 }
                 SearchHitRow {
@@ -1324,9 +1318,9 @@ Rectangle {
                     const muted = convRow.isMuted;
                     const unread = convRow.unreadCount > 0;
                     const labelId = convRow.labelId;
-                    const pos = convRow.mapToItem(root, x, y);
-                    const marked = ZaloClient.isMarkedUnread(convId);
-                    root.openConvMenu(convId, pinned, muted, unread, marked, labelId, false, pos);
+                    const px = PopupPlacement.mapX(convRow, root, x, y);
+                    const py = PopupPlacement.mapY(convRow, root, x, y);
+                    root.openConvMenu(convId, pinned, muted, unread, labelId, false, px, py);
                 }
             }
         }
@@ -1363,8 +1357,7 @@ Rectangle {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: function(point) {
-                        const pos = personRow.mapToItem(root, point.position.x, point.position.y);
-                        root.openConvMenuFor(personRow.convId, false, pos);
+                        root.openConvMenuFor(personRow.convId, false, personRow, point.position.x, point.position.y);
                     }
                 }
                 SearchHitRow {
@@ -1406,8 +1399,7 @@ Rectangle {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: function(point) {
-                        const pos = hitRow.mapToItem(root, point.position.x, point.position.y);
-                        root.openHitMenu(hitRow.msgId, hitRow.convId, hitRow.text, pos);
+                        root.openHitMenu(hitRow.msgId, hitRow.convId, hitRow.text, hitRow, point.position.x, point.position.y);
                     }
                 }
                 SearchHitRow {
@@ -1466,20 +1458,19 @@ Rectangle {
     property string menuHitMsgId: ""
     property string menuHitConvId: ""
     property string menuHitText: ""
-    function openHitMenu(msgId: string, convId: string, text: string, p: point): void {
+    function openHitMenu(msgId: string, convId: string, text: string, source: Item, x: real, y: real): void {
+        const px = PopupPlacement.mapX(source, root, x, y);
+        const py = PopupPlacement.mapY(source, root, x, y);
         root.menuHitMsgId = msgId;
         root.menuHitConvId = convId;
         root.menuHitText = text;
-        root.placeHitMenu(p);
+        root.placeHitMenu(px, py);
         hitMenu.open();
     }
-    function placeHitMenu(p: point): void {
+    function placeHitMenu(px: real, py: real): void {
         const h = Math.max(hitMenu.height, hitMenu.implicitHeight);
-        const w = hitMenu.width;
-        const rootW = root.width;
-        const rootH = root.height;
-        hitMenu.x = Math.max(8, Math.min(p.x, rootW - w - 8));
-        hitMenu.y = Math.max(8, p.y + h > rootH - 8 ? p.y - h : p.y);
+        hitMenu.x = PopupPlacement.contextLeft(px, hitMenu.width, root.width);
+        hitMenu.y = PopupPlacement.contextTop(py, h, root.height);
     }
 
     ZPopupMenu {
@@ -1523,23 +1514,23 @@ Rectangle {
         const parentW = convMenu.width;
         const subW = Math.max(labelSubMenu.width, labelSubMenu.implicitWidth);
         const subH = Math.max(labelSubMenu.height, labelSubMenu.implicitHeight);
-        const convOrigin = root.mapToItem(overlay, convMenu.x, convMenu.y);
-        const rowOrigin = labelParentRow.mapToItem(overlay, 0, 0);
-        const rightX = convOrigin.x + parentW + gap;
-        const leftX = convOrigin.x - subW - gap;
+        const convOriginX = PopupPlacement.mapX(root, overlay, convMenu.x, convMenu.y);
+        const convOriginY = PopupPlacement.mapY(root, overlay, convMenu.x, convMenu.y);
+        const rowOriginY = PopupPlacement.mapY(labelParentRow, overlay, 0, 0);
+        const rightX = convOriginX + parentW + gap;
+        const leftX = convOriginX - subW - gap;
         if (rightX + subW <= overlayW - 8) {
             labelSubMenu.x = rightX;
         } else if (leftX >= 8) {
             labelSubMenu.x = leftX;
         } else if (parentW + gap + subW <= overlayW - 16) {
             const shiftedOverlayX = Math.max(8, overlayW - 8 - subW - gap - parentW);
-            const shiftedLocal = overlay.mapToItem(root, shiftedOverlayX, convOrigin.y);
-            convMenu.x = shiftedLocal.x;
+            convMenu.x = PopupPlacement.mapX(overlay, root, shiftedOverlayX, convOriginY);
             labelSubMenu.x = shiftedOverlayX + parentW + gap;
         } else {
             labelSubMenu.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
         }
-        labelSubMenu.y = Math.max(8, Math.min(rowOrigin.y - dp6, overlayH - subH - 8));
+        labelSubMenu.y = Math.max(8, Math.min(rowOriginY - dp6, overlayH - subH - 8));
     }
 
     function openLabelSubMenu(): void {

@@ -337,4 +337,60 @@ QString TextUtils::dayKeyLabel(const QString& key, bool english) const {
     return day.toString(QStringLiteral("dd/MM/yyyy"));
 }
 
+QStringList TextUtils::toggledString(const QStringList& list, const QString& value) const {
+    QStringList out = list;
+    if (out.removeAll(value) == 0) out.append(value);
+    return out;
+}
+
+QVariantList TextUtils::toggledInt(const QVariantList& list, int value) const {
+    QVariantList out;
+    bool found = false;
+    for (const QVariant& v : list) {
+        if (v.toInt() == value) found = true;
+        else out.append(v);
+    }
+    if (!found) out.append(value);
+    return out;
+}
+
+QVariantList TextUtils::exclusiveInt(const QVariantList& list, int value) const {
+    for (const QVariant& v : list) {
+        if (v.toInt() == value) return {};
+    }
+    return {QVariant(value)};
+}
+
+QList<int> TextUtils::indexRange(int count) const {
+    QList<int> out;
+    out.reserve(qMax(0, count));
+    for (int i = 0; i < count; ++i) out.append(i);
+    return out;
+}
+
+QList<int> TextUtils::toggledIndex(const QList<int>& list, int value) const {
+    QList<int> out;
+    for (const int v : list) {
+        if (v != value) out.append(v);
+    }
+    if (out.size() == list.size()) out.append(value);
+    return out;
+}
+
+QVariantList TextUtils::votedOptionIds(const QVariantList& options) const {
+    QVariantList out;
+    for (const QVariant& option : options) {
+        const QVariantMap map = option.toMap();
+        if (map.value(QStringLiteral("voted")).toBool()) out.append(map.value(QStringLiteral("optionId")));
+    }
+    return out;
+}
+
+QStringList TextUtils::reversedTail(const QStringList& list, int count) const {
+    QStringList out;
+    const int n = qBound(0, count, int(list.size()));
+    for (int i = 0; i < n; ++i) out.append(list.at(list.size() - 1 - i));
+    return out;
+}
+
 }

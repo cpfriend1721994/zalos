@@ -1,5 +1,7 @@
 #include "test_system_support.h"
 #include "media/media_utils.h"
+#include "views/avatar_views.h"
+#include "models/poll_view.h"
 
 class TestSystemSocial : public QObject {
     Q_OBJECT
@@ -102,6 +104,95 @@ private slots:
         QVERIFY(ZaloClient::stickerSuggestionKeyword(QStringLiteral("a")).isEmpty());
         QVERIFY(ZaloClient::stickerSuggestionKeyword(QStringLiteral("hello\nworld")).isEmpty());
         QVERIFY(ZaloClient::stickerSuggestionKeyword(QString()).isEmpty());
+    }
+
+    void testPollVoteAndCreateDrafts() {
+        using Zalos::Core::Models::PollCreateDraft;
+        using Zalos::Core::Models::PollView;
+        using Zalos::Core::Models::PollVoteDraft;
+
+        PollView poll;
+        poll.apply(9001, QVariantMap{
+            {"loaded", true}, {"allow_multi_choices", true}, {"can_vote", true}, {"can_view_voters", true},
+            {"joined", false}, {"voter_count", 1},
+            {"options", QVariantList{
+                QVariantMap{{"option_id", 1}, {"content", "Alpha"}, {"voted", true}, {"votes", 1}, {"percent", 100},
+                            {"weight", 1.0},
+                            {"voters", QVariantList{QVariantMap{{"uid", "u-1"}, {"name", "Fixture Voter"},
+                                                                {"avatar", QString()}, {"isMe", false}}}}},
+                QVariantMap{{"option_id", 2}, {"content", "Beta"}, {"voted", false}, {"votes", 0}, {"percent", 0},
+                            {"weight", 0.0}}}}});
+
+        PollVoteDraft draft;
+        draft.setPoll(&poll);
+        QVERIFY(draft.isSelected(1));
+        QVERIFY(!draft.isSelected(2));
+        QVERIFY(!draft.hasChange());
+
+        draft.toggle(2);
+        QVERIFY(draft.isSelected(2));
+        QVERIFY(draft.hasChange());
+        QCOMPARE(draft.selectedIds().size(), qsizetype(2));
+        draft.toggle(2);
+        QVERIFY(!draft.isSelected(2));
+        QVERIFY(!draft.hasChange());
+
+        QVERIFY(draft.isDuplicateOption(QStringLiteral("  alpha ")));
+        QVERIFY(!draft.isDuplicateOption(QStringLiteral("Gamma")));
+        QVERIFY(!draft.isDuplicateOption(QStringLiteral("   ")));
+        draft.addOption(QStringLiteral("  Gamma "));
+        QCOMPARE(draft.addedCount(), 1);
+        QCOMPARE(draft.addedTexts().first(), QStringLiteral("Gamma"));
+        QVERIFY(draft.isAddedVoted(0));
+        QVERIFY(draft.isSelected(1));
+        QVERIFY(draft.hasChange());
+        draft.addOption(QStringLiteral("GAMMA"));
+        QCOMPARE(draft.addedCount(), 1);
+        QVERIFY(draft.canSubmit());
+        draft.toggleAdded(0);
+        QVERIFY(!draft.isAddedVoted(0));
+        draft.removeAdded(0);
+        QCOMPARE(draft.addedCount(), 0);
+
+        draft.rebuildVoters(true);
+        QAbstractItemModel* voters = draft.voters();
+        QCOMPARE(voters->rowCount(), 4);
+        const int kindRole = voters->roleNames().key(QByteArray("kind"));
+        QCOMPARE(voters->data(voters->index(0, 0), kindRole).toString(), QStringLiteral("header"));
+        QCOMPARE(voters->data(voters->index(1, 0), kindRole).toString(), QStringLiteral("voter"));
+        QCOMPARE(voters->data(voters->index(2, 0), kindRole).toString(), QStringLiteral("header"));
+        QCOMPARE(voters->data(voters->index(3, 0), kindRole).toString(), QStringLiteral("empty"));
+
+        PollView single;
+        single.apply(9002, QVariantMap{
+            {"loaded", true}, {"allow_multi_choices", false}, {"can_vote", true},
+            {"options", QVariantList{QVariantMap{{"option_id", 5}, {"content", "One"}, {"voted", true}},
+                                     QVariantMap{{"option_id", 6}, {"content", "Two"}, {"voted", false}}}}});
+        PollVoteDraft radio;
+        radio.setPoll(&single);
+        QVERIFY(radio.isSelected(5));
+        radio.toggle(6);
+        QVERIFY(radio.isSelected(6));
+        QVERIFY(!radio.isSelected(5));
+        radio.addOption(QStringLiteral("Three"));
+        QVERIFY(!radio.isSelected(6));
+        QVERIFY(radio.isAddedVoted(0));
+        QCOMPARE(radio.selectedIds().size(), qsizetype(0));
+
+        PollCreateDraft options;
+        QCOMPARE(options.count(), 2);
+        const int revision = options.revision();
+        options.appendOption();
+        QVERIFY(options.revision() > revision);
+        options.setOption(2, QStringLiteral("Third"));
+        QCOMPARE(options.optionAt(2), QStringLiteral("Third"));
+        options.removeOption(0);
+        QCOMPARE(options.count(), 2);
+        QCOMPARE(options.optionAt(0), QString());
+        QCOMPARE(options.optionAt(1), QStringLiteral("Third"));
+        options.reset();
+        QCOMPARE(options.count(), 2);
+        QCOMPARE(options.optionAt(1), QString());
     }
 
     void testGroupPollsAndManagement() {
@@ -1741,6 +1832,40 @@ private slots:
         QVERIFY(!saved.isEmpty());
         QCOMPARE(client.cachedVideoThumbnail(key), saved);
         QFile::remove(saved);
+    }
+
+    void testAvatarCompositeView() {
+        using Zalos::Core::Views::AvatarCompositeView;
+        using Zalos::Core::Views::AvatarMemberView;
+        const QVariantMap named{{QStringLiteral("name"), QStringLiteral("Member One")},
+                                {QStringLiteral("avatar"), QStringLiteral("https://cdn.example/a.jpg")}};
+        const QVariantMap unnamed{{QStringLiteral("name"), QString()}, {QStringLiteral("avatar"), QString()}};
+
+        AvatarCompositeView small;
+        small.assign(QVariantList{named, unnamed}, 2);
+        QCOMPARE(small.total(), 2);
+        QCOMPARE(small.shownCount(), 2);
+        QCOMPARE(int(small.cells().size()), 2);
+        auto* first = qobject_cast<AvatarMemberView*>(small.cells().at(0).value<QObject*>());
+        auto* second = qobject_cast<AvatarMemberView*>(small.cells().at(1).value<QObject*>());
+        QVERIFY(first != nullptr);
+        QVERIFY(second != nullptr);
+        QCOMPARE(first->name(), QStringLiteral("Member One"));
+        QVERIFY(first->hasAvatar());
+        QVERIFY(!first->unnamed());
+        QVERIFY(second->unnamed());
+        QVERIFY(!second->hasAvatar());
+
+        AvatarCompositeView large;
+        large.assign(QVariantList{named, named, named, named, named, named}, 6);
+        QCOMPARE(large.total(), 6);
+        QCOMPARE(large.shownCount(), 3);
+        QCOMPARE(int(large.cells().size()), 3);
+
+        AvatarCompositeView sparse;
+        sparse.assign(QVariantList{named, named, named, named, named, named}, 4);
+        QCOMPARE(sparse.shownCount(), 4);
+        QCOMPARE(int(sparse.cells().size()), 4);
     }
 };
 

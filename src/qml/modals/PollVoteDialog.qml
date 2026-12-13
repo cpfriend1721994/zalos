@@ -16,7 +16,6 @@ Item {
     readonly property bool multi: root.poll.allowMultiChoices
     readonly property bool canVote: root.poll.canVote
     readonly property bool hideResults: root.poll.hideResults
-    readonly property int optionCount: root.poll.options.length
     readonly property bool canViewVoters: root.poll.canViewVoters
     readonly property bool canAddOption: root.poll.canAddOption
     readonly property bool canManage: root.poll.canManage
@@ -32,148 +31,35 @@ Item {
     readonly property string question: root.poll.question
     readonly property string creatorName: root.poll.creatorName
     readonly property string lockReason: root.poll.lockReason
-    readonly property int addedCount: root.addedTexts.length
-    property list<var> selected: []
-    property list<var> addedTexts: []
-    property list<var> addedVotes: []
-    property bool dirty: false
-    ListModel { id: votersModel }
+    PollVoteDraft {
+        id: draft
+        poll: root.poll
+    }
     Connections {
         target: root.poll
         function onChanged(): void { root.rebuildVoters(); }
     }
     onCanViewVotersChanged: root.rebuildVoters()
     function rebuildVoters(): void {
-        votersModel.clear();
-        if (!root.canViewVoters) return;
-        const rows = root.poll.voterRows(I18n.currentLanguage === "en");
-        for (let i = 0; i < rows.length; ++i) votersModel.append(rows[i]);
+        draft.rebuildVoters(I18n.currentLanguage === "en");
     }
-    readonly property bool hasChange: root.addedTexts.length > 0 || !root.sameAsSaved()
-
-    function sameAsSaved(): bool {
-        const opts = root.poll.options;
-        let savedCount = 0;
-        for (let i = 0; i < opts.length; ++i) {
-            if (!opts[i].voted) continue;
-            savedCount++;
-            if (!root.isSelected(opts[i].optionId)) return false;
-        }
-        return savedCount === root.selected.length;
-    }
+    readonly property bool hasChange: draft.hasChange
     property int votersPageMode: -1
     readonly property bool votersPage: votersPageMode < 0 ? ZaloClient.pollDialogVoters : votersPageMode === 1
     function showVotersPage(on: bool): void { root.votersPageMode = on ? 1 : 0; }
 
-    function syncFromPoll(): void {
-        if (root.dirty || !root.loaded) return;
-        const ids = [];
-        const opts = root.poll.options;
-        const count = opts.length;
-        for (let i = 0; i < count; ++i) {
-            if (opts[i].voted) ids[ids.length] = opts[i].optionId;
-        }
-        root.selected = ids;
-    }
-    function isSelected(id: int): bool {
-        for (let i = 0; i < root.selected.length; ++i) {
-            if (root.selected[i] === id) return true;
-        }
-        return false;
-    }
-    function clearAddedVotes(): void {
-        const next = [];
-        const count = root.addedVotes.length;
-        for (let i = 0; i < count; ++i) next[i] = false;
-        root.addedVotes = next;
-    }
-    function toggle(id: int): void {
-        if (!root.canVote) return;
-        if (root.multi) {
-            const next = [];
-            const count = root.selected.length;
-            let found = false;
-            for (let i = 0; i < count; ++i) {
-                if (root.selected[i] === id) found = true;
-                else next[next.length] = root.selected[i];
-            }
-            if (!found) next[next.length] = id;
-            root.selected = next;
-        } else {
-            const single = [];
-            if (!root.isSelected(id)) single[0] = id;
-            root.selected = single;
-            root.clearAddedVotes();
-        }
-        root.dirty = true;
-    }
-    function toggleAdded(index: int): void {
-        const next = [];
-        const count = root.addedVotes.length;
-        for (let i = 0; i < count; ++i) {
-            next[i] = i === index ? !root.addedVotes[i] : (root.multi ? root.addedVotes[i] : false);
-        }
-        if (!root.multi && next[index]) root.selected = [];
-        root.addedVotes = next;
-        root.dirty = true;
-    }
     function addOption(text: string): void {
-        const value = TextUtils.trimmed(text);
-        if (value === "") return;
-        const key = TextUtils.lower(value);
-        const opts = root.poll.options;
-        const optionTotal = opts.length;
-        for (let i = 0; i < optionTotal; ++i) {
-            const existing = opts[i].content;
-            if (TextUtils.lower(TextUtils.trimmed(existing)) === key) {
-                ZaloClient.notice(I18n.t("Phương án được thêm đã tồn tại", "That option already exists"));
-                return;
-            }
+        if (draft.isDuplicateOption(text)) {
+            ZaloClient.notice(I18n.t("Phương án được thêm đã tồn tại", "That option already exists"));
+            return;
         }
-        const addedTotal = root.addedTexts.length;
-        for (let j = 0; j < addedTotal; ++j) {
-            const addedText = root.addedTexts[j];
-            if (addedText.toLowerCase() === key) {
-                ZaloClient.notice(I18n.t("Phương án được thêm đã tồn tại", "That option already exists"));
-                return;
-            }
-        }
-        const texts = [];
-        const votes = [];
-        for (let k = 0; k < addedTotal; ++k) {
-            texts[k] = root.addedTexts[k];
-            votes[k] = root.addedVotes[k];
-        }
-        texts[addedTotal] = value;
-        votes[addedTotal] = false;
-        root.addedTexts = texts;
-        root.addedVotes = votes;
-        root.toggleAdded(addedTotal);
-    }
-    function removeAdded(index: int): void {
-        const texts = [];
-        const votes = [];
-        const count = root.addedTexts.length;
-        let n = 0;
-        for (let i = 0; i < count; ++i) {
-            if (i === index) continue;
-            texts[n] = root.addedTexts[i];
-            votes[n] = root.addedVotes[i];
-            n++;
-        }
-        root.addedTexts = texts;
-        root.addedVotes = votes;
-        root.dirty = true;
+        draft.addOption(text);
     }
     function submit(): void {
-        const pickedIds = root.selected;
-        const newTexts = root.addedTexts;
-        const newVotes = root.addedVotes;
-        if (pickedIds.length === 0 && newTexts.length === 0 && !root.joined) return;
-        ZaloClient.submitPollChoices(root.pollId, pickedIds, newTexts, newVotes);
-        root.dirty = false;
-        root.addedTexts = [];
-        root.addedVotes = [];
+        if (!draft.canSubmit()) return;
+        ZaloClient.submitPollChoices(root.pollId, draft.selectedIds(), draft.addedTexts, draft.addedVotes());
+        draft.markClean();
+        draft.clearAdded();
         ZaloClient.closePollDialog();
     }
     function requestClose(): void {
@@ -187,9 +73,7 @@ Item {
         return "";
     }
 
-    onPollChanged: root.syncFromPoll()
     Component.onCompleted: {
-        root.syncFromPoll();
         root.rebuildVoters();
         root.forceActiveFocus();
     }
@@ -332,7 +216,7 @@ Item {
                         }
 
                         Text {
-                            visible: root.creatorName.length > 0
+                            visible: root.creatorName !== ""
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: I18n.t("Tạo bởi ", "Created by ")
@@ -408,7 +292,7 @@ Item {
                                 readonly property int optionId: optRow.modelData.optionId
                                 readonly property bool voted: optRow.modelData.voted
                                 readonly property real weight: optRow.modelData.weight
-                                readonly property bool chosen: root.isSelected(optRow.optionId)
+                                readonly property bool chosen: draft.revision >= 0 && draft.isSelected(optRow.optionId)
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: Theme.dp(42)
                                 radius: Theme.dp(8)
@@ -434,12 +318,12 @@ Item {
                                     ZCheckBox {
                                         visible: root.canVote && root.multi
                                         checked: optRow.chosen
-                                        onToggled: root.toggle(optRow.optionId)
+                                        onToggled: draft.toggle(optRow.optionId)
                                     }
                                     ZRadio {
                                         visible: root.canVote && !root.multi
                                         checked: optRow.chosen
-                                        onClicked: root.toggle(optRow.optionId)
+                                        onClicked: draft.toggle(optRow.optionId)
                                     }
                                     Text {
                                         Layout.fillWidth: true
@@ -484,18 +368,18 @@ Item {
                                     z: -1
                                     enabled: root.canVote
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: root.toggle(optRow.optionId)
+                                    onClicked: draft.toggle(optRow.optionId)
                                 }
                             }
                         }
 
                         Repeater {
-                            model: root.addedTexts
+                            model: draft.addedTexts
                             delegate: Rectangle {
                                 id: addedRow
                                 required property string modelData
                                 required property int index
-                                readonly property bool voted: root.addedVotes[addedRow.index] === true
+                                readonly property bool voted: draft.revision >= 0 && draft.isAddedVoted(addedRow.index)
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: Theme.dp(42)
                                 radius: Theme.dp(8)
@@ -511,12 +395,12 @@ Item {
                                     ZCheckBox {
                                         visible: root.multi
                                         checked: addedRow.voted
-                                        onToggled: root.toggleAdded(addedRow.index)
+                                        onToggled: draft.toggleAdded(addedRow.index)
                                     }
                                     ZRadio {
                                         visible: !root.multi
                                         checked: addedRow.voted
-                                        onClicked: root.toggleAdded(addedRow.index)
+                                        onClicked: draft.toggleAdded(addedRow.index)
                                     }
                                     Text {
                                         textFormat: Text.PlainText
@@ -534,7 +418,7 @@ Item {
                                         iconSize: 14
                                         iconColor: ThemeManager.secondaryTextColor
                                         tooltip: I18n.t("Bỏ phương án này", "Remove this option")
-                                        onClicked: root.removeAdded(addedRow.index)
+                                        onClicked: draft.removeAdded(addedRow.index)
                                     }
                                 }
                             }
@@ -593,7 +477,7 @@ Item {
                         cacheBuffer: 160
                         boundsBehavior: Flickable.StopAtBounds
                         T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                        model: votersModel
+                        model: draft.voters
                         delegate: Item {
                             id: voterEntry
                             required property string kind
@@ -780,7 +664,7 @@ Item {
             color: ThemeManager.textColor
         }
         onAccepted: {
-            root.dirty = false;
+            draft.markClean();
             ZaloClient.closePollDialog();
         }
     }

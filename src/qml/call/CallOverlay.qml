@@ -326,25 +326,10 @@ Item {
         }
     }
 
-    function deviceLabels(devices: var, defaultLabel: string): var {
-        const labels = [defaultLabel];
-        if (!devices) return labels;
-        for (let i = 0; i < devices.length; ++i) labels.push(devices[i].name);
-        return labels;
-    }
-
-    function deviceIndexOf(devices: var, selectedId: string): int {
-        if (selectedId.length === 0 || !devices) return 0;
-        for (let i = 0; i < devices.length; ++i) {
-            if (devices[i].deviceId === selectedId) return i + 1;
-        }
-        return 0;
-    }
-
-    function deviceIdAt(devices: var, index: int): string {
-        if (!devices) return "";
-        return index <= 0 || index > devices.length ? "" : devices[index - 1].deviceId;
-    }
+    readonly property string systemDeviceLabel: I18n.t("Mặc định hệ thống", "System default")
+    readonly property string autoCameraLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
+    readonly property list<string> systemDeviceOnly: [root.systemDeviceLabel]
+    readonly property list<string> autoCameraOnly: [root.autoCameraLabel]
 
     component DeviceSection: RowLayout {
         id: devSection
@@ -1506,9 +1491,9 @@ Item {
                     objectName: "callMicSelect"
                     Layout.fillWidth: true
                     measureLabels: false
-                    model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : null, I18n.t("Mặc định hệ thống", "System default"))
-                    currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedMicId : "")
-                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", root.deviceIdAt(ZaloClient.calls.audioInputDeviceList, index)); }
+                    model: ZaloClient.calls && ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("mic", root.systemDeviceLabel) : root.systemDeviceOnly
+                    currentIndex: ZaloClient.calls ? ZaloClient.calls.deviceIndexOf("mic", ZaloClient.calls.selectedMicId) : 0
+                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", ZaloClient.calls.deviceIdAt("mic", index)); }
                 }
 
                 RowLayout {
@@ -1591,9 +1576,9 @@ Item {
                     objectName: "callSpeakerSelect"
                     Layout.fillWidth: true
                     measureLabels: false
-                    model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : null, I18n.t("Mặc định hệ thống", "System default"))
-                    currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId : "")
-                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", root.deviceIdAt(ZaloClient.calls.audioOutputDeviceList, index)); }
+                    model: ZaloClient.calls && ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("speaker", root.systemDeviceLabel) : root.systemDeviceOnly
+                    currentIndex: ZaloClient.calls ? ZaloClient.calls.deviceIndexOf("speaker", ZaloClient.calls.selectedSpeakerId) : 0
+                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", ZaloClient.calls.deviceIdAt("speaker", index)); }
                 }
 
                 DeviceSection {
@@ -1607,9 +1592,9 @@ Item {
                     visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
                     Layout.fillWidth: true
                     measureLabels: false
-                    model: root.deviceLabels(ZaloClient.calls ? ZaloClient.calls.cameraDeviceList : null, I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)"))
-                    currentIndex: root.deviceIndexOf(ZaloClient.calls ? ZaloClient.calls.cameraDeviceList : null, ZaloClient.calls ? ZaloClient.calls.selectedCameraId : "")
-                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(root.deviceIdAt(ZaloClient.calls.cameraDeviceList, index)); }
+                    model: ZaloClient.calls && ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("camera", root.autoCameraLabel) : root.autoCameraOnly
+                    currentIndex: ZaloClient.calls ? ZaloClient.calls.deviceIndexOf("camera", ZaloClient.calls.selectedCameraId) : 0
+                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(ZaloClient.calls.deviceIdAt("camera", index)); }
                 }
             }
         }

@@ -31,6 +31,7 @@ class QNetworkAccessManager;
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
 #include "views/chat_suggest_views.h"
+#include "views/file_state_views.h"
 
 #include "call/call_bridge.h"
 #include "offline/offline_store.h"
@@ -45,6 +46,7 @@ class QNetworkAccessManager;
 #include "network/in_flight_keys.h"
 #include "models/rich_composer.h"
 #include "models/message_search_model.h"
+#include "models/cloud_items_model.h"
 #include "models/emoji_catalog.h"
 #include "platform/sound_engine.h"
 
@@ -100,6 +102,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* messageSearch READ messageSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Models::CloudItemsModel* cloudItems READ cloudItems CONSTANT FINAL)
     Q_PROPERTY(bool sidebarLookupBusy READ sidebarLookupBusy NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(QString sidebarLookupError READ sidebarLookupError NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::SocialUserView* sidebarLookupUser READ sidebarLookupUser CONSTANT FINAL)
@@ -153,7 +156,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
     Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
-    Q_PROPERTY(int fileStateRevision READ fileStateRevision NOTIFY fileStatesChanged FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(QVariantList gifResults READ gifResults NOTIFY gifResultsChanged FINAL)
     Q_PROPERTY(bool gifLoading READ gifLoading NOTIFY gifResultsChanged FINAL)
@@ -371,6 +373,7 @@ public:
     Models::MessageSearchModel* messageSearch() const { return m_messageSearch; }
     Models::MessageSearchModel* peopleSearch() const { return m_peopleSearch; }
     Models::MessageSearchModel* hiddenSearch() const { return m_hiddenSearch; }
+    Models::CloudItemsModel* cloudItems() const { return m_cloudItems; }
     HiddenChats* hiddenChats() const { return m_hiddenChats; }
     static bool isReparsedOnLoad(const QString& msgType);
     Offline::ZaloOfflineStore::ArchivedFn archivedUrl() const;
@@ -870,11 +873,10 @@ public:
     Q_INVOKABLE void copyImage(const QString& url);
     Q_INVOKABLE void openFileMessage(const QString& url, const QString& fileName);
     Q_INVOKABLE void downloadFileMessage(const QString& url, const QString& fileName);
-    Q_INVOKABLE QVariantMap fileState(const QString& url) const;
+    Q_INVOKABLE Zalos::Core::Views::FileStateView* fileStateView(const QString& url);
     Q_INVOKABLE void revealFile(const QString& path);
     Q_INVOKABLE void setDownloadDirectory(const QString& urlOrPath);
     QString downloadDirectory() const;
-    int fileStateRevision() const { return m_fileStateRevision; }
     Q_INVOKABLE void setScrollAnchor(const QString& convId, const QString& msgId);
     Q_INVOKABLE QString scrollAnchor(const QString& convId) const;
     QVariantMap nextVoiceAfter(const QString& msgId) const;
@@ -992,7 +994,6 @@ signals:
     void interfaceZoomRequested(int delta);
     void pendingDeleteChanged();
     void pendingRecallChanged();
-    void fileStatesChanged();
     void composerUrgencyChanged();
     void gifResultsChanged();
     void drawingBackgroundReady(const QString& url);
@@ -1452,8 +1453,10 @@ private:
     void ensureDownloadIndex() const;
     QString knownDownloadPath(const QString& key) const;
     void rememberDownload(const QString& key, const QString& path);
-    int m_fileStateRevision{0};
-    void bumpFileStates();
+    QHash<QString, Views::FileStateView*> m_fileStateViews;
+    void applyFileState(Views::FileStateView* view, bool recheckPath);
+    void refreshFileState(const QString& url, bool recheckPath);
+    void refreshAllFileStates(bool recheckPath);
     QString m_pendingDeleteId;
     Models::ConversationItem m_pendingDeleteItem;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
@@ -1484,6 +1487,7 @@ private:
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
+    Models::CloudItemsModel* m_cloudItems{nullptr};
     Views::SocialUserView* m_sidebarLookupUser{nullptr};
     bool m_sidebarLookupBusy{false};
     bool m_sidebarLookupHasResult{false};

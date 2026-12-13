@@ -38,6 +38,7 @@ ColumnLayout {
     readonly property bool multiChoice: ZaloClient.pollRevision >= 0 && ZaloClient.pollMultiChoice(root.pollId)
     readonly property bool joined: ZaloClient.pollRevision >= 0 && ZaloClient.pollJoined(root.pollId)
     property list<var> pickedIds
+    readonly property list<string> noOptions: []
     property bool pickDirty: false
     readonly property bool hasChange: !root.sameAsSaved()
 
@@ -56,13 +57,7 @@ ColumnLayout {
     }
     function syncPicked(): void {
         if (root.pickDirty || !root.loaded) return;
-        const opts = root.poll.options;
-        const ids = [];
-        const count = opts.length;
-        for (let i = 0; i < count; ++i) {
-            if (opts[i].voted) ids[ids.length] = opts[i].optionId;
-        }
-        root.pickedIds = ids;
+        root.pickedIds = TextUtils.votedOptionIds(root.poll.options);
     }
     function sameAsSaved(): bool {
         const opts = root.poll.options;
@@ -82,21 +77,8 @@ ColumnLayout {
     }
     function pick(id: int): void {
         if (!root.canPick || id <= 0) return;
-        if (root.multiChoice) {
-            const next = [];
-            const count = root.pickedIds.length;
-            let found = false;
-            for (let i = 0; i < count; ++i) {
-                if (root.pickedIds[i] === id) found = true;
-                else next[next.length] = root.pickedIds[i];
-            }
-            if (!found) next[next.length] = id;
-            root.pickedIds = next;
-        } else {
-            const single = [];
-            if (!root.isPicked(id)) single[0] = id;
-            root.pickedIds = single;
-        }
+        if (root.multiChoice) root.pickedIds = TextUtils.toggledInt(root.pickedIds, id);
+        else root.pickedIds = TextUtils.exclusiveInt(root.pickedIds, id);
         root.pickDirty = true;
     }
     function submitPicked(): void {
@@ -105,8 +87,7 @@ ColumnLayout {
             return;
         }
         if (root.pickedIds.length === 0 && !root.joined) return;
-        const ids = root.pickedIds;
-        ZaloClient.submitPollChoices(root.pollId, ids, [], []);
+        ZaloClient.submitPollChoices(root.pollId, root.pickedIds, root.noOptions, root.noOptions);
         root.pickDirty = false;
     }
 

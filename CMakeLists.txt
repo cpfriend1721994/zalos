@@ -152,6 +152,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
     src/core/models/message_search_model.cpp
+    src/core/models/cloud_items_model.h
+    src/core/models/cloud_items_model.cpp
     src/core/models/emoji_catalog.h
     src/core/models/emoji_catalog.cpp
     src/core/models/rich_composer.h
@@ -174,12 +176,15 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/label_views.cpp
     src/core/views/bank_views.h
     src/core/views/bank_views.cpp
+    src/core/views/business_views.h
+    src/core/views/business_views.cpp
     src/core/views/settings_views.h
     src/core/views/settings_views.cpp
     src/core/views/social_views.h
     src/core/views/social_views.cpp
     src/core/views/media_views.h
     src/core/views/media_views.cpp
+    src/core/views/avatar_views.cpp
     src/core/views/message_extra_views.h
     src/core/views/message_extra_views.cpp
     src/core/views/chat_pin_views.h
@@ -188,6 +193,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/chat_reaction_views.cpp
     src/core/views/chat_suggest_views.h
     src/core/views/chat_suggest_views.cpp
+    src/core/views/file_state_views.h
+    src/core/views/file_state_views.cpp
     src/core/views/chat_composer_views.h
     src/core/views/chat_composer_views.cpp
     src/core/platform/browser_session_reader.h
@@ -300,6 +307,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
     src/core/platform/text_utils.cpp
+    src/core/platform/popup_placement.cpp
+    src/core/platform/variant_roles.cpp
     src/core/platform/icon_image_provider.h
     src/core/platform/qr_image_provider.h
     src/core/platform/qr_image_provider.cpp
@@ -340,6 +349,9 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
+        src/qml/chat/ChatDraftAttachments.qml
+        src/qml/chat/ChatMessageSelection.qml
+        src/qml/chat/ChatSuggestController.qml
         src/qml/chat/ChatSuggestPopup.qml
         src/qml/chat/ChatStickerSuggestStrip.qml
         src/qml/chat/ChatComposerToolbar.qml
@@ -662,7 +674,7 @@ if(BUILD_TESTING)
     target_compile_definitions(test_qml_gates PRIVATE
         ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
-        ZALOS_AOT_MIN=99)
+        ZALOS_AOT_MIN=99.4)
     add_dependencies(test_qml_gates zalos)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)

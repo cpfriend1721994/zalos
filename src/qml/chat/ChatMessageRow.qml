@@ -1025,8 +1025,8 @@ Item {
                                 anchors.fill: parent
                                 spacing: Theme.dp(12)
                                 property bool actionHovered: false
-                                readonly property var fileState: (ZaloClient.fileStateRevision, ZaloClient.fileState(fileCardBox.fileUrl))
-                                readonly property bool hasLocalPath: JsonField.flag(fileCard.fileState, "path")
+                                readonly property FileStateView fileState: ZaloClient.fileStateView(fileCardBox.fileUrl)
+                                readonly property bool hasLocalPath: fileCard.fileState.hasLocalPath
                                 readonly property string ext: TextUtils.fileExtension(msgRow.text || "")
                                 Rectangle {
                                     Layout.preferredWidth: Theme.dp(40)
@@ -1064,8 +1064,8 @@ Item {
                                     Text {
                                         textFormat: Text.PlainText
                                         Layout.fillWidth: true
-                                        text: JsonField.flag(fileCard.fileState, "downloading")
-                                              ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(JsonField.num(fileCard.fileState, "progress") * 100))
+                                        text: fileCard.fileState.downloading
+                                              ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(fileCard.fileState.progress * 100))
                                               : (fileCard.hasLocalPath ? TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
                                                                        : TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en"))
                                         font.family: Theme.fontFamily
@@ -1074,13 +1074,13 @@ Item {
                                     }
                                     Rectangle {
                                         objectName: "fileProgressBar"
-                                        visible: JsonField.flag(fileCard.fileState, "downloading")
+                                        visible: fileCard.fileState.downloading
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 3
                                         radius: 1.5
                                         color: ThemeManager.dividerColor
                                         Rectangle {
-                                            width: parent.width * JsonField.num(fileCard.fileState, "progress")
+                                            width: parent.width * fileCard.fileState.progress
                                             height: parent.height
                                             radius: 1.5
                                             color: Theme.zaloBlue
@@ -1131,7 +1131,7 @@ Item {
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 onContainsMouseChanged: fileCard.actionHovered = containsMouse
-                                                onClicked: ZaloClient.revealFile(JsonField.str(fileCard.fileState, "path"))
+                                                onClicked: ZaloClient.revealFile(fileCard.fileState.path)
                                                 ZTip {
                                                     shown: fileRevealMouse.containsMouse
                                                     openDelay: 400
@@ -1502,9 +1502,7 @@ Item {
                                         return msgRow.seenUids[msgRow.seenUids.length - 1 - index];
                                     }
                                     function reversedSeenUids(): var {
-                                        const out = [];
-                                        for (let i = 0; i < groupSeenRow.uidCount; ++i) out.push(groupSeenRow.uidAt(i));
-                                        return out;
+                                        return TextUtils.reversedTail(msgRow.seenUids, groupSeenRow.uidCount);
                                     }
                                     function seenTooltipText(): string {
                                         if (groupSeenRow.uidCount === 0) return "";

@@ -457,6 +457,9 @@ void ZaloClient::wireSocialServices() {
         hooks.myName = [this]() { return m_userName; };
         hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
         m_pinBoard = new PinBoard(std::move(hooks), this);
+        m_cloudItems = new Models::CloudItemsModel([this](const QString& kind) {
+            return cloudSharedItems(kind);
+        }, this);
         m_messageSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
             if (!cacheUsable()) return out;
@@ -1275,7 +1278,7 @@ void ZaloClient::logout(bool clearMedia) {
     ++m_brokenMediaRevision;
     m_scrollAnchors.clear();
     m_downloadProgress.clear();
-    ++m_fileStateRevision;
+    refreshAllFileStates(true);
     m_pendingAttachments = 0;
     m_bankAccountList->apply(QVariantList{});
     m_gifResults.clear();

@@ -9,8 +9,10 @@ Item {
     anchors.fill: parent
     z: 220
 
-    property list<string> pollOptions: ["", ""]
-    readonly property int optionCount: root.pollOptions.length
+    PollCreateDraft {
+        id: draft
+    }
+    readonly property int optionCount: draft.count
     property bool multiChoice: true
     property bool allowAddOption: true
     property bool hideResults: false
@@ -21,7 +23,7 @@ Item {
     readonly property list<real> deadlineMs: [0, 3600000, 86400000, 259200000, 604800000]
     readonly property list<string> deadlineVi: ["Không thời hạn", "1 giờ", "1 ngày", "3 ngày", "7 ngày"]
     readonly property list<string> deadlineEn: ["No deadline", "1 hour", "1 day", "3 days", "7 days"]
-    readonly property string problem: ZaloClient.pollDraftError(questionInput.text, root.pollOptions)
+    readonly property string problem: ZaloClient.pollDraftError(questionInput.text, draft.options)
     readonly property bool touched: questionInput.length > 0
 
     component SettingRow: RowLayout {
@@ -66,7 +68,7 @@ Item {
 
     function reset(): void {
         questionInput.text = "";
-        root.pollOptions = ["", ""];
+        draft.reset();
         root.multiChoice = true;
         root.allowAddOption = true;
         root.hideResults = false;
@@ -75,28 +77,6 @@ Item {
         root.deadlineIndex = 0;
         root.submitting = false;
     }
-    function copyOptions(): var {
-        const next = [];
-        const count = root.pollOptions.length;
-        for (let i = 0; i < count; ++i) next[i] = root.pollOptions[i];
-        return next;
-    }
-    function appendOption(): void {
-        const next = root.copyOptions();
-        next[next.length] = "";
-        root.pollOptions = next;
-    }
-    function removeOption(index: int): void {
-        const next = [];
-        const count = root.pollOptions.length;
-        let n = 0;
-        for (let i = 0; i < count; ++i) {
-            if (i === index) continue;
-            next[n] = root.pollOptions[i];
-            n++;
-        }
-        root.pollOptions = next;
-    }
     function closeModal(): void {
         root.submitting = false;
         ZaloClient.ui.closeCreatePollModal();
@@ -104,21 +84,21 @@ Item {
     }
     function create(): void {
         if (root.submitting) return;
-        if (root.problem.length > 0) {
+        if (root.problem !== "") {
             ZaloClient.notice(root.problem);
             return;
         }
-        root.submitting = true;
         const ms = root.deadlineMs[root.deadlineIndex];
         const question = TextUtils.trimmed(questionInput.text);
         const expiredTime = ms > 0 ? TextUtils.nowMs() + ms : 0;
         const conversationId = ZaloClient.currentConversationId;
-        const options = root.pollOptions;
+        const options = draft.options;
         const allowMulti = root.multiChoice;
         const allowNew = root.allowAddOption && !root.hideResults;
         const hideVotes = root.hideResults;
         const anonymous = root.hideVoters;
         const pinAct = root.pinToTop;
+        root.submitting = true;
         ZaloClient.createPoll(conversationId, question, options, {
             allowMultiChoices: allowMulti,
             allowAddNewOption: allowNew,
@@ -270,13 +250,9 @@ Item {
                                 Layout.fillWidth: true
                                 maximumLength: 120
                                 placeholderText: I18n.t("Lựa chọn ", "Option ") + (pollOptionRow.index + 1)
-                                text: root.pollOptions[pollOptionRow.index] || ""
+                                text: draft.revision >= 0 ? draft.optionAt(pollOptionRow.index) : ""
                                 onTextChanged: {
-                                    if (root.pollOptions[pollOptionRow.index] !== text) {
-                                        const opts = root.copyOptions();
-                                        opts[pollOptionRow.index] = text;
-                                        root.pollOptions = opts;
-                                    }
+                                    if (draft.optionAt(pollOptionRow.index) !== text) draft.setOption(pollOptionRow.index, text);
                                 }
                             }
 
@@ -288,7 +264,7 @@ Item {
                                 iconSize: 14
                                 iconColor: ThemeManager.secondaryTextColor
                                 tooltip: I18n.t("Xóa lựa chọn", "Remove option")
-                                onClicked: root.removeOption(pollOptionRow.index)
+                                onClicked: draft.removeOption(pollOptionRow.index)
                             }
                         }
                     }
@@ -323,9 +299,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.appendOption();
-                            }
+                            onClicked: draft.appendOption()
                         }
                     }
 
@@ -416,7 +390,7 @@ Item {
 
             Text {
                 textFormat: Text.PlainText
-                visible: root.touched && root.problem.length > 0
+                visible: root.touched && root.problem !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: root.problem
@@ -440,7 +414,7 @@ Item {
                 ZButton {
                     variant: "primary"
                     text: I18n.t("Tạo bình chọn", "Create poll")
-                    enabled: root.problem.length === 0 && !root.submitting
+                    enabled: root.problem === "" && !root.submitting
                     onClicked: root.create()
                 }
             }

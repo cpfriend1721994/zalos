@@ -32,21 +32,11 @@ QtObject {
 
     function toggleSelected(index: int): void {
         if (index < 0 || index >= root.count) return;
-        const next = [];
-        let found = false;
-        for (let i = 0; i < root.selectedCount; ++i) {
-            const value = root.selectedIndexes[i];
-            if (value === index) found = true;
-            else next.push(value);
-        }
-        if (!found) next.push(index);
-        root.selectedIndexes = next;
+        root.selectedIndexes = TextUtils.toggledIndex(root.selectedIndexes, index);
     }
 
     function selectAll(): void {
-        const next = [];
-        for (let i = 0; i < root.count; ++i) next.push(i);
-        root.selectedIndexes = next;
+        root.selectedIndexes = TextUtils.indexRange(root.count);
     }
 
     function clearSelection(): void {
@@ -81,18 +71,24 @@ QtObject {
 
     function setComposingBackground(url: string): void {
         if (!root.composing) return;
-        root.entries.assign([{ "msgId": "", "url": url, "thumb": url, "isVideo": false, "senderName": "", "isMine": true, "ts": 0 }]);
+        root.entries.assignDrawing(url);
         root.syncCurrent();
     }
 
     function openDrawing(blankUrl: string): void {
-        root.show([{ "msgId": "", "url": blankUrl, "thumb": blankUrl, "isVideo": false, "senderName": "", "isMine": true, "ts": 0 }], 0);
+        root.composing = false;
+        root.entries.assignDrawing(blankUrl);
+        root.showAt(0);
         root.composing = true;
     }
 
     function show(list: var, start: int): void {
         root.composing = false;
         root.entries.assign(list);
+        root.showAt(start);
+    }
+
+    function showAt(start: int): void {
         index = Math.max(0, Math.min(start, root.entries.count - 1));
         root.selectionMode = false;
         root.clearSelection();

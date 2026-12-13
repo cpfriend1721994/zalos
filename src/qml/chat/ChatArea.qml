@@ -73,7 +73,7 @@ Rectangle {
     readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
     readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
     readonly property bool composerCompact: ZaloClient.composerCompact
-    readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachmentsModel.count > 0
+    readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachments.count > 0
     readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + Theme.dp(16)
     TextMetrics {
         id: composerHintMetrics
@@ -135,7 +135,7 @@ Rectangle {
     }
 
     function handleEscape(): bool {
-        if (root.selectionMode) { root.exitSelection(); return true; }
+        if (selection.selectionMode) { selection.exit(); return true; }
         if (chatSearchBar.resultsOpen) { chatSearchBar.closeResults(); return true; }
         if (root.showInChatSearch) { root.closeSearch(); return true; }
         if (ZaloClient.replyTarget.id !== undefined) { ZaloClient.clearReplyTarget(); return true; }
@@ -340,33 +340,11 @@ Rectangle {
 
     property string draftConvId: ""
     property double convSwitchAt: 0
-    property bool selectionMode: false
-    property list<string> selectedIds: []
-
-    function enterSelection(msgId: string): void {
-        root.selectedIds = msgId.length > 0 ? [msgId] : [];
-        root.selectionMode = true;
-    }
-    function exitSelection(): void {
-        root.selectionMode = false;
-        root.selectedIds = [];
-    }
-    function toggleSelected(msgId: string): void {
-        const next = [];
-        let found = false;
-        for (let i = 0; i < root.selectedIds.length; ++i) {
-            if (!found && root.selectedIds[i] === msgId) found = true;
-            else next.push(root.selectedIds[i]);
-        }
-        if (!found && next.length < 100) next.push(msgId);
-        else if (!found) ZaloClient.showNotice(I18n.t("Chỉ chọn được tối đa 100 tin nhắn cùng lúc", "You can select up to 100 messages at a time"));
-        root.selectedIds = next;
+    ChatMessageSelection {
+        id: selection
     }
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
     readonly property string redoShortcut: ZaloClient.shortcuts.primaryText("edit.redo")
-    function isSelectedId(msgId: string): bool {
-        return root.selectedIds.indexOf(msgId) >= 0;
-    }
 
     Timer {
         id: scrollAnchorTimer
@@ -505,22 +483,14 @@ Rectangle {
         root.newBelow = 0;
     }
 
-    function drainPendingDraftAttachments(): void {
-        const pending = ZaloClient.takePendingDraftAttachments();
-        if (!pending || pending.length === 0) return;
-        root.suggestSource.setAttachments(pending);
-        const list = root.suggestSource.attachments;
-        for (let i = 0; i < list.length; ++i) root.addDraftAttachmentView(list[i]);
-    }
-
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
         if (ZaloClient.currentConversationId !== "") root.swapDraft();
-        root.drainPendingDraftAttachments();
+        draftAttachments.drainPending();
     }
 
     onVisibleChanged: {
-        if (visible) root.drainPendingDraftAttachments();
+        if (visible) draftAttachments.drainPending();
     }
 
     Component.onDestruction: {
@@ -528,8 +498,8 @@ Rectangle {
         if (draftSaveTimer.running && root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
     }
 
-    ListModel {
-        id: draftAttachmentsModel
+    ChatDraftAttachments {
+        id: draftAttachments
     }
 
     ListModel {
@@ -565,43 +535,6 @@ Rectangle {
         ListElement { st: "c_15a85f"; hex: "#15a85f"; vi: "Xanh lá"; en: "Green" }
     }
 
-    function addDraftAttachment(item: var): void {
-        const targetUrl = JsonField.str(item, "url");
-        const fileName = JsonField.str(item, "name");
-        const isImage = JsonField.flag(item, "isImage");
-        const isVideo = JsonField.flag(item, "isVideo");
-        const fileSize = JsonField.num(item, "size");
-        root.addDraftFields(targetUrl, fileName, isImage, isVideo, fileSize);
-    }
-    function addDraftAttachmentView(item: DraftAttachmentView): void {
-        root.addDraftFields(item.url, item.name, item.isImage, item.isVideo, item.size);
-    }
-    function addDraftFields(targetUrl: string, fileName: string, isImage: bool, isVideo: bool, fileSize: real): void {
-        if (targetUrl === "") return;
-        for (let i = 0; i < draftAttachmentsModel.count; ++i) {
-            if (JsonField.str(draftAttachmentsModel.get(i), "url") === targetUrl) return;
-        }
-        draftAttachmentsModel.append({
-            "url": targetUrl,
-            "name": fileName,
-            "isImage": isImage,
-            "isVideo": isVideo,
-            "fileSize": fileSize
-        });
-    }
-
-    function addDraftFile(fileUrlOrPath: string): void {
-        if (!fileUrlOrPath || fileUrlOrPath.length === 0) return;
-        const info = ZaloClient.fileInfoForUrl(fileUrlOrPath);
-        if (JsonField.str(info, "url") !== "") root.addDraftAttachment(info);
-    }
-
-    function removeDraftAttachment(idx: int): void {
-        if (idx >= 0 && idx < draftAttachmentsModel.count) {
-            draftAttachmentsModel.remove(idx, 1);
-        }
-    }
-
     function fileUrlText(u: url): string {
         return "" + u;
     }
@@ -615,7 +548,7 @@ Rectangle {
     }
 
     function copiedText(): string {
-        return ZaloClient.copyMessages(root.selectedIds);
+        return ZaloClient.copyMessages(selection.selectedIds);
     }
 
     function composerComposedText(): string {
@@ -627,11 +560,11 @@ Rectangle {
     }
 
     function handleComposerSubmit(): void {
-        if (root.suggestCount > 0) {
-            root.acceptSuggestion(root.suggestIndex);
+        if (suggest.count > 0) {
+            root.acceptSuggestion(suggest.index);
             return;
         }
-        if (root.suggestMode === "gif") return;
+        if (suggest.mode === "gif") return;
         root.sendComposer();
     }
 
@@ -649,131 +582,53 @@ Rectangle {
         ZaloClient.composer.flushPreedit();
         const text = msgInput.text;
         const trimmed = TextUtils.trimmed(text);
-        const attCount = draftAttachmentsModel.count;
+        const attCount = draftAttachments.count;
         if (trimmed === "" && attCount === 0) return;
         const styles = ZaloClient.composer.styles();
 
         if (attCount > 0) {
             const hasText = trimmed !== "";
-            if (attCount === 1 && hasText && JsonField.flag(draftAttachmentsModel.get(0), "isImage")) {
-                const firstUrl = JsonField.str(draftAttachmentsModel.get(0), "url");
+            if (attCount === 1 && hasText && draftAttachments.rows.isImageAt(0)) {
+                const firstUrl = draftAttachments.rows.urlAt(0);
                 ZaloClient.sendFile(firstUrl, trimmed);
             } else {
                 if (hasText) {
-                    const mentions = ZaloClient.currentConversationIsGroup ? root.collectMentions(text) : [];
+                    const mentions = ZaloClient.currentConversationIsGroup ? root.suggestSource.collectMentions(text) : [];
                     ZaloClient.sendComposedMessage(text, mentions, styles);
                 }
                 const urls = [];
-                for (let i = 0; i < attCount; ++i) urls.push(JsonField.str(draftAttachmentsModel.get(i), "url"));
+                for (let i = 0; i < attCount; ++i) urls.push(draftAttachments.rows.urlAt(i));
                 ZaloClient.sendPhotoAlbum(urls);
             }
-            draftAttachmentsModel.clear();
+            draftAttachments.clear();
         } else {
-            const mentions = ZaloClient.currentConversationIsGroup ? root.collectMentions(text) : [];
+            const mentions = ZaloClient.currentConversationIsGroup ? root.suggestSource.collectMentions(text) : [];
             ZaloClient.sendComposedMessage(text, mentions, styles);
         }
         ZaloClient.composer.resetPreedit();
         msgInput.text = "";
         ZaloClient.composer.clearFormatting(0, 0);
-        root.mentionPicks = [];
-        root.closeSuggestions();
+        root.suggestSource.clearMentionPicks();
+        suggest.close();
     }
 
-    property list<var> mentionPicks: []
-    readonly property ChatComposerView suggestSource: ChatComposerView {}
-    property string suggestMode: ""
-    property int suggestStart: -1
-    property list<var> suggestItems: []
-    readonly property int suggestCount: root.suggestItems.length
-    property int suggestIndex: 0
-    property string lastSuggestText: ""
-    property int lastSuggestCursor: -1
-    property string gifPendingQuery: ""
-    Timer {
-        id: gifQueryTimer
-        interval: 250
-        onTriggered: ZaloClient.loadGifs(root.gifPendingQuery)
+    readonly property ChatComposerView suggestSource: ChatComposerView {
+        client: ZaloClient
+        groupId: ZaloClient.currentConversationId
+    }
+    ChatSuggestController {
+        id: suggest
+        source: root.suggestSource
+        isGroup: ZaloClient.currentConversationIsGroup
+        onTextReplaced: function(text: string, cursor: int) {
+            root.applySuggestionText(text, cursor);
+        }
     }
     Connections {
         target: ImageViewerState
         function onDrawingReady(filePath: string): void {
-            root.addDraftFile(filePath);
+            draftAttachments.addFile(filePath);
         }
-    }
-    Connections {
-        target: ZaloClient
-        function onGifResultsChanged(): void {
-            if (root.suggestMode !== "gif") return;
-            root.suggestItems = ZaloClient.gifResults;
-            root.suggestIndex = 0;
-        }
-    }
-
-    function closeSuggestions(): void {
-        if (root.suggestMode === "" && root.suggestCount === 0 && root.suggestStart < 0) return;
-        root.suggestMode = "";
-        root.suggestItems = [];
-        root.suggestStart = -1;
-        root.suggestIndex = 0;
-        root.lastSuggestText = "";
-        root.lastSuggestCursor = -1;
-    }
-
-    function updateSuggestions(): void {
-        const composed = root.composerComposedText();
-        const curPos = msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
-        if (composed === root.lastSuggestText && curPos === root.lastSuggestCursor) return;
-        root.lastSuggestText = composed;
-        root.lastSuggestCursor = curPos;
-        const before = TextUtils.substring(composed, 0, curPos);
-        if (root.suggestSource.gifMatch(before)) {
-            root.gifPendingQuery = root.suggestSource.gifQuery(before);
-            root.suggestMode = "gif";
-            root.suggestStart = 0;
-            root.suggestIndex = 0;
-            root.suggestItems = ZaloClient.gifResults;
-            gifQueryTimer.restart();
-            return;
-        }
-        const mentionAt = ZaloClient.currentConversationIsGroup ? root.suggestSource.mentionStart(before) : -1;
-        if (mentionAt >= 0) {
-            const q = TextUtils.fold(root.suggestSource.mentionQuery(before));
-            const items = [];
-            if (q === "" || TextUtils.startsWith(TextUtils.fold("all"), q) || TextUtils.startsWith(TextUtils.fold("tất cả"), q)) {
-                items.push({ uid: "-1", name: "All", avatar: "", hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
-            }
-            root.suggestSource.setMembers(ZaloClient.groupMembers(ZaloClient.currentConversationId));
-            const matches = root.suggestSource.mentionMatches(q, 50 - items.length);
-            for (let i = 0; i < matches.length; ++i) items.push(matches[i]);
-            root.suggestMode = "mention";
-            root.suggestStart = mentionAt;
-            root.suggestItems = items;
-            root.suggestIndex = 0;
-            return;
-        }
-        if (root.suggestSource.quickMatch(before)) {
-            root.suggestSource.setQuickMessages(ZaloClient.quickMessages);
-            const list = root.suggestSource.quickMessages;
-            if (list.length > 0) {
-                const q = TextUtils.fold(root.suggestSource.quickQuery(before));
-                const items = [];
-                for (let i = 0; i < list.length && items.length < 8; ++i) {
-                    const entry = list[i];
-                    if (q === "" || TextUtils.startsWith(TextUtils.fold(entry.keyword), q))
-                        items.push({ keyword: entry.keyword, text: entry.text, preview: entry.preview });
-                }
-                root.suggestMode = "quick";
-                root.suggestStart = 0;
-                root.suggestItems = items;
-                root.suggestIndex = 0;
-                return;
-            }
-        }
-        root.closeSuggestions();
-    }
-
-    function placeComposerCursor(pos: int): void {
-        msgInput.cursorPosition = pos;
     }
 
     property int pendingCursor: 0
@@ -782,53 +637,23 @@ Rectangle {
         interval: 0
         onTriggered: root.placeComposerCursor(root.pendingCursor)
     }
-    function acceptSuggestion(index: int): void {
-        if (index < 0 || index >= root.suggestCount) return;
-        const item = root.suggestItems[index];
-        const t = root.composerComposedText();
-        const cursor = msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
-        ZaloClient.composer.resetPreedit();
-        if (root.suggestMode === "mention") {
-            const label = "@" + JsonField.str(item, "name");
-            const newPos = root.suggestStart + label.length + 1;
-            const head = TextUtils.substring(t, 0, root.suggestStart);
-            const tail = TextUtils.substring(t, cursor, t.length);
-            msgInput.text = head + label + " " + tail;
-            root.pendingCursor = newPos;
-            pendingCursorTimer.restart();
-            const picks = [];
-            for (let i = 0; i < root.mentionPicks.length; ++i) picks.push(root.mentionPicks[i]);
-            picks.push({ uid: JsonField.str(item, "uid"), label: label });
-            root.mentionPicks = picks;
-        } else if (root.suggestMode === "quick") {
-            msgInput.text = JsonField.str(item, "text");
-            msgInput.cursorPosition = msgInput.text.length;
-        } else if (root.suggestMode === "gif") {
-            msgInput.text = TextUtils.substring(t, cursor, t.length);
-            ZaloClient.sendGifFromUrl(JsonField.str(item, "url"));
-        }
-        root.closeSuggestions();
+    function placeComposerCursor(pos: int): void {
+        msgInput.cursorPosition = pos;
     }
-
-    function collectMentions(text: string): var {
-        const out = [];
-        const used = {};
-        for (let i = 0; i < root.mentionPicks.length; ++i) {
-            const pick = root.mentionPicks[i];
-            const label = JsonField.str(pick, "label");
-            let from = 0;
-            while (true) {
-                const pos = root.suggestSource.indexOfText(text, label, from);
-                if (pos < 0) break;
-                if (!used[pos]) {
-                    used[pos] = true;
-                    out.push({ uid: JsonField.str(pick, "uid"), pos: pos, len: label.length });
-                    break;
-                }
-                from = pos + 1;
-            }
-        }
-        return out;
+    function applySuggestionText(text: string, cursor: int): void {
+        msgInput.text = text;
+        if (cursor < 0) return;
+        root.pendingCursor = cursor;
+        pendingCursorTimer.restart();
+    }
+    function composerCursorPos(): int {
+        return msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
+    }
+    function updateSuggestions(): void {
+        suggest.update(root.composerComposedText(), root.composerCursorPos());
+    }
+    function acceptSuggestion(at: int): void {
+        suggest.accept(at, root.composerComposedText(), root.composerCursorPos());
     }
 
     function mediaItemsOf(): var {
@@ -871,7 +696,7 @@ Rectangle {
         sequence: "Esc"
         enabled: root.visible && !UiWindow.anyModalOpen && !ImageViewerState.open
                  && !(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
-                 && (root.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
+                 && (selection.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
     }
     Connections {
@@ -882,10 +707,10 @@ Rectangle {
             root.foundMsgId = "";
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
-            root.exitSelection();
-            root.mentionPicks = [];
-            root.closeSuggestions();
-            draftAttachmentsModel.clear();
+            selection.exit();
+            root.suggestSource.clearMentionPicks();
+            suggest.close();
+            draftAttachments.clear();
             root.swapDraft();
             root.newBelow = 0;
             pinBar.expanded = false;
@@ -912,17 +737,14 @@ Rectangle {
             }
         }
         function onGroupMembersChanged(groupId: string) {
-            if (root.suggestMode === "mention" && groupId === ZaloClient.currentConversationId) {
-                root.lastSuggestText = "";
-                root.lastSuggestCursor = -1;
+            if (suggest.mode === "mention" && groupId === ZaloClient.currentConversationId) {
+                suggest.lastText = "";
+                suggest.lastCursor = -1;
                 root.updateSuggestions();
             }
         }
         function onClipboardAttachmentsReady(items: var): void {
-            if (!items) return;
-            root.suggestSource.setAttachments(items);
-            const list = root.suggestSource.attachments;
-            for (let i = 0; i < list.length; ++i) root.addDraftAttachmentView(list[i]);
+            draftAttachments.addRows(items);
         }
     }
 
@@ -1143,7 +965,7 @@ Rectangle {
                 keys: ["text/uri-list", "text/plain"]
                 onDropped: function(drop) {
                     if (drop.hasUrls && drop.urls.length > 0) {
-                        for (let i = 0; i < drop.urls.length; ++i) root.addDraftFile(root.fileUrlText(drop.urls[i]));
+                        for (let i = 0; i < drop.urls.length; ++i) draftAttachments.addFile(root.fileUrlText(drop.urls[i]));
                     } else if (drop.hasText && drop.text.length > 0) {
                         msgInput.insert(msgInput.cursorPosition, drop.text);
                     }
@@ -1515,9 +1337,9 @@ Rectangle {
                     listWidth: messageList.width
                     viewportY: messageList.viewportY
                     viewportHeight: messageList.height
-                    selectionMode: root.selectionMode
-                    selected: root.selectionMode && root.isSelectedId(msgId)
-                    onSelectionToggled: (id) => root.toggleSelected(id)
+                    selectionMode: selection.selectionMode
+                    selected: selection.selectionMode && selection.contains(msgId)
+                    onSelectionToggled: (id) => selection.toggle(id)
                     searchFocusId: root.searchFocusId.length > 0 ? root.searchFocusId : root.foundMsgId
                     flashMsgId: root.flashMsgId
                     onFocusComposerRequested: msgInput.forceActiveFocus()
@@ -1714,7 +1536,7 @@ Rectangle {
         Rectangle {
             id: draftAttachmentsBar
             Layout.fillWidth: true
-            visible: draftAttachmentsModel.count > 0 && ZaloClient.composerLockReason === ""
+            visible: draftAttachments.count > 0 && ZaloClient.composerLockReason === ""
             implicitHeight: Theme.dp(76)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
@@ -1728,7 +1550,7 @@ Rectangle {
 
                 Text {
                     textFormat: Text.PlainText
-                    text: I18n.t("Đính kèm:", "Attachments:") + " (" + draftAttachmentsModel.count + ")"
+                    text: I18n.t("Đính kèm:", "Attachments:") + " (" + draftAttachments.count + ")"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
@@ -1742,7 +1564,7 @@ Rectangle {
                     orientation: ListView.Horizontal
                     spacing: 8
                     clip: true
-                    model: draftAttachmentsModel
+                    model: draftAttachments.rows
                     delegate: Rectangle {
                         id: draftChip
                         required property string url
@@ -1806,7 +1628,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.removeDraftAttachment(draftChip.index)
+                                onClicked: draftAttachments.removeAt(draftChip.index)
                             }
                         }
                     }
@@ -1815,7 +1637,7 @@ Rectangle {
                 ZButton {
                     variant: "danger"
                     text: I18n.t("Xóa hết", "Clear all")
-                    onClicked: draftAttachmentsModel.clear()
+                    onClicked: draftAttachments.clear()
                 }
             }
         }
@@ -1896,7 +1718,7 @@ Rectangle {
         Rectangle {
             id: selectionBar
             objectName: "selectionBar"
-            visible: root.selectionMode
+            visible: selection.selectionMode
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
             color: ThemeManager.surfaceColor
@@ -1910,11 +1732,11 @@ Rectangle {
                     iconName: "close"
                     iconSize: 16
                     tooltip: I18n.t("Thoát chế độ chọn", "Exit selection")
-                    onClicked: root.exitSelection()
+                    onClicked: selection.exit()
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: I18n.t("Đã chọn %1", "%1 selected").arg(root.selectedIds.length)
+                    text: I18n.t("Đã chọn %1", "%1 selected").arg(selection.selectedIds.length)
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
@@ -1923,27 +1745,27 @@ Rectangle {
                 }
                 ZIconButton {
                     objectName: "selectionCopyButton"
-                    enabled: root.selectedIds.length > 0
+                    enabled: selection.selectedIds.length > 0
                     iconName: "copy"
                     tooltip: I18n.t("Sao chép", "Copy")
                     onClicked: {
                         if (root.copiedText().length > 0) ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
-                        root.exitSelection();
+                        selection.exit();
                     }
                 }
                 ZIconButton {
                     objectName: "selectionForwardButton"
-                    enabled: root.selectedIds.length > 0
+                    enabled: selection.selectedIds.length > 0
                     iconName: "forward"
                     tooltip: I18n.t("Chuyển tiếp", "Forward")
                     onClicked: {
-                        ZaloClient.openForwardModalMulti(root.selectedIds);
-                        root.exitSelection();
+                        ZaloClient.openForwardModalMulti(selection.selectedIds);
+                        selection.exit();
                     }
                 }
                 ZIconButton {
                     objectName: "selectionDeleteButton"
-                    enabled: root.selectedIds.length > 0
+                    enabled: selection.selectedIds.length > 0
                     iconName: "trash"
                     tooltip: I18n.t("Xóa ở phía tôi", "Delete for me")
                     onClicked: root.deleteSelectedPopup().open()
@@ -1955,7 +1777,7 @@ Rectangle {
             id: stickerSuggestStrip
             Layout.fillWidth: true
             suggestions: ZaloClient.stickerSuggestions
-            active: ZaloClient.composerLockReason === "" && !root.selectionMode
+            active: ZaloClient.composerLockReason === "" && !selection.selectionMode
             onStickerPicked: function(sticker: var): void {
                 ZaloClient.stickers.send(sticker);
                 msgInput.forceActiveFocus();
@@ -1965,7 +1787,7 @@ Rectangle {
         Rectangle {
             id: composerBox
             objectName: "composerBox"
-            visible: ZaloClient.composerLockReason === "" && !root.selectionMode
+            visible: ZaloClient.composerLockReason === "" && !selection.selectionMode
             Layout.fillWidth: true
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(Theme.dp(230), Math.max(Theme.dp(110), Math.floor(root.height * 0.38)))
@@ -2389,8 +2211,8 @@ Rectangle {
                                             event.accepted = true;
                                             return;
                                         }
-                                    } else if (event.key === Qt.Key_Escape && draftAttachmentsModel.count > 0) {
-                                        root.removeDraftAttachment(draftAttachmentsModel.count - 1);
+                                    } else if (event.key === Qt.Key_Escape && draftAttachments.count > 0) {
+                                        draftAttachments.removeAt(draftAttachments.count - 1);
                                         event.accepted = true;
                                         return;
                                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
@@ -2445,26 +2267,26 @@ Rectangle {
                                 }
                                 onCursorPositionChanged: {
                                     ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
-                                    if (root.suggestMode !== "") root.updateSuggestions();
+                                    if (suggest.mode !== "") root.updateSuggestions();
                                 }
                                 Keys.onUpPressed: function(event) {
-                                    if (root.suggestCount === 0 && msgInput.text === "" && msgInput.preeditText === ""
+                                    if (suggest.count === 0 && msgInput.text === "" && msgInput.preeditText === ""
                                             && event.modifiers === Qt.NoModifier && messageList.visible) {
                                         messageList.forceActiveFocus();
                                         messageList.scrollMessagesBy(-Theme.dp(64));
                                         event.accepted = true;
                                         return;
                                     }
-                                    if (root.suggestCount === 0) { event.accepted = false; return; }
-                                    root.suggestIndex = (root.suggestIndex + root.suggestCount - 1) % root.suggestCount;
+                                    if (suggest.count === 0) { event.accepted = false; return; }
+                                    suggest.index = (suggest.index + suggest.count - 1) % suggest.count;
                                 }
                                 Keys.onDownPressed: function(event) {
-                                    if (root.suggestCount === 0) { event.accepted = false; return; }
-                                    root.suggestIndex = (root.suggestIndex + 1) % root.suggestCount;
+                                    if (suggest.count === 0) { event.accepted = false; return; }
+                                    suggest.index = (suggest.index + 1) % suggest.count;
                                 }
                                 Keys.onTabPressed: function(event) {
-                                    if (root.suggestCount === 0) { event.accepted = false; return; }
-                                    root.acceptSuggestion(root.suggestIndex);
+                                    if (suggest.count === 0) { event.accepted = false; return; }
+                                    root.acceptSuggestion(suggest.index);
                                 }
 
                                 Keys.onReturnPressed: function(event) {
@@ -2474,9 +2296,9 @@ Rectangle {
                                     root.handleComposerReturn(event);
                                 }
                                 Keys.onEscapePressed: function(event) {
-                                    if (root.suggestCount > 0) {
+                                    if (suggest.count > 0) {
                                         event.accepted = true;
-                                        root.closeSuggestions();
+                                        suggest.close();
                                         return;
                                     }
                                     if (root.handleEscape()) {
@@ -2496,7 +2318,7 @@ Rectangle {
                         ZPopup {
                             id: gifSuggestPopup
                             margins: Theme.dp(8)
-                            visible: root.suggestMode === "gif" && msgInput.activeFocus
+                            visible: suggest.mode === "gif" && msgInput.activeFocus
                             x: Theme.dp(12)
                             y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
                             width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
@@ -2518,8 +2340,8 @@ Rectangle {
                                 boundsBehavior: Flickable.StopAtBounds
                                 cellWidth: Math.floor(width / 2)
                                 cellHeight: Math.floor(cellWidth * 0.75)
-                                model: root.suggestItems
-                                currentIndex: root.suggestIndex
+                                model: suggest.items
+                                currentIndex: suggest.index
                                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
                                 delegate: Rectangle {
                                     id: gifSugCell
@@ -2529,7 +2351,7 @@ Rectangle {
                                     height: GridView.view.cellHeight
                                     radius: Theme.dp(6)
                                     clip: true
-                                    color: gifSugCell.index === root.suggestIndex || gifSugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                    color: gifSugCell.index === suggest.index || gifSugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                                     AnimatedImage {
                                         anchors.fill: parent
                                         anchors.margins: Theme.dp(4)
@@ -2551,7 +2373,7 @@ Rectangle {
                             ZEmptyState {
                                 anchors.centerIn: parent
                                 width: parent.width - Theme.dp(24)
-                                visible: root.suggestCount === 0
+                                visible: suggest.count === 0
                                 busy: ZaloClient.gifLoading
                                 iconName: "gif"
                                 title: ZaloClient.gifLoading ? ""
@@ -2561,10 +2383,10 @@ Rectangle {
                         }
 
                         ChatSuggestPopup {
-                            count: root.suggestCount
-                            mode: root.suggestMode
-                            items: root.suggestItems
-                            index: root.suggestIndex
+                            count: suggest.count
+                            mode: suggest.mode
+                            items: suggest.items
+                            index: suggest.index
                             composerFocused: msgInput.activeFocus
                             composerY: composerBox.y
                             areaHeight: root.height
@@ -3597,7 +3419,7 @@ Rectangle {
             messageType: root.menuMessageType
             messageUrl: root.menuMessageUrl
             onViewerRequested: msgId => root.openViewer(msgId)
-            onSelectionRequested: msgId => root.enterSelection(msgId)
+            onSelectionRequested: msgId => selection.enter(msgId)
             onQuickMessageRequested: text => root.openQuickMessageWithText(text)
             onSaveImageRequested: saveImageDialog.open()
             onSaveFileRequested: saveFileDialog.open()
@@ -3727,7 +3549,7 @@ Rectangle {
         ZConfirmDialog {
             objectName: "deleteSelectedDialog"
             danger: true
-            title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(root.selectedIds.length)
+            title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(selection.selectedIds.length)
             okText: I18n.t("Xóa", "Delete")
             Text {
                 Layout.fillWidth: true
@@ -3738,8 +3560,8 @@ Rectangle {
                 color: ThemeManager.textColor
             }
             onAccepted: {
-                ZaloClient.deleteMessagesForMe(root.selectedIds);
-                root.exitSelection();
+                ZaloClient.deleteMessagesForMe(selection.selectedIds);
+                selection.exit();
             }
         }
     }
@@ -3761,7 +3583,7 @@ Rectangle {
         nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif *.webp *.bmp)", "Images (*.png *.jpg *.jpeg *.gif *.webp *.bmp)"), I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
         onAccepted: {
             for (var i = 0; i < selectedFiles.length; i++) {
-                root.addDraftFile(root.fileUrlText(selectedFiles[i]));
+                draftAttachments.addFile(root.fileUrlText(selectedFiles[i]));
             }
         }
     }
@@ -3773,7 +3595,7 @@ Rectangle {
         nameFilters: [I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
         onAccepted: {
             for (var j = 0; j < selectedFiles.length; j++) {
-                root.addDraftFile(root.fileUrlText(selectedFiles[j]));
+                draftAttachments.addFile(root.fileUrlText(selectedFiles[j]));
             }
         }
     }
