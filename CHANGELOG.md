@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sent Video Preview:** a video just sent from this device shows as a file card with play and download buttons, instead of "Couldn't open this video", until the conversation is reloaded.
 - **My Documents Menu:** the message menu in My Documents no longer offers Recall, and its delete action is labelled "Delete file" ("Xóa tệp").
 - **Encrypted Messages:** a message that Zalos cannot read shows a note saying it is end-to-end encrypted instead of raw encrypted text, in the chat and in the sidebar preview.
+- **Startup Without OpenSSL 3:** the AppImage bundles the OpenSSL 3 libraries it needs and uses them only when the system lacks them, so it starts on distributions that ship OpenSSL 4 (for example Fedora 45).
 - **Startup Maintenance:** clean-up of duplicate messages, the storage format update and compaction run in the background while the chat list loads. A step that fails is retried on the next start and is no longer marked as done.
 
 ### Optimized

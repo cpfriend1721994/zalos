@@ -29,6 +29,9 @@ export LD_LIBRARY_PATH="${APPDIR}/usr/lib/qt6-fallback/lib:${APPDIR}/usr/lib${LD
 if [ -d "${APPDIR}/usr/lib/xkb-fallback" ] && ! _has_host_lib "libxkbcommon-x11\.so\.0"; then
     export LD_LIBRARY_PATH="${APPDIR}/usr/lib/xkb-fallback:${LD_LIBRARY_PATH}"
 fi
+if [ -d "${APPDIR}/usr/lib/openssl3-fallback" ] && { ! _has_host_lib "libcrypto\.so\.3" || ! _has_host_lib "libssl\.so\.3"; }; then
+    export LD_LIBRARY_PATH="${APPDIR}/usr/lib/openssl3-fallback:${LD_LIBRARY_PATH}"
+fi
 export QT_PLUGIN_PATH="${APPDIR}/usr/lib/qt6-fallback/plugins"
 export QML2_IMPORT_PATH="${APPDIR}/usr/lib/qt6-fallback/qml"
 export QML_IMPORT_PATH="${APPDIR}/usr/lib/qt6-fallback/qml"

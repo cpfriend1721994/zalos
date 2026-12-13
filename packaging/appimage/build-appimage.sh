@@ -64,23 +64,32 @@ fi
 rm -rf "${APP_DIR}"
 DESTDIR="${APP_DIR}" cmake --install "${CMAKE_BUILD_DIR}" --strip
 
-echo "==> Bundling matched libxkbcommon + libxkbcommon-x11 + libxcb-xkb (only used when the host lacks libxkbcommon-x11)..."
-XKB_DIR="${APP_DIR}/usr/lib/xkb-fallback"
-mkdir -p "${XKB_DIR}"
-for xkb_lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
-    xkb_src=""
-    for cand in "/usr/lib/${MULTIARCH}/${xkb_lib}" "/lib/${MULTIARCH}/${xkb_lib}" "/usr/lib64/${xkb_lib}" "/usr/lib/${xkb_lib}"; do
-        if [ -e "${cand}" ]; then
-            xkb_src="${cand}"
-            break
+bundle_matched_libs() {
+    local dest="$1"
+    shift
+    local lib src cand
+    mkdir -p "${dest}"
+    for lib in "$@"; do
+        src=""
+        for cand in "/usr/lib/${MULTIARCH}/${lib}" "/lib/${MULTIARCH}/${lib}" "/usr/lib64/${lib}" "/usr/lib/${lib}"; do
+            if [ -e "${cand}" ]; then
+                src="${cand}"
+                break
+            fi
+        done
+        if [ -z "${src}" ]; then
+            echo "❌ ${lib} not found in the build image" >&2
+            exit 1
         fi
+        cp -L "${src}" "${dest}/${lib}"
     done
-    if [ -z "${xkb_src}" ]; then
-        echo "❌ ${xkb_lib} not found in the build image" >&2
-        exit 1
-    fi
-    cp -L "${xkb_src}" "${XKB_DIR}/${xkb_lib}"
-done
+}
+
+echo "==> Bundling matched libxkbcommon + libxkbcommon-x11 + libxcb-xkb (only used when the host lacks libxkbcommon-x11)..."
+bundle_matched_libs "${APP_DIR}/usr/lib/xkb-fallback" libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1
+
+echo "==> Bundling OpenSSL 3 libcrypto + libssl (only used when the host lacks them; zalos links libcrypto.so.3 and Qt loads libssl.so.3 at runtime)..."
+bundle_matched_libs "${APP_DIR}/usr/lib/openssl3-fallback" libcrypto.so.3 libssl.so.3
 
 echo "==> Bundling Qt 6.12.1 runtime..."
 QT_FALLBACK="${APP_DIR}/usr/lib/qt6-fallback"
