@@ -62,7 +62,9 @@ Rectangle {
 
     MouseArea {
         id: mouse
+        readonly property real touchGrow: InputActivity.touchActive ? Math.max(0, Theme.dp(44) - root.width) / 2 : 0
         anchors.fill: parent
+        anchors.margins: -mouse.touchGrow
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPressed: root.pressStarted()

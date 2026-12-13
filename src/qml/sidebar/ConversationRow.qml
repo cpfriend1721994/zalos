@@ -38,8 +38,15 @@ Rectangle {
     signal contextMenuRequested(real x, real y)
 
     property bool reusing: false
+    property real swipeX: 0
+    property real swipeBaseX: 0
+    readonly property real swipeActionWidth: Theme.dp(72)
+    readonly property real swipeRevealWidth: swipeActionWidth * (ZaloClient.splitPriorityInbox ? 3 : 2)
 
-    ListView.onPooled: conversationRow.reusing = true
+    ListView.onPooled: {
+        conversationRow.reusing = true;
+        conversationRow.swipeX = 0;
+    }
     ListView.onReused: conversationRow.reusing = false
 
     width: listWidth
@@ -88,6 +95,140 @@ Rectangle {
                 NumberAnimation { duration: 130 }
             }
         }
+        transform: Translate { x: conversationRow.swipeX }
+    }
+
+    Row {
+        id: swipeActions
+        objectName: "conversationSwipeActions"
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: Theme.dp(4)
+        anchors.bottomMargin: Theme.dp(4)
+        visible: conversationRow.swipeX < 0
+
+        Rectangle {
+            id: swipePinAction
+            objectName: "swipePinAction"
+            width: conversationRow.swipeActionWidth
+            height: conversationRow.height - Theme.dp(8)
+            color: Theme.zaloBlue
+            ZIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: Theme.dp(10)
+                name: "pin"
+                size: 20
+                color: "#FFFFFF"
+            }
+            Text {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.dp(8)
+                anchors.leftMargin: Theme.dp(4)
+                anchors.rightMargin: Theme.dp(4)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+                text: conversationRow.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim", "Pin")
+                color: "#FFFFFF"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    conversationRow.swipeX = 0;
+                    ZaloClient.pinConversation(conversationRow.id);
+                }
+            }
+        }
+
+        Rectangle {
+            id: swipeMuteAction
+            objectName: "swipeMuteAction"
+            width: conversationRow.swipeActionWidth
+            height: conversationRow.height - Theme.dp(8)
+            color: Theme.badgeRed
+            ZIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: Theme.dp(10)
+                name: conversationRow.isMuted ? "bell" : "bell_off"
+                size: 20
+                color: "#FFFFFF"
+            }
+            Text {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.dp(8)
+                anchors.leftMargin: Theme.dp(4)
+                anchors.rightMargin: Theme.dp(4)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+                text: conversationRow.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
+                color: "#FFFFFF"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    conversationRow.swipeX = 0;
+                    if (conversationRow.isMuted) {
+                        ZaloClient.muteConversationFor(conversationRow.id, 0);
+                        return;
+                    }
+                    const p = swipeMuteAction.mapToItem(conversationRow, swipeMuteAction.width / 2, swipeMuteAction.height / 2);
+                    conversationRow.contextMenuRequested(p.x, p.y);
+                }
+            }
+        }
+
+        Rectangle {
+            id: swipeArchiveAction
+            objectName: "swipeArchiveAction"
+            visible: ZaloClient.splitPriorityInbox
+            width: conversationRow.swipeActionWidth
+            height: conversationRow.height - Theme.dp(8)
+            color: ThemeManager.secondaryTextColor
+            ZIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: Theme.dp(10)
+                name: "archive"
+                size: 20
+                color: "#FFFFFF"
+            }
+            Text {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.dp(8)
+                anchors.leftMargin: Theme.dp(4)
+                anchors.rightMargin: Theme.dp(4)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+                text: ZaloClient.isConversationArchived(conversationRow.id)
+                      ? I18n.t("Hội thoại chính", "Main chats")
+                      : I18n.t("Hội thoại khác", "Other chats")
+                color: "#FFFFFF"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    conversationRow.swipeX = 0;
+                    ZaloClient.archiveConversation(conversationRow.id, !ZaloClient.isConversationArchived(conversationRow.id));
+                }
+            }
+        }
     }
 
     MouseArea {
@@ -101,8 +242,36 @@ Rectangle {
                 conversationRow.contextMenuRequested(mouse.x, mouse.y);
                 return;
             }
+            if (conversationRow.swipeX < 0) {
+                conversationRow.swipeX = 0;
+                return;
+            }
             conversationRow.openRequested(conversationRow.id, conversationRow.name, conversationRow.avatarUrl);
         }
+        transform: Translate { x: conversationRow.swipeX }
+    }
+
+    DragHandler {
+        id: swipeHandler
+        acceptedDevices: PointerDevice.TouchScreen
+        xAxis.enabled: true
+        yAxis.enabled: false
+        onActiveChanged: {
+            if (swipeHandler.active) {
+                conversationRow.swipeBaseX = conversationRow.swipeX;
+                return;
+            }
+            conversationRow.swipeX = conversationRow.swipeX < -conversationRow.swipeRevealWidth / 2 ? -conversationRow.swipeRevealWidth : 0;
+        }
+        onTranslationChanged: {
+            if (swipeHandler.active)
+                conversationRow.swipeX = Math.max(-conversationRow.swipeRevealWidth, Math.min(0, conversationRow.swipeBaseX + swipeHandler.translation.x));
+        }
+    }
+
+    Behavior on swipeX {
+        enabled: !conversationRow.reusing && !swipeHandler.active
+        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
     }
 
     RowLayout {
@@ -110,6 +279,7 @@ Rectangle {
         anchors.leftMargin: 12
         anchors.rightMargin: 12
         spacing: 12
+        transform: Translate { x: conversationRow.swipeX }
 
         ZAvatar {
             Layout.alignment: Qt.AlignVCenter

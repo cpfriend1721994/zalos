@@ -4,15 +4,14 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 import Zalos
 
-ZPopup {
+ZDialog {
     id: root
     objectName: "passcodePopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.dp(380), parent ? parent.width - Theme.dp(32) : Theme.dp(380))
-    modal: true
-    padding: Theme.dp(22)
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    title: root.stepTitle()
+    titleCentered: true
 
     property string action: "set"
     property string error: ""
@@ -67,108 +66,86 @@ ZPopup {
                       "At least 4 characters. The passcode only locks the app window on this computer.");
     }
 
-    background: Rectangle {
-        color: ThemeManager.surfaceColor
-        radius: Theme.radiusLarge
-        border.color: ThemeManager.borderColor
+    Text {
+        textFormat: Text.PlainText
+        Layout.fillWidth: true
+        text: root.stepBody()
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontBody
+        color: newField.text.length > 0 && confirmField.text.length > 0 && confirmField.text !== newField.text
+               ? Theme.badgeRed : ThemeManager.secondaryTextColor
     }
 
-    contentItem: ColumnLayout {
-        spacing: 14
+    ZTextField {
+        id: currentField
+        objectName: "passcodeCurrentInput"
+        Layout.fillWidth: true
+        visible: root.needsCurrent
+        echoMode: TextInput.Password
+        placeholderText: I18n.t("Mã hiện tại", "Current passcode")
+        onAccepted: root.save()
+    }
 
-        Text {
-            textFormat: Text.PlainText
-            Layout.fillWidth: true
-            text: root.stepTitle()
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontTitle
-            font.weight: Font.DemiBold
-            color: ThemeManager.textColor
+    ZTextField {
+        id: newField
+        objectName: "passcodeNewInput"
+        Layout.fillWidth: true
+        visible: root.needsNew
+        echoMode: TextInput.Password
+        placeholderText: I18n.t("Mã mới", "New passcode")
+    }
+
+    ZTextField {
+        id: confirmField
+        objectName: "passcodeConfirmInput"
+        Layout.fillWidth: true
+        visible: root.needsNew && newField.text.length > 0
+        echoMode: TextInput.Password
+        placeholderText: I18n.t("Nhập lại mã mới", "Re-enter new passcode")
+        onAccepted: if (root.canSave) root.save()
+    }
+
+    Text {
+        textFormat: Text.PlainText
+        visible: root.error.length > 0
+        Layout.fillWidth: true
+        text: root.error
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSmall
+        color: Theme.badgeRed
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 10
+
+        Item { Layout.fillWidth: true }
+
+        ZButton {
+            variant: "secondary"
+            text: I18n.t("Hủy", "Cancel")
+            onClicked: root.close()
         }
 
-        Text {
-            textFormat: Text.PlainText
-            Layout.fillWidth: true
-            text: root.stepBody()
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: newField.text.length > 0 && confirmField.text.length > 0 && confirmField.text !== newField.text
-                   ? Theme.badgeRed : ThemeManager.secondaryTextColor
+        ZButton {
+            visible: root.action !== "remove"
+            variant: "primary"
+            objectName: "savePasscodeButton"
+            text: root.action === "change" ? I18n.t("Lưu mã mới", "Save new passcode") : I18n.t("Đặt mã", "Set passcode")
+            enabled: root.canSave
+            onClicked: root.save()
         }
 
-        ZTextField {
-            id: currentField
-            objectName: "passcodeCurrentInput"
-            Layout.fillWidth: true
-            visible: root.needsCurrent
-            echoMode: TextInput.Password
-            placeholderText: I18n.t("Mã hiện tại", "Current passcode")
-            onAccepted: root.save()
-        }
-
-        ZTextField {
-            id: newField
-            objectName: "passcodeNewInput"
-            Layout.fillWidth: true
-            visible: root.needsNew
-            echoMode: TextInput.Password
-            placeholderText: I18n.t("Mã mới", "New passcode")
-        }
-
-        ZTextField {
-            id: confirmField
-            objectName: "passcodeConfirmInput"
-            Layout.fillWidth: true
-            visible: root.needsNew && newField.text.length > 0
-            echoMode: TextInput.Password
-            placeholderText: I18n.t("Nhập lại mã mới", "Re-enter new passcode")
-            onAccepted: if (root.canSave) root.save()
-        }
-
-        Text {
-            textFormat: Text.PlainText
-            visible: root.error.length > 0
-            Layout.fillWidth: true
-            text: root.error
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: Theme.badgeRed
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 10
-
-            Item { Layout.fillWidth: true }
-
-            ZButton {
-                variant: "secondary"
-                text: I18n.t("Hủy", "Cancel")
-                onClicked: root.close()
-            }
-
-            ZButton {
-                visible: root.action !== "remove"
-                variant: "primary"
-                objectName: "savePasscodeButton"
-                text: root.action === "change" ? I18n.t("Lưu mã mới", "Save new passcode") : I18n.t("Đặt mã", "Set passcode")
-                enabled: root.canSave
-                onClicked: root.save()
-            }
-
-            ZButton {
-                visible: root.action === "remove"
-                variant: "danger"
-                text: I18n.t("Xác nhận xóa mã", "Confirm removal")
-                enabled: root.canSave
-                onClicked: root.save()
-            }
+        ZButton {
+            visible: root.action === "remove"
+            variant: "danger"
+            text: I18n.t("Xác nhận xóa mã", "Confirm removal")
+            enabled: root.canSave
+            onClicked: root.save()
         }
     }
 }

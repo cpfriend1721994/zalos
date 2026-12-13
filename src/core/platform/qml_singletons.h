@@ -24,6 +24,7 @@
 #include "views/chat_composer_views.h"
 #include "views/message_extra_views.h"
 #include "platform/input_method_control.h"
+#include "platform/input_activity.h"
 #include "call/call_views.h"
 #include "platform/text_utils.h"
 #include "platform/popup_placement.h"
@@ -71,6 +72,17 @@ struct InputMethodControlSingleton {
 public:
     static Zalos::Core::Platform::InputMethodControl* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Platform::InputMethodControl>();
+    }
+};
+
+struct InputActivitySingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::InputActivity)
+    QML_NAMED_ELEMENT(InputActivity)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::InputActivity* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::InputActivity>();
     }
 };
 

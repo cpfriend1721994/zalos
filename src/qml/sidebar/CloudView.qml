@@ -420,11 +420,20 @@ Rectangle {
 
                     MouseArea {
                         id: itemMouse
+                        property bool held: false
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: function(mouse) { root.itemClicked(ZaloClient.cloudItems.rowAt(itemCard.index), itemCard, mouse); }
+                        onPressed: { itemMouse.held = false; }
+                        onPressAndHold: function(mouse) {
+                            if (!InputActivity.touchActive) return;
+                            itemMouse.held = true;
+                            root.showItemMenu(itemCard.msgId, itemCard, mouse.x, mouse.y);
+                        }
+                        onClicked: function(mouse) {
+                            if (!itemMouse.held) root.itemClicked(ZaloClient.cloudItems.rowAt(itemCard.index), itemCard, mouse);
+                        }
                     }
                 }
             }

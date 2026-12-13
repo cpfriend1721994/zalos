@@ -4,13 +4,15 @@ import Zalos
 
 ZPopup {
     id: menu
+    readonly property bool sheet: InputActivity.touchActive && T.Overlay.overlay !== null && T.Overlay.overlay.width < Theme.dp(600)
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
     property real cornerRadius: Theme.dp(8)
     property real minMenuWidth: Theme.dp(200)
     property real maxMenuWidth: Theme.dp(360)
-    width: Math.min(maxMenuWidth, Math.max(minMenuWidth, Math.ceil(implicitContentWidth) + leftPadding + rightPadding))
-    padding: Theme.dp(6)
+    width: menu.sheet ? T.Overlay.overlay.width - Theme.dp(16)
+                      : Math.min(maxMenuWidth, Math.max(minMenuWidth, Math.ceil(implicitContentWidth) + leftPadding + rightPadding))
+    padding: menu.sheet ? Theme.dp(10) : Theme.dp(6)
     margins: Theme.dp(8)
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     property double hiddenAt: 0
@@ -20,6 +22,18 @@ ZPopup {
         else if (TextUtils.nowMs() - menu.hiddenAt > 300) menu.open();
     }
     background: Rectangle {
+        Binding {
+        target: menu
+        property: "x"
+        when: menu.sheet && T.Overlay.overlay !== null
+        value: T.Overlay.overlay ? (T.Overlay.overlay.width - menu.width) / 2 : 0
+    }
+        Binding {
+        target: menu
+        property: "y"
+        when: menu.sheet && T.Overlay.overlay !== null
+        value: T.Overlay.overlay ? T.Overlay.overlay.height - menu.height - Theme.dp(8) : 0
+    }
         color: ThemeManager.surfaceColor
         radius: menu.cornerRadius
         border.color: ThemeManager.borderColor

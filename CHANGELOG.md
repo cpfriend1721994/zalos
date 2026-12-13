@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Touch Screen:** on a touch screen, long-press a message to open its menu, tap a message to show its actions, swipe right to reply, swipe a chat row for pin, mute and archive, pinch or double-tap to zoom images, and use a bottom sheet for menus in a narrow window. Mouse behaviour is unchanged.
 - **Recall Countdown:** after Recall, the undo bar counts down from 3 seconds before the message is recalled.
 - **Share to Many:** in the share and forward window, tick several friends or groups and send to all of them with one Send button; each chat receives its own copy, sent one after another.
 - **Personal QR Links:** opening a personal QR link (zaloapp.com/qr/p/...) in Zalos finds the person and opens their profile.
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Dialogs:** passcode, PIN and QR dialogs share one dialog component with a close button. The PIN and passcode dialogs gained a close button.
 - **Contacts Layout:** the contacts list title reads "Danh sách …" (friends, groups, Official accounts, Strangers), the sidebar tabs drop the "Danh sách" prefix and the Friend requests tab sits last. Clicking the selected tab returns to the friends list.
 - **Keyboard Focus Between Panes:** Left or Escape in the message list moves focus back to the chat list, Up in an empty composer moves focus to the message list, and the chat list takes keyboard focus when it appears, so the arrow keys work right after opening Zalos (#81).
 - **Symbolic Z Icon:** the monochrome tray icon is now a true symbolic icon: the Zalos Z on its own, with the fold lines of the app icon cut out, recoloured by the panel to match its theme. The unread badge is drawn as an overlay. Zalos sessions in linked devices use the same round chip as the other devices, with the Z inside.

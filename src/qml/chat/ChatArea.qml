@@ -339,6 +339,7 @@ Rectangle {
     }
 
     property string draftConvId: ""
+    property string touchActionMsgId: ""
     property double convSwitchAt: 0
     ChatMessageSelection {
         id: selection
@@ -1342,6 +1343,8 @@ Rectangle {
                     onSelectionToggled: (id) => selection.toggle(id)
                     searchFocusId: root.searchFocusId.length > 0 ? root.searchFocusId : root.foundMsgId
                     flashMsgId: root.flashMsgId
+                    touchActionMsgId: root.touchActionMsgId
+                    onTouchActionRequested: (touchMsgId) => root.touchActionMsgId = touchMsgId
                     onFocusComposerRequested: msgInput.forceActiveFocus()
                     onOpenMessageMenuRequested: (item, msg, mx, my) => root.openMessageMenu(item, msg, mx, my)
                     onOpenMapPickerRequested: (anchor, lat, lng, label, fallbackHref) => root.openMapPicker(anchor, lat, lng, label, fallbackHref)

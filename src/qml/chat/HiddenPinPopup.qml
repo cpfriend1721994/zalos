@@ -4,15 +4,16 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 import Zalos
 
-ZPopup {
+ZDialog {
     id: root
     objectName: "hiddenPinPopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.dp(380), parent ? parent.width - Theme.dp(32) : Theme.dp(380))
-    modal: true
-    padding: Theme.dp(22)
     closePolicy: root.busy ? T.Popup.NoAutoClose : (T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside)
+    title: root.stepTitle()
+    titleCentered: true
+    closeEnabled: !root.busy
 
     property string flow: ""
     property string step: ""
@@ -177,174 +178,152 @@ ZPopup {
         }
     }
 
-    background: Rectangle {
-        color: ThemeManager.surfaceColor
-        radius: Theme.radiusLarge
-        border.color: ThemeManager.borderColor
+    Text {
+        textFormat: Text.PlainText
+        visible: text.length > 0
+        Layout.fillWidth: true
+        text: root.stepBody()
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontBody
+        color: root.step === "resetWarn" ? Theme.badgeRed : ThemeManager.secondaryTextColor
     }
 
-    contentItem: ColumnLayout {
-        spacing: 14
+    Item {
+        visible: root.pinStep
+        Layout.alignment: Qt.AlignHCenter
+        Layout.preferredWidth: 4 * Theme.dp(44) + 3 * Theme.dp(12)
+        Layout.preferredHeight: Theme.dp(52)
 
-        Text {
-            textFormat: Text.PlainText
-            Layout.fillWidth: true
-            text: root.stepTitle()
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
+        TextInput {
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontTitle
-            font.weight: Font.DemiBold
-            color: ThemeManager.textColor
-        }
-
-        Text {
-            textFormat: Text.PlainText
-            visible: text.length > 0
-            Layout.fillWidth: true
-            text: root.stepBody()
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: root.step === "resetWarn" ? Theme.badgeRed : ThemeManager.secondaryTextColor
-        }
-
-        Item {
-            visible: root.pinStep
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 4 * Theme.dp(44) + 3 * Theme.dp(12)
-            Layout.preferredHeight: Theme.dp(52)
-
-            TextInput {
-                font.family: Theme.fontFamily
-                id: pinInput
-                anchors.fill: parent
-                opacity: 0
-                maximumLength: 4
-                inputMethodHints: Qt.ImhDigitsOnly
-                validator: IntValidator {
-                    bottom: 0
-                    top: 9999
-                }
-                enabled: !root.busy
-                onTextChanged: if (pinInput.text.length === 4) root.submit(pinInput.text)
+            id: pinInput
+            anchors.fill: parent
+            opacity: 0
+            maximumLength: 4
+            inputMethodHints: Qt.ImhDigitsOnly
+            validator: IntValidator {
+                bottom: 0
+                top: 9999
             }
+            enabled: !root.busy
+            onTextChanged: if (pinInput.text.length === 4) root.submit(pinInput.text)
+        }
 
-            Row {
-                anchors.centerIn: parent
-                spacing: Theme.dp(12)
-                Repeater {
-                    model: 4
-                    Rectangle {
-                        id: pinSlot
-                        required property int index
-                        width: Theme.dp(44)
-                        height: Theme.dp(52)
-                        radius: Theme.radiusMedium
-                        color: ThemeManager.inputFillColor
-                        border.width: 1
-                        border.color: root.error.length > 0 ? Theme.badgeRed
-                                    : (pinInput.activeFocus && index === Math.min(pinInput.text.length, 3)) ? Theme.zaloBlue
-                                    : ThemeManager.borderColor
-                        Text {
-                            textFormat: Text.PlainText
-                            font.family: Theme.fontFamily
-                            anchors.centerIn: parent
-                            text: pinSlot.index < pinInput.text.length ? "●" : ""
-                            font.pixelSize: Theme.fontTitleLarge
-                            color: ThemeManager.textColor
-                        }
+        Row {
+            anchors.centerIn: parent
+            spacing: Theme.dp(12)
+            Repeater {
+                model: 4
+                Rectangle {
+                    id: pinSlot
+                    required property int index
+                    width: Theme.dp(44)
+                    height: Theme.dp(52)
+                    radius: Theme.radiusMedium
+                    color: ThemeManager.inputFillColor
+                    border.width: 1
+                    border.color: root.error.length > 0 ? Theme.badgeRed
+                                : (pinInput.activeFocus && index === Math.min(pinInput.text.length, 3)) ? Theme.zaloBlue
+                                : ThemeManager.borderColor
+                    Text {
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        anchors.centerIn: parent
+                        text: pinSlot.index < pinInput.text.length ? "●" : ""
+                        font.pixelSize: Theme.fontTitleLarge
+                        color: ThemeManager.textColor
                     }
                 }
             }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.IBeamCursor
-                onClicked: pinInput.forceActiveFocus()
-            }
         }
 
-        Text {
-            textFormat: Text.PlainText
-            visible: root.error.length > 0
-            Layout.fillWidth: true
-            text: root.error
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: Theme.badgeRed
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.IBeamCursor
+            onClicked: pinInput.forceActiveFocus()
         }
+    }
 
-        Text {
-            visible: root.step === "enterOpen" || root.step === "enterUnhide"
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.StyledText
-            text: I18n.t("Quên mã PIN? Bạn phải <a href=\"reset\">cài đặt lại mã.</a>",
-                         "Forgot your PIN? You have to <a href=\"reset\">reset it.</a>")
-            linkColor: Theme.zaloBlue
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
-            onLinkActivated: { root.close(); ZaloClient.openSettings("security"); }
+    Text {
+        textFormat: Text.PlainText
+        visible: root.error.length > 0
+        Layout.fillWidth: true
+        text: root.error
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSmall
+        color: Theme.badgeRed
+    }
+
+    Text {
+        visible: root.step === "enterOpen" || root.step === "enterUnhide"
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.StyledText
+        text: I18n.t("Quên mã PIN? Bạn phải <a href=\"reset\">cài đặt lại mã.</a>",
+                     "Forgot your PIN? You have to <a href=\"reset\">reset it.</a>")
+        linkColor: Theme.zaloBlue
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSmall
+        color: ThemeManager.secondaryTextColor
+        onLinkActivated: { root.close(); ZaloClient.openSettings("security"); }
+    }
+
+    ZBusyIndicator {
+        visible: root.busy
+        running: root.busy
+        Layout.alignment: Qt.AlignHCenter
+        Layout.preferredWidth: Theme.dp(28)
+        Layout.preferredHeight: Theme.dp(28)
+    }
+
+    RowLayout {
+        visible: !root.pinStep || !root.busy
+        Layout.fillWidth: true
+        spacing: 10
+
+        Item { Layout.fillWidth: true }
+
+        ZButton {
+            visible: root.step !== "success"
+            variant: "secondary"
+            text: I18n.t("Hủy", "Cancel")
+            enabled: !root.busy
+            onClicked: root.close()
         }
-
-        ZBusyIndicator {
-            visible: root.busy
-            running: root.busy
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Theme.dp(28)
-            Layout.preferredHeight: Theme.dp(28)
+        ZButton {
+            visible: root.step === "intro"
+            text: I18n.t("Đặt mã PIN", "Set PIN")
+            onClicked: root.goTo("set")
         }
-
-        RowLayout {
-            visible: !root.pinStep || !root.busy
-            Layout.fillWidth: true
-            spacing: 10
-
-            Item { Layout.fillWidth: true }
-
-            ZButton {
-                visible: root.step !== "success"
-                variant: "secondary"
-                text: I18n.t("Hủy", "Cancel")
-                enabled: !root.busy
-                onClicked: root.close()
+        ZButton {
+            visible: root.step === "confirmUnhide"
+            text: I18n.t("Bỏ ẩn trò chuyện", "Unhide")
+            enabled: !root.busy
+            onClicked: {
+                root.busy = true;
+                root.pendingOp = "unhide";
+                ZaloClient.hideConversation(root.convId, false);
             }
-            ZButton {
-                visible: root.step === "intro"
-                text: I18n.t("Đặt mã PIN", "Set PIN")
-                onClicked: root.goTo("set")
+        }
+        ZButton {
+            visible: root.step === "resetWarn"
+            variant: "danger"
+            text: I18n.t("Xóa mã PIN", "Remove PIN")
+            enabled: !root.busy
+            onClicked: {
+                root.busy = true;
+                root.pendingOp = "reset";
+                ZaloClient.hiddenChats.resetPin();
             }
-            ZButton {
-                visible: root.step === "confirmUnhide"
-                text: I18n.t("Bỏ ẩn trò chuyện", "Unhide")
-                enabled: !root.busy
-                onClicked: {
-                    root.busy = true;
-                    root.pendingOp = "unhide";
-                    ZaloClient.hideConversation(root.convId, false);
-                }
-            }
-            ZButton {
-                visible: root.step === "resetWarn"
-                variant: "danger"
-                text: I18n.t("Xóa mã PIN", "Remove PIN")
-                enabled: !root.busy
-                onClicked: {
-                    root.busy = true;
-                    root.pendingOp = "reset";
-                    ZaloClient.hiddenChats.resetPin();
-                }
-            }
-            ZButton {
-                visible: root.step === "success"
-                text: I18n.t("Đóng", "Close")
-                onClicked: root.close()
-            }
+        }
+        ZButton {
+            visible: root.step === "success"
+            text: I18n.t("Đóng", "Close")
+            onClicked: root.close()
         }
     }
 }

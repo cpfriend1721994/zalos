@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Zalos
 
 Rectangle {
     id: row
+    readonly property bool touchSheet: InputActivity.touchActive && T.Overlay.overlay !== null && T.Overlay.overlay.width < Theme.dp(600)
     property string icon: ""
     property string label: ""
     property bool danger: false
@@ -16,8 +18,8 @@ Rectangle {
     signal triggered()
 
     Layout.fillWidth: true
-    Layout.preferredHeight: Theme.dp(34)
-    implicitHeight: Theme.dp(34)
+    Layout.preferredHeight: row.touchSheet ? Theme.dp(48) : Theme.dp(34)
+    implicitHeight: row.touchSheet ? Theme.dp(48) : Theme.dp(34)
     implicitWidth: Math.ceil(rowContent.implicitWidth) + rowContent.anchors.leftMargin + rowContent.anchors.rightMargin
     radius: Theme.radiusSmall
     opacity: enabled ? 1.0 : 0.45

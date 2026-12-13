@@ -11,6 +11,7 @@ Item {
 
     signal focusComposerRequested()
     signal openMessageMenuRequested(Item item, var msg, real mx, real my)
+    signal touchActionRequested(string msgId)
     signal openMapPickerRequested(Item anchor, real lat, real lng, string label, string fallbackHref)
     signal openReactionDetailsRequested(string msgId, Item anchor)
     signal openSeenDetailsRequested(var uids)
@@ -114,10 +115,18 @@ Item {
 
     property bool reusing: false
     property bool quickReactBarOpen: false
+    property string touchActionMsgId: ""
     readonly property bool isLocal: TextUtils.startsWith(msgRow.msgId, "local-")
+    readonly property bool actionsAllowed: msgRow.hasMenu && !msgRow.isSystem && (!msgRow.isLocal || msgRow.isCall)
+    readonly property bool touchActionsShown: msgRow.actionsAllowed && msgRow.touchActionMsgId.length > 0
+                                              && msgRow.touchActionMsgId === msgRow.msgId
+    readonly property real swipeReplyDistance: Theme.dp(64)
+    readonly property real swipeMaxDistance: Theme.dp(88)
+    property real swipeOffset: 0
     ListView.onPooled: {
         msgRow.reusing = true;
         msgRow.quickReactBarOpen = false;
+        msgRow.swipeOffset = 0;
     }
     ListView.onReused: {
         msgRow.reusing = false;
@@ -154,6 +163,51 @@ Item {
     }
 
     HoverHandler { id: rowHover }
+
+    TapHandler {
+        acceptedDevices: PointerDevice.TouchScreen
+        enabled: msgRow.actionsAllowed && !msgRow.selectionMode
+        longPressThreshold: 0.5
+        onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
+        onLongPressed: {
+            if (msgRow.isRecalled) return;
+            const p = bubbleRect.mapFromItem(msgRow, point.position);
+            msgRow.touchActionRequested("");
+            msgRow.openMessageMenuRequested(bubbleRect, msgRow.menuInfo(), p.x, p.y);
+        }
+    }
+
+    DragHandler {
+        id: swipeReplyHandler
+        acceptedDevices: PointerDevice.TouchScreen
+        enabled: msgRow.actionsAllowed && !msgRow.selectionMode && !msgRow.isRecalled && msgRow.canReply
+        xAxis.enabled: true
+        yAxis.enabled: false
+        onTranslationChanged: {
+            if (swipeReplyHandler.active)
+                msgRow.swipeOffset = Math.max(0, Math.min(msgRow.swipeMaxDistance, swipeReplyHandler.translation.x));
+        }
+        onActiveChanged: {
+            if (swipeReplyHandler.active) return;
+            const triggered = msgRow.swipeOffset >= msgRow.swipeReplyDistance;
+            msgRow.swipeOffset = 0;
+            if (triggered) {
+                ZaloClient.setReplyTarget(msgRow.msgId);
+                msgRow.focusComposerRequested();
+            }
+        }
+    }
+
+    ZIcon {
+        id: swipeReplyIcon
+        x: Theme.dp(12)
+        y: bubbleRow.y + bubbleRow.height / 2 - height / 2
+        visible: msgRow.swipeOffset > 0
+        opacity: Math.min(1, msgRow.swipeOffset / msgRow.swipeReplyDistance)
+        name: "reply"
+        size: 18
+        color: Theme.zaloBlue
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -469,6 +523,13 @@ Item {
             visible: !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll
             Layout.fillWidth: true
             spacing: 8
+            transform: Translate {
+                x: msgRow.swipeOffset
+                Behavior on x {
+                    enabled: !swipeReplyHandler.active && !msgRow.reusing
+                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                }
+            }
 
             Item { visible: msgRow.bubbleRight; Layout.fillWidth: true }
 
@@ -1612,7 +1673,7 @@ Item {
     }
 
     Loader {
-        active: rowHover.hovered && msgRow.hasMenu && !msgRow.isSystem && (!msgRow.isLocal || msgRow.isCall)
+        active: (rowHover.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
         visible: active
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
@@ -1656,6 +1717,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: function(mouse) {
+                                msgRow.touchActionRequested("");
                                 if (actionBtn.act === "reply") {
                                     ZaloClient.setReplyTarget(msgRow.msgId);
                                     msgRow.focusComposerRequested();

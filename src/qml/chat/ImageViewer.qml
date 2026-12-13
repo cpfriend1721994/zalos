@@ -18,6 +18,7 @@ Rectangle {
     readonly property bool isVideo: ImageViewerState.currentIsVideo
     readonly property bool isAnimated: ImageViewerState.currentIsAnimated
     property real zoom: 1.0
+    property double lastZoomToggleAt: 0
     property bool fullResDecode: false
     readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
     property real angle: 0
@@ -156,11 +157,21 @@ Rectangle {
         ImageViewerState.index = (ImageViewerState.index + delta + count) % count;
         resetView();
     }
-    function zoomBy(factor: real): void {
+    function setZoom(value: real): void {
         if (root.isVideo) return;
-        zoom = Math.max(minZoom, Math.min(maxZoom, zoom * factor));
+        zoom = Math.max(minZoom, Math.min(maxZoom, value));
         if (zoom > 1.0) root.fullResDecode = true;
         if (zoom <= 1.0) { photo.x = 0; photo.y = 0; }
+    }
+    function zoomBy(factor: real): void {
+        root.setZoom(root.zoom * factor);
+    }
+    function toggleZoom(): void {
+        const now = TextUtils.nowMs();
+        if (now - root.lastZoomToggleAt < 350) return;
+        root.lastZoomToggleAt = now;
+        if (root.zoom > 1.0) root.fitView();
+        else root.zoomBy(2.0);
     }
     function timeText(ts: real): string {
         if (!ts) return "";
@@ -342,7 +353,7 @@ Rectangle {
                 acceptedButtons: Qt.LeftButton
                 enabled: !root.annotating
                 cursorShape: root.zoom > 1.0 ? (dragHandler.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
-                onDoubleClicked: root.zoom > 1.0 ? root.fitView() : root.zoomBy(2.0)
+                onDoubleClicked: root.toggleZoom()
             }
             DragHandler {
                 id: dragHandler
@@ -488,6 +499,43 @@ Rectangle {
             enabled: !root.isVideo
             target: null
             onWheel: function(event) { root.zoomBy(event.angleDelta.y > 0 ? 1.15 : 1 / 1.15); }
+        }
+
+        PinchHandler {
+            id: zoomPinch
+            acceptedDevices: PointerDevice.TouchScreen
+            enabled: !root.isVideo && !root.annotating
+            target: null
+            property real startZoom: 1.0
+            onActiveChanged: {
+                if (zoomPinch.active) zoomPinch.startZoom = root.zoom;
+            }
+            onScaleChanged: {
+                if (zoomPinch.active) root.setZoom(zoomPinch.startZoom * zoomPinch.scale);
+            }
+        }
+
+        TapHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            enabled: !root.isVideo && !root.annotating
+            onDoubleTapped: root.toggleZoom()
+        }
+
+        DragHandler {
+            id: swipeDrag
+            acceptedDevices: PointerDevice.TouchScreen
+            enabled: !root.isVideo && !root.annotating && root.zoom <= 1.0 && root.count > 1
+            target: null
+            yAxis.enabled: false
+            property real travel: 0
+            onTranslationChanged: {
+                if (swipeDrag.active) swipeDrag.travel = swipeDrag.translation.x;
+            }
+            onActiveChanged: {
+                if (swipeDrag.active) return;
+                if (Math.abs(swipeDrag.travel) > Theme.dp(80)) root.go(swipeDrag.travel < 0 ? 1 : -1);
+                swipeDrag.travel = 0;
+            }
         }
 
         ZBusyIndicator {

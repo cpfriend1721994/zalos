@@ -442,6 +442,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZMenuHeader.qml
         src/qml/common/ZPopupMenu.qml
         src/qml/common/ZPopup.qml
+        src/qml/common/ZDialog.qml
         src/qml/common/ZScrollBar.qml
         src/qml/common/ZScrollView.qml
         src/qml/common/ZBusyIndicator.qml
