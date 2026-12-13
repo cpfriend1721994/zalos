@@ -39,8 +39,8 @@ if [ "${1:-}" = "--check" ]; then
     check_file docs/index.html "version-pill\">v${VER}<" || FAIL=1
     check_file docs/index.html "Download release v${VER}" || FAIL=1
     check_file .github/ISSUE_TEMPLATE/bug_report.md "\\[e\\.g\\. ${VER}\\]" || FAIL=1
-    check_file README.md "git tag v${VER} && git push origin v${VER}" || FAIL=1
-    check_file README.vi.md "git tag v${VER} && git push origin v${VER}" || FAIL=1
+    check_file README.md "Current release: \*\*v${VER}\*\*" || FAIL=1
+    check_file README.vi.md "Phiên bản hiện tại: \*\*v${VER}\*\*" || FAIL=1
     check_file assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml "<release version=\"${VER}\"" || FAIL=1
     check_file CHANGELOG.md "^## \\[${VER}\\]" || FAIL=1
     if [ "${FAIL}" != "0" ]; then
@@ -87,8 +87,8 @@ sub_file("docs/index.html", r'(version-pill">v)[^<]+(<)', rf'\g<1>{new_v}\2')
 sub_file("docs/index.html", r'(Download release v)[^"<]+(["<])', rf'\g<1>{new_v}\2')
 sub_file("docs/index.html", r'(Tải bản phát hành v)[^<]+(<)', rf'\g<1>{new_v}\2')
 sub_file(".github/ISSUE_TEMPLATE/bug_report.md", r'(\[e\.g\. )[^\]]+(\])', rf'\g<1>{new_v}\2')
-sub_file("README.md", r'git tag v\S+ && git push origin v\S+', f'git tag v{new_v} && git push origin v{new_v}')
-sub_file("README.vi.md", r'git tag v\S+ && git push origin v\S+', f'git tag v{new_v} && git push origin v{new_v}')
+sub_file("README.md", r'Current release: \*\*v[0-9][0-9.]*\*\*', f'Current release: **v{new_v}**')
+sub_file("README.vi.md", r'Phiên bản hiện tại: \*\*v[0-9][0-9.]*\*\*', f'Phiên bản hiện tại: **v{new_v}**')
 PY
 
 echo "✅ Bumped version ${OLD_VER} -> ${NEW_VER} (also update CHANGELOG.md, metainfo XML, and zalos.spec %changelog)"

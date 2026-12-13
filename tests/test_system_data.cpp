@@ -2064,6 +2064,38 @@ private slots:
         QVERIFY(itemFwd.isE2EE);
     }
 
+    void testE2eeTextShowsHonestPlaceholder() {
+        ZaloClient client;
+        client.setMyUidForTesting("u-me");
+        QByteArray payload(48, '\x11');
+        payload[0] = '\x00';
+        payload[1] = '\x33';
+        payload[2] = '\x0a';
+        payload[3] = '\x21';
+        const QString cipher = QString::fromLatin1(payload.toBase64());
+        const QJsonObject encrypted{{"msgId", "m-e2ee-cipher"}, {"uidFrom", "u-friend"}, {"idTo", "u-me"},
+                                    {"content", cipher}, {"e2eeStatus", 1}};
+        const auto cipherItem = client.toMessageItemForTesting(encrypted, false);
+        QVERIFY(cipherItem.isE2EE);
+        QVERIFY(!cipherItem.text.isEmpty());
+        QVERIFY(!cipherItem.text.contains(cipher));
+        QVERIFY(!cipherItem.text.contains(QStringLiteral("E2EE")));
+
+        const QJsonObject emptyEncrypted{{"msgId", "m-e2ee-empty"}, {"uidFrom", "u-friend"}, {"idTo", "u-me"},
+                                         {"content", ""}, {"e2eeStatus", 1}};
+        QVERIFY(!client.toMessageItemForTesting(emptyEncrypted, false).text.isEmpty());
+
+        const QJsonObject readable{{"msgId", "m-e2ee-plain"}, {"uidFrom", "u-friend"}, {"idTo", "u-me"},
+                                   {"content", "Fixture readable note"}, {"e2eeStatus", 1}};
+        QCOMPARE(client.toMessageItemForTesting(readable, false).text, QStringLiteral("Fixture readable note"));
+
+        const QJsonObject plainCipherLike{{"msgId", "m-plain-cipher"}, {"uidFrom", "u-friend"}, {"idTo", "u-me"},
+                                          {"content", cipher}};
+        const auto plainItem = client.toMessageItemForTesting(plainCipherLike, false);
+        QVERIFY(!plainItem.isE2EE);
+        QCOMPARE(plainItem.text, cipher);
+    }
+
     void testMemoryAndStorageTuning() {
         const QByteArray saved = qgetenv("VK_LOADER_DRIVERS_DISABLE");
         const QByteArray savedRhi = qgetenv("QSG_RHI_BACKEND");

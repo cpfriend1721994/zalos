@@ -803,7 +803,7 @@ private slots:
             client.openWelcomeScreen();
             QQuickItem* welcome = nullptr;
             QTRY_VERIFY((welcome = window->findChild<QQuickItem*>("welcomeArea")) != nullptr);
-            QCOMPARE(welcome->property("totalSlides").toInt(), 6);
+            QCOMPARE(welcome->property("totalSlides").toInt(), 14);
             welcome->setProperty("currentSlide", 5);
             shot("welcome_keys_" + suffix);
             QQuickItem* welcomeShortcuts = nullptr;

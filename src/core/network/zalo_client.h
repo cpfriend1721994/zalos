@@ -1131,6 +1131,7 @@ private:
     void loadSession();
     void generateQrMatrix();
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
+    QString searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const;
     void noticeCallUnavailable(const QString& reason);
     bool openLocalFile(const QString& path);
     static bool isRiskyToOpen(const QString& path);

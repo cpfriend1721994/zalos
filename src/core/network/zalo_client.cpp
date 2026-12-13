@@ -470,7 +470,7 @@ void ZaloClient::wireSocialServices() {
                 if (m_hiddenChats->contains(h.convId)) continue;
                 const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
                 if (conv.id.isEmpty()) continue;
-                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, h.text, h.ts});
+                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, searchHitText(h), h.ts});
                 if (out.size() >= 50) break;
             }
             return out;

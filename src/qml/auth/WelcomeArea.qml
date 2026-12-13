@@ -12,7 +12,7 @@ Rectangle {
     color: ThemeManager.chatBackgroundColor
 
     property int currentSlide: 0
-    readonly property int totalSlides: 6
+    readonly property int totalSlides: 14
 
     readonly property bool showChevrons: width >= 480
     readonly property int sideMargin: showChevrons ? 80 : 16
@@ -502,6 +502,477 @@ Rectangle {
                         }
                     }
 
+                    Item {
+                        visible: root.currentSlide === 6
+                        anchors.fill: parent
+
+                        ListModel {
+                            id: wlSearchChips
+                            ListElement { label: "from:" }
+                            ListElement { label: "in:" }
+                            ListElement { label: "has:image" }
+                            ListElement { label: "after:" }
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Theme.dp(260)
+                            height: Theme.dp(92)
+                            radius: Theme.dp(14)
+                            color: ThemeManager.surfaceColor
+                            border.color: Theme.zaloBlue
+                            border.width: 1.5
+
+                            ZIcon {
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.dp(14)
+                                anchors.top: parent.top
+                                anchors.topMargin: Theme.dp(14)
+                                name: "search"
+                                size: 18
+                                color: Theme.zaloBlue
+                            }
+
+                            Flow {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: Theme.dp(14)
+                                spacing: Theme.dp(6)
+
+                                Repeater {
+                                    model: wlSearchChips
+                                    delegate: Rectangle {
+                                        id: wlSearchChip
+                                        required property string label
+                                        width: wlSearchChipText.implicitWidth + Theme.dp(14)
+                                        height: Theme.dp(24)
+                                        radius: Theme.dp(12)
+                                        color: ThemeManager.accentTonalColor
+
+                                        ZText {
+                                            id: wlSearchChipText
+                                            anchors.centerIn: parent
+                                            text: wlSearchChip.label
+                                            font.pixelSize: Theme.fontCaption
+                                            font.weight: Font.DemiBold
+                                            color: Theme.zaloBlue
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 7
+                        anchors.fill: parent
+
+                        Column {
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: -Theme.dp(14)
+                            spacing: Theme.dp(6)
+
+                            Repeater {
+                                model: 3
+                                delegate: Rectangle {
+                                    id: wlReplyBubble
+                                    required property int index
+                                    width: Theme.dp(200)
+                                    height: Theme.dp(30)
+                                    radius: Theme.dp(10)
+                                    color: wlReplyBubble.index === 1 ? ThemeManager.accentTonalColor : ThemeManager.surfaceColor
+                                    border.color: wlReplyBubble.index === 1 ? Theme.zaloBlue : ThemeManager.borderColor
+                                    border.width: wlReplyBubble.index === 1 ? 2 : 1
+                                }
+                            }
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Theme.dp(10)
+                            spacing: Theme.dp(6)
+
+                            Repeater {
+                                model: root.keyParts("composer.replyPrevious")
+                                delegate: Rectangle {
+                                    id: wlReplyPrevCap
+                                    required property string modelData
+                                    width: Math.max(Theme.dp(40), wlReplyPrevText.implicitWidth + Theme.dp(18))
+                                    height: Theme.dp(36)
+                                    radius: Theme.dp(8)
+                                    color: ThemeManager.surfaceColor
+                                    border.color: Theme.zaloBlue
+                                    border.width: 1.5
+
+                                    ZText {
+                                        id: wlReplyPrevText
+                                        anchors.fill: parent
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: wlReplyPrevCap.modelData
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlue
+                                    }
+                                }
+                            }
+
+                            ZText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "/"
+                                color: ThemeManager.secondaryTextColor
+                            }
+
+                            Repeater {
+                                model: root.keyParts("composer.replyNext")
+                                delegate: Rectangle {
+                                    id: wlReplyNextCap
+                                    required property string modelData
+                                    width: Math.max(Theme.dp(40), wlReplyNextText.implicitWidth + Theme.dp(18))
+                                    height: Theme.dp(36)
+                                    radius: Theme.dp(8)
+                                    color: ThemeManager.surfaceColor
+                                    border.color: Theme.zaloBlue
+                                    border.width: 1.5
+
+                                    ZText {
+                                        id: wlReplyNextText
+                                        anchors.fill: parent
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: wlReplyNextCap.modelData
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlue
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 8
+                        anchors.fill: parent
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Theme.dp(250)
+                            height: Theme.dp(110)
+                            radius: Theme.dp(14)
+                            color: ThemeManager.surfaceColor
+                            border.color: ThemeManager.borderColor
+                            border.width: 1
+
+                            ZIcon {
+                                id: wlScheduleClock
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.dp(16)
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "clock"
+                                size: 34
+                                color: Theme.zaloBlue
+                            }
+
+                            Column {
+                                anchors.left: wlScheduleClock.right
+                                anchors.leftMargin: Theme.dp(14)
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.dp(16)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.dp(8)
+
+                                Rectangle { width: Theme.dp(150); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
+                                Rectangle { width: Theme.dp(110); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
+                                Rectangle {
+                                    width: scheduleLabel.implicitWidth + Theme.dp(16)
+                                    height: Theme.dp(24)
+                                    radius: Theme.dp(6)
+                                    color: Theme.zaloBlue
+
+                                    ZText {
+                                        id: scheduleLabel
+                                        anchors.centerIn: parent
+                                        text: I18n.t("Hẹn giờ", "Schedule")
+                                        font.pixelSize: Theme.fontTiny
+                                        font.weight: Font.DemiBold
+                                        color: Theme.textOnColor
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 9
+                        anchors.fill: parent
+
+                        Rectangle {
+                            id: wlShotFrame
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: -Theme.dp(14)
+                            width: Theme.dp(230)
+                            height: Theme.dp(108)
+                            radius: Theme.dp(10)
+                            color: ThemeManager.infoBackgroundColor
+                            border.color: ThemeManager.borderColor
+                            border.width: 1
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Theme.dp(140)
+                                height: Theme.dp(72)
+                                color: "transparent"
+                                border.color: Theme.zaloBlue
+                                border.width: 2
+                            }
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Theme.dp(10)
+                            spacing: Theme.dp(6)
+
+                            Repeater {
+                                model: root.keyParts("app.screenshot")
+                                delegate: Rectangle {
+                                    id: wlShotCap
+                                    required property string modelData
+                                    width: Math.max(Theme.dp(40), wlShotText.implicitWidth + Theme.dp(18))
+                                    height: Theme.dp(36)
+                                    radius: Theme.dp(8)
+                                    color: ThemeManager.surfaceColor
+                                    border.color: Theme.zaloBlue
+                                    border.width: 1.5
+
+                                    ZText {
+                                        id: wlShotText
+                                        anchors.fill: parent
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: wlShotCap.modelData
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlue
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 10
+                        anchors.fill: parent
+
+                        Column {
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: -Theme.dp(14)
+                            spacing: Theme.dp(6)
+
+                            Repeater {
+                                model: 3
+                                delegate: Rectangle {
+                                    id: wlPinRow
+                                    required property int index
+                                    width: Theme.dp(220)
+                                    height: Theme.dp(30)
+                                    radius: Theme.dp(10)
+                                    color: ThemeManager.surfaceColor
+                                    border.color: wlPinRow.index === 0 ? Theme.zaloBlue : ThemeManager.borderColor
+                                    border.width: wlPinRow.index === 0 ? 2 : 1
+
+                                    ZIcon {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: Theme.dp(10)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: "pin"
+                                        size: 16
+                                        color: wlPinRow.index === 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                                    }
+                                }
+                            }
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Theme.dp(10)
+                            spacing: Theme.dp(6)
+
+                            Repeater {
+                                model: root.keyParts("chat.pinned1")
+                                delegate: Rectangle {
+                                    id: wlPinCap
+                                    required property string modelData
+                                    width: Math.max(Theme.dp(40), wlPinText.implicitWidth + Theme.dp(18))
+                                    height: Theme.dp(36)
+                                    radius: Theme.dp(8)
+                                    color: ThemeManager.surfaceColor
+                                    border.color: Theme.zaloBlue
+                                    border.width: 1.5
+
+                                    ZText {
+                                        id: wlPinText
+                                        anchors.fill: parent
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: wlPinCap.modelData
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlue
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 11
+                        anchors.fill: parent
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Theme.dp(250)
+                            height: Theme.dp(110)
+                            radius: Theme.dp(14)
+                            color: ThemeManager.surfaceColor
+                            border.color: Theme.zaloBlue
+                            border.width: 1.5
+
+                            ZIcon {
+                                id: wlReminderBell
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.dp(16)
+                                anchors.top: parent.top
+                                anchors.topMargin: Theme.dp(16)
+                                name: "bell"
+                                size: 30
+                                color: Theme.zaloBlue
+                            }
+
+                            ZText {
+                                anchors.left: wlReminderBell.right
+                                anchors.leftMargin: Theme.dp(12)
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.dp(16)
+                                anchors.verticalCenter: wlReminderBell.verticalCenter
+                                text: I18n.t("Nhắc hẹn", "Reminders")
+                                font.weight: Font.DemiBold
+                                font.pixelSize: Theme.fontTitle
+                                color: Theme.zaloBlue
+                            }
+
+                            Column {
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.dp(16)
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.dp(16)
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: Theme.dp(16)
+                                spacing: Theme.dp(8)
+
+                                Rectangle { width: Theme.dp(200); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
+                                Rectangle { width: Theme.dp(140); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 12
+                        anchors.fill: parent
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: Theme.dp(8)
+
+                            Repeater {
+                                model: 3
+                                delegate: Rectangle {
+                                    id: wlFadeBubble
+                                    required property int index
+                                    width: Theme.dp(220)
+                                    height: Theme.dp(26)
+                                    radius: Theme.dp(10)
+                                    color: ThemeManager.accentTonalColor
+                                    opacity: 1 - wlFadeBubble.index * 0.3
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.dp(28)
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Theme.dp(20)
+                            width: wlTtlRow.implicitWidth + Theme.dp(20)
+                            height: Theme.dp(32)
+                            radius: Theme.dp(16)
+                            color: Theme.zaloBlue
+
+                            Row {
+                                id: wlTtlRow
+                                anchors.centerIn: parent
+                                spacing: Theme.dp(6)
+
+                                ZIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "clock"
+                                    size: 16
+                                    color: Theme.textOnColor
+                                }
+
+                                ZText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: I18n.t("Tự xóa", "Disappearing")
+                                    font.pixelSize: Theme.fontTiny
+                                    font.weight: Font.DemiBold
+                                    color: Theme.textOnColor
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: root.currentSlide === 13
+                        anchors.fill: parent
+
+                        Rectangle {
+                            id: wlAnchor
+                            anchors.centerIn: parent
+                            width: Theme.dp(44)
+                            height: Theme.dp(44)
+                            radius: width / 2
+                            color: ThemeManager.infoBackgroundColor
+                            border.color: Theme.zaloBlue
+                            border.width: 2
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Theme.dp(8)
+                                height: Theme.dp(8)
+                                radius: width / 2
+                                color: Theme.zaloBlue
+                            }
+                        }
+
+                        ZIcon {
+                            anchors.horizontalCenter: wlAnchor.horizontalCenter
+                            anchors.bottom: wlAnchor.top
+                            anchors.bottomMargin: Theme.dp(10)
+                            name: "chevron_down"
+                            size: 22
+                            rotation: 180
+                            color: ThemeManager.secondaryTextColor
+                        }
+
+                        ZIcon {
+                            anchors.horizontalCenter: wlAnchor.horizontalCenter
+                            anchors.top: wlAnchor.bottom
+                            anchors.topMargin: Theme.dp(10)
+                            name: "chevron_down"
+                            size: 22
+                            color: ThemeManager.secondaryTextColor
+                        }
+                    }
+
                 }
             }
 
@@ -517,6 +988,14 @@ Rectangle {
                         case 3: return I18n.t("Nhắn tin nhiều hơn, soạn thảo ít hơn", "Message more, type less");
                         case 4: return I18n.t("Riêng tư theo cách của bạn", "Privacy your way");
                         case 5: return I18n.t("Thao tác nhanh bằng bàn phím", "Faster with the keyboard");
+                        case 6: return I18n.t("Tìm đúng tin nhắn trong vài giây", "Find the right message in seconds");
+                        case 7: return I18n.t("Trả lời tin nhắn chỉ bằng phím", "Reply to messages with keys only");
+                        case 8: return I18n.t("Hẹn giờ gửi tin nhắn", "Schedule a message");
+                        case 9: return I18n.t("Chụp màn hình ngay trong Zalos", "Capture the screen right in Zalos");
+                        case 10: return I18n.t("Mở nhanh hội thoại đã ghim", "Open pinned chats instantly");
+                        case 11: return I18n.t("Nhắc việc ngay trong hội thoại", "Set reminders inside a chat");
+                        case 12: return I18n.t("Tin nhắn tự biến mất", "Messages that disappear on their own");
+                        case 13: return I18n.t("Cuộn nhanh bằng nút giữa chuột", "Autoscroll with the middle button");
                         default: return "";
                     }
                 }
@@ -547,6 +1026,26 @@ Rectangle {
                         case 5: return I18n.t("%1 để tìm kiếm, %2 để sang hội thoại tiếp theo, %3 để xem mọi phím tắt",
                                               "%1 to search, %2 for the next chat, %3 for every shortcut")
                                        .arg(root.keyText("chat.search")).arg(root.keyText("chat.next")).arg(root.keyText("app.shortcuts"));
+                        case 6: return I18n.t("%1 mở tìm kiếm. Gõ from: để lọc theo người gửi, in: theo hội thoại, has:image để chỉ xem ảnh, after: và before: để lọc theo ngày (dạng năm-tháng-ngày)",
+                                              "%1 opens search. Type from: for a sender, in: for a chat, has:image to see only photos, after: and before: for dates (year-month-day)")
+                                       .arg(root.keyText("chat.search"));
+                        case 7: return I18n.t("%1 và %2 chuyển giữa các tin nhắn để chọn tin cần trả lời, rồi soạn trả lời ngay trong ô nhập",
+                                              "%1 and %2 move between messages to pick the one to reply to, then type your reply in the composer")
+                                       .arg(root.keyText("composer.replyPrevious")).arg(root.keyText("composer.replyNext"));
+                        case 8: return I18n.t("Mở menu soạn tin, chọn Hẹn giờ gửi tin nhắn để tin được gửi đúng giờ đã đặt. Xem và hủy tin đã hẹn ngay trong hội thoại",
+                                              "Open the composer menu and choose Schedule message to send it at the time you set. See and cancel scheduled messages right in the chat");
+                        case 9: return I18n.t("%1 chụp vùng màn hình, %2 chụp cửa sổ Zalos. Làm mờ hoặc cắt ảnh trước khi lưu hoặc gửi",
+                                              "%1 captures a region of the screen, %2 captures the Zalos window. Blur or crop the picture before you save or send it")
+                                       .arg(root.keyText("app.screenshot")).arg(root.keyText("app.screenshotWindow"));
+                        case 10: return I18n.t("%1 đến %2 mở ngay hội thoại ghim thứ 1 đến thứ 5 mà không cần tìm trong danh sách",
+                                              "%1 to %2 open pinned chats 1 to 5 straight away, without searching the list")
+                                       .arg(root.keyText("chat.pinned1")).arg(root.keyText("chat.pinned5"));
+                        case 11: return I18n.t("Mở thông tin hội thoại, chọn Nhắc hẹn để tạo nhắc việc có giờ và lặp lại; xem lại hoặc xóa khi cần",
+                                              "Open the chat info, choose Reminders to add a timed reminder with optional repeats; review or delete it when needed");
+                        case 12: return I18n.t("Trong thông tin hội thoại, bật Tin nhắn tự xóa để tin nhắn tự biến mất sau khoảng thời gian bạn chọn",
+                                              "In the chat info, turn on Disappearing messages so messages vanish after the time you choose");
+                        case 13: return I18n.t("Nhấn giữa chuột trong khung tin nhắn để bắt đầu cuộn; kéo lên hoặc xuống để cuộn nhanh hơn, thả nút để dừng hoặc nhấn Esc",
+                                              "Press the middle button in the message list to start autoscrolling; drag up or down to scroll faster, release to stop or press Esc");
                         default: return "";
                     }
                 }

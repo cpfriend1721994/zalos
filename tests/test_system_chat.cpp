@@ -1,6 +1,7 @@
 #include "test_system_support.h"
 #include "core/network/media_caption.h"
 #include "core/offline/offline_backfill.h"
+#include "core/offline/search_query.h"
 #include "core/offline/pc_backup.h"
 #include "core/models/text_fold.h"
 #include "core/platform/app_settings.h"
@@ -99,6 +100,23 @@ void seedFixtureMessages(ZaloOfflineStore& store, int count, const QJsonObject& 
 const QString kResetFtsSql = QStringLiteral("DELETE FROM messages_fts;");
 const QString kResetFtsMetaSql = QStringLiteral("DELETE FROM meta WHERE key IN ('fts_version', 'fts_cursor');");
 
+bool seedLegacyDuplicates(const QString& path) {
+    return runFixtureSql(path, {QStringLiteral("DELETE FROM meta WHERE key IN ('dedup_cli_version', 'dedup_cursor', 'raw_codec', 'raw_codec_cursor');"),
+                         QStringLiteral("PRAGMA auto_vacuum = NONE;"),
+                         QStringLiteral("VACUUM;"),
+                         QStringLiteral("INSERT INTO messages (id, conv_id, text, message_type, ts, is_recalled, cli_msg_id, raw) VALUES "
+                                        "('local-1', 'u-mig', 'Fixture echo', 'text', 10, 0, 'c-1', '{\"msgId\":\"local-1\"}'), "
+                                        "('srv-1', 'u-mig', 'Fixture server copy', 'text', 11, 0, 'c-1', '{\"msgId\":\"srv-1\"}'), "
+                                        "('srv-2', 'u-mig', 'Fixture older', 'text', 12, 0, 'c-2', '{\"msgId\":\"srv-2\"}'), "
+                                        "('srv-3', 'u-mig', 'Fixture newer', 'text', 13, 0, 'c-2', '{\"msgId\":\"srv-3\"}');")});
+}
+
+QStringList messageIdsOf(const QVector<ZaloOfflineStore::SearchHit>& hits) {
+    QStringList out;
+    for (const auto& hit : hits) out << hit.msgId;
+    return out;
+}
+
 }
 
 class TestSystemChat : public QObject {
@@ -176,6 +194,7 @@ private slots:
             legacy.close();
         }
         QSqlDatabase::removeDatabase("fts_legacy");
+        QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Complete));
         {
             ZaloOfflineStore upgraded;
             QCOMPARE(upgraded.searchMessages("duong cu").size(), 1);
@@ -275,6 +294,142 @@ private slots:
                  QStringLiteral("2"));
         QCOMPARE(fixtureRows(path, QStringLiteral("SELECT COUNT(*) FROM messages WHERE expire_on = 7;")).first().first().toInt(), 0);
         QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
+    }
+
+    void testSearchQueryParsesOperators() {
+        using Zalos::Core::Offline::parseSearchQuery;
+        const auto plain = parseSearchQuery(QStringLiteral("hen gap"));
+        QCOMPARE(plain.text, QStringLiteral("hen gap"));
+        QVERIFY(!plain.hasFilters());
+
+        const auto sender = parseSearchQuery(QStringLiteral("from:Lê hẹn gặp"));
+        QCOMPARE(sender.sender, QStringLiteral("Lê"));
+        QCOMPARE(sender.text, QStringLiteral("hẹn gặp"));
+
+        const auto combined = parseSearchQuery(QStringLiteral("in:\"Nhóm Fixture\" from:An  after:2026-12-01 before:2026-12-31 has:LINK"));
+        QCOMPARE(combined.conversation, QStringLiteral("Nhóm Fixture"));
+        QCOMPARE(combined.sender, QStringLiteral("An"));
+        QCOMPARE(combined.after, QDate(2026, 12, 1));
+        QCOMPARE(combined.before, QDate(2026, 12, 31));
+        QCOMPARE(combined.kind, QStringLiteral("link"));
+        QVERIFY(combined.text.isEmpty());
+
+        const QString literal = QStringLiteral("has:pdf from: after:2026-13-01 from:\"\" in:");
+        const auto invalid = parseSearchQuery(literal);
+        QVERIFY(!invalid.hasFilters());
+        QCOMPARE(invalid.text, literal);
+
+        QCOMPARE(parseSearchQuery(QStringLiteral("from:\"Nguyễn Fixture")).sender, QStringLiteral("Nguyễn Fixture"));
+        QCOMPARE(parseSearchQuery(QStringLiteral("from:An from:Bình")).sender, QStringLiteral("Bình"));
+        QVERIFY(parseSearchQuery(QStringLiteral("   ")).text.isEmpty());
+    }
+
+    void testSearchOperatorsFilterStoreHits() {
+        using Zalos::Core::Models::ConversationItem;
+        using Zalos::Core::Models::MessageItem;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        ZaloOfflineStore store(dir.filePath(QStringLiteral("offline.db")));
+        QVERIFY(store.isDatabaseOpen());
+        ConversationItem group;
+        group.id = QStringLiteral("c-op-group");
+        group.name = QStringLiteral("Nhóm Fixture Bravo");
+        QVERIFY(store.saveConversation(group));
+        ConversationItem direct;
+        direct.id = QStringLiteral("c-op-direct");
+        direct.name = QStringLiteral("Fixture Charlie");
+        QVERIFY(store.saveConversation(direct));
+
+        auto at = [](int day) { return QDateTime(QDate(2026, 12, day), QTime(9, 0)).toMSecsSinceEpoch(); };
+        auto msg = [](const QString& id, const QString& sender, const QString& text, const QString& type, qint64 ts) {
+            MessageItem m;
+            m.id = id;
+            m.text = text;
+            m.messageType = type;
+            m.senderName = sender;
+            m.ts = ts;
+            return m;
+        };
+        QVERIFY(store.saveMessage(QStringLiteral("c-op-group"), msg(QStringLiteral("op-1"), QStringLiteral("Lê Alpha"),
+                                                                    QStringLiteral("Fixture phrase đi chơi"), QStringLiteral("text"), at(1))));
+        QVERIFY(store.saveMessage(QStringLiteral("c-op-group"), msg(QStringLiteral("op-2"), QStringLiteral("Bravo Beta"),
+                                                                    QString(), QStringLiteral("image"), at(2))));
+        QVERIFY(store.saveMessage(QStringLiteral("c-op-direct"), msg(QStringLiteral("op-3"), QStringLiteral("Lê Alpha"),
+                                                                     QStringLiteral("Fixture phrase see https://fixture.example/page"),
+                                                                     QStringLiteral("text"), at(3))));
+        QVERIFY(store.saveMessage(QStringLiteral("c-op-group"), msg(QStringLiteral("op-5"), QStringLiteral("Lê Alpha"),
+                                                                    QStringLiteral("Fixture phrase recalled"), QStringLiteral("text"), at(3))));
+        QVERIFY(store.markRecalled(QStringLiteral("c-op-group"), QStringLiteral("op-5"), QStringLiteral("Tin nhắn đã được thu hồi")));
+        QVERIFY(store.saveMessage(QStringLiteral("c-op-direct"), msg(QStringLiteral("op-6"), QStringLiteral("Bravo Beta"),
+                                                                     QString(), QStringLiteral("file"), at(4))));
+
+        auto check = [&store]() {
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("from:alpha"))), (QStringList{"op-3", "op-1"}));
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("from:alpha phrase"))), (QStringList{"op-3", "op-1"}));
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("from:lê phrase"))), (QStringList{"op-3", "op-1"}));
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("has:image"))), QStringList{"op-2"});
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("has:link"))), QStringList{"op-3"});
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("in:bravo"))), (QStringList{"op-2", "op-1"}));
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("in:charlie has:file"))), QStringList{"op-6"});
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("after:2026-12-02 before:2026-12-03"))), QStringList{"op-2"});
+            QVERIFY(store.searchMessages(QStringLiteral("has:pdf")).isEmpty());
+            QVERIFY(store.searchMessages(QStringLiteral("in:\"Không có\"")).isEmpty());
+            QCOMPARE(messageIdsOf(store.searchMessages(QStringLiteral("phrase"), QStringLiteral("c-op-group"))), QStringList{"op-1"});
+            QCOMPARE(store.searchMessages(QStringLiteral("has:image")).first().messageType, QStringLiteral("image"));
+            QVERIFY(store.searchMessages(QStringLiteral("has:image")).first().text.isEmpty());
+        };
+        check();
+        store.setFtsAvailableForTesting(false);
+        check();
+        store.setFtsAvailableForTesting(true);
+    }
+
+    void testLegacyDedupAndRawCodecMigrateInChunks() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore store(path);
+            QVERIFY(store.isDatabaseOpen());
+        }
+        QVERIFY(seedLegacyDuplicates(path));
+        BackfillOptions options;
+        options.chunkRows = 2;
+        QCOMPARE(int(runOfflineBackfill(path, options)), int(BackfillOutcome::Complete));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT id FROM messages ORDER BY ts;")).size(), 2);
+        const auto ids = fixtureRows(path, QStringLiteral("SELECT id FROM messages ORDER BY ts;"));
+        QCOMPARE(ids.first().first().toString(), QStringLiteral("srv-1"));
+        QCOMPARE(ids.last().first().toString(), QStringLiteral("srv-3"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'dedup_cli_version';")).first().first().toString(),
+                 QStringLiteral("1"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'raw_codec';")).first().first().toString(),
+                 QStringLiteral("z1"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT typeof(raw) FROM messages WHERE id = 'srv-3';")).first().first().toString(),
+                 QStringLiteral("blob"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("PRAGMA auto_vacuum;")).first().first().toInt(), 2);
+        ZaloOfflineStore reopened(path);
+        QCOMPARE(reopened.rawMessage(QStringLiteral("srv-3")).value(QStringLiteral("msgId")).toString(), QStringLiteral("srv-3"));
+    }
+
+    void testLegacyDedupFailureKeepsStepPending() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore store(path);
+            QVERIFY(store.isDatabaseOpen());
+        }
+        QVERIFY(seedLegacyDuplicates(path));
+        QVERIFY(runFixtureSql(path, {QStringLiteral("CREATE TRIGGER fixture_dedup_fail BEFORE DELETE ON messages "
+                                                    "BEGIN SELECT RAISE(ABORT, 'fixture'); END;")}));
+        QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Failed));
+        QVERIFY(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'dedup_cli_version';")).isEmpty());
+        QVERIFY(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'raw_codec';")).isEmpty());
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT COUNT(*) FROM messages;")).first().first().toInt(), 4);
+
+        QVERIFY(runFixtureSql(path, {QStringLiteral("DROP TRIGGER fixture_dedup_fail;")}));
+        QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Complete));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT COUNT(*) FROM messages;")).first().first().toInt(), 2);
     }
 
     void testOfflineBackfillTtlMatchesSynchronousReparse() {

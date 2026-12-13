@@ -53,10 +53,12 @@
 - **Bình chọn như Zalo PC** — thẻ bình chọn và dòng hoạt động ngay trong chat, cửa sổ bình chọn đầy đủ (chọn một/nhiều, đổi hoặc bỏ bình chọn,
   thêm phương án, xem ai đã chọn), đủ thiết lập khi tạo (ghim, thời hạn, ẩn kết quả, ẩn người bình chọn) và khóa bình chọn cho người tạo/quản trị viên.
 - **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại; việc nhập chỉ đưa lịch sử vào máy tính này. Chưa được kiểm chứng với tài khoản Zalo thực tế.
-- **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, lưới thành viên hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Cuộc gọi nhóm đến chưa được kiểm chứng với cuộc gọi nhóm thực tế. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
+- **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa video OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm bắt đầu bằng cuộc gọi video từ khung chat hoặc Danh bạ: chọn tối đa 7 thành viên, lưới thành viên hiện camera và biểu tượng chia sẻ màn hình, và bạn có thể chia sẻ màn hình của mình. Có thể ghi âm cuộc gọi (chỉ âm thanh, lưu thành tệp WAV trên máy này; không gửi cho người khác).
 - **My Documents** — luồng lưu trữ cá nhân với bộ lọc nhanh ảnh, video, tệp và liên kết.
 - **Tiện ích máy tính** — chụp màn hình đa chế độ (`Ctrl+Alt+S` vùng màn hình, `Ctrl+Shift+S` cửa sổ Zalos, chụp vùng cửa sổ Zalos, chụp khung chat, che mờ thông tin, cắt ảnh, khung bo góc), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness trực tiếp (tra cứu hồ sơ chỉ đọc, danh mục và sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
 - **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; thông báo và huy hiệu khi có lời mời kết bạn mới; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
+- **Màn hình cảm ứng** — trên màn hình cảm ứng: nhấn giữ tin nhắn để mở menu, chạm để hiện thao tác, vuốt sang phải để trả lời, vuốt dòng hội thoại để ghim, tắt thông báo hoặc lưu trữ, chụm hoặc chạm đúp để phóng to ảnh, và menu dạng bảng dưới khi cửa sổ hẹp. Hành vi chuột không đổi. Đã kiểm thử bằng sự kiện cảm ứng giả lập; chưa kiểm chứng trên màn hình cảm ứng thật.
+- **Mã QR cá nhân** — hiển thị, sao chép hoặc lưu mã QR của bạn từ hồ sơ, mở liên kết QR cá nhân của người khác để tìm họ, và xem Tài khoản OA, Người lạ và Tài khoản đã xóa ở các tab danh bạ riêng.
 - **An toàn & thiết bị** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), báo cáo vi phạm từ tin nhắn/hồ sơ và xem thiết bị liên kết trong Cài đặt.
 - **Cảm xúc (Reactions)** — thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn (tắt được trong Cài đặt), và nút trên khung chat để lần lượt đi tới các tin có cảm xúc chưa xem, từ cũ đến mới.
   - Thông báo chỉ hiện khi Zalos đang chạy và cửa sổ không ở tiêu điểm; cảm xúc nhận khi Zalos đã đóng sẽ không có thông báo.
@@ -75,6 +77,8 @@
 ---
 
 ## 📥 Cài đặt
+
+Phiên bản hiện tại: **v1.5.4**.
 
 Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ.
 Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ trong container trên bản cũ nhất và mới nhất (kể cả cài tối giản không kèm gói tùy chọn). CI build và phát hành các gói.
@@ -148,9 +152,23 @@ AppImage (~33 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, 
 
 Ghi chú thêm về cách dùng AppImage (sandbox Firejail, cập nhật bằng AppImageUpdate, tích hợp menu qua appimaged) có tại trang AppImage hub: https://appimage.github.io/Zalos/
 
+
 ### Arch Linux & các bản phân phối khác
-Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể dùng **Snap**, **AppImage** di động ở trên, hoặc **tự build từ mã nguồn** — clone kho này và làm theo
-[Build từ mã nguồn](#-build-từ-mã-nguồn).
+Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể dùng **Snap** hoặc **AppImage** di động ở trên, hoặc **tự build từ mã nguồn**:
+
+Quá trình build chạy trong container, nên chỉ cần `docker` (hoặc `podman`) kèm Compose và Git.
+
+```bash
+git clone https://github.com/cpfriend1721994/zalos.git
+cd zalos
+
+docker compose run --rm build
+docker compose run --rm test
+docker compose run --rm gui-check
+docker compose run --rm package-appimage
+```
+
+Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix do CI build khi đẩy tag phiên bản. Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.
 
 
 ---
@@ -186,28 +204,6 @@ Qt 6.12.1 và FFmpeg 9.0.2 là thư viện LGPL. Đây là các file thư viện
 * AppImage: chạy `./Zalos-<phiên-bản>-x86_64.AppImage --appimage-extract`, thay các file trong `squashfs-root/usr/lib/qt6-fallback/lib/`, rồi khởi động bằng `squashfs-root/AppRun`
 
 Mã nguồn: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) và [FFmpeg 9.0.2](https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz).
-
-## 🛠️ Build từ mã nguồn
-
-Quá trình build chạy trong container, nên chỉ cần `docker` (hoặc `podman`) kèm Compose và Git.
-
-```bash
-git clone https://github.com/cpfriend1721994/zalos.git
-cd zalos
-
-docker compose run --rm build
-docker compose run --rm test
-docker compose run --rm gui-check
-docker compose run --rm package-appimage
-```
-
-Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix do CI build khi đẩy tag phiên bản.
-
-Đẩy một tag theo chuẩn semantic (`git tag v1.5.4 && git push origin v1.5.4 sẽ build toàn bộ gói. GitHub Release, kho APT/DNF, Snap store và cập nhật Flathub chỉ được phát hành khi mọi job đóng gói đều thành công.
-
-Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.
-
----
 
 ## 🤝 Đóng góp
 

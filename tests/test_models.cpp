@@ -6,6 +6,7 @@
 #include "models/message_model.h"
 #include "models/contact_model.h"
 #include "models/text_fold.h"
+#include "models/encrypted_payload.h"
 #include "models/emoji_catalog.h"
 #include "models/cloud_items_model.h"
 #include "models/variant_row_model.h"
@@ -708,6 +709,34 @@ private slots:
         QCOMPARE(model.replyStep(QStringLiteral("101"), 0), QString());
         model.markRecalled("r", "103", "recalled");
         QCOMPARE(model.replyStep(QString(), -1), QStringLiteral("101"));
+    }
+
+    void testEncryptedPayloadDetection() {
+        using Zalos::Core::Models::isEncryptedPayload;
+        QByteArray ratchet(48, '\x11');
+        ratchet[0] = '\x00';
+        ratchet[1] = '\x33';
+        ratchet[2] = '\x0a';
+        ratchet[3] = '\x21';
+        QVERIFY(isEncryptedPayload(QString::fromLatin1(ratchet.toBase64())));
+        QByteArray preKey(64, '\x22');
+        preKey[0] = '\x01';
+        preKey[1] = '\x33';
+        preKey[2] = '\x08';
+        QVERIFY(isEncryptedPayload(QString::fromLatin1(preKey.toBase64())));
+        QByteArray shortPreKey(48, '\x22');
+        shortPreKey[0] = '\x01';
+        shortPreKey[1] = '\x33';
+        shortPreKey[2] = '\x08';
+        QVERIFY(!isEncryptedPayload(QString::fromLatin1(shortPreKey.toBase64())));
+        QByteArray wrongVersion = ratchet;
+        wrongVersion[0] = '\x04';
+        QVERIFY(!isEncryptedPayload(QString::fromLatin1(wrongVersion.toBase64())));
+        QVERIFY(!isEncryptedPayload(QStringLiteral("thấy khách than quá kk")));
+        QVERIFY(!isEncryptedPayload(QStringLiteral("https://fixture.example/some/very/long/path/without/spaces")));
+        QVERIFY(!isEncryptedPayload(QString(64, QLatin1Char('A'))));
+        QVERIFY(!isEncryptedPayload(QString::fromLatin1(ratchet.toBase64()).replace(10, 1, QLatin1Char('='))));
+        QVERIFY(!isEncryptedPayload(QString()));
     }
 
     void testE2EEFlagRole() {

@@ -4,6 +4,7 @@
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
 #include "vietqr.h"
+#include "../offline/search_query.h"
 
 namespace Zalos::Core::Network {
 
@@ -1297,6 +1298,16 @@ QStringList ZaloClient::hitMsgIds(const QVariantList& hits) const {
     return ids;
 }
 
+QString ZaloClient::searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const {
+    if (!hit.text.trimmed().isEmpty()) return hit.text;
+    if (hit.messageType == QLatin1String("image")) return L("[Hình ảnh]", "[Photo]");
+    if (hit.messageType == QLatin1String("video")) return L("[Video]", "[Video]");
+    if (hit.messageType == QLatin1String("voice")) return L("[Tin nhắn thoại]", "[Voice message]");
+    if (hit.messageType == QLatin1String("file")) return L("[Tập tin]", "[File]");
+    if (hit.messageType == QLatin1String("link")) return L("[Liên kết]", "[Link]");
+    return hit.text;
+}
+
 QStringList ZaloClient::searchConversationMessages(const QString& query) {
     QStringList ids;
     for (const QVariant& hit : searchConversationHits(query)) ids << hit.toMap().value(QStringLiteral("msgId")).toString();
@@ -1309,6 +1320,7 @@ QVariantList ZaloClient::searchConversationHits(const QString& query) {
     if (convId.isEmpty() || query.trimmed().isEmpty()) return out;
     QVector<Offline::ZaloOfflineStore::SearchHit> hits;
     QSet<QString> seen;
+    const Offline::SearchQuery parsed = Offline::parseSearchQuery(query);
     if (cacheUsable()) {
         for (const auto& hit : m_offlineStore->searchMessages(query, convId, 500)) {
             if (seen.contains(hit.msgId)) continue;
@@ -1317,7 +1329,7 @@ QVariantList ZaloClient::searchConversationHits(const QString& query) {
         }
     }
     using Models::MessageModel;
-    for (int row : m_messageModel->searchMessages(query)) {
+    for (int row : parsed.hasFilters() ? QList<int>() : m_messageModel->searchMessages(query)) {
         const QModelIndex idx = m_messageModel->index(row, 0);
         const QString id = m_messageModel->data(idx, MessageModel::IdRole).toString();
         if (id.isEmpty() || seen.contains(id)) continue;
@@ -1342,7 +1354,7 @@ QVariantList ZaloClient::searchConversationHits(const QString& query) {
         QString avatar = hit.isMine ? m_userAvatar : m_users.value(hit.senderId).avatar;
         if (avatar.isEmpty()) avatar = hit.senderAvatar;
         out.append(QVariantMap{{"msgId", hit.msgId}, {"senderName", name}, {"avatar", avatar},
-                               {"text", hit.text}, {"ts", hit.ts}});
+                               {"text", searchHitText(hit)}, {"ts", hit.ts}});
     }
     return out;
 }

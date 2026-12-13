@@ -162,6 +162,68 @@ bool indexChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool fresh) {
     return true;
 }
 
+bool dedupCliMessages(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
+    QSqlQuery query(db);
+    query.prepare(QStringLiteral(
+        "DELETE FROM messages WHERE rowid IN ("
+        "SELECT m1.rowid FROM messages m1 "
+        "JOIN messages m2 ON m1.conv_id = m2.conv_id AND m1.cli_msg_id = m2.cli_msg_id "
+        "AND m1.cli_msg_id IS NOT NULL AND m1.cli_msg_id <> '' AND m1.cli_msg_id <> '0' AND m2.rowid <> m1.rowid "
+        "WHERE m1.rowid > :after AND m1.rowid <= :upTo AND ("
+        "(m1.id LIKE 'local-%' AND m2.id NOT LIKE 'local-%') "
+        "OR ((m1.id LIKE 'local-%') = (m2.id LIKE 'local-%') AND m1.rowid < m2.rowid)));"));
+    query.bindValue(QStringLiteral(":after"), after);
+    query.bindValue(QStringLiteral(":upTo"), upTo);
+    return execPrepared(query);
+}
+
+bool reencodeRawChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
+    struct Row {
+        qint64 rowid;
+        QByteArray packed;
+    };
+    QVector<Row> rows;
+    {
+        QSqlQuery read(db);
+        read.prepare(QStringLiteral("SELECT rowid, raw FROM messages WHERE rowid > :after AND rowid <= :upTo "
+                                    "AND typeof(raw) = 'text' AND length(raw) > 0 ORDER BY rowid;"));
+        read.bindValue(QStringLiteral(":after"), after);
+        read.bindValue(QStringLiteral(":upTo"), upTo);
+        if (!read.exec()) return reportFailure(read);
+        while (read.next()) {
+            const QJsonObject raw = ZaloOfflineStore::decodeRaw(read.value(1));
+            if (!raw.isEmpty()) rows.append({read.value(0).toLongLong(), ZaloOfflineStore::encodeRaw(raw)});
+        }
+        if (!finishRead(read)) return false;
+    }
+    QSqlQuery write(db);
+    if (!write.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE rowid = :rowid;"))) return reportFailure(write);
+    for (const auto& row : rows) {
+        write.bindValue(QStringLiteral(":raw"), row.packed);
+        write.bindValue(QStringLiteral(":rowid"), row.rowid);
+        if (!write.exec()) return reportFailure(write);
+    }
+    return true;
+}
+
+void enableIncrementalVacuum(QSqlDatabase& db) {
+    int mode = 0;
+    {
+        QSqlQuery query(db);
+        if (!query.exec(QStringLiteral("PRAGMA auto_vacuum;")) || !query.next()) {
+            reportFailure(query);
+            return;
+        }
+        mode = query.value(0).toInt();
+    }
+    if (mode == 2) return;
+    if (!runStatement(db, "PRAGMA auto_vacuum = INCREMENTAL;") || !runStatement(db, "VACUUM;")) {
+        qWarning() << "offline maintenance could not compact the store; it will retry on next start";
+    }
+}
+
+const ChunkedStep kDedupStep{"dedup_cursor", "dedup_cli_version", "1", &dedupCliMessages};
+const ChunkedStep kRawCodecStep{"raw_codec_cursor", "raw_codec", "z1", &reencodeRawChunk};
 const ChunkedStep kMediaStep{"media_label_cursor", "media_label_cleanup", "1", &cleanMediaLabels};
 const ChunkedStep kTtlStep{"ttl_cursor", "ttl_version", "2", &reparseExpiry};
 const ChunkedStep kFtsStep{"fts_cursor", "fts_version", "1", &indexChunk};
@@ -240,6 +302,11 @@ BackfillOutcome runSteps(QSqlDatabase& db, const BackfillOptions& options) {
     if (!runStatement(db, "PRAGMA busy_timeout=5000;") || !runStatement(db, "PRAGMA synchronous=NORMAL;"))
         return BackfillOutcome::Failed;
     int chunksRun = 0;
+    const StepStatus dedup = runChunked(db, options, kDedupStep, &chunksRun);
+    if (dedup != StepStatus::Done) return outcomeOf(dedup);
+    const StepStatus codec = runChunked(db, options, kRawCodecStep, &chunksRun);
+    if (codec != StepStatus::Done) return outcomeOf(codec);
+    enableIncrementalVacuum(db);
     const StepStatus media = runChunked(db, options, kMediaStep, &chunksRun);
     if (media != StepStatus::Done) return outcomeOf(media);
     const StepStatus ttl = runChunked(db, options, kTtlStep, &chunksRun);

@@ -3,6 +3,7 @@
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
+#include "../models/encrypted_payload.h"
 #include "guarded_network_access_manager.h"
 
 #include <QCoreApplication>
@@ -647,6 +648,16 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         }
     }
 
+    item.isE2EE = msg.value(QLatin1String("e2eeStatus")).toInt() > 0 || msg.value(QLatin1String("e2ee")).toBool()
+        || msg.contains(QLatin1String("e2eeExt")) || msg.value(QLatin1String("msgType")).toString() == QLatin1String("chat.e2ee.replace")
+        || (msg.contains(QLatin1String("params")) && msg.value(QLatin1String("params")).toString().contains(QLatin1String("e2ee")));
+    if (item.isE2EE && (item.messageType.isEmpty() || item.messageType == QLatin1String("text"))
+        && (item.text.trimmed().isEmpty() || Models::isEncryptedPayload(item.text))) {
+        item.text = L("Tin nhắn này được mã hóa đầu cuối nên chưa hiển thị được trên Zalos.",
+                      "This message is end-to-end encrypted, so Zalos can't show it yet.");
+        label = item.text;
+    }
+
     if (preview) {
         constexpr qsizetype kPreviewChars = 200;
         QString compact = label.simplified();
@@ -668,10 +679,6 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     const QJsonObject ref = parseNestedJsonObject(msg.value(QLatin1String("reference")));
     item.isForwarded = decorLog.contains(QLatin1String("fw")) || ref.contains(QLatin1String("fw"))
         || msg.contains(QLatin1String("forwardRefLog")) || msg.value(QLatin1String("isForward")).toBool();
-
-    item.isE2EE = msg.value(QLatin1String("e2eeStatus")).toInt() > 0 || msg.value(QLatin1String("e2ee")).toBool()
-        || msg.contains(QLatin1String("e2eeExt")) || msg.value(QLatin1String("msgType")).toString() == QLatin1String("chat.e2ee.replace")
-        || (msg.contains(QLatin1String("params")) && msg.value(QLatin1String("params")).toString().contains(QLatin1String("e2ee")));
 
     const QString snapshotReaction = parseReactionSnapshot(msg);
     if (!snapshotReaction.isEmpty()) item.reaction = snapshotReaction;

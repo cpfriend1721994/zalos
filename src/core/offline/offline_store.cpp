@@ -1,6 +1,7 @@
 #include "offline_store.h"
 
 #include "offline_backfill.h"
+#include "search_query.h"
 #include "../models/text_fold.h"
 #include "../network/url_policy.h"
 
@@ -238,58 +239,8 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
         q.exec("DROP TRIGGER IF EXISTS messages_fts_recall;");
     }
 
-    migrateStorage();
-    return true;
-}
-
-void ZaloOfflineStore::migrateStorage() {
-    if (!m_db.isOpen()) return;
-    auto meta = [this](const QString& key) {
-        QSqlQuery m(m_db);
-        m.prepare("SELECT value FROM meta WHERE key = :k;");
-        m.bindValue(":k", key);
-        return (m.exec() && m.next()) ? m.value(0).toString() : QString();
-    };
-    auto setMeta = [this](const QString& key, const QString& value) {
-        QSqlQuery m(m_db);
-        m.prepare("INSERT INTO meta (key, value) VALUES (:k, :v) ON CONFLICT(key) DO UPDATE SET value = excluded.value;");
-        m.bindValue(":k", key);
-        m.bindValue(":v", value);
-        m.exec();
-    };
-    if (meta("dedup_cli_version") != QLatin1String("1")) {
-        m_db.transaction();
-        QSqlQuery d(m_db);
-        d.exec("DELETE FROM messages WHERE rowid IN ("
-               "SELECT m1.rowid FROM messages m1 "
-               "JOIN messages m2 ON m1.conv_id = m2.conv_id "
-               "AND m1.cli_msg_id = m2.cli_msg_id "
-               "AND m1.cli_msg_id IS NOT NULL AND m1.cli_msg_id <> '' AND m1.cli_msg_id <> '0' "
-               "AND (m1.rowid < m2.rowid OR (m1.id LIKE 'local-%' AND m2.id NOT LIKE 'local-%')));");
-        setMeta("dedup_cli_version", "1");
-        m_db.commit();
-    }
-    if (meta("raw_codec") != QLatin1String("z1")) {
-        m_db.transaction();
-        QSqlQuery r(m_db);
-        r.setForwardOnly(true);
-        r.exec("SELECT rowid, raw FROM messages WHERE typeof(raw) = 'text' AND length(raw) > 0;");
-        QSqlQuery w(m_db);
-        w.prepare("UPDATE messages SET raw = :raw WHERE rowid = :rowid;");
-        while (r.next()) {
-            const QJsonObject raw = decodeRaw(r.value(1));
-            if (raw.isEmpty()) continue;
-            w.bindValue(":raw", encodeRaw(raw));
-            w.bindValue(":rowid", r.value(0));
-            w.exec();
-        }
-        setMeta("raw_codec", "z1");
-        m_db.commit();
-        QSqlQuery v(m_db);
-        v.exec("PRAGMA auto_vacuum = INCREMENTAL;");
-        v.exec("VACUUM;");
-    }
     startBackfill();
+    return true;
 }
 
 bool ZaloOfflineStore::beginWriteTransaction() {
@@ -298,6 +249,8 @@ bool ZaloOfflineStore::beginWriteTransaction() {
 }
 
 bool ZaloOfflineStore::backfillPending() const {
+    if (metaValue(QStringLiteral("dedup_cli_version")) != QLatin1String("1")) return true;
+    if (metaValue(QStringLiteral("raw_codec")) != QLatin1String("z1")) return true;
     if (metaValue(QStringLiteral("media_label_cleanup")) != QLatin1String("1")) return true;
     if (metaValue(QStringLiteral("ttl_version")) != QLatin1String("2")) return true;
     if (metaValue(QStringLiteral("recall_scrub_version")) != QLatin1String("1")) return true;
@@ -472,47 +425,148 @@ QString ZaloOfflineStore::ftsQuery(const QString& input) {
     return terms.join(QLatin1Char(' '));
 }
 
+namespace {
+
+struct SearchFilterSql {
+    QString sql;
+    QVector<QPair<QString, QVariant>> binds;
+    bool impossible{false};
+};
+
+QStringList valuesMatching(QSqlDatabase& db, const QString& sql, const QString& needle) {
+    QStringList out;
+    const QString folded = Models::foldForSearch(needle);
+    QSqlQuery q(db);
+    if (!q.exec(sql)) return out;
+    while (q.next()) {
+        if (Models::foldForSearch(q.value(1).toString()).contains(folded)) out << q.value(0).toString();
+    }
+    return out;
+}
+
+void addInClause(SearchFilterSql& filter, const QString& column, const QStringList& values) {
+    QStringList names;
+    for (const QString& value : values) {
+        const QString name = QStringLiteral(":f%1").arg(filter.binds.size());
+        names << name;
+        filter.binds.append({name, value});
+    }
+    filter.sql += QStringLiteral(" AND %1 IN (%2)").arg(column, names.join(QLatin1Char(',')));
+}
+
+SearchFilterSql buildSearchFilter(QSqlDatabase& db, const SearchQuery& parsed, const QString& convId) {
+    SearchFilterSql filter;
+    if (!convId.isEmpty()) {
+        filter.sql += QStringLiteral(" AND m.conv_id = :conv");
+        filter.binds.append({QStringLiteral(":conv"), convId});
+    }
+    if (!parsed.conversation.isEmpty()) {
+        const QStringList ids = valuesMatching(db, QStringLiteral("SELECT id, name FROM conversations;"), parsed.conversation);
+        if (ids.isEmpty()) filter.impossible = true;
+        else addInClause(filter, QStringLiteral("m.conv_id"), ids);
+    }
+    if (!parsed.sender.isEmpty()) {
+        const QStringList names = valuesMatching(
+            db, QStringLiteral("SELECT sender_name, sender_name FROM messages WHERE sender_name <> '' GROUP BY sender_name;"),
+            parsed.sender);
+        if (names.isEmpty()) filter.impossible = true;
+        else addInClause(filter, QStringLiteral("m.sender_name"), names);
+    }
+    if (parsed.kind == QLatin1String("link")) {
+        filter.sql += QStringLiteral(" AND (m.message_type = 'link' OR m.text LIKE '%://%')");
+    } else if (!parsed.kind.isEmpty()) {
+        filter.sql += QStringLiteral(" AND m.message_type = :kind");
+        filter.binds.append({QStringLiteral(":kind"), parsed.kind});
+    }
+    if (parsed.after.isValid()) {
+        filter.sql += QStringLiteral(" AND m.ts >= :afterTs");
+        filter.binds.append({QStringLiteral(":afterTs"), QDateTime(parsed.after, QTime(0, 0)).toMSecsSinceEpoch()});
+    }
+    if (parsed.before.isValid()) {
+        filter.sql += QStringLiteral(" AND m.ts < :beforeTs");
+        filter.binds.append({QStringLiteral(":beforeTs"), QDateTime(parsed.before, QTime(0, 0)).toMSecsSinceEpoch()});
+    }
+    return filter;
+}
+
+ZaloOfflineStore::SearchHit hitFrom(const QSqlQuery& q) {
+    ZaloOfflineStore::SearchHit hit;
+    hit.msgId = q.value(0).toString();
+    hit.convId = q.value(1).toString();
+    hit.senderName = q.value(2).toString();
+    hit.text = q.value(3).toString();
+    hit.ts = q.value(4).toLongLong();
+    hit.senderId = q.value(5).toString();
+    hit.senderAvatar = q.value(6).toString();
+    hit.isMine = q.value(7).toBool();
+    hit.messageType = q.value(8).toString();
+    return hit;
+}
+
+void bindFilter(QSqlQuery& q, const SearchFilterSql& filter) {
+    for (const auto& bind : filter.binds) q.bindValue(bind.first, bind.second);
+}
+
+}
+
 QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QString& query, const QString& convId,
                                                                       int limit) const {
     QVector<SearchHit> hits;
-    const QString match = ftsQuery(query);
-    if (!m_db.isOpen() || match.isEmpty()) return hits;
+    if (!m_db.isOpen()) return hits;
+    const SearchQuery parsed = parseSearchQuery(query);
+    const QString match = ftsQuery(parsed.text);
+    if (match.isEmpty() && !parsed.hasFilters()) return hits;
+    QSqlDatabase db = m_db;
+    const SearchFilterSql filter = buildSearchFilter(db, parsed, convId);
+    if (filter.impossible) return hits;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString columns = QStringLiteral("m.id, m.conv_id, m.sender_name, m.text, m.ts, m.sender_id, m.sender_avatar, m.is_mine, m.message_type");
+
+    if (match.isEmpty()) {
+        QSqlQuery q(db);
+        q.setForwardOnly(true);
+        q.prepare(QStringLiteral("SELECT %1 FROM messages m WHERE m.is_recalled = 0 AND m.message_type <> 'system' "
+                                 "AND (m.expire_on = 0 OR m.expire_on > :now)%2 ORDER BY m.ts DESC LIMIT :limit;")
+                      .arg(columns, filter.sql));
+        q.bindValue(QStringLiteral(":now"), now);
+        q.bindValue(QStringLiteral(":limit"), limit);
+        bindFilter(q, filter);
+        if (!q.exec()) return hits;
+        while (q.next()) hits.append(hitFrom(q));
+        return hits;
+    }
+
     if (!m_ftsAvailable || !m_ftsReady) {
-        const QStringList terms = Models::foldTerms(query);
-        QSqlQuery s(m_db);
+        const QStringList terms = Models::foldTerms(parsed.text);
+        QSqlQuery s(db);
         s.setForwardOnly(true);
-        s.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts, sender_id, sender_avatar, is_mine FROM messages WHERE is_recalled = 0 "
-                                 "AND message_type <> 'system' AND length(text) > 0 "
-                                 "AND (expire_on = 0 OR expire_on > :now) %1 ORDER BY ts DESC LIMIT 20000;")
-                      .arg(convId.isEmpty() ? QString() : QStringLiteral("AND conv_id = :conv")));
-        s.bindValue(":now", now);
-        if (!convId.isEmpty()) s.bindValue(":conv", convId);
+        s.prepare(QStringLiteral("SELECT %1 FROM messages m WHERE m.is_recalled = 0 AND m.message_type <> 'system' "
+                                 "AND length(m.text) > 0 AND (m.expire_on = 0 OR m.expire_on > :now)%2 "
+                                 "ORDER BY m.ts DESC LIMIT 20000;")
+                      .arg(columns, filter.sql));
+        s.bindValue(QStringLiteral(":now"), now);
+        bindFilter(s, filter);
         if (!s.exec()) return hits;
         while (s.next() && hits.size() < limit) {
-            const QString text = s.value(3).toString();
-            if (!Models::containsAllTerms(Models::foldForSearch(text), terms)) continue;
-            hits.append({s.value(0).toString(), s.value(1).toString(), s.value(2).toString(), text,
-                         s.value(4).toLongLong(), s.value(5).toString(), s.value(6).toString(), s.value(7).toBool()});
+            SearchHit hit = hitFrom(s);
+            if (!Models::containsAllTerms(Models::foldForSearch(hit.text), terms)) continue;
+            hits.append(hit);
         }
         return hits;
     }
-    QSqlQuery q(m_db);
+
+    QSqlQuery q(db);
     q.setForwardOnly(true);
-    q.prepare(QStringLiteral("SELECT m.id, m.conv_id, m.sender_name, m.text, m.ts, m.sender_id, m.sender_avatar, m.is_mine FROM messages_fts f "
-                             "JOIN messages m ON m.rowid = f.rowid WHERE messages_fts MATCH :match "
-                             "AND (m.expire_on = 0 OR m.expire_on > :now) %1 "
+    q.prepare(QStringLiteral("SELECT %1 FROM messages_fts f JOIN messages m ON m.rowid = f.rowid "
+                             "WHERE messages_fts MATCH :match AND (m.expire_on = 0 OR m.expire_on > :now)%2 "
                              "ORDER BY m.ts DESC LIMIT :limit;")
-                  .arg(convId.isEmpty() ? QString() : QStringLiteral("AND m.conv_id = :conv")));
-    q.bindValue(":match", match);
-    q.bindValue(":now", now);
-    if (!convId.isEmpty()) q.bindValue(":conv", convId);
-    q.bindValue(":limit", limit);
+                  .arg(columns, filter.sql));
+    q.bindValue(QStringLiteral(":match"), match);
+    q.bindValue(QStringLiteral(":now"), now);
+    q.bindValue(QStringLiteral(":limit"), limit);
+    bindFilter(q, filter);
     if (!q.exec()) return hits;
-    while (q.next()) {
-        hits.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString(), q.value(3).toString(),
-                     q.value(4).toLongLong(), q.value(5).toString(), q.value(6).toString(), q.value(7).toBool()});
-    }
+    while (q.next()) hits.append(hitFrom(q));
     return hits;
 }
 

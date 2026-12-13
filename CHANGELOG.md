@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Personal QR Links:** opening a personal QR link (zaloapp.com/qr/p/...) in Zalos finds the person and opens their profile.
 - **Contacts Tabs:** the contacts view has an Official accounts tab (OA) listing official accounts from your conversations, and a Strangers tab listing people who messaged you but are not friends. The Strangers tab is empty when Hide strangers is on.
 - **My QR Code:** the QR icon on your profile (next to Edit profile and Share contact card) opens your Zalo QR code with three buttons: Share (send the QR picture to a friend or group), Copy image (clipboard), and Save QR (PNG to the downloads folder).
+- **Welcome Tips:** the welcome screen has eight new slides for features that are easy to miss: search operators, replying with the keyboard, scheduled messages, screenshots, pinned chats, reminders, disappearing messages and middle-button autoscroll. Key combinations come from your shortcut settings.
+- **Search Operators:** type `from:` (sender), `in:` (conversation), `has:` (link, image, video, file or voice), `before:` and `after:` (dates as YYYY-MM-DD) with or without words in chat search and the global search. `after:` includes its day, `before:` does not. Quote a value with spaces, for example `in:"Family group"`. Text that does not match an operator is searched as before.
 
 ### Changed
 
@@ -32,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Monochrome Tray Icon:** the symbolic tray icon is written to the standard user icon folder when Monochrome tray icon is on, so the panel finds and recolours it. Desktop installs get it from the install script.
 - **Sent Video Preview:** a video just sent from this device shows as a file card with play and download buttons, instead of "Couldn't open this video", until the conversation is reloaded.
 - **My Documents Menu:** the message menu in My Documents no longer offers Recall, and its delete action is labelled "Delete file" ("Xóa tệp").
+- **Encrypted Messages:** a message that Zalos cannot read shows a note saying it is end-to-end encrypted instead of raw encrypted text, in the chat and in the sidebar preview.
+- **Startup Maintenance:** clean-up of duplicate messages, the storage format update and compaction run in the background while the chat list loads. A step that fails is retried on the next start and is no longer marked as done.
 
 ### Optimized
 

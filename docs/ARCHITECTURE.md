@@ -19,7 +19,7 @@ source tree so a contributor can find the right place for a change. Build and te
 | `src/core/offline/` | Local database and backup/restore of message data. |
 | `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
-| `src/core/views/` | View-model objects that QML binds to. |
+| `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
 | `engines/zcall-cpp/` | Standalone call engine (audio, media transport, tests, and vendored Opus). |
 | `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Nix, Flatpak and Snap. |

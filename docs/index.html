@@ -1806,6 +1806,12 @@ docker compose run --rm package-appimage # Package AppImage into dist/</code></p
               <li data-en="<strong>Quick actions:</strong> one-click voice call, video call or chat from the contacts list; built-in release update check.">
                 <strong>Thao tác nhanh:</strong> gọi thoại, gọi video hoặc nhắn tin chỉ với một cú nhấp trong danh bạ; kiểm tra cập nhật phiên bản mới ngay trong ứng dụng.
               </li>
+              <li data-en="<strong>Touch screens:</strong> long-press menus, swipe to reply or pin, pinch-zoom images, bottom sheets in narrow windows; mouse behaviour unchanged. Checked with synthetic touch events, not yet on a physical touch screen.">
+                <strong>Màn hình cảm ứng:</strong> menu nhấn giữ, vuốt để trả lời hoặc ghim, chụm để phóng ảnh, menu dạng bảng dưới khi cửa sổ hẹp; hành vi chuột không đổi. Đã kiểm thử bằng sự kiện cảm ứng giả lập, chưa kiểm chứng trên màn hình cảm ứng thật.
+              </li>
+              <li data-en="<strong>Personal QR codes:</strong> show, copy or save your QR code from your profile; open other people's personal QR links to find them.">
+                <strong>Mã QR cá nhân:</strong> hiển thị, sao chép hoặc lưu mã QR của bạn từ hồ sơ; mở liên kết QR của người khác để tìm họ.
+              </li>
               <li data-en="<strong>Native file dialogs:</strong> photos, files, avatars, backgrounds and save locations use your desktop's file chooser via the XDG portal (zenity / kdialog as fallback).">
                 <strong>Hộp thoại gốc của desktop:</strong> ảnh, tệp, ảnh đại diện, ảnh nền và nơi lưu mở bằng hộp thoại của desktop qua XDG portal (dự phòng zenity / kdialog).
               </li>
@@ -1842,9 +1848,6 @@ docker compose run --rm package-appimage # Package AppImage into dist/</code></p
               <span data-en="Known limits">Giới hạn đã biết</span>
             </h3>
             <ul>
-              <li data-en="<strong>Incoming group calls:</strong> starting a group call works; receiving one is not verified against live group calls yet.">
-                <strong>Nhận cuộc gọi nhóm:</strong> bắt đầu gọi nhóm đã dùng được; nhận cuộc gọi nhóm chưa được kiểm chứng trên cuộc gọi thực tế.
-              </li>
               <li data-en="<strong>Reaction notifications:</strong> shown only while Zalos is running and the window is unfocused; reactions received while Zalos was closed do not notify. Telling the server you saw a reaction is best-effort and not yet verified.">
                 <strong>Thông báo cảm xúc:</strong> chỉ hiện khi Zalos đang chạy và cửa sổ không được focus; cảm xúc nhận khi Zalos đã đóng không có thông báo. Việc báo cho máy chủ rằng bạn đã xem cảm xúc mang tính best-effort và chưa kiểm chứng.
               </li>

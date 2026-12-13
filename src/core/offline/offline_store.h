@@ -52,7 +52,6 @@ public:
     };
 
     bool initializeDatabase(const QString& customPath = QString());
-    void migrateStorage();
     bool isDatabaseOpen() const { return m_db.isOpen(); }
     QString databasePath() const { return m_dbPath; }
     bool snapshotTo(const QString& destPath);
@@ -135,6 +134,7 @@ public:
         QString senderId;
         QString senderAvatar;
         bool isMine{false};
+        QString messageType;
     };
     QVector<SearchHit> searchMessages(const QString& query, const QString& convId = QString(), int limit = 200) const;
     static QString ftsQuery(const QString& input);

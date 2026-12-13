@@ -95,10 +95,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %changelog
 * Sun Dec 13 2026 Zalos Team <dev@zalos.local> - 1.5.4-1
-- Move keyboard focus between the chat list and the conversation with Left, Escape and Up (#81).
-- The chat list takes keyboard focus when it appears.
-- The monochrome tray icon is a symbolic Z that follows the panel colours; installed as a full icon theme; Zalos linked devices use the round chip with the Z.
-- Compute several list labels and counts natively.
+- Touch screens: long-press menus, swipe to reply, swipe chat rows for pin, mute and archive, pinch to zoom images, bottom-sheet menus in narrow windows.
+- Personal QR codes: show, copy, save or share your QR code, and open other people's QR links.
+- Contacts tabs for Official accounts, Strangers and deleted accounts.
+- Forward a message to several chats at once; recall shows a 3-second undo countdown.
+- Keyboard focus moves between the chat list and the conversation with Left, Escape and Up (#81).
+- The monochrome tray icon is a symbolic Z that follows the panel colours.
+- Compute several list labels and counts natively; typed row views replace untyped data.
 
 * Sat Dec 12 2026 Zalos Team <dev@zalos.local> - 1.5.3-1
 - Monochrome tray icon is now a plain Z mark, without the round background.

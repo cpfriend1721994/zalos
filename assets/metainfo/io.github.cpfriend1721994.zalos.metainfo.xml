@@ -43,7 +43,7 @@
   <releases>
     <release version="1.5.4" date="2026-12-13">
       <description>
-        <p>The keyboard can move between the chat list and the conversation: Left or Escape in the message list returns to the chat list, Up in an empty composer moves to the messages, and the chat list takes focus when it appears. The monochrome tray icon is a true symbolic Z that follows the panel colours; it is installed as a full icon theme so panels can resolve it. Zalos sessions in linked devices show the Z in the same round chip as other devices. Several list labels and counts are computed natively for smoother scrolling.</p>
+        <p>Touch screens: long-press message menus, swipe to reply, swipe chat rows to pin, mute or archive, pinch to zoom images and bottom-sheet menus in narrow windows. Personal QR codes: show, copy, save or share your QR code, and open other people's QR links. Contacts tabs for Official accounts, Strangers and deleted accounts. Forward a message to several chats at once. Recall shows a 3-second undo countdown. Keyboard focus moves between the chat list and the conversation with Left, Escape and Up (#81). The monochrome tray icon is a symbolic Z.</p>
       </description>
     </release>
     <release version="1.5.3" date="2026-12-12">
