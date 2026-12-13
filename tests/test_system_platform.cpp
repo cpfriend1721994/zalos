@@ -7,6 +7,10 @@
 #include "platform/qr_image_provider.h"
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
+#include "platform/input_activity.h"
+#include <QSignalSpy>
+#include <QWindow>
+#include <QTest>
 
 #include <QVariantList>
 #include <QVariantMap>
@@ -101,6 +105,27 @@ private slots:
                  QStringLiteral("Fallback"));
         QVERIFY(roles.roleBool(QVariant(QVariantMap{{QStringLiteral("isFriend"), true}}), QStringLiteral("isFriend")));
         QVERIFY(!roles.roleBool(QVariant(QVariantMap{}), QStringLiteral("isFriend")));
+    }
+
+    void testInputActivityFollowsLastPointerDevice() {
+        using Zalos::Core::Platform::InputActivity;
+        QWindow win;
+        win.resize(200, 200);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        InputActivity activity;
+        win.installEventFilter(&activity);
+        QCOMPARE(activity.touchActive(), false);
+        QSignalSpy spy(&activity, &InputActivity::touchActiveChanged);
+        QPointingDevice* touch = QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+        const QPoint point(50, 50);
+        QTest::touchEvent(&win, touch).press(0, point, &win);
+        QTest::touchEvent(&win, touch).release(0, point, &win);
+        QCOMPARE(activity.touchActive(), true);
+        QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, point);
+        QCOMPARE(activity.touchActive(), false);
+        QCOMPARE(spy.count(), 2);
+        win.removeEventFilter(&activity);
     }
 
     void testZaloBrandQrIsWhiteWithBlackDotsAndBadge() {
