@@ -12,7 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Keyboard Focus Between Panes:** Left or Escape in the message list moves focus back to the chat list, Up in an empty composer moves focus to the message list, and the chat list takes keyboard focus when it appears, so the arrow keys work right after opening Zalos (#81).
-- **Faster Lists:** file type colours, relative times in the chat list, My Documents day headers and tab counts, and shared-message headers are computed in native code instead of in the interface scripts.
+- **Symbolic Z Icon:** the monochrome tray icon is now a true symbolic icon: the Zalos Z on its own, with the fold lines of the app icon cut out, recoloured by the panel to match its theme. The unread badge is drawn as an overlay. Zalos sessions in linked devices use the same round chip as the other devices, with the Z inside.
+
+### Fixed
+
+- **Monochrome Tray Icon:** the symbolic tray icon is written to the standard user icon folder when Monochrome tray icon is on, so the panel finds and recolours it. Desktop installs get it from the install script.
+
+### Optimized
+
+- **File Type Colours:** file cards in chats and My Documents look up their colour from one native table instead of two copies of a long comparison chain.
+- **Chat List Times:** the relative time on each chat row ("5 min", "2 d") is computed natively.
+- **My Documents:** day headers are computed natively, and tab counts are counted once per refresh instead of once per tab.
+- **Shared Messages:** the "Shared from" header reads typed fields instead of parsing message data on every row.
+- **Message Selection:** checking whether a message is selected no longer loops in the interface script.
 
 ## [1.5.3] - 2026-12-12
 

@@ -109,11 +109,11 @@ public:
     quint32 windowId() const { return 0; }
     bool itemIsMenu() const { return false; }
     QDBusObjectPath menu() const { return QDBusObjectPath(QStringLiteral("/MenuBar")); }
-    QString iconName() const { return {}; }
+    QString iconName() const;
     Zalos::Core::Platform::SniPixmapList iconPixmap() const;
-    QString iconThemePath() const { return {}; }
+    QString iconThemePath() const;
     QString overlayIconName() const { return {}; }
-    Zalos::Core::Platform::SniPixmapList overlayIconPixmap() const { return {}; }
+    Zalos::Core::Platform::SniPixmapList overlayIconPixmap() const;
     QString attentionIconName() const { return {}; }
     Zalos::Core::Platform::SniPixmapList attentionIconPixmap() const { return {}; }
     QString attentionMovieName() const { return {}; }
@@ -129,6 +129,7 @@ public Q_SLOTS:
 Q_SIGNALS:
     void NewTitle();
     void NewIcon();
+    void NewOverlayIcon();
     void NewToolTip();
     void NewStatus(const QString& status);
 
@@ -196,6 +197,9 @@ public:
     static QStringList launcherDesktopFiles();
     static QImage dimmedImage(const QImage& source);
     static QImage symbolicIconImage(const QColor& tint);
+    static QString installSymbolicIcon(const QString& baseDir);
+    static bool installUserSymbolicIcon();
+    static constexpr const char* kSymbolicIconName = "zalos-symbolic";
     void setIconAppearance(bool monochrome, bool panelDark);
     void setAntiPeeking(bool on);
     void setHideStrangers(bool on);
@@ -210,6 +214,10 @@ public:
     QString toolTip() const { return m_toolTip; }
     bool isVisible() const { return m_registered || m_hostAvailable; }
     QImage badgeImage() const { return m_badgeImage; }
+    QImage overlayImage() const { return m_overlayImage; }
+    QString sniIconName() const;
+    QString sniIconThemePath() const { return m_monochromeIcon ? m_symbolicThemeDir : QString(); }
+    SniPixmapList sniOverlayPixmaps() const;
     SniPixmapList sniPixmaps() const;
     SniToolTip sniToolTip() const;
     uint menuRevision() const { return m_menuRevision; }
@@ -259,7 +267,7 @@ private:
     void setupDbus();
     void refreshAvailabilityAsync();
     void setAvailable(bool available);
-    QImage createBadgeImage(int count, bool hasMentions, bool mutedOnly);
+    QImage createBadgeImage(int count, bool hasMentions, bool mutedOnly, bool overlayOnly = false);
     QVariantMap actionProperties(const QAction* action, const QStringList& filter) const;
     void notifyMenuChanged();
     bool syncMarkAllReadAction();
@@ -277,6 +285,8 @@ private:
     bool m_hostAvailable{false};
     quint64 m_probeGen{0};
     QImage m_badgeImage;
+    QImage m_overlayImage;
+    QString m_symbolicThemeDir;
     QString m_toolTip;
     uint m_menuRevision{1};
     QList<QAction*> m_menuActions;

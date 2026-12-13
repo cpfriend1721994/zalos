@@ -43,7 +43,7 @@
   <releases>
     <release version="1.5.4" date="2026-12-13">
       <description>
-        <p>The keyboard can move between the chat list and the conversation: Left or Escape in the message list returns to the chat list, Up in an empty composer moves to the messages, and the chat list takes focus when it appears. Several list labels and counts are computed natively for smoother scrolling.</p>
+        <p>The keyboard can move between the chat list and the conversation: Left or Escape in the message list returns to the chat list, Up in an empty composer moves to the messages, and the chat list takes focus when it appears. The monochrome tray icon is a true symbolic Z that follows the panel colours; it is installed as a full icon theme so panels can resolve it. Zalos sessions in linked devices show the Z in the same round chip as other devices. Several list labels and counts are computed natively for smoother scrolling.</p>
       </description>
     </release>
     <release version="1.5.3" date="2026-12-12">

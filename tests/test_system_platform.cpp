@@ -228,14 +228,22 @@ private slots:
         reply->deleteLater();
     }
 
-    void testMonochromeTrayIconIsSolidDiscWithCutoutMark() {
+    void testMonochromeTrayIconIsTintedZMark() {
         const QColor tint(QStringLiteral("#123456"));
         const QImage icon = Zalos::Core::Platform::SystemTrayController::symbolicIconImage(tint);
         QVERIFY(!icon.isNull());
         QCOMPARE(icon.size(), QSize(64, 64));
         QCOMPARE(icon.pixelColor(0, 0).alpha(), 0);
-        QCOMPARE(icon.pixelColor(32, 4).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 18).alpha(), 0);
+        QCOMPARE(icon.pixelColor(63, 63).alpha(), 0);
+        QCOMPARE(icon.pixelColor(2, 32).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 9).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 14).alpha(), 255);
+        QCOMPARE(icon.pixelColor(28, 32).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 50).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 55).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 11).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 52).alpha(), 0);
+        QCOMPARE(icon.pixelColor(13, 24).alpha(), 0);
         int opaque = 0;
         for (int y = 0; y < icon.height(); ++y) {
             for (int x = 0; x < icon.width(); ++x) {

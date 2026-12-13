@@ -1659,6 +1659,30 @@ private slots:
         const QColor mentionFill = tray.badgeImage().pixelColor(30, 44);
         QVERIFY(mentionFill.red() > 200 && mentionFill.green() < 100);
 
+        QVERIFY(tray.sniIconName().isEmpty());
+        QVERIFY(tray.sniOverlayPixmaps().isEmpty());
+        tray.setIconAppearance(true, false);
+        QCOMPARE(tray.sniIconName(), QStringLiteral("zalos-symbolic"));
+        const QString themeDir = tray.sniIconThemePath();
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/zalos-symbolic.svg")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/zalos-tray/index.theme")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/zalos-tray/scalable/apps/zalos-symbolic.svg")));
+        QVERIFY(QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+                                  + QStringLiteral("/icons/hicolor/scalable/apps/zalos-symbolic.svg")));
+        QCOMPARE(tray.sniOverlayPixmaps().size(), 1);
+        QCOMPARE(tray.overlayImage().pixelColor(0, 0).alpha(), 0);
+        QVERIFY(tray.overlayImage().pixelColor(30, 44).red() > 200);
+        const QColor monoBase = tray.badgeImage().pixelColor(30, 44);
+        QVERIFY2(!(monoBase.red() > 200 && monoBase.green() < 100), "the badge belongs to the overlay, not the symbolic base");
+        tray.setUnreadCount(0, false, false);
+        QVERIFY(tray.sniOverlayPixmaps().isEmpty());
+        QCOMPARE(tray.sniPixmaps().size(), 1);
+        tray.setIconAppearance(false, false);
+        QVERIFY(tray.sniIconName().isEmpty());
+        QVERIFY(tray.sniIconThemePath().isEmpty());
+        tray.setUnreadCount(5, true, true);
+        QVERIFY(tray.sniOverlayPixmaps().isEmpty());
+
         const uint revStart = tray.menuRevision();
         tray.setLanguage(QStringLiteral("en"));
         QVERIFY(tray.menuRevision() > revStart);

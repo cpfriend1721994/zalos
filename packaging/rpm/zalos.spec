@@ -97,6 +97,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 * Sun Dec 13 2026 Zalos Team <dev@zalos.local> - 1.5.4-1
 - Move keyboard focus between the chat list and the conversation with Left, Escape and Up (#81).
 - The chat list takes keyboard focus when it appears.
+- The monochrome tray icon is a symbolic Z that follows the panel colours; installed as a full icon theme; Zalos linked devices use the round chip with the Z.
 - Compute several list labels and counts natively.
 
 * Sat Dec 12 2026 Zalos Team <dev@zalos.local> - 1.5.3-1
