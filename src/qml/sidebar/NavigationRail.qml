@@ -83,13 +83,11 @@ Rectangle {
             border.color: root.color
             border.width: 1.5
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 id: badgeText
                 anchors.centerIn: parent
                 text: btn.badge > 99 ? "99+" : btn.badge
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
             }
@@ -177,16 +175,14 @@ Rectangle {
                 return ThemeManager.railForegroundColor;
             }
 
-            Text {
+            ZText {
                 visible: root.folderBadge === "initials"
                 anchors.centerIn: parent
                 width: folderDisc.width - 6
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: folder.row.initials
-                textFormat: Text.PlainText
                 color: folderDisc.fgColor
-                font.family: Theme.fontFamily
                 font.pixelSize: Math.max(11, Math.floor(folderDisc.width * 0.34))
                 font.weight: Font.Medium
             }
@@ -225,13 +221,10 @@ Rectangle {
             border.color: ThemeManager.railBackgroundColor
             border.width: 1
 
-            Text {
+            ZText {
                 id: folderCountText
                 anchors.centerIn: parent
-                textFormat: Text.PlainText
                 text: folder.row.count > 99 ? "99+" : "" + folder.row.count
-                color: ThemeManager.textColor
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontMicro
                 font.weight: Font.DemiBold
             }
@@ -471,24 +464,19 @@ Rectangle {
                             Layout.fillWidth: true
                             spacing: 2
 
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 Layout.fillWidth: true
                                 text: ZaloClient.currentUserName.length > 0 ? ZaloClient.currentUserName
                                                                             : I18n.t("Tài khoản Zalo", "Zalo account")
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSubtitle
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                             }
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 Layout.fillWidth: true
                                 text: ZaloClient.currentUserPhone.length > 0 ? ZaloClient.currentUserPhone
                                                                              : I18n.t("Xem hồ sơ", "View profile")
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 color: ThemeManager.secondaryTextColor
                             }

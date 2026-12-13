@@ -126,18 +126,15 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: root.mode === "qrImage" ? I18n.t("Chia sẻ mã QR", "Share QR code")
                           : root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
                           : root.mode === "pickContact" ? I18n.t("Gửi danh thiếp", "Send a contact card")
                           : root.mode === "share" ? I18n.t("Chia sẻ tin nhắn", "Share message")
                           : I18n.t("Chuyển tiếp tin nhắn", "Forward message")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -178,24 +175,18 @@ Item {
                     anchors.bottomMargin: 8
                     spacing: 2
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         text: root.mode === "message" || root.mode === "messages" ? I18n.t("Nội dung tin nhắn:", "Message content:")
                                                       : I18n.t("Danh thiếp:", "Contact card:")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                     }
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         text: ZaloClient.ui.forwardSourcePreview.length > 0
                               ? ZaloClient.ui.forwardSourcePreview
                               : I18n.t("[Tin nhắn / Tệp đính kèm]", "[Message / Attachment]")
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
                         elide: Text.ElideRight
                         maximumLineCount: 2
                         wrapMode: Text.Wrap
@@ -253,13 +244,10 @@ Item {
                             }
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             anchors.fill: parent
                             text: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
                                                               : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
                             visible: !filterInput.text && !filterInput.activeFocus
                         }
@@ -278,10 +266,8 @@ Item {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 text: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 color: ThemeManager.secondaryTextColor
@@ -342,22 +328,16 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: rowItem.rowName
-                            textFormat: Text.PlainText
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                             elide: Text.ElideRight
                         }
-                        Text {
+                        ZText {
                             visible: rowItem.rowSub.length > 0
                             Layout.fillWidth: true
                             text: TextUtils.flattenLines(rowItem.rowSub)
-                            textFormat: Text.PlainText
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                             elide: Text.ElideRight

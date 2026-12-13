@@ -226,23 +226,18 @@ Item {
                     Layout.fillWidth: true
                     spacing: Theme.dp(2)
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Tìm & thêm bạn", "Find & add people")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontTitle
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                         elide: Text.ElideRight
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Tìm theo tên trong danh bạ, hoặc số điện thoại / @username trên Zalo.",
                                      "Search contacts by name, or find anyone on Zalo by phone or @username.")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                         wrapMode: Text.WordWrap
@@ -300,11 +295,9 @@ Item {
                                 border.color: modePill.on ? Theme.zaloBlue : ThemeManager.borderColor
                                 border.width: 1
 
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     anchors.centerIn: parent
                                     text: I18n.t(modePill.vi, modePill.en)
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: modePill.on ? Font.DemiBold : Font.Normal
                                     color: modePill.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
@@ -370,11 +363,9 @@ Item {
                             running: root.searching && root.windowShowing
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Đang tìm người dùng trên Zalo…", "Looking up user on Zalo…")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                             wrapMode: Text.WordWrap
@@ -390,16 +381,14 @@ Item {
                         border.color: Theme.badgeRed
                         border.width: 1
 
-                        Text {
+                        ZText {
                             id: errorText
-                            textFormat: Text.PlainText
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.margins: Theme.dp(10)
                             text: root.searchError
                             color: Theme.badgeRed
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap
                         }
@@ -410,11 +399,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: Theme.dp(6)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Trong danh bạ & nhóm chung (%1)", "In contacts & shared groups (%1)").arg(localMatchesModel.count)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold
                             color: ThemeManager.secondaryTextColor
@@ -464,23 +451,17 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: Theme.dp(2)
 
-                                        Text {
-                                            textFormat: Text.PlainText
+                                        ZText {
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                             text: localRow.name
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontBody
                                             font.weight: Font.DemiBold
-                                            color: ThemeManager.textColor
                                         }
 
-                                        Text {
-                                            textFormat: Text.PlainText
+                                        ZText {
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                             text: localRow.subtitle
-                                            font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontCaption
                                             color: ThemeManager.secondaryTextColor
                                         }
@@ -546,26 +527,22 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: Theme.dp(2)
 
-                                        Text {
-                                            textFormat: Text.PlainText
+                                        ZText {
                                             Layout.fillWidth: true
                                             text: root.foundName
-                                            font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSubtitle
                                             font.weight: Font.DemiBold
                                             color: foundProfileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.textColor
                                             elide: Text.ElideRight
                                         }
 
-                                        Text {
-                                            textFormat: Text.PlainText
+                                        ZText {
                                             Layout.fillWidth: true
                                             text: root.foundIsFriend
                                                   ? I18n.t("Đã là bạn bè", "Already friends")
                                                   : (root.foundProfile.subtitle.length > 0
                                                      ? root.foundProfile.subtitle
                                                      : I18n.t("Người dùng Zalo", "Zalo user"))
-                                            font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontCaption
                                             color: root.foundIsFriend ? Theme.onlineGreen : ThemeManager.secondaryTextColor
                                             elide: Text.ElideRight
@@ -592,12 +569,10 @@ Item {
                                 placeholderText: I18n.t("Lời chào kết bạn", "Greeting message")
                             }
 
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 visible: root.requestMessage.length > 0
                                 Layout.fillWidth: true
                                 text: root.requestMessage
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 color: root.requestOk ? Theme.onlineGreen : Theme.badgeRed
                                 wrapMode: Text.WordWrap
@@ -656,15 +631,12 @@ Item {
                                 color: Theme.zaloBlueTonalText
                             }
 
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 Layout.fillWidth: true
                                 wrapMode: Text.WordWrap
                                 text: I18n.t("Tìm theo tên sẽ lọc bạn bè và người quen trong nhóm chung. Để tìm người lạ trên Zalo, nhập số điện thoại hoặc @username.",
                                              "Name search covers friends and people in shared groups. To find new people on Zalo, enter a phone number or @username.")
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
-                                color: ThemeManager.textColor
                             }
                         }
                     }

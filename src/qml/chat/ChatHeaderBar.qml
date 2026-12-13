@@ -75,15 +75,12 @@ Rectangle {
             Layout.maximumWidth: 1 / 0
             spacing: 2
 
-            Text {
+            ZText {
                 text: ZaloClient.currentConversationName.length > 0
                       ? ZaloClient.currentConversationName
                       : I18n.t("Người dùng Zalo", "Zalo user")
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
                 font.weight: Font.DemiBold
                 font.pixelSize: Theme.fontSubtitle
-                color: ThemeManager.textColor
                 font.underline: headerNameMouse.containsMouse
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -111,10 +108,9 @@ Rectangle {
                     color: Theme.onlineGreen
                 }
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    textFormat: Text.PlainText
                     text: {
                         if (ZaloClient.currentConversationIsCloud) return "";
                         if (ZaloClient.currentConversationIsGroup) {
@@ -128,7 +124,6 @@ Rectangle {
                         if (ZaloClient.currentConversationStatus.length > 0) return ZaloClient.currentConversationStatus;
                         return ZaloClient.currentConversationHasPresence ? I18n.t("Truy cập gần đây", "Recently active") : "";
                     }
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: (!ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline)
                            ? Theme.onlineGreen

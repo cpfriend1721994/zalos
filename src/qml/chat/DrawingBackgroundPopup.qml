@@ -110,14 +110,11 @@ ZPopup {
             Layout.fillWidth: true
             spacing: Theme.dp(8)
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Nền bản vẽ", "Drawing background")
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
 
             ZIconButton {
@@ -154,13 +151,10 @@ ZPopup {
             Layout.fillWidth: true
             spacing: Theme.dp(10)
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Chọn một màu, sau đó bấm \"Dùng màu này\"", "Pick a colour, then press \"Use this colour\"")
-                textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 color: ThemeManager.secondaryTextColor
             }
 
@@ -194,11 +188,9 @@ ZPopup {
                 Item { Layout.fillWidth: true }
             }
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Màu đang chọn: ", "Selected: ") + bgPopup.pickedName()
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }
@@ -211,11 +203,9 @@ ZPopup {
                 color: bgPopup.pickedColor
                 border.width: 1
                 border.color: ThemeManager.borderColor
-                Text {
+                ZText {
                     anchors.centerIn: parent
                     text: I18n.t("Xem trước", "Preview")
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: bgPopup.pickedColor === "#2B2B2B" ? "#FFFFFF" : "#2A2621"
                 }
@@ -240,23 +230,18 @@ ZPopup {
 
             Item { Layout.fillHeight: true }
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: I18n.t("Chưa chọn ảnh nào", "No picture chosen yet")
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 color: ThemeManager.secondaryTextColor
             }
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: I18n.t("Chọn ảnh từ máy, rồi kéo khung để lấy phần làm nền (tỉ lệ 3:2)",
                              "Pick a picture from your computer, then drag the frame over the part to use (3:2)")
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }
@@ -275,13 +260,10 @@ ZPopup {
             Layout.fillWidth: true
             spacing: Theme.dp(10)
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Kéo khung (tỉ lệ 3:2) để chọn phần làm nền", "Drag the frame (3:2) over the part to use as background")
-                textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 color: ThemeManager.secondaryTextColor
             }
 
@@ -302,13 +284,10 @@ ZPopup {
                     onStatusChanged: if (cropImage.status === Image.Ready) bgPopup.fitFrame()
                 }
 
-                Text {
+                ZText {
                     anchors.centerIn: cropArea
                     visible: !bgPopup.hasPicture
                     text: I18n.t("Chọn ảnh để cắt phần làm nền", "Pick a picture to crop the background from")
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
 

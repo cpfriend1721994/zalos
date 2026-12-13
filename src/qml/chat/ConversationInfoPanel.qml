@@ -180,13 +180,9 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 12
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: ThemeManager.textColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 text: root.confirmAction === "disperse"
                       ? I18n.t("Tất cả thành viên sẽ bị xóa khỏi nhóm và tin nhắn nhóm sẽ không còn. Không thể hoàn tác.",
                                "Everyone is removed and the group's messages are gone. This cannot be undone.")
@@ -262,13 +258,10 @@ Rectangle {
                                     name: ownerPickRow.modelData.name
                                 }
 
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: ownerPickRow.modelData.name
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: ownerPickRow.picked ? Font.DemiBold : Font.Normal
                                     color: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                 }
@@ -326,14 +319,10 @@ Rectangle {
         title: I18n.t("Xóa nhắc hẹn này?", "Delete this reminder?")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.removeReminder(removeReminderConfirm.pendingId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     ZConfirmDialog {
@@ -364,12 +353,11 @@ Rectangle {
                 ZTextField { id: remDate; Layout.fillWidth: true; placeholderText: "dd/MM/yyyy" }
                 ZTextField { id: remTime; Layout.preferredWidth: 90; placeholderText: "HH:mm" }
             }
-            Text {
+            ZText {
                 visible: (remDate.text.length > 0 || remTime.text.length > 0) && root.reminderMs() < 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Nhập ngày dd/MM/yyyy và giờ HH:mm trong tương lai.", "Enter a future date as dd/MM/yyyy and time as HH:mm.")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: Theme.badgeRed
             }
@@ -436,12 +424,10 @@ Rectangle {
             }
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: qa.caption
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
             wrapMode: Text.WordWrap
@@ -476,13 +462,11 @@ Rectangle {
                     onClicked: ZaloClient.ui.toggleConversationInfo()
                 }
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Thông tin hội thoại", "Conversation info")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -639,16 +623,13 @@ Rectangle {
                             Layout.preferredHeight: Theme.dp(24)
                         }
 
-                        Text {
+                        ZText {
                             visible: !nameEditRow.isEditingName
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: ZaloClient.currentConversationName
-                            textFormat: Text.PlainText
-                            font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontTitle
-                            color: ThemeManager.textColor
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
@@ -776,12 +757,9 @@ Rectangle {
                         color: ThemeManager.dividerColor
                     }
 
-                    Text {
+                    ZText {
                         text: I18n.t("Cài đặt nhóm", "Group settings")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
                     Rectangle {
@@ -795,13 +773,10 @@ Rectangle {
                             anchors.rightMargin: Theme.dp(12)
                             spacing: Theme.dp(8)
                             ZIcon { name: "settings"; size: 16; color: ThemeManager.iconColor }
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: I18n.t("Quản lý nhóm", "Manage group")
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
                             }
                             ZIcon { name: "chevron_right"; size: 14; color: ThemeManager.secondaryTextColor }
                         }
@@ -832,11 +807,9 @@ Rectangle {
                                 color: Theme.badgeRed
                             }
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: I18n.t("Rời nhóm", "Leave group")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 color: Theme.badgeRed
                             }
                         }
@@ -862,11 +835,9 @@ Rectangle {
                             anchors.rightMargin: Theme.dp(12)
                             spacing: Theme.dp(8)
                             ZIcon { name: "trash"; size: 16; color: Theme.badgeRed }
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: I18n.t("Giải tán nhóm", "Disband group")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 color: Theme.badgeRed
                             }
                         }
@@ -922,13 +893,10 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 6
                         ZIcon { name: "timer"; size: 16; color: ThemeManager.accentTonalTextColor }
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                             wrapMode: Text.WordWrap
                             Layout.minimumWidth: Theme.dp(90)
                         }
@@ -972,14 +940,10 @@ Rectangle {
                         anchors.leftMargin: 4
                         spacing: 8
                         ZIcon { name: hideRow.hiddenNow ? "eye" : "eye_off"; size: 16; color: ThemeManager.secondaryTextColor }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: hideRow.hiddenNow ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
                                                     : I18n.t("Ẩn trò chuyện", "Hide conversation")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
                     }
                     MouseArea {
@@ -1010,13 +974,10 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
                         ZIcon { name: "reminder"; size: 16; color: Theme.zaloBlue }
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Nhắc hẹn", "Reminders")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                         Rectangle {
                             Layout.preferredWidth: Theme.dp(26)
@@ -1090,12 +1051,10 @@ Rectangle {
                                         font.pixelSize: Theme.fontBody
                                         color: ThemeManager.textColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         visible: text.length > 0
                                         text: root.dueLabel(remRow.remStartTime)
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -1144,20 +1103,14 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
                         ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Thành viên", "Members") + " (" + Math.max(ZaloClient.currentConversationMemberCount, root.membersCount) + ")"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             visible: root.membersCount > root.memberLimit
                             text: root.showAllMembers ? I18n.t("Thu gọn", "Collapse") : I18n.t("Xem tất cả", "Show all")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: Theme.zaloBlue
                             MouseArea {
@@ -1179,14 +1132,12 @@ Rectangle {
                             height: Theme.dp(16)
                             running: membersLoadingRow.visible && visible
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối để xem thành viên", "Connect to see members")
                                   : ZaloClient.currentConversationMemberCount > 0 ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
                                   : I18n.t("Chưa có thành viên nào", "No members yet")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -1236,21 +1187,16 @@ Rectangle {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 0
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: (memberRow.memberName.length > 0 ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
                                               + (memberRow.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
                                         color: memberRow.memberName.length > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         visible: memberRow.memberRole !== "member"
                                         text: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: Theme.zaloBlue
                                     }
@@ -1355,12 +1301,9 @@ Rectangle {
                     RowLayout {
                         spacing: 8
                         ZIcon { name: "image"; size: 16; color: Theme.zaloBlue }
-                        Text {
+                        ZText {
                             text: I18n.t("Ảnh/Video", "Photos/Videos") + (root.sharedMediaCount > 0 ? " (" + root.sharedMediaCount + ")" : "")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                     }
                     GridLayout {
@@ -1428,27 +1371,21 @@ Rectangle {
                         Layout.topMargin: 8
                         spacing: 8
                         ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
-                        Text {
+                        ZText {
                             text: I18n.t("File", "Files") + (root.sharedFilesCount > 0 ? " (" + root.sharedFilesCount + ")" : "")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                     }
                     Repeater {
                         model: Math.min(5, root.sharedFilesCount)
-                        delegate: Text {
+                        delegate: ZText {
                             id: fileLine
                             required property int index
                             readonly property var cellData: root.sharedFiles[fileLine.index] || ({})
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText
                             text: JsonField.str(fileLine.cellData, "title")
                             elide: Text.ElideMiddle
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.textColor
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
@@ -1469,25 +1406,20 @@ Rectangle {
                         Layout.topMargin: 8
                         spacing: 8
                         ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
-                        Text {
+                        ZText {
                             text: I18n.t("Link", "Links") + (root.sharedLinksCount > 0 ? " (" + root.sharedLinksCount + ")" : "")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                     }
                     Repeater {
                         model: Math.min(5, root.sharedLinksCount)
-                        delegate: Text {
+                        delegate: ZText {
                             id: linkLine
                             required property int index
                             readonly property var cellData: root.sharedLinks[linkLine.index] || ({})
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText
                             text: JsonField.str(linkLine.cellData, "title")
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: Theme.linkColor
                             MouseArea {

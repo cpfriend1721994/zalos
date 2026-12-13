@@ -116,25 +116,20 @@ Rectangle {
             }
             Timer { id: searchDebounce; interval: 200; onTriggered: bar.runSearch() }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 text: I18n.t("Tìm tin nhắn trong cuộc trò chuyện (không cần dấu)...",
                              "Search messages in this conversation...")
                 color: ThemeManager.secondaryTextColor
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 visible: !inChatSearchInput.text && !inChatSearchInput.preeditText && !inChatSearchInput.activeFocus
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             visible: !TextUtils.isBlank(inChatSearchInput.text) || !TextUtils.isBlank(inChatSearchInput.preeditText)
             text: bar.hits.length === 0
                   ? I18n.t("Không có kết quả trong tin đã tải", "No results in loaded messages")
                   : (bar.hits.length - bar.cursor) + "/" + bar.hits.length
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: bar.hits.length === 0 ? ThemeManager.secondaryTextColor : Theme.zaloBlue
         }
@@ -222,7 +217,7 @@ Rectangle {
         contentItem: ColumnLayout {
             spacing: 0
 
-            Text {
+            ZText {
                 id: resultsHeader
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
@@ -230,7 +225,6 @@ Rectangle {
                 Layout.topMargin: 8
                 Layout.bottomMargin: 4
                 text: I18n.t("%1 kết quả trong cuộc trò chuyện", "%1 results in this conversation").arg(bar.hits.length)
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 color: ThemeManager.secondaryTextColor

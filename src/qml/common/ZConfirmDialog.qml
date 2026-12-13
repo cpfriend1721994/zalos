@@ -55,14 +55,11 @@ ZPopup {
             root.accept();
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             visible: root.title.length > 0
             text: root.title
             wrapMode: Text.Wrap
-            color: ThemeManager.textColor
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontTitle
             font.weight: Font.DemiBold
         }

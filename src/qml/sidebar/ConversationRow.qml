@@ -122,7 +122,7 @@ Rectangle {
                 size: 20
                 color: "#FFFFFF"
             }
-            Text {
+            ZText {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -131,10 +131,8 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(4)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                textFormat: Text.PlainText
                 text: conversationRow.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim", "Pin")
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
             MouseArea {
@@ -160,7 +158,7 @@ Rectangle {
                 size: 20
                 color: "#FFFFFF"
             }
-            Text {
+            ZText {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -169,10 +167,8 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(4)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                textFormat: Text.PlainText
                 text: conversationRow.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
             MouseArea {
@@ -204,7 +200,7 @@ Rectangle {
                 size: 20
                 color: "#FFFFFF"
             }
-            Text {
+            ZText {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -213,12 +209,10 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(4)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                textFormat: Text.PlainText
                 text: ZaloClient.isConversationArchived(conversationRow.id)
                       ? I18n.t("Hội thoại chính", "Main chats")
                       : I18n.t("Hội thoại khác", "Other chats")
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
             MouseArea {
@@ -303,26 +297,21 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(20)
 
-                Text {
+                ZText {
                     text: conversationRow.name !== ""
                           ? conversationRow.name
                           : (conversationRow.isGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
                     font.weight: (conversationRow.unreadCount > 0) ? Font.DemiBold : Font.Normal
                     font.pixelSize: Theme.fontBodyLarge
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     visible: text !== ""
                     text: TextUtils.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
                                                  (conversationRow.initialNow - conversationRow.lastTs) < 604800000 ? conversationRow.now : conversationRow.initialNow,
                                                  I18n.currentLanguage === "en")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: conversationRow.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -334,7 +323,7 @@ Rectangle {
                 Layout.preferredHeight: Theme.dp(18)
                 spacing: Theme.dp(6)
 
-                Text {
+                ZText {
                     text: {
                         if (conversationRow.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
                         if (conversationRow.isTyping) return I18n.t("Đang soạn tin...", "Typing...");
@@ -356,10 +345,7 @@ Rectangle {
                         }
                         return I18n.t("Chưa có tin nhắn", "No messages yet");
                     }
-                    textFormat: Text.PlainText
                     font.italic: conversationRow.isTyping
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: conversationRow.isTyping ? Theme.zaloBlue
                          : (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
                          : (conversationRow.lastMessage === "" && conversationRow.isOnline) ? Theme.onlineGreen
@@ -384,7 +370,7 @@ Rectangle {
                     radius: Theme.dp(3)
                     color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
 
-                    Text {
+                    ZText {
                         id: tagText
                         objectName: "convTagText"
                         anchors.verticalCenter: tagPill.verticalCenter
@@ -394,9 +380,7 @@ Rectangle {
                         anchors.rightMargin: Theme.dp(4)
                         horizontalAlignment: Text.AlignHCenter
                         text: conversationRow.tag ? conversationRow.tag : ""
-                        textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontMicro
                         font.weight: Font.DemiBold
                         color: "#FFFFFF"
@@ -426,10 +410,9 @@ Rectangle {
                     radius: Theme.dp(10)
                     color: Theme.zaloBlue
                     visible: conversationRow.hasUnreadMention && conversationRow.unreadCount > 0
-                    Text {
+                    ZText {
                         anchors.centerIn: parent
                         text: "@"
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         font.weight: Font.DemiBold
                         color: "#FFFFFF"
@@ -452,12 +435,10 @@ Rectangle {
                         NumberAnimation { duration: 180; easing.type: Easing.OutBack }
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         id: unreadBadgeText
                         anchors.centerIn: parent
                         text: conversationRow.unreadCount > 99 ? "99+" : conversationRow.unreadCount
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: "#FFFFFF"

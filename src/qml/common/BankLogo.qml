@@ -35,16 +35,14 @@ Item {
             sourceSize.height: Math.max(32, root.implicitHeight * 2)
         }
 
-        Text {
+        ZText {
             anchors.centerIn: parent
             visible: root.logoUrl === ""
-            textFormat: Text.PlainText
             text: root.shortName !== "" ? root.shortName : "•"
             width: plate.width - Theme.dp(8)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             font.capitalization: Font.AllUppercase
-            font.family: Theme.fontFamily
             font.pixelSize: Math.max(Theme.fontTiny, root.size * 0.34)
             font.weight: Font.DemiBold
             color: "#1B2A4A"

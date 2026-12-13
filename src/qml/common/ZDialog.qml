@@ -41,17 +41,14 @@ ZPopup {
                 Layout.preferredHeight: Theme.dp(32)
             }
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 visible: root.title !== ""
-                textFormat: Text.PlainText
                 text: root.title
                 wrapMode: Text.Wrap
                 horizontalAlignment: root.titleCentered ? Text.AlignHCenter : Text.AlignLeft
-                font.family: Theme.fontFamily
                 font.pixelSize: root.titlePixelSize
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
 
             ZIconButton {

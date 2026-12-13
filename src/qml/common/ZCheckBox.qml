@@ -41,8 +41,7 @@ Item {
             color: Theme.textOnColor
         }
     }
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         id: label
         visible: root.text.length > 0
         anchors.left: box.right
@@ -51,8 +50,6 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         wrapMode: Text.WordWrap
         text: root.text
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBody
         color: root.enabled ? ThemeManager.textColor : ThemeManager.secondaryTextColor
     }
     MouseArea {

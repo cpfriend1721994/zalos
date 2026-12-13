@@ -70,25 +70,19 @@ Rectangle {
                 Layout.minimumWidth: 0
                 spacing: 2
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     text: soundPicker.title
-                    font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
                     wrapMode: Text.WordWrap
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     visible: soundPicker.subtitle.length > 0
                     text: soundPicker.subtitle
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                     wrapMode: Text.WordWrap
@@ -120,14 +114,12 @@ Rectangle {
                     border.color: soundCombo.activeFocus ? Theme.zaloBlue : ThemeManager.controlBorderColor
                     border.width: 1
                 }
-                contentItem: Text {
-                    textFormat: Text.PlainText
+                contentItem: ZText {
                     leftPadding: Theme.dp(10)
                     rightPadding: Theme.dp(24)
                     width: soundCombo.availableWidth
                     text: soundCombo.displayText
                     font: soundCombo.font
-                    color: ThemeManager.textColor
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                 }
@@ -166,12 +158,9 @@ Rectangle {
                     width: soundCombo.width - Theme.dp(8)
                     height: Theme.dp(32)
                     highlighted: soundCombo.highlightedIndex === soundDel.index
-                    contentItem: Text {
-                        textFormat: Text.PlainText
+                    contentItem: ZText {
                         text: soundDel.label
                         color: soundCombo.currentIndex === soundDel.index ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                     }

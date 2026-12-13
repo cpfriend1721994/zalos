@@ -52,14 +52,10 @@ ZPopup {
         title: I18n.t("Xóa tin nhắn nhanh này?", "Delete this quick message?")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.deleteQuickMessage(quickMsgPopup.deleteTargetId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
 
@@ -79,13 +75,10 @@ ZPopup {
             Layout.leftMargin: 4
             Layout.topMargin: 2
             spacing: 6
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Tin nhắn nhanh", "Quick messages")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
             Rectangle {
                 width: Theme.dp(26)
@@ -205,23 +198,18 @@ ZPopup {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: "/" + JsonField.str(qmRow.modelData, "keyword")
-                            textFormat: Text.PlainText
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold
                             color: Theme.zaloBlue
                             elide: Text.ElideRight
                         }
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: JsonField.str(qmRow.modelData, "text") + (JsonField.flag(qmRow.modelData, "hasMedia") ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
-                            textFormat: Text.PlainText
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.textColor
                             elide: Text.ElideRight
                         }
                     }

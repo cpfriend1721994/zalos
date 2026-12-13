@@ -66,13 +66,11 @@ Rectangle {
         width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))
         radius: Theme.dp(9)
         color: Theme.badgeRed
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             id: countText
             anchors.centerIn: parent
             text: root.count > 99 ? "99+" : TextUtils.numberText(root.count)
             color: "#FFFFFF"
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
         }

@@ -103,13 +103,11 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
-                        Text {
+                        ZText {
                             text: I18n.t("Trợ lý Kiki", "Kiki Assistant")
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSubtitle
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
                         Rectangle {
@@ -117,25 +115,22 @@ Rectangle {
                             radius: height / 2
                             implicitWidth: statusText.implicitWidth + Theme.dp(12)
                             color: ZaloClient.kikiAvailable ? ThemeManager.accentTonalColor : ThemeManager.hoverColor
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 id: statusText
                                 anchors.centerIn: parent
                                 text: ZaloClient.kikiAvailable ? I18n.t("Sẵn sàng", "Ready")
                                                               : I18n.t("Chế độ mẫu tin nhắn", "Template Mode")
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontTiny
                                 color: ZaloClient.kikiAvailable ? Theme.onlineGreen : ThemeManager.secondaryTextColor
                             }
                         }
                     }
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         Layout.minimumWidth: 0
                         text: I18n.t("Soạn thảo văn bản, tóm tắt và hỗ trợ bán hàng", "Text drafting, summaries and sales productivity")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                     }
@@ -194,20 +189,17 @@ Rectangle {
                             }
                         }
 
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             Layout.minimumWidth: 0
                             text: I18n.t("Xin chào, tôi là Trợ lý Kiki!", "Hello, I am Kiki Assistant!")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontTitleLarge
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             Layout.maximumWidth: 520
@@ -215,7 +207,6 @@ Rectangle {
                             wrapMode: Text.WordWrap
                             text: I18n.t("Tôi có thể hỗ trợ bạn soạn thảo tin nhắn, tóm tắt cuộc họp, viết email và hỗ trợ kinh doanh với zBusiness.",
                                          "I can assist you with message drafting, meeting summaries, and productivity tools.")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -265,24 +256,18 @@ Rectangle {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 3
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
                                         Layout.minimumWidth: 0
                                         text: cap.title
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
                                         Layout.minimumWidth: 0
                                         text: cap.desc
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -429,9 +414,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: 5
                                 ZIcon { name: "copy"; size: 13; color: ThemeManager.secondaryTextColor }
-                                Text {
+                                ZText {
                                     text: I18n.t("Sao chép", "Copy")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
@@ -458,9 +442,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: 5
                                 ZIcon { name: "send"; size: 13; color: ThemeManager.accentTonalTextColor }
-                                Text {
+                                ZText {
                                     text: I18n.t("Chèn vào chat", "Send to chat")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.accentTonalTextColor
                                     font.weight: Font.DemiBold

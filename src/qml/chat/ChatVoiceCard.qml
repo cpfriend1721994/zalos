@@ -57,14 +57,12 @@ RowLayout {
             onClicked: (mouse) => ZaloClient.voicePlayback.seekVoice(Math.round(mouse.x / width * ZaloClient.voicePlayback.voiceDuration))
         }
     }
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         readonly property int secs: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
             ? Math.round(ZaloClient.voicePlayback.voicePosition / 1000)
             : (voiceRow.isVoice ? Math.round(JsonField.num(voiceRow.extra, "durationMs") / 1000) : 0)
         visible: secs > 0 || voiceRow.playing
         text: Math.floor(secs / 60) + ":" + TextUtils.padTwo(secs % 60)
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }
@@ -75,15 +73,12 @@ RowLayout {
         Layout.preferredWidth: speedLabel.implicitWidth + 14
         radius: 10
         color: speedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             id: speedLabel
             anchors.centerIn: parent
             text: ZaloClient.voicePlayback.voicePlaybackRate + "×"
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
         MouseArea {
             id: speedMouse

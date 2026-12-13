@@ -132,16 +132,13 @@ Item {
                     color: Theme.zaloBlue
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: root.votersPage
                           ? I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                           : I18n.t("Bình chọn", "Poll")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -174,12 +171,9 @@ Item {
                         Layout.alignment: Qt.AlignHCenter
                         running: pollLoadingBox.visible
                     }
-                    Text {
+                    ZText {
                         Layout.alignment: Qt.AlignHCenter
-                        textFormat: Text.PlainText
                         text: I18n.t("Đang tải bình chọn…", "Loading poll…")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         color: ThemeManager.secondaryTextColor
                     }
                 }
@@ -215,35 +209,31 @@ Item {
                             color: ThemeManager.textColor
                         }
 
-                        Text {
+                        ZText {
                             visible: root.creatorName !== ""
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText
                             text: I18n.t("Tạo bởi ", "Created by ")
                                   + (root.creatorIsMe ? I18n.t("Bạn", "you") : root.creatorName)
                                   + (root.createdTime > 0
                                      ? " · " + Qt.formatDateTime(new Date(root.createdTime), "dd/MM/yyyy") : "")
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
 
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t(root.settingsVi, root.settingsEn)
                             elide: Text.ElideRight
                             wrapMode: Text.Wrap
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
 
-                        Text {
+                        ZText {
                             visible: root.voterCount > 0
                             text: I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                                   + (root.canViewVoters ? "  ›" : "")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.underline: dlgVotersMouse.containsMouse && root.canViewVoters
                             color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -269,8 +259,7 @@ Item {
                             implicitHeight: reasonLbl.implicitHeight + 16
                             radius: 8
                             color: ThemeManager.inputFillColor
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 id: reasonLbl
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -278,9 +267,7 @@ Item {
                                 anchors.margins: 10
                                 text: reasonBox.message
                                 wrapMode: Text.Wrap
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
-                                color: ThemeManager.textColor
                             }
                         }
 
@@ -325,14 +312,10 @@ Item {
                                         checked: optRow.chosen
                                         onClicked: draft.toggle(optRow.optionId)
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: optRow.modelData.content
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
-                                        color: ThemeManager.textColor
                                     }
                                     ZIcon {
                                         visible: !root.canVote && optRow.voted
@@ -353,11 +336,9 @@ Item {
                                             }
                                         }
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         visible: !root.hideResults
                                         text: optRow.modelData.votes + " · " + optRow.modelData.percent + "%"
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -402,14 +383,10 @@ Item {
                                         checked: addedRow.voted
                                         onClicked: draft.toggleAdded(addedRow.index)
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
-                                        color: ThemeManager.textColor
                                     }
                                     ZIconButton {
                                         Layout.preferredWidth: Theme.dp(26)
@@ -454,8 +431,7 @@ Item {
                 Item {
                     id: votersPagePane
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         visible: !root.canViewVoters
                         anchors.top: parent.top
                         anchors.left: parent.left
@@ -464,8 +440,6 @@ Item {
                         text: root.anonymous
                               ? I18n.t("Người tham gia không thể thấy người khác bình chọn.", "Participants can't see who voted.")
                               : I18n.t("Bạn chỉ thấy người bình chọn sau khi đã bình chọn.", "You'll see the voters after you vote.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         color: ThemeManager.secondaryTextColor
                     }
 
@@ -503,27 +477,21 @@ Item {
                                     anchors.right: parent.right
                                     anchors.top: parent.top
                                     spacing: Theme.dp(8)
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: voterEntry.label
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
                                     Rectangle {
                                         Layout.preferredHeight: Theme.dp(20)
                                         Layout.preferredWidth: pillText.implicitWidth + Theme.dp(16)
                                         radius: Theme.dp(10)
                                         color: Theme.zaloBlueLight
-                                        Text {
+                                        ZText {
                                             id: pillText
                                             anchors.centerIn: parent
                                             text: voterEntry.votes + " · " + voterEntry.percent + "%"
-                                            textFormat: Text.PlainText
-                                            font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
                                             font.weight: Font.DemiBold
                                             color: Theme.zaloBlueTonalText
@@ -546,16 +514,14 @@ Item {
                                 }
                             }
 
-                            Text {
+                            ZText {
                                 visible: voterEntry.kind === "empty"
                                 anchors.left: parent.left
                                 anchors.leftMargin: Theme.dp(42)
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: voterEntry.label
-                                textFormat: Text.PlainText
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 color: ThemeManager.secondaryTextColor
                             }
@@ -571,14 +537,10 @@ Item {
                                     avatarUrl: voterEntry.avatar
                                     name: voterEntry.label
                                 }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     text: voterEntry.label
-                                    textFormat: Text.PlainText
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
-                                    color: ThemeManager.textColor
                                 }
                                 Rectangle {
                                     visible: voterEntry.isMe
@@ -586,12 +548,10 @@ Item {
                                     Layout.preferredWidth: meTag.implicitWidth + Theme.dp(12)
                                     radius: Theme.dp(9)
                                     color: Theme.zaloBlueLight
-                                    Text {
+                                    ZText {
                                         id: meTag
                                         anchors.centerIn: parent
                                         text: I18n.t("Bạn", "You")
-                                        textFormat: Text.PlainText
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         font.weight: Font.DemiBold
                                         color: Theme.zaloBlueTonalText
@@ -640,13 +600,10 @@ Item {
         title: I18n.t("Khóa bình chọn?", "Close this poll?")
         okText: I18n.t("Khóa bình chọn", "Close poll")
         danger: true
-        Text {
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: ZaloClient.lockPoll(root.pollId)
     }
@@ -655,13 +612,10 @@ Item {
         id: discardConfirm
         title: I18n.t("Thoát bình chọn?", "Leave the poll?")
         okText: I18n.t("Thoát", "Leave")
-        Text {
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: {
             draft.markClean();

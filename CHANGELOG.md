@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Calls and Polls:** call device labels and selection, and poll voting and poll creation drafts, are native; the poll dialog keeps no script arrays.
 - **Business Tools:** catalog, product, auto-reply and profile data are parsed into typed views, and labels come from native helpers.
 - **Sidebar and Settings:** menu placement and variant-row reads are native helpers; appearance previews use literal colour tables.
+- **Text Labels:** labels across chats, settings, dialogs and modals use one shared text component with the theme's font, size and colour as defaults, instead of repeating them on every label.
+- **Settings Lists:** linked devices, storage cache items and reaction options come from native rows, so the settings tabs no longer loop over untyped data in script.
 - **QML AOT Coverage:** 99.40 % of QML bindings and functions now compile to C++ (up from 99.07 %).
 
 ## [1.5.3] - 2026-12-12

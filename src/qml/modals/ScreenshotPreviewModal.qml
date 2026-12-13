@@ -147,13 +147,10 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.dp(10)
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: I18n.t("Xem trước ảnh chụp", "Screenshot preview")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
                 Rectangle {
@@ -165,13 +162,11 @@ Item {
                     implicitWidth: sizePillText.implicitWidth + Theme.dp(16)
                     implicitHeight: Theme.dp(24)
 
-                    Text {
+                    ZText {
                         id: sizePillText
                         anchors.centerIn: parent
-                        textFormat: Text.PlainText
                         text: ZaloClient.screenshot.imageWidth + " × " + ZaloClient.screenshot.imageHeight
                               + (ZaloClient.screenshot.aspectRatioLabel.length > 0 ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                     }
@@ -196,21 +191,19 @@ Item {
                 radius: Theme.radiusSmall
                 color: Theme.zaloBlueLight
 
-                Text {
+                ZText {
                     id: modeHintText
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: Theme.dp(12)
                     anchors.rightMargin: Theme.dp(12)
-                    textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     text: root.mode === "mosaic"
                           ? I18n.t("Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details")
                           : (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop
                              ? I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp", "Drag across the image to select a region of the Zalos window")
                              : I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region"))
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.Medium
                     color: Theme.zaloBlueTonalText
@@ -288,12 +281,10 @@ Item {
                     radius: Theme.dp(4)
                     color: "#CC0F172A"
 
-                    Text {
+                    ZText {
                         id: dragDimText
                         anchors.centerIn: parent
-                        textFormat: Text.PlainText
                         text: root.selPixelW + " × " + root.selPixelH
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: Theme.textOnColor

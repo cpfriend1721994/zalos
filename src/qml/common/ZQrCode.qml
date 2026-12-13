@@ -55,15 +55,12 @@ Rectangle {
 
                 contentItem: ColumnLayout {
                     spacing: Theme.dp(12)
-                    Text {
+                    ZText {
                         Layout.alignment: Qt.AlignHCenter
                         visible: root.zoomCaption.length > 0
-                        textFormat: Text.PlainText
                         text: root.zoomCaption
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSubtitle
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
                     Image {
                         Layout.alignment: Qt.AlignHCenter

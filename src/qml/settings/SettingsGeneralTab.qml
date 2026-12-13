@@ -130,8 +130,7 @@ ColumnLayout {
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             id: gpuFailedText
             anchors.left: parent.left
             anchors.right: parent.right
@@ -140,9 +139,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             text: I18n.t("Tăng tốc phần cứng không chạy được trên máy này ở lần mở trước nên Zalos đã tự tắt và chuyển về chế độ thường. Bạn có thể bật lại để thử.",
                          "Hardware acceleration did not work on this machine last time, so Zalos turned it off and switched back to normal mode. You can turn it on again to retry.")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
-            color: ThemeManager.textColor
         }
     }
 
@@ -163,15 +160,12 @@ ColumnLayout {
             anchors.margins: 12
             spacing: 10
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: I18n.t("Cần khởi động lại Zalos để áp dụng thay đổi về đồ họa.",
                              "Restart Zalos to apply the graphics change.")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
-                color: ThemeManager.textColor
             }
 
             ZButton {
@@ -182,14 +176,12 @@ ColumnLayout {
         }
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         visible: !ZaloClient.trayAvailable
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: I18n.t("Môi trường desktop này không có khay hệ thống nên không thể thu nhỏ Zalos vào khay.",
                      "This desktop has no system tray, so Zalos can't be minimized to it.")
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

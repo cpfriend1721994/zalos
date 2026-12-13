@@ -61,13 +61,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 ZIcon { name: "link"; size: 20; color: Theme.zaloBlue }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Tham gia nhóm bằng link", "Join a group by link")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 ZIconButton {
                     Layout.preferredWidth: Theme.dp(28)
@@ -107,21 +105,17 @@ Item {
                     height: Theme.dp(16)
                     running: groupJoinLoadingRow.visible
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: I18n.t("Đang tải thông tin nhóm…", "Loading the group…")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: root.previewError.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: root.previewError
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: Theme.badgeRed
             }
@@ -137,22 +131,18 @@ Item {
                     name: root.previewName
                     showStatusDot: false
                 }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     text: root.previewName
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: I18n.t("%1 thành viên", "%1 members").arg(root.previewTotalMember)
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
@@ -190,15 +180,13 @@ Item {
                         }
                     }
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     visible: root.previewNeedsApproval && !root.previewIsMember
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     text: I18n.t("Nhóm cần trưởng hoặc phó nhóm duyệt trước khi bạn vào nhóm.",
                                  "The owner or a deputy must approve you before you join.")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }

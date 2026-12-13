@@ -170,12 +170,10 @@ Rectangle {
         height: parent ? parent.height : 36
         width: ctabLabel.implicitWidth
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             id: ctabLabel
             anchors.centerIn: parent
             text: ctab.title
-            font.family: Theme.fontFamily
             font.weight: ctab.selected ? Font.DemiBold : Font.Normal
             font.pixelSize: ctab.fontPx
             color: ctab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -218,11 +216,9 @@ Rectangle {
             anchors.centerIn: parent
             spacing: Theme.dp(5)
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: stab.title
-                font.family: Theme.fontFamily
                 font.weight: stab.selected ? Font.DemiBold : Font.Normal
                 font.pixelSize: Theme.fontSmall
                 color: stab.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
@@ -236,12 +232,10 @@ Rectangle {
                 radius: Theme.radiusRound
                 color: stab.selected ? Theme.zaloBlue : ThemeManager.controlFillColor
 
-                Text {
+                ZText {
                     id: stabHitText
-                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: TextUtils.numberText(stab.hits)
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontMicro
                     font.weight: Font.DemiBold
                     color: stab.selected ? Theme.textOnColor : ThemeManager.secondaryTextColor
@@ -282,11 +276,9 @@ Rectangle {
             id: vtabRow
             anchors.centerIn: parent
             spacing: Theme.dp(4)
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: vtab.title
-                font.family: Theme.fontFamily
                 font.weight: vtab.selected ? Font.DemiBold : Font.Normal
                 font.pixelSize: vtab.fontPx
                 color: vtab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -298,12 +290,10 @@ Rectangle {
                 height: Theme.dp(15)
                 radius: height / 2
                 color: Theme.badgeRed
-                Text {
+                ZText {
                     id: vtabBadgeText
-                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: TextUtils.numberText(vtab.badgeCount)
-                    font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Theme.fontMicro
                     color: Theme.textOnColor
@@ -451,14 +441,12 @@ Rectangle {
                             onActiveFocusChanged: if (activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
                             Keys.onEscapePressed: { InputMethodControl.reset(); text = ""; focus = false; }
 
-                            Text {
+                            ZText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 elide: Text.ElideRight
-                                textFormat: Text.PlainText
                                 text: I18n.t("Tìm kiếm", "Search")
                                 color: ThemeManager.secondaryTextColor
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 visible: !searchInput.text && !searchInput.preeditText && !searchInput.activeFocus
                             }
@@ -648,25 +636,20 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: Theme.dp(1)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: sidebarQuickLookupCard.phoneQuery
                                   ? I18n.t("Tìm số điện thoại trên Zalo", "Find phone on Zalo")
                                   : I18n.t("Tìm tên người dùng trên Zalo", "Find username on Zalo")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: root.trimmedSearchQuery
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -692,24 +675,20 @@ Rectangle {
                         running: ZaloClient.sidebarLookupBusy && root.windowShowing
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: I18n.t("Đang tìm trên Zalo…", "Searching on Zalo…")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                     }
                 }
 
-                Text {
+                ZText {
                     visible: ZaloClient.sidebarLookupError.length > 0 && !ZaloClient.sidebarLookupBusy
-                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: ZaloClient.sidebarLookupError
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: Theme.badgeRed
                 }
@@ -729,19 +708,14 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: Theme.dp(2)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: ZaloClient.sidebarLookupUser.name
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: ZaloClient.sidebarLookupUser.isFriend
@@ -749,7 +723,6 @@ Rectangle {
                                   : (ZaloClient.sidebarLookupUser.subtitle.length > 0
                                      ? ZaloClient.sidebarLookupUser.subtitle
                                      : I18n.t("Người dùng Zalo", "Zalo user"))
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -1125,8 +1098,7 @@ Rectangle {
             color: ZaloClient.isConnected ? ThemeManager.infoBackgroundColor
                                           : ThemeManager.warningBackgroundColor
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 anchors.centerIn: parent
                 width: connBanner.width - Theme.dp(24)
                 horizontalAlignment: Text.AlignHCenter
@@ -1135,7 +1107,6 @@ Rectangle {
                       ? I18n.t("Ngoại tuyến · đang xem tin đã lưu trên máy", "Offline · showing messages saved on this computer")
                       : ZaloClient.isConnected ? I18n.t("Đang đồng bộ tin nhắn…", "Syncing messages…")
                                                : I18n.t("Đang kết nối máy chủ…", "Connecting to server…")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ZaloClient.isConnected && !ZaloClient.isOfflineMode
                        ? Theme.zaloBlueTonalText
@@ -1149,17 +1120,14 @@ Rectangle {
             visible: !root.searching && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion.length > 0)
         }
 
-        Text {
+        ZText {
             visible: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.topMargin: 8
             Layout.bottomMargin: 4
             text: I18n.t("Trò chuyện ẩn", "Hidden conversations")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
         ListView {
             id: hiddenHitList
@@ -1204,17 +1172,14 @@ Rectangle {
             }
         }
 
-        Text {
+        ZText {
             visible: root.searching && root.searchTab === "chats" && convList.count > 0 && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.topMargin: 8
             Layout.bottomMargin: 4
             text: I18n.t("Trò chuyện (%1)", "Chats (%1)").arg(convList.count)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
 
         ZKeyList {
@@ -1704,15 +1669,11 @@ Rectangle {
         danger: true
         title: I18n.t("Xóa hội thoại", "Delete conversation")
         okText: I18n.t("Xóa", "Delete")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
                          "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: ZaloClient.deleteConversationWithUndo(root.menuConvId)
     }
@@ -1722,15 +1683,11 @@ Rectangle {
         objectName: "markAllReadDialog"
         title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
         okText: I18n.t("Đánh dấu", "Mark")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
                          "All messages in the conversations shown will be marked as read.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: ZaloClient.markAllConversationsRead()
     }

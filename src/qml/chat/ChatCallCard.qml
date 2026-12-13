@@ -26,19 +26,15 @@ RowLayout {
     }
     ColumnLayout {
         spacing: 0
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             text: card.text
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBodyLarge
             font.weight: Font.DemiBold
             color: card.isCall && JsonField.flag(card.extra, "missed") ? Theme.badgeRed : ThemeManager.textColor
         }
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             visible: text.length > 0
             text: card.isCall ? card.callMeta : ""
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
@@ -49,11 +45,10 @@ RowLayout {
         Layout.preferredWidth: callBackText.implicitWidth + Theme.dp(20)
         radius: height / 2
         color: callBackMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-        Text {
+        ZText {
             id: callBackText
             anchors.centerIn: parent
             text: I18n.t("Gọi lại", "Call back")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: Theme.zaloBlueTonalText
         }
@@ -76,11 +71,10 @@ RowLayout {
         Layout.preferredWidth: joinText.implicitWidth + Theme.dp(20)
         radius: height / 2
         color: joinMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-        Text {
+        ZText {
             id: joinText
             anchors.centerIn: parent
             text: I18n.t("Tham gia", "Join")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: Theme.zaloBlueTonalText
         }

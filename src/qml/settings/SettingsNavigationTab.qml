@@ -54,12 +54,10 @@ ColumnLayout {
                 return pItem.active ? ThemeManager.railForegroundColor : "#40FFFFFF";
             }
 
-            Text {
+            ZText {
                 visible: ZaloClient.labelFolderBadge === "initials"
                 anchors.centerIn: parent
-                textFormat: Text.PlainText
                 text: pItem.initials
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontMicro
                 font.weight: Font.DemiBold
                 color: (pItem.styleMode === "classic" || (pItem.styleMode === "squircle" && pItem.active))
@@ -106,14 +104,11 @@ ColumnLayout {
             border.width: 1
             border.color: ThemeManager.railBackgroundColor
 
-            Text {
+            ZText {
                 anchors.centerIn: parent
-                textFormat: Text.PlainText
                 text: "" + pItem.badgeCount
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.dp(7)
                 font.weight: Font.Bold
-                color: ThemeManager.textColor
             }
         }
     }
@@ -168,14 +163,11 @@ ColumnLayout {
                 onClicked: ZaloClient.labelFolderStyle = tile.styleMode
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: tile.label
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: tile.selected ? Font.DemiBold : Font.Normal
-                color: ThemeManager.textColor
                 wrapMode: Text.WordWrap
             }
         }
@@ -254,14 +246,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.dp(2)
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Giao diện thẻ phân loại", "Label style")
-                    font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
                 }
 
                 SettingsSectionHint {
@@ -301,15 +289,12 @@ ColumnLayout {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.dp(2)
                 text: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
-                font.family: Theme.fontFamily
                 font.weight: Font.DemiBold
                 font.pixelSize: Theme.fontSmall
-                color: ThemeManager.textColor
             }
 
             GridLayout {

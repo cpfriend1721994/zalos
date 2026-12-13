@@ -281,6 +281,9 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool recommendationsLoading READ recommendationsLoading NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
+    Q_PROPERTY(QVariantList otherLinkedDeviceRows READ otherLinkedDeviceRows NOTIFY linkedDevicesChanged FINAL)
+    Q_PROPERTY(QString currentLinkedDeviceTimeText READ currentLinkedDeviceTimeText NOTIFY linkedDevicesChanged FINAL)
+    Q_PROPERTY(QVariantList defaultReactionPickerRows READ defaultReactionPickerRows CONSTANT FINAL)
     Q_PROPERTY(bool linkedDevicesLoading READ linkedDevicesLoading NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(QVariantList blockedUsers READ blockedUsers NOTIFY blockedUsersChanged FINAL)
     Q_PROPERTY(QVariantList cachedSystemSounds READ cachedSystemSounds NOTIFY systemSoundsChanged FINAL)
@@ -578,6 +581,7 @@ public:
     QString defaultReactionEmoji() const;
     void setDefaultReaction(const QString& key);
     Q_INVOKABLE QVariantList defaultReactionOptions() const;
+    QVariantList defaultReactionPickerRows() const;
     int interfaceScale() const { return m_interfaceScale; }
     void setInterfaceScale(int pct);
     bool interfaceScaleRestartRequired() const { return false; }
@@ -980,6 +984,8 @@ public:
     Q_INVOKABLE void deleteGroupInvite(const QString& groupId, bool blockFuture = false);
     Q_INVOKABLE void refreshFriendRecommendations();
     Q_INVOKABLE void refreshLinkedDevices(bool force = false);
+    QVariantList otherLinkedDeviceRows() const;
+    QString currentLinkedDeviceTimeText() const;
     void setLinkedDevicesForTesting(const QVariantList& devices);
     Q_INVOKABLE void refreshBlockedUsers();
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);

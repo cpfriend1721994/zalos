@@ -66,13 +66,11 @@ ColumnLayout {
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }
-    Text {
+    ZText {
         visible: card.href.length > 0
         Layout.fillWidth: true
         text: card.isLink ? (JsonField.str(card.extra, "domain") || card.href) : ""
-        textFormat: Text.PlainText
         elide: Text.ElideRight
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: Theme.linkColor
     }

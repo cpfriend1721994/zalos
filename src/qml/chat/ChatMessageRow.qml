@@ -277,13 +277,11 @@ Item {
                     height: Theme.dp(22)
                     radius: Theme.dp(10)
                     color: Theme.timestampPill
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         id: dateText
                         anchors.centerIn: parent
                         text: TextUtils.dateLabel(msgRow.ts, I18n.currentLanguage === "en")
                         color: "#FFFFFF"
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                     }
                 }
@@ -333,15 +331,13 @@ Item {
                     }
                 }
 
-                Text {
+                ZText {
                     opacity: rowHover.hovered ? 1 : 0
                     Layout.fillWidth: true
                     Layout.leftMargin: 40
                     Layout.rightMargin: 40
                     horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
                     text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                 }
@@ -369,14 +365,11 @@ Item {
                         waveButton.waved = true;
                     }
 
-                    Text {
+                    ZText {
                         id: waveLabel
                         anchors.centerIn: parent
                         text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.textColor
                     }
 
                     MouseArea {
@@ -434,16 +427,13 @@ Item {
                         showStatusDot: false
                     }
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
                         text: msgRow.text
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBodyLarge
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
                     Text {
@@ -607,11 +597,9 @@ Item {
                                     onClicked: ZaloClient.openMessageFromSearch(extraView.sharedConvId, extraView.sharedMsgId)
                                 }
                             }
-                            Text {
+                            ZText {
                                 width: Math.min(implicitWidth, shareHeader.width - Theme.dp(40))
-                                textFormat: Text.PlainText
                                 text: I18n.t("Đã chia sẻ từ ", "Shared from ") + extraView.sharedConvName
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
                                 elide: Text.ElideRight
@@ -631,28 +619,24 @@ Item {
                     implicitHeight: 18
                     radius: 9
                     color: urgency === 2 ? Theme.badgeRed : Theme.warningColor
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         id: urgencyText
                         anchors.centerIn: parent
                         text: urgencyBadge.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: urgencyBadge.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
                     }
                 }
 
-                Text {
+                ZText {
                     id: senderNameText
                     visible: !msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.firstInGroup
                              && (msgRow.senderName.length > 0 || (msgRow.senderId.length > 0 && msgRow.senderId !== "system"))
                     Layout.bottomMargin: 4
                     text: msgRow.senderName.length > 0 ? msgRow.senderName : I18n.t("Người dùng Zalo", "Zalo user")
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     Layout.maximumWidth: Math.max(Theme.dp(120), msgRow.width * 0.7)
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: senderNameMouse.containsMouse ? Theme.zaloBlue : ThemeManager.secondaryTextColor
 
@@ -729,23 +713,18 @@ Item {
                                 size: 24
                                 color: ThemeManager.secondaryTextColor
                             }
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
                                       ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
                                       : (msgRow.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
                                                                         : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
-                                color: ThemeManager.textColor
                             }
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: !ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
                                 text: I18n.t("Nhấn để thử lại", "Click to retry")
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 color: Theme.zaloBlue
                             }
@@ -816,14 +795,12 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: 6
                                 ZIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "sticker"; size: 32; color: ThemeManager.secondaryTextColor }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
                                           : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
                                           : I18n.t("Sticker", "Sticker")
                                     color: ThemeManager.secondaryTextColor
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                 }
                             }
@@ -892,21 +869,17 @@ Item {
                                         size: 24
                                         color: ThemeManager.secondaryTextColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: tile.modelData.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
                                                                                      : I18n.t("Không mở được ảnh", "Couldn't open this photo")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.alignment: Qt.AlignHCenter
                                         visible: !ZaloClient.isMediaTooLarge(tile.modelData.mediaUrl)
                                         text: I18n.t("Nhấn để thử lại", "Click to retry")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: Theme.zaloBlue
                                     }
@@ -1013,24 +986,19 @@ Item {
                                     anchors.topMargin: 5
                                     anchors.bottomMargin: 5
                                     spacing: 1
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: msgRow.quoteSender
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: TextUtils.localizeNotice(msgRow.quoteText, I18n.currentLanguage === "en")
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -1094,14 +1062,12 @@ Item {
                                     Layout.preferredHeight: Theme.dp(48)
                                     radius: Theme.dp(6)
                                     color: Theme.fileTypeColor(fileCard.ext)
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         anchors.centerIn: parent
                                         width: parent.width - Theme.dp(4)
                                         horizontalAlignment: Text.AlignHCenter
                                         text: TextUtils.substring(TextUtils.upper(fileCard.ext || "file"), 0, 4)
                                         color: "#FFFFFF"
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTiny
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
@@ -1110,26 +1076,21 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.dp(2)
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: msgRow.text
-                                        textFormat: Text.PlainText
                                         maximumLineCount: 2
                                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBodyLarge
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: fileCard.fileState.downloading
                                               ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(fileCard.fileState.progress * 100))
                                               : (fileCard.hasLocalPath ? TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
                                                                        : TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en"))
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -1354,15 +1315,13 @@ Item {
                             }
                             HoverHandler { cursorShape: msgText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             visible: msgRow.isRecalled
                             text: extraView.recall === "delete"
                                   ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
                                   : (extraView.recall === "undo"
                                      ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
                                      : TextUtils.localizeNotice(msgRow.text, I18n.currentLanguage === "en"))
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBodyLarge
                             font.italic: true
                             color: ThemeManager.secondaryTextColor
@@ -1401,14 +1360,11 @@ Item {
                                 color: Theme.reactionBackground
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     id: reactionText
                                     anchors.centerIn: parent
                                     text: msgRow.reaction
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.textColor
                                 }
                                 MouseArea {
                                     id: reactionPillMouse
@@ -1526,12 +1482,10 @@ Item {
                     Layout.topMargin: 4
                     sourceComponent: RowLayout {
                         spacing: 6
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             id: messageTimeLabel
                             visible: msgRow.lastInGroup
                             text: msgRow.time
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
 
@@ -1622,14 +1576,11 @@ Item {
                                         color: ThemeManager.hoverColor
                                         border.color: ThemeManager.surfaceColor
                                         border.width: 1
-                                        Text {
-                                            textFormat: Text.PlainText
-                                            font.family: Theme.fontFamily
+                                        ZText {
                                             anchors.centerIn: parent
                                             text: "+" + Math.max(0, groupSeenRow.uidCount - 4)
                                             font.pixelSize: Theme.fontMicro
                                             font.weight: Font.DemiBold
-                                            color: ThemeManager.textColor
                                         }
                                     }
 

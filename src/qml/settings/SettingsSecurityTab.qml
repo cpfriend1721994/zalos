@@ -7,42 +7,6 @@ ColumnLayout {
     id: securityTab
     spacing: Theme.dp(14)
 
-    property string currentDeviceServerTime: ""
-
-    ListModel {
-        id: otherDevicesModel
-        Component.onCompleted: securityTab.syncLinkedDevices()
-    }
-
-    function syncLinkedDevices(): void {
-        otherDevicesModel.clear();
-        let currentTime = "";
-        const devices = ZaloClient.linkedDevices;
-        for (let i = 0; i < devices.length; ++i) {
-            const dev = devices[i];
-            if (dev.isCurrent) {
-                currentTime = String(dev.timeText || "");
-                continue;
-            }
-            otherDevicesModel.append({
-                isCompanion: !!dev.isCompanion,
-                platformKind: String(dev.platformKind || "unknown"),
-                statusKind: String(dev.statusKind || "active"),
-                deviceName: String(dev.deviceName || ""),
-                timeText: String(dev.timeText || ""),
-                expireText: String(dev.expireText || "")
-            });
-        }
-        securityTab.currentDeviceServerTime = currentTime;
-    }
-
-    Connections {
-        target: ZaloClient
-        function onLinkedDevicesChanged() {
-            securityTab.syncLinkedDevices();
-        }
-    }
-
     component StatusPill: Rectangle {
         id: pill
         property bool active: false
@@ -52,12 +16,10 @@ ColumnLayout {
         radius: Theme.radiusRound
         color: pill.active ? Theme.zaloBlueLight : ThemeManager.hoverColor
 
-        Text {
+        ZText {
             id: pillText
-            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: pill.label
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
             color: pill.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
@@ -118,15 +80,11 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: I18n.t("Khóa ứng dụng bằng mã", "App passcode lock")
-                            font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
 
                         StatusPill {
@@ -141,14 +99,12 @@ ColumnLayout {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(12)
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: I18n.t("Tự khóa khi mở app, khi nhấn %1 hoặc khi không dùng; ẩn nội dung thông báo lúc khóa. Chỉ khóa giao diện trên máy này, tin nhắn lưu cục bộ không mã hóa thêm.",
                                          "Locks on launch, on %1, or when idle, and hides notification content. Only locks the window on this computer; saved messages are not encrypted further.")
                                   .arg(lockCard.lockShortcut)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -169,14 +125,10 @@ ColumnLayout {
                 visible: ZaloClient.appLock.hasPasscode
                 spacing: Theme.dp(8)
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Tự khóa khi không dùng", "Auto-lock when idle")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
                 }
 
                 ZComboBox {
@@ -258,15 +210,11 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: I18n.t("Trò chuyện ẩn", "Hidden conversations")
-                            font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
 
                         StatusPill {
@@ -281,8 +229,7 @@ ColumnLayout {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(12)
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                               text: ZaloClient.hiddenChats.hasHiddenPin
@@ -290,7 +237,6 @@ ColumnLayout {
                                   "Hide private chats from the main list. Right-click a chat and choose Hide conversation. To reopen, type the PIN or chat name in Search. Your PIN syncs with Zalo on your phone.")
                                   : I18n.t("Giấu trò chuyện riêng tư khỏi danh sách chính, chỉ mở lại được bằng mã PIN. Đặt mã PIN trước, rồi chuột phải vào hội thoại và chọn Ẩn trò chuyện để giấu nó.",
                                   "Hide private chats from the main list, reopen them only with your PIN. Set a PIN first, then right-click any chat and choose Hide conversation to tuck it out of sight.")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -357,24 +303,18 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.dp(2)
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: I18n.t("Thiết bị đã liên kết", "Linked devices")
-                        font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: I18n.t("Theo dõi thiết bị đang dùng tài khoản Zalo của bạn.",
                                      "Review devices currently linked to your Zalo account.")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                     }
@@ -426,23 +366,17 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.dp(3)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: "Zalos"
-                            font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: ZaloClient.currentDeviceSummary
-                                  + (securityTab.currentDeviceServerTime.length > 0 ? " · " + securityTab.currentDeviceServerTime : "")
-                            font.family: Theme.fontFamily
+                                  + (ZaloClient.currentLinkedDeviceTimeText !== "" ? " · " + ZaloClient.currentLinkedDeviceTimeText : "")
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -455,12 +389,10 @@ ColumnLayout {
                         radius: Theme.radiusRound
                         color: Theme.zaloBlue
 
-                        Text {
+                        ZText {
                             id: thisDeviceText
-                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: I18n.t("Thiết bị này", "This device")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             font.weight: Font.DemiBold
                             color: Theme.textOnColor
@@ -471,7 +403,7 @@ ColumnLayout {
 
             RowLayout {
                 id: linkedDevicesLoadingRow
-                visible: otherDevicesModel.count === 0 && ZaloClient.linkedDevicesLoading
+                visible: devicesRepeater.count === 0 && ZaloClient.linkedDevicesLoading
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
                 ZBusyIndicator {
@@ -479,39 +411,37 @@ ColumnLayout {
                     height: Theme.dp(16)
                     running: linkedDevicesLoadingRow.visible
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Đang tải danh sách thiết bị…", "Loading devices…")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
-                visible: otherDevicesModel.count === 0 && !ZaloClient.linkedDevicesLoading
+            ZText {
+                visible: devicesRepeater.count === 0 && !ZaloClient.linkedDevicesLoading
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: I18n.t("Chưa có dữ liệu thiết bị khác từ máy chủ.", "No other linked device data returned.")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
 
             Repeater {
-                model: otherDevicesModel
+                id: devicesRepeater
+                model: ZaloClient.otherLinkedDeviceRows
                 delegate: Rectangle {
                     id: devRow
                     objectName: "linkedDeviceRow"
-                    required property bool isCompanion
-                    required property string platformKind
-                    required property string statusKind
-                    required property string deviceName
-                    required property string timeText
-                    required property string expireText
+                    required property var modelData
+                    readonly property bool isCompanion: JsonField.flag(devRow.modelData, "isCompanion")
+                    readonly property string platformKind: JsonField.str(devRow.modelData, "platformKind")
+                    readonly property string statusKind: JsonField.str(devRow.modelData, "statusKind")
+                    readonly property string deviceName: JsonField.str(devRow.modelData, "deviceName")
+                    readonly property string timeText: JsonField.str(devRow.modelData, "timeText")
+                    readonly property string expireText: JsonField.str(devRow.modelData, "expireText")
 
                     readonly property string deviceTitle: {
                         let base = "";
@@ -582,15 +512,12 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.dp(6)
 
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: devRow.deviceTitle
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
                                     font.weight: Font.DemiBold
                                     font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.textColor
                                 }
 
                                 StatusPill {
@@ -600,12 +527,10 @@ ColumnLayout {
                                 }
                             }
 
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 Layout.fillWidth: true
                                 text: devRow.metaLine
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
                             }

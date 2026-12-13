@@ -39,22 +39,16 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 1
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: settingRow.label
                 wrapMode: Text.Wrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: settingRow.hint.length > 0
                 Layout.fillWidth: true
                 text: settingRow.hint
                 wrapMode: Text.Wrap
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }
@@ -163,13 +157,11 @@ Item {
                     color: Theme.zaloBlue
                 }
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Tạo bình chọn", "Create poll")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -203,18 +195,13 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Chủ đề bình chọn", "Poll question")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             text: questionInput.text.length + "/200"
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -229,12 +216,9 @@ Item {
                         font.pixelSize: Theme.fontBodyLarge
                     }
 
-                    Text {
+                    ZText {
                         text: I18n.t("Các lựa chọn", "Options")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
                     Repeater {
@@ -286,10 +270,8 @@ Item {
                                 size: 14
                                 color: Theme.zaloBlue
                             }
-                            Text {
+                            ZText {
                                 text: I18n.t("Thêm lựa chọn", "Add option")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 color: Theme.zaloBlue
                             }
                         }
@@ -303,13 +285,10 @@ Item {
                         }
                     }
 
-                    Text {
+                    ZText {
                         Layout.topMargin: 6
                         text: I18n.t("Thiết lập nâng cao", "Advanced settings")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
                     SettingRow {
@@ -343,12 +322,9 @@ Item {
                         onToggled: root.hideVoters = !root.hideVoters
                     }
 
-                    Text {
+                    ZText {
                         Layout.topMargin: 4
                         text: I18n.t("Thời hạn bình chọn", "Voting deadline")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
                     }
 
                     Flow {
@@ -367,11 +343,10 @@ Item {
                                                    : (chipMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
                                 border.color: chip.active ? Theme.zaloBlue : ThemeManager.inputFillColor
                                 border.width: 1
-                                Text {
+                                ZText {
                                     id: chipLbl
                                     anchors.centerIn: parent
                                     text: I18n.t(root.deadlineVi[chip.index], root.deadlineEn[chip.index])
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: chip.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                 }
@@ -388,13 +363,11 @@ Item {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: root.touched && root.problem !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: root.problem
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: Theme.badgeRed
             }

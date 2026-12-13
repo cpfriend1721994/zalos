@@ -423,6 +423,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZEmptyState.qml
         src/qml/settings/ShortcutsDialog.qml
         src/qml/common/ZTextField.qml
+        src/qml/common/ZText.qml
         src/qml/common/ZEditMenu.qml
         src/qml/common/ZComboBox.qml
         src/qml/modals/SyncPromptDialog.qml

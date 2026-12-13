@@ -35,22 +35,17 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 3
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: "Zalos v" + ZaloClient.appVersion
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT).",
                                  "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source).")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
@@ -74,22 +69,17 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     wrapMode: Text.WordWrap
                     text: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: ZaloClient.hardwareAcceleration
                           ? I18n.t("Đang bật", "Enabled")
                           : I18n.t("Đang tắt", "Disabled")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                     color: ZaloClient.hardwareAcceleration ? Theme.linkColor : ThemeManager.textColor
                 }
@@ -97,63 +87,45 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Bộ kết xuất đồ họa", "Graphics renderer")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: ZaloClient.rendererBackend
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Phiên bản Qt & nền tảng", "Qt version & platform")
                     wrapMode: Text.WordWrap
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: "Qt " + ZaloClient.qtRuntimeVersion + " (" + ZaloClient.platformName + ")"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Chủ đề giao diện", "Theme mode")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: ThemeManager.themeMode === 1
                           ? I18n.t("Tối", "Dark")
                           : (ThemeManager.themeMode === 2
                              ? I18n.t("Theo hệ thống", "System")
                              : I18n.t("Sáng", "Light"))
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
             }
         }
@@ -241,39 +213,33 @@ ColumnLayout {
             }
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             visible: ZaloClient.updates.updateStatus.length > 0
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: ZaloClient.updates.updateStatus
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.weight: ZaloClient.updates.updateAvailable ? Font.DemiBold : Font.Normal
             color: ZaloClient.updates.updateAvailable ? Theme.linkColor : ThemeManager.secondaryTextColor
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             objectName: "updateStoreNote"
             visible: ZaloClient.updates.updateManagedByStore
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: I18n.t("Zalos cài từ Snap Store hoặc Flathub được cửa hàng tự cập nhật.",
                          "Zalos installed from Snap Store or Flathub is updated by the store.")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: I18n.t("Bản Nix chạy từ /nix/store chỉ đọc — hãy cập nhật bằng nix flake update.",
                          "Nix runs from read-only /nix/store — update with nix flake update.")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

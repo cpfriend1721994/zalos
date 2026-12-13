@@ -212,8 +212,13 @@ void TestQmlGates::qmlStyle() {
             if (textOpen.match(line).hasMatch()) {
                 const QStringList blk = blockFrom(lines, i);
                 const QString body = blk.mid(1).join(QLatin1Char('\n'));
+                const auto indentOf = [](const QString& line) {
+                    return line.size() - line.trimmed().size();
+                };
+                const qsizetype childIndent = indentOf(blk.first()) + 4;
                 QString binding;
                 for (int k = 1; k < blk.size() && binding.isEmpty(); ++k) {
+                    if (indentOf(blk[k]) != childIndent) continue;
                     const QRegularExpressionMatch m = textBinding.match(blk[k]);
                     if (m.hasMatch()) binding = m.captured(1).trimmed();
                 }

@@ -47,14 +47,12 @@ ZPopup {
             width: parent.width
             spacing: 12
 
-        Text {
+        ZText {
             Layout.fillWidth: true
             text: I18n.t("Nội dung chỉ mở được trong ứng dụng Zalo", "This content opens only in the Zalo app")
             wrapMode: Text.Wrap
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSubtitle
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
 
         RowLayout {
@@ -75,16 +73,12 @@ ZPopup {
                 sourceSize.height: 128
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: root.title
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
         }
 
@@ -104,13 +98,11 @@ ZPopup {
             }
         }
 
-        Text {
+        ZText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: I18n.t("Quét bằng Zalo trên điện thoại để xem", "Scan with Zalo on your phone to view")
             wrapMode: Text.Wrap
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
             color: ThemeManager.secondaryTextColor
         }
 

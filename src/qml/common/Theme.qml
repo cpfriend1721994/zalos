@@ -32,7 +32,7 @@ QtObject {
     readonly property color dropOverlay: ThemeManager.dropOverlayColor
     readonly property color downloadedGreen: "#2B974F"
 
-    readonly property string fontFamily: ThemeManager.systemFontFamily.length > 0 ? ThemeManager.systemFontFamily : Qt.application.font.family
+    readonly property string fontFamily: ThemeManager.systemFontFamily.length > 0 ? ThemeManager.systemFontFamily : ThemeManager.appFontFamily
     readonly property real uiScale: ThemeManager.uiScale
 
     function dp(px: int): int {

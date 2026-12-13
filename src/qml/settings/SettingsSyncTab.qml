@@ -66,8 +66,7 @@ ColumnLayout {
                                     : syncHead.width - syncHead.iconWidth - syncHead.spacing)
                     spacing: 4
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: ZaloClient.mobileSyncState === 0
                               ? I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from phone")
@@ -77,20 +76,16 @@ ColumnLayout {
                                     ? I18n.t("Đồng bộ chưa thành công", "Sync didn't complete")
                                     : I18n.t("Đang đồng bộ...", "Syncing in progress...")))
                         wrapMode: Text.WordWrap
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBodyLarge
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: ZaloClient.mobileSyncStatus.length > 0
                               ? ZaloClient.mobileSyncStatus
                               : I18n.t("Giữ nguyên mọi tin nhắn đang có trên máy tính này.",
                                        "Keeps all messages already on this computer.")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                         wrapMode: Text.WordWrap
@@ -241,7 +236,7 @@ ColumnLayout {
                 ZCheckBox { id: expVoice; checked: true; text: I18n.t("Tin thoại", "Voice"); onToggled: (v) => expVoice.checked = v }
             }
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: I18n.t("Dung lượng dự kiến: ", "Estimated size: ")
@@ -251,7 +246,6 @@ ColumnLayout {
                               expMessages.checked, expPhotos.checked, expVideos.checked,
                               expFiles.checked, expVoice.checked)
                           : 0)
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -286,13 +280,11 @@ ColumnLayout {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Tệp .zbak chỉ Zalos mở được và không được bảo vệ, hãy cất giữ cẩn thận. Tệp .zl.zip mở được bằng Zalo PC và cần đang đăng nhập. Trò chuyện ẩn không được xuất.",
                              ".zbak opens only in Zalos and is not protected, so keep it somewhere safe. .zl.zip opens in Zalo PC and needs you to be signed in. Hidden chats are not exported.")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -311,13 +303,11 @@ ColumnLayout {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: ZaloClient.dataTransfer.statusText.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: ZaloClient.dataTransfer.statusText
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }
@@ -372,15 +362,11 @@ ColumnLayout {
         maxWidth: Theme.dp(380)
         title: I18n.t("Dùng bản sao lưu Zalo PC?", "Use a Zalo PC backup?")
         okText: I18n.t("Tiếp tục", "Continue")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Để mở hoặc tạo tệp .zl.zip, Zalos cần lấy mã khóa sao lưu từ Zalo như Zalo PC. Zalo có thể ghi nhận đây là một lần đăng nhập Zalo PC trên tài khoản của bạn.",
                          "To open or create a .zl.zip file, Zalos needs to get your backup key from Zalo the way Zalo PC does. Zalo may record this as a Zalo PC sign-in on your account.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: {
             const nextAction = pcKeyDialog.action

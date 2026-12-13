@@ -547,15 +547,13 @@ Rectangle {
             anchors.centerIn: parent
             visible: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && root.videoFailed)
             spacing: 10
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.isVideo ? (ZaloClient.multimediaAvailable
                                       ? I18n.t("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
                                       : I18n.t("Máy này chưa phát được video", "Video playback isn't available on this computer"))
                                    : I18n.t("Không tải được ảnh", "Couldn't load the picture")
                 color: "#CFD3D8"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
             }
             ZButton {
@@ -637,11 +635,9 @@ Rectangle {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 text: root.formatDuration(root.videoPosition) + " / " + root.formatDuration(root.videoDuration)
                 color: "#E5E7EB"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
 
@@ -726,34 +722,27 @@ Rectangle {
                 spacing: 0
                 Layout.fillWidth: true
                 Layout.minimumWidth: Theme.dp(60)
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: ImageViewerState.currentIsMine ? I18n.t("Bạn", "You") : ImageViewerState.currentSenderName
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: root.timeText(ImageViewerState.currentTs)
                     color: "#AEB4BC"
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: root.count > 1
                 text: (ImageViewerState.index + 1) + " / " + root.count
                 color: "#CFD3D8"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 Layout.rightMargin: Theme.dp(12)
             }
 
@@ -773,15 +762,12 @@ Rectangle {
                 radius: height / 2
                 color: active ? Theme.zaloBlue : (tbMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
                 ZIcon { visible: tb.icon.length > 0; anchors.centerIn: parent; name: tb.icon; size: 20; color: "#FFFFFF" }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     id: labelText
                     visible: tb.label.length > 0
                     anchors.centerIn: parent
                     text: tb.label
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
                 MouseArea {
                     id: tbMouse
@@ -891,15 +877,12 @@ Rectangle {
                     height: Theme.dp(36)
                     spacing: Theme.dp(4)
 
-                    Text {
+                    ZText {
                         width: implicitWidth
                         height: Theme.dp(36)
                         verticalAlignment: Text.AlignVCenter
-                        textFormat: Text.PlainText
                         text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
                         color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         leftPadding: Theme.dp(6)
                         rightPadding: Theme.dp(6)
                     }

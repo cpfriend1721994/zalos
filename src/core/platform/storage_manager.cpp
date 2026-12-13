@@ -65,6 +65,20 @@ StorageManager::StorageManager(QObject* parent) : QObject(parent) {
     m_daily.start();
 }
 
+QVariantList StorageManager::cacheItemRows() const {
+    QVariantList rows;
+    rows.reserve(m_cacheItems.size());
+    for (const QVariant& value : m_cacheItems) {
+        const QVariantMap item = value.toMap();
+        rows.append(QVariantMap{
+            {QStringLiteral("itemKey"), item.value(QStringLiteral("key")).toString()},
+            {QStringLiteral("itemBytes"), item.value(QStringLiteral("bytes")).toDouble()},
+            {QStringLiteral("itemFiles"), item.value(QStringLiteral("files")).toInt()}
+        });
+    }
+    return rows;
+}
+
 void StorageManager::setAvatarLimitMb(int mb) {
     mb = qBound(50, mb, 10240);
     if (mb == m_avatarLimitMb) return;

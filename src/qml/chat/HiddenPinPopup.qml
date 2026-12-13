@@ -178,15 +178,12 @@ ZDialog {
         }
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         visible: text.length > 0
         Layout.fillWidth: true
         text: root.stepBody()
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBody
         color: root.step === "resetWarn" ? Theme.badgeRed : ThemeManager.secondaryTextColor
     }
 
@@ -227,13 +224,10 @@ ZDialog {
                     border.color: root.error.length > 0 ? Theme.badgeRed
                                 : (pinInput.activeFocus && index === Math.min(pinInput.text.length, 3)) ? Theme.zaloBlue
                                 : ThemeManager.borderColor
-                    Text {
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
+                    ZText {
                         anchors.centerIn: parent
                         text: pinSlot.index < pinInput.text.length ? "●" : ""
                         font.pixelSize: Theme.fontTitleLarge
-                        color: ThemeManager.textColor
                     }
                 }
             }
@@ -246,14 +240,12 @@ ZDialog {
         }
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         visible: root.error.length > 0
         Layout.fillWidth: true
         text: root.error
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: Theme.badgeRed
     }

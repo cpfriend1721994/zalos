@@ -1621,6 +1621,20 @@ void ZaloClient::setDefaultReaction(const QString& key) {
     setPref(QStringLiteral("settings/defaultReaction"), m_defaultReaction, &ZaloClient::settingsChanged);
 }
 
+QVariantList ZaloClient::defaultReactionPickerRows() const {
+    QVariantList rows;
+    const QVariantList options = defaultReactionOptions();
+    rows.reserve(options.size());
+    for (const QVariant& option : options) {
+        const QVariantMap map = option.toMap();
+        rows.append(QVariantMap{
+            {QStringLiteral("reactionKey"), map.value(QStringLiteral("key")).toString()},
+            {QStringLiteral("reactionEmoji"), map.value(QStringLiteral("emoji")).toString()}
+        });
+    }
+    return rows;
+}
+
 QVariantList ZaloClient::defaultReactionOptions() const {
     static constexpr const char* kCuratedKeys[] = {
         "like", "heart", "haha", "wow", "cry", "angry",

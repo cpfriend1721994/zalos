@@ -59,20 +59,15 @@ Rectangle {
             size: 16
             color: row.danger ? Theme.badgeRed : ThemeManager.iconColor
         }
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             text: row.label
             elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
             color: row.danger ? Theme.badgeRed : ThemeManager.textColor
         }
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             visible: row.shortcut.length > 0
             text: row.shortcut
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }

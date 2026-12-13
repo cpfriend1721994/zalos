@@ -133,14 +133,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: root.addMode ? I18n.t("Thêm thành viên", "Add members") : I18n.t("Tạo nhóm", "Create group")
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -211,14 +208,11 @@ Item {
                         selectByMouse: true
                         clip: true
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Đặt tên nhóm", "Group name")
                             color: ThemeManager.secondaryTextColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             elide: Text.ElideRight
                             visible: !groupNameInput.text && !groupNameInput.activeFocus
                         }
@@ -283,13 +277,11 @@ Item {
                             }
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
                             color: ThemeManager.secondaryTextColor
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             elide: Text.ElideRight
                             visible: !memberSearchInput.text && !memberSearchInput.activeFocus
@@ -353,13 +345,9 @@ Item {
                                 name: memberRow.memberName
                             }
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: memberRow.memberName
-                                textFormat: Text.PlainText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
                                 elide: Text.ElideRight
                             }
                         }
@@ -391,12 +379,10 @@ Item {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: root.resultMessage.length > 0
                 Layout.fillWidth: true
                 text: root.resultMessage
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: root.resultOk ? Theme.onlineGreen : Theme.badgeRed
                 wrapMode: Text.WordWrap
@@ -412,13 +398,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: root.selectedCount >= root.minMembers
                           ? I18n.t("Đã chọn " + root.selectedCount + " bạn", root.selectedCount + " friends selected")
                           : I18n.t("Chọn ít nhất " + root.minMembers + " bạn", "Select at least " + root.minMembers + " friends")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                     elide: Text.ElideRight

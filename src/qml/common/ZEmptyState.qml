@@ -39,27 +39,22 @@ ColumnLayout {
         running: visible && (root.Window.window ? (root.Window.window.visible && root.Window.window.visibility !== Window.Minimized) : true)
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         Layout.fillWidth: true
         visible: root.title.length > 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: root.title
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBodyLarge
         font.weight: Font.DemiBold
-        color: ThemeManager.textColor
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         Layout.fillWidth: true
         visible: root.subtitle.length > 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: root.subtitle
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

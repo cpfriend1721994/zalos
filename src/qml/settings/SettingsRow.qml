@@ -26,22 +26,16 @@ Rectangle {
         ColumnLayout {
             width: Math.max(Theme.dp(150), settingLayout.width - trailingSlot.width - settingLayout.spacing)
             spacing: Theme.dp(2)
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: settingRow.title
-                font.family: Theme.fontFamily
                 font.weight: (settingRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
                 wrapMode: Text.WordWrap
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 visible: settingRow.subtitle.length > 0
                 text: settingRow.subtitle
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
                 wrapMode: Text.WordWrap

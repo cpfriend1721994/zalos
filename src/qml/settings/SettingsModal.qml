@@ -168,17 +168,15 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(52)
 
-                Text {
+                ZText {
                     anchors.left: parent.left
                     anchors.leftMargin: Theme.dp(20)
                     anchors.right: closeButton.left
                     anchors.rightMargin: Theme.dp(12)
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.t("Cài đặt", "Settings")
-                    font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Theme.fontTitle
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -319,8 +317,7 @@ Item {
                                         color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                                     }
 
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         objectName: "settingsNavLabel"
                                         visible: !root.compact
                                         anchors.left: tabIcon.right
@@ -329,8 +326,6 @@ Item {
                                         anchors.rightMargin: Theme.dp(10)
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: tabItem.tabLabel
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
                                         font.weight: tabItem.active ? Font.DemiBold : Font.Normal
                                         color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                         elide: Text.ElideRight

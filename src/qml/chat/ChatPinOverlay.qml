@@ -35,29 +35,24 @@ Rectangle {
                 Layout.preferredHeight: Theme.dp(44)
                 Layout.leftMargin: Theme.dp(16)
                 Layout.rightMargin: Theme.dp(10)
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Danh sách ghim (%1)", "Pinboard (%1)").arg(ZaloClient.pins.pins.length)
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 Rectangle {
                     Layout.preferredHeight: Theme.dp(28)
                     Layout.preferredWidth: pinCollapseLabel.implicitWidth + Theme.dp(36)
                     radius: Theme.dp(4)
                     color: pinCollapseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    Text {
+                    ZText {
                         id: pinCollapseLabel
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: I18n.t("Thu gọn", "Collapse")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: Font.Normal
-                        color: ThemeManager.textColor
                     }
                     ZIcon {
                         anchors.right: parent.right

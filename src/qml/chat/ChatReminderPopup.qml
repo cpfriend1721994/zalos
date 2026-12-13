@@ -33,7 +33,7 @@ ZPopup {
 
     function schedule(atMs: real): void {
         if (ZaloClient.scheduleMessage(scheduleContentInput.text, atMs)) {
-            if ((TextUtils.trimmed(scheduleContentInput.text) as string) === (TextUtils.trimmed(reminderPopup.input.text) as string)) reminderPopup.input.text = "";
+            if (scheduleContentInput.text === reminderPopup.input.text) reminderPopup.input.text = "";
             scheduleContentInput.text = "";
             reminderPopup.close();
         }
@@ -58,12 +58,9 @@ ZPopup {
             width: parent.width
             spacing: 8
 
-        Text {
+        ZText {
             text: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
 
         ZTextField {
@@ -82,9 +79,8 @@ ZPopup {
             }
         }
 
-        Text {
+        ZText {
             text: I18n.t("Gửi lúc:", "Send at:")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }
@@ -112,12 +108,10 @@ ZPopup {
                     border.color: ThemeManager.borderColor
                     border.width: 1
 
-                    Text {
+                    ZText {
                         anchors.centerIn: parent
                         text: I18n.t(schedPresetRow.vi, schedPresetRow.en)
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.textColor
                     }
 
                     MouseArea {
@@ -132,13 +126,11 @@ ZPopup {
             }
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Tin nhắn được gửi từ máy này, nên Zalos cần đang mở và đăng nhập vào thời điểm đó.",
                          "The message is sent from this computer, so Zalos must be running and signed in at that time.")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

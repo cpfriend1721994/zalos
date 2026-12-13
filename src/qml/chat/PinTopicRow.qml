@@ -65,26 +65,20 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: topicRow.typeTitle()
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Text {
+                ZText {
                     visible: text.length > 0
                     Layout.maximumWidth: 160
                     text: topicRow.senderName.length > 0 ? topicRow.senderName + ":" : ""
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
@@ -116,13 +110,11 @@ Rectangle {
                         onStatusChanged: if (status === Image.Error) ZaloClient.markMediaBrokenLater(topicRow.thumb)
                     }
                 }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: topicRow.contentText()
-                    textFormat: Text.PlainText
                     maximumLineCount: 1
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }

@@ -39,6 +39,7 @@ ColumnLayout {
     readonly property bool joined: ZaloClient.pollRevision >= 0 && ZaloClient.pollJoined(root.pollId)
     property list<var> pickedIds
     readonly property list<string> noOptions: []
+    readonly property list<var> noVoted: []
     property bool pickDirty: false
     readonly property bool hasChange: !root.sameAsSaved()
 
@@ -87,7 +88,7 @@ ColumnLayout {
             return;
         }
         if (root.pickedIds.length === 0 && !root.joined) return;
-        ZaloClient.submitPollChoices(root.pollId, root.pickedIds, root.noOptions, root.noOptions);
+        ZaloClient.submitPollChoices(root.pollId, root.pickedIds, root.noOptions, root.noVoted);
         root.pickDirty = false;
     }
 
@@ -118,34 +119,28 @@ ColumnLayout {
             color: ThemeManager.secondaryTextColor
         }
 
-        Text {
+        ZText {
             visible: root.actor.length > 0
             Layout.alignment: Qt.AlignTop
             Layout.maximumWidth: 160
             text: root.actor
             elide: Text.ElideRight
-            textFormat: Text.PlainText
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
 
-        Text {
+        ZText {
             Layout.maximumWidth: root.availableWidth - 280
             wrapMode: Text.Wrap
-            textFormat: Text.PlainText
             text: root.actionText + (root.shortQuestion.length > 0 ? " “" + root.shortQuestion + "”" : "")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
 
-        Text {
+        ZText {
             Layout.alignment: Qt.AlignTop
             visible: root.pollId > 0
             text: I18n.t("Xem", "View")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
             font.underline: viewInfoMouse.containsMouse
@@ -189,36 +184,30 @@ ColumnLayout {
             anchors.margins: 14
             spacing: 8
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: root.question
-                textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 maximumLineCount: 4
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSubtitle
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 readonly property string value: I18n.t(root.settingsVi, root.settingsEn)
                 visible: value.length > 0
                 Layout.fillWidth: true
                 text: value
                 wrapMode: Text.Wrap
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
 
-            Text {
+            ZText {
                 visible: root.loaded && root.voterCount > 0
                 text: I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                       + (root.canViewVoters ? "  ›" : "")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.underline: votersMouse.containsMouse && root.canViewVoters
                 color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -233,10 +222,9 @@ ColumnLayout {
                 }
             }
 
-            Text {
+            ZText {
                 visible: !root.loaded
                 text: I18n.t("Đang tải bình chọn…", "Loading poll…")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -282,14 +270,10 @@ ColumnLayout {
                         anchors.rightMargin: Theme.dp(10)
                         spacing: Theme.dp(6)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: optRow.modelData.content
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
                         ZIcon {
                             visible: optRow.picked
@@ -310,11 +294,9 @@ ColumnLayout {
                                 }
                             }
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             visible: !root.hideResults
                             text: optRow.modelData.votes
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -330,20 +312,17 @@ ColumnLayout {
                 }
             }
 
-            Text {
+            ZText {
                 visible: root.loaded && root.optionCount > 3
                 text: I18n.t("+" + (root.optionCount - 3) + " phương án khác", "+" + (root.optionCount - 3) + " more options")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: root.lockReason === "closed" || root.lockReason === "expired"
                 text: root.lockReason === "closed" ? I18n.t("Bình chọn đã khóa", "Poll closed")
                                                          : I18n.t("Bình chọn đã hết hạn", "Poll ended")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 color: ThemeManager.secondaryTextColor

@@ -24,15 +24,12 @@ Rectangle {
     border.width: segmentedOption.plain && !segmentedOption.selected ? 1 : 0
     border.color: ThemeManager.borderColor
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         id: segmentLabel
         anchors.centerIn: parent
         width: Math.max(0, parent.width - Theme.dp(8))
         horizontalAlignment: Text.AlignHCenter
         text: segmentedOption.label
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBody
         font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal
         color: segmentedOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
         wrapMode: Text.WordWrap

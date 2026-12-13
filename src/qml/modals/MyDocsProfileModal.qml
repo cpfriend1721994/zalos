@@ -28,22 +28,17 @@ Item {
         property int value: 0
         Layout.fillWidth: true
 
-        Text {
+        ZText {
             Layout.fillWidth: true
-            textFormat: Text.PlainText
             text: overviewRow.label
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }
 
-        Text {
-            textFormat: Text.PlainText
-            text: String(overviewRow.value)
-            font.family: Theme.fontFamily
+        ZText {
+            text: overviewRow.value
             font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
     }
 
@@ -120,15 +115,12 @@ Item {
                         onClicked: root.closeModal()
                     }
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
                         text: I18n.t("Tài liệu của tôi", "My Documents")
                         elide: Text.ElideRight
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSubtitle
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
                 }
 
@@ -144,26 +136,20 @@ Item {
                         name: "My Documents"
                     }
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        textFormat: Text.PlainText
                         text: I18n.t("My Documents", "My Documents")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontTitle
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
                         text: I18n.t("Lưu trữ và truy cập nhanh những nội dung quan trọng của bạn ngay trên Zalo",
                                      "Keep and quickly access your important content on Zalo")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         color: ThemeManager.secondaryTextColor
                     }
                 }
@@ -184,13 +170,9 @@ Item {
                         anchors.margins: Theme.dp(12)
                         spacing: Theme.dp(8)
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             text: I18n.t("Tổng quan", "Overview")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
                         OverviewRow {
@@ -218,22 +200,18 @@ Item {
                             value: root.bankCount
                         }
 
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
                             text: I18n.t("Dung lượng file đã tải: ", "Downloaded file size: ") + root.formatBytes(root.fileBytes)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
 
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
                             text: I18n.t("Thống kê theo các mục đã tải về máy.", "Counts cover items loaded on this device.")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }

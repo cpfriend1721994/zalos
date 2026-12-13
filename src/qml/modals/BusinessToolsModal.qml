@@ -19,14 +19,10 @@ Item {
         title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteCatalog(deleteCatalogConfirm.targetId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     ZConfirmDialog {
@@ -44,14 +40,10 @@ Item {
         title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteProduct(deleteProductConfirm.catId, deleteProductConfirm.productId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     ZConfirmDialog {
@@ -68,14 +60,10 @@ Item {
         title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
         okText: I18n.t("Xóa", "Delete")
         onAccepted: ZaloClient.business.deleteAutoReply(deleteAutoReplyConfirm.targetId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     id: root
@@ -133,24 +121,20 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: I18n.t("Công cụ zBusiness", "zBusiness Tools")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSubtitle
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: ZaloClient.business.loading
                                   ? I18n.t("Đang đồng bộ dữ liệu zBusiness…", "Syncing zBusiness data…")
                                   : I18n.t("Hồ sơ kinh doanh, danh mục sản phẩm và tin nhắn tự động",
                                            "Business profile, product catalog and auto reply")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -257,9 +241,8 @@ Item {
                                         size: 14
                                         color: tabBtn.selected ? ThemeManager.accentTonalTextColor : ThemeManager.secondaryTextColor
                                     }
-                                    Text {
+                                    ZText {
                                         text: I18n.t(tabBtn.tabVi, tabBtn.tabEn)
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: tabBtn.selected ? Font.DemiBold : Font.Normal
                                         color: tabBtn.selected ? ThemeManager.accentTonalTextColor
@@ -304,14 +287,11 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                                 text: I18n.t("Thông tin cửa hàng / doanh nghiệp", "Store / Business Information")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                             }
                             ZButton {
                                 variant: "secondary"
@@ -336,21 +316,16 @@ Item {
                                 anchors.fill: parent
                                 anchors.margins: 10
                                 spacing: 3
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: infoBox.label
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     text: infoBox.value.length > 0 ? infoBox.value : I18n.t("Chưa thiết lập", "Not set")
-                                    textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: infoBox.value.length > 0 ? Font.Medium : Font.Normal
                                     color: infoBox.linkUrl.length > 0 && infoBox.value.length > 0
                                            ? Theme.linkColor
@@ -399,13 +374,11 @@ Item {
                             linkUrl: publicUrl
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: I18n.t("Chỉnh sửa thông tin hồ sơ kinh doanh hiện chỉ thực hiện trên Zalo điện thoại/web (Zalo chưa cho phép cập nhật hồ sơ từ máy tính).",
                                          "Editing business profile fields is only supported on Zalo mobile/web (Zalo doesn't allow updating it from a computer yet).")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -445,13 +418,10 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: I18n.t("Danh mục & Sản phẩm", "Catalogs & Products")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                                 elide: Text.ElideRight
                             }
                             ZButton {
@@ -514,10 +484,8 @@ Item {
                                             id: catChipRow
                                             anchors.centerIn: parent
                                             spacing: 6
-                                            Text {
+                                            ZText {
                                                 text: catChip.cname
-                                                textFormat: Text.PlainText
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSmall
                                                 font.weight: catChip.active ? Font.DemiBold : Font.Normal
                                                 color: catChip.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
@@ -708,14 +676,10 @@ Item {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
-                                            Text {
+                                            ZText {
                                                 Layout.fillWidth: true
                                                 text: prodRow.pName
-                                                textFormat: Text.PlainText
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontBody
                                                 font.weight: Font.DemiBold
-                                                color: ThemeManager.textColor
                                                 elide: Text.ElideRight
                                             }
                                             Text {
@@ -731,11 +695,9 @@ Item {
                                                 color: ThemeManager.secondaryTextColor
                                                 elide: Text.ElideRight
                                             }
-                                            Text {
+                                            ZText {
                                                 Layout.fillWidth: true
                                                 text: prodRow.pPriceLabel
-                                                textFormat: Text.PlainText
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSmall
                                                 font.weight: Font.DemiBold
                                                 color: Theme.zaloBlue
@@ -822,13 +784,10 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: I18n.t("Tin nhắn trả lời tự động", "Auto Reply Rules")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                                 elide: Text.ElideRight
                             }
                             ZButton {
@@ -865,13 +824,11 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: I18n.t("Kích hoạt quy tắc", "Enable rule")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
                                     ZSwitch {
                                         id: ruleSwitch
@@ -886,9 +843,8 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
-                                    Text {
+                                    ZText {
                                         text: I18n.t("Đối tượng:", "Scope:")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -999,11 +955,9 @@ Item {
                                                 font.weight: Font.Medium
                                                 color: ThemeManager.textColor
                                             }
-                                            Text {
-                                                textFormat: Text.PlainText
+                                            ZText {
                                                 Layout.fillWidth: true
                                                 text: ruleRow.modelData.scopeLabel
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontCaption
                                                 color: ThemeManager.secondaryTextColor
                                             }
@@ -1088,22 +1042,18 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 4
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
                                         text: ZaloClient.business.packageTitle
-                                        textFormat: Text.PlainText
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTitle
                                         font.weight: Font.DemiBold
                                         color: Theme.textOnColor
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
-                                        textFormat: Text.PlainText
                                         text: ZaloClient.business.packageSubtitle
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: Theme.zaloBlueTonalText
                                     }
@@ -1111,12 +1061,9 @@ Item {
                             }
                         }
 
-                        Text {
+                        ZText {
                             text: I18n.t("Quyền lợi gói zBusiness:", "zBusiness Benefits:")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
                         ColumnLayout {
@@ -1144,14 +1091,11 @@ Item {
                                         color: Theme.onlineGreen
                                     }
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     text: benefitRow.label
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.textColor
                                 }
                             }
 

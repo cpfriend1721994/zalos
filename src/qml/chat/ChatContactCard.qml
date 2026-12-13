@@ -26,25 +26,21 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: contactCard.text
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.DemiBold
                     color: contactHeaderMouse.containsMouse && contactCard.uid.length > 0
                            ? Theme.zaloBlue : ThemeManager.textColor
                 }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: contactCard.phone.length > 0 ? contactCard.phone
                           : (JsonField.flag(contactCard.extra, "official") ? I18n.t("Official Account", "Official Account")
                                                   : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }

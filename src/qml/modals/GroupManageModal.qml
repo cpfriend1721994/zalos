@@ -11,14 +11,10 @@ Item {
         title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
         okText: I18n.t("Nâng cấp", "Upgrade")
         onAccepted: ZaloClient.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     id: root
@@ -48,19 +44,16 @@ Item {
         onDismissed: root.close()
     }
 
-    component SectionTitle: Text {
+    component SectionTitle: ZText {
         Layout.fillWidth: true
         Layout.topMargin: 6
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBodyLarge
         font.weight: Font.DemiBold
-        color: ThemeManager.textColor
     }
 
-    component Hint: Text {
+    component Hint: ZText {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }
@@ -74,13 +67,10 @@ Item {
         Layout.fillWidth: true
         spacing: 12
         readonly property bool serverValue: ZaloClient.social.groupSettings.flag(settingRow.sKey)
-        Text {
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t(settingRow.sVi, settingRow.sEn)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         ZSwitch {
             enabled: root.canEdit && root.settingsKnown
@@ -104,14 +94,10 @@ Item {
             name: personRow.pName
             showStatusDot: false
         }
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: personRow.pName.length > 0 ? personRow.pName : personRow.pId
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
@@ -141,14 +127,12 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 ZIcon { name: "settings"; size: 20; color: Theme.zaloBlue }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Quản lý nhóm", "Manage group")
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 Rectangle {
                     Layout.preferredWidth: Theme.dp(28)
@@ -226,16 +210,13 @@ Item {
                         radius: 6
                         color: ThemeManager.inputFillColor
                         border.color: ThemeManager.borderColor
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             id: linkText
                             anchors.fill: parent
                             anchors.margins: 8
                             text: ZaloClient.groupAdmin.link.link || ""
                             elide: Text.ElideMiddle
                             verticalAlignment: Text.AlignVCenter
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: Theme.linkColor
                         }
                     }

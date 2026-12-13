@@ -30,22 +30,18 @@ Rectangle {
             width: 72
             height: 72
         }
-        Text {
+        ZText {
             Layout.alignment: Qt.AlignHCenter
             text: I18n.t("Zalos đã khóa", "Zalos is locked")
-            color: ThemeManager.textColor
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontHeadline
             font.weight: Font.DemiBold
         }
-        Text {
+        ZText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: I18n.t("Nhập mã khóa để tiếp tục", "Enter your passcode to continue")
             color: ThemeManager.secondaryTextColor
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
         }
         ZTextField {
             id: passField
@@ -58,8 +54,7 @@ Rectangle {
             font.pixelSize: Theme.fontSubtitle
             onAccepted: root.submit()
         }
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -69,7 +64,6 @@ Rectangle {
                     + ZaloClient.appLock.retryAfterSeconds + I18n.t(" giây", " seconds")
                   : (root.failed ? I18n.t("Mã khóa không đúng", "Wrong passcode") : "")
             color: Theme.badgeRed
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
         }
         ZButton {
@@ -94,15 +88,11 @@ Rectangle {
         danger: true
         title: I18n.t("Đăng xuất để đặt lại mã khóa?", "Sign out to reset the passcode?")
         okText: I18n.t("Đăng xuất", "Sign out")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Zalos sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
                          "Zalos removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: ZaloClient.forgetPasscodeAndLogout()
     }

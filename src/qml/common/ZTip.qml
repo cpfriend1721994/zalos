@@ -20,12 +20,9 @@ T.ToolTip {
         border.color: ThemeManager.borderColor
         border.width: 1
     }
-    contentItem: Text {
-        textFormat: Text.PlainText
+    contentItem: ZText {
         text: pop.text
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontCaption
-        color: ThemeManager.textColor
         wrapMode: Text.Wrap
     }
 

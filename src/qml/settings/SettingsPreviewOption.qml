@@ -59,13 +59,10 @@ ColumnLayout {
             onClicked: previewOption.chosen()
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             text: previewOption.label
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
-            color: ThemeManager.textColor
             wrapMode: Text.WordWrap
         }
     }

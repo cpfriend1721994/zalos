@@ -30,33 +30,25 @@ RowLayout {
         RowLayout {
             Layout.fillWidth: true
 
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: root.title
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 text: root.dateText
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }
         }
 
-        Text {
+        ZText {
             Layout.fillWidth: true
             text: root.subtitle
-            textFormat: Text.PlainText
             maximumLineCount: 1
             elide: Text.ElideRight
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }

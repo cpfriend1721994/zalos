@@ -37,7 +37,7 @@ Rectangle {
         for (let i = 0; i < 3; ++i) {
             if (root.slideButtonText(i).length === 0) continue;
             slots.push(i);
-            widths.push([measure0, measure1, measure2][i].implicitWidth);
+            widths.push(i === 0 ? measure0.implicitWidth : (i === 1 ? measure1.implicitWidth : measure2.implicitWidth));
         }
         const count = slots.length;
         const spacing = Theme.dp(8);
@@ -137,28 +137,22 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: I18n.tr("welcome_title")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontHero
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     Layout.maximumWidth: 520
                     Layout.alignment: Qt.AlignHCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: I18n.tr("welcome_desc")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
             }
@@ -256,15 +250,13 @@ Rectangle {
                                 anchors.margins: Theme.dp(10)
                                 spacing: Theme.dp(6)
 
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: I18n.t("Cuộc gọi HD", "HD Calls")
                                     wrapMode: Text.WordWrap
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: Font.DemiBold
-                                    color: ThemeManager.textColor
                                 }
 
                                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.dp(3); radius: 1.5; color: ThemeManager.accentTonalColor }
@@ -281,11 +273,10 @@ Rectangle {
                                     radius: Theme.dp(6)
                                     color: Theme.zaloBlue
 
-                                    Text {
+                                    ZText {
                                         id: copyLabel
                                         anchors.centerIn: parent
                                         text: I18n.t("Gọi ngay", "Call now")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontTiny
                                         font.weight: Font.DemiBold
                                         color: Theme.textOnColor
@@ -407,7 +398,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: Theme.dp(8)
                                 ZIcon { Layout.alignment: Qt.AlignHCenter; name: "clip"; size: 36; color: Theme.warningColor }
-                                Text { Layout.alignment: Qt.AlignHCenter; text: "1 GB"; font.family: Theme.fontFamily; font.weight: Font.DemiBold; font.pixelSize: Theme.fontTitleLarge; color: "#D97706" }
+                                ZText { Layout.alignment: Qt.AlignHCenter; text: "1 GB"; font.weight: Font.DemiBold; font.pixelSize: Theme.fontTitleLarge; color: "#D97706" }
                             }
                         }
                     }
@@ -430,12 +421,11 @@ Rectangle {
                                 width: parent.width - 16
                                 spacing: Theme.dp(8)
                                 ZIcon { Layout.alignment: Qt.AlignHCenter; name: "chat"; size: 36; color: Theme.zaloBlue }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     elide: Text.ElideRight
                                     text: I18n.t("⚡ Gửi tức thì", "⚡ Instant send")
-                                    font.family: Theme.fontFamily
                                     font.weight: Font.DemiBold
                                     font.pixelSize: Theme.fontBodyLarge
                                     color: Theme.zaloBlue
@@ -496,14 +486,12 @@ Rectangle {
                                         border.color: Theme.zaloBlue
                                         border.width: 1.5
 
-                                        Text {
-                                            textFormat: Text.PlainText
+                                        ZText {
                                             id: keyCapText
                                             anchors.fill: parent
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
                                             text: keyCap.modelData
-                                            font.family: Theme.fontFamily
                                             font.weight: Font.DemiBold
                                             font.pixelSize: Theme.fontTitle
                                             color: Theme.zaloBlue
@@ -517,8 +505,7 @@ Rectangle {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -533,14 +520,12 @@ Rectangle {
                         default: return "";
                     }
                 }
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontTitle
                 font.weight: Font.DemiBold
                 color: Theme.zaloBlue
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 420
                 Layout.alignment: Qt.AlignHCenter
@@ -565,8 +550,6 @@ Rectangle {
                         default: return "";
                     }
                 }
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 color: ThemeManager.secondaryTextColor
             }
 

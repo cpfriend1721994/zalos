@@ -146,12 +146,10 @@ Rectangle {
                             radius: height / 2
                             color: tabChip.on ? Theme.zaloBlueLight : ThemeManager.hoverColor
 
-                            Text {
+                            ZText {
                                 id: tabChipText
-                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: root.tabText(tabChip.index)
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 font.weight: tabChip.on ? Font.DemiBold : Font.Normal
                                 color: tabChip.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
@@ -221,14 +219,12 @@ Rectangle {
                     width: cloudList.width
                     height: ZaloClient.cloudItems.groupedByDay ? Theme.dp(28) : 0
 
-                    Text {
+                    ZText {
                         visible: ZaloClient.cloudItems.groupedByDay
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.dp(4)
-                        textFormat: Text.PlainText
                         text: TextUtils.dayKeyLabel(daySection.section, I18n.currentLanguage === "en")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: ThemeManager.secondaryTextColor
@@ -307,14 +303,12 @@ Rectangle {
                                 radius: Theme.dp(6)
                                 color: Theme.fileTypeColor(TextUtils.fileExtension(itemCard.title))
 
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     anchors.centerIn: parent
                                     width: parent.width - Theme.dp(4)
                                     horizontalAlignment: Text.AlignHCenter
                                     text: TextUtils.substring(TextUtils.upper(TextUtils.fileExtension(itemCard.title) || "file"), 0, 4)
                                     color: "#FFFFFF"
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontTiny
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
@@ -364,31 +358,23 @@ Rectangle {
                             Layout.fillWidth: true
                             spacing: 3
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: itemCard.label
-                                textFormat: Text.PlainText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideMiddle
-                                color: ThemeManager.textColor
                             }
 
                             RowLayout {
                                 spacing: 8
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     text: itemCard.timeText
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     visible: itemCard.fileSize > 0
                                     text: "• " + root.formatFileSize(itemCard.fileSize)
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }

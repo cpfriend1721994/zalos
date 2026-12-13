@@ -2165,6 +2165,34 @@ void ZaloClient::setLinkedDevicesForTesting(const QVariantList& devices) {
     emit linkedDevicesChanged();
 }
 
+QVariantList ZaloClient::otherLinkedDeviceRows() const {
+    QVariantList rows;
+    for (const QVariant& value : m_linkedDevices) {
+        const QVariantMap dev = value.toMap();
+        if (dev.value(QStringLiteral("isCurrent")).toBool()) continue;
+        const QString platform = dev.value(QStringLiteral("platformKind")).toString();
+        const QString status = dev.value(QStringLiteral("statusKind")).toString();
+        rows.append(QVariantMap{
+            {QStringLiteral("isCompanion"), dev.value(QStringLiteral("isCompanion")).toBool()},
+            {QStringLiteral("platformKind"), platform.isEmpty() ? QStringLiteral("unknown") : platform},
+            {QStringLiteral("statusKind"), status.isEmpty() ? QStringLiteral("active") : status},
+            {QStringLiteral("deviceName"), dev.value(QStringLiteral("deviceName")).toString()},
+            {QStringLiteral("timeText"), dev.value(QStringLiteral("timeText")).toString()},
+            {QStringLiteral("expireText"), dev.value(QStringLiteral("expireText")).toString()}
+        });
+    }
+    return rows;
+}
+
+QString ZaloClient::currentLinkedDeviceTimeText() const {
+    QString text;
+    for (const QVariant& value : m_linkedDevices) {
+        const QVariantMap dev = value.toMap();
+        if (dev.value(QStringLiteral("isCurrent")).toBool()) text = dev.value(QStringLiteral("timeText")).toString();
+    }
+    return text;
+}
+
 void ZaloClient::refreshLinkedDevices(bool force) {
     constexpr qint64 kLinkedDevicesTtlMs = 2 * 60 * 1000;
     if (!m_isLoggedIn || !m_apiClient->session() || m_linkedDevicesLoading) return;

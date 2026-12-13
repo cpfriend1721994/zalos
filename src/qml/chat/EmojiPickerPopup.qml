@@ -66,13 +66,10 @@ Rectangle {
                     implicitWidth: tabLabel.implicitWidth
                     implicitHeight: 28
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         id: tabLabel
                         anchors.centerIn: parent
                         text: tabItem.title
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: tabItem.current ? Font.DemiBold : Font.Normal
                         color: tabItem.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                     }
@@ -231,12 +228,10 @@ Rectangle {
                     width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
                     height: isHeader ? 24 : 40
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         visible: rowDelegate.isHeader
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
                         text: I18n.t(rowDelegate.nameVi, rowDelegate.nameEn)
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: ThemeManager.secondaryTextColor
@@ -412,15 +407,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 id: stickerHeader
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 visible: text.length > 0
                 text: ZaloClient.stickers.searchQuery.length > 0
                       ? I18n.t("Kết quả tìm kiếm", "Search results")
                       : ZaloClient.stickers.currentCategoryName
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 color: ThemeManager.secondaryTextColor

@@ -235,13 +235,11 @@ ColumnLayout {
             Item { Layout.fillWidth: true }
         }
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             visible: ThemeManager.themeMode === 2
             text: I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
                          "Applying system theme (inheriting window colors, accent color, and dark/light preference from Linux Desktop).")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
             wrapMode: Text.WordWrap
@@ -261,15 +259,11 @@ ColumnLayout {
             Layout.topMargin: Theme.dp(4)
             spacing: Theme.dp(8)
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
                                           : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
-                font.family: Theme.fontFamily
                 font.weight: Font.DemiBold
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
 
             GridLayout {
@@ -350,15 +344,12 @@ ColumnLayout {
                 anchors.margins: 12
                 spacing: 10
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ.",
                                  "Restart Zalos to change the window frame.")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.textColor
                 }
 
                 ZButton {
@@ -428,14 +419,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Tỉ lệ giao diện", "Interface scale")
-                    font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
                 }
 
                 TextMetrics {
@@ -452,11 +439,9 @@ ColumnLayout {
                     radius: Theme.radiusRound
                     color: Theme.zaloBlueLight
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         anchors.centerIn: parent
                         text: Math.round(scaleSlider.value) + "%"
-                        font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
                         font.pixelSize: Theme.fontSmall
                         color: Theme.zaloBlueTonalText
@@ -596,12 +581,10 @@ ColumnLayout {
                                 width: milestoneLabel.implicitWidth + Theme.dp(8)
                                 height: parent.height
 
-                                Text {
+                                ZText {
                                     id: milestoneLabel
-                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: milestoneItem.modelData + "%"
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: milestoneItem.isCurrent ? Font.DemiBold : Font.Normal
                                     color: milestoneItem.isCurrent ? Theme.linkColor : ThemeManager.secondaryTextColor
@@ -634,15 +617,13 @@ ColumnLayout {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: I18n.t(
                     "Phóng to hoặc thu nhỏ toàn bộ chữ, biểu tượng và khung giao diện Zalos.",
                     "Adjust the size of text, icons, and layout across Zalos."
                 )
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }

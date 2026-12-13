@@ -150,11 +150,10 @@ ColumnLayout {
             height: osmAttrText.implicitHeight + 4
             radius: 4
             color: Qt.rgba(0, 0, 0, 0.55)
-            Text {
+            ZText {
                 id: osmAttrText
                 anchors.centerIn: parent
                 text: "© OSM"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontMicro
                 color: "#FFFFFF"
             }
@@ -175,27 +174,22 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: locCard.text
-                textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
-            Text {
+            ZText {
                 visible: text.length > 0
                 Layout.fillWidth: true
                 text: locCard.isLocation ? (JsonField.str(locCard.extra, "desc") || JsonField.str(locCard.extra, "coords")) : ""
-                textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -206,11 +200,9 @@ ColumnLayout {
                 Layout.preferredWidth: chooseMapText.implicitWidth
                 Layout.preferredHeight: chooseMapText.implicitHeight
                 z: 2
-                Text {
+                ZText {
                     id: chooseMapText
                     text: I18n.t("Chọn bản đồ", "Choose map")
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.underline: chooseMapMouse.containsMouse
                     color: Theme.linkColor

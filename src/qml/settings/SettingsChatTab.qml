@@ -251,21 +251,13 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        ListModel {
-            id: reactionOptionsModel
-            Component.onCompleted: {
-                const options = ZaloClient.defaultReactionOptions();
-                for (let i = 0; i < options.length; ++i)
-                    reactionOptionsModel.append({ reactionKey: String(options[i].key || ""), reactionEmoji: String(options[i].emoji || "") });
-            }
-        }
-
         Repeater {
-            model: reactionOptionsModel
+            model: ZaloClient.defaultReactionPickerRows
             delegate: Rectangle {
                 id: reactionOption
-                required property string reactionKey
-                required property string reactionEmoji
+                required property var modelData
+                readonly property string reactionKey: JsonField.str(reactionOption.modelData, "reactionKey")
+                readonly property string reactionEmoji: JsonField.str(reactionOption.modelData, "reactionEmoji")
                 readonly property bool selected: ZaloClient.defaultReaction === reactionKey
                 width: Theme.dp(36)
                 height: Theme.dp(36)
@@ -350,18 +342,12 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text {
+            ZText {
                 text: I18n.t("Độ mờ đục hình nền", "Background opacity")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
             Item { Layout.fillWidth: true }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 text: Math.round(ZaloClient.chatBackgroundOpacity * 100) + "%"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 color: ThemeManager.secondaryTextColor
             }
         }

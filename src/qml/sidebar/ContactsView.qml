@@ -100,22 +100,18 @@ Rectangle {
                 size: 20
                 color: cat.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: cat.label
                 wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: cat.selected ? Font.DemiBold : Font.Normal
                 color: cat.selected ? Theme.zaloBlue : ThemeManager.textColor
             }
-            Text {
+            ZText {
                 objectName: "catCountText_" + cat.key
-                textFormat: Text.PlainText
                 text: cat.count
                 visible: cat.count > 0 && !cat.highlightBadge
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -126,12 +122,10 @@ Rectangle {
                 width: Math.max(Theme.dp(20), inviteCatBadgeText.implicitWidth + Theme.dp(10))
                 radius: height / 2
                 color: Theme.badgeRed
-                Text {
+                ZText {
                     id: inviteCatBadgeText
-                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: cat.count > 99 ? "99+" : cat.count
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.Bold
                     color: Theme.textOnColor
@@ -335,8 +329,7 @@ Rectangle {
                             size: 22
                             color: ThemeManager.textColor
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
                                   : root.activeCategory === "oa" ? I18n.t("Danh sách tài khoản OA", "Official accounts list")
@@ -346,10 +339,8 @@ Rectangle {
                                   : I18n.t("Danh sách bạn bè", "Friends list")
                             wrapMode: Text.WordWrap
                             Layout.minimumWidth: Theme.dp(72)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontTitle
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
 
                         Flow {
@@ -383,14 +374,12 @@ Rectangle {
                                         id: chipRow
                                         anchors.centerIn: parent
                                         spacing: Theme.dp(6)
-                                        Text {
+                                        ZText {
                                             id: chipText
-                                            textFormat: Text.PlainText
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: chipItem.key === "invites" && !chipItem.showBadge && ZaloClient.contactModel.inviteCount > 0
                                                   ? I18n.t(chipItem.vi, chipItem.en) + " (" + ZaloClient.contactModel.inviteCount + ")"
                                                   : I18n.t(chipItem.vi, chipItem.en)
-                                            font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
                                             color: chipItem.selected ? "#FFFFFF" : ThemeManager.textColor
                                         }
@@ -401,12 +390,10 @@ Rectangle {
                                             width: Math.max(Theme.dp(18), chipBadgeText.implicitWidth + Theme.dp(8))
                                             radius: height / 2
                                             color: Theme.badgeRed
-                                            Text {
+                                            ZText {
                                                 id: chipBadgeText
-                                                textFormat: Text.PlainText
                                                 anchors.centerIn: parent
                                                 text: ZaloClient.contactModel.inviteCount > 99 ? "99+" : ZaloClient.contactModel.inviteCount
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontCaption
                                                 font.weight: Font.Bold
                                                 color: Theme.textOnColor
@@ -474,12 +461,10 @@ Rectangle {
                                     width: subTabText.implicitWidth + Theme.dp(20)
                                     radius: height / 2
                                     color: subTabChip.on ? Theme.zaloBlueLight : ThemeManager.hoverColor
-                                    Text {
+                                    ZText {
                                         id: subTabText
-                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         text: I18n.t(subTabChip.vi, subTabChip.en) + " (" + root.subTabCount(subTabChip.k) + ")"
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: subTabChip.on ? Font.DemiBold : Font.Normal
                                         color: subTabChip.on ? Theme.zaloBlueTonalText : ThemeManager.textColor
@@ -552,13 +537,10 @@ Rectangle {
                             size: 18
                             color: Theme.zaloBlueTonalText
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Bạn có %1 lời mời kết bạn đang chờ", "You have %1 pending friend request(s)").arg(ZaloClient.contactModel.inviteCount)
                             wrapMode: Text.WordWrap
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.Medium
                             color: Theme.zaloBlueTonalText
                         }
@@ -633,15 +615,11 @@ Rectangle {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: sentRow.modelData.name
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
                                     Text {
                                         Layout.fillWidth: true
@@ -665,11 +643,10 @@ Rectangle {
                                     color: "transparent"
                                     border.color: ThemeManager.borderColor
                                     border.width: 1
-                                    Text {
+                                    ZText {
                                         id: cancelReqText
                                         anchors.centerIn: parent
                                         text: I18n.t("Thu hồi", "Cancel")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: Theme.badgeRed
                                     }
@@ -723,19 +700,15 @@ Rectangle {
                             height: root.showSections ? Theme.dp(32) : 0
                             clip: true
 
-                            Text {
+                            ZText {
                                 objectName: "contactSectionHeader"
-                                textFormat: Text.PlainText
                                 visible: root.showSections
                                 width: sectionHost.width
                                 height: visible ? Theme.dp(32) : 0
                                 leftPadding: Theme.dp(8)
                                 verticalAlignment: Text.AlignVCenter
                                 text: visible ? TextUtils.upper(sectionHost.section) : ""
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                             }
                         }
 
@@ -817,33 +790,26 @@ Rectangle {
                                     Layout.fillWidth: true
                                     spacing: 2
 
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: contactRow.name
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBodyLarge
-                                        color: ThemeManager.textColor
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         visible: contactRow.isInvite && (contactRow.subtitle || "").length > 0
                                         text: contactRow.subtitle || ""
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         visible: contactRow.isGroup && contactRow.memberCount > 0
                                         text: contactRow.memberCount + I18n.t(" thành viên", " members")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -1007,23 +973,17 @@ Rectangle {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: grpInvRow.grpName
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: Theme.fontBody
-                                        color: ThemeManager.textColor
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: (grpInvRow.inviterName.length > 0 ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
                                               + grpInvRow.memberCount + " " + I18n.t("thành viên", "members")
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -1072,15 +1032,11 @@ Rectangle {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
                                         text: recRow.userName
-                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: Theme.fontBody
-                                        color: ThemeManager.textColor
                                     }
                                     Text {
                                         Layout.fillWidth: true

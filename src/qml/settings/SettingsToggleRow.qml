@@ -29,24 +29,18 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Theme.dp(2)
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: toggleRow.title
-                font.family: Theme.fontFamily
                 font.weight: (toggleRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
                 wrapMode: toggleRow.singleLine ? Text.NoWrap : Text.WordWrap
                 elide: toggleRow.singleLine ? Text.ElideRight : Text.ElideNone
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 visible: toggleRow.subtitle.length > 0
                 text: toggleRow.subtitle
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
                 wrapMode: Text.WordWrap

@@ -96,26 +96,21 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 ZIcon { name: "edit"; size: 20; color: Theme.zaloBlue }
-                Text {
+                ZText {
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: I18n.t("Quản lý thẻ phân loại", "Manage labels")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 IconAction { icon: "close"; tip: I18n.t("Đóng", "Close"); onTriggered: root.close() }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Gắn thẻ phân loại cho hội thoại bằng chuột phải trong danh sách tin nhắn. Thẻ phân loại được đồng bộ với Zalo trên các thiết bị khác.",
                              "Assign labels to conversations by right-clicking them in the chat list. Labels sync with Zalo on your other devices.")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -164,18 +159,13 @@ Item {
                         anchors.rightMargin: Theme.dp(6)
                         spacing: Theme.dp(10)
                         Rectangle { Layout.preferredWidth: Theme.dp(14); Layout.preferredHeight: Theme.dp(14); radius: width / 2; color: labelRow.labelRowColor }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: labelRow.labelRowText
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
-                        Text {
+                        ZText {
                             text: I18n.t("%1 hội thoại", "%1 chats").arg(labelRow.labelRowCount)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }
@@ -252,13 +242,10 @@ Item {
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
 
-            Text {
+            ZText {
                 text: I18n.t("Thêm thẻ phân loại", "Add label")
                       + " (" + ZaloClient.labelRows.count + "/" + ZaloClient.labels.maxLabels + ")"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -281,13 +268,11 @@ Item {
                 selected: root.newColor
                 onPicked: (c) => root.newColor = c
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: root.error.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: root.error
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: Theme.badgeRed
             }
@@ -300,15 +285,11 @@ Item {
         danger: true
         title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
         okText: I18n.t("Xóa", "Delete")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
                          "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: ZaloClient.labels.remove(root.deleteId)
     }

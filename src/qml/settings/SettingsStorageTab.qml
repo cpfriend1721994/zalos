@@ -9,23 +9,6 @@ ColumnLayout {
     property bool usageLoading: true
     property bool showCacheDetails: false
 
-    ListModel {
-        id: cacheItemsModel
-    }
-
-    function syncCacheItems(): void {
-        cacheItemsModel.clear();
-        if (storageTab.usageLoading)
-            return;
-        const items = ZaloClient.storage.cacheItems;
-        for (let i = 0; i < items.length; ++i)
-            cacheItemsModel.append({
-                itemKey: String(items[i].key || ""),
-                itemBytes: Number(items[i].bytes || 0),
-                itemFiles: Number(items[i].files || 0)
-            });
-    }
-
     function refresh(): void {
         storageTab.usageLoading = true;
         ZaloClient.storage.refreshUsageAsync();
@@ -44,9 +27,7 @@ ColumnLayout {
     }
 
     onVisibleChanged: if (visible) refresh()
-    onUsageLoadingChanged: storageTab.syncCacheItems()
     Component.onCompleted: {
-        storageTab.syncCacheItems();
         if (visible) refresh();
     }
 
@@ -57,9 +38,6 @@ ColumnLayout {
         }
         function onUsageChanged() {
             if (storageTab.visible) storageTab.refresh();
-        }
-        function onUsageSummaryChanged() {
-            storageTab.syncCacheItems();
         }
     }
 
@@ -90,16 +68,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 0
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Kho media đã tự lưu", "Auto-saved media archive")
-                    color: ThemeManager.textColor
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: ZaloClient.storage.formatBytes(ZaloClient.mediaArchive.totalBytes) + " · "
@@ -108,7 +82,6 @@ ColumnLayout {
                              ? " · " + ZaloClient.mediaArchive.pendingCount + I18n.t(" đang chờ tải", " queued")
                              : "")
                     color: ThemeManager.secondaryTextColor
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                 }
             }
@@ -140,16 +113,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 0
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Thư mục tải xuống", "Downloads folder")
-                    color: ThemeManager.textColor
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: storageTab.usageLoading
@@ -157,7 +126,6 @@ ColumnLayout {
                           : ZaloClient.storage.formatBytes(ZaloClient.storage.downloadsBytes) + " · "
                             + ZaloClient.storage.downloadsFiles + I18n.t(" tệp", " files")
                     color: ThemeManager.secondaryTextColor
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                 }
             }
@@ -210,16 +178,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 0
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Bộ nhớ tạm", "Temporary cache")
-                    color: ThemeManager.textColor
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: storageTab.usageLoading
@@ -227,7 +191,6 @@ ColumnLayout {
                           : ZaloClient.storage.formatBytes(ZaloClient.storage.cacheTotalBytes) + " · "
                             + ZaloClient.storage.cacheTotalFiles + I18n.t(" tệp", " files")
                     color: ThemeManager.secondaryTextColor
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                 }
             }
@@ -252,12 +215,14 @@ ColumnLayout {
         spacing: Theme.dp(8)
 
         Repeater {
-            model: cacheItemsModel
+            model: ZaloClient.storage.cacheItemRows
             delegate: Rectangle {
                 id: usageRow
-                required property string itemKey
-                required property real itemBytes
-                required property int itemFiles
+                required property var modelData
+                readonly property string itemKey: JsonField.str(usageRow.modelData, "itemKey")
+                readonly property real itemBytes: JsonField.num(usageRow.modelData, "itemBytes")
+                readonly property int itemFiles: JsonField.num(usageRow.modelData, "itemFiles")
+                visible: !storageTab.usageLoading
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(50)
                 radius: Theme.dp(10)
@@ -271,23 +236,17 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 0
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: storageTab.labelFor(usageRow.itemKey)
-                            color: ThemeManager.textColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: ZaloClient.storage.formatBytes(usageRow.itemBytes) + " · " + usageRow.itemFiles
                                   + I18n.t(" tệp", " files")
                             color: ThemeManager.secondaryTextColor
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                         }
                     }
@@ -331,15 +290,11 @@ ColumnLayout {
         danger: true
         title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
         okText: I18n.t("Xóa kho", "Clear")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Thao tác này chỉ xóa các tệp trong kho tự lưu, không xóa tin nhắn hoặc tệp bạn đã chủ động tải về thư mục Tải xuống.",
                          "This clears only auto-saved files in the archive. Messages and files you downloaded to your Downloads folder are untouched.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         onAccepted: ZaloClient.mediaArchive.clearArchive()
     }

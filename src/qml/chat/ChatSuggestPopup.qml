@@ -64,22 +64,17 @@ ZPopup {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         text: suggestPopup.mode === "mention" ? "@" + JsonField.str(sugRow.modelData, "name") : "/" + JsonField.str(sugRow.modelData, "keyword")
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: (suggestPopup.mode === "quick") ? Font.DemiBold : Font.Normal
                         color: suggestPopup.mode === "quick" ? Theme.zaloBlue : ThemeManager.textColor
                         elide: Text.ElideRight
                     }
-                    Text {
+                    ZText {
                         visible: text.length > 0
                         Layout.fillWidth: true
                         text: suggestPopup.mode === "mention" ? JsonField.str(sugRow.modelData, "hint") : JsonField.str(sugRow.modelData, "preview")
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                         wrapMode: Text.NoWrap

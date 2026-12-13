@@ -106,7 +106,7 @@ Rectangle {
         smooth: true
     }
 
-    Text {
+    ZText {
         objectName: "windowTitleText"
         readonly property real minX: root.iconOnRight
                                      ? (leftButtonsRow.x + leftButtonsRow.width + Theme.dp(8))
@@ -118,10 +118,7 @@ Rectangle {
         width: Math.min(implicitWidth, Math.max(0, maxX - minX))
         anchors.verticalCenter: parent.verticalCenter
         text: root.window ? root.window.title : ""
-        textFormat: Text.PlainText
         elide: Text.ElideRight
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold
         color: root.glyphColor
     }

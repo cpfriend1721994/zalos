@@ -12,14 +12,10 @@ Item {
         title: I18n.t("Xóa bạn này?", "Unfriend this person?")
         okText: I18n.t("Xóa bạn", "Unfriend")
         onAccepted: ZaloClient.removeFriend(ZaloClient.profileUserId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     ZConfirmDialog {
@@ -40,14 +36,10 @@ Item {
         title: I18n.t("Chặn người này?", "Block this person?")
         okText: I18n.t("Chặn", "Block")
         onAccepted: ZaloClient.blockUser(ZaloClient.profileUserId)
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     ZConfirmDialog {
@@ -57,14 +49,10 @@ Item {
         title: I18n.t("Báo cáo người này?", "Report this person?")
         okText: I18n.t("Báo cáo", "Report")
         onAccepted: ZaloClient.reportAbuse(ZaloClient.profileUserId, false, 0, "")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
     }
     id: root
@@ -245,14 +233,12 @@ Item {
                 size: 14
                 color: footerBtn.iconColor
             }
-            Text {
+            ZText {
                 id: footerLabel
-                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, footerBtn.width - Theme.dp(14) - Theme.dp(5) - Theme.dp(16))
                 elide: Text.ElideRight
                 text: footerBtn.label
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.Medium
                 color: footerBtn.textColor
@@ -517,8 +503,7 @@ Item {
                                    ? Theme.zaloBlueLight
                                    : ThemeManager.hoverColor
 
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 id: badgeTxt
                                 anchors.centerIn: parent
                                 text: ZaloClient.profileIsSelf
@@ -526,7 +511,6 @@ Item {
                                       : ZaloClient.profileIsInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
                                       : (ZaloClient.profileIsOfficial ? I18n.t("Tài khoản chính thức", "Official account")
                                          : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
                                 color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
@@ -821,12 +805,9 @@ Item {
                     Layout.fillWidth: true
                     spacing: 12
 
-                    Text {
+                    ZText {
                         text: I18n.t("Thông tin cá nhân", "Personal Information")
-                        font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
                     }
 
                     RowLayout {
@@ -841,12 +822,9 @@ Item {
                             height: Theme.dp(18)
                             running: profileLoadingRow.visible
                         }
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText
                             text: I18n.t("Đang tải thông tin cá nhân…", "Loading profile details…")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
                         }
                     }
@@ -858,10 +836,8 @@ Item {
 
                         ZIcon { name: "phone"; size: 16; color: ThemeManager.secondaryTextColor }
 
-                        Text {
+                        ZText {
                             text: I18n.t("Điện thoại", "Phone")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
                             Layout.preferredWidth: Theme.dp(80)
                         }
@@ -889,10 +865,8 @@ Item {
 
                         ZIcon { name: "user"; size: 16; color: ThemeManager.secondaryTextColor }
 
-                        Text {
+                        ZText {
                             text: I18n.t("Giới tính", "Gender")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
                             Layout.preferredWidth: Theme.dp(80)
                         }
@@ -920,10 +894,8 @@ Item {
 
                         ZIcon { name: "cake"; size: 16; color: ThemeManager.secondaryTextColor }
 
-                        Text {
+                        ZText {
                             text: I18n.t("Ngày sinh", "Birthday")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: ThemeManager.secondaryTextColor
                             Layout.preferredWidth: Theme.dp(80)
                         }
@@ -951,10 +923,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
 
-                        Text {
+                        ZText {
                             visible: ZaloClient.myAvatarHistory.length > 0
                             text: I18n.t("Ảnh đại diện trước đây", "Previous avatars")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                             Layout.topMargin: 4
@@ -1043,22 +1014,18 @@ Item {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: I18n.t("Nhóm chung", "Mutual groups") + " (" + mutualGroupsBox.totalCount + ")"
-                                    font.family: Theme.fontFamily
                                     font.weight: Font.DemiBold
                                     font.pixelSize: Theme.fontSmall
                                     color: ThemeManager.secondaryTextColor
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     visible: mutualGroupsBox.totalCount > 3
                                     text: mutualGroupsBox.mutualExpanded
                                           ? I18n.t("Thu gọn", "Collapse")
                                           : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - 3)
-                                    font.family: Theme.fontFamily
                                     font.weight: Font.DemiBold
                                     font.pixelSize: Theme.fontSmall
                                     color: Theme.zaloBlue
@@ -1110,14 +1077,11 @@ Item {
                                             memberCount: JsonField.num(mutGrpRow.modelData, "memberCount")
                                             memberAvatars: ZaloClient.groupComposite(JsonField.str(mutGrpRow.modelData, "id"), JsonField.num(mutGrpRow.modelData, "memberCount"))
                                         }
-                                        Text {
-                                            textFormat: Text.PlainText
+                                        ZText {
                                             Layout.fillWidth: true
                                             text: JsonField.str(mutGrpRow.modelData, "name") || JsonField.str(mutGrpRow.modelData, "id")
                                             elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSmall
-                                            color: ThemeManager.textColor
                                         }
                                     }
 
@@ -1212,21 +1176,16 @@ Item {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    Text {
+                    ZText {
                         text: I18n.t("Chỉnh sửa thông tin tài khoản", "Edit Profile")
-                        font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
-                        font.pixelSize: Theme.fontBody
-                        color: ThemeManager.textColor
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             text: I18n.t("Tên hiển thị", "Display name")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -1239,9 +1198,8 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text {
+                        ZText {
                             text: I18n.t("Giới tính", "Gender")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -1257,12 +1215,10 @@ Item {
                                 border.color: root.editGender === 0 ? Theme.zaloBlue : ThemeManager.controlBorderColor
                                 border.width: 1
 
-                                Text {
+                                ZText {
                                     anchors.centerIn: parent
                                     text: I18n.t("Nam", "Male")
-                                    font.family: Theme.fontFamily
                                     font.weight: (root.editGender === 0) ? Font.DemiBold : Font.Normal
-                                    font.pixelSize: Theme.fontBody
                                     color: root.editGender === 0 ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                 }
                                 MouseArea {
@@ -1280,12 +1236,10 @@ Item {
                                 border.color: root.editGender === 1 ? Theme.zaloBlue : ThemeManager.controlBorderColor
                                 border.width: 1
 
-                                Text {
+                                ZText {
                                     anchors.centerIn: parent
                                     text: I18n.t("Nữ", "Female")
-                                    font.family: Theme.fontFamily
                                     font.weight: (root.editGender === 1) ? Font.DemiBold : Font.Normal
-                                    font.pixelSize: Theme.fontBody
                                     color: root.editGender === 1 ? Theme.zaloBlueTonalText : ThemeManager.textColor
                                 }
                                 MouseArea {
@@ -1300,9 +1254,8 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text {
+                        ZText {
                             text: I18n.t("Ngày sinh (dd/MM/yyyy)", "Birthday (dd/MM/yyyy)")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -1316,9 +1269,8 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Text {
+                        ZText {
                             text: I18n.t("Tiểu sử / Giới thiệu", "Bio / Status")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -1381,14 +1333,12 @@ Item {
             fillMode: Image.PreserveAspectFit
         }
 
-        Text {
+        ZText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
             text: I18n.t("Bạn bè có thể tìm và kết nối với bạn khi quét mã QR này. Chia sẻ để có nhiều bạn hơn.",
                          "Friends can find and connect with you by scanning this QR code. Share it to get more friends.")
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }
@@ -1473,15 +1423,12 @@ Item {
         }
         contentItem: ColumnLayout {
             spacing: 10
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Thêm %1 vào nhóm", "Add %1 to groups").arg(ZaloClient.profileDisplayName)
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSubtitle
                 font.weight: Font.DemiBold
-                color: ThemeManager.textColor
             }
             ZTextField {
                 id: groupSearch
@@ -1571,19 +1518,14 @@ Item {
                             memberAvatars: ZaloClient.groupComposite(groupRow.groupId, JsonField.num(groupRow.modelData, "memberCount"))
                             showStatusDot: false
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: groupRow.groupName
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
-                            color: ThemeManager.textColor
                         }
-                        Text {
+                        ZText {
                             visible: groupRow.groupIsMember
                             text: I18n.t("Đã tham gia", "Member")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }

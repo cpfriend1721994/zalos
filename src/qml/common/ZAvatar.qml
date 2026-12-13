@@ -52,12 +52,10 @@ Item {
         visible: (!root.hasImage || avatarImage.opacity < 1.0) && !root.composite
         color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? Theme.zaloBlue : root.paletteColor(root.name || ""))
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             anchors.centerIn: parent
             visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text.length > 0
             text: root.initials(root.name)
-            font.family: Theme.fontFamily
             font.weight: Font.DemiBold
             font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
             color: Theme.textOnColor
@@ -189,12 +187,10 @@ Item {
                     size: Math.max(8, Math.floor(compositeBox.cell * 0.6))
                     color: Theme.textOnColor
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     anchors.centerIn: parent
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
                     text: TextUtils.substring(TextUtils.avatarInitials(memberCell.modelData.name), 0, 1)
-                    font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
                     color: Theme.textOnColor
@@ -225,11 +221,9 @@ Item {
             color: ThemeManager.cardBackgroundColor
             border.color: ThemeManager.surfaceColor
             border.width: 1
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 anchors.centerIn: parent
                 text: root.memberCount > 99 ? "99+" : root.memberCount
-                font.family: Theme.fontFamily
                 font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * (root.memberCount > 99 ? 0.32 : 0.42)))
                 color: ThemeManager.secondaryTextColor
             }

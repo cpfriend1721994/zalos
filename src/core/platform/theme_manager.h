@@ -29,6 +29,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
+    Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
     Q_PROPERTY(QString defaultFontFamily READ defaultFontFamily CONSTANT FINAL)
     Q_PROPERTY(QString desktopFontFamily READ desktopFontFamily NOTIFY desktopFontFamilyChanged FINAL)
@@ -153,6 +154,7 @@ public:
     Q_INVOKABLE QString uiLinkColorHex() const;
 
     QString systemFontFamily() const { return m_systemFontFamily; }
+    QString appFontFamily() const;
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
     static QString desktopFontChoice() { return QStringLiteral(":desktop"); }
     QString fontChoice() const { return m_fontChoice; }

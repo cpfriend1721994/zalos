@@ -16,6 +16,7 @@ class StorageManager : public QObject {
     QML_ANONYMOUS
     Q_PROPERTY(int avatarLimitMb READ avatarLimitMb WRITE setAvatarLimitMb NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int maxAgeDays READ maxAgeDays WRITE setMaxAgeDays NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QVariantList cacheItemRows READ cacheItemRows NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(qint64 downloadsBytes READ downloadsBytes NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(int downloadsFiles READ downloadsFiles NOTIFY usageSummaryChanged FINAL)
     Q_PROPERTY(qint64 cacheTotalBytes READ cacheTotalBytes NOTIFY usageSummaryChanged FINAL)
@@ -34,6 +35,7 @@ public:
     qint64 cacheTotalBytes() const { return m_cacheTotalBytes; }
     int cacheTotalFiles() const { return m_cacheTotalFiles; }
     QVariantList cacheItems() const { return m_cacheItems; }
+    QVariantList cacheItemRows() const;
 
     Q_INVOKABLE QVariantList usage() const;
     Q_INVOKABLE void refreshUsageAsync();

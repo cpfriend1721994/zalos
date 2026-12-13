@@ -315,10 +315,9 @@ T.ApplicationWindow {
                 }
             }
 
-            Text {
+            ZText {
                 Layout.alignment: Qt.AlignHCenter
                 text: "Zalos"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontDisplay
                 font.weight: Font.DemiBold
                 color: Theme.zaloBlue
@@ -351,22 +350,17 @@ T.ApplicationWindow {
                     }
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: ZaloClient.loginStatusMessage.length > 0 ? ZaloClient.loginStatusMessage
                                                                  : I18n.t("Đang kết nối tới máy chủ...", "Connecting to server...")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
             }
 
-            Text {
+            ZText {
                 Layout.alignment: Qt.AlignHCenter
                 visible: ZaloClient.hasLoginError
                 text: I18n.t("Đăng nhập bằng tài khoản khác", "Sign in with another account")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 font.underline: switchAccountMouse.containsMouse
                 color: Theme.zaloBlue
                 MouseArea {
@@ -628,24 +622,19 @@ T.ApplicationWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.dp(2)
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: friendToast.senderName.length > 0
                           ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
                           : I18n.t("Có lời mời kết bạn mới", "New friend request")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     visible: friendToast.requestMessage.length > 0
                     Layout.fillWidth: true
                     text: friendToast.requestMessage
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                     elide: Text.ElideRight
@@ -701,13 +690,10 @@ T.ApplicationWindow {
             anchors.leftMargin: Theme.dp(16)
             anchors.rightMargin: Theme.dp(8)
             spacing: Theme.dp(12)
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Đã xóa hội thoại", "Conversation deleted")
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
             ZButton {
                 objectName: "undoDeleteButton"
@@ -752,14 +738,10 @@ T.ApplicationWindow {
             anchors.leftMargin: Theme.dp(16)
             anchors.rightMargin: Theme.dp(8)
             spacing: Theme.dp(12)
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s").arg(undoRecallBar.secondsLeft)
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
             ZButton {
                 objectName: "undoRecallButton"
@@ -785,16 +767,14 @@ T.ApplicationWindow {
         border.color: ThemeManager.borderColor
         border.width: 1
 
-        Text {
+        ZText {
             id: noticeText
             objectName: "noticeText"
             anchors.centerIn: parent
             width: Math.min(implicitWidth, parent.width - Theme.dp(32))
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
-            color: ThemeManager.textColor
         }
         Timer {
             id: noticeTimer
@@ -919,15 +899,11 @@ T.ApplicationWindow {
         danger: true
         title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
         okText: I18n.t("Đăng xuất", "Log out")
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
                          "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
         ZCheckBox {
             id: clearMediaOnLogoutCheck

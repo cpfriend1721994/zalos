@@ -744,6 +744,12 @@ private slots:
                     {"expireText", "01/02/2027"},
                 },
             });
+            const QVariantList otherRows = client.otherLinkedDeviceRows();
+            QCOMPARE(otherRows.size(), 3);
+            QCOMPARE(otherRows.at(0).toMap().value("platformKind").toString(), QStringLiteral("mobile"));
+            QCOMPARE(otherRows.at(1).toMap().value("expireText").toString(), QStringLiteral("08/03/2027"));
+            QCOMPARE(otherRows.at(2).toMap().value("statusKind").toString(), QStringLiteral("stale"));
+            QCOMPARE(client.currentLinkedDeviceTimeText(), QString());
             for (const char* tab : {"general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "storage", "sync"}) {
                 const bool restoreLabelFolders = QLatin1String(tab) == QLatin1String("navigation");
                 if (restoreLabelFolders) client.setShowLabelFolders(true);

@@ -63,27 +63,21 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 2
 
-                Text {
+                ZText {
                     objectName: "updateBannerTitle"
                     Layout.fillWidth: true
                     text: root.titleText()
-                    textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
-                Text {
+                ZText {
                     visible: text.length > 0
                     Layout.fillWidth: true
                     text: root.subtitleText()
-                    textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                 }
@@ -177,14 +171,12 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Có gì mới trong Zalos %1", "What's new in Zalos %1").arg(ZaloClient.updates.latestVersion)
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
 
                 ZIconButton {
@@ -201,15 +193,11 @@ Rectangle {
                 clip: true
                 contentWidth: availableWidth
 
-                Text {
+                ZText {
                     width: parent ? parent.width : 0
                     text: ZaloClient.updates.updateNotes
-                    textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     lineHeight: 1.2
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
                 }
             }
 

@@ -66,14 +66,11 @@ ZDialog {
                       "At least 4 characters. The passcode only locks the app window on this computer.");
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         Layout.fillWidth: true
         text: root.stepBody()
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBody
         color: newField.text.length > 0 && confirmField.text.length > 0 && confirmField.text !== newField.text
                ? Theme.badgeRed : ThemeManager.secondaryTextColor
     }
@@ -107,14 +104,12 @@ ZDialog {
         onAccepted: if (root.canSave) root.save()
     }
 
-    Text {
-        textFormat: Text.PlainText
+    ZText {
         visible: root.error.length > 0
         Layout.fillWidth: true
         text: root.error
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: Theme.badgeRed
     }

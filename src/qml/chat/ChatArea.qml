@@ -825,20 +825,17 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(12)
                 spacing: Theme.dp(8)
                 ZIcon { name: "eye_off"; size: 16; color: Theme.zaloBlueTonalText }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     readonly property string shortcutKey: ZaloClient.primaryShortcutKey("privacy.antiPeeking") || "Ctrl+Shift+H"
                     text: I18n.t("Đang bật chống nhìn lén · rê chuột vào tin nhắn để xem (%1 để tắt)",
                                  "Anti-peeking is on · hover a message to read it (%1 to turn off)").arg(shortcutKey)
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: Theme.zaloBlueTonalText
                 }
-                Text {
+                ZText {
                     text: I18n.t("Tắt", "Turn off")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
                     font.underline: offMouse.containsMouse
@@ -871,11 +868,9 @@ Rectangle {
                     height: Theme.dp(26)
                     running: chatLoadingCenter.visible
                 }
-                Text {
+                ZText {
                     Layout.alignment: Qt.AlignHCenter
-                    textFormat: Text.PlainText
                     text: I18n.t("Đang tải tin nhắn…", "Loading messages…")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
@@ -904,22 +899,18 @@ Rectangle {
                         showStatusDot: false
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.maximumWidth: root.width - Theme.dp(48)
                         elide: Text.ElideRight
                         text: ZaloClient.currentConversationName
-                        font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
                         font.pixelSize: Theme.fontTitle
-                        color: ThemeManager.textColor
                     }
 
-                    Text {
+                    ZText {
                         Layout.alignment: Qt.AlignHCenter
                         text: I18n.t("Chưa có tin nhắn nào trong cuộc trò chuyện này.", "No messages in this conversation yet.")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                     }
@@ -936,9 +927,8 @@ Rectangle {
                             anchors.centerIn: parent
                             spacing: Theme.dp(6)
                             Text { font.family: Theme.fontFamily; text: "👋"; font.pixelSize: Theme.fontBodyLarge }
-                            Text {
+                            ZText {
                                 text: I18n.t("Gửi lời chào", "Say hello")
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 font.weight: Font.DemiBold
                                 color: "#FFFFFF"
@@ -982,10 +972,9 @@ Rectangle {
                     opacity: 0.95
                     border.width: 2
                     border.color: Theme.zaloBlue
-                    Text {
+                    ZText {
                         anchors.centerIn: parent
                         text: I18n.t("Thả tệp, ảnh hoặc chữ vào đây để thêm vào tin nhắn", "Drop files, photos or text here to add them to your message")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontTitleLarge
                         font.weight: Font.DemiBold
                         color: Theme.zaloBlue
@@ -1102,16 +1091,14 @@ Rectangle {
                         radius: 4
                         border.color: ThemeManager.borderColor
                         color: pinMoreMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                        Text {
+                        ZText {
                             id: pinMoreLabel
                             anchors.left: parent.left
                             anchors.leftMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: I18n.t("+%1 ghim", "+%1 pins").arg(ZaloClient.pins.pins.length - 1)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.Normal
-                            color: ThemeManager.textColor
                         }
                         ZIcon {
                             anchors.right: parent.right
@@ -1164,13 +1151,11 @@ Rectangle {
                 visible: opacity > 0 && label.length > 0
                 Behavior on opacity { NumberAnimation { duration: 180 } }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     id: floatingDateText
                     anchors.centerIn: parent
                     text: floatingDatePill.label
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                 }
 
@@ -1410,10 +1395,8 @@ Rectangle {
                         }
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         text: ZaloClient.currentConversationStatus !== "" ? ZaloClient.currentConversationStatus : I18n.t("Đang soạn tin...", "Typing...")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.italic: true
                         color: Theme.zaloBlue
@@ -1444,22 +1427,18 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 8
                         ZIcon { name: "reminder"; size: 14; color: JsonField.str(scheduledRow.modelData, "state") === "failed" ? Theme.badgeRed : Theme.zaloBlue }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.Normal
-                            color: ThemeManager.textColor
                             text: (JsonField.str(scheduledRow.modelData, "state") === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
                                    : JsonField.str(scheduledRow.modelData, "state") === "sending" ? I18n.t("Đang gửi · ", "Sending · ") : "")
                                   + Qt.formatDateTime(new Date(JsonField.num(scheduledRow.modelData, "sendAt")), "HH:mm dd/MM") + " — " + JsonField.str(scheduledRow.modelData, "text")
                         }
-                        Text {
+                        ZText {
                             visible: JsonField.str(scheduledRow.modelData, "state") !== "sending"
                             text: I18n.t("Hủy", "Cancel")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: Theme.zaloBlue
                             MouseArea {
@@ -1495,21 +1474,16 @@ Rectangle {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                             text: I18n.t("Trả lời ", "Replying to ") + (ZaloClient.replyTarget.senderName || "")
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                             text: ZaloClient.replyTarget.text || ""
@@ -1551,10 +1525,8 @@ Rectangle {
                 anchors.rightMargin: 14
                 spacing: 10
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     text: I18n.t("Đính kèm:", "Attachments:") + " (" + draftAttachments.count + ")"
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
                     color: ThemeManager.secondaryTextColor
@@ -1605,14 +1577,11 @@ Rectangle {
                                 size: 18
                                 color: Theme.zaloBlue
                             }
-                            Text {
-                                textFormat: Text.PlainText
+                            ZText {
                                 id: draftNameText
                                 Layout.fillWidth: true
                                 text: draftChip.name
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
-                                color: ThemeManager.textColor
                                 elide: Text.ElideMiddle
                             }
                         }
@@ -1660,15 +1629,11 @@ Rectangle {
                 anchors.rightMargin: 16
                 spacing: 12
                 ZIcon { name: "block"; size: 16; color: ThemeManager.secondaryTextColor }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Bạn đã chặn người này. Người này sẽ không thể trả lời tin nhắn của bạn",
                                  "You blocked this person. They can't reply to your messages")
                     wrapMode: Text.Wrap
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
                 }
                 ZButton {
                     variant: "secondary"
@@ -1700,13 +1665,10 @@ Rectangle {
                 anchors.rightMargin: 16
                 spacing: 12
                 ZIcon { name: "lock"; size: 16; color: ThemeManager.secondaryTextColor }
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: ZaloClient.composerLockReason
                     wrapMode: Text.Wrap
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.secondaryTextColor
                 }
                 ZButton {
@@ -1737,14 +1699,12 @@ Rectangle {
                     tooltip: I18n.t("Thoát chế độ chọn", "Exit selection")
                     onClicked: selection.exit()
                 }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Đã chọn %1", "%1 selected").arg(selection.selectedIds.length)
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 ZIconButton {
                     objectName: "selectionCopyButton"
@@ -1839,13 +1799,11 @@ Rectangle {
                             NumberAnimation { to: 1.0; duration: 600 }
                         }
                     }
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         readonly property int secs: Math.floor(ZaloClient.voiceRecorder.durationMs / 1000)
                         text: I18n.t("Đang ghi âm ", "Recording ") + Math.floor(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + (secs % 60)
                               + I18n.t(" · tối đa 5 phút", " · up to 5 minutes")
-                        color: ThemeManager.textColor
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBodyLarge
                     }
                     ZButton {
@@ -1939,26 +1897,20 @@ Rectangle {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 spacing: 0
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
-                                    textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     text: root.bankHintName.length > 0 ? root.bankHintName
                                                                        : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: Font.DemiBold
                                     color: Theme.zaloBlueTonalText
                                 }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
-                                    textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     text: root.bankHintNumber
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: Font.Bold
-                                    color: ThemeManager.textColor
                                 }
                             }
 
@@ -1998,13 +1950,11 @@ Rectangle {
                                 implicitHeight: 20
                                 radius: 10
                                 color: ZaloClient.composerUrgency === 2 ? Theme.badgeRed : Theme.warningColor
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     id: urgencyChipText
                                     anchors.centerIn: parent
                                     text: ZaloClient.composerUrgency === 2 ? I18n.t("Tin nhắn Khẩn cấp", "Urgent message")
                                                                            : I18n.t("Tin nhắn Quan trọng", "Important message")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: Font.DemiBold
                                     color: ZaloClient.composerUrgency === 2 ? Theme.textOnColor : Theme.textOnWarning
@@ -2438,11 +2388,10 @@ Rectangle {
                             anchors.rightMargin: Theme.dp(12)
                             spacing: Theme.dp(8)
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
                                 visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
@@ -2659,16 +2608,13 @@ Rectangle {
                             color: pinDetailPopup.detailType === 3 ? Theme.onlineGreen
                                    : (pinDetailPopup.detailType === 1 ? Theme.goldStar : Theme.zaloBlue)
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             Layout.fillWidth: true
                             text: pinDetailPopup.detailType === 3 ? I18n.t("Bình chọn đã ghim", "Pinned poll")
                                   : (pinDetailPopup.detailType === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
                                                                       : I18n.t("Tin nhắn đã ghim", "Pinned message"))
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSubtitle
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                         ZIconButton {
                             Layout.preferredWidth: Theme.dp(28)
@@ -2690,13 +2636,11 @@ Rectangle {
                             pinDetailPopup.close();
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         visible: pinDetailPopup.senderName.length > 0
                         text: I18n.t("Người gửi: ", "From: ") + pinDetailPopup.senderName
                         elide: Text.ElideRight
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                     }
@@ -2727,13 +2671,11 @@ Rectangle {
                                     size: 28
                                     color: ThemeManager.secondaryTextColor
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: pinDetailImage.status === Image.Error
                                           ? I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
                                           : I18n.t("Đang tải ảnh…", "Loading picture…")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: ThemeManager.secondaryTextColor
                                 }
@@ -2790,13 +2732,11 @@ Rectangle {
                             selectedTextColor: Theme.textOnColor
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         visible: pinDetailPopup.href.length > 0 && pinDetailPopup.href !== pinDetailPopup.fullText
                         text: pinDetailPopup.href
                         elide: Text.ElideMiddle
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         font.underline: pinDetailLinkMouse.containsMouse
                         color: Theme.linkColor
@@ -2808,14 +2748,12 @@ Rectangle {
                             onClicked: ZaloClient.openLink(pinDetailPopup.href)
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         visible: !pinDetailPopup.pinView.isLocal && pinDetailPopup.pinView.msgId.length > 0
                         text: I18n.t("Tin nhắn gốc không có trong lịch sử đã tải; nội dung lấy từ danh sách ghim.",
                                      "The original message is not in the loaded history; the content comes from the pinboard.")
                         wrapMode: Text.Wrap
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.italic: true
                         color: ThemeManager.secondaryTextColor
@@ -3164,13 +3102,11 @@ Rectangle {
                     spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Cảm xúc", "Reactions")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSubtitle
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                         ZIconButton {
                             width: Theme.dp(26)
@@ -3196,28 +3132,23 @@ Rectangle {
                                 width: tabText.implicitWidth + Theme.dp(20)
                                 radius: height / 2
                                 color: active ? ThemeManager.selectedColor : (tabMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     id: tabText
                                     anchors.centerIn: parent
                                     text: (tabRect.modelData.emoji.length > 0 ? tabRect.modelData.emoji : I18n.t("Tất cả", "All")) + " " + tabRect.modelData.count
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: tabRect.active ? Font.DemiBold : Font.Normal
-                                    color: ThemeManager.textColor
                                 }
                                 MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.reactionTab = tabRect.modelData.emoji }
                             }
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         visible: !root.reactionView.known
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Zalos đang chạy).",
                                      "Who reacted is not known for this message (only reactions received while Zalos is running).")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                     }
@@ -3244,15 +3175,11 @@ Rectangle {
                                 anchors.rightMargin: Theme.dp(6)
                                 spacing: Theme.dp(10)
                                 ZAvatar { size: 34; avatarUrl: personRow.modelData.avatar; name: personRow.modelData.name }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: personRow.modelData.name + (personRow.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: Font.Normal
-                                    color: ThemeManager.textColor
                                     MouseArea {
                                         anchors.fill: parent
                                         enabled: !personRow.modelData.isMe
@@ -3266,9 +3193,7 @@ Rectangle {
                                     text: I18n.t("Gỡ", "Remove")
                                     onClicked: ZaloClient.removeMyReaction(root.reactionMsgId)
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    font.family: Theme.fontFamily
+                                ZText {
                                     text: root.reactionTab.length > 0
                                           ? root.reactionTab + " " + personRow.modelData.countOf(root.reactionTab)
                                           : personRow.modelData.emojis + (personRow.modelData.count > 1 ? " " + personRow.modelData.count : "")
@@ -3298,13 +3223,11 @@ Rectangle {
                     spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
-                        Text {
+                        ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Người đã xem (%1)", "Seen by (%1)").arg(root.seenDetailsUids.length)
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSubtitle
                             font.weight: Font.DemiBold
-                            color: ThemeManager.textColor
                         }
                         ZIconButton {
                             width: Theme.dp(26)
@@ -3346,15 +3269,11 @@ Rectangle {
                                     avatarUrl: seenPersonRow.avatar
                                     name: seenPersonRow.name
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: seenPersonRow.name
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: Font.Normal
-                                    color: ThemeManager.textColor
                                 }
                             }
                             MouseArea {
@@ -3535,13 +3454,10 @@ Rectangle {
             danger: true
             title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
             okText: I18n.t("Xóa", "Delete")
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
             onAccepted: ZaloClient.deleteMessageForEveryone(root.deleteEveryoneMsgId)
         }
@@ -3554,13 +3470,10 @@ Rectangle {
             danger: true
             title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(selection.selectedIds.length)
             okText: I18n.t("Xóa", "Delete")
-            Text {
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
             onAccepted: {
                 ZaloClient.deleteMessagesForMe(selection.selectedIds);

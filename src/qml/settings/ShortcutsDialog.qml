@@ -94,15 +94,12 @@ Item {
         border.color: ThemeManager.borderColor
         border.width: 1
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
         }
     }
 
@@ -128,14 +125,10 @@ Item {
         onImplicitWidthChanged: if (shortcutRow.combos.length > 0) root.noteRowWidth(shortcutRow.implicitWidth)
         Component.onCompleted: if (shortcutRow.combos.length > 0) root.noteRowWidth(shortcutRow.implicitWidth)
 
-        Text {
-            textFormat: Text.PlainText
+        ZText {
             Layout.fillWidth: true
             text: shortcutRow.label
             elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: ThemeManager.textColor
         }
 
         Row {
@@ -165,11 +158,8 @@ Item {
             anchors.margins: Theme.dp(12)
             spacing: 6
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 text: root.groupTitle(group.groupData.key)
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
                 color: ThemeManager.secondaryTextColor
             }
@@ -226,13 +216,11 @@ Item {
                 spacing: 8
 
                 ZIcon { name: "keyboard"; size: 20; color: Theme.zaloBlue }
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Phím tắt", "Keyboard shortcuts")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 ZIconButton {
                     iconName: "close"
@@ -242,14 +230,12 @@ Item {
                 }
             }
 
-            Text {
+            ZText {
                 id: noteText
-                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos.",
                              "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder.")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }

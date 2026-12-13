@@ -75,12 +75,11 @@ Rectangle {
         ZaloClient.clearLoginError();
     }
 
-    component LinkText: Text {
+    component LinkText: ZText {
         signal activated()
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         font.weight: Font.DemiBold
         font.underline: linkMouse.containsMouse
@@ -134,10 +133,9 @@ Rectangle {
                             Accessible.ignored: true
                         }
 
-                        Text {
+                        ZText {
                             text: "Zalos"
                             color: Theme.zaloBlue
-                            font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontDisplay
                         }
@@ -148,9 +146,8 @@ Rectangle {
                     RowLayout {
                         spacing: 12
 
-                        Text {
+                        ZText {
                             text: "Tiếng Việt"
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: (I18n.currentLanguage === "vi") ? Font.DemiBold : Font.Normal
                             color: I18n.currentLanguage === "vi" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -162,9 +159,8 @@ Rectangle {
                             }
                         }
 
-                        Text {
+                        ZText {
                             text: "English"
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             font.weight: (I18n.currentLanguage === "en") ? Font.DemiBold : Font.Normal
                             color: I18n.currentLanguage === "en" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -205,10 +201,9 @@ Rectangle {
                                 radius: 8
                                 color: root.activeTab === 0 ? Theme.zaloBlue : ThemeManager.hoverColor
 
-                                Text {
+                                ZText {
                                     anchors.centerIn: parent
                                     text: I18n.t("Mã QR", "QR Code")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: Font.DemiBold
                                     color: root.activeTab === 0 ? Theme.textOnColor : ThemeManager.textColor
@@ -227,10 +222,9 @@ Rectangle {
                                 radius: 8
                                 color: root.activeTab === 1 ? Theme.zaloBlue : ThemeManager.hoverColor
 
-                                Text {
+                                ZText {
                                     anchors.centerIn: parent
                                     text: I18n.t("Số điện thoại", "Phone number")
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: Font.DemiBold
                                     color: root.activeTab === 1 ? Theme.textOnColor : ThemeManager.textColor
@@ -258,16 +252,14 @@ Rectangle {
                                 Layout.alignment: Qt.AlignTop
                                 spacing: 12
 
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
                                     text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
-                                    font.family: Theme.fontFamily
                                     font.weight: Font.DemiBold
                                     font.pixelSize: Theme.fontSubtitle
-                                    color: ThemeManager.textColor
                                 }
 
                                 ColumnLayout {
@@ -350,7 +342,7 @@ Rectangle {
                                                         }
                                                     }
 
-                                                    Text {
+                                                    ZText {
                                                         anchors.horizontalCenter: parent.horizontalCenter
                                                         anchors.bottom: parent.bottom
                                                         anchors.bottomMargin: 12
@@ -358,7 +350,6 @@ Rectangle {
                                                         horizontalAlignment: Text.AlignHCenter
                                                         wrapMode: Text.WordWrap
                                                         text: I18n.t("Đang tải mã QR…", "Loading QR code…")
-                                                        font.family: Theme.fontFamily
                                                         font.pixelSize: Theme.fontSmall
                                                         color: ThemeManager.secondaryTextColor
                                                     }
@@ -397,12 +388,11 @@ Rectangle {
                                                             font.pixelSize: Theme.fontDisplay
                                                         }
 
-                                                        Text {
+                                                        ZText {
                                                             Layout.fillWidth: true
                                                             horizontalAlignment: Text.AlignHCenter
                                                             wrapMode: Text.WordWrap
                                                             text: I18n.t("Mã QR đã hết hạn", "QR code expired")
-                                                            font.family: Theme.fontFamily
                                                             font.pixelSize: Theme.fontSmall
                                                             font.weight: Font.DemiBold
                                                             color: Theme.badgeRed
@@ -415,12 +405,11 @@ Rectangle {
                                                             radius: 6
                                                             color: refreshMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
-                                                            Text {
+                                                            ZText {
                                                                 id: refreshLabel
                                                                 anchors.centerIn: parent
                                                                 text: I18n.t("Lấy mã mới", "Get new code")
                                                                 color: Theme.textOnColor
-                                                                font.family: Theme.fontFamily
                                                                 font.pixelSize: Theme.fontCaption
                                                                 font.weight: Font.DemiBold
                                                             }
@@ -437,12 +426,11 @@ Rectangle {
                                                 }
                                             }
 
-                                            Text {
+                                            ZText {
                                                 Layout.fillWidth: true
                                                 horizontalAlignment: Text.AlignHCenter
                                                 wrapMode: Text.WordWrap
                                                 text: I18n.t("Bấm để phóng to mã QR", "Click to zoom QR code")
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSmall
                                                 font.weight: Font.DemiBold
                                                 color: Theme.zaloBlue
@@ -456,15 +444,13 @@ Rectangle {
                                         }
                                     }
 
-                                    Text {
-                                        textFormat: Text.PlainText
+                                    ZText {
                                         Layout.fillWidth: true
                                         horizontalAlignment: Text.AlignHCenter
                                         wrapMode: Text.WordWrap
                                         text: ZaloClient.qrSecondsRemaining > 0
                                               ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrSecondsRemaining + I18n.t(" giây", " s")
                                               : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         font.weight: (ZaloClient.qrSecondsRemaining <= 0) ? Font.DemiBold : Font.Normal
                                         color: ZaloClient.qrSecondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
@@ -498,25 +484,21 @@ Rectangle {
                                                 name: ZaloClient.scannedUserName
                                             }
 
-                                            Text {
-                                                textFormat: Text.PlainText
+                                            ZText {
                                                 Layout.fillWidth: true
                                                 visible: ZaloClient.scannedUserName.length > 0
                                                 horizontalAlignment: Text.AlignHCenter
                                                 elide: Text.ElideRight
                                                 text: ZaloClient.scannedUserName
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontBodyLarge
                                                 font.weight: Font.DemiBold
-                                                color: ThemeManager.textColor
                                             }
 
-                                            Text {
+                                            ZText {
                                                 Layout.fillWidth: true
                                                 horizontalAlignment: Text.AlignHCenter
                                                 wrapMode: Text.WordWrap
                                                 text: I18n.t("Xác nhận đăng nhập trên điện thoại của bạn", "Confirm the login on your phone")
-                                                font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSmall
                                                 color: ThemeManager.secondaryTextColor
                                             }
@@ -544,13 +526,11 @@ Rectangle {
                                 Layout.alignment: Qt.AlignTop
                                 spacing: 14
 
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     text: I18n.t("Phương thức khác", "Other sign-in methods")
-                                    font.family: Theme.fontFamily
                                     font.weight: Font.DemiBold
                                     font.pixelSize: Theme.fontSubtitle
-                                    color: ThemeManager.textColor
                                 }
 
                                 ZButton {
@@ -574,9 +554,8 @@ Rectangle {
                                         color: ThemeManager.borderColor
                                     }
 
-                                    Text {
+                                    ZText {
                                         text: I18n.t("hoặc số điện thoại", "or phone number")
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -606,11 +585,8 @@ Rectangle {
                                             anchors.rightMargin: 12
                                             spacing: 8
 
-                                            Text {
+                                            ZText {
                                                 text: "+84"
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.fontBody
-                                                color: ThemeManager.textColor
                                                 font.weight: Font.DemiBold
                                             }
 
@@ -631,11 +607,9 @@ Rectangle {
                                                 clip: true
                                                 Keys.onReturnPressed: passInput.forceActiveFocus()
 
-                                                Text {
+                                                ZText {
                                                     text: I18n.t("Số điện thoại", "Phone number")
                                                     color: ThemeManager.secondaryTextColor
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontBody
                                                     visible: !phoneInput.text && !phoneInput.activeFocus
                                                 }
                                             }
@@ -666,11 +640,9 @@ Rectangle {
                                                 font.pixelSize: Theme.fontBody
                                                 clip: true
 
-                                                Text {
+                                                ZText {
                                                     text: I18n.t("Mật khẩu", "Password")
                                                     color: ThemeManager.secondaryTextColor
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontBody
                                                     visible: !passInput.text && !passInput.activeFocus
                                                 }
 
@@ -732,13 +704,11 @@ Rectangle {
                     }
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
                     text: "Zalos v" + ZaloClient.appVersion
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                 }
@@ -776,14 +746,12 @@ Rectangle {
                 font.pixelSize: Theme.fontBody
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: ZaloClient.loginStatusMessage.length > 0
                       ? ZaloClient.loginStatusMessage
                       : I18n.t("Đang xác thực tài khoản...", "Verifying your account...")
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlueTonalText
@@ -811,13 +779,11 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Quét mã QR để đăng nhập", "Scan QR code to sign in")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSubtitle
                         font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
                     }
 
                     Rectangle {
@@ -826,8 +792,7 @@ Rectangle {
                         radius: 14
                         color: qrCloseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
-                        Text {
-                            font.family: Theme.fontFamily
+                        ZText {
                             anchors.centerIn: parent
                             text: "✕"
                             font.pixelSize: Theme.fontBodyLarge
@@ -880,14 +845,12 @@ Rectangle {
                     }
                 }
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: ZaloClient.qrSecondsRemaining > 0
                           ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrSecondsRemaining + I18n.t(" giây", " s")
                           : I18n.t("Mã đã hết hạn", "Code expired")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ZaloClient.qrSecondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
                 }

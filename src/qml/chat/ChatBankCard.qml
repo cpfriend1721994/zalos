@@ -83,12 +83,10 @@ ColumnLayout {
                     color: ThemeManager.hoverColor
                     implicitWidth: binLbl.implicitWidth + 8
                     implicitHeight: binLbl.implicitHeight + 4
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         id: binLbl
                         anchors.centerIn: parent
                         text: "BIN " + bankCardBox.binBank
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontTiny
                         color: ThemeManager.secondaryTextColor
                     }
@@ -111,17 +109,14 @@ ColumnLayout {
                 id: bankNameRow
                 Layout.fillWidth: true
                 spacing: 6
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: bankCardBox.headerLabel
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 HoverHandler {
                     id: bankNameHover
@@ -139,11 +134,9 @@ ColumnLayout {
                 visible: bankCardBox.hasDetails
                 Layout.fillWidth: true
                 spacing: 4
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: bankCardBox.accNum
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.Bold
                     color: Theme.zaloBlueTonalText
@@ -161,25 +154,19 @@ ColumnLayout {
                     }
                 }
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: !bankCardBox.hasDetails && bankCardBox.text !== I18n.t("Thông tin chuyển khoản", "Bank transfer details")
                 Layout.fillWidth: true
                 text: bankCardBox.text
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                color: ThemeManager.textColor
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: !bankCardBox.hasDetails
                 Layout.fillWidth: true
                 text: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "desc") : ""
                 wrapMode: Text.Wrap
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }

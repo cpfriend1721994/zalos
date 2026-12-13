@@ -205,18 +205,15 @@ Item {
                     tooltip: I18n.t("Quay lại danh sách tài khoản", "Back to saved accounts")
                     onClicked: root.showList()
                 }
-                Text {
+                ZText {
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText
                     text: root.viewMode === "form"
                           ? (root.editingId > 0 ? I18n.t("Chỉnh sửa tài khoản", "Edit bank account")
                                                 : I18n.t("Thêm tài khoản ngân hàng", "Add bank account"))
                           : I18n.t("Tài khoản ngân hàng", "Bank accounts")
                     elide: Text.ElideRight
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                 }
                 ZIconButton {
                     width: Theme.dp(28)
@@ -246,11 +243,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: 10
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Dán tin nhắn chuyển khoản để tự điền", "Paste a transfer message to fill in automatically")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: ThemeManager.secondaryTextColor
@@ -266,13 +261,11 @@ Item {
                         onTextChanged: root.applyHints(text)
                     }
 
-                    Text {
+                    ZText {
                         visible: root.hintLine.length > 0
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
                         text: root.hintLine
                         wrapMode: Text.Wrap
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         color: Theme.zaloBlueTonalText
                     }
@@ -303,35 +296,27 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
-                                    textFormat: Text.PlainText
                                     text: root.selectedBin > 0 ? root.selectedBankName
                                                                : I18n.t("Chưa chọn ngân hàng", "No bank selected")
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: Font.DemiBold
-                                    color: ThemeManager.textColor
                                 }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
                                     visible: root.numberText.length > 0
-                                    textFormat: Text.PlainText
                                     text: root.numberText
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSubtitle
                                     font.weight: Font.Bold
                                     color: Theme.zaloBlueTonalText
                                 }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
-                                    textFormat: Text.PlainText
                                     text: root.holderText.length > 0 ? root.holderText
                                                                      : I18n.t("Chưa có tên chủ tài khoản", "Account holder not set")
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: ThemeManager.secondaryTextColor
                                 }
@@ -352,12 +337,10 @@ Item {
                         }
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         visible: root.selectedBin === 0
                         Layout.fillWidth: true
                         text: I18n.t("Ngân hàng", "Bank")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: ThemeManager.secondaryTextColor
@@ -396,14 +379,10 @@ Item {
                                     shortName: bankRow.row.shortName
                                     size: Theme.dp(28)
                                 }
-                                Text {
+                                ZText {
                                     Layout.fillWidth: true
-                                    textFormat: Text.PlainText
                                     text: bankRow.row.shortName
                                     elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
-                                    color: ThemeManager.textColor
                                 }
                             }
                             MouseArea {
@@ -420,11 +399,9 @@ Item {
                         }
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Số tài khoản", "Account number")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: ThemeManager.secondaryTextColor
@@ -439,11 +416,9 @@ Item {
                         onTextEdited: root.numberText = text
                     }
 
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Tên chủ tài khoản", "Account holder")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         color: ThemeManager.secondaryTextColor
@@ -511,25 +486,20 @@ Item {
                                 }
                             }
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                textFormat: Text.PlainText
                                 text: I18n.t("Đang tải danh sách tài khoản…", "Loading saved accounts…")
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBodyLarge
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                                 wrapMode: Text.Wrap
                             }
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                textFormat: Text.PlainText
                                 text: I18n.t("Đang đồng bộ các tài khoản ngân hàng đã lưu của bạn",
                                              "Syncing your saved bank accounts")
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
                                 color: ThemeManager.secondaryTextColor
                                 wrapMode: Text.Wrap
@@ -573,32 +543,24 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
-                                        textFormat: Text.PlainText
                                         text: accountRow.account.bankName + (accountRow.account.isDefault ? "  ·  " + I18n.t("Mặc định", "Default") : "")
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
                                         font.weight: Font.DemiBold
-                                        color: ThemeManager.textColor
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
-                                        textFormat: Text.PlainText
                                         text: accountRow.account.numAccBank
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
                                         color: Theme.zaloBlueTonalText
                                     }
-                                    Text {
+                                    ZText {
                                         Layout.fillWidth: true
-                                        textFormat: Text.PlainText
                                         visible: accountRow.account.nameAccBank.length > 0
                                         text: accountRow.account.nameAccBank
                                         elide: Text.ElideRight
-                                        font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -715,22 +677,17 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.dp(1)
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
-                                textFormat: Text.PlainText
                                 text: root.qrHolder !== "" ? (root.qrBankName + " (" + root.qrHolder + ")") : root.qrBankName
                                 elide: Text.ElideRight
-                                font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBodyLarge
                                 font.weight: Font.DemiBold
-                                color: ThemeManager.textColor
                             }
                             RowLayout {
                                 spacing: Theme.dp(4)
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     text: root.qrAccount
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSubtitle
                                     font.weight: Font.Bold
                                     color: Theme.zaloBlueTonalText
@@ -767,11 +724,9 @@ Item {
                         qr: accountQrView
                     }
 
-                    Text {
+                    ZText {
                         Layout.alignment: Qt.AlignHCenter
-                        textFormat: Text.PlainText
                         text: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor
                     }

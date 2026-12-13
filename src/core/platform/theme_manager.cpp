@@ -241,6 +241,10 @@ void ThemeManager::setDarkMode(bool dark) {
     }
 }
 
+QString ThemeManager::appFontFamily() const {
+    return QGuiApplication::font().family();
+}
+
 void ThemeManager::setSystemFontFamily(const QString& family) {
     if (m_systemFontFamily != family && !family.isEmpty()) {
         m_systemFontFamily = family;

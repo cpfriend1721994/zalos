@@ -97,14 +97,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Chọn người tham gia cuộc gọi", "Choose who to call")
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
-                    color: ThemeManager.textColor
                     elide: Text.ElideRight
                 }
 
@@ -169,13 +166,11 @@ Item {
                             root.updateFilter();
                         }
 
-                        Text {
-                            textFormat: Text.PlainText
+                        ZText {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Tìm thành viên theo tên", "Search members by name")
                             color: ThemeManager.secondaryTextColor
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             elide: Text.ElideRight
                             visible: !searchInput.text && !searchInput.activeFocus
@@ -241,13 +236,9 @@ Item {
                                 name: memberRow.memberName
                             }
 
-                            Text {
+                            ZText {
                                 Layout.fillWidth: true
                                 text: memberRow.memberName
-                                textFormat: Text.PlainText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
                                 elide: Text.ElideRight
                             }
                         }
@@ -287,12 +278,10 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Đã chọn " + root.selectedCount + "/" + root.maxOthers,
                                  root.selectedCount + "/" + root.maxOthers + " selected")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                     elide: Text.ElideRight

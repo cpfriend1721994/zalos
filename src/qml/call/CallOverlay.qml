@@ -339,12 +339,10 @@ Item {
         Layout.topMargin: Theme.dp(6)
         spacing: Theme.dp(6)
         ZIcon { name: devSection.iconName; size: 15; color: ThemeManager.secondaryTextColor }
-        Text {
+        ZText {
             Layout.fillWidth: true
-            textFormat: Text.PlainText
             text: devSection.labelText
             color: ThemeManager.secondaryTextColor
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
         }
@@ -673,12 +671,9 @@ Item {
                             onClicked: groupVideoGrid.pinTile(memberTile.sid)
                         }
 
-                        Text {
+                        ZText {
                             visible: memberTile.memberState !== "incall"
-                            textFormat: Text.PlainText
                             text: I18n.t("Chưa vào cuộc gọi", "Not joined yet")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBody
                             color: "#FFFFFF"
                             x: (parent.width - width) / 2
                             y: parent.height / 2 + Math.min(parent.width, parent.height) * 0.3
@@ -717,13 +712,11 @@ Item {
                                     color: "#FFFFFF"
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
-                                Text {
+                                ZText {
                                     id: memberNameText
                                     text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : (memberTile.sid === -1 ? I18n.t("Bạn", "You") : memberTile.name)
-                                    textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     width: Math.min(implicitWidth, Theme.dp(160))
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSmall
                                     color: "#FFFFFF"
                                     anchors.verticalCenter: parent.verticalCenter
@@ -744,12 +737,10 @@ Item {
                 radius: height / 2
                 color: "#CC202124"
 
-                Text {
+                ZText {
                     id: presentText
                     anchors.centerIn: parent
-                    textFormat: Text.PlainText
                     text: I18n.t("Đang chia sẻ màn hình", "Screen is being shared")
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     color: "#FFFFFF"
                 }
@@ -807,8 +798,7 @@ Item {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 visible: !ZaloClient.multimediaAvailable && !!ZaloClient.calls && ZaloClient.calls.peerVideoActive && !root.minimized
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -818,8 +808,6 @@ Item {
                 wrapMode: Text.Wrap
                 text: I18n.t("Máy này chưa hiển thị được video nên cuộc gọi chỉ có âm thanh.",
                              "Video can't be shown on this computer, so the call is audio-only.")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 color: "#FFFFFF"
             }
 
@@ -833,21 +821,17 @@ Item {
                 radius: height / 2
                 color: "#99000000"
 
-                Text {
+                ZText {
                     id: callTimerText
                     anchors.centerIn: parent
-                    textFormat: Text.PlainText
                     text: root.durationText()
                     color: "#42D58C"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                 }
             }
 
-            Text {
+            ZText {
                 id: weakNetworkLabel
-                textFormat: Text.PlainText
                 anchors.left: stage.left
                 anchors.top: stage.top
                 anchors.leftMargin: 17
@@ -855,7 +839,6 @@ Item {
                 visible: !root.minimized && root.phase === "connected" && root.weakNetwork
                 text: I18n.t("Mạng yếu", "Weak connection")
                 color: "#FFB020"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 font.weight: Font.Medium
             }
@@ -877,23 +860,18 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                         elide: Text.ElideRight
                         color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         Layout.fillWidth: true
                         text: root.phase === "connected" ? root.durationText() : root.phaseText()
                         elide: Text.ElideRight
                         color: root.phase === "connected" ? "#42D58C" : "#CFD3D8"
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.Medium
                     }
@@ -933,26 +911,22 @@ Item {
                 }
             }
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                 elide: Text.ElideRight
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontHeadline
                 font.weight: Font.DemiBold
             }
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: root.phaseText()
                 color: "#CFD3D8"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontTitle
             }
             Rectangle {
@@ -965,9 +939,8 @@ Item {
                 visible: show
                 radius: 10
                 color: "#D9B37400"
-                Text {
+                ZText {
                     id: plainMediaText
-                    textFormat: Text.PlainText
                     anchors.fill: parent
                     anchors.margins: 6
                     anchors.leftMargin: 12
@@ -977,8 +950,6 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
             }
             Rectangle {
@@ -992,8 +963,7 @@ Item {
                 visible: label.length > 0
                 radius: 10
                 color: "#D9D93333"
-                Text {
-                    textFormat: Text.PlainText
+                ZText {
                     id: noticeText
                     anchors.fill: parent
                     anchors.margins: 6
@@ -1004,8 +974,6 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
             }
             Rectangle {
@@ -1015,13 +983,11 @@ Item {
                 Layout.preferredWidth: noteText.implicitWidth + 20
                 radius: 13
                 color: "#B2000000"
-                Text {
+                ZText {
                     id: noteText
                     anchors.centerIn: parent
                     text: I18n.t("Người kia đang tắt micro", "The other person is muted")
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
             }
 
@@ -1032,13 +998,11 @@ Item {
                 Layout.preferredWidth: camNoteText.implicitWidth + 20
                 radius: 13
                 color: "#B2000000"
-                Text {
+                ZText {
                     id: camNoteText
                     anchors.centerIn: parent
                     text: I18n.t("Người kia đã tắt camera", "The other person turned off camera")
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
             }
 
@@ -1049,14 +1013,11 @@ Item {
                 Layout.preferredWidth: holdNoteText.implicitWidth + 20
                 radius: 13
                 color: "#B2000000"
-                Text {
+                ZText {
                     id: holdNoteText
                     anchors.centerIn: parent
-                    textFormat: Text.PlainText
                     text: ZaloClient.calls && ZaloClient.calls.held ? I18n.t("Bạn đang giữ máy", "You put the call on hold") : I18n.t("Người kia đang giữ máy", "The other person put the call on hold")
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
                 }
             }
 
@@ -1071,13 +1032,10 @@ Item {
                     id: upgradeRow
                     anchors.centerIn: parent
                     spacing: 10
-                    Text {
+                    ZText {
                         anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
                         text: I18n.t("Người kia muốn chuyển sang video", "The other person wants to switch to video")
                         color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
                     }
                     ZButton {
                         variant: "secondary"
@@ -1143,9 +1101,7 @@ Item {
                                 border.color: "#000000"
                             }
                         }
-                        Text {
-                            font.family: Theme.fontFamily
-                            textFormat: Text.PlainText
+                        ZText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: partCol.modelData.lastWord
                             font.pixelSize: Theme.fontCaption
@@ -1154,12 +1110,10 @@ Item {
                             width: 56
                             horizontalAlignment: Text.AlignHCenter
                         }
-                        Text {
+                        ZText {
                             visible: partCol.modelData.state !== "incall"
-                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: I18n.t("Chưa vào", "Not joined")
-                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: "#FF9500"
                             width: 56
@@ -1221,12 +1175,11 @@ Item {
             radius: 13
             color: "#B2000000"
             visible: !root.minimized && !!(ZaloClient.calls && ZaloClient.calls.peerSharing && root.phase === "connected")
-            Text {
+            ZText {
                 id: peerShareLabel
                 anchors.centerIn: parent
                 text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
                 color: "#FFFFFF"
-                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.Medium
             }
@@ -1288,8 +1241,7 @@ Item {
             visible: !root.minimized && !!(ZaloClient.calls && (ZaloClient.calls.isVideo || ZaloClient.calls.screenShareOn || ZaloClient.calls.cameraError.length > 0)
                         && root.phase !== "ended" && videoNote.text.length > 0)
 
-            Text {
-                textFormat: Text.PlainText
+            ZText {
                 id: videoNote
                 anchors.centerIn: parent
                 width: parent.width - 20
@@ -1314,7 +1266,6 @@ Item {
                     return "";
                 }
             color: "#CFD3D8"
-            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
         }
     }
@@ -1500,12 +1451,9 @@ Item {
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.dp(4)
                     spacing: Theme.dp(8)
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
                         text: I18n.t("Tự động điều chỉnh", "Automatic gain")
-                        color: ThemeManager.textColor
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                     }
                     ZSwitch {
@@ -1519,19 +1467,14 @@ Item {
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.dp(4)
                     spacing: Theme.dp(8)
-                    Text {
+                    ZText {
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
                         text: I18n.t("Âm lượng micro", "Microphone volume")
                         color: ThemeManager.secondaryTextColor
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    ZText {
                         text: TextUtils.numberText(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
-                        color: ThemeManager.textColor
-                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                     }
@@ -1733,11 +1676,10 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Text {
+                ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Chọn màn hình để chia sẻ", "Choose a screen to share")
                     color: "#FFFFFF"
-                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
@@ -1849,8 +1791,7 @@ Item {
                                     }
                                 }
 
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: srcCard.isAll
                                           ? I18n.t("Tất cả màn hình", "All monitors")
@@ -1858,14 +1799,11 @@ Item {
                                              ? I18n.t("Màn hình %1 (Chính)", "Monitor %1 (Primary)").arg(srcCard.screenIdx)
                                              : I18n.t("Màn hình %1", "Monitor %1").arg(srcCard.screenIdx))
                                     color: "#FFFFFF"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBody
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
 
-                                Text {
-                                    textFormat: Text.PlainText
+                                ZText {
                                     Layout.fillWidth: true
                                     text: srcCard.isAll
                                           ? I18n.t("%1×%2 · %3 màn hình", "%1×%2 · %3 monitors").arg(srcCard.w).arg(srcCard.h).arg(srcCard.screenCount)
@@ -1873,7 +1811,6 @@ Item {
                                              ? (srcCard.monName + " · " + srcCard.w + "×" + srcCard.h)
                                              : (srcCard.w + "×" + srcCard.h))
                                     color: "#9DB2CE"
-                                    font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontCaption
                                     elide: Text.ElideRight
                                 }
