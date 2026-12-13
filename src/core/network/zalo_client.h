@@ -798,12 +798,17 @@ public:
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
     Q_INVOKABLE void sendPhotoAlbum(const QStringList& fileUrls);
     void sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
+    void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
+    Q_INVOKABLE void sendFileToConversation(const QString& convId, const QString& fileUrlOrPath);
+    Q_INVOKABLE bool copyMyQrImage();
     Q_INVOKABLE bool canModerateCurrent() const;
     Q_INVOKABLE void deleteMessageForEveryone(const QString& msgId);
     Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
     Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
+    void forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids);
+    Q_INVOKABLE void sendForwardToMany(const QStringList& targets);
     Q_INVOKABLE void loadGifs(const QString& keyword);
     Q_INVOKABLE QString gifKeyword() const { return m_gifKeyword; }
     Q_INVOKABLE void sendGifFromUrl(const QString& url);
@@ -1105,6 +1110,8 @@ private:
     };
 
     void runDeepLink(const DeepLink& link);
+    void resolveQrProfileLink(const QString& url);
+    void fetchMyQrImage(const QString& url);
     void flushPendingDeepLink();
     void openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone);
     void notifyIncomingCallDbus(const QString& callerName);
@@ -1477,6 +1484,7 @@ private:
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
     QString m_pendingDeepLink;
+    QNetworkAccessManager* m_linkNet{nullptr};
     Platform::StorageManager* m_storage{nullptr};
     Offline::MediaArchive* m_mediaArchive{nullptr};
     Offline::DataTransfer* m_dataTransfer{nullptr};

@@ -517,7 +517,7 @@ Item {
 
                 Loader {
                     id: shareHeaderLoader
-                    active: extraView.sharedMsgId !== ""
+                    active: extraView.sharedMsgId !== "" && !msgRow.isRecalled
                     visible: active
                     sourceComponent: Item {
                         id: shareHeader

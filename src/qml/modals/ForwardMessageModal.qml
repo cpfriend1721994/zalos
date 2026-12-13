@@ -26,10 +26,18 @@ Item {
     function closeModal(): void {
         ZaloClient.ui.closeForwardModal()
         filterInput.text = ""
+        root.pickedIds.clear()
     }
 
 
     readonly property IdSet pendingIds: IdSet {}
+    readonly property IdSet pickedIds: IdSet {}
+    readonly property bool canPickMany: root.mode !== "pickContact"
+
+    function sendPicked(): void {
+        ZaloClient.sendForwardToMany(root.pickedIds.ids());
+        root.closeModal();
+    }
 
     Connections {
         target: ZaloClient
@@ -50,6 +58,8 @@ Item {
         if (id.length === 0 || root.sentIds.contains(id) || root.pendingIds.contains(id)) return;
         if (root.mode === "card") {
             ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
+        } else if (root.mode === "qrImage") {
+            ZaloClient.sendFileToConversation(id, ZaloClient.ui.forwardFilePath);
         } else if (root.mode === "pickContact") {
             ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
         } else {
@@ -72,6 +82,7 @@ Item {
             filterInput.text = ""
             root.filterText = ""
             root.sentIds.clear()
+            root.pickedIds.clear()
             filterInput.forceActiveFocus()
         } else {
             filterTimer.stop()
@@ -118,7 +129,8 @@ Item {
                 Text {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                    text: root.mode === "qrImage" ? I18n.t("Chia sẻ mã QR", "Share QR code")
+                          : root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
                           : root.mode === "pickContact" ? I18n.t("Gửi danh thiếp", "Send a contact card")
                           : root.mode === "share" ? I18n.t("Chia sẻ tin nhắn", "Share message")
                           : I18n.t("Chuyển tiếp tin nhắn", "Forward message")
@@ -288,6 +300,7 @@ Item {
                 property bool rowHidden: false
                 readonly property bool sent: root.sentIds.count > 0 && root.sentIds.contains(rowItem.rowId)
                 readonly property bool pending: root.pendingIds.count > 0 && root.pendingIds.contains(rowItem.rowId)
+                readonly property bool picked: root.pickedIds.count > 0 && root.pickedIds.contains(rowItem.rowId)
                 function activate(): void {
                     root.sendTo(rowItem.rowId, rowItem.rowName);
                 }
@@ -301,6 +314,23 @@ Item {
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
                     spacing: 10
+                    Rectangle {
+                        objectName: "forwardPickMark"
+                        visible: root.canPickMany
+                        Layout.preferredWidth: Theme.dp(20)
+                        Layout.preferredHeight: Theme.dp(20)
+                        radius: width / 2
+                        color: rowItem.picked ? Theme.zaloBlue : "transparent"
+                        border.width: rowItem.picked ? 0 : 1
+                        border.color: ThemeManager.borderColor
+                        ZIcon {
+                            anchors.centerIn: parent
+                            visible: rowItem.picked
+                            name: "check"
+                            size: 14
+                            color: Theme.textOnColor
+                        }
+                    }
                     ZAvatar {
                         size: 38
                         avatarUrl: rowItem.rowAvatar
@@ -348,6 +378,8 @@ Item {
                     anchors.fill: parent
                     z: -1
                     hoverEnabled: true
+                    cursorShape: root.canPickMany && !rowItem.sent ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: if (root.canPickMany && !rowItem.sent && !rowItem.pending) root.pickedIds.toggle(rowItem.rowId)
                 }
             }
 
@@ -431,6 +463,14 @@ Item {
                 Layout.topMargin: 8
 
                 Item { Layout.fillWidth: true }
+
+                ZButton {
+                    objectName: "forwardSendPicked"
+                    visible: root.canPickMany && root.pickedIds.count > 0
+                    variant: "primary"
+                    text: I18n.t("Gửi (%1)", "Send (%1)").arg(root.pickedIds.count)
+                    onClicked: root.sendPicked()
+                }
 
                 ZButton {
                     variant: "secondary"

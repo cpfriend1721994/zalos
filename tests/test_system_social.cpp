@@ -1635,6 +1635,7 @@ private slots:
         QVERIFY(contentItem != nullptr);
         auto* subTabsBar = findVisual(viewItem, QStringLiteral("inviteSubTabsBar"));
         QVERIFY(subTabsBar != nullptr);
+        QTest::qWait(100);
         const qreal barBottom = subTabsBar->mapToScene(QPointF(0, subTabsBar->height())).y();
 
         std::function<void(QQuickItem*)> checkChildren = [&](QQuickItem* item) {

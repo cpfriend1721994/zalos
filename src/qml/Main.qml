@@ -722,6 +722,17 @@ T.ApplicationWindow {
         id: undoRecallBar
         objectName: "undoRecallBar"
         visible: ZaloClient.pendingRecallMessage !== ""
+        property int secondsLeft: 3
+        Timer {
+            interval: 1000
+            repeat: true
+            running: undoRecallBar.visible && undoRecallBar.secondsLeft > 1
+            onTriggered: undoRecallBar.secondsLeft = undoRecallBar.secondsLeft - 1
+        }
+        Connections {
+            target: ZaloClient
+            function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
+        }
         z: 2501
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -742,8 +753,9 @@ T.ApplicationWindow {
             anchors.rightMargin: Theme.dp(8)
             spacing: Theme.dp(12)
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
-                text: I18n.t("Tin nhắn sẽ được thu hồi", "Message will be recalled")
+                text: I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s").arg(undoRecallBar.secondsLeft)
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody

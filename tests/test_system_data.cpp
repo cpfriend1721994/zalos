@@ -1618,6 +1618,15 @@ private slots:
         QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), ""), dir.filePath("file"));
     }
 
+    void testPersonalQrLinkIsDetected() {
+        using Zalos::Core::Network::DeepLink;
+        const DeepLink link = DeepLink::parse(QStringLiteral("http://zaloapp.com/qr/p/mhdr4bfakk09"));
+        QVERIFY(link.isValid());
+        QCOMPARE(int(link.kind), int(DeepLink::Kind::QrProfile));
+        QCOMPARE(link.value, QStringLiteral("http://zaloapp.com/qr/p/mhdr4bfakk09"));
+        QVERIFY(!DeepLink::parse(QStringLiteral("http://zaloapp.com/qr/p/")).isValid());
+    }
+
     void testDownloadFileNameSanitizing() {
         using Zalos::Core::Network::FileNamePolicy::localAttachmentType;
         QCOMPARE(localAttachmentType(QStringLiteral("png")), QStringLiteral("image"));

@@ -286,10 +286,10 @@ ColumnLayout {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                               text: ZaloClient.hiddenChats.hasHiddenPin
-                                  ? I18n.t("Ẩn trò chuyện bằng menu chuột phải. Để mở lại, nhập mã PIN hoặc tên trò chuyện vào ô tìm kiếm. PIN đồng bộ với Zalo trên điện thoại.",
-                                  "Hide chats from the right-click menu. To reopen them, type the PIN or chat name in Search. The PIN syncs with Zalo on your phone.")
-                                  : I18n.t("Đặt mã PIN trước, sau đó ẩn trò chuyện riêng tư bằng menu chuột phải để đưa chúng khỏi danh sách chính.",
-                                  "Set a PIN first, then hide private chats from the right-click menu to remove them from the main list.")
+                                  ? I18n.t("Giấu trò chuyện riêng tư khỏi danh sách chính. Chuột phải vào hội thoại và chọn Ẩn trò chuyện. Để mở lại, nhập mã PIN hoặc tên trò chuyện vào ô tìm kiếm.",
+                                  "Hide private chats from the main list. Right-click a chat and choose Hide conversation. To reopen, type the PIN or chat name in Search. Your PIN syncs with Zalo on your phone.")
+                                  : I18n.t("Giấu trò chuyện riêng tư khỏi danh sách chính, chỉ mở lại được bằng mã PIN. Đặt mã PIN trước, rồi chuột phải vào hội thoại và chọn Ẩn trò chuyện để giấu nó.",
+                                  "Hide private chats from the main list, reopen them only with your PIN. Set a PIN first, then right-click any chat and choose Hide conversation to tuck it out of sight.")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor

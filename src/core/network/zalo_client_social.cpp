@@ -47,7 +47,16 @@ void ZaloClient::sendPhotoAlbum(const QStringList& fileUrls) {
 }
 
 void ZaloClient::sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album) {
-    if (m_currentConvId.isEmpty() || !m_isLoggedIn) return;
+    if (m_currentConvId.isEmpty()) return;
+    sendFileToWithAlbum(m_currentConvId, currentConversationIsGroup(), fileUrlOrPath, caption, album);
+}
+
+void ZaloClient::sendFileToConversation(const QString& convId, const QString& fileUrlOrPath) {
+    sendFileToWithAlbum(convId, isGroupThread(convId), fileUrlOrPath, QString(), QJsonObject());
+}
+
+void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album) {
+    if (convId.isEmpty() || !m_isLoggedIn) return;
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
     const QFileInfo info(path);
@@ -56,8 +65,6 @@ void ZaloClient::sendFileWithAlbum(const QString& fileUrlOrPath, const QString& 
         return;
     }
 
-    const QString convId = m_currentConvId;
-    const bool isGroup = currentConversationIsGroup();
     const QString ext = info.suffix().toLower();
     const bool isGif = ext == "gif";
     const bool isImage = isGif || ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp";
@@ -1112,7 +1119,34 @@ void ZaloClient::openForwardModalMulti(const QStringList& msgIds) {
 }
 
 void ZaloClient::forwardMessagesTo(const QString& targetThreadId) {
-    const QStringList ids = m_ui->forwardSourceMsgIds();
+    forwardMessageIdsTo(targetThreadId, m_ui->forwardSourceMsgIds());
+}
+
+void ZaloClient::sendForwardToMany(const QStringList& targets) {
+    if (targets.isEmpty()) return;
+    const QString mode = m_ui->forwardMode();
+    const QString msgId = m_ui->forwardSourceMsgId();
+    const QStringList msgIds = m_ui->forwardSourceMsgIds();
+    const QString cardUid = m_ui->forwardCardUid();
+    const QString filePath = m_ui->forwardFilePath();
+    m_ui->closeForwardModal();
+    auto queue = std::make_shared<QStringList>(targets);
+    auto step = std::make_shared<std::function<void()>>();
+    QPointer<ZaloClient> guard(this);
+    *step = [guard, queue, step, mode, msgId, msgIds, cardUid, filePath]() {
+        if (!guard || queue->isEmpty()) return;
+        const QString target = queue->takeFirst();
+        if (mode == QLatin1String("card")) guard->sendContactCard(target, cardUid, QString());
+        else if (mode == QLatin1String("qrImage")) guard->sendFileToConversation(target, filePath);
+        else if (mode == QLatin1String("messages")) guard->forwardMessageIdsTo(target, msgIds);
+        else if (mode == QLatin1String("share")) guard->shareMessage(target, msgId);
+        else guard->forwardMessage(target, msgId);
+        if (!queue->isEmpty()) QTimer::singleShot(400, guard, [step]() { (*step)(); });
+    };
+    (*step)();
+}
+
+void ZaloClient::forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids) {
     QPointer<ZaloClient> guard(this);
     if (targetThreadId.isEmpty() || ids.isEmpty()) {
         emit forwardResult(targetThreadId, false);

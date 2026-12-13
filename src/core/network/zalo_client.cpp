@@ -2,6 +2,9 @@
 #include "platform/app_settings.h"
 #include "platform/qr_image_provider.h"
 #include <QCollator>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QNetworkAccessManager>
 #include <cmath>
 #include <utility>
 
@@ -351,7 +354,7 @@ void ZaloClient::wireServices() {
     connect(m_pendingDeleteTimer, &QTimer::timeout, this, &ZaloClient::commitPendingDelete);
     m_pendingRecallTimer = new QTimer(this);
     m_pendingRecallTimer->setSingleShot(true);
-    m_pendingRecallTimer->setInterval(5000);
+    m_pendingRecallTimer->setInterval(3000);
     connect(m_pendingRecallTimer, &QTimer::timeout, this, &ZaloClient::commitPendingRecall);
     m_storage = new Platform::StorageManager(this);
     m_mediaArchive = new Offline::MediaArchive(this);
@@ -2079,9 +2082,35 @@ void ZaloClient::runDeepLink(const DeepLink& link) {
         });
         return;
     }
+    case DeepLink::Kind::QrProfile:
+        resolveQrProfileLink(link.value);
+        return;
     case DeepLink::Kind::None:
         return;
     }
+}
+
+void ZaloClient::resolveQrProfileLink(const QString& url) {
+    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
+    QNetworkRequest request{QUrl(url)};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setTransferTimeout(10000);
+    QNetworkReply* reply = m_linkNet->get(request);
+    QPointer<ZaloClient> self(this);
+    connect(reply, &QNetworkReply::finished, this, [self, reply]() {
+        reply->deleteLater();
+        if (!self) return;
+        if (reply->error() != QNetworkReply::NoError) {
+            emit self->notice(self->L("Không mở được hồ sơ từ mã QR này.", "Couldn't open the profile from this QR code."));
+            return;
+        }
+        const DeepLink next = DeepLink::parse(reply->url().toString());
+        if (!next.isValid() || next.kind == DeepLink::Kind::QrProfile) {
+            emit self->notice(self->L("Không mở được hồ sơ từ mã QR này.", "Couldn't open the profile from this QR code."));
+            return;
+        }
+        self->runDeepLink(next);
+    });
 }
 
 void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone) {
@@ -2724,10 +2753,13 @@ void ZaloClient::rebuildContactsNow() {
             if (conv.id == cloudId || m_friendIds.contains(conv.id)) continue;
             Models::ContactItem c;
             c.id = conv.id;
-            c.name = conv.name;
+            c.name = !conv.name.trimmed().isEmpty() ? conv.name : displayNameOf(conv.id);
             c.avatarUrl = conv.avatarUrl;
             c.isOnline = m_onlineIds.contains(conv.id);
-            if (m_conversationModel->isOfficialConversation(conv)) {
+            if (c.name.trimmed().isEmpty() && !conv.isGroup) {
+                c.name = L("Người dùng Zalo", "Zalo user");
+                c.category = "deleted";
+            } else if (m_conversationModel->isOfficialConversation(conv)) {
                 c.category = "oa";
             } else if (!m_hideStrangers && m_conversationModel->isStrangerConversation(conv)) {
                 c.category = "strangers";

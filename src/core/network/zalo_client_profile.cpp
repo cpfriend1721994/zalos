@@ -10,6 +10,10 @@
 #include <QClipboard>
 #include <QCollator>
 #include <QGuiApplication>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QStandardPaths>
 #include <QSysInfo>
 #include <QTimeZone>
 #include <algorithm>
@@ -260,7 +264,28 @@ void ZaloClient::loadMyQr() {
     QPointer<ZaloClient> self(this);
     m_apiClient->session()->fetchUserQr({m_myUid}, [self](bool ok, const QJsonValue& data, const QString&, int) {
         if (!self || !self->m_myQr) return;
-        self->m_myQr->setText(ok ? data.toObject().value(self->m_myUid).toString() : QString());
+        const QString value = ok ? data.toObject().value(self->m_myUid).toString() : QString();
+        if (value.startsWith(QLatin1String("http://")) || value.startsWith(QLatin1String("https://"))) {
+            self->fetchMyQrImage(value);
+        } else {
+            self->m_myQr->setText(value);
+        }
+    });
+}
+
+void ZaloClient::fetchMyQrImage(const QString& url) {
+    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
+    QNetworkRequest request{QUrl(url)};
+    request.setTransferTimeout(10000);
+    QNetworkReply* reply = m_linkNet->get(request);
+    QPointer<ZaloClient> self(this);
+    connect(reply, &QNetworkReply::finished, this, [self, reply]() {
+        reply->deleteLater();
+        if (!self || !self->m_myQr) return;
+        QImage image;
+        if (reply->error() == QNetworkReply::NoError) image.loadFromData(reply->readAll());
+        if (image.isNull()) emit self->notice(self->L("Không tải được mã QR", "Couldn't load the QR code"));
+        else self->m_myQr->setImage(image);
     });
 }
 
@@ -293,8 +318,25 @@ bool ZaloClient::shareMyQr() {
         emit notice(L("Chưa có mã QR để chia sẻ", "No QR code to share yet"));
         return false;
     }
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/qr");
+    if (!QDir().mkpath(dir)) return false;
+    const QString path = dir + QStringLiteral("/zalo-qr.png");
+    if (!image.save(path, "PNG")) {
+        emit notice(L("Không chuẩn bị được mã QR để chia sẻ", "Couldn't prepare the QR code to share"));
+        return false;
+    }
+    m_ui->openForward({QStringLiteral("qrImage"), {}, {}, L("Chia sẻ mã QR", "Share QR code"), {}, path});
+    return true;
+}
+
+bool ZaloClient::copyMyQrImage() {
+    const QImage image = myQrImage();
+    if (image.isNull()) {
+        emit notice(L("Chưa có mã QR để sao chép", "No QR code to copy yet"));
+        return false;
+    }
     QGuiApplication::clipboard()->setImage(image);
-    emit notice(L("Đã sao chép mã QR, dán vào cuộc trò chuyện để chia sẻ", "QR code copied; paste it into a chat to share it"));
+    emit notice(L("Đã sao chép ảnh mã QR", "QR image copied"));
     return true;
 }
 

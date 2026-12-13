@@ -11,16 +11,9 @@ Rectangle {
 
     readonly property string activeCategory: ZaloClient.contactModel.activeCategory
     readonly property bool compact: width < 620
+    readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
     property string invitesTab: "received"
     readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
-    function listTitle(): string {
-        if (root.activeCategory === "groups") return I18n.t("Nhóm", "Groups");
-        if (root.activeCategory !== "invites") return I18n.t("Bạn bè", "Friends");
-        if (root.invitesTab === "sent") return I18n.t("Đã gửi", "Sent");
-        if (root.invitesTab === "group_invites") return I18n.t("Lời mời nhóm", "Group invites");
-        if (root.invitesTab === "recommended") return I18n.t("Gợi ý kết bạn", "Recommended");
-        return I18n.t("Lời mời đã nhận", "Received");
-    }
     function subTabCount(k: string): int {
         if (k === "received") return ZaloClient.contactModel.inviteCount;
         if (k === "sent") return ZaloClient.sentFriendRequests.length;
@@ -152,7 +145,7 @@ Rectangle {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                ZaloClient.contactModel.setCategoryFilter(cat.key);
+                ZaloClient.contactModel.setCategoryFilter(cat.selected ? "friends" : cat.key);
                 if (cat.key === "invites") {
                     ZaloClient.markFriendRequestsSeen();
                     ZaloClient.refreshFriendRequests();
@@ -266,21 +259,14 @@ Rectangle {
                     CategoryItem {
                         key: "friends"
                         icon: "user"
-                        label: I18n.t("Danh sách bạn bè", "Friends list")
+                        label: I18n.t("Bạn bè", "Friends")
                         count: ZaloClient.contactModel.friendCount
                     }
                     CategoryItem {
                         key: "groups"
                         icon: "group"
-                        label: I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
+                        label: I18n.t("Nhóm và cộng đồng", "Groups and communities")
                         count: ZaloClient.contactModel.groupCount
-                    }
-                    CategoryItem {
-                        key: "invites"
-                        icon: "user_check"
-                        label: I18n.t("Lời mời kết bạn", "Friend requests")
-                        count: ZaloClient.contactModel.inviteCount
-                        highlightBadge: ZaloClient.unreadFriendRequestCount > 0
                     }
                     CategoryItem {
                         key: "oa"
@@ -290,9 +276,22 @@ Rectangle {
                     }
                     CategoryItem {
                         key: "strangers"
-                        icon: "user"
+                        icon: "person_search"
                         label: I18n.t("Người lạ", "Strangers")
                         count: ZaloClient.contactModel.strangerCount
+                    }
+                    CategoryItem {
+                        key: "deleted"
+                        icon: "trash"
+                        label: I18n.t("Tài khoản đã xóa", "Deleted accounts")
+                        count: ZaloClient.contactModel.deletedCount
+                    }
+                    CategoryItem {
+                        key: "invites"
+                        icon: "user_check"
+                        label: I18n.t("Lời mời kết bạn", "Friend requests")
+                        count: ZaloClient.contactModel.inviteCount
+                        highlightBadge: ZaloClient.unreadFriendRequestCount > 0
                     }
                 }
 
@@ -340,6 +339,9 @@ Rectangle {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
+                                  : root.activeCategory === "oa" ? I18n.t("Danh sách tài khoản OA", "Official accounts list")
+                                  : root.activeCategory === "strangers" ? I18n.t("Danh sách Người lạ", "Strangers list")
+                                  : root.activeCategory === "deleted" ? I18n.t("Danh sách tài khoản đã xóa", "Deleted accounts list")
                                   : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
                                   : I18n.t("Danh sách bạn bè", "Friends list")
                             wrapMode: Text.WordWrap
@@ -358,9 +360,10 @@ Rectangle {
                                 id: categoryChipModel
                                 ListElement { key: "friends"; vi: "Bạn bè"; en: "Friends" }
                                 ListElement { key: "groups"; vi: "Nhóm"; en: "Groups" }
-                                ListElement { key: "invites"; vi: "Lời mời"; en: "Requests" }
                                 ListElement { key: "oa"; vi: "OA"; en: "OA" }
                                 ListElement { key: "strangers"; vi: "Người lạ"; en: "Strangers" }
+                                ListElement { key: "deleted"; vi: "Đã xóa"; en: "Deleted" }
+                                ListElement { key: "invites"; vi: "Lời mời"; en: "Requests" }
                             }
                             Repeater {
                                 model: categoryChipModel
@@ -428,23 +431,12 @@ Rectangle {
                 }
 
                 RowLayout {
+                    visible: root.activeCategory === "invites"
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.max(Theme.dp(44), subTabsRow.implicitHeight + Theme.dp(12))
                     Layout.leftMargin: Theme.dp(20)
                     Layout.rightMargin: Theme.dp(20)
                     spacing: Theme.dp(12)
-
-                    Text {
-                        textFormat: Text.PlainText
-                        visible: root.activeCategory !== "invites"
-                        text: root.listTitle() + " (" + root.listCount() + ")"
-                        Layout.maximumWidth: Theme.dp(140)
-                        wrapMode: Text.WordWrap
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.textColor
-                    }
 
                     Flickable {
                         id: subTabsFlick
@@ -728,13 +720,13 @@ Rectangle {
                             id: sectionHost
                             required property string section
                             width: contactsList.width
-                            height: root.activeCategory !== "invites" ? Theme.dp(32) : 0
+                            height: root.showSections ? Theme.dp(32) : 0
                             clip: true
 
                             Text {
                                 objectName: "contactSectionHeader"
                                 textFormat: Text.PlainText
-                                visible: root.activeCategory !== "invites"
+                                visible: root.showSections
                                 width: sectionHost.width
                                 height: visible ? Theme.dp(32) : 0
                                 leftPadding: Theme.dp(8)
@@ -795,7 +787,7 @@ Rectangle {
                                         anchors.fill: parent
                                         size: 44
                                         avatarUrl: contactRow.avatarUrl || ""
-                                        name: contactRow.name
+                                        name: contactRow.category === "deleted" ? "" : contactRow.name
                                         isGroup: contactRow.isGroup
                                         memberCount: contactRow.memberCount
                                         memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : ZaloClient.social.noMembers

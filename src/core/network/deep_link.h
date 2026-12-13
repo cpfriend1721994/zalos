@@ -5,7 +5,7 @@
 namespace Zalos::Core::Network {
 
 struct DeepLink {
-    enum class Kind { None, Phone, Username, Thread, GroupInvite, CreateGroup };
+    enum class Kind { None, Phone, Username, Thread, GroupInvite, CreateGroup, QrProfile };
 
     Kind kind{Kind::None};
     QString value;

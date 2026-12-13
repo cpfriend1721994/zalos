@@ -14,6 +14,14 @@ void QrCodeView::setText(const QString& text) {
     render();
 }
 
+void QrCodeView::setImage(const QImage& image) {
+    m_text.clear();
+    m_size = 0;
+    m_modules.clear();
+    m_imageUrl = Platform::QrImageProvider::publishImage(image);
+    emit changed();
+}
+
 void QrCodeView::setBrandStyle() {
     if (m_style == Platform::QrImageProvider::Style::ZaloBrand) return;
     m_style = Platform::QrImageProvider::Style::ZaloBrand;

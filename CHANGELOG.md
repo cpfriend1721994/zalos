@@ -11,16 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Recall Countdown:** after Recall, the undo bar counts down from 3 seconds before the message is recalled.
+- **Share to Many:** in the share and forward window, tick several friends or groups and send to all of them with one Send button; each chat receives its own copy, sent one after another.
+- **Personal QR Links:** opening a personal QR link (zaloapp.com/qr/p/...) in Zalos finds the person and opens their profile.
 - **Contacts Tabs:** the contacts view has an Official accounts tab (OA) listing official accounts from your conversations, and a Strangers tab listing people who messaged you but are not friends. The Strangers tab is empty when Hide strangers is on.
-- **My QR Code:** the QR icon on your profile (next to Edit profile and Share contact card) opens your Zalo QR code with a close button, a button to copy it to the clipboard for sharing, and a button to save it as a PNG to the downloads folder.
+- **My QR Code:** the QR icon on your profile (next to Edit profile and Share contact card) opens your Zalo QR code with three buttons: Share (send the QR picture to a friend or group), Copy image (clipboard), and Save QR (PNG to the downloads folder).
 
 ### Changed
 
+- **Contacts Layout:** the contacts list title reads "Danh sách …" (friends, groups, Official accounts, Strangers), the sidebar tabs drop the "Danh sách" prefix and the Friend requests tab sits last. Clicking the selected tab returns to the friends list.
 - **Keyboard Focus Between Panes:** Left or Escape in the message list moves focus back to the chat list, Up in an empty composer moves focus to the message list, and the chat list takes keyboard focus when it appears, so the arrow keys work right after opening Zalos (#81).
 - **Symbolic Z Icon:** the monochrome tray icon is now a true symbolic icon: the Zalos Z on its own, with the fold lines of the app icon cut out, recoloured by the panel to match its theme. The unread badge is drawn as an overlay. Zalos sessions in linked devices use the same round chip as the other devices, with the Z inside.
 
 ### Fixed
 
+- **Contacts Lists:** the empty space above the Friends, Groups, Official accounts and Strangers lists is gone, and accounts without a name (deleted accounts) move to their own Deleted accounts tab, shown as "Zalo user" with the default avatar and without letter headings.
+- **Recalled Shared Messages:** a recalled message no longer shows its "Shared from" header.
 - **Monochrome Tray Icon:** the symbolic tray icon is written to the standard user icon folder when Monochrome tray icon is on, so the panel finds and recolours it. Desktop installs get it from the install script.
 - **Sent Video Preview:** a video just sent from this device shows as a file card with play and download buttons, instead of "Couldn't open this video", until the conversation is reloaded.
 - **My Documents Menu:** the message menu in My Documents no longer offers Recall, and its delete action is labelled "Delete file" ("Xóa tệp").

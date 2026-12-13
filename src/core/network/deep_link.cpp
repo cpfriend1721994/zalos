@@ -66,6 +66,9 @@ DeepLink parseHosted(const QUrl& url) {
         }
         return make(DeepLink::Kind::Phone, phoneDigits(m.captured(2)), false);
     }
+    static const QRegularExpression qrProfile(QStringLiteral(R"(^/qr/p/([A-Za-z0-9]{6,40})$)"), QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = qrProfile.match(path); m.hasMatch())
+        return make(DeepLink::Kind::QrProfile, QStringLiteral("http://zaloapp.com/qr/p/") + m.captured(1), false);
     static const QRegularExpression createGroup(QStringLiteral(R"(^/creategroup$)"), QRegularExpression::CaseInsensitiveOption);
     if (createGroup.match(path).hasMatch()) return DeepLink{DeepLink::Kind::CreateGroup, QString(), false};
     static const QRegularExpression numeric(QStringLiteral(R"(^/\+?(\d{8,13})$)"));

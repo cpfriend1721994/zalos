@@ -17,6 +17,7 @@ struct QrEntry {
     int dim{0};
     QList<bool> modules;
     QrImageProvider::Style style{QrImageProvider::Style::Plain};
+    QImage raw;
 };
 
 constexpr int kMaxEntries = 64;
@@ -126,6 +127,18 @@ QString QrImageProvider::publish(int dim, const QList<bool>& modules, Style styl
     return QStringLiteral("image://qr/%1").arg(key);
 }
 
+QString QrImageProvider::publishImage(const QImage& image) {
+    if (image.isNull()) return {};
+    QMutexLocker lock(&registryMutex());
+    const QString key = QStringLiteral("qr%1").arg(++registryCounter());
+    QrEntry entry;
+    entry.raw = image;
+    registry().insert(key, entry);
+    registryOrder().append(key);
+    while (registryOrder().size() > kMaxEntries) registry().remove(registryOrder().takeFirst());
+    return QStringLiteral("image://qr/%1").arg(key);
+}
+
 QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
     QrEntry entry;
     {
@@ -133,6 +146,11 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
         entry = registry().value(id);
     }
     const int pixels = requestedSize.isValid() ? qMax(requestedSize.width(), requestedSize.height()) : kDefaultPixels;
+    if (!entry.raw.isNull()) {
+        QImage scaled = entry.raw.scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        if (size) *size = scaled.size();
+        return scaled;
+    }
     if (entry.dim > 0 && entry.style == Style::ZaloBrand) {
         QImage branded = renderBrand(entry, pixels);
         if (size) *size = branded.size();

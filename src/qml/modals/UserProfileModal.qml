@@ -1427,15 +1427,28 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.dp(10)
+                spacing: Theme.dp(8)
 
                 ZButton {
                     objectName: "shareMyQrButton"
                     Layout.fillWidth: true
                     variant: "tonal"
                     iconName: "share"
-                    text: I18n.t("Chia sẻ mã QR", "Share QR code")
-                    onClicked: ZaloClient.shareMyQr()
+                    text: I18n.t("Chia sẻ", "Share")
+                    onClicked: {
+                        if (!ZaloClient.shareMyQr()) return;
+                        myQrPopup.close();
+                        ZaloClient.closeUserProfile();
+                    }
+                }
+
+                ZButton {
+                    objectName: "copyMyQrButton"
+                    Layout.fillWidth: true
+                    variant: "tonal"
+                    iconName: "copy"
+                    text: I18n.t("Copy ảnh", "Copy image")
+                    onClicked: ZaloClient.copyMyQrImage()
                 }
 
                 ZButton {
@@ -1443,7 +1456,7 @@ Item {
                     Layout.fillWidth: true
                     variant: "primary"
                     iconName: "download"
-                    text: I18n.t("Tải mã QR về máy", "Save QR code")
+                    text: I18n.t("Tải QR", "Save QR")
                     onClicked: ZaloClient.saveMyQrPng()
                 }
             }

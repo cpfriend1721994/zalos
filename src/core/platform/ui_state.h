@@ -24,6 +24,7 @@ class UiState : public QObject {
     Q_PROPERTY(QString forwardSourcePreview READ forwardSourcePreview NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(QString forwardMode READ forwardMode NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(QString forwardCardUid READ forwardCardUid NOTIFY forwardModalChanged FINAL)
+    Q_PROPERTY(QString forwardFilePath READ forwardFilePath NOTIFY forwardModalChanged FINAL)
     Q_PROPERTY(bool showCreatePollModal READ showCreatePollModal WRITE setShowCreatePollModal NOTIFY createPollModalChanged FINAL)
     Q_PROPERTY(bool showBusinessToolsModal READ showBusinessToolsModal WRITE setShowBusinessToolsModal NOTIFY businessToolsModalChanged FINAL)
     Q_PROPERTY(bool showBankAccountsModal READ showBankAccountsModal NOTIFY bankAccountsModalChanged FINAL)
@@ -37,6 +38,7 @@ public:
         QStringList sourceMsgIds;
         QString preview;
         QString cardUid;
+        QString filePath;
     };
 
     explicit UiState(QObject* parent = nullptr);
@@ -75,6 +77,7 @@ public:
     QString forwardSourcePreview() const { return m_forward.preview; }
     QString forwardMode() const { return m_forward.mode; }
     QString forwardCardUid() const { return m_forward.cardUid; }
+    QString forwardFilePath() const { return m_forward.filePath; }
     void openForward(ForwardRequest request);
     Q_INVOKABLE void closeForwardModal();
 

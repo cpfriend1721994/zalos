@@ -29,6 +29,7 @@ public:
     QList<bool> modules() const { return m_modules; }
     QString imageUrl() const { return m_imageUrl; }
     void setBrandStyle();
+    void setImage(const QImage& image);
 
 signals:
     void changed();
