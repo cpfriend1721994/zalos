@@ -511,33 +511,6 @@ struct FileStateViewForeign {
     QML_UNCREATABLE("Use ZaloClient.fileStateView")
 };
 
-struct GroupMemberViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::GroupMemberView)
-    QML_NAMED_ELEMENT(GroupMemberView)
-    QML_UNCREATABLE("Read it from ChatSuggestView.members")
-};
-
-struct QuickMessageViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::QuickMessageView)
-    QML_NAMED_ELEMENT(QuickMessageView)
-    QML_UNCREATABLE("Read it from ChatSuggestView.quickMessages")
-};
-
-struct DraftAttachmentViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::DraftAttachmentView)
-    QML_NAMED_ELEMENT(DraftAttachmentView)
-    QML_UNCREATABLE("Read it from ChatSuggestView.attachments")
-};
-
-struct ChatSuggestViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::ChatSuggestView)
-    QML_NAMED_ELEMENT(ChatSuggestView)
-    QML_UNCREATABLE("Use ZaloClient.chatSuggestView")
-};
 struct MessageExtraViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MessageExtraView)

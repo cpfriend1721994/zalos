@@ -97,9 +97,6 @@ class CallBridge : public QObject {
     Q_PROPERTY(QString selectedMicId READ selectedMicId NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QString selectedSpeakerId READ selectedSpeakerId NOTIFY devicesChanged FINAL)
     Q_PROPERTY(QString selectedCameraId READ selectedCameraId NOTIFY devicesChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> audioInputDeviceList READ audioInputDeviceViews NOTIFY devicesChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> audioOutputDeviceList READ audioOutputDeviceViews NOTIFY devicesChanged FINAL)
-    Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallDeviceView> cameraDeviceList READ cameraDeviceViews NOTIFY devicesChanged FINAL)
     Q_PROPERTY(int deviceRevision READ deviceRevision NOTIFY devicesChanged FINAL)
 
 public:
@@ -173,9 +170,6 @@ public:
 
     Q_INVOKABLE QVariantList audioInputDevices() const;
     Q_INVOKABLE QVariantList cameraDevices() const;
-    QQmlListProperty<CallDeviceView> audioInputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioInputViews); }
-    QQmlListProperty<CallDeviceView> audioOutputDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_audioOutputViews); }
-    QQmlListProperty<CallDeviceView> cameraDeviceViews() { requestDevicesIfNeeded(); return viewList(this, &m_cameraViews); }
     Q_INVOKABLE QStringList deviceLabels(const QString& kind, const QString& defaultLabel);
     Q_INVOKABLE int deviceIndexOf(const QString& kind, const QString& selectedId);
     Q_INVOKABLE QString deviceIdAt(const QString& kind, int index);

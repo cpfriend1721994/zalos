@@ -2416,11 +2416,6 @@ Zalos::Core::Views::ReactionDetailView* ZaloClient::reactionDetailView(const QSt
     return m_reactionDetailView;
 }
 
-Zalos::Core::Views::ChatSuggestView* ZaloClient::chatSuggestView() {
-    if (!m_chatSuggestView) m_chatSuggestView = new Views::ChatSuggestView(this);
-    return m_chatSuggestView;
-}
-
 QString ZaloClient::primaryShortcutKey(const QString& command) const {
     return m_shortcuts ? m_shortcuts->keys(command).value(0) : QString();
 }

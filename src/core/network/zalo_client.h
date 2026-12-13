@@ -30,7 +30,6 @@ class QNetworkAccessManager;
 #include "views/social_views.h"
 #include "views/chat_pin_views.h"
 #include "views/chat_reaction_views.h"
-#include "views/chat_suggest_views.h"
 #include "views/file_state_views.h"
 
 #include "call/call_bridge.h"
@@ -819,7 +818,6 @@ public:
     Q_INVOKABLE int pinPreviewCount(const QString& topicId) const;
     Q_INVOKABLE QString pinPreviewUrl(const QString& topicId) const;
     Q_INVOKABLE Zalos::Core::Views::ReactionDetailView* reactionDetailView(const QString& msgId);
-    Q_INVOKABLE Zalos::Core::Views::ChatSuggestView* chatSuggestView();
     Q_INVOKABLE QString primaryShortcutKey(const QString& command) const;
     Q_INVOKABLE void markMediaBrokenLater(const QString& url);
     Q_INVOKABLE QVariantList systemSounds() const;
@@ -1396,7 +1394,6 @@ private:
     Zalos::Core::Views::SocialViews* m_social{nullptr};
     Zalos::Core::Views::PinDetailView* m_pinDetailView{nullptr};
     Zalos::Core::Views::ReactionDetailView* m_reactionDetailView{nullptr};
-    Zalos::Core::Views::ChatSuggestView* m_chatSuggestView{nullptr};
     BoundedHash<qint64, Models::PollView*> m_pollObjects;
     void refreshPollObject(qint64 pollId);
     void storePollDetail(qint64 pollId, const QJsonObject& detail);
