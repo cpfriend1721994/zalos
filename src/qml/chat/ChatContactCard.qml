@@ -5,11 +5,11 @@ import Zalos
 
 ColumnLayout {
     id: contactCard
-    property var extra
+    property MessageExtraView extra
     property string mediaUrl
     property string text
-    readonly property string uid: JsonField.str(contactCard.extra, "uid")
-    readonly property string phone: JsonField.str(contactCard.extra, "phone")
+    readonly property string uid: contactCard.extra.contactUid
+    readonly property string phone: contactCard.extra.contactPhone
     spacing: 8
     Item {
         Layout.fillWidth: true
@@ -38,7 +38,7 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     text: contactCard.phone.length > 0 ? contactCard.phone
-                          : (JsonField.flag(contactCard.extra, "official") ? I18n.t("Official Account", "Official Account")
+                          : (contactCard.extra.contactOfficial ? I18n.t("Official Account", "Official Account")
                                                   : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall

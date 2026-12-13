@@ -501,7 +501,7 @@ Item {
                 isMine: msgRow.isMine
                 senderName: msgRow.senderName
                 pollData: msgRow.pollData
-                extra: msgRow.extra
+                extra: extraView
                 showCard: msgRow.pollCard
                 question: msgRow.text
                 availableWidth: msgRow.listWidth
@@ -1218,7 +1218,7 @@ Item {
                             visible: active
                             Layout.preferredWidth: Math.min(Theme.dp(280), bubbleRect.innerMax)
                             sourceComponent: ChatContactCard {
-                                extra: msgRow.extra
+                                extra: extraView
                                 mediaUrl: msgRow.mediaUrl
                                 text: msgRow.text
                             }
@@ -1229,7 +1229,7 @@ Item {
                             visible: active
                             Layout.preferredWidth: Math.min(320, bubbleRect.innerMax)
                             sourceComponent: ChatLinkCard {
-                                extra: msgRow.extra
+                                extra: extraView
                                 href: msgRow.href
                                 isLink: msgRow.isLink
                                 mediaUrl: msgRow.mediaUrl
@@ -1243,7 +1243,7 @@ Item {
                             visible: active
                             Layout.preferredWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), bankCardLoader.item ? bankCardLoader.item.implicitWidth : Theme.dp(300)))
                             sourceComponent: ChatBankCard {
-                                extra: msgRow.extra
+                                extra: extraView
                                 isBankCard: msgRow.isBankCard
                                 text: msgRow.text
                             }
@@ -1254,7 +1254,7 @@ Item {
                             visible: active
                             Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
                             sourceComponent: ChatLocationCard {
-                                extra: msgRow.extra
+                                extra: extraView
                                 href: msgRow.href
                                 isLocation: msgRow.isLocation
                                 mediaUrl: msgRow.mediaUrl
@@ -1271,7 +1271,7 @@ Item {
                             active: msgRow.isVoice && !msgRow.isRecalled
                             visible: active
                             sourceComponent: ChatVoiceCard {
-                                extra: msgRow.extra
+                                extra: extraView
                                 href: msgRow.href
                                 isVoice: msgRow.isVoice
                                 msgId: msgRow.msgId
@@ -1282,7 +1282,7 @@ Item {
                             active: msgRow.isCall
                             visible: active
                             sourceComponent: ChatCallCard {
-                                extra: msgRow.extra
+                                extra: extraView
                                 isCall: msgRow.isCall
                                 text: msgRow.text
                                 time: msgRow.time
@@ -1439,6 +1439,10 @@ Item {
                                             model: ZaloClient.defaultReactionOptions()
                                             delegate: Rectangle {
                                                 id: quickReactItem
+                                                ReactionOptionView {
+                                                    id: quickReactView
+                                                    source: quickReactItem.modelData
+                                                }
                                                 required property int index
                                                 required property var modelData
                                                 objectName: "quickReactOption"
@@ -1450,7 +1454,7 @@ Item {
                                                 Text {
                                                     textFormat: Text.PlainText
                                                     anchors.centerIn: parent
-                                                    text: JsonField.str(quickReactItem.modelData, "emoji")
+                                                    text: quickReactView.emoji
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: Theme.fontTitle
                                                     scale: quickReactItemMouse.containsMouse ? 1.2 : 1.0
@@ -1462,7 +1466,7 @@ Item {
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: {
-                                                        ZaloClient.reactToMessage(msgRow.msgId, JsonField.str(quickReactItem.modelData, "key"));
+                                                        ZaloClient.reactToMessage(msgRow.msgId, quickReactView.key);
                                                         quickReactBar.close();
                                                     }
                                                 }

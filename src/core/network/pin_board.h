@@ -54,6 +54,7 @@ public:
     Q_INVOKABLE void unpinMessage(const QString& msgId);
     Q_INVOKABLE void moveToTop(const QString& topicId);
     Q_INVOKABLE QVariantMap detail(const QString& topicId) const;
+    Q_INVOKABLE QString detailText(const QString& topicId) const;
     Q_INVOKABLE QStringList previewUrls(const QString& topicId) const;
 
     static QVariantMap normalizeTopic(const QJsonValue& raw);

@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: card
-    property var extra
+    property MessageExtraView extra
     property string href
     property bool isLink
     property string mediaUrl
@@ -52,9 +52,9 @@ ColumnLayout {
     }
     Text {
         id: linkCardDesc
-        visible: card.isLink && JsonField.str(card.extra, "desc").length > 0
+        visible: card.isLink && card.extra.linkDesc.length > 0
         Layout.fillWidth: true
-        text: !card.isLink ? "" : (card.href.length > 0 ? JsonField.str(card.extra, "desc") : ZaloClient.linkifyText(JsonField.str(card.extra, "desc")))
+        text: !card.isLink ? "" : (card.href.length > 0 ? card.extra.linkDesc : ZaloClient.linkifyText(card.extra.linkDesc))
         textFormat: card.href.length > 0 ? Text.PlainText : Text.StyledText
         linkColor: Theme.linkColor
         onLinkActivated: function(link) { ZaloClient.openLink(link); }
@@ -69,7 +69,7 @@ ColumnLayout {
     ZText {
         visible: card.href.length > 0
         Layout.fillWidth: true
-        text: card.isLink ? (JsonField.str(card.extra, "domain") || card.href) : ""
+        text: card.isLink ? (card.extra.linkDomain || card.href) : ""
         elide: Text.ElideRight
         font.pixelSize: Theme.fontSmall
         color: Theme.linkColor

@@ -11,10 +11,17 @@ Rectangle {
     signal activated()
     signal moreClicked(Item anchorItem)
 
-    readonly property int topicType: JsonField.num(topicRow.topic, "type") || 2
-    readonly property string senderName: JsonField.str(topicRow.topic, "senderName")
-    readonly property int thumbCount: ZaloClient.pins.pinLimit >= 0 ? ZaloClient.pinPreviewCount(JsonField.str(topicRow.topic, "id")) : 0
-    readonly property string thumb: ZaloClient.brokenMediaRevision >= 0 ? ZaloClient.pinPreviewUrl(JsonField.str(topicRow.topic, "id")) : ""
+    PinTopicView {
+        id: topicView
+        source: topicRow.topic
+    }
+
+    readonly property string topicId: topicView.topicId
+
+    readonly property int topicType: topicView.topicType
+    readonly property string senderName: topicView.senderName
+    readonly property int thumbCount: ZaloClient.pins.pinLimit >= 0 ? ZaloClient.pinPreviewCount(topicView.topicId) : 0
+    readonly property string thumb: ZaloClient.brokenMediaRevision >= 0 ? ZaloClient.pinPreviewUrl(topicView.topicId) : ""
     readonly property bool thumbShown: topicThumb.status === Image.Ready && TextUtils.urlText(topicThumb.source) !== ""
 
     function typeTitle(): string {
@@ -28,9 +35,9 @@ Rectangle {
         return Theme.zaloBlue;
     }
     function contentText(): string {
-        const title = JsonField.str(topicRow.topic, "title");
+        const title = topicView.title;
         let tag = "";
-        switch (JsonField.num(topicRow.topic, "msgType")) {
+        switch (topicView.msgType) {
         case 31: tag = I18n.t("[Tin nhắn thoại]", "[Voice message]"); break;
         case 32: tag = I18n.t("[Hình ảnh]", "[Photo]"); break;
         case 36: tag = I18n.t("[Sticker]", "[Sticker]"); break;

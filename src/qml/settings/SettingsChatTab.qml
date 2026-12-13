@@ -252,12 +252,11 @@ ColumnLayout {
         spacing: 8
 
         Repeater {
-            model: ZaloClient.defaultReactionPickerRows
+            model: VariantRowModel { rows: ZaloClient.defaultReactionPickerRows }
             delegate: Rectangle {
                 id: reactionOption
-                required property var modelData
-                readonly property string reactionKey: JsonField.str(reactionOption.modelData, "reactionKey")
-                readonly property string reactionEmoji: JsonField.str(reactionOption.modelData, "reactionEmoji")
+                required property string reactionKey
+                required property string reactionEmoji
                 readonly property bool selected: ZaloClient.defaultReaction === reactionKey
                 width: Theme.dp(36)
                 height: Theme.dp(36)

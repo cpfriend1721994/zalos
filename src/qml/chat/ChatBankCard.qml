@@ -5,14 +5,14 @@ import Zalos
 
 ColumnLayout {
     id: bankCardBox
-    property var extra
+    property MessageExtraView extra
     property bool isBankCard
     property string text
     spacing: 8
-    readonly property string bankName: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "bankName") : ""
-    readonly property int binBank: bankCardBox.isBankCard ? JsonField.num(bankCardBox.extra, "binBank") : 0
-    readonly property string accNum: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "accountNumber") : ""
-    readonly property string accHolder: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "accountHolder") : ""
+    readonly property string bankName: bankCardBox.isBankCard ? bankCardBox.extra.bankName : ""
+    readonly property int binBank: bankCardBox.isBankCard ? bankCardBox.extra.bankBin : 0
+    readonly property string accNum: bankCardBox.isBankCard ? bankCardBox.extra.bankAccount : ""
+    readonly property string accHolder: bankCardBox.isBankCard ? bankCardBox.extra.bankHolder : ""
     readonly property bool hasDetails: accNum.length > 0
     readonly property string shortBankName: {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.shortName(bankCardBox.binBank) : "";
@@ -165,7 +165,7 @@ ColumnLayout {
             ZText {
                 visible: !bankCardBox.hasDetails
                 Layout.fillWidth: true
-                text: bankCardBox.isBankCard ? JsonField.str(bankCardBox.extra, "desc") : ""
+                text: bankCardBox.isBankCard ? bankCardBox.extra.bankDesc : ""
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor

@@ -340,6 +340,10 @@ Rectangle {
                 model: root.tab === 2 ? ZaloClient.gifResults : 0
                 delegate: Rectangle {
                     id: gifCell
+                    ChatItemView {
+                        id: gifView
+                        source: gifCell.modelData
+                    }
                     required property var modelData
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
@@ -350,7 +354,7 @@ Rectangle {
                     AnimatedImage {
                         anchors.fill: parent
                         anchors.margins: 4
-                        source: JsonField.str(gifCell.modelData, "preview")
+                        source: gifView.preview
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: false
@@ -361,7 +365,7 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.gifSelected(JsonField.str(gifCell.modelData, "url"))
+                        onClicked: root.gifSelected(gifView.url)
                     }
                 }
             }

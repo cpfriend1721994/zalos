@@ -186,6 +186,18 @@ QString TextUtils::dueLabel(double ms, bool english) const {
     return (overdue ? QStringLiteral("Quá hạn ") : QStringLiteral("Hạn ")) + text;
 }
 
+QVariantList TextUtils::rowsWithNameContaining(const QVariantList& rows, const QString& needle) const {
+    QVariantList out;
+    for (const QVariant& row : rows) {
+        if (lower(row.toMap().value(QStringLiteral("name")).toString()).contains(needle)) out.append(row);
+    }
+    return out;
+}
+
+bool TextUtils::flagIn(const QVariantMap& map, const QString& key) const {
+    return map.value(key).toBool();
+}
+
 QString TextUtils::lower(const QString& text) const {
     return text.toLower();
 }

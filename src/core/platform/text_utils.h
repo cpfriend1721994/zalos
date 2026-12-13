@@ -41,6 +41,8 @@ public:
     Q_INVOKABLE double reminderMs(const QString& dateText, const QString& timeText) const;
     Q_INVOKABLE QString dueLabel(double ms, bool english) const;
     Q_INVOKABLE QString lower(const QString& text) const;
+    Q_INVOKABLE QVariantList rowsWithNameContaining(const QVariantList& rows, const QString& needle) const;
+    Q_INVOKABLE bool flagIn(const QVariantMap& map, const QString& key) const;
     Q_INVOKABLE QString formatLocalTime(double ts, const QString& format) const;
     Q_INVOKABLE QString fileExtension(const QString& name) const;
     Q_INVOKABLE QStringList keysOf(const QVariantMap& map) const;

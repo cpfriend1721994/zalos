@@ -8,7 +8,9 @@
 #include "models/text_fold.h"
 #include "models/emoji_catalog.h"
 #include "models/cloud_items_model.h"
+#include "models/variant_row_model.h"
 #include "views/chat_suggest_views.h"
+#include "views/message_extra_views.h"
 
 using namespace Zalos::Core::Models;
 
@@ -490,6 +492,50 @@ private slots:
         QVERIFY(!convs.isStrangerConversation(buddy));
         QVERIFY(!convs.isStrangerConversation(oa));
         QVERIFY(!convs.isStrangerConversation(group));
+    }
+
+    void testVariantRowModelExposesTypedRoles() {
+        using Zalos::Core::Models::VariantRowModel;
+        VariantRowModel model;
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        model.setRows({
+            QVariantMap{{"id", 7}, {"title", "Alpha"}, {"startTime", 1.5}, {"done", true}},
+            QVariantMap{{"id", 8}, {"title", QVariant()}, {"done", false}},
+        });
+        QCOMPARE(resets.count(), 1);
+        QCOMPARE(model.count(), 2);
+        const QHash<int, QByteArray> names = model.roleNames();
+        QCOMPARE(names.size(), 4);
+        int titleRole = -1;
+        int startRole = -1;
+        for (auto it = names.cbegin(); it != names.cend(); ++it) {
+            if (it.value() == "title") titleRole = it.key();
+            if (it.value() == "startTime") startRole = it.key();
+        }
+        QVERIFY(titleRole >= 0 && startRole >= 0);
+        QCOMPARE(model.data(model.index(0, 0), titleRole).toString(), QStringLiteral("Alpha"));
+        QCOMPARE(model.data(model.index(1, 0), titleRole).toString(), QString());
+        QCOMPARE(model.data(model.index(1, 0), startRole).toDouble(), 0.0);
+        QVERIFY(model.data(model.index(1, 0), titleRole).typeId() == QMetaType::QString);
+    }
+
+    void testMessageExtraCardPropertiesReadSource() {
+        using Zalos::Core::Views::MessageExtraView;
+        MessageExtraView view;
+        view.setSource(QVariantMap{{"missed", true}, {"duration", "3:00"}, {"hasCoords", true}, {"lat", 10.5},
+                                   {"binBank", 970436}, {"accountNumber", "0123"}, {"official", false}, {"durationMs", 4500}});
+        QVERIFY(view.callMissed());
+        QVERIFY(!view.callVideo());
+        QCOMPARE(view.callDuration(), QStringLiteral("3:00"));
+        QCOMPARE(view.bankBin(), 970436);
+        QCOMPARE(view.bankAccount(), QStringLiteral("0123"));
+        QCOMPARE(view.lat(), 10.5);
+        QCOMPARE(view.lng(), 0.0);
+        QCOMPARE(view.voiceDurationMs(), 4500.0);
+        QVERIFY(!view.contactOfficial());
+        view.setSource(QVariant());
+        QVERIFY(!view.callMissed());
+        QCOMPARE(view.callDuration(), QString());
     }
 
     void testGifCommandMatchesOnlyAtMessageStart() {

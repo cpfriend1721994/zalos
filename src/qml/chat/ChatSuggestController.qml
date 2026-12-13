@@ -73,22 +73,24 @@ QtObject {
         suggest.close();
     }
 
+    readonly property ChatItemView pickView: ChatItemView {}
+
     function accept(at: int, composed: string, cursor: int): void {
         if (at < 0 || at >= suggest.count) return;
-        const item = suggest.items[at];
+        pickView.source = suggest.items[at];
         ZaloClient.composer.resetPreedit();
         if (suggest.mode === "mention") {
-            const label = "@" + JsonField.str(item, "name");
+            const label = "@" + pickView.name;
             const head = TextUtils.substring(composed, 0, suggest.start);
             const tail = TextUtils.substring(composed, cursor, composed.length);
             suggest.textReplaced(head + label + " " + tail, suggest.start + label.length + 1);
-            suggest.source.addMentionPick(JsonField.str(item, "uid"), label);
+            suggest.source.addMentionPick(pickView.uid, label);
         } else if (suggest.mode === "quick") {
-            const quickText = JsonField.str(item, "text");
+            const quickText = pickView.text;
             suggest.textReplaced(quickText, quickText.length);
         } else if (suggest.mode === "gif") {
             suggest.textReplaced(TextUtils.substring(composed, cursor, composed.length), -1);
-            ZaloClient.sendGifFromUrl(JsonField.str(item, "url"));
+            ZaloClient.sendGifFromUrl(pickView.url);
         }
         suggest.close();
     }

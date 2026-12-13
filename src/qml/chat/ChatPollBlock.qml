@@ -8,12 +8,16 @@ ColumnLayout {
     required property bool isMine
     required property string senderName
     required property var pollData
-    required property var extra
+    required property MessageExtraView extra
     required property bool showCard
     required property string question
     required property real availableWidth
 
-    readonly property real pollId: JsonField.num(root.pollData, "poll_id")
+    PollRefView {
+        id: pollRef
+        source: root.pollData
+    }
+    readonly property real pollId: pollRef.pollId
     readonly property PollView poll: ZaloClient.pollObject(root.pollId)
     readonly property bool loaded: root.poll.loaded
     readonly property bool hideResults: root.poll.hideResults
@@ -25,9 +29,9 @@ ColumnLayout {
     readonly property string lockReason: root.loaded ? root.poll.lockReason : ""
     readonly property string action: root.loaded && root.poll.action.length > 0 ? root.poll.action : "vote"
     readonly property int optionCount: root.poll.options.length
-    readonly property string pollTextVi: JsonField.str(root.extra, "pollTextVi")
-    readonly property string pollTextEn: JsonField.str(root.extra, "pollTextEn")
-    readonly property bool anonActor: JsonField.flag(root.extra, "pollAnonActor")
+    readonly property string pollTextVi: root.extra.pollTextVi
+    readonly property string pollTextEn: root.extra.pollTextEn
+    readonly property bool anonActor: root.extra.pollAnonActor
     readonly property string actor: root.isMine ? I18n.t("Bạn", "You")
                                                 : (root.anonActor ? I18n.t("Có thành viên", "A member")
                                                                                      : root.senderName)

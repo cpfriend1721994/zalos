@@ -91,10 +91,7 @@ Rectangle {
             return;
         }
         const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
-        let sharedIdx = -1;
-        for (let i = 0; i < media.length; ++i) {
-            if (JsonField.str(media[i], "msgId") === msgId) { sharedIdx = i; break; }
-        }
+        const sharedIdx = ZaloClient.msgIndexIn(media, msgId);
         if (media.length > 0) {
             ImageViewerState.show(media, Math.max(0, sharedIdx));
         }
@@ -1010,14 +1007,13 @@ Rectangle {
                     }
 
                     Repeater {
-                        model: ZaloClient.reminders
+                        model: VariantRowModel { rows: ZaloClient.reminders }
                         delegate: Rectangle {
                             id: remRow
-                            required property var modelData
-                            readonly property string remEmoji: JsonField.str(remRow.modelData, "emoji")
-                            readonly property string remTitle: JsonField.str(remRow.modelData, "title")
-                            readonly property double remStartTime: JsonField.num(remRow.modelData, "startTime")
-                            readonly property string remId: JsonField.str(remRow.modelData, "id")
+                            required property string emoji
+                            required property string title
+                            required property real startTime
+                            required property string id
                             Layout.fillWidth: true
                             implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
                             radius: Theme.dp(6)
@@ -1032,7 +1028,7 @@ Rectangle {
                                 Text {
                                     textFormat: Text.PlainText
                                     font.family: Theme.fontFamily
-                                    text: remRow.remEmoji.length > 0 ? remRow.remEmoji : "⏰"
+                                    text: remRow.emoji.length > 0 ? remRow.emoji : "⏰"
                                     font.pixelSize: Theme.fontTitle
                                 }
                                 ColumnLayout {
@@ -1041,7 +1037,7 @@ Rectangle {
                                     Text {
                                         id: remTitleText
                                         Layout.fillWidth: true
-                                        text: ZaloClient.linkifyText(remRow.remTitle)
+                                        text: ZaloClient.linkifyText(remRow.title)
                                         textFormat: Text.StyledText
                                         linkColor: Theme.linkColor
                                         onLinkActivated: function(link) { ZaloClient.openLink(link); }
@@ -1054,7 +1050,7 @@ Rectangle {
                                     ZText {
                                         Layout.fillWidth: true
                                         visible: text.length > 0
-                                        text: root.dueLabel(remRow.remStartTime)
+                                        text: root.dueLabel(remRow.startTime)
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
                                     }
@@ -1071,16 +1067,16 @@ Rectangle {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            removeReminderConfirm.pendingId = remRow.remId;
+                                            removeReminderConfirm.pendingId = remRow.id;
                                             removeReminderConfirm.open();
                                         }
                                     }
                                 }
                             }
                             ZTip {
-                                shown: remRowMouse.containsMouse && remRow.remTitle.length > 0
+                                shown: remRowMouse.containsMouse && remRow.title.length > 0
                                 openDelay: 400
-                                text: remRow.remTitle + "\n" + root.dueLabel(remRow.remStartTime)
+                                text: remRow.title + "\n" + root.dueLabel(remRow.startTime)
                             }
                         }
                     }
@@ -1156,13 +1152,17 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar { policy: root.showAllMembers && membersList.contentHeight > membersList.height ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff }
                         delegate: Rectangle {
                             id: memberRow
+                            MemberView {
+                                id: memberView
+                                source: memberRow.modelData
+                            }
                             objectName: "infoMemberRow"
                             required property var modelData
-                            readonly property string memberId: JsonField.str(memberRow.modelData, "id")
-                            readonly property string memberName: JsonField.str(memberRow.modelData, "name")
-                            readonly property string memberAvatar: JsonField.str(memberRow.modelData, "avatar")
-                            readonly property string memberRole: JsonField.str(memberRow.modelData, "role") || "member"
-                            readonly property bool memberIsMe: JsonField.flag(memberRow.modelData, "isMe")
+                            readonly property string memberId: memberView.memberId
+                            readonly property string memberName: memberView.memberName
+                            readonly property string memberAvatar: memberView.memberAvatar
+                            readonly property string memberRole: memberView.memberRole || "member"
+                            readonly property bool memberIsMe: memberView.memberIsMe
                             readonly property bool canManage: !memberRow.memberIsMe
                                 && (root.myRole === "owner" || (root.myRole === "admin" && memberRow.memberRole === "member"))
                             width: membersList.width
@@ -1317,7 +1317,10 @@ Rectangle {
                             delegate: Item {
                                 id: mediaCell
                                 required property int index
-                                readonly property var cellData: root.sharedMedia[mediaCell.index] || ({})
+                                SharedMediaView {
+                                    id: mediaView
+                                    source: root.sharedMedia[mediaCell.index] || ({})
+                                }
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: width
                                 Rectangle {
@@ -1328,7 +1331,7 @@ Rectangle {
                                         objectName: "sharedMediaGlyph"
                                         anchors.centerIn: parent
                                         visible: !(mediaThumb.status === Image.Ready && root.mediaUrlText(mediaThumb.source).length > 0)
-                                                 && !JsonField.flag(mediaCell.cellData, "isVideo")
+                                                 && !mediaView.isVideo
                                         name: "image"
                                         size: 20
                                         color: ThemeManager.secondaryTextColor
@@ -1337,14 +1340,14 @@ Rectangle {
                                 Image {
                                     id: mediaThumb
                                     anchors.fill: parent
-                                    source: JsonField.str(mediaCell.cellData, "thumb").length > 0 ? MediaSource.toSource(JsonField.str(mediaCell.cellData, "thumb")) : ""
+                                    source: mediaView.thumb.length > 0 ? MediaSource.toSource(mediaView.thumb) : ""
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 160
                                     clip: true
                                 }
                                 ZIcon {
-                                    visible: JsonField.flag(mediaCell.cellData, "isVideo")
+                                    visible: mediaView.isVideo
                                     anchors.centerIn: parent
                                     name: "play"
                                     size: 20
@@ -1353,7 +1356,7 @@ Rectangle {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openViewer(JsonField.str(mediaCell.cellData, "msgId"))
+                                    onClicked: root.openViewer(mediaView.msgId)
                                 }
                             }
                         }
@@ -1381,15 +1384,18 @@ Rectangle {
                         delegate: ZText {
                             id: fileLine
                             required property int index
-                            readonly property var cellData: root.sharedFiles[fileLine.index] || ({})
+                            SharedLinkView {
+                                id: fileView
+                                source: root.sharedFiles[fileLine.index] || ({})
+                            }
                             Layout.fillWidth: true
-                            text: JsonField.str(fileLine.cellData, "title")
+                            text: fileView.title
                             elide: Text.ElideMiddle
                             font.pixelSize: Theme.fontSmall
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openFileMessage(JsonField.str(fileLine.cellData, "url"), JsonField.str(fileLine.cellData, "title"))
+                                onClicked: ZaloClient.openFileMessage(fileView.url, fileView.title)
                             }
                         }
                     }
@@ -1416,16 +1422,19 @@ Rectangle {
                         delegate: ZText {
                             id: linkLine
                             required property int index
-                            readonly property var cellData: root.sharedLinks[linkLine.index] || ({})
+                            SharedLinkView {
+                                id: linkView
+                                source: root.sharedLinks[linkLine.index] || ({})
+                            }
                             Layout.fillWidth: true
-                            text: JsonField.str(linkLine.cellData, "title")
+                            text: linkView.title
                             elide: Text.ElideRight
                             font.pixelSize: Theme.fontSmall
                             color: Theme.linkColor
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openLink(JsonField.str(linkLine.cellData, "url"))
+                                onClicked: ZaloClient.openLink(linkView.url)
                             }
                         }
                     }

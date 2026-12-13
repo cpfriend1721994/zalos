@@ -139,6 +139,33 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(QString sharedConvName READ sharedConvName NOTIFY changed FINAL)
     Q_PROPERTY(QString sharedName READ sharedName NOTIFY changed FINAL)
     Q_PROPERTY(QString sharedAvatar READ sharedAvatar NOTIFY changed FINAL)
+    Q_PROPERTY(QString callDuration READ callDuration NOTIFY changed FINAL)
+    Q_PROPERTY(bool callMissed READ callMissed NOTIFY changed FINAL)
+    Q_PROPERTY(bool callVideo READ callVideo NOTIFY changed FINAL)
+    Q_PROPERTY(bool callGroup READ callGroup NOTIFY changed FINAL)
+    Q_PROPERTY(bool callJoinable READ callJoinable NOTIFY changed FINAL)
+    Q_PROPERTY(bool callJoinVideo READ callJoinVideo NOTIFY changed FINAL)
+    Q_PROPERTY(QString callId READ callId NOTIFY changed FINAL)
+    Q_PROPERTY(QString callHostId READ callHostId NOTIFY changed FINAL)
+    Q_PROPERTY(QString bankName READ bankName NOTIFY changed FINAL)
+    Q_PROPERTY(int bankBin READ bankBin NOTIFY changed FINAL)
+    Q_PROPERTY(QString bankAccount READ bankAccount NOTIFY changed FINAL)
+    Q_PROPERTY(QString bankHolder READ bankHolder NOTIFY changed FINAL)
+    Q_PROPERTY(QString bankDesc READ bankDesc NOTIFY changed FINAL)
+    Q_PROPERTY(QString contactUid READ contactUid NOTIFY changed FINAL)
+    Q_PROPERTY(QString contactPhone READ contactPhone NOTIFY changed FINAL)
+    Q_PROPERTY(bool contactOfficial READ contactOfficial NOTIFY changed FINAL)
+    Q_PROPERTY(QString linkDesc READ linkDesc NOTIFY changed FINAL)
+    Q_PROPERTY(QString linkDomain READ linkDomain NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasCoords READ hasCoords NOTIFY changed FINAL)
+    Q_PROPERTY(qreal lat READ lat NOTIFY changed FINAL)
+    Q_PROPERTY(qreal lng READ lng NOTIFY changed FINAL)
+    Q_PROPERTY(QString locationDesc READ locationDesc NOTIFY changed FINAL)
+    Q_PROPERTY(QString locationCoords READ locationCoords NOTIFY changed FINAL)
+    Q_PROPERTY(qreal voiceDurationMs READ voiceDurationMs NOTIFY changed FINAL)
+    Q_PROPERTY(QString pollTextVi READ pollTextVi NOTIFY changed FINAL)
+    Q_PROPERTY(QString pollTextEn READ pollTextEn NOTIFY changed FINAL)
+    Q_PROPERTY(bool pollAnonActor READ pollAnonActor NOTIFY changed FINAL)
 
 public:
     explicit MessageExtraView(QObject* parent = nullptr);
@@ -159,6 +186,33 @@ public:
     QVariantList stickerViews() const;
     int stickerCount() const { return static_cast<int>(m_stickers.size()); }
     QString desc() const { return m_desc; }
+    QString callDuration() const { return m_map.value(QStringLiteral("duration")).toString(); }
+    bool callMissed() const { return m_map.value(QStringLiteral("missed")).toBool(); }
+    bool callVideo() const { return m_map.value(QStringLiteral("video")).toBool(); }
+    bool callGroup() const { return m_map.value(QStringLiteral("group")).toBool(); }
+    bool callJoinable() const { return m_map.value(QStringLiteral("joinable")).toBool(); }
+    bool callJoinVideo() const { return m_map.value(QStringLiteral("joinVideo")).toBool(); }
+    QString callId() const { return m_map.value(QStringLiteral("callId")).toString(); }
+    QString callHostId() const { return m_map.value(QStringLiteral("hostId")).toString(); }
+    QString bankName() const { return m_map.value(QStringLiteral("bankName")).toString(); }
+    int bankBin() const { return m_map.value(QStringLiteral("binBank")).toInt(); }
+    QString bankAccount() const { return m_map.value(QStringLiteral("accountNumber")).toString(); }
+    QString bankHolder() const { return m_map.value(QStringLiteral("accountHolder")).toString(); }
+    QString bankDesc() const { return m_map.value(QStringLiteral("desc")).toString(); }
+    QString contactUid() const { return m_map.value(QStringLiteral("uid")).toString(); }
+    QString contactPhone() const { return m_map.value(QStringLiteral("phone")).toString(); }
+    bool contactOfficial() const { return m_map.value(QStringLiteral("official")).toBool(); }
+    QString linkDesc() const { return m_map.value(QStringLiteral("desc")).toString(); }
+    QString linkDomain() const { return m_map.value(QStringLiteral("domain")).toString(); }
+    bool hasCoords() const { return m_map.value(QStringLiteral("hasCoords")).toBool(); }
+    qreal lat() const { return m_map.value(QStringLiteral("lat")).toDouble(); }
+    qreal lng() const { return m_map.value(QStringLiteral("lng")).toDouble(); }
+    QString locationDesc() const { return m_map.value(QStringLiteral("desc")).toString(); }
+    QString locationCoords() const { return m_map.value(QStringLiteral("coords")).toString(); }
+    qreal voiceDurationMs() const { return m_map.value(QStringLiteral("durationMs")).toDouble(); }
+    QString pollTextVi() const { return m_map.value(QStringLiteral("pollTextVi")).toString(); }
+    QString pollTextEn() const { return m_map.value(QStringLiteral("pollTextEn")).toString(); }
+    bool pollAnonActor() const { return m_map.value(QStringLiteral("pollAnonActor")).toBool(); }
     int waveCount() const { return static_cast<int>(m_waveIds.size()); }
     int waveNameCount() const { return static_cast<int>(m_waveNames.size()); }
     QString sharedMsgId() const { return m_sharedMsgId; }
@@ -197,6 +251,7 @@ private:
     QString m_sharedConvName;
     QString m_sharedName;
     QString m_sharedAvatar;
+    QVariantMap m_map;
 };
 
 }

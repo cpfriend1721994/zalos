@@ -122,6 +122,7 @@ MessageExtraView::MessageExtraView(QObject* parent) : QObject(parent) {}
 
 void MessageExtraView::setSource(const QVariant& value) {
     m_source = value;
+    m_map = value.toMap();
     refresh();
 }
 

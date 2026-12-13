@@ -5,23 +5,23 @@ import Zalos
 
 RowLayout {
     id: card
-    property var extra
+    property MessageExtraView extra
     property bool isCall
     property string text
     property string time: ""
-    readonly property string durationText: JsonField.str(card.extra, "duration")
+    readonly property string durationText: card.extra.callDuration
     readonly property string callMeta: card.time.length > 0 && card.durationText.length > 0 ? card.time + " · " + card.durationText : card.time + card.durationText
     spacing: 10
     Rectangle {
         Layout.preferredWidth: Theme.dp(32)
         Layout.preferredHeight: Theme.dp(32)
         radius: width / 2
-        color: card.isCall && JsonField.flag(card.extra, "missed") ? Theme.badgeRed : ThemeManager.hoverColor
+        color: card.isCall && card.extra.callMissed ? Theme.badgeRed : ThemeManager.hoverColor
         ZIcon {
             anchors.centerIn: parent
-            name: card.isCall && (JsonField.flag(card.extra, "video") || ZaloClient.currentConversationIsGroup) ? "video" : "phone"
+            name: card.isCall && (card.extra.callVideo || ZaloClient.currentConversationIsGroup) ? "video" : "phone"
             size: 16
-            color: card.isCall && JsonField.flag(card.extra, "missed") ? "#FFFFFF" : ThemeManager.textColor
+            color: card.isCall && card.extra.callMissed ? "#FFFFFF" : ThemeManager.textColor
         }
     }
     ColumnLayout {
@@ -30,7 +30,7 @@ RowLayout {
             text: card.text
             font.pixelSize: Theme.fontBodyLarge
             font.weight: Font.DemiBold
-            color: card.isCall && JsonField.flag(card.extra, "missed") ? Theme.badgeRed : ThemeManager.textColor
+            color: card.isCall && card.extra.callMissed ? Theme.badgeRed : ThemeManager.textColor
         }
         ZText {
             visible: text.length > 0
@@ -58,14 +58,14 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (ZaloClient.currentConversationIsGroup || JsonField.flag(card.extra, "group")) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
-                else if (JsonField.flag(card.extra, "video")) ZaloClient.startVideoCall();
+                if (ZaloClient.currentConversationIsGroup || card.extra.callGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
+                else if (card.extra.callVideo) ZaloClient.startVideoCall();
                 else ZaloClient.startVoiceCall();
             }
         }
     }
     Rectangle {
-        visible: JsonField.flag(card.extra, "joinable")
+        visible: card.extra.callJoinable
         Layout.leftMargin: Theme.dp(6)
         Layout.preferredHeight: Theme.dp(28)
         Layout.preferredWidth: joinText.implicitWidth + Theme.dp(20)
@@ -83,7 +83,7 @@ RowLayout {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: if (ZaloClient.calls) ZaloClient.calls.joinGroupCall(JsonField.str(card.extra, "callId"), ZaloClient.currentConversationId, JsonField.str(card.extra, "hostId"), ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, JsonField.flag(card.extra, "joinVideo"))
+            onClicked: if (ZaloClient.calls) ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo)
         }
     }
 }

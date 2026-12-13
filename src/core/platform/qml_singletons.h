@@ -10,6 +10,8 @@
 #include "network/bank_directory.h"
 #include "network/hidden_chats.h"
 #include "models/poll_view.h"
+#include "models/variant_row_model.h"
+#include "views/map_views.h"
 #include "views/label_views.h"
 #include "views/bank_views.h"
 #include "views/business_views.h"
@@ -589,6 +591,102 @@ struct CloudItemsModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::CloudItemsModel)
     QML_ANONYMOUS
+};
+
+struct PinTopicViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::PinTopicView)
+    QML_NAMED_ELEMENT(PinTopicView)
+};
+
+struct SearchHitViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SearchHitView)
+    QML_NAMED_ELEMENT(SearchHitView)
+};
+
+struct MessageMenuInfoViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MessageMenuInfoView)
+    QML_NAMED_ELEMENT(MessageMenuInfoView)
+};
+
+struct MessageMenuMessageViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MessageMenuMessageView)
+    QML_NAMED_ELEMENT(MessageMenuMessageView)
+};
+
+struct ChatItemViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatItemView)
+    QML_NAMED_ELEMENT(ChatItemView)
+};
+
+struct QuickMessageViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::QuickMessageView)
+    QML_NAMED_ELEMENT(QuickMessageView)
+};
+
+struct ReactionOptionViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ReactionOptionView)
+    QML_NAMED_ELEMENT(ReactionOptionView)
+};
+
+struct ScheduledMessageViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ScheduledMessageView)
+    QML_NAMED_ELEMENT(ScheduledMessageView)
+};
+
+struct FormatStateViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::FormatStateView)
+    QML_NAMED_ELEMENT(FormatStateView)
+};
+
+struct MemberViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MemberView)
+    QML_NAMED_ELEMENT(MemberView)
+};
+
+struct SharedMediaViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SharedMediaView)
+    QML_NAMED_ELEMENT(SharedMediaView)
+};
+
+struct SharedLinkViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SharedLinkView)
+    QML_NAMED_ELEMENT(SharedLinkView)
+};
+
+struct GroupRowViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GroupRowView)
+    QML_NAMED_ELEMENT(GroupRowView)
+};
+
+struct CloudItemViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::CloudItemView)
+    QML_NAMED_ELEMENT(CloudItemView)
+};
+
+struct PollRefViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::PollRefView)
+    QML_NAMED_ELEMENT(PollRefView)
+};
+
+struct VariantRowModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::VariantRowModel)
+    QML_NAMED_ELEMENT(VariantRowModel)
 };
 
 struct RichComposerForeign {

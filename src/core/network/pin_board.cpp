@@ -48,6 +48,10 @@ QVariantMap PinBoard::normalizeTopic(const QJsonValue& raw) {
             {"href", UrlPolicy::sanitizeRemoteReference(p.value("href").toString())}};
 }
 
+QString PinBoard::detailText(const QString& topicId) const {
+    return detail(topicId).value(QStringLiteral("text")).toString();
+}
+
 QVariantMap PinBoard::detail(const QString& topicId) const {
     QVariantMap out;
     for (const QVariant& v : m_boards.value(m_current).topics) {

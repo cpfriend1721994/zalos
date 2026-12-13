@@ -215,13 +215,12 @@ ColumnLayout {
         spacing: Theme.dp(8)
 
         Repeater {
-            model: ZaloClient.storage.cacheItemRows
+            model: VariantRowModel { rows: ZaloClient.storage.cacheItemRows }
             delegate: Rectangle {
                 id: usageRow
-                required property var modelData
-                readonly property string itemKey: JsonField.str(usageRow.modelData, "itemKey")
-                readonly property real itemBytes: JsonField.num(usageRow.modelData, "itemBytes")
-                readonly property int itemFiles: JsonField.num(usageRow.modelData, "itemFiles")
+                required property string itemKey
+                required property real itemBytes
+                required property int itemFiles
                 visible: !storageTab.usageLoading
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(50)

@@ -21,6 +21,8 @@ Rectangle {
     property bool showInChatSearch: false
     property bool isFormattingActive: false
     property bool isEditorExpanded: false
+    MessageMenuMessageView { id: menuSource }
+    MessageMenuInfoView { id: menuInfoSource }
     onIsFormattingActiveChanged: {
         if (messageList.stickToBottom || messageList.distanceToEnd < 48) followEndTimer.restart();
     }
@@ -253,7 +255,7 @@ Rectangle {
 
     function repositionComposerMore(): void {
         const menu = root.composerMoreMenuItem;
-        if (menu.opened) root.placeComposerMore(menu, menu.anchorItem);
+        if (menu && menu.opened) root.placeComposerMore(menu, menu.anchorItem);
     }
     Timer { id: composerRepositionTimer; interval: 0; onTriggered: root.repositionComposerMore() }
 
@@ -313,25 +315,26 @@ Rectangle {
     }
 
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
-        const info = ZaloClient.messageModel.getMessageById(JsonField.str(msg, "id"));
-        if (!JsonField.flag(info, "hasMenu")) return;
+        menuSource.source = msg;
+        menuInfoSource.source = ZaloClient.messageModel.getMessageById(menuSource.messageId);
+        if (!menuInfoSource.hasMenu) return;
         const menu = root.messageMenuPopup();
-        menu.canReact = JsonField.flag(info, "canReact");
-        menu.canReply = JsonField.flag(info, "canReply");
-        menu.canForward = JsonField.flag(info, "canForward");
-        menu.canCopy = JsonField.flag(info, "canCopy");
-        menu.messageHasCoords = JsonField.flag(info, "hasCoords");
-        menu.messageLat = JsonField.num(info, "lat");
-        menu.messageLng = JsonField.num(info, "lng");
-        menu.messageBankBin = Math.round(JsonField.num(info, "bankBin"));
-        menu.messageBankName = JsonField.str(info, "bankName");
-        menu.messageBankAccount = JsonField.str(info, "bankAccount");
-        menu.messageBankHolder = JsonField.str(info, "bankHolder");
-        root.menuMessageId = JsonField.str(msg, "id");
-        root.menuMessageText = JsonField.str(msg, "text");
-        root.menuMessageIsMine = JsonField.flag(msg, "isMine");
-        root.menuMessageType = JsonField.str(msg, "messageType");
-        root.menuMessageUrl = JsonField.str(msg, "url");
+        menu.canReact = menuInfoSource.canReact;
+        menu.canReply = menuInfoSource.canReply;
+        menu.canForward = menuInfoSource.canForward;
+        menu.canCopy = menuInfoSource.canCopy;
+        menu.messageHasCoords = menuInfoSource.hasCoords;
+        menu.messageLat = menuInfoSource.lat;
+        menu.messageLng = menuInfoSource.lng;
+        menu.messageBankBin = Math.round(menuInfoSource.bankBin);
+        menu.messageBankName = menuInfoSource.bankName;
+        menu.messageBankAccount = menuInfoSource.bankAccount;
+        menu.messageBankHolder = menuInfoSource.bankHolder;
+        root.menuMessageId = menuSource.messageId;
+        root.menuMessageText = menuSource.text;
+        root.menuMessageIsMine = menuSource.isMine;
+        root.menuMessageType = menuSource.messageType;
+        root.menuMessageUrl = menuSource.url;
         menu.canModerate = ZaloClient.canModerateCurrent();
         const p = root.mappedPoint(item, mx, my);
         root.placePopup(menu, p.x, p.y);
@@ -1054,6 +1057,10 @@ Rectangle {
                 visible: ZaloClient.pins.pins.length > 0
                 property bool expanded: false
                 readonly property var topPin: ZaloClient.pins.pins.length > 0 ? ZaloClient.pins.pins[0] : ({})
+                PinTopicView {
+                    id: pinTopPin
+                    source: pinBar.topPin
+                }
                 anchors.top: messageList.top
                 anchors.left: messageList.left
                 anchors.right: messageList.right
@@ -1076,7 +1083,7 @@ Rectangle {
                     topic: pinBar.topPin
                     hoverable: false
                     showMore: false
-                    onActivated: root.openPinDetail(JsonField.str(pinBar.topPin, "id"))
+                    onActivated: root.openPinDetail(pinTopPin.topicId)
                 }
                 RowLayout {
                     id: pinBarActions
@@ -1423,28 +1430,32 @@ Rectangle {
                     model: ZaloClient.scheduledMessages
                     RowLayout {
                         id: scheduledRow
+                        ScheduledMessageView {
+                            id: schedView
+                            source: scheduledRow.modelData
+                        }
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: 8
-                        ZIcon { name: "reminder"; size: 14; color: JsonField.str(scheduledRow.modelData, "state") === "failed" ? Theme.badgeRed : Theme.zaloBlue }
+                        ZIcon { name: "reminder"; size: 14; color: schedView.sendState === "failed" ? Theme.badgeRed : Theme.zaloBlue }
                         ZText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.Normal
-                            text: (JsonField.str(scheduledRow.modelData, "state") === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
-                                   : JsonField.str(scheduledRow.modelData, "state") === "sending" ? I18n.t("Đang gửi · ", "Sending · ") : "")
-                                  + Qt.formatDateTime(new Date(JsonField.num(scheduledRow.modelData, "sendAt")), "HH:mm dd/MM") + " — " + JsonField.str(scheduledRow.modelData, "text")
+                            text: (schedView.sendState === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
+                                   : schedView.sendState === "sending" ? I18n.t("Đang gửi · ", "Sending · ") : "")
+                                  + Qt.formatDateTime(new Date(schedView.sendAt), "HH:mm dd/MM") + " — " + schedView.text
                         }
                         ZText {
-                            visible: JsonField.str(scheduledRow.modelData, "state") !== "sending"
+                            visible: schedView.sendState !== "sending"
                             text: I18n.t("Hủy", "Cancel")
                             font.pixelSize: Theme.fontSmall
                             color: Theme.zaloBlue
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.cancelScheduledMessage(JsonField.str(scheduledRow.modelData, "id"))
+                                onClicked: ZaloClient.cancelScheduledMessage(schedView.messageId)
                             }
                         }
                     }
@@ -1999,14 +2010,17 @@ Rectangle {
                                     required property string icon
                                     required property string vi
                                     required property string en
-                                    readonly property var fmtState: ZaloClient.composer.active
-                                    readonly property string fmtColor: JsonField.str(fmtButton.fmtState, "color")
+                                    FormatStateView {
+                                        id: fmtView
+                                        source: ZaloClient.composer.active
+                                    }
+                                    readonly property string fmtColor: fmtView.color
                                     readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
-                                                               ? JsonField.str(fmtButton.fmtState, "list") === fmtButton.st
-                                                               : fmtButton.st === "ind_inc" ? JsonField.num(fmtButton.fmtState, "indent") > 0
-                                                               : fmtButton.st === "size" ? JsonField.str(fmtButton.fmtState, "size").length > 0
+                                                               ? fmtView.list === fmtButton.st
+                                                               : fmtButton.st === "ind_inc" ? fmtView.indent > 0
+                                                               : fmtButton.st === "size" ? fmtView.size.length > 0
                                                                : fmtButton.st === "color" ? fmtButton.fmtColor.length > 0
-                                                               : JsonField.flag(fmtButton.fmtState, fmtButton.st)
+                                                               : fmtView.isOn(fmtButton.st)
                                     Layout.preferredWidth: Theme.dp(26)
                                     Layout.preferredHeight: Theme.dp(26)
                                     radius: Theme.dp(4)
@@ -2298,6 +2312,10 @@ Rectangle {
                                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
                                 delegate: Rectangle {
                                     id: gifSugCell
+                                    ChatItemView {
+                                        id: gifSugView
+                                        source: gifSugCell.modelData
+                                    }
                                     required property var modelData
                                     required property int index
                                     width: GridView.view.cellWidth
@@ -2308,7 +2326,7 @@ Rectangle {
                                     AnimatedImage {
                                         anchors.fill: parent
                                         anchors.margins: Theme.dp(4)
-                                        source: JsonField.str(gifSugCell.modelData, "preview")
+                                        source: gifSugView.preview
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
                                         cache: false
@@ -2560,235 +2578,21 @@ Rectangle {
     PinDetailHost {
             id: pinDetailHost
             popup: pinDetailPopup
-            ZPopup {
+            PinDetailPopup {
                 id: pinDetailPopup
-                objectName: "pinDetailPopup"
-                parent: T.Overlay.overlay
-                onAboutToShow: {
-                    pinDetailText.deselect();
-                    pinDetailFlick.contentY = 0;
-                }
-                readonly property PinDetailView pinView: ZaloClient.pinDetailView(pinDetailHost.topicId)
-                readonly property string fullText: pinView.text
-                readonly property string senderName: pinView.senderName
-                readonly property int detailType: pinView.detailType
-                readonly property int imageCount: pinView.images.length
-                readonly property string image: ZaloClient.brokenMediaRevision >= 0 ? pinDetailPopup.firstUsable() : ""
-                readonly property bool imageShown: pinDetailImage.status === Image.Ready && root.fileUrlText(pinDetailImage.source).length > 0
-                function firstUsable(): string {
-                    const list = pinView.images;
-                    for (let i = 0; i < list.length; ++i) {
-                        const url = list[i].url;
-                        if (!ZaloClient.isMediaBroken(url)) return url;
-                    }
-                    return "";
-                }
-                function retryImages(): void {
-                    const list = pinView.images;
-                    for (let i = 0; i < list.length; ++i) ZaloClient.retryMedia(list[i].url);
-                }
-                readonly property string href: pinView.href
-                focus: true
-                anchors.centerIn: parent
-                width: Math.min(root.width - 32, 520)
-                height: Math.min(root.height - 60, pinDetailColumn.implicitHeight + 2 * padding)
-                modal: true
-                padding: 16
-                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-                background: Rectangle { color: ThemeManager.surfaceColor; radius: 12; border.color: ThemeManager.borderColor }
-                contentItem: ColumnLayout {
-                    id: pinDetailColumn
-                    spacing: 12
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        ZIcon {
-                            name: pinDetailPopup.detailType === 3 ? "poll" : (pinDetailPopup.detailType === 1 ? "file" : "chat")
-                            size: 20
-                            color: pinDetailPopup.detailType === 3 ? Theme.onlineGreen
-                                   : (pinDetailPopup.detailType === 1 ? Theme.goldStar : Theme.zaloBlue)
-                        }
-                        ZText {
-                            Layout.fillWidth: true
-                            text: pinDetailPopup.detailType === 3 ? I18n.t("Bình chọn đã ghim", "Pinned poll")
-                                  : (pinDetailPopup.detailType === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
-                                                                      : I18n.t("Tin nhắn đã ghim", "Pinned message"))
-                            font.pixelSize: Theme.fontSubtitle
-                            font.weight: Font.DemiBold
-                        }
-                        ZIconButton {
-                            Layout.preferredWidth: Theme.dp(28)
-                            Layout.preferredHeight: Theme.dp(28)
-                            iconName: "close"
-                            iconSize: 16
-                            iconColor: ThemeManager.iconColor
-                            tooltip: I18n.t("Đóng", "Close")
-                            onClicked: pinDetailPopup.close()
-                        }
-                    }
-                    ZButton {
-                        visible: pinDetailPopup.detailType === 3 && pinDetailPopup.pinView.pollId > 0
-                        Layout.fillWidth: true
-                        variant: "tonal"
-                        text: I18n.t("Xem bình chọn", "View poll")
-                        onClicked: {
-                            ZaloClient.openPollDialog(pinDetailPopup.pinView.pollId, ZaloClient.currentConversationId, false);
-                            pinDetailPopup.close();
-                        }
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        visible: pinDetailPopup.senderName.length > 0
-                        text: I18n.t("Người gửi: ", "From: ") + pinDetailPopup.senderName
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    Item {
-                        visible: pinDetailPopup.imageCount > 0
-                        Layout.preferredWidth: Math.min(pinDetailColumn.width, 360)
-                        Layout.preferredHeight: pinDetailPopup.imageShown
-                                                ? Math.min(240, pinDetailImage.implicitHeight * width / Math.max(1, pinDetailImage.implicitWidth))
-                                                : 96
-                        Rectangle {
-                            anchors.fill: parent
-                            visible: !pinDetailPopup.imageShown
-                            radius: 8
-                            color: Theme.mediaPlaceholder
-                            Column {
-                                id: pinImagePlaceholderCol
-                                anchors.centerIn: parent
-                                spacing: 6
-                                ZBusyIndicator {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    visible: pinDetailImage.status !== Image.Error && pinDetailPopup.image !== ""
-                                    running: visible && pinDetailPopup.opened
-                                }
-                                ZIcon {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    visible: pinDetailImage.status === Image.Error
-                                    name: "image"
-                                    size: 28
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                                ZText {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: pinDetailImage.status === Image.Error
-                                          ? I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
-                                          : I18n.t("Đang tải ảnh…", "Loading picture…")
-                                    font.pixelSize: Theme.fontSmall
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                            }
-                        }
-                        Image {
-                            id: pinDetailImage
-                            anchors.fill: parent
-                            visible: pinDetailPopup.imageShown
-                            source: pinDetailPopup.image.length > 0 ? MediaSource.toSource(pinDetailPopup.image) : ""
-                            sourceSize.width: 720
-                            fillMode: Image.PreserveAspectFit
-                            horizontalAlignment: Image.AlignLeft
-                            asynchronous: true
-                            onStatusChanged: if (status === Image.Error) ZaloClient.markMediaBrokenLater(pinDetailPopup.image)
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: pinDetailImage.status === Image.Loading ? Qt.BusyCursor : Qt.PointingHandCursor
-                            onClicked: {
-                                if (pinDetailPopup.imageShown)
-                                    ZaloClient.openLink(pinDetailPopup.href.length > 0 ? pinDetailPopup.href : pinDetailPopup.image);
-                                else if (pinDetailImage.status !== Image.Loading)
-                                    pinDetailPopup.retryImages();
-                            }
-                        }
-                    }
-                    Flickable {
-                        id: pinDetailFlick
-                        visible: pinDetailPopup.fullText.length > 0
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredHeight: Math.min(pinDetailText.implicitHeight, 360)
-                        contentWidth: width
-                        contentHeight: pinDetailText.implicitHeight
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        T.ScrollBar.vertical: ZScrollBar { policy: pinDetailFlick.contentHeight > pinDetailFlick.height ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff }
-                        TextEdit {
-                            id: pinDetailText
-                            width: pinDetailFlick.width - 8
-                            text: Theme.linkStyle + ZaloClient.linkifyText(pinDetailPopup.fullText)
-                            textFormat: TextEdit.RichText
-                            onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                            HoverHandler { cursorShape: pinDetailText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }
-                            readOnly: true
-                            selectByMouse: true
-                            persistentSelection: true
-                            wrapMode: TextEdit.Wrap
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBodyLarge
-                            color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlue
-                            selectedTextColor: Theme.textOnColor
-                        }
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        visible: pinDetailPopup.href.length > 0 && pinDetailPopup.href !== pinDetailPopup.fullText
-                        text: pinDetailPopup.href
-                        elide: Text.ElideMiddle
-                        font.pixelSize: Theme.fontSmall
-                        font.underline: pinDetailLinkMouse.containsMouse
-                        color: Theme.linkColor
-                        MouseArea {
-                            id: pinDetailLinkMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.openLink(pinDetailPopup.href)
-                        }
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        visible: !pinDetailPopup.pinView.isLocal && pinDetailPopup.pinView.msgId.length > 0
-                        text: I18n.t("Tin nhắn gốc không có trong lịch sử đã tải; nội dung lấy từ danh sách ghim.",
-                                     "The original message is not in the loaded history; the content comes from the pinboard.")
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontCaption
-                        font.italic: true
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        ZButton {
-                            variant: "secondary"
-                            text: I18n.t("Bỏ ghim", "Unpin")
-                            onClicked: { ZaloClient.pins.unpin(pinDetailPopup.pinView.topicId); pinDetailPopup.close(); }
-                        }
-                        Item { Layout.fillWidth: true }
-                        ZButton {
-                            visible: pinDetailPopup.pinView.isLocal
-                            variant: "secondary"
-                            text: I18n.t("Xem trong chat", "Show in chat")
-                            onClicked: {
-                                if (root.jumpToMessage(pinDetailPopup.pinView.msgId, pinDetailPopup.pinView.cliMsgId)) {
-                                    pinDetailPopup.close();
-                                    pinBar.expanded = false;
-                                }
-                            }
-                        }
-                        ZButton {
-                            visible: pinDetailPopup.fullText.length > 0
-                            variant: "primary"
-                            text: pinDetailText.selectedText.length > 0 ? I18n.t("Sao chép đoạn chọn", "Copy selection")
-                                                                         : I18n.t("Sao chép", "Copy")
-                            onClicked: root.copyPinText(pinDetailText.selectedText.length > 0 ? pinDetailText.selectedText
-                                                                                              : pinDetailPopup.fullText)
-                        }
-                    }
+                topicId: pinDetailHost.topicId
+            hostWidth: root.width
+            hostHeight: root.height
+            onJumpRequested: function(msgId: string, cliMsgId: string): void {
+                if (root.jumpToMessage(msgId, cliMsgId)) {
+                    pinDetailPopup.close();
+                    pinBar.expanded = false;
                 }
             }
+            onCopyRequested: function(text: string): void {
+                root.copyPinText(text);
+            }
+        }
         }
 
     function openPinDetail(topicId: string): void {
@@ -2843,186 +2647,37 @@ Rectangle {
         }
     }
 
-    component ComposerMoreMenu: ZPopupMenu {
-        id: composerMoreMenu
-        objectName: "composerMoreMenu"
-        property Item anchorItem: null
-        property real anchoredX: 0
-        property real anchoredY: 0
-        x: root.composerCompact ? Theme.dp(12) : anchoredX
-        y: root.composerCompact ? Math.max(8, root.itemTopInRoot(composerBox) - height - Theme.dp(12)) : anchoredY
-
-        function repositionIfOpen(): void {
-            if (composerMoreMenu.opened) root.placeComposerMore(composerMoreMenu, composerMoreMenu.anchorItem);
-        }
-        Connections {
-            target: composerMoreMenu.anchorItem
-            ignoreUnknownSignals: true
-            function onXChanged(): void { composerMoreMenu.repositionIfOpen(); }
-            function onYChanged(): void { composerMoreMenu.repositionIfOpen(); }
-            function onWidthChanged(): void { composerMoreMenu.repositionIfOpen(); }
-            function onHeightChanged(): void { composerMoreMenu.repositionIfOpen(); }
-        }
-        Connections {
-            target: composerBox
-            ignoreUnknownSignals: true
-            function onYChanged(): void { composerMoreMenu.repositionIfOpen(); }
-            function onHeightChanged(): void { composerMoreMenu.repositionIfOpen(); }
-        }
-        Connections {
-            target: root
-            function onChatColumnWidthChanged(): void { composerMoreMenu.repositionIfOpen(); }
-            function onWidthChanged(): void { composerMoreMenu.repositionIfOpen(); }
-            function onHeightChanged(): void { composerMoreMenu.repositionIfOpen(); }
-        }
-        Connections {
-            target: composerMoreMenu
-            function onImplicitHeightChanged(): void { composerMoreMenu.repositionIfOpen(); }
-        }
-
-        Timer {
-            id: leaveTimer
-            interval: 220
-            onTriggered: if (!attachButton.hovered && !menuHover.hovered) composerMoreMenu.close()
-        }
-        Connections {
-            target: ZaloClient
-            function onUserInputReceived(): void {
-                if (composerMoreMenu.opened) composerMoreMenu.close();
-            }
-        }
-        function scheduleClose(): void {
-            leaveTimer.restart();
-        }
-
-        contentItem: ColumnLayout {
-            spacing: Theme.dp(2)
-            HoverHandler {
-                id: menuHover
-                onHoveredChanged: if (!hovered) leaveTimer.restart()
-            }
-            ZMenuRow {
-                icon: "image"
-                label: I18n.t("Gửi ảnh", "Send image")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    imageFileDialog.open();
-                }
-            }
-            ZMenuRow {
-                icon: "clip"
-                label: I18n.t("Gửi tệp", "Send file")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    documentFileDialog.open();
-                }
-            }
-            ZMenuRow {
-                visible: ZaloClient.currentConversationId !== ""
-                icon: "contact_card"
-                label: I18n.t("Gửi danh thiếp", "Send a contact card")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.openSendCardPicker();
-                }
-            }
-            ZMenuRow {
-                visible: ZaloClient.currentConversationId !== ""
-                icon: "bank"
-                label: I18n.t("Gửi thông tin chuyển khoản", "Send bank transfer details")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.ui.openBankAccounts("");
-                }
-            }
-            ZMenuRow {
-                objectName: "composerMoreDoodleRow"
-                icon: "edit"
-                label: I18n.t("Vẽ hình", "Draw")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openDrawing();
-                }
-            }
-            ZMenuRow {
-                visible: ZaloClient.currentConversationIsGroup
-                icon: "mention"
-                label: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    msgInput.forceActiveFocus();
-                    msgInput.insert(msgInput.cursorPosition, "@");
-                }
-            }
-            ZMenuRow {
-                visible: ZaloClient.currentConversationIsGroup
-                icon: "poll"
-                label: I18n.t("Tạo cuộc bình chọn", "Create poll")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.ui.openCreatePollModal();
-                }
-            }
-            ZMenuRow {
-                icon: "priority_high"
-                label: ZaloClient.composerUrgency === 0 ? I18n.t("Đánh dấu tin Quan trọng", "Mark as Important")
-                     : ZaloClient.composerUrgency === 1 ? I18n.t("Đánh dấu tin Khẩn cấp", "Mark as Urgent")
-                     : I18n.t("Bỏ đánh dấu Khẩn cấp", "Remove Urgent mark")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3);
-                }
-            }
-            ZMenuRow {
-                icon: "reminder"
-                label: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openReminder();
-                }
-            }
-            ZMenuRow {
-                icon: "quick_message"
-                label: I18n.t("Tin nhắn nhanh", "Quick message")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.openQuickMessage();
-                }
-            }
-            ZMenuRow {
-                objectName: "composerMoreVoiceRow"
-                icon: "mic"
-                label: I18n.t("Ghi âm tin nhắn thoại", "Record a voice message")
-                enabled: ZaloClient.voiceRecorder.available
-                onTriggered: {
-                    composerMoreMenu.close();
-                    ZaloClient.voiceRecorder.start();
-                }
-            }
-            ZMenuRow {
-                icon: "format_text"
-                label: root.isFormattingActive ? I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
-                                               : I18n.t("Định dạng tin nhắn", "Format message")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.isFormattingActive = !root.isFormattingActive;
-                }
-            }
-            ZMenuRow {
-                icon: root.isEditorExpanded ? "collapse" : "expand"
-                label: root.isEditorExpanded ? I18n.t("Thu gọn ô soạn thảo", "Collapse editor")
-                                             : I18n.t("Mở rộng ô soạn thảo", "Expand editor")
-                onTriggered: {
-                    composerMoreMenu.close();
-                    root.isEditorExpanded = !root.isEditorExpanded;
-                }
-            }
-        }
-    }
 
     Component {
         id: composerMoreMenuComponent
-        ComposerMoreMenu {}
+        ComposerMoreMenu {
+            composerCompact: root.composerCompact
+            composerTop: root.itemTopInRoot(composerBox)
+            composerBox: composerBox
+            attachHovered: attachButton.hovered
+            isEditorExpanded: root.isEditorExpanded
+            isFormattingActive: root.isFormattingActive
+            onRepositionRequested: root.repositionComposerMore()
+            onImageRequested: imageFileDialog.open()
+            onFileRequested: documentFileDialog.open()
+            onDrawingRequested: root.openDrawing()
+            onMentionRequested: {
+                msgInput.forceActiveFocus();
+                msgInput.insert(msgInput.cursorPosition, "@");
+            }
+            onReminderRequested: root.openReminder()
+            onQuickMessageRequested: root.openQuickMessage()
+            onFormattingToggleRequested: root.isFormattingActive = !root.isFormattingActive
+            onEditorToggleRequested: root.isEditorExpanded = !root.isEditorExpanded
+        }
+    }
+
+    Connections {
+        target: root
+        ignoreUnknownSignals: true
+        function onChatColumnWidthChanged(): void { root.repositionComposerMore(); }
+        function onWidthChanged(): void { root.repositionComposerMore(); }
+        function onHeightChanged(): void { root.repositionComposerMore(); }
     }
 
     PinMenuHost {
@@ -3030,12 +2685,16 @@ Rectangle {
             popup: pinItemMenu
             ZPopupMenu {
                 id: pinItemMenu
+                PinTopicView {
+                    id: pinMenuTopic
+                    source: pinItemMenu.topic
+                }
                 readonly property var topic: pinMenuHost.topic
                 readonly property int topicIndex: pinMenuHost.topicIndex
-                readonly property string topicId: JsonField.str(pinItemMenu.topic, "id")
-                readonly property string topicMsgId: JsonField.str(pinItemMenu.topic, "msgId")
-                readonly property string topicCliMsgId: JsonField.str(pinItemMenu.topic, "cliMsgId")
-                readonly property string topicTitle: JsonField.str(pinItemMenu.topic, "title")
+                readonly property string topicId: pinMenuTopic.topicId
+                readonly property string topicMsgId: pinMenuTopic.msgId
+                readonly property string topicCliMsgId: pinMenuTopic.cliMsgId
+                readonly property string topicTitle: pinMenuTopic.title
                 contentItem: ColumnLayout {
                     spacing: Theme.dp(2)
                     ZMenuRow {
@@ -3054,7 +2713,7 @@ Rectangle {
                         label: I18n.t("Sao chép", "Copy")
                         onTriggered: {
                             pinItemMenu.close();
-                            root.copyPinText(JsonField.str(ZaloClient.pins.detail(pinItemMenu.topicId), "text") || pinItemMenu.topicTitle);
+                            root.copyPinText(ZaloClient.pins.detailText(pinItemMenu.topicId) || pinItemMenu.topicTitle);
                         }
                     }
                     ZMenuRow {

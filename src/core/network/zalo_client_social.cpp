@@ -1266,6 +1266,37 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         });
 }
 
+int ZaloClient::msgIndexIn(const QVariantList& rows, const QString& msgId) const {
+    for (int i = 0; i < rows.size(); ++i) {
+        if (rows.at(i).toMap().value(QStringLiteral("msgId")).toString() == msgId) return i;
+    }
+    return -1;
+}
+
+int ZaloClient::cloudSharedCount(const QString& kind) const {
+    int n = 0;
+    for (const QVariant& item : cloudSharedItems(QStringLiteral("all"))) {
+        if (item.toMap().value(QStringLiteral("itemType")).toString() == kind) ++n;
+    }
+    return n;
+}
+
+qreal ZaloClient::cloudSharedFileBytes() const {
+    qreal total = 0;
+    for (const QVariant& item : cloudSharedItems(QStringLiteral("all"))) {
+        const QVariantMap map = item.toMap();
+        if (map.value(QStringLiteral("itemType")).toString() == QStringLiteral("file")) total += map.value(QStringLiteral("fileSize")).toDouble();
+    }
+    return total;
+}
+
+QStringList ZaloClient::hitMsgIds(const QVariantList& hits) const {
+    QStringList ids;
+    ids.reserve(hits.size());
+    for (const QVariant& hit : hits) ids << hit.toMap().value(QStringLiteral("msgId")).toString();
+    return ids;
+}
+
 QStringList ZaloClient::searchConversationMessages(const QString& query) {
     QStringList ids;
     for (const QVariant& hit : searchConversationHits(query)) ids << hit.toMap().value(QStringLiteral("msgId")).toString();

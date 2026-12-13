@@ -845,6 +845,10 @@ public:
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
     Q_INVOKABLE QVariantList searchConversationHits(const QString& query);
+    Q_INVOKABLE QStringList hitMsgIds(const QVariantList& hits) const;
+    Q_INVOKABLE int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
+    Q_INVOKABLE int cloudSharedCount(const QString& kind) const;
+    Q_INVOKABLE qreal cloudSharedFileBytes() const;
     Q_INVOKABLE bool revealMessage(const QString& msgId);
     Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     enum class RevealResult { Shown, Missing, TooFar };

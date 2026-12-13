@@ -44,24 +44,30 @@ Rectangle {
         return "image";
     }
 
-    function openCloudItem(item: var): void {
-        const url = JsonField.str(item, "url");
-        const title = JsonField.str(item, "title");
-        const kind = JsonField.str(item, "itemType");
+    CloudItemView {
+        id: cloudPick
+    }
+
+    function openCloudItem(index: int): void {
+        cloudPick.source = ZaloClient.cloudItems.rowAt(index);
+        const url = cloudPick.url;
+        const title = cloudPick.title;
+        const kind = cloudPick.itemType;
         if (kind === "link" || kind === "map") {
             if (url !== "") ZaloClient.openLink(url, title);
         } else if (kind === "bank") {
-            root.openItemMessage(JsonField.str(item, "msgId"));
+            root.openItemMessage(cloudPick.msgId);
         } else {
             ZaloClient.openFileMessage(url, title);
         }
     }
 
-    function itemClicked(item: var, card: Item, mouse: MouseEvent): void {
-        const msgId = JsonField.str(item, "msgId");
+    function itemClicked(index: int, card: Item, mouse: MouseEvent): void {
+        cloudPick.source = ZaloClient.cloudItems.rowAt(index);
+        const msgId = cloudPick.msgId;
         if (mouse.button === Qt.RightButton) root.showItemMenu(msgId, card, mouse.x, mouse.y);
         else if (mouse.modifiers & Qt.ControlModifier) ZaloClient.cloudItems.toggleSelected(msgId);
-        else root.openCloudItem(item);
+        else root.openCloudItem(index);
     }
 
     function showItemMenu(msgId: string, card: Item, mx: real, my: real): void {
@@ -196,7 +202,7 @@ Rectangle {
 
             ZKeyList {
                 id: cloudList
-                onActivated: function(index) { if (index >= 0) root.openCloudItem(ZaloClient.cloudItems.rowAt(index)); }
+                onActivated: function(index) { if (index >= 0) root.openCloudItem(index); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
@@ -399,7 +405,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.openCloudItem(ZaloClient.cloudItems.rowAt(itemCard.index))
+                                onClicked: root.openCloudItem(itemCard.index)
                             }
                         }
                     }
@@ -418,7 +424,7 @@ Rectangle {
                             root.showItemMenu(itemCard.msgId, itemCard, mouse.x, mouse.y);
                         }
                         onClicked: function(mouse) {
-                            if (!itemMouse.held) root.itemClicked(ZaloClient.cloudItems.rowAt(itemCard.index), itemCard, mouse);
+                            if (!itemMouse.held) root.itemClicked(itemCard.index, itemCard, mouse);
                         }
                     }
                 }

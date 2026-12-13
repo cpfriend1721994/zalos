@@ -938,26 +938,25 @@ Item {
                             orientation: ListView.Horizontal
                             spacing: Theme.dp(8)
                             clip: true
-                            model: ZaloClient.myAvatarHistory
+                            model: VariantRowModel { rows: ZaloClient.myAvatarHistory }
                             delegate: Item {
                                 id: avatarCell
-                                required property var modelData
-                                readonly property string photoThumb: JsonField.str(avatarCell.modelData, "thumb")
-                                readonly property string photoUrl: JsonField.str(avatarCell.modelData, "url")
-                                readonly property string photoIdStr: JsonField.str(avatarCell.modelData, "photoId")
+                                required property string thumb
+                                required property string url
+                                required property string photoId
                                 width: Theme.dp(60)
                                 height: Theme.dp(60)
                                 ZRoundedImage {
                                     anchors.fill: parent
                                     radius: Theme.dp(8)
-                                    source: avatarCell.photoThumb.length > 0 ? avatarCell.photoThumb : avatarCell.photoUrl
+                                    source: avatarCell.thumb.length > 0 ? avatarCell.thumb : avatarCell.url
                                 }
                                 MouseArea {
                                     id: mouseAreaTip6
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.reuseMyAvatar(avatarCell.photoIdStr)
+                                    onClicked: ZaloClient.reuseMyAvatar(avatarCell.photoId)
                                     ZTip {
                                         shown: mouseAreaTip6.containsMouse
                                         text: I18n.t("Dùng lại ảnh này", "Use this avatar again")
@@ -975,7 +974,7 @@ Item {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            avatarDeleteConfirm.pendingPhotoId = avatarCell.photoIdStr;
+                                            avatarDeleteConfirm.pendingPhotoId = avatarCell.photoId;
                                             avatarDeleteConfirm.open();
                                         }
                                     }
@@ -1057,6 +1056,10 @@ Item {
                                 }
                                 delegate: Rectangle {
                                     id: mutGrpRow
+                                    GroupRowView {
+                                        id: mutGrpView
+                                        source: mutGrpRow.modelData
+                                    }
                                     objectName: "mutualGroupRow"
                                     required property var modelData
                                     width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp(8) : 0)
@@ -1071,15 +1074,15 @@ Item {
                                         spacing: Theme.dp(8)
                                         ZAvatar {
                                             size: 24
-                                            avatarUrl: JsonField.str(mutGrpRow.modelData, "avatar")
-                                            name: JsonField.str(mutGrpRow.modelData, "name")
+                                            avatarUrl: mutGrpView.avatar
+                                            name: mutGrpView.name
                                             isGroup: true
-                                            memberCount: JsonField.num(mutGrpRow.modelData, "memberCount")
-                                            memberAvatars: ZaloClient.groupComposite(JsonField.str(mutGrpRow.modelData, "id"), JsonField.num(mutGrpRow.modelData, "memberCount"))
+                                            memberCount: mutGrpView.memberCount
+                                            memberAvatars: ZaloClient.groupComposite(mutGrpView.groupId, mutGrpView.memberCount)
                                         }
                                         ZText {
                                             Layout.fillWidth: true
-                                            text: JsonField.str(mutGrpRow.modelData, "name") || JsonField.str(mutGrpRow.modelData, "id")
+                                            text: mutGrpView.name || mutGrpView.groupId
                                             elide: Text.ElideRight
                                             font.pixelSize: Theme.fontSmall
                                         }
@@ -1092,7 +1095,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             ZaloClient.closeUserProfile();
-                                            ZaloClient.selectConversation(JsonField.str(mutGrpRow.modelData, "id"), JsonField.str(mutGrpRow.modelData, "name"), JsonField.str(mutGrpRow.modelData, "avatar"));
+                                            ZaloClient.selectConversation(mutGrpView.groupId, mutGrpView.name, mutGrpView.avatar);
                                         }
                                     }
                                 }
@@ -1396,18 +1399,7 @@ Item {
         function matchingGroups(query: string): var {
             const q = TextUtils.lower(TextUtils.trimmed(query));
             if (q === "") return groupPicker.groups;
-            const all = groupPicker.groups;
-            const count = all.length;
-            const matches = [];
-            let n = 0;
-            for (let i = 0; i < count; ++i) {
-                const name = JsonField.str(all[i], "name");
-                if (TextUtils.lower(name).indexOf(q) >= 0) {
-                    matches[n] = all[i];
-                    n++;
-                }
-            }
-            return matches;
+            return TextUtils.rowsWithNameContaining(groupPicker.groups, q);
         }
         onAboutToShow: {
             groups = ZaloClient.groupsForInvite(ZaloClient.profileUserId);
@@ -1472,12 +1464,16 @@ Item {
                 model: groupPicker.matchingGroups(groupSearch.text)
                 delegate: Rectangle {
                     id: groupRow
+                    GroupRowView {
+                        id: groupView
+                        source: groupRow.modelData
+                    }
                     required property var modelData
-                    readonly property string groupId: JsonField.str(groupRow.modelData, "id")
-                    readonly property string groupName: JsonField.str(groupRow.modelData, "name")
-                    readonly property string groupAvatar: JsonField.str(groupRow.modelData, "avatar")
-                    readonly property bool groupIsMember: JsonField.flag(groupRow.modelData, "isMember")
-                    readonly property bool chosen: JsonField.flag(groupPicker.picked, groupRow.groupId)
+                    readonly property string groupId: groupView.groupId
+                    readonly property string groupName: groupView.name
+                    readonly property string groupAvatar: groupView.avatar
+                    readonly property bool groupIsMember: groupView.isMember
+                    readonly property bool chosen: TextUtils.flagIn(groupPicker.picked, groupRow.groupId)
                     width: groupList.width
                     height: Theme.dp(44)
                     radius: Theme.dp(6)
@@ -1514,8 +1510,8 @@ Item {
                             avatarUrl: groupRow.groupAvatar
                             name: groupRow.groupName
                             isGroup: true
-                            memberCount: JsonField.num(groupRow.modelData, "memberCount")
-                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, JsonField.num(groupRow.modelData, "memberCount"))
+                            memberCount: groupView.memberCount
+                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupView.memberCount)
                             showStatusDot: false
                         }
                         ZText {

@@ -170,6 +170,10 @@ ZPopup {
             model: ZaloClient.quickMessages
             delegate: Rectangle {
                 id: qmRow
+                QuickMessageView {
+                    id: quickView
+                    source: qmRow.modelData
+                }
                 required property var modelData
                 Layout.fillWidth: true
                 height: Math.max(Theme.dp(40), qmRowLayout.implicitHeight + Theme.dp(8))
@@ -182,7 +186,7 @@ ZPopup {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        quickMsgPopup.input.text = JsonField.str(qmRow.modelData, "text");
+                        quickMsgPopup.input.text = quickView.text;
                         quickMsgPopup.input.cursorPosition = quickMsgPopup.input.length;
                         quickMsgPopup.close();
                         quickMsgPopup.input.forceActiveFocus();
@@ -200,7 +204,7 @@ ZPopup {
                         spacing: 0
                         ZText {
                             Layout.fillWidth: true
-                            text: "/" + JsonField.str(qmRow.modelData, "keyword")
+                            text: "/" + quickView.keyword
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold
                             color: Theme.zaloBlue
@@ -208,7 +212,7 @@ ZPopup {
                         }
                         ZText {
                             Layout.fillWidth: true
-                            text: JsonField.str(qmRow.modelData, "text") + (JsonField.flag(qmRow.modelData, "hasMedia") ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
+                            text: quickView.text + (quickView.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
                             font.pixelSize: Theme.fontSmall
                             elide: Text.ElideRight
                         }
@@ -224,7 +228,7 @@ ZPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: quickMsgPopup.openQuickForm(JsonField.num(qmRow.modelData, "id"), JsonField.str(qmRow.modelData, "keyword"), JsonField.str(qmRow.modelData, "text"))
+                            onClicked: quickMsgPopup.openQuickForm(quickView.quickId, quickView.keyword, quickView.text)
                         }
                     }
                     ZIconButton {
@@ -234,7 +238,7 @@ ZPopup {
                         iconSize: 14
                         iconColor: Theme.badgeRed
                         tooltip: I18n.t("Xóa tin nhắn nhanh", "Delete quick message")
-                        onClicked: quickMsgPopup.askDelete(JsonField.num(qmRow.modelData, "id"))
+                        onClicked: quickMsgPopup.askDelete(quickView.quickId)
                     }
                 }
             }

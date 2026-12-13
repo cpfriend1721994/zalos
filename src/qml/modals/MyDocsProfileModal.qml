@@ -6,14 +6,12 @@ import Zalos
 Item {
     id: root
 
-    property list<var> items: []
-
-    readonly property int mediaCount: root.countOf("media")
-    readonly property int fileCount: root.countOf("file")
-    readonly property int linkCount: root.countOf("link")
-    readonly property int mapCount: root.countOf("map")
-    readonly property int bankCount: root.countOf("bank")
-    readonly property real fileBytes: root.sumFileBytes()
+    property int mediaCount: 0
+    property int fileCount: 0
+    property int linkCount: 0
+    property int mapCount: 0
+    property int bankCount: 0
+    property real fileBytes: 0
     readonly property list<var> overviewRows: [
         { label: I18n.t("Ảnh & video", "Photos & videos"), value: root.mediaCount },
         { label: I18n.t("File", "Files"), value: root.fileCount },
@@ -42,20 +40,13 @@ Item {
         }
     }
 
-    function countOf(kind: string): int {
-        let n = 0;
-        for (let i = 0; i < root.items.length; ++i) {
-            if (JsonField.str(root.items[i], "itemType") === kind) n += 1;
-        }
-        return n;
-    }
-
-    function sumFileBytes(): real {
-        let total = 0;
-        for (let i = 0; i < root.items.length; ++i) {
-            if (JsonField.str(root.items[i], "itemType") === "file") total += JsonField.num(root.items[i], "fileSize");
-        }
-        return total;
+    function refreshCounts(): void {
+        root.mediaCount = ZaloClient.cloudSharedCount("media");
+        root.fileCount = ZaloClient.cloudSharedCount("file");
+        root.linkCount = ZaloClient.cloudSharedCount("link");
+        root.mapCount = ZaloClient.cloudSharedCount("map");
+        root.bankCount = ZaloClient.cloudSharedCount("bank");
+        root.fileBytes = ZaloClient.cloudSharedFileBytes();
     }
 
     function formatBytes(bytes: real): string {
@@ -66,7 +57,7 @@ Item {
         ZaloClient.ui.showMyDocsProfileModal = false;
     }
 
-    Component.onCompleted: root.items = ZaloClient.cloudSharedItems("all")
+    Component.onCompleted: root.refreshCounts()
 
     Rectangle {
         anchors.fill: parent

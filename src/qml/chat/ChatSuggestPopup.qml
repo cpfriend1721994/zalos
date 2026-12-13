@@ -44,6 +44,10 @@ ZPopup {
             id: sugRow
             required property var modelData
             required property int index
+            ChatItemView {
+                id: sugView
+                source: sugRow.modelData
+            }
             width: suggestList.width
             height: Theme.dp(44)
             clip: true
@@ -57,8 +61,8 @@ ZPopup {
                 ZAvatar {
                     visible: suggestPopup.mode === "mention"
                     size: 28
-                    avatarUrl: JsonField.str(sugRow.modelData, "avatar")
-                    name: JsonField.str(sugRow.modelData, "name")
+                    avatarUrl: sugView.avatar
+                    name: sugView.name
                     showStatusDot: false
                 }
                 ColumnLayout {
@@ -66,7 +70,7 @@ ZPopup {
                     spacing: 0
                     ZText {
                         Layout.fillWidth: true
-                        text: suggestPopup.mode === "mention" ? "@" + JsonField.str(sugRow.modelData, "name") : "/" + JsonField.str(sugRow.modelData, "keyword")
+                        text: suggestPopup.mode === "mention" ? "@" + sugView.name : "/" + sugView.keyword
                         font.weight: (suggestPopup.mode === "quick") ? Font.DemiBold : Font.Normal
                         color: suggestPopup.mode === "quick" ? Theme.zaloBlue : ThemeManager.textColor
                         elide: Text.ElideRight
@@ -74,7 +78,7 @@ ZPopup {
                     ZText {
                         visible: text.length > 0
                         Layout.fillWidth: true
-                        text: suggestPopup.mode === "mention" ? JsonField.str(sugRow.modelData, "hint") : JsonField.str(sugRow.modelData, "preview")
+                        text: suggestPopup.mode === "mention" ? sugView.hint : sugView.preview
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                         wrapMode: Text.NoWrap

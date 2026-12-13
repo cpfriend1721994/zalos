@@ -40,10 +40,8 @@ Rectangle {
                   ? inChatSearchInput.text.substring(0, pos) + pre + inChatSearchInput.text.substring(pos)
                   : inChatSearchInput.text;
         const details = ZaloClient.searchConversationHits(q);
-        const ids = [];
-        for (let i = 0; i < details.length; ++i) ids.push(JsonField.str(details[i], "msgId"));
         bar.hitDetails = details;
-        bar.hits = ids;
+        bar.hits = ZaloClient.hitMsgIds(details);
         bar.cursor = bar.hits.length > 0 ? bar.hits.length - 1 : -1;
         if (bar.hits.length === 0) searchResultsPopup.close();
         bar.hitRequested();
@@ -242,7 +240,10 @@ Rectangle {
                 delegate: Rectangle {
                     id: resultRow
                     required property int index
-                    readonly property var hit: bar.hitDetails[bar.hitDetails.length - 1 - resultRow.index] || ({})
+                    SearchHitView {
+                        id: hitView
+                        source: bar.hitDetails[bar.hitDetails.length - 1 - resultRow.index] || ({})
+                    }
                     readonly property bool current: bar.hits.length - 1 - bar.cursor === resultRow.index
                     width: ListView.view.width
                     height: Theme.dp(60)
@@ -252,10 +253,10 @@ Rectangle {
                     TapHandler { onTapped: bar.openSearchHitAt(resultRow.index) }
                     SearchHitRow {
                         anchors.fill: parent
-                        avatarUrl: JsonField.str(resultRow.hit, "avatar")
-                        title: JsonField.str(resultRow.hit, "senderName")
-                        subtitle: JsonField.str(resultRow.hit, "text")
-                        dateText: TextUtils.searchDate(JsonField.num(resultRow.hit, "ts"))
+                        avatarUrl: hitView.avatar
+                        title: hitView.senderName
+                        subtitle: hitView.text
+                        dateText: TextUtils.searchDate(hitView.ts)
                     }
                 }
             }

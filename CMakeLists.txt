@@ -154,6 +154,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/message_search_model.cpp
     src/core/models/cloud_items_model.h
     src/core/models/cloud_items_model.cpp
+    src/core/models/variant_row_model.h
+    src/core/models/variant_row_model.cpp
     src/core/models/emoji_catalog.h
     src/core/models/emoji_catalog.cpp
     src/core/models/rich_composer.h
@@ -186,6 +188,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/media_views.cpp
     src/core/views/avatar_views.cpp
     src/core/views/message_extra_views.h
+    src/core/views/map_views.h
     src/core/views/message_extra_views.cpp
     src/core/views/chat_pin_views.h
     src/core/views/chat_pin_views.cpp
@@ -325,7 +328,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
-set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/ImageViewerState.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml src/qml/common/JsonField.qml
+set_source_files_properties(src/qml/common/Theme.qml src/qml/common/I18n.qml src/qml/common/ImageViewerState.qml src/qml/common/UiWindow.qml src/qml/common/MediaSource.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -371,7 +374,6 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatVoiceCard.qml
         src/qml/chat/ChatCallCard.qml
         src/qml/common/Theme.qml
-        src/qml/common/JsonField.qml
         src/qml/common/UiWindow.qml
         src/qml/auth/LoginView.qml
         src/qml/settings/SettingsModal.qml
@@ -415,6 +417,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatReactionJumpButton.qml
         src/qml/chat/ChatUnreadBar.qml
         src/qml/chat/ChatPollBlock.qml
+        src/qml/chat/ComposerMoreMenu.qml
         src/qml/auth/LockScreen.qml
         src/qml/common/ZButton.qml
         src/qml/common/ZIconButton.qml
@@ -466,6 +469,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/HiddenPinPopup.qml
         src/qml/chat/PinMenuHost.qml
         src/qml/chat/PinTopicRow.qml
+        src/qml/chat/PinDetailPopup.qml
         src/qml/chat/PinMoreButton.qml
         src/qml/sidebar/CloudView.qml
         src/qml/modals/KikiView.qml

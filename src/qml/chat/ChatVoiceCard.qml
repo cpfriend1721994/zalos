@@ -5,7 +5,7 @@ import Zalos
 
 RowLayout {
     id: voiceRow
-    property var extra
+    property MessageExtraView extra
     property string href
     property bool isVoice
     property string msgId
@@ -60,7 +60,7 @@ RowLayout {
     ZText {
         readonly property int secs: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
             ? Math.round(ZaloClient.voicePlayback.voicePosition / 1000)
-            : (voiceRow.isVoice ? Math.round(JsonField.num(voiceRow.extra, "durationMs") / 1000) : 0)
+            : (voiceRow.isVoice ? Math.round(voiceRow.extra.voiceDurationMs / 1000) : 0)
         visible: secs > 0 || voiceRow.playing
         text: Math.floor(secs / 60) + ":" + TextUtils.padTwo(secs % 60)
         font.pixelSize: Theme.fontSmall

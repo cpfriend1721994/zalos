@@ -431,17 +431,16 @@ ColumnLayout {
 
             Repeater {
                 id: devicesRepeater
-                model: ZaloClient.otherLinkedDeviceRows
+                model: VariantRowModel { rows: ZaloClient.otherLinkedDeviceRows }
                 delegate: Rectangle {
                     id: devRow
                     objectName: "linkedDeviceRow"
-                    required property var modelData
-                    readonly property bool isCompanion: JsonField.flag(devRow.modelData, "isCompanion")
-                    readonly property string platformKind: JsonField.str(devRow.modelData, "platformKind")
-                    readonly property string statusKind: JsonField.str(devRow.modelData, "statusKind")
-                    readonly property string deviceName: JsonField.str(devRow.modelData, "deviceName")
-                    readonly property string timeText: JsonField.str(devRow.modelData, "timeText")
-                    readonly property string expireText: JsonField.str(devRow.modelData, "expireText")
+                    required property bool isCompanion
+                    required property string platformKind
+                    required property string statusKind
+                    required property string deviceName
+                    required property string timeText
+                    required property string expireText
 
                     readonly property string deviceTitle: {
                         let base = "";
