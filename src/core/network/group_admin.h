@@ -53,6 +53,12 @@ public:
     bool isOwner() const;
     QVariantMap link() const { return m_link; }
     QVariantMap settings() const;
+    Q_PROPERTY(int settingsRevision READ settingsRevision NOTIFY settingsChanged FINAL)
+    int settingsRevision() const { return m_settingsRevision; }
+    Q_INVOKABLE QVariantMap settingsFor(const QString& groupId) const;
+    Q_INVOKABLE bool canEditInfo(const QString& groupId) const;
+    Q_INVOKABLE bool canAddMembers(const QString& groupId) const;
+    Q_INVOKABLE void copyLinkFor(const QString& groupId);
     QVariantList pending() const { return m_pending; }
     bool pendingLoaded() const { return m_pendingLoaded; }
     QVariantList blocked() const { return m_blocked; }
@@ -117,6 +123,7 @@ private:
 
     Hooks m_hooks;
     QHash<QString, QJsonObject> m_settings;
+    int m_settingsRevision{0};
 
     QString m_groupId;
     bool m_manageOpen{false};

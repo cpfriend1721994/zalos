@@ -290,7 +290,7 @@ private slots:
         QCOMPARE(admin.settings().value("lockSendMsg").toBool(), false);
         QCOMPARE(admin.settings().value("blockName").toBool(), true);
         admin.rememberSettings("g-other", QJsonObject{{"joinAppr", 0}});
-        QCOMPARE(settingsSpy.count(), 1);
+        QCOMPARE(settingsSpy.count(), 2);
         admin.setSetting("joinAppr", false);
         QCOMPARE(admin.settings().value("joinAppr").toBool(), true);
         role = "admin";
@@ -496,6 +496,54 @@ private slots:
         const int last = client.messageModel()->rowCount() - 1;
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(last), MessageModel::MessageTypeRole).toString(), QString("card"));
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(last), MessageModel::StatusRole).toString(), QString("failed"));
+    }
+
+
+    void testGroupInfoCarriesDescription() {
+        ZaloClient client;
+        client.applyGroupInfoForTesting(QJsonObject{{QStringLiteral("g-desc"), QJsonObject{{QStringLiteral("name"), QStringLiteral("Nhóm")},
+                                                                                          {QStringLiteral("desc"), QStringLiteral("Mô tả mẫu")}}}});
+        QCOMPARE(client.groupDescription(QStringLiteral("g-desc")), QStringLiteral("Mô tả mẫu"));
+        client.applyGroupInfoForTesting(QJsonObject{{QStringLiteral("g-desc"), QJsonObject{{QStringLiteral("name"), QStringLiteral("Nhóm")}}}});
+        QCOMPARE(client.groupDescription(QStringLiteral("g-desc")), QString());
+    }
+
+    void testGroupUpdateEventRefreshesDescription() {
+        ZaloClient client;
+        client.applyGroupInfoForTesting(QJsonObject{{QStringLiteral("g-live"), QJsonObject{{QStringLiteral("name"), QStringLiteral("Nhóm")},
+                                                                                           {QStringLiteral("desc"), QStringLiteral("Cũ")}}}});
+        client.handleSyncControlForTesting(QStringLiteral("group"), QStringLiteral("update"),
+                                           QJsonObject{{QStringLiteral("groupId"), QStringLiteral("g-live")},
+                                                       {QStringLiteral("groupName"), QStringLiteral("Nhóm")},
+                                                       {QStringLiteral("gdesc"), QStringLiteral("Mới")}});
+        QCOMPARE(client.groupDescription(QStringLiteral("g-live")), QStringLiteral("Mới"));
+    }
+
+    void testLabelSetMembersReplacesAssignmentsInOneSubmit() {
+        LabelManager::Hooks hooks;
+        hooks.session = []() -> ZaloSession* { return nullptr; };
+        hooks.isGroup = [](const QString& id) { return id.startsWith("9"); };
+        hooks.notice = [](const QString&) {};
+        hooks.apply = [](const QHash<QString, QVariantMap>&) {};
+        LabelManager labels(hooks);
+        const QJsonArray server{
+            QJsonObject{{"id", 1}, {"text", "A"}, {"color", "#0068FF"}, {"offset", 0},
+                        {"conversations", QJsonArray{"101", "g9001"}}, {"emoji", ""}, {"createTime", 1}},
+            QJsonObject{{"id", 2}, {"text", "B"}, {"color", "#D91B1B"}, {"offset", 1},
+                        {"conversations", QJsonArray{"102"}}, {"emoji", ""}, {"createTime", 1}}};
+        labels.applyServer(QJsonObject{{"labelData", QString::fromUtf8(QJsonDocument(server).toJson())}, {"version", 3}});
+        QVERIFY(labels.loaded());
+
+        labels.setMembers(2, {QStringLiteral("101"), QStringLiteral("9002"), QStringLiteral("101")});
+        const QJsonArray next = labels.lastSubmittedForTesting();
+        QCOMPARE(next.size(), 2);
+        QCOMPARE(next.at(0).toObject().value("conversations").toArray(), QJsonArray{"g9001"});
+        QCOMPARE(next.at(1).toObject().value("conversations").toArray(), QJsonArray({"102", "101", "g9002"}));
+        QCOMPARE(labels.labelOf("101"), 1);
+
+        labels.setMembers(1, {});
+        QCOMPARE(labels.lastSubmittedForTesting().at(0).toObject().value("conversations").toArray(), QJsonArray({"101", "g9001"}));
+        QCOMPARE(labels.lastSubmittedForTesting().at(1).toObject().value("conversations").toArray(), QJsonArray{"102"});
     }
 
     void testStickerStore() {
@@ -1232,14 +1280,16 @@ private slots:
 
             QList<QQuickItem*> circles;
             findVisual(window->contentItem(), QStringLiteral("quickActionCircle"), circles);
-            QCOMPARE(circles.size(), 4);
+            QVERIFY(circles.size() >= 2);
             QList<QRectF> circleRects;
             circleRects.reserve(circles.size());
             for (QQuickItem* circle : std::as_const(circles)) circleRects.append(sceneRect(circle));
             std::sort(circleRects.begin(), circleRects.end(), [](const QRectF& a, const QRectF& b) {
+                if (qAbs(a.top() - b.top()) > 1.0) return a.top() < b.top();
                 return a.left() < b.left();
             });
             for (int i = 0; i + 1 < circleRects.size(); ++i) {
+                if (qAbs(circleRects.at(i).top() - circleRects.at(i + 1).top()) > 1.0) continue;
                 QVERIFY2(circleRects.at(i).right() < circleRects.at(i + 1).left(),
                          qPrintable(QStringLiteral("scale=%1 quickActionCircle[%2] right=%3 >= [%4] left=%5")
                                     .arg(pct).arg(i).arg(circleRects.at(i).right())

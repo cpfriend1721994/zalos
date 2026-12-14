@@ -360,7 +360,7 @@ Rectangle {
                 Rectangle {
                     id: tagPill
                     objectName: "convTagPill"
-                    visible: conversationRow.tag !== ""
+                    visible: conversationRow.tag !== "" && ZaloClient.conversationLabelStyle === "pill"
                     readonly property real pillWidth: Math.min(tagText.implicitWidth + Theme.dp(8), Theme.dp(96))
                     Layout.preferredWidth: pillWidth
                     Layout.minimumWidth: pillWidth
@@ -399,6 +399,14 @@ Rectangle {
                     size: 12
                     visible: conversationRow.isPinned
                     color: ThemeManager.secondaryTextColor
+                }
+
+                ZIcon {
+                    objectName: "convLabelIcon"
+                    name: "label"
+                    size: 12
+                    visible: conversationRow.tag !== "" && ZaloClient.conversationLabelStyle === "icon"
+                    color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
                 }
 
                 Rectangle {

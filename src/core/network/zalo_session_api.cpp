@@ -1265,6 +1265,16 @@ void ZaloSession::changeGroupName(const QString& groupId, const QString& newName
     apiPost("group", "/api/group/updateinfo", params, cb);
 }
 
+void ZaloSession::updateGroupInfo(const QString& groupId, const QString& name, const QString& desc, Callback cb) {
+    const QJsonObject params{
+        {"grid", groupId},
+        {"gname", name.isEmpty() ? QString::number(QDateTime::currentMSecsSinceEpoch()) : name},
+        {"gdesc", desc},
+        {"imei", m_imei}
+    };
+    apiPost("group", "/api/group/updateinfo", params, cb);
+}
+
 void ZaloSession::addUserToGroup(const QString& groupId, const QStringList& memberIds, Callback cb) {
     QJsonArray memberArr;
     QJsonArray memberTypes;

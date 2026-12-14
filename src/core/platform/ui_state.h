@@ -30,6 +30,7 @@ class UiState : public QObject {
     Q_PROPERTY(bool showBankAccountsModal READ showBankAccountsModal NOTIFY bankAccountsModalChanged FINAL)
     Q_PROPERTY(QString bankPrefillText READ bankPrefillText NOTIFY bankAccountsModalChanged FINAL)
     Q_PROPERTY(QString groupCallPickerId READ groupCallPickerId NOTIFY groupCallPickerChanged FINAL)
+    Q_PROPERTY(int labelMembersId READ labelMembersId NOTIFY labelMembersChanged FINAL)
 
 public:
     struct ForwardRequest {
@@ -95,6 +96,9 @@ public:
     Q_INVOKABLE void closeBankAccounts();
 
     QString groupCallPickerId() const { return m_groupCallPickerId; }
+    int labelMembersId() const { return m_labelMembersId; }
+    Q_INVOKABLE void setLabelMembers(int labelId);
+    Q_INVOKABLE void closeLabelMembers();
     Q_INVOKABLE void openGroupCallPicker(const QString& groupId);
     Q_INVOKABLE void closeGroupCallPicker();
     Q_INVOKABLE void requestLogoutConfirm();
@@ -113,6 +117,7 @@ signals:
     void businessToolsModalChanged();
     void bankAccountsModalChanged();
     void groupCallPickerChanged();
+    void labelMembersChanged();
     void logoutConfirmRequested();
 
 private:
@@ -131,6 +136,7 @@ private:
     bool m_showBankAccountsModal{false};
     QString m_bankPrefillText;
     QString m_groupCallPickerId;
+    int m_labelMembersId{0};
 };
 
 }

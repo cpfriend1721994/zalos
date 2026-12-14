@@ -76,6 +76,15 @@ Item {
         }
     }
     property int editGender: ZaloClient.profileGender
+    property bool myQrSharePending: false
+    Connections {
+        target: ZaloClient.myQr
+        function onChanged(): void {
+            if (!root.myQrSharePending || ZaloClient.myQr.imageUrl.length === 0) return;
+            root.myQrSharePending = false;
+            if (ZaloClient.shareMyQr()) ZaloClient.closeUserProfile();
+        }
+    }
     property bool friendRequestPending: false
     property string friendRequestTarget: ""
     property string friendRequestSentTo: ""
@@ -286,16 +295,40 @@ Item {
         MouseArea { anchors.fill: parent }
 
         Item {
-            id: coverArea
+            id: coverBackdrop
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 120
+            property real actionsBottom: 0
+            height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp(20))
             clip: true
 
+            function refreshActionsBottom(): void {
+                const row = ZaloClient.profileIsSelf ? selfActionRow : otherActionRow;
+                coverBackdrop.actionsBottom = row.mapToItem(card, 0, row.height).y;
+            }
+
+            Component.onCompleted: coverBackdrop.refreshActionsBottom()
+
+            Connections {
+                target: selfActionRow
+                function onYChanged(): void { coverBackdrop.refreshActionsBottom(); }
+                function onHeightChanged(): void { coverBackdrop.refreshActionsBottom(); }
+            }
+
+            Connections {
+                target: otherActionRow
+                function onYChanged(): void { coverBackdrop.refreshActionsBottom(); }
+                function onHeightChanged(): void { coverBackdrop.refreshActionsBottom(); }
+            }
+
+            Connections {
+                target: ZaloClient
+                function onCurrentProfileChanged(): void { coverBackdrop.refreshActionsBottom(); }
+            }
+
             Rectangle {
-                width: parent.width
-                height: parent.height + card.radius
+                anchors.fill: parent
                 radius: card.radius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: ThemeManager.isDarkMode ? ThemeManager.surfaceColor : Theme.zaloBlue }
@@ -304,14 +337,34 @@ Item {
             }
 
             ZRoundedImage {
-                width: parent.width
-                height: parent.height + card.radius
+                anchors.fill: parent
                 radius: card.radius
                 visible: (ZaloClient.profileCover || "").length > 0
                 source: ZaloClient.profileCover
                 sourceSize.width: Math.max(1, Math.min(4096, Math.round(width * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
             }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                visible: (ZaloClient.profileCover || "").length > 0
+                opacity: 0.6
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#00000000" }
+                    GradientStop { position: 0.5; color: ThemeManager.surfaceColor }
+                    GradientStop { position: 1.0; color: ThemeManager.surfaceColor }
+                }
+            }
+        }
+
+        Item {
+            id: coverArea
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 120
+            clip: true
 
             MouseArea {
                 id: mouseAreaTip1
@@ -519,7 +572,8 @@ Item {
                                          : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
-                                color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
+                                color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText
+                                       : ThemeManager.secondaryTextColor
                             }
                         }
                     }
@@ -676,6 +730,7 @@ Item {
                 }
 
                 RowLayout {
+                    id: selfActionRow
                     visible: !root.isEditing && ZaloClient.profileIsSelf
                     Layout.fillWidth: true
                     spacing: Theme.dp(6)
@@ -697,9 +752,23 @@ Item {
 
                     ProfileIconButton {
                         objectName: "myQrButton"
+                        iconName: "qr_code"
+                        tooltipText: I18n.t("Xem mã QR của tôi", "View my QR code")
+                        onClicked: myQrPopup.open()
+                    }
+
+                    ProfileIconButton {
+                        objectName: "myQrShareButton"
                         iconName: "qr_share"
                         tooltipText: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
-                        onClicked: myQrPopup.open()
+                        onClicked: {
+                            if (ZaloClient.myQr.imageUrl.length > 0) {
+                                if (ZaloClient.shareMyQr()) ZaloClient.closeUserProfile();
+                            } else {
+                                root.myQrSharePending = true;
+                                ZaloClient.loadMyQr();
+                            }
+                        }
                     }
 
                     ProfileIconButton {
@@ -717,6 +786,7 @@ Item {
                 }
 
                 RowLayout {
+                    id: otherActionRow
                     visible: !root.isEditing && !ZaloClient.profileIsSelf
                     Layout.fillWidth: true
                     spacing: Theme.dp(6)
@@ -800,15 +870,10 @@ Item {
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
-
                 ColumnLayout {
                     visible: !root.isEditing
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.dp(20)
                     spacing: 12
 
                     ZText {
@@ -861,6 +926,36 @@ Item {
                             color: ThemeManager.textColor
                             selectionColor: Theme.zaloBlueLight
                             wrapMode: TextEdit.Wrap
+                        }
+
+                        Item {
+                            visible: (ZaloClient.profilePhone || "").length > 0
+                            Layout.preferredWidth: Theme.dp(24)
+                            Layout.preferredHeight: Theme.dp(24)
+
+                            ZIcon {
+                                anchors.centerIn: parent
+                                name: "copy"
+                                size: 14
+                                color: ThemeManager.secondaryTextColor
+                            }
+
+                            MouseArea {
+                                id: profilePhoneCopyMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    ZaloClient.copyText(ZaloClient.profilePhone);
+                                    ZaloClient.showNotice(I18n.t("Đã sao chép số điện thoại", "Phone number copied"));
+                                }
+                            }
+
+                            ZTip {
+                                shown: profilePhoneCopyMouse.containsMouse
+                                openDelay: 400
+                                text: I18n.t("Sao chép số điện thoại", "Copy phone number")
+                            }
                         }
                     }
 

@@ -180,6 +180,34 @@ void LabelManager::assign(const QString& convId, int labelId) {
     submit(withAssignment(convId, labelId), QString());
 }
 
+void LabelManager::setMembers(int labelId, const QStringList& convIds) {
+    if (!m_loaded || labelId <= 0) return;
+    QStringList unique = convIds;
+    unique.removeDuplicates();
+    if (unique.size() > kMaxChatsPerLabel) {
+        notice(t("Thẻ này chỉ chứa tối đa %1 hội thoại", "A label holds at most %1 conversations").arg(kMaxChatsPerLabel));
+        return;
+    }
+    const QSet<QString> wanted(unique.cbegin(), unique.cend());
+    QJsonArray next;
+    for (const QJsonValue& v : std::as_const(m_data)) {
+        QJsonObject l = v.toObject();
+        QJsonArray convs;
+        for (const QJsonValue& cv : l.value("conversations").toArray()) {
+            if (!wanted.contains(decodeConvId(cv.toVariant().toString()))) convs.append(cv);
+        }
+        if (idOf(l) == labelId) {
+            for (const QString& id : std::as_const(unique)) {
+                const bool group = m_hooks.isGroup && m_hooks.isGroup(id);
+                convs.append(encodeConvId(id, group));
+            }
+        }
+        l.insert("conversations", convs);
+        next.append(l);
+    }
+    submit(next, t("Đã cập nhật hội thoại trong thẻ", "Label chats updated"));
+}
+
 QString LabelManager::validateName(const QString& text, int ignoreId) const {
     const QString name = text.trimmed();
     if (name.isEmpty()) return t("Tên thẻ không được để trống", "The label needs a name");

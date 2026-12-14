@@ -383,6 +383,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsGeneralTab.qml
         src/qml/settings/SettingsAppearanceTab.qml
         src/qml/settings/SettingsNavigationTab.qml
+        src/qml/settings/SettingsConversationTab.qml
         src/qml/settings/SettingsChatTab.qml
         src/qml/settings/SettingsNotificationsTab.qml
         src/qml/settings/SettingsPrivacyTab.qml
@@ -396,6 +397,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsPreviewOption.qml
         src/qml/settings/SettingsSoundPicker.qml
         src/qml/modals/UserProfileModal.qml
+        src/qml/modals/LabelMembersModal.qml
         src/qml/modals/AddToGroupsPopup.qml
         src/qml/modals/MyDocsProfileModal.qml
         src/qml/common/ZConfirmDialog.qml

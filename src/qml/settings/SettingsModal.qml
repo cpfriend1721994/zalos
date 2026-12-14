@@ -13,7 +13,7 @@ Item {
     z: 998
 
     readonly property var systemSounds: ZaloClient.cachedSystemSounds
-    readonly property list<string> tabKeys: ["general", "appearance", "navigation", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
+    readonly property list<string> tabKeys: ["general", "appearance", "navigation", "conversations", "chat", "notifications", "privacy", "security", "storage", "sync", "about"]
     property string currentTab: normalizeTab(ZaloClient.ui.settingsInitialTab)
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
@@ -25,6 +25,7 @@ Item {
         ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General" }
         ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện"; en: "Appearance" }
         ListElement { key: "navigation"; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar" }
+        ListElement { key: "conversations"; iconName: "filter"; vi: "Thanh hội thoại"; en: "Conversation bar" }
         ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings" }
         ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications" }
         ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy" }
@@ -142,7 +143,8 @@ Item {
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
         width: fullWindow ? parent.width : Math.max(0, Math.min(parent.width - Theme.dp(32), Theme.dp(820)))
         height: fullWindow ? parent.height : Math.max(0, Math.min(parent.height - Theme.dp(32),
-                                     Math.max(Theme.dp(520), Theme.dp(53) + contentContainer.implicitHeight + Theme.dp(8))))
+                                     Math.max(Theme.dp(520), Theme.dp(53) + contentContainer.implicitHeight + Theme.dp(8),
+                                              Theme.dp(78) + tabColumn.implicitHeight)))
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         scale: root.visible ? 1.0 : 0.94
         opacity: root.visible ? 1.0 : 0.0
@@ -371,6 +373,7 @@ Item {
                             switch (root.currentTab) {
                             case "appearance": return appearanceTabLoader.implicitHeight;
                             case "navigation": return navigationTabLoader.implicitHeight;
+                            case "conversations": return conversationsTabLoader.implicitHeight;
                             case "chat": return chatTabLoader.implicitHeight;
                             case "notifications": return notificationsTabLoader.implicitHeight;
                             case "privacy": return privacyTabLoader.implicitHeight;
@@ -407,6 +410,15 @@ Item {
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
                             sourceComponent: SettingsNavigationTab { compact: root.compact }
+                        }
+
+                        Loader {
+                            id: conversationsTabLoader
+                            active: root.currentTab === "conversations"
+                            x: contentContainer.contentPadding
+                            y: contentContainer.contentPadding
+                            width: contentContainer.width - 2 * contentContainer.contentPadding
+                            sourceComponent: SettingsConversationTab {}
                         }
 
                         Loader {

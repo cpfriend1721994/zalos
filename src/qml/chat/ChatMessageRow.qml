@@ -153,6 +153,7 @@ Item {
     readonly property bool hasCard: isFile || isLink || isVoice || isCall || isContactCard || isLocation
                                     || isBankCard
     readonly property bool bubbleless: (isPhoto && text.length === 0 && quoteText.length === 0) || isSticker
+    readonly property bool contactBubbleless: isContactCard && !isRecalled
     readonly property bool isJumboEmoji: jumboEmojiSize > 0 && !hasCard && !isRecalled && quoteMsgId.length === 0 && quoteText.length === 0
     readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
@@ -936,15 +937,15 @@ Item {
                     visible: !msgRow.bubbleless
                     readonly property real innerMax: msgRow.maxBubble - Theme.dp(24)
                     implicitWidth: msgRow.isPhoto ? mediaLoader.implicitWidth
-                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24)), msgRow.maxBubble)
-                    implicitHeight: bubbleInner.implicitHeight + (msgRow.isPhoto ? Theme.dp(17) : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(16)))
+                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24))), msgRow.maxBubble)
+                    implicitHeight: bubbleInner.implicitHeight + (msgRow.contactBubbleless ? 0 : (msgRow.isPhoto ? Theme.dp(17) : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(16))))
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     radius: Theme.dp(8)
-                    color: msgRow.isJumboEmoji ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
-                    border.color: msgRow.isSearchHit ? Theme.zaloBlue : ((msgRow.mine || msgRow.isJumboEmoji) ? "transparent" : ThemeManager.borderColor)
-                    border.width: msgRow.isSearchHit ? 2 : (msgRow.isJumboEmoji ? 0 : 1)
+                    color: (msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
+                    border.color: msgRow.isSearchHit ? Theme.zaloBlue : ((msgRow.mine || msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : ThemeManager.borderColor)
+                    border.width: msgRow.isSearchHit ? 2 : ((msgRow.isJumboEmoji || msgRow.contactBubbleless) ? 0 : 1)
                     Rectangle {
                         visible: msgRow.isPhoto
                         width: parent.width
@@ -962,9 +963,9 @@ Item {
 
                     ColumnLayout {
                         id: bubbleInner
-                        x: msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(12)
-                        y: msgRow.isPhoto ? Theme.dp(7) : (msgRow.isJumboEmoji ? Theme.dp(2) : Theme.dp(8))
-                        width: bubbleRect.width - (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24))
+                        x: msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(12))
+                        y: msgRow.contactBubbleless ? 0 : (msgRow.isPhoto ? Theme.dp(7) : (msgRow.isJumboEmoji ? Theme.dp(2) : Theme.dp(8)))
+                        width: bubbleRect.width - (msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24)))
                         spacing: Theme.dp(4)
 
                         Loader {

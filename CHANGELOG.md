@@ -9,8 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.5] - 2026-12-14
 
+### Added
+
+- **Label Menu:** right-click a label on the rail to open a menu with Edit, Mark as read and Remove label. The header shows the label name. Edit opens a window to add or remove chats in that label; Mark as read marks the label's chats as read; Remove label asks first.
+- **Conversation Bar Settings:** a new Conversation bar tab holds the Split Priority & Other inbox switch and the label display choice.
+- **Chat List Labels:** a conversation's label shows as a label icon beside the pin and mute icons, in the label colour. Text tag is available in Conversation bar settings.
+- **Group Description:** the group description shows under the group name in Conversation info. Owners and deputies can edit it with the pencil button. Changes made on another device appear without a restart and post "updated the group description" in the chat.
+- **Group Actions by Role:** group actions in Conversation info are round buttons, laid out in balanced rows of up to four, with Leave group always last. Owners and deputies see Manage group and Add member, the owner also sees Disband, and everyone sees Copy link. Members can add members and change the group name and photo only when the group settings allow it.
+- **Disappearing Messages:** a horizontal row with a dropdown for Off, 1, 7 or 14 days, below the action buttons.
+- **Contact Card:** a shared contact card has the profile look: a cover header that fades down to the buttons, a white-or-theme name, a copy icon next to the phone number, and Message and View profile buttons. It has no bubble or border.
+- **Profile Cover:** the cover photo extends down behind the name and the action buttons, and fades gradually into the theme colour. A copy icon sits next to the phone number.
+- **My QR Code:** your profile has a View QR button that opens your QR code with Share, Copy and Save buttons, and a separate Share QR button that shares it directly.
+- **Chat Header:** direct chats have Add to groups and Share contact card buttons in place of Create group. The overflow menu lists the same actions.
+
+### Changed
+
+- **Label Rail:** the labels on the left rail show a label icon by default instead of initials. Settings › Conversation bar › Show label tags switches to text tags. Clicking the active label again leaves the label filter.
+- **Conversation Info:** the title and the close button are gone; the back arrow stays in the compact window. Poll and Create group are removed for direct chats, and Hide chat moved into the top row. Reminders, Photos/Videos, Files and Links always show their count, for example (0), and the sections are separated by thin dividers.
+- **Find & Add Friends:** the note at the bottom of the window is merged into the description.
+- **Settings Tabs:** the settings sidebar shows all its tabs without scrolling when the window is tall enough.
+
 ### Fixed
 
+- **Group Updates:** a group description changed on another device updates Conversation info and posts "updated the group description" in the chat right away, without restarting Zalos.
+- **Profile Action Icons:** the icons in your and other people's profiles show a tooltip on hover.
 - **QR Codes:** loading your QR picture and opening a personal QR link now go through the same address checks as other pictures and links from the internet, with a size limit on the QR picture.
 
 ### Optimized

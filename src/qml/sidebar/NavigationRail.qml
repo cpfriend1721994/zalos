@@ -114,6 +114,7 @@ Rectangle {
         required property LabelView row
         property bool active: false
         signal clicked()
+        signal contextRequested(Item source)
 
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
@@ -235,13 +236,11 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: folder.clicked()
-        }
-
-        ZTip {
-            shown: folderMouse.containsMouse
-            openDelay: 400
-            text: folder.row.count > 0 ? folder.row.text + " (" + folder.row.count + ")" : folder.row.text
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton) folder.contextRequested(folder);
+                else folder.clicked();
+            }
         }
     }
 
@@ -367,9 +366,11 @@ Rectangle {
                 Repeater {
                     model: ZaloClient.labelRows.rows
                     LabelFolder {
+                        id: labelFolderItem
                         required property LabelView modelData
                         row: modelData
                         active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id
+                        onContextRequested: function(source: Item) { root.openLabelMenu(source, labelFolderItem.row); }
                         onClicked: {
                             const exit = ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id;
                             ZaloClient.setCurrentNavigationTab("messages");
@@ -410,6 +411,101 @@ Rectangle {
                 if (!bizMenu.opened) bizMenu.open();
             }
         }
+    }
+
+    property int labelMenuLabelId: 0
+    property string labelMenuLabelName: ""
+    property color labelMenuDotColor: "transparent"
+
+    function openLabelMenu(source: Item, row: LabelView): void {
+        root.labelMenuLabelId = row.id;
+        root.labelMenuLabelName = row.text;
+        root.labelMenuDotColor = row.dotColor;
+        const top = PopupPlacement.mapY(source, root, 0, 0);
+        labelMenu.y = Math.max(Theme.dp(12), Math.min(root.height - labelMenu.height - Theme.dp(12), top - Theme.dp(6)));
+        if (!labelMenu.opened) labelMenu.open();
+    }
+
+    ZPopupMenu {
+        id: labelMenu
+        objectName: "labelFolderMenu"
+        x: root.width + Theme.dp(6)
+        y: Theme.dp(12)
+
+        contentItem: ColumnLayout {
+            spacing: Theme.dp(2)
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.dp(10)
+                Layout.rightMargin: Theme.dp(10)
+                Layout.topMargin: Theme.dp(4)
+                Layout.bottomMargin: Theme.dp(4)
+                spacing: Theme.dp(8)
+
+                Rectangle {
+                    Layout.preferredWidth: Theme.dp(12)
+                    Layout.preferredHeight: Theme.dp(12)
+                    radius: width / 2
+                    color: root.labelMenuDotColor
+                }
+
+                ZText {
+                    Layout.fillWidth: true
+                    text: root.labelMenuLabelName
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+            }
+
+            ZMenuDivider {}
+
+            ZMenuRow {
+                objectName: "labelMenuEdit"
+                icon: "edit"
+                label: I18n.t("Sửa", "Edit")
+                onTriggered: {
+                    labelMenu.close();
+                    ZaloClient.ui.setLabelMembers(root.labelMenuLabelId);
+                }
+            }
+
+            ZMenuRow {
+                objectName: "labelMenuMarkRead"
+                icon: "check"
+                label: I18n.t("Đánh dấu đã đọc", "Mark as read")
+                onTriggered: {
+                    labelMenu.close();
+                    ZaloClient.markLabelConversationsRead(root.labelMenuLabelId);
+                }
+            }
+
+            ZMenuRow {
+                objectName: "labelMenuRemove"
+                icon: "trash"
+                danger: true
+                label: I18n.t("Xóa thẻ", "Remove label")
+                onTriggered: {
+                    labelMenu.close();
+                    labelRemoveConfirm.open();
+                }
+            }
+        }
+    }
+
+    ZConfirmDialog {
+        id: labelRemoveConfirm
+        objectName: "labelRemoveConfirm"
+        maxWidth: Theme.dp(340)
+        danger: true
+        title: I18n.t("Xóa thẻ phân loại?", "Remove label?")
+        okText: I18n.t("Xóa", "Remove")
+        ZText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
+                         "“%1” is removed from every conversation on all devices.").arg(root.labelMenuLabelName)
+        }
+        onAccepted: ZaloClient.labels.remove(root.labelMenuLabelId)
     }
 
     ZPopupMenu {

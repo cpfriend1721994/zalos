@@ -24,12 +24,268 @@ Rectangle {
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
     readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
-    readonly property int quickActionCount: 3 + (ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
-    readonly property LabelView currentLabel: {
-        ZaloClient.labelRows.revision;
-        return ZaloClient.labelRows.labelById(ZaloClient.labels.labelOf(ZaloClient.currentConversationId));
+    property string groupDesc: ""
+
+    ZDialog {
+        id: infoEditDialog
+        objectName: "infoEditDialog"
+        parent: T.Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.dp(380), T.Overlay.overlay.width - Theme.dp(32))
+        title: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa thông tin nhóm", "Edit group info") : I18n.t("Đổi biệt danh", "Edit alias")
+        titleCentered: true
+        contentSpacing: Theme.dp(12)
+
+        property url pendingAvatarUrl: ""
+        property string pendingAvatarPath: ""
+
+        function openEditor(): void {
+            nameField.text = ZaloClient.currentConversationName;
+            descArea.text = root.groupDesc;
+            infoEditDialog.pendingAvatarUrl = "";
+            infoEditDialog.pendingAvatarPath = "";
+            infoEditDialog.open();
+        }
+
+        function save(): void {
+            const cid = ZaloClient.currentConversationId;
+            const newName = root.trimmedText(nameField.text);
+            const oldName = root.trimmedText(ZaloClient.currentConversationName);
+            if (newName !== oldName) {
+                if (ZaloClient.currentConversationIsGroup) {
+                    if (newName.length > 0) ZaloClient.changeGroupName(cid, newName);
+                } else {
+                    ZaloClient.changeFriendAlias(cid, newName);
+                }
+            }
+            if (ZaloClient.currentConversationIsGroup && root.trimmedText(descArea.text) !== root.trimmedText(root.groupDesc)) {
+                ZaloClient.changeGroupDescription(cid, descArea.text);
+            }
+            if (ZaloClient.currentConversationIsGroup && infoEditDialog.pendingAvatarPath.length > 0) {
+                ZaloClient.changeGroupAvatar(cid, infoEditDialog.pendingAvatarPath);
+            }
+            infoEditDialog.pendingAvatarUrl = "";
+            infoEditDialog.pendingAvatarPath = "";
+            infoEditDialog.close();
+        }
+
+        ColumnLayout {
+            visible: ZaloClient.currentConversationIsGroup
+            Layout.fillWidth: true
+            spacing: Theme.dp(6)
+
+            ZText {
+                font.weight: Font.DemiBold
+                text: I18n.t("Ảnh nhóm", "Group photo")
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(10)
+
+                ColumnLayout {
+                    spacing: Theme.dp(4)
+
+                    ZAvatar {
+                        Layout.alignment: Qt.AlignHCenter
+                        size: 56
+                        avatarUrl: ZaloClient.currentConversationAvatar
+                        name: ZaloClient.currentConversationName
+                        isGroup: true
+                        memberCount: ZaloClient.currentConversationMemberCount
+                        memberAvatars: ZaloClient.groupComposite(ZaloClient.currentConversationId, ZaloClient.currentConversationMemberCount)
+                    }
+
+                    ZText {
+                        Layout.alignment: Qt.AlignHCenter
+                        font.pixelSize: Theme.fontCaption
+                        color: ThemeManager.secondaryTextColor
+                        text: I18n.t("Hiện tại", "Current")
+                    }
+                }
+
+                ZIcon {
+                    name: "chevron_right"
+                    size: 16
+                    color: ThemeManager.secondaryTextColor
+                }
+
+                ColumnLayout {
+                    spacing: Theme.dp(4)
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        width: Theme.dp(56)
+                        height: Theme.dp(56)
+                        radius: width / 2
+                        color: ThemeManager.inputFillColor
+                        border.color: ThemeManager.borderColor
+                        border.width: 1
+                        clip: true
+
+                        Image {
+                            anchors.fill: parent
+                            visible: infoEditDialog.pendingAvatarPath.length > 0
+                            source: infoEditDialog.pendingAvatarUrl
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            sourceSize.width: Theme.dp(112)
+                        }
+
+                        ZIcon {
+                            anchors.centerIn: parent
+                            visible: infoEditDialog.pendingAvatarPath.length === 0
+                            name: "photo_camera"
+                            size: 18
+                            color: ThemeManager.secondaryTextColor
+                        }
+                    }
+
+                    ZText {
+                        Layout.alignment: Qt.AlignHCenter
+                        font.pixelSize: Theme.fontCaption
+                        color: ThemeManager.secondaryTextColor
+                        text: infoEditDialog.pendingAvatarPath.length > 0 ? I18n.t("Mới", "New")
+                                                                           : I18n.t("Chưa chọn", "Not chosen")
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                ZButton {
+                    objectName: "infoEditAvatar"
+                    variant: "secondary"
+                    iconName: "photo_camera"
+                    text: I18n.t("Đổi ảnh", "Change photo")
+                    onClicked: {
+                        infoEditDialog.close();
+                        groupPhotoDialog.open();
+                    }
+                }
+            }
+        }
+
+        ZText {
+            Layout.fillWidth: true
+            font.weight: Font.DemiBold
+            text: ZaloClient.currentConversationIsGroup ? I18n.t("Tên nhóm", "Group name") : I18n.t("Biệt danh", "Alias")
+        }
+
+        ZTextField {
+            id: nameField
+            objectName: "infoEditName"
+            Layout.fillWidth: true
+            placeholderText: ZaloClient.currentConversationIsGroup ? I18n.t("Tên nhóm", "Group name") : I18n.t("Biệt danh", "Alias")
+        }
+
+        ZText {
+            visible: ZaloClient.currentConversationIsGroup
+            Layout.fillWidth: true
+            font.weight: Font.DemiBold
+            text: I18n.t("Mô tả", "Description")
+        }
+
+        Rectangle {
+            visible: ZaloClient.currentConversationIsGroup
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.dp(104)
+            radius: Theme.radiusSmall
+            color: ThemeManager.inputFillColor
+            border.color: descArea.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
+            border.width: 1
+
+            ZTextArea {
+                id: descArea
+                objectName: "infoEditDesc"
+                anchors.fill: parent
+                anchors.margins: Theme.dp(10)
+                placeholderText: I18n.t("Thêm mô tả cho nhóm", "Add a group description")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.dp(8)
+
+            Item { Layout.fillWidth: true }
+
+            ZButton {
+                objectName: "infoEditCancel"
+                variant: "secondary"
+                text: I18n.t("Hủy", "Cancel")
+                onClicked: infoEditDialog.close()
+            }
+
+            ZButton {
+                objectName: "infoEditSave"
+                variant: "primary"
+                text: I18n.t("Lưu", "Save")
+                onClicked: infoEditDialog.save()
+            }
+        }
     }
+
+    function refreshGroupDesc(): void {
+        root.groupDesc = ZaloClient.groupDescription(ZaloClient.currentConversationId);
+    }
+    property bool hideHiddenNow: false
+    property bool hideCanHide: false
+    function refreshHide(): void {
+        root.hideHiddenNow = ZaloClient.isConversationHidden(ZaloClient.currentConversationId);
+        root.hideCanHide = ZaloClient.canHideConversation(ZaloClient.currentConversationId);
+    }
+    readonly property bool showHide: root.hasConversation && !ZaloClient.currentConversationIsCloud && (root.hideHiddenNow || root.hideCanHide)
+    readonly property bool showManage: ZaloClient.currentConversationIsGroup && root.isGroupAdmin
+    readonly property bool showAdd: root.canAddGroupMembers
+    readonly property bool showCopy: ZaloClient.currentConversationIsGroup
+    readonly property bool showDisband: ZaloClient.currentConversationIsGroup && root.myRole === "owner"
+    readonly property bool showLeave: ZaloClient.currentConversationIsGroup
+    readonly property int actionCount: 2 + (root.showHide ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showAdd ? 1 : 0)
+        + (root.showCopy ? 1 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
+    readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 4))
+    readonly property int actionCols: Math.max(1, Math.ceil(root.actionCount / root.actionRows))
+    readonly property int quickActionCount: root.actionCols
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
+    property double curAutoDeleteTtl: 0
+    readonly property list<int> ttlOptions: [0, 86400000, 604800000, 1209600000]
+    readonly property list<var> ttlLabels: [I18n.t("Tắt", "Off"), I18n.t("1 ngày", "1 day"),
+        I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
+    function refreshTtl(): void {
+        root.curAutoDeleteTtl = ZaloClient.conversationAutoDelete(ZaloClient.currentConversationId);
+    }
+    function ttlIndex(): int {
+        if (root.curAutoDeleteTtl <= 0) return 0;
+        if (root.curAutoDeleteTtl < 604800000) return 1;
+        if (root.curAutoDeleteTtl < 1209600000) return 2;
+        return 3;
+    }
+    function ttlMs(index: int): int {
+        return root.ttlOptions[index];
+    }
+    function setTtlIndex(index: int): void {
+        ZaloClient.setConversationAutoDelete(ZaloClient.currentConversationId, root.ttlMs(index));
+        root.refreshTtl();
+    }
+    readonly property bool isGroupAdmin: root.myRole === "owner" || root.myRole === "admin"
+    readonly property bool canEditGroupInfo: {
+        ZaloClient.groupAdmin.settingsRevision;
+        root.myRole;
+        return ZaloClient.groupAdmin.canEditInfo(ZaloClient.currentConversationId);
+    }
+    readonly property bool canAddGroupMembers: {
+        ZaloClient.groupAdmin.settingsRevision;
+        root.myRole;
+        return ZaloClient.currentConversationCanCreateGroup && ZaloClient.groupAdmin.canAddMembers(ZaloClient.currentConversationId);
+    }
+    Connections {
+        target: ZaloClient
+        function onConversationFlagsChanged(): void { root.refreshTtl(); root.refreshHide(); }
+        function onCurrentConversationChanged(): void { root.refreshTtl(); root.refreshHide(); root.refreshGroupDesc(); }
+        function onGroupDescriptionChanged(groupId: string): void {
+            if (groupId === ZaloClient.currentConversationId) root.refreshGroupDesc();
+        }
+    }
+
 
     property list<var> members
     readonly property int membersCount: root.members.length
@@ -120,7 +376,7 @@ Rectangle {
         return TextUtils.dueLabel(ms, I18n.currentLanguage === "en");
     }
 
-    Component.onCompleted: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
+    Component.onCompleted: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); root.refreshTtl(); root.refreshHide(); root.refreshGroupDesc(); }
     onVisibleChanged: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
     Connections {
         target: ZaloClient
@@ -129,8 +385,6 @@ Rectangle {
             const switched = cid !== root.trackedConvId;
             root.trackedConvId = cid;
             if (switched) {
-                nameEditRow.isEditingName = false;
-                nameEditRow.editingConvId = "";
                 root.showAllMembers = false;
             }
             root.refreshMembers();
@@ -387,6 +641,7 @@ Rectangle {
         property string caption: ""
         property bool active: false
         property bool actionEnabled: true
+        property bool danger: false
         readonly property int circleSize: Math.min(Theme.dp(36), Math.max(Theme.dp(28), root.quickActionWidth - Theme.dp(6)))
         signal triggered()
 
@@ -411,7 +666,7 @@ Rectangle {
                 anchors.centerIn: parent
                 name: qa.iconName
                 size: 18
-                color: qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
+                color: qa.danger ? Theme.badgeRed : (qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
             }
 
             MouseArea {
@@ -459,10 +714,10 @@ Rectangle {
                 spacing: Theme.dp(16)
 
                 RowLayout {
+                    visible: root.compactWindow
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.topMargin: Theme.dp(4)
+                    Layout.rightMargin: Theme.dp(16)
                     spacing: 0
 
                     ZIconButton {
@@ -473,23 +728,11 @@ Rectangle {
                         tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
                         onClicked: ZaloClient.ui.toggleConversationInfo()
                     }
-
-                    Item { Layout.fillWidth: true }
-
-                    ZIconButton {
-                        visible: !root.compactWindow
-                        Layout.preferredWidth: Theme.dp(28)
-                        Layout.preferredHeight: Theme.dp(28)
-                        iconName: "close"
-                        iconSize: 16
-                        iconColor: ThemeManager.secondaryTextColor
-                        tooltip: I18n.t("Đóng", "Close")
-                        onClicked: ZaloClient.ui.toggleConversationInfo()
-                    }
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.dp(24)
                     Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(8)
@@ -538,36 +781,16 @@ Rectangle {
                             }
                         }
 
-                        Rectangle {
-                            visible: ZaloClient.currentConversationIsGroup && (root.myRole === "owner" || root.myRole === "admin")
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.rightMargin: -Theme.dp(4)
-                            anchors.bottomMargin: -Theme.dp(4)
-                            width: Theme.dp(26)
-                            height: Theme.dp(26)
-                            radius: width / 2
-                            color: groupPhotoMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
-                            border.color: ThemeManager.surfaceColor
-                            border.width: 2
-                            ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 14; color: ThemeManager.textColor }
-                            MouseArea {
-                                id: groupPhotoMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: groupPhotoDialog.open()
-                                ZTip {
-                                    shown: groupPhotoMouse.containsMouse
-                                    text: I18n.t("Đổi ảnh nhóm", "Change group photo")
-                                }
-                            }
-                        }
                         ZFilePicker {
                             id: groupPhotoDialog
                             title: I18n.t("Chọn ảnh nhóm", "Choose the group photo")
                             nameFilters: [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp)", "Images (*.jpg *.jpeg *.png *.webp)")]
-                            onAccepted: ZaloClient.changeGroupAvatar(ZaloClient.currentConversationId, TextUtils.urlText(selectedFile))
+                            onAccepted: {
+                                infoEditDialog.pendingAvatarUrl = selectedFile;
+                                infoEditDialog.pendingAvatarPath = TextUtils.urlText(selectedFile);
+                                infoEditDialog.open();
+                            }
+                            onRejected: infoEditDialog.open()
                         }
                     }
 
@@ -577,25 +800,6 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        property bool isEditingName: false
-                        property string editingConvId: ""
-
-                        function commitRename(): void {
-                            const cid = nameEditRow.editingConvId;
-                            if (cid.length > 0 && cid === ZaloClient.currentConversationId) {
-                                const trimmed = root.trimmedText(nameEditField.text);
-                                if (trimmed.length > 0 || !ZaloClient.currentConversationIsGroup) {
-                                    if (ZaloClient.currentConversationIsGroup) {
-                                        ZaloClient.changeGroupName(cid, trimmed);
-                                    } else {
-                                        ZaloClient.changeFriendAlias(cid, trimmed);
-                                    }
-                                }
-                            }
-                            nameEditRow.isEditingName = false;
-                            nameEditRow.editingConvId = "";
-                        }
-
                         Item {
                             visible: renameButton.visible
                             Layout.preferredWidth: Theme.dp(24)
@@ -603,7 +807,6 @@ Rectangle {
                         }
 
                         ZText {
-                            visible: !nameEditRow.isEditingName
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: ZaloClient.currentConversationName
@@ -616,7 +819,8 @@ Rectangle {
 
                         Rectangle {
                             id: renameButton
-                            visible: !nameEditRow.isEditingName && root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
+                            visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
+                                     && (!ZaloClient.currentConversationIsGroup || root.canEditGroupInfo)
                             Layout.preferredWidth: Theme.dp(24)
                             Layout.preferredHeight: Theme.dp(24)
                             radius: width / 2
@@ -627,83 +831,37 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    nameEditRow.editingConvId = ZaloClient.currentConversationId
-                                    nameEditRow.isEditingName = true
-                                    nameEditField.text = ZaloClient.currentConversationName
-                                    nameEditField.forceActiveFocus()
-                                }
+                                onClicked: infoEditDialog.openEditor()
                             }
                             ZTip {
                                 shown: renameHover.containsMouse
-                                text: ZaloClient.currentConversationIsGroup ? I18n.t("Đổi tên nhóm", "Rename group") : I18n.t("Đổi biệt danh", "Edit alias")
-                            }
-                        }
-
-                        ZTextField {
-                            id: nameEditField
-                            visible: nameEditRow.isEditingName
-                            Layout.fillWidth: true
-                            color: ThemeManager.textColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontBodyLarge
-                            background: Rectangle {
-                                color: ThemeManager.inputFillColor
-                                radius: 4
-                                border.color: Theme.zaloBlue
-                                border.width: 1
-                            }
-                            onAccepted: nameEditRow.commitRename()
-                        }
-
-                        Rectangle {
-                            visible: nameEditRow.isEditingName
-                            width: Theme.dp(24)
-                            height: Theme.dp(24)
-                            radius: width / 2
-                            color: Theme.zaloBlue
-                            ZIcon { anchors.centerIn: parent; name: "check"; size: 14; color: "#FFFFFF" }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: nameEditRow.commitRename()
+                                text: ZaloClient.currentConversationIsGroup ? I18n.t("Sửa tên và mô tả nhóm", "Edit group name and description")
+                                                                             : I18n.t("Đổi biệt danh", "Edit alias")
                             }
                         }
                     }
 
-                    Rectangle {
-                        objectName: "infoLabelChip"
-                        visible: root.hasConversation && root.currentLabel !== null
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: labelChipRow.implicitWidth + Theme.dp(16)
-                        implicitHeight: Theme.dp(24)
-                        radius: height / 2
-                        color: ThemeManager.inputFillColor
-                        border.color: ThemeManager.borderColor
-                        border.width: 1
-
-                        RowLayout {
-                            id: labelChipRow
-                            anchors.centerIn: parent
-                            spacing: Theme.dp(6)
-                            Rectangle {
-                                Layout.preferredWidth: Theme.dp(8)
-                                Layout.preferredHeight: Theme.dp(8)
-                                radius: width / 2
-                                color: root.currentLabel !== null ? root.currentLabel.dotColor : "transparent"
-                            }
-                            ZText {
-                                text: root.currentLabel !== null ? root.currentLabel.text : ""
-                                font.pixelSize: Theme.fontSmall
-                            }
-                        }
+                    ZText {
+                        id: groupDescText
+                        visible: ZaloClient.currentConversationIsGroup && root.groupDesc.length > 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        font.pixelSize: Theme.fontSmall
+                        color: ThemeManager.secondaryTextColor
+                        text: root.groupDesc
                     }
                 }
 
-                RowLayout {
+                GridLayout {
                     objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: Theme.dp(6)
+                    Layout.topMargin: Theme.dp(8)
+                    columns: root.actionCols
+                    rowSpacing: Theme.dp(8)
+                    columnSpacing: Theme.dp(6)
 
                     QuickAction {
                         Layout.preferredWidth: root.quickActionWidth
@@ -724,8 +882,30 @@ Rectangle {
                     }
 
                     QuickAction {
+                        objectName: "infoHideRow"
                         Layout.preferredWidth: root.quickActionWidth
-                        visible: ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationCanCreateGroup
+                        visible: root.showHide
+                        actionEnabled: root.hasConversation
+                        iconName: root.hideHiddenNow ? "eye" : "eye_off"
+                        caption: root.hideHiddenNow ? I18n.t("Bỏ ẩn", "Unhide") : I18n.t("Ẩn trò chuyện", "Hide chat")
+                        onTriggered: ZaloClient.requestHiddenFlow(root.hideHiddenNow ? "unhide" : "hide",
+                                                                  ZaloClient.currentConversationId, true)
+                    }
+
+                    QuickAction {
+                        objectName: "infoManageGroupAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showManage
+                        actionEnabled: root.hasConversation
+                        iconName: "settings"
+                        caption: I18n.t("Quản lý nhóm", "Manage group")
+                        onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
+                    }
+
+                    QuickAction {
+                        objectName: "infoAddMemberAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showAdd
                         actionEnabled: root.hasConversation
                         iconName: "group_add"
                         caption: I18n.t("Thêm thành viên", "Add member")
@@ -733,196 +913,67 @@ Rectangle {
                     }
 
                     QuickAction {
-                        id: hideAction
-                        objectName: "infoHideRow"
-                        property bool hiddenNow: false
-                        property bool canHide: false
-                        function refresh(): void {
-                            hideAction.hiddenNow = ZaloClient.isConversationHidden(ZaloClient.currentConversationId);
-                            hideAction.canHide = ZaloClient.canHideConversation(ZaloClient.currentConversationId);
-                        }
+                        objectName: "infoCopyGroupLinkAction"
                         Layout.preferredWidth: root.quickActionWidth
-                        visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && (hideAction.hiddenNow || hideAction.canHide)
+                        visible: root.showCopy
                         actionEnabled: root.hasConversation
-                        iconName: hideAction.hiddenNow ? "eye" : "eye_off"
-                        caption: hideAction.hiddenNow ? I18n.t("Bỏ ẩn", "Unhide") : I18n.t("Ẩn trò chuyện", "Hide chat")
-                        onTriggered: ZaloClient.requestHiddenFlow(hideAction.hiddenNow ? "unhide" : "hide",
-                                                                  ZaloClient.currentConversationId, true)
-                        Component.onCompleted: hideAction.refresh()
-                        Connections {
-                            target: ZaloClient
-                            function onConversationFlagsChanged(): void { hideAction.refresh(); }
-                            function onCurrentConversationChanged(): void { hideAction.refresh(); }
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    visible: ZaloClient.currentConversationIsGroup
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(16)
-                    Layout.rightMargin: Theme.dp(16)
-                    spacing: Theme.dp(8)
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 1
-                        color: ThemeManager.dividerColor
+                        iconName: "link"
+                        caption: I18n.t("Sao chép link", "Copy link")
+                        onTriggered: ZaloClient.groupAdmin.copyLinkFor(ZaloClient.currentConversationId)
                     }
 
-                    ZText {
-                        text: I18n.t("Cài đặt nhóm", "Group settings")
-                        font.weight: Font.DemiBold
+                    QuickAction {
+                        objectName: "infoDisbandGroupAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showDisband
+                        actionEnabled: root.hasConversation
+                        danger: true
+                        iconName: "trash"
+                        caption: I18n.t("Giải tán", "Disband")
+                        onTriggered: root.askConfirm("disperse", "", "")
                     }
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
-                        radius: Theme.dp(6)
-                        color: manageHover.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverColor
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(12)
-                            anchors.rightMargin: Theme.dp(12)
-                            spacing: Theme.dp(8)
-                            ZIcon { name: "settings"; size: 16; color: ThemeManager.iconColor }
-                            ZText {
-                                Layout.fillWidth: true
-                                text: I18n.t("Quản lý nhóm", "Manage group")
-                                elide: Text.ElideRight
-                            }
-                            ZIcon { name: "chevron_right"; size: 14; color: ThemeManager.secondaryTextColor }
-                        }
-                        MouseArea {
-                            id: manageHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
-                        radius: Theme.dp(6)
-                        color: leaveHover.containsMouse ? ThemeManager.errorBackgroundColor : ThemeManager.hoverColor
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(12)
-                            anchors.rightMargin: Theme.dp(12)
-                            spacing: Theme.dp(8)
-
-                            ZIcon {
-                                name: "logout"
-                                size: 16
-                                color: Theme.badgeRed
-                            }
-
-                            ZText {
-                                Layout.fillWidth: true
-                                text: I18n.t("Rời nhóm", "Leave group")
-                                color: Theme.badgeRed
-                            }
-                        }
-
-                        MouseArea {
-                            id: leaveHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.askConfirm("leave", "", "")
-                        }
-                    }
-
-                    Rectangle {
-                        visible: root.myRole === "owner"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
-                        radius: Theme.dp(6)
-                        color: disperseHover.containsMouse ? ThemeManager.errorBackgroundColor : ThemeManager.hoverColor
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(12)
-                            anchors.rightMargin: Theme.dp(12)
-                            spacing: Theme.dp(8)
-                            ZIcon { name: "trash"; size: 16; color: Theme.badgeRed }
-                            ZText {
-                                Layout.fillWidth: true
-                                text: I18n.t("Giải tán nhóm", "Disband group")
-                                color: Theme.badgeRed
-                            }
-                        }
-                        MouseArea {
-                            id: disperseHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.askConfirm("disperse", "", "")
-                        }
+                    QuickAction {
+                        objectName: "infoLeaveGroupAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showLeave
+                        actionEnabled: root.hasConversation
+                        danger: true
+                        iconName: "logout"
+                        caption: I18n.t("Rời nhóm", "Leave group")
+                        onTriggered: root.askConfirm("leave", "", "")
                     }
                 }
 
                 Rectangle {
-                    visible: ZaloClient.currentConversationIsGroup
+                    visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: ThemeManager.borderColor
                 }
 
-                ColumnLayout {
-                    id: autoDeleteSection
+                RowLayout {
+                    objectName: "autoDeleteSection"
                     visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    spacing: 8
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
+                    spacing: 6
 
-                    property double curTtl: 0
-                    readonly property list<int> ttlOptions: [0, 86400000, 604800000, 1209600000]
-                    readonly property list<var> ttlLabels: [I18n.t("Tắt", "Off"), I18n.t("1 ngày", "1 day"),
-                        I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
-                    function refreshTtl(): void {
-                        autoDeleteSection.curTtl = ZaloClient.conversationAutoDelete(ZaloClient.currentConversationId);
-                    }
-                    function ttlMs(index: int): int {
-                        return autoDeleteSection.ttlOptions[index];
-                    }
-                    function ttlIndex(): int {
-                        if (autoDeleteSection.curTtl <= 0) return 0;
-                        if (autoDeleteSection.curTtl < 604800000) return 1;
-                        if (autoDeleteSection.curTtl < 1209600000) return 2;
-                        return 3;
-                    }
-                    Component.onCompleted: autoDeleteSection.refreshTtl()
-                    Connections {
-                        target: ZaloClient
-                        function onConversationFlagsChanged() { autoDeleteSection.refreshTtl(); }
-                        function onCurrentConversationChanged() { autoDeleteSection.refreshTtl(); }
-                    }
-
-                    RowLayout {
+                    ZIcon { name: "timer"; size: 16; color: ThemeManager.accentTonalTextColor }
+                    ZText {
                         Layout.fillWidth: true
-                        spacing: 6
-                        ZIcon { name: "timer"; size: 16; color: ThemeManager.accentTonalTextColor }
-                        ZText {
-                            Layout.fillWidth: true
-                            text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.WordWrap
-                            Layout.minimumWidth: Theme.dp(90)
-                        }
-                        ZComboBox {
-                            id: ttlCombo
-                            chromeMinimumWidth: Theme.dp(72)
-                            model: autoDeleteSection.ttlLabels
-                            currentIndex: autoDeleteSection.ttlIndex()
-                            onActivated: function(idx: int) {
-                                ZaloClient.setConversationAutoDelete(ZaloClient.currentConversationId,
-                                                                     autoDeleteSection.ttlMs(idx));
-                            }
-                        }
+                        text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.WordWrap
+                        Layout.minimumWidth: Theme.dp(90)
+                    }
+                    ZComboBox {
+                        objectName: "ttlCombo"
+                        chromeMinimumWidth: Theme.dp(72)
+                        model: root.ttlLabels
+                        currentIndex: root.ttlIndex()
+                        onActivated: function(idx: int) { root.setTtlIndex(idx); }
                     }
                 }
 
@@ -968,7 +1019,6 @@ Rectangle {
                             }
                         }
                     }
-
 
                     Repeater {
                         model: VariantRowModel { rows: ZaloClient.reminders }
@@ -1047,6 +1097,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    visible: ZaloClient.currentConversationIsGroup && root.hasConversation
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: ThemeManager.borderColor
@@ -1255,6 +1306,12 @@ Rectangle {
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: ThemeManager.borderColor
+                }
+
                 ColumnLayout {
                     visible: root.hasConversation
                     Layout.fillWidth: true
@@ -1326,8 +1383,15 @@ Rectangle {
                         }
                     }
 
-                    RowLayout {
+                    Rectangle {
+                        Layout.fillWidth: true
                         Layout.topMargin: 8
+                        Layout.bottomMargin: 8
+                        Layout.preferredHeight: 1
+                        color: ThemeManager.borderColor
+                    }
+
+                    RowLayout {
                         spacing: 8
                         ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
                         ZText {
@@ -1356,8 +1420,15 @@ Rectangle {
                         }
                     }
 
-                    RowLayout {
+                    Rectangle {
+                        Layout.fillWidth: true
                         Layout.topMargin: 8
+                        Layout.bottomMargin: 8
+                        Layout.preferredHeight: 1
+                        color: ThemeManager.borderColor
+                    }
+
+                    RowLayout {
                         spacing: 8
                         ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
                         ZText {

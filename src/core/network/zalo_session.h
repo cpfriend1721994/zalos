@@ -190,6 +190,7 @@ public:
     void lockPoll(qint64 pollId, Callback cb);
 
     void changeGroupName(const QString& groupId, const QString& newName, Callback cb);
+    void updateGroupInfo(const QString& groupId, const QString& name, const QString& desc, Callback cb);
     void addUserToGroup(const QString& groupId, const QStringList& memberIds, Callback cb);
     void removeUserFromGroup(const QString& groupId, const QString& memberId, Callback cb);
     void leaveGroup(const QString& groupId, bool silent, Callback cb);
@@ -378,6 +379,7 @@ private:
                  const QHash<QString, QString>& extraQuery, int hostIndex);
     void pullServerQueues();
     void handleControls(const QJsonArray& controls, bool replayed = false);
+    void handleGroupEvents(const QJsonArray& events, bool replayed);
     void emitReactionArrays(const QJsonObject& data, bool users, bool groups, bool live);
     void emitMessageBuckets(const QJsonObject& data, bool isOld);
     QUrl makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion = true) const;

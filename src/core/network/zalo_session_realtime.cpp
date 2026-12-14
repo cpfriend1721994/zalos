@@ -667,6 +667,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
 
     if (cmd == 601 || cmd == 603 || cmd == 604) {
         handleControls(data.value("controls").toArray(), replayed);
+        handleGroupEvents(data.value("groupEvents").toArray(), replayed);
         emitReactionArrays(data, true, true, true);
     }
 }
@@ -782,6 +783,36 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
             }
             emit controlReceived(type, content.value("act").toString(), data, replayed);
         }
+    }
+}
+
+void ZaloSession::handleGroupEvents(const QJsonArray& events, bool replayed) {
+    for (const QJsonValue& v : events) {
+        const QJsonObject node = v.toObject();
+        const QJsonValue raw = node.value("data");
+        QJsonObject payload = raw.isString()
+            ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
+        if (payload.isEmpty()) continue;
+
+        QString outer = node.value("act_type").toString();
+        if (outer.isEmpty()) outer = node.value("act").toString();
+        QString inner = payload.value("act").toString();
+        if (inner.isEmpty()) inner = payload.value("act_type").toString();
+        if (inner.isEmpty()) inner = payload.value("type").toString();
+        inner = inner.trimmed().toLower();
+        outer = outer.trimmed().toLower();
+        const QString act = (!inner.isEmpty() && inner != "group_event") ? inner : outer;
+        if (act != "update" && act != "update_avatar") continue;
+
+        QJsonValue gid = payload.value("groupId");
+        if (gid.isUndefined()) gid = payload.value("group_id");
+        if (gid.isUndefined()) gid = payload.value("grid");
+        if (gid.isUndefined()) gid = node.value("groupId");
+        if (gid.isUndefined()) gid = node.value("grid");
+        if (gid.isUndefined()) continue;
+        payload.insert("groupId", gid);
+
+        emit controlReceived("group", act, QJsonValue(payload), replayed);
     }
 }
 

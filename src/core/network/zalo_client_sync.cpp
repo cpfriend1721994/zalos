@@ -160,7 +160,24 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
 
     if (act == "update") {
         const QString name = data.value("groupName").toString();
-        if (!name.isEmpty()) {
+        const bool nameChanged = !name.isEmpty() && name != m_groups.value(gid).name;
+        const bool hasDesc = data.contains("desc") || data.contains("gdesc") || data.contains("description");
+        if (hasDesc) {
+            QString desc = data.value("gdesc").toString();
+            if (desc.isEmpty()) desc = data.value("desc").toString();
+            if (desc.isEmpty()) desc = data.value("description").toString();
+            const bool known = m_groupDescs.contains(gid);
+            if (!known || m_groupDescs.value(gid) != desc) {
+                m_groupDescs.insert(gid, desc);
+                emit groupDescriptionChanged(gid);
+                if (known)
+                    addSystemNotice(gid, true, L("%1 đã cập nhật mô tả nhóm", "%1 updated the group description").arg(actorName), ts);
+            }
+        } else {
+            m_pendingDescActors.insert(gid, actorName);
+            loadGroupInfo({gid});
+        }
+        if (nameChanged) {
             m_groups[gid].name = name;
             applyProfileToConversation(gid);
             addSystemNotice(gid, true, L("%1 đã đổi tên nhóm thành \"%2\"", "%1 renamed the group to \"%2\"").arg(actorName, name), ts);

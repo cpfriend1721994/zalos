@@ -2625,7 +2625,7 @@ Rectangle {
                     }
                 }
                 ZMenuRow {
-                    visible: ZaloClient.currentConversationCanCreateGroup && ZaloClient.currentConversationIsGroup
+                    visible: ZaloClient.currentConversationCanCreateGroup && chatHeaderBar.canAddMembers
                     icon: "user_add"
                     label: I18n.t("Thêm thành viên vào nhóm", "Add member to group")
                     onTriggered: {

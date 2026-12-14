@@ -487,27 +487,6 @@ ColumnLayout {
     }
 
     Rectangle {
-        visible: ZaloClient.isLoggedIn
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
-
-    SettingsRow {
-        objectName: "splitPriorityInboxToggle"
-        visible: ZaloClient.isLoggedIn
-        title: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
-        subtitle: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
-                         "Syncs with your phone to separate lower-priority chats into Other")
-
-        ZSwitch {
-            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-            checked: ZaloClient.splitPriorityInbox
-            onToggled: (v) => ZaloClient.splitPriorityInbox = v
-        }
-    }
-
-    Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         color: ThemeManager.borderColor

@@ -3,72 +3,182 @@ import QtQuick
 import QtQuick.Layouts
 import Zalos
 
-ColumnLayout {
+Rectangle {
     id: contactCard
     property MessageExtraView extra
     property string mediaUrl
     property string text
     readonly property string uid: contactCard.extra.contactUid
     readonly property string phone: contactCard.extra.contactPhone
-    spacing: 8
-    Item {
-        Layout.fillWidth: true
-        implicitHeight: contactHeaderRow.implicitHeight
-        RowLayout {
-            id: contactHeaderRow
-            anchors.fill: parent
-            spacing: 10
-            ZAvatar {
-                size: 48
-                avatarUrl: contactCard.mediaUrl
-                name: contactCard.text
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                ZText {
-                    Layout.fillWidth: true
-                    text: contactCard.text
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSubtitle
-                    font.weight: Font.DemiBold
-                    color: contactHeaderMouse.containsMouse && contactCard.uid.length > 0
-                           ? Theme.zaloBlue : ThemeManager.textColor
-                }
-                ZText {
-                    Layout.fillWidth: true
-                    text: contactCard.phone.length > 0 ? contactCard.phone
-                          : (contactCard.extra.contactOfficial ? I18n.t("Official Account", "Official Account")
-                                                  : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
-                    color: ThemeManager.secondaryTextColor
-                }
-            }
-        }
-        MouseArea {
-            id: contactHeaderMouse
-            anchors.fill: parent
-            enabled: contactCard.uid.length > 0
-            hoverEnabled: true
-            cursorShape: contactCard.uid.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: if (contactCard.uid.length > 0) ZaloClient.viewProfile(contactCard.uid)
+    readonly property bool isSelf: contactCard.uid.length > 0 && contactCard.uid === ZaloClient.myUid
+    property string coverUrl: ""
+
+    function refreshCover(): void {
+        contactCard.coverUrl = ZaloClient.userCover(contactCard.uid);
+    }
+
+    Component.onCompleted: {
+        contactCard.refreshCover();
+        if (contactCard.uid.length > 0) ZaloClient.requestUserCover(contactCard.uid);
+    }
+
+    Connections {
+        target: ZaloClient
+        function onUserCoverChanged(userId: string): void {
+            if (userId === contactCard.uid) contactCard.refreshCover();
         }
     }
-    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
+
+    implicitWidth: Theme.dp(280)
+    implicitHeight: Theme.dp(72) + buttonRow.implicitHeight + Theme.dp(26)
+    radius: Theme.radiusLarge
+    color: "transparent"
+    border.width: 0
+    clip: true
+
+    Rectangle {
+        anchors.fill: parent
+        radius: contactCard.radius
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: ThemeManager.isDarkMode ? ThemeManager.surfaceColor : Theme.zaloBlue }
+            GradientStop { position: 1.0; color: ThemeManager.isDarkMode ? ThemeManager.cardBackgroundColor : Theme.zaloBlueHover }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: contactCard.coverUrl.length > 0
+        sourceComponent: Component {
+            Item {
+                anchors.fill: parent
+
+                ZRoundedImage {
+                    anchors.fill: parent
+                    radius: contactCard.radius
+                    source: contactCard.coverUrl
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: Theme.dp(600)
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: contactCard.radius
+                    opacity: 0.6
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#00000000" }
+                        GradientStop { position: 0.42; color: ThemeManager.surfaceColor }
+                        GradientStop { position: 1.0; color: ThemeManager.surfaceColor }
+                    }
+                }
+            }
+        }
+    }
+
+    Item {
+        id: cardHeader
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: Theme.dp(72)
+
+        MouseArea {
+            id: cardHeaderMouse
+            anchors.fill: parent
+            enabled: contactCard.uid.length > 0
+            cursorShape: contactCard.uid.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: ZaloClient.viewProfile(contactCard.uid)
+        }
+
+        ZAvatar {
+            id: cardAvatar
+            size: 48
+            avatarUrl: contactCard.mediaUrl
+            name: contactCard.text
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.dp(14)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.dp(12)
+        }
+
+        ZText {
+            id: cardName
+            anchors.left: cardAvatar.right
+            anchors.leftMargin: Theme.dp(10)
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.dp(14)
+            anchors.bottom: cardPhone.top
+            anchors.bottomMargin: Theme.dp(2)
+            text: contactCard.text
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontSubtitle
+            font.weight: Font.DemiBold
+            color: ThemeManager.textColor
+        }
+
+        ZText {
+            id: cardPhone
+            anchors.left: cardAvatar.right
+            anchors.leftMargin: Theme.dp(10)
+            anchors.right: copyPhoneIcon.visible ? copyPhoneIcon.left : parent.right
+            anchors.rightMargin: Theme.dp(6)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.dp(12)
+            text: contactCard.phone.length > 0 ? contactCard.phone
+                  : (contactCard.extra.contactOfficial ? I18n.t("Official Account", "Official Account")
+                                                       : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontSmall
+            color: ThemeManager.secondaryTextColor
+        }
+
+        ZIcon {
+            id: copyPhoneIcon
+            visible: contactCard.phone.length > 0
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.dp(14)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.dp(12)
+            name: "copy"
+            size: 14
+            color: ThemeManager.secondaryTextColor
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Theme.dp(6)
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    ZaloClient.copyText(contactCard.phone);
+                    ZaloClient.showNotice(I18n.t("Đã sao chép số điện thoại", "Phone number copied"));
+                }
+            }
+        }
+    }
+
     RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
+        id: buttonRow
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: cardHeader.bottom
+        anchors.leftMargin: Theme.dp(14)
+        anchors.rightMargin: Theme.dp(14)
+        anchors.topMargin: Theme.dp(12)
+        spacing: Theme.dp(8)
+
         ZButton {
             Layout.fillWidth: true
+            objectName: "contactCardMessageButton"
             variant: "primary"
-            enabled: contactCard.uid.length > 0 && contactCard.uid !== ZaloClient.myUid
+            iconName: "chat"
+            enabled: contactCard.uid.length > 0 && !contactCard.isSelf
             text: I18n.t("Nhắn tin", "Message")
             onClicked: ZaloClient.openConversationWithContact(contactCard.uid, contactCard.text, contactCard.mediaUrl)
         }
+
         ZButton {
             Layout.fillWidth: true
-            variant: "secondary"
+            objectName: "contactCardProfileButton"
+            variant: "primary"
+            iconName: "user"
             enabled: contactCard.uid.length > 0
             text: I18n.t("Xem hồ sơ", "View profile")
             onClicked: ZaloClient.viewProfile(contactCard.uid)

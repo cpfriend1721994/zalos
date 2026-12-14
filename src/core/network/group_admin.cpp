@@ -57,23 +57,71 @@ bool GroupAdmin::isOwner() const {
 }
 
 QVariantMap GroupAdmin::settings() const {
+    return settingsFor(m_groupId);
+}
+
+QVariantMap GroupAdmin::settingsFor(const QString& groupId) const {
     QVariantMap out;
-    const auto it = m_settings.constFind(m_groupId);
+    const auto it = m_settings.constFind(groupId);
     if (it == m_settings.cend()) return out;
     for (const QString& key : settingKeys()) out.insert(key, it->value(key).toInt() != 0);
     out.insert("addMemberOnly", it->value("addMemberOnly").toInt() != 0);
     return out;
 }
 
+bool GroupAdmin::canEditInfo(const QString& groupId) const {
+    if (groupId.isEmpty() || !m_hooks.myRole) return false;
+    const QString role = m_hooks.myRole(groupId);
+    if (role == QLatin1String("owner") || role == QLatin1String("admin")) return true;
+    if (role != QLatin1String("member")) return false;
+    const QVariantMap st = settingsFor(groupId);
+    return st.contains(QStringLiteral("blockName")) && !st.value(QStringLiteral("blockName")).toBool();
+}
+
+bool GroupAdmin::canAddMembers(const QString& groupId) const {
+    if (groupId.isEmpty() || !m_hooks.myRole) return false;
+    const QString role = m_hooks.myRole(groupId);
+    if (role == QLatin1String("owner") || role == QLatin1String("admin")) return true;
+    if (role != QLatin1String("member")) return false;
+    const QVariantMap st = settingsFor(groupId);
+    return st.contains(QStringLiteral("addMemberOnly")) && !st.value(QStringLiteral("addMemberOnly")).toBool();
+}
+
+void GroupAdmin::copyLinkFor(const QString& groupId) {
+    ZaloSession* s = session();
+    if (!s || groupId.isEmpty()) {
+        notice(t("Cần kết nối tới Zalo để sao chép link nhóm", "Connect to Zalo to copy the group link"));
+        return;
+    }
+    QPointer<GroupAdmin> self(this);
+    s->fetchGroupLink(groupId, [self](bool ok, const QJsonValue& data, const QString& e, int code) {
+        if (!self) return;
+        if (!ok) {
+            self->notice(self->t("Không lấy được link nhóm: ", "Could not get the group link: ") + self->err(e, code));
+            return;
+        }
+        const QJsonObject o = data.toObject();
+        const QString link = o.value("link").toString();
+        if (o.value("enabled").toInt() != 1 || link.isEmpty()) {
+            self->notice(self->t("Link nhóm đang tắt", "The group link is off"));
+            return;
+        }
+        if (QClipboard* cb = QGuiApplication::clipboard()) cb->setText(link);
+        self->notice(self->t("Đã sao chép link nhóm", "Group link copied"));
+    });
+}
+
 void GroupAdmin::rememberSettings(const QString& groupId, const QJsonObject& setting) {
     if (groupId.isEmpty() || setting.isEmpty()) return;
     if (m_settings.value(groupId) == setting) return;
     m_settings.insert(groupId, setting);
-    if (groupId == m_groupId) emit settingsChanged();
+    ++m_settingsRevision;
+    emit settingsChanged();
 }
 
 void GroupAdmin::reset() {
     m_settings.clear();
+    ++m_settingsRevision;
     closeManage();
     closeJoin();
 }
@@ -217,7 +265,8 @@ void GroupAdmin::setSetting(const QString& key, bool value) {
             return;
         }
         self->m_settings.insert(groupId, next);
-        if (groupId == self->m_groupId) emit self->settingsChanged();
+        ++self->m_settingsRevision;
+        emit self->settingsChanged();
     });
 }
 

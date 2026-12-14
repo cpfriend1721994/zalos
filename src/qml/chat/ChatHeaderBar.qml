@@ -11,6 +11,10 @@ Rectangle {
     property bool headerSearchOverflow: false
     property bool searchOpen: false
     property bool docsOpen: false
+    readonly property bool canAddMembers: {
+        ZaloClient.groupAdmin.settingsRevision;
+        return ZaloClient.currentConversationIsGroup && ZaloClient.groupAdmin.canAddMembers(ZaloClient.currentConversationId);
+    }
     signal docsToggleRequested()
     function openAddToGroups(): void {
         addToGroupsLoader.wanted = true;
@@ -150,7 +154,7 @@ Rectangle {
 
             ZIconButton {
                 id: btnAddMember
-                visible: ZaloClient.currentConversationCanCreateGroup && ZaloClient.currentConversationIsGroup && !bar.headerOverflow
+                visible: ZaloClient.currentConversationCanCreateGroup && bar.canAddMembers && !bar.headerOverflow
                 iconName: "user_add"
                 iconSize: 20
                 tooltip: I18n.t("Thêm thành viên vào nhóm", "Add member to group")

@@ -452,4 +452,28 @@ bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
     return true;
 }
 
+QVariantList ZaloClient::labelMemberCandidates() const {
+    QVariantList rows;
+    if (!m_conversationModel) return rows;
+    const QString cloudId = myCloudId();
+    for (const Models::ConversationItem& item : m_conversationModel->conversations()) {
+        if (item.id == cloudId || m_conversationModel->isOfficialConversation(item)) continue;
+        rows.append(QVariantMap{{QStringLiteral("id"), item.id},
+                                {QStringLiteral("name"), item.name},
+                                {QStringLiteral("avatar"), item.avatarUrl},
+                                {QStringLiteral("isGroup"), item.isGroup},
+                                {QStringLiteral("labelId"), item.labelId}});
+    }
+    return rows;
+}
+
+void ZaloClient::markLabelConversationsRead(int labelId) {
+    if (!m_conversationModel || labelId <= 0) return;
+    QStringList ids;
+    for (const Models::ConversationItem& item : m_conversationModel->conversations()) {
+        if (item.labelId == labelId && item.unreadCount > 0) ids << item.id;
+    }
+    for (const QString& id : std::as_const(ids)) markConversationRead(id);
+}
+
 }

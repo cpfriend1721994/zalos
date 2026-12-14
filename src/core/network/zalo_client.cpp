@@ -943,6 +943,8 @@ void ZaloClient::loadSession() {
         m_labelFolderBadge = QStringLiteral("tag");
     }
     m_labelFolderShowCount = settings.value("settings/labelFolderShowCount", false).toBool();
+    const QString conversationLabelStyle = settings.value("settings/conversationLabelStyle", QStringLiteral("icon")).toString();
+    m_conversationLabelStyle = conversationLabelStyle == QLatin1String("pill") ? conversationLabelStyle : QStringLiteral("icon");
     m_composerCompact = settings.value("settings/composerCompact", true).toBool();
     const QString savedMap = settings.value("settings/mapProvider", "google").toString();
     m_mapProvider = (savedMap == QLatin1String("google") || savedMap == QLatin1String("apple")
@@ -1016,6 +1018,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/labelFolderStyle", m_labelFolderStyle);
     settings.setValue("settings/labelFolderBadge", m_labelFolderBadge);
     settings.setValue("settings/labelFolderShowCount", m_labelFolderShowCount);
+    settings.setValue("settings/conversationLabelStyle", m_conversationLabelStyle);
     settings.setValue("settings/composerCompact", m_composerCompact);
     settings.setValue("settings/mapProvider", m_mapProvider);
     settings.setValue("settings/showBusinessButton", m_showBusinessButton);
@@ -1357,6 +1360,9 @@ void ZaloClient::logout(bool clearMedia) {
     m_currentConvName.clear();
     m_currentConvAvatar.clear();
     m_users.clear();
+    m_userCovers.clear();
+    m_groupDescs.clear();
+    m_userCoverPending.clear();
     m_groups.clear();
     m_groupVersions.clear();
     m_groupRosters.clear();
@@ -1707,6 +1713,16 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         QString avatar = g.value("avt").toString();
         if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
         m_groups[it.key()] = {g.value("name").toString(), avatar, g.value("totalMember").toInt()};
+        QString desc = g.value("desc").toString();
+        if (desc.isEmpty()) desc = g.value("gdesc").toString();
+        const QString pendingActor = m_pendingDescActors.take(it.key());
+        if (m_groupDescs.value(it.key()) != desc) {
+            m_groupDescs.insert(it.key(), desc);
+            emit groupDescriptionChanged(it.key());
+            if (!pendingActor.isEmpty())
+                addSystemNotice(it.key(), true, L("%1 đã cập nhật mô tả nhóm", "%1 updated the group description").arg(pendingActor),
+                                QDateTime::currentMSecsSinceEpoch());
+        }
         m_groupIds.insert(it.key());
         m_groupAdmin->rememberSettings(it.key(), g.value("setting").toObject());
         if (m_conversationModel->contains(it.key())) applyProfileToConversation(it.key());

@@ -28,6 +28,7 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showAddFriendModal
                                       || ZaloClient.ui.showCreateGroupModal
                                       || ZaloClient.ui.groupCallPickerId !== ""
+                                      || ZaloClient.ui.labelMembersId > 0
                                       || ZaloClient.ui.showForwardModal
                                       || ZaloClient.ui.showCreatePollModal
                                       || ZaloClient.groupAdmin.manageOpen
@@ -792,6 +793,7 @@ T.ApplicationWindow {
     LazyOverlay { id: myDocsProfileOverlay; z: 920; active: ZaloClient.ui.showMyDocsProfileModal; source: active ? Qt.resolvedUrl("modals/MyDocsProfileModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showAddFriendModal; source: active ? Qt.resolvedUrl("modals/AddFriendModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreateGroupModal; source: active ? Qt.resolvedUrl("modals/CreateGroupModal.qml") : "" }
+    LazyOverlay { z: 905; active: ZaloClient.ui.labelMembersId > 0; source: active ? Qt.resolvedUrl("modals/LabelMembersModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showForwardModal; source: active ? Qt.resolvedUrl("modals/ForwardMessageModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showCreatePollModal; source: active ? Qt.resolvedUrl("modals/CreatePollModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.groupCallPickerId !== ""; source: active ? Qt.resolvedUrl("modals/GroupCallPickerModal.qml") : "" }

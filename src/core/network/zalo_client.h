@@ -230,6 +230,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString labelFolderStyle READ labelFolderStyle WRITE setLabelFolderStyle NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString labelFolderBadge READ labelFolderBadge WRITE setLabelFolderBadge NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool labelFolderShowCount READ labelFolderShowCount WRITE setLabelFolderShowCount NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString conversationLabelStyle READ conversationLabelStyle WRITE setConversationLabelStyle NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString currentDeviceSummary READ currentDeviceSummary CONSTANT FINAL)
     Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY settingsChanged FINAL)
@@ -481,6 +482,8 @@ public:
     Q_INVOKABLE void lockPoll(qint64 pollId);
 
     Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
+    Q_INVOKABLE QString groupDescription(const QString& groupId) const { return m_groupDescs.value(groupId); }
+    Q_INVOKABLE void changeGroupDescription(const QString& groupId, const QString& desc);
     Q_INVOKABLE void addMemberToGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void addMembersToGroup(const QString& groupId, const QStringList& memberIds);
     Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
@@ -552,6 +555,8 @@ public:
     void setLabelFolderStyle(const QString& style);
     QString labelFolderBadge() const { return m_labelFolderBadge; }
     void setLabelFolderBadge(const QString& badge);
+    QString conversationLabelStyle() const { return m_conversationLabelStyle; }
+    void setConversationLabelStyle(const QString& style);
     bool labelFolderShowCount() const { return m_labelFolderShowCount; }
     void setLabelFolderShowCount(bool val);
     QString currentDeviceSummary() const;
@@ -766,6 +771,8 @@ public:
     Q_INVOKABLE void openSettings(const QString& initialTab = "appearance");
     Q_INVOKABLE void openUserProfile();
     Q_INVOKABLE void viewProfile(const QString& userId);
+    Q_INVOKABLE QString userCover(const QString& userId) const { return m_userCovers.value(userId); }
+    Q_INVOKABLE void requestUserCover(const QString& userId);
     Q_INVOKABLE void closeUserProfile();
     Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
     Q_INVOKABLE void loadMyQr();
@@ -924,6 +931,8 @@ public:
     Q_INVOKABLE void muteConversationFor(const QString& id, int seconds);
     Q_INVOKABLE void toggleUnreadMark(const QString& id);
     Q_INVOKABLE void markConversationRead(const QString& convId);
+    Q_INVOKABLE QVariantList labelMemberCandidates() const;
+    Q_INVOKABLE void markLabelConversationsRead(int labelId);
     Q_INVOKABLE int markAllConversationsRead();
     Q_INVOKABLE void consumeMention(const QString& msgId);
     QStringList currentMentionIds() const { return m_currentMentionIds; }
@@ -1082,6 +1091,8 @@ signals:
     void notice(const QString& message);
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();
+    void userCoverChanged(const QString& userId);
+    void groupDescriptionChanged(const QString& groupId);
     void chatBackgroundImageChanged();
     void attachmentStateChanged();
     void replyTargetChanged();
@@ -1351,6 +1362,10 @@ private:
     void syncCallTrayState();
 
     QHash<QString, Profile> m_users;
+    QHash<QString, QString> m_userCovers;
+    QHash<QString, QString> m_groupDescs;
+    QHash<QString, QString> m_pendingDescActors;
+    QSet<QString> m_userCoverPending;
     QHash<QString, Profile> m_groups;
     QSet<QString> m_friendIds;
     QSet<QString> m_groupIds;
@@ -1601,6 +1616,7 @@ private:
     bool m_showLabelFolders{false};
     QString m_labelFolderStyle{QStringLiteral("classic")};
     QString m_labelFolderBadge{QStringLiteral("tag")};
+    QString m_conversationLabelStyle{QStringLiteral("icon")};
     bool m_labelFolderShowCount{false};
     bool m_composerCompact{true};
     QString m_mapProvider{QStringLiteral("google")};

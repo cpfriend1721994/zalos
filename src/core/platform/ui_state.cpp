@@ -136,6 +136,18 @@ void UiState::openGroupCallPicker(const QString& groupId) {
     emit groupCallPickerChanged();
 }
 
+void UiState::setLabelMembers(int labelId) {
+    if (labelId <= 0 || m_labelMembersId == labelId) return;
+    m_labelMembersId = labelId;
+    emit labelMembersChanged();
+}
+
+void UiState::closeLabelMembers() {
+    if (m_labelMembersId == 0) return;
+    m_labelMembersId = 0;
+    emit labelMembersChanged();
+}
+
 void UiState::closeGroupCallPicker() {
     if (m_groupCallPickerId.isEmpty()) return;
     m_groupCallPickerId.clear();

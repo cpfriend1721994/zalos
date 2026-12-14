@@ -59,6 +59,7 @@ public:
     Q_INVOKABLE void reload();
     Q_INVOKABLE int labelOf(const QString& convId) const;
     Q_INVOKABLE void assign(const QString& convId, int labelId);
+    Q_INVOKABLE void setMembers(int labelId, const QStringList& convIds);
     Q_INVOKABLE QString create(const QString& text, const QString& color);
     Q_INVOKABLE QString edit(int labelId, const QString& text, const QString& color);
     Q_INVOKABLE void remove(int labelId);

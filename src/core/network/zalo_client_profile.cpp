@@ -89,6 +89,24 @@ void ZaloClient::openUserProfile() {
     viewProfile(m_myUid);
 }
 
+void ZaloClient::requestUserCover(const QString& userId) {
+    if (userId.isEmpty() || userId == myCloudId() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
+    if (m_userCovers.contains(userId) || m_userCoverPending.contains(userId)) return;
+    m_userCoverPending.insert(userId);
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchUserInfo({userId}, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_logoutGen) return;
+        m_userCoverPending.remove(userId);
+        if (!ok) return;
+        const QJsonObject changed = data.toObject().value("changed_profiles").toObject();
+        QJsonObject p = changed.value(userId).toObject();
+        if (p.isEmpty()) p = changed.value(userId + "_0").toObject();
+        const QString cover = backgroundOf(p);
+        m_userCovers.insert(userId, cover);
+        emit userCoverChanged(userId);
+    });
+}
+
 void ZaloClient::viewProfile(const QString& userId) {
     if (!userId.isEmpty() && userId == myCloudId()) {
         m_ui->setShowMyDocsProfileModal(true);
@@ -715,6 +733,26 @@ void ZaloClient::openForwardModal(const QString& msgId, const QString& previewTe
         return;
     }
     m_ui->openForward({QStringLiteral("message"), msgId, {}, previewText, {}});
+}
+
+void ZaloClient::changeGroupDescription(const QString& groupId, const QString& desc) {
+    if (groupId.isEmpty()) return;
+    const QString clean = desc.trimmed();
+    if (!m_isLoggedIn || !m_apiClient->session()) {
+        emit notice(L("Không đổi được mô tả nhóm: ", "Failed to change the group description: ") + friendlyError(QStringLiteral("not_logged_in")));
+        return;
+    }
+    const QString name = m_groups.value(groupId).name;
+    m_apiClient->session()->updateGroupInfo(groupId, name, clean, [this, groupId, clean](bool ok, const QJsonValue&, const QString& err, int) {
+        if (!m_isLoggedIn) return;
+        if (!ok) {
+            emit notice(L("Không đổi được mô tả nhóm: ", "Failed to change the group description: ") + friendlyError(err));
+            return;
+        }
+        m_groupDescs.insert(groupId, clean);
+        emit groupDescriptionChanged(groupId);
+        emit notice(L("Đã cập nhật mô tả nhóm", "Group description updated"));
+    });
 }
 
 void ZaloClient::changeGroupName(const QString& groupId, const QString& newName) {
@@ -1498,6 +1536,14 @@ void ZaloClient::setLabelFolderBadge(const QString& badge) {
     if (m_labelFolderBadge != badge) {
         m_labelFolderBadge = badge;
         setPref(QStringLiteral("settings/labelFolderBadge"), m_labelFolderBadge, &ZaloClient::settingsChanged);
+    }
+}
+
+void ZaloClient::setConversationLabelStyle(const QString& style) {
+    if (style != QLatin1String("icon") && style != QLatin1String("pill")) return;
+    if (m_conversationLabelStyle != style) {
+        m_conversationLabelStyle = style;
+        setPref(QStringLiteral("settings/conversationLabelStyle"), m_conversationLabelStyle, &ZaloClient::settingsChanged);
     }
 }
 
