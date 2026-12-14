@@ -218,7 +218,7 @@ Rectangle {
 
             ZButton {
                 objectName: "infoEditSave"
-                variant: "primary"
+                variant: "secondary"
                 text: I18n.t("Lưu", "Save")
                 onClicked: infoEditDialog.save()
             }

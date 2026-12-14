@@ -559,7 +559,7 @@ Item {
                             Layout.preferredHeight: 22
                             Layout.preferredWidth: badgeTxt.implicitWidth + 12
                             radius: 11
-                            color: ZaloClient.profileIsSelf
+                            color: ZaloClient.profileIsSelf || (!ZaloClient.profileIsInactive && !ZaloClient.profileIsOfficial)
                                    ? Theme.zaloBlueLight
                                    : ThemeManager.hoverColor
 
@@ -573,8 +573,8 @@ Item {
                                          : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
-                                color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText
-                                       : ThemeManager.secondaryTextColor
+                                color: ZaloClient.profileIsSelf || (!ZaloClient.profileIsInactive && !ZaloClient.profileIsOfficial)
+                                       ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                             }
                         }
                     }
@@ -739,7 +739,7 @@ Item {
                     ZButton {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
-                        variant: "tonal"
+                        variant: "primary"
                         iconName: "edit"
                         text: I18n.t("Chỉnh sửa thông tin", "Edit profile")
                         onClicked: {

@@ -109,7 +109,7 @@ T.ComboBox {
                 Layout.alignment: Qt.AlignVCenter
                 textFormat: Text.PlainText
                 text: VariantRoles.labelText(row.modelData, control.textRole)
-                color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                color: ThemeManager.textColor
                 font.family: VariantRoles.familyFor(row.modelData, control.fontFamilyRole, row.highlighted || control.currentIndex === row.index, control.font.family)
                 font.pixelSize: control.font.pixelSize
                 verticalAlignment: Text.AlignVCenter

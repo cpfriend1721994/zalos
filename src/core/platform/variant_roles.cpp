@@ -36,6 +36,16 @@ bool VariantRoles::roleBool(const QVariant& item, const QString& role) const {
     return item.toMap().value(role).toBool();
 }
 
+double VariantRoles::roleNumber(const QVariant& item, const QString& role) const {
+    if (role.isEmpty() || item.typeId() != QMetaType::QVariantMap) return 0.0;
+    return item.toMap().value(role).toDouble();
+}
+
+QVariant VariantRoles::roleValue(const QVariant& item, const QString& role) const {
+    if (role.isEmpty() || item.typeId() != QMetaType::QVariantMap) return {};
+    return item.toMap().value(role);
+}
+
 QString VariantRoles::familyFor(const QVariant& item, const QString& role, bool active, const QString& fallback) const {
     if (!active || role.isEmpty()) return fallback;
     const QString family = roleText(item, role);

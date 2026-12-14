@@ -1,6 +1,12 @@
 #include "views/message_extra_views.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <limits>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace Zalos::Core::Views {
 
@@ -95,6 +101,98 @@ QVariantList MediaTileView::viewerItems() const {
                                     {QStringLiteral("ts"), m_ts}}};
 }
 
+namespace {
+
+constexpr double kRunGap = 4.0;
+constexpr double kStickerSide = 130.0;
+constexpr double kNarrowRunWidth = 260.0;
+constexpr double kWideRunWidth = 400.0;
+constexpr double kNarrowRunAspect = 0.75;
+constexpr double kWideRunAspect = 1.5;
+
+double runTargetAspect(double width) {
+    const double t = std::clamp((width - kNarrowRunWidth) / (kWideRunWidth - kNarrowRunWidth), 0.0, 1.0);
+    return kNarrowRunAspect + (kWideRunAspect - kNarrowRunAspect) * t;
+}
+
+std::vector<std::size_t> linearPartition(const std::vector<double>& weights, std::size_t parts) {
+    const std::size_t n = weights.size();
+    std::vector<double> prefix(n + 1, 0.0);
+    for (std::size_t i = 0; i < n; ++i) prefix[i + 1] = prefix[i] + weights[i];
+    const double inf = std::numeric_limits<double>::infinity();
+    std::vector<std::vector<double>> best(parts + 1, std::vector<double>(n + 1, inf));
+    std::vector<std::vector<std::size_t>> cut(parts + 1, std::vector<std::size_t>(n + 1, 0));
+    best[0][0] = 0.0;
+    for (std::size_t p = 1; p <= parts; ++p)
+        for (std::size_t i = p; i <= n; ++i)
+            for (std::size_t j = p - 1; j < i; ++j) {
+                const double cost = std::max(best[p - 1][j], prefix[i] - prefix[j]);
+                if (cost < best[p][i]) {
+                    best[p][i] = cost;
+                    cut[p][i] = j;
+                }
+            }
+    std::vector<std::size_t> counts(parts, 0);
+    std::size_t end = n;
+    for (std::size_t p = parts; p >= 1; --p) {
+        const std::size_t start = cut[p][end];
+        counts[p - 1] = end - start;
+        end = start;
+    }
+    return counts;
+}
+
+struct JustifiedRows {
+    std::vector<std::size_t> counts;
+    std::vector<double> heights;
+    double height{0.0};
+};
+
+std::optional<JustifiedRows> justifyRows(const std::vector<double>& aspects, std::size_t parts, double width) {
+    JustifiedRows out;
+    out.counts = linearPartition(aspects, parts);
+    std::size_t start = 0;
+    for (std::size_t count : out.counts) {
+        double sum = 0.0;
+        for (std::size_t i = start; i < start + count; ++i) sum += aspects[i];
+        const double span = width - kRunGap * static_cast<double>(count - 1);
+        if (span <= 0.0) return std::nullopt;
+        const double rowHeight = span / sum;
+        out.heights.push_back(rowHeight);
+        out.height += rowHeight;
+        start += count;
+    }
+    out.height += kRunGap * static_cast<double>(parts - 1);
+    return out;
+}
+
+std::optional<JustifiedRows> bestJustifiedRows(const std::vector<double>& aspects, double width, double maxHeight) {
+    const double target = runTargetAspect(width);
+    std::optional<JustifiedRows> best;
+    bool bestFits = false;
+    double bestKey = std::numeric_limits<double>::infinity();
+    for (std::size_t parts = 1; parts <= aspects.size(); ++parts) {
+        auto candidate = justifyRows(aspects, parts, width);
+        if (!candidate) continue;
+        const bool fits = candidate->height <= maxHeight;
+        const double key = fits ? std::abs(std::log(width / candidate->height) - std::log(target)) : candidate->height;
+        if (!best || (fits && !bestFits) || (fits == bestFits && key < bestKey)) {
+            best = std::move(candidate);
+            bestFits = fits;
+            bestKey = key;
+        }
+    }
+    return best;
+}
+
+QVariantMap runCell(MediaTileView* tile, double width, double height) {
+    return QVariantMap{{QStringLiteral("tile"), QVariant::fromValue<QObject*>(tile)},
+                       {QStringLiteral("width"), width},
+                       {QStringLiteral("height"), height}};
+}
+
+}
+
 MediaRunView::MediaRunView(QObject* parent) : QObject(parent) {}
 
 void MediaRunView::setSource(const QVariant& value) {
@@ -105,10 +203,70 @@ void MediaRunView::setSource(const QVariant& value) {
     emit changed();
 }
 
-qreal MediaRunView::baseWidth() const {
-    qreal total = 0.0;
-    for (const MediaTileView* tile : m_tiles.active) total += tile->isSticker() ? 130.0 : 150.0;
-    return total;
+static double photoAspect(const MediaTileView* tile) {
+    const QVariantMap map = tile->source().toMap();
+    const double w = map.value(QStringLiteral("mediaW")).toDouble();
+    const double h = map.value(QStringLiteral("mediaH")).toDouble();
+    if (w <= 0.0 || h <= 0.0) return 1.0;
+    return std::min(std::max(w / h, 0.5), 2.0);
+}
+
+QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const {
+    std::vector<MediaTileView*> photos;
+    std::vector<MediaTileView*> stickers;
+    for (MediaTileView* tile : m_tiles.active) (tile->isSticker() ? stickers : photos).push_back(tile);
+
+    const auto stickersPerRow = std::max<std::size_t>(
+        1, static_cast<std::size_t>(std::floor((availableWidth + kRunGap) / (kStickerSide + kRunGap))));
+    const std::size_t stickerRowCount = (stickers.size() + stickersPerRow - 1) / stickersPerRow;
+    const double stickerBlock = stickerRowCount == 0
+        ? 0.0
+        : static_cast<double>(stickerRowCount) * kStickerSide + static_cast<double>(stickerRowCount - 1) * kRunGap;
+
+    QVariantList rows;
+    double width = 0.0;
+    double height = 0.0;
+    auto addRow = [&rows, &width, &height](const QVariantList& cells, double rowWidth, double rowHeight) {
+        if (!rows.isEmpty()) height += kRunGap;
+        rows.append(QVariantMap{{QStringLiteral("cells"), cells},
+                                {QStringLiteral("width"), rowWidth},
+                                {QStringLiteral("height"), rowHeight}});
+        width = std::max(width, rowWidth);
+        height += rowHeight;
+    };
+
+    if (!photos.empty()) {
+        const double budget = maxHeight - stickerBlock - (stickerRowCount > 0 ? kRunGap : 0.0);
+        std::vector<double> aspects;
+        aspects.reserve(photos.size());
+        for (const MediaTileView* photo : photos) aspects.push_back(photoAspect(photo));
+        if (const auto block = bestJustifiedRows(aspects, availableWidth, budget)) {
+            std::size_t start = 0;
+            for (std::size_t r = 0; r < block->counts.size(); ++r) {
+                const std::size_t count = block->counts[r];
+                const double rowHeight = block->heights[r];
+                QVariantList cells;
+                double rowWidth = kRunGap * static_cast<double>(count - 1);
+                for (std::size_t i = start; i < start + count; ++i) {
+                    const double cellWidth = aspects[i] * rowHeight;
+                    cells.append(runCell(photos[i], cellWidth, rowHeight));
+                    rowWidth += cellWidth;
+                }
+                addRow(cells, rowWidth, rowHeight);
+                start += count;
+            }
+        }
+    }
+
+    for (std::size_t start = 0; start < stickers.size(); start += stickersPerRow) {
+        const std::size_t end = std::min(stickers.size(), start + stickersPerRow);
+        QVariantList cells;
+        for (std::size_t i = start; i < end; ++i) cells.append(runCell(stickers[i], kStickerSide, kStickerSide));
+        const double rowWidth = static_cast<double>(end - start) * kStickerSide + static_cast<double>(end - start - 1) * kRunGap;
+        addRow(cells, rowWidth, kStickerSide);
+    }
+
+    return QVariantMap{{QStringLiteral("width"), width}, {QStringLiteral("height"), height}, {QStringLiteral("rows"), rows}};
 }
 
 QVariantList MediaRunView::tiles() const {

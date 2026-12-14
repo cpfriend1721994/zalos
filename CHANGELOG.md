@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Conversation Info:** the title and the close button are gone; the back arrow stays in the compact window. Poll and Create group are removed for direct chats, and Hide chat moved into the top row. Reminders, Photos/Videos, Files and Links always show their count, for example (0), and the sections are separated by thin dividers.
 - **Find & Add Friends:** the note at the bottom of the window is merged into the description.
 - **Settings Tabs:** the settings sidebar shows all its tabs without scrolling when the window is tall enough.
+- **Group Info Save:** the Save button in group info editing matches the Change photo and Cancel buttons.
+- **Profile Buttons:** Edit profile has the same style as Chat, and the Friend and Stranger badges have the same style as the You badge.
+- **Photo Collage:** several photos sent together form one collage that fits inside the bubble. It is wide when the chat is wide and taller when the chat takes half the screen, and it never grows past a fixed height.
 
 ### Fixed
 
@@ -36,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **QR Codes:** loading your QR picture and opening a personal QR link now go through the same address checks as other pictures and links from the internet, with a size limit on the QR picture.
 - **Forwarding:** forwarding a message to several chats no longer leaks memory each time.
 - **Phone History Sync:** a batch of history sent by the phone is saved to disk in the background, so the window stays responsive during a large sync, and a batch over 64 MB is refused before it is fully received.
+- **Font Picker:** the selected font in the list shows its name again.
 
 ### Optimized
 

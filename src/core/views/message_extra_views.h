@@ -96,7 +96,6 @@ class MediaRunView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
-    Q_PROPERTY(qreal baseWidth READ baseWidth NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList tiles READ tiles NOTIFY changed FINAL)
 
 public:
@@ -104,8 +103,8 @@ public:
     QVariant source() const { return m_source; }
     void setSource(const QVariant& value);
     int count() const { return static_cast<int>(m_tiles.size()); }
-    qreal baseWidth() const;
     QVariantList tiles() const;
+    Q_INVOKABLE QVariantMap layoutRun(qreal availableWidth, qreal maxHeight) const;
 
 signals:
     void changed();

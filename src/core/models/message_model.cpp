@@ -169,6 +169,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                 const auto& t = m_items.at(r);
                 tiles.append(QVariantMap{{"msgId", t.id}, {"messageType", t.messageType}, {"mediaUrl", t.mediaUrl},
                                          {"href", t.href}, {"animatedUrl", t.extra.value("animatedUrl")}, {"sticker", t.extra.value("sticker")},
+                                         {"mediaW", t.extra.value("mediaW")}, {"mediaH", t.extra.value("mediaH")},
                                          {"isMine", t.isMine}, {"senderName", t.senderName}, {"ts", t.ts}});
             }
             return tiles;
