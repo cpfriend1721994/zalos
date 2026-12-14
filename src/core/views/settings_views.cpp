@@ -134,6 +134,10 @@ QVariant OptionListModel::data(const QModelIndex& index, int role) const {
     case ValueRole: return row.value;
     case LabelRole: return row.label;
     case FamilyRole: return row.family;
+    case Qt::DisplayRole:
+        return QVariantMap{{QStringLiteral("value"), row.value},
+                           {QStringLiteral("label"), row.label},
+                           {QStringLiteral("family"), row.family}};
     }
     return {};
 }
