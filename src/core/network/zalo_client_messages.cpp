@@ -1209,22 +1209,27 @@ void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
     sendTextTo(convId, currentConversationIsGroup(), cleanText, {}, {}, {}, {});
 }
 
-void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
-                            const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
-                            const QJsonObject& quoted, const QJsonArray& styles) {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+Models::MessageItem ZaloClient::newLocalOutgoingItem(qint64 now) {
     Models::MessageItem local;
     local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
     m_lastClientId = qMax(now, m_lastClientId + 1);
     local.cliMsgId = QString::number(m_lastClientId);
-    local.text = cleanText;
     local.ts = now;
     local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
     local.isMine = true;
     local.senderId = m_myUid;
     local.senderName = m_userName;
-    local.senderAvatar = m_userAvatar;
     local.status = QStringLiteral("sending");
+    return local;
+}
+
+void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
+                            const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
+                            const QJsonObject& quoted, const QJsonArray& styles) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    Models::MessageItem local = newLocalOutgoingItem(now);
+    local.text = cleanText;
+    local.senderAvatar = m_userAvatar;
     if (isGroup) local.mentions = localMentions;
     if (!styles.isEmpty()) local.extra.insert("styles", styles.toVariantList());
     if (m_composerUrgency > 0) {

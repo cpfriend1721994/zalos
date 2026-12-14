@@ -1397,6 +1397,27 @@ QVariant unwrapDbusVariant(QVariant v) {
     return v;
 }
 
+using PortalReadHandler = std::function<void(ThemeManager*, const QDBusPendingReply<QDBusVariant>&)>;
+
+void readPortalSetting(ThemeManager* owner, const QString& ns, const QString& key, PortalReadHandler onReply) {
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "Read"
+    );
+    msg << ns << key;
+
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
+    auto* watcher = new QDBusPendingCallWatcher(pending, owner);
+    QPointer<ThemeManager> self(owner);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, owner, [self, watcher, onReply]() {
+        watcher->deleteLater();
+        if (!self) return;
+        onReply(self.data(), QDBusPendingReply<QDBusVariant>(*watcher));
+    });
+}
+
 }
 
 bool ThemeManager::gtkDarkFromSettingsIni(const QByteArray& content, bool* known) {
@@ -1495,32 +1516,19 @@ void ThemeManager::detectSystemAccentColor() {
         applySystemAccentColor(QColor());
     }
 
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "Read"
-    );
-    msg << "org.freedesktop.appearance" << "accent-color";
-
-    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
-    auto* watcher = new QDBusPendingCallWatcher(pending, this);
-    QPointer<ThemeManager> self(this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher]() {
-        watcher->deleteLater();
-        if (!self) return;
-        QColor detectedAccent;
-        QDBusPendingReply<QDBusVariant> reply = *watcher;
-        if (reply.isValid()) {
-            detectedAccent = portalAccentFromVariant(reply.value().variant());
-        }
-        if (detectedAccent.isValid()) {
-            AppSettings::setValue("appearance/cachedAccentColor", detectedAccent.name());
-            self->applySystemAccentColor(detectedAccent);
-        } else {
-            self->applySystemAccentColor(QColor());
-        }
-    });
+    readPortalSetting(this, QStringLiteral("org.freedesktop.appearance"), QStringLiteral("accent-color"),
+        [](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
+            QColor detectedAccent;
+            if (reply.isValid()) {
+                detectedAccent = portalAccentFromVariant(reply.value().variant());
+            }
+            if (detectedAccent.isValid()) {
+                AppSettings::setValue("appearance/cachedAccentColor", detectedAccent.name());
+                self->applySystemAccentColor(detectedAccent);
+            } else {
+                self->applySystemAccentColor(QColor());
+            }
+        });
 }
 
 void ThemeManager::detectKdeTheme() {
@@ -1601,58 +1609,33 @@ bool ThemeManager::fallbackLocalDarkMode() {
 }
 
 void ThemeManager::detectGnomeOrPortalTheme() {
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "Read"
-    );
-    msg << "org.freedesktop.appearance" << "color-scheme";
-
-    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
-    auto* watcher = new QDBusPendingCallWatcher(pending, this);
-    QPointer<ThemeManager> self(this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher]() {
-        watcher->deleteLater();
-        if (!self) return;
-        QDBusPendingReply<QDBusVariant> reply = *watcher;
-        const bool portalReplied = reply.isValid();
-        if (portalReplied) {
-            bool known = false;
-            const bool dark = portalColorSchemeFromVariant(reply.value().variant(), &known);
-            if (known) {
-                self->applyPortalDarkMode(dark);
-                return;
-            }
-        }
-
-        QDBusMessage gnomePortalMsg = QDBusMessage::createMethodCall(
-            "org.freedesktop.portal.Desktop",
-            "/org/freedesktop/portal/desktop",
-            "org.freedesktop.portal.Settings",
-            "Read"
-        );
-        gnomePortalMsg << "org.gnome.desktop.interface" << "color-scheme";
-
-        QDBusPendingCall gnomePending = QDBusConnection::sessionBus().asyncCall(gnomePortalMsg, 3000);
-        auto* gnomeWatcher = new QDBusPendingCallWatcher(gnomePending, self);
-        connect(gnomeWatcher, &QDBusPendingCallWatcher::finished, self, [self, gnomeWatcher, portalReplied]() {
-            gnomeWatcher->deleteLater();
-            if (!self) return;
-            QDBusPendingReply<QDBusVariant> gnomeReply = *gnomeWatcher;
-            if (gnomeReply.isValid()) {
+    readPortalSetting(this, QStringLiteral("org.freedesktop.appearance"), QStringLiteral("color-scheme"),
+        [](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
+            const bool portalReplied = reply.isValid();
+            if (portalReplied) {
                 bool known = false;
-                const bool dark = portalColorSchemeFromVariant(gnomeReply.value().variant(), &known);
+                const bool dark = portalColorSchemeFromVariant(reply.value().variant(), &known);
                 if (known) {
                     self->applyPortalDarkMode(dark);
                     return;
                 }
             }
-            if (!self->fallbackLocalDarkMode() && portalReplied) {
-                self->applyPortalDarkMode(false);
-            }
+
+            readPortalSetting(self, QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("color-scheme"),
+                [portalReplied](ThemeManager* s, const QDBusPendingReply<QDBusVariant>& gnomeReply) {
+                    if (gnomeReply.isValid()) {
+                        bool known = false;
+                        const bool dark = portalColorSchemeFromVariant(gnomeReply.value().variant(), &known);
+                        if (known) {
+                            s->applyPortalDarkMode(dark);
+                            return;
+                        }
+                    }
+                    if (!s->fallbackLocalDarkMode() && portalReplied) {
+                        s->applyPortalDarkMode(false);
+                    }
+                });
         });
-    });
 }
 
 QString ThemeManager::familyFromFontSpec(const QString& spec) {
@@ -1792,35 +1775,22 @@ void ThemeManager::applyWindowButtonLayout(const QString& spec, bool persist) {
 
 void ThemeManager::detectWindowButtonLayout() {
     if (isKdeSession()) return;
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "Read"
-    );
-    msg << "org.gnome.desktop.wm.preferences" << "button-layout";
-
-    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
-    auto* watcher = new QDBusPendingCallWatcher(pending, this);
-    QPointer<ThemeManager> self(this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher]() {
-        watcher->deleteLater();
-        if (!self) return;
-        QString spec;
-        QDBusPendingReply<QDBusVariant> reply = *watcher;
-        if (reply.isValid()) {
-            spec = unwrapDbusVariant(reply.value().variant()).toString().trimmed();
-        }
-        if (spec.isEmpty()) {
-            spec = readGtkIniValue(QStringLiteral("gtk-decoration-layout"));
-        }
-        if (!spec.isEmpty()) {
-            self->applyWindowButtonLayout(spec, true);
-        } else {
-            AppSettings::removeKey(QStringLiteral("appearance/cachedButtonLayout"));
-            self->applyWindowButtonLayout(QString(), false);
-        }
-    });
+    readPortalSetting(this, QStringLiteral("org.gnome.desktop.wm.preferences"), QStringLiteral("button-layout"),
+        [](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
+            QString spec;
+            if (reply.isValid()) {
+                spec = unwrapDbusVariant(reply.value().variant()).toString().trimmed();
+            }
+            if (spec.isEmpty()) {
+                spec = readGtkIniValue(QStringLiteral("gtk-decoration-layout"));
+            }
+            if (!spec.isEmpty()) {
+                self->applyWindowButtonLayout(spec, true);
+            } else {
+                AppSettings::removeKey(QStringLiteral("appearance/cachedButtonLayout"));
+                self->applyWindowButtonLayout(QString(), false);
+            }
+        });
 }
 
 QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
@@ -1924,25 +1894,12 @@ void ThemeManager::detectSystemFont() {
         applyDetectedFont(pickUiFont({gtkSpec, kdeSpec}));
     }
 
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "Read"
-    );
-    msg << "org.gnome.desktop.interface" << "font-name";
-
-    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
-    auto* watcher = new QDBusPendingCallWatcher(pending, this);
-    QPointer<ThemeManager> self(this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher, gtkSpec, kdeSpec]() {
-        watcher->deleteLater();
-        if (!self) return;
-        QString portalSpec;
-        QDBusPendingReply<QDBusVariant> reply = *watcher;
-        if (reply.isValid()) portalSpec = unwrapDbusVariant(reply.value().variant()).toString();
-        self->applyDetectedFont(pickUiFont({portalSpec, gtkSpec, kdeSpec}));
-    });
+    readPortalSetting(this, QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("font-name"),
+        [gtkSpec, kdeSpec](ThemeManager* self, const QDBusPendingReply<QDBusVariant>& reply) {
+            QString portalSpec;
+            if (reply.isValid()) portalSpec = unwrapDbusVariant(reply.value().variant()).toString();
+            self->applyDetectedFont(pickUiFont({portalSpec, gtkSpec, kdeSpec}));
+        });
 }
 
 void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key) {

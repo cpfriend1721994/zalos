@@ -8,6 +8,7 @@ T.Slider {
     implicitHeight: Theme.dp(24)
 
     background: Rectangle {
+        id: groove
         x: control.leftPadding
         y: control.topPadding + control.availableHeight / 2 - height / 2
         width: control.availableWidth
@@ -16,8 +17,8 @@ T.Slider {
         color: ThemeManager.controlBorderColor
 
         Rectangle {
-            width: control.visualPosition * parent.width
-            height: parent.height
+            width: control.visualPosition * groove.width
+            height: groove.height
             radius: height / 2
             color: ThemeManager.accentColor
         }

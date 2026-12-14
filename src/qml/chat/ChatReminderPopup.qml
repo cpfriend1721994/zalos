@@ -48,6 +48,7 @@ ZPopup {
     }
 
     contentItem: Flickable {
+        id: reminderFlick
         clip: true
         contentWidth: width
         contentHeight: reminderCol.implicitHeight
@@ -55,7 +56,7 @@ ZPopup {
 
         ColumnLayout {
             id: reminderCol
-            width: parent.width
+            width: reminderFlick.contentWidth
             spacing: 8
 
         ZText {

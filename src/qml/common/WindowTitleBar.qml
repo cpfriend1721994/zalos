@@ -29,18 +29,18 @@ Rectangle {
     color: ThemeManager.surfaceColor
 
     Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.left: root.left
+        anchors.right: root.right
+        anchors.bottom: root.bottom
         height: 1
         color: ThemeManager.borderColor
     }
 
     Item {
-        anchors.left: leftRepeater.count > 0 ? leftButtonsRow.right : parent.left
-        anchors.right: rightRepeater.count > 0 ? rightButtonsRow.left : parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.left: leftRepeater.count > 0 ? leftButtonsRow.right : root.left
+        anchors.right: rightRepeater.count > 0 ? rightButtonsRow.left : root.right
+        anchors.top: root.top
+        anchors.bottom: root.bottom
 
         DragHandler {
             target: null
@@ -78,9 +78,9 @@ Rectangle {
     Row {
         id: leftButtonsRow
         objectName: "titleBarLeftButtons"
-        anchors.left: parent.left
+        anchors.left: root.left
         anchors.leftMargin: Theme.dp(6)
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         spacing: Theme.dp(6)
         visible: leftRepeater.count > 0
 
@@ -97,7 +97,7 @@ Rectangle {
         x: root.iconOnRight
            ? Math.max(0, root.width - width - Theme.dp(10))
            : (leftRepeater.count > 0 ? (leftButtonsRow.x + leftButtonsRow.width + Theme.dp(8)) : Theme.dp(10))
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         source: "qrc:/Zalos/assets/icons/zalos.svg"
         sourceSize.width: Math.ceil(Theme.dp(16) * Screen.devicePixelRatio)
         sourceSize.height: Math.ceil(Theme.dp(16) * Screen.devicePixelRatio)
@@ -116,7 +116,7 @@ Rectangle {
                                      : (rightRepeater.count > 0 ? (rightButtonsRow.x - Theme.dp(8)) : (root.width - Theme.dp(10)))
         x: Math.max(minX, Math.min((root.width - width) / 2, maxX - width))
         width: Math.min(implicitWidth, Math.max(0, maxX - minX))
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         text: root.window ? root.window.title : ""
         elide: Text.ElideRight
         font.weight: Font.DemiBold
@@ -126,9 +126,9 @@ Rectangle {
     Row {
         id: rightButtonsRow
         objectName: "titleBarRightButtons"
-        anchors.right: parent.right
+        anchors.right: root.right
         anchors.rightMargin: Theme.dp(6)
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         spacing: Theme.dp(6)
         visible: rightRepeater.count > 0
 

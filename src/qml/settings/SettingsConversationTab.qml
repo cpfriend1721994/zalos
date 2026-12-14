@@ -18,7 +18,7 @@ ColumnLayout {
         ZSwitch {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             checked: ZaloClient.splitPriorityInbox
-            onToggled: (v) => ZaloClient.splitPriorityInbox = v
+            onToggled: function(v: bool): void { ZaloClient.splitPriorityInbox = v; }
         }
     }
 

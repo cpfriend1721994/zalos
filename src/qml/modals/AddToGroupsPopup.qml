@@ -57,8 +57,8 @@ ZPopup {
             Layout.fillWidth: true
             placeholderText: I18n.t("Tìm nhóm", "Search groups")
             rightPadding: groupSearchClear.visible ? groupSearchClear.width + 8 : 10
-            Keys.onEscapePressed: event => {
-                if (groupSearch.text.length > 0) {
+            Keys.onEscapePressed: function(event: KeyEvent): void {
+                if (groupSearch.length > 0) {
                     groupSearch.text = "";
                     event.accepted = true;
                 } else {
@@ -68,12 +68,12 @@ ZPopup {
             ZIconButton {
                 id: groupSearchClear
                 objectName: "groupPickerSearchClear"
-                anchors.right: parent.right
+                anchors.right: groupSearch.right
                 anchors.rightMargin: Theme.dp(4)
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: groupSearch.verticalCenter
                 width: Theme.dp(28)
                 height: Theme.dp(28)
-                visible: groupSearch.text.length > 0
+                visible: groupSearch.length > 0
                 iconName: "close"
                 iconSize: 12
                 tooltip: I18n.t("Xóa tìm kiếm", "Clear search")
@@ -158,7 +158,7 @@ ZPopup {
             }
             ZEmptyState {
                 anchors.centerIn: parent
-                width: parent.width - Theme.dp(24)
+                width: groupList.contentItem.width - Theme.dp(24)
                 visible: groupList.count === 0
                 iconName: root.groupCount === 0 ? "group_add" : "search"
                 title: root.groupCount === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")

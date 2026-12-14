@@ -51,13 +51,6 @@ Item {
         font.weight: Font.DemiBold
     }
 
-    component Hint: ZText {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
-    }
-
     component SettingRow: RowLayout {
         id: settingRow
         required property string sKey
@@ -75,7 +68,7 @@ Item {
         ZSwitch {
             enabled: root.canEdit && root.settingsKnown
             checked: settingRow.sInverted ? !settingRow.serverValue : settingRow.serverValue
-            onToggled: (on) => ZaloClient.groupAdmin.setSetting(settingRow.sKey, settingRow.sInverted ? !on : on)
+            onToggled: function(on: bool): void { ZaloClient.groupAdmin.setSetting(settingRow.sKey, settingRow.sInverted ? !on : on); }
         }
     }
 
@@ -181,13 +174,13 @@ Item {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
                         ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: linkLoadingRow.visible }
-                        Hint { text: I18n.t("Đang tải…", "Loading…") }
+                        SettingsSectionHint { text: I18n.t("Đang tải…", "Loading…") }
                     }
-                    Hint {
+                    SettingsSectionHint {
                         visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && !ZaloClient.isLoggedIn
                         text: I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
                     }
-                    Hint {
+                    SettingsSectionHint {
                         visible: ZaloClient.groupAdmin.link.error === true
                         text: I18n.t("Không tải được link tham gia. Kiểm tra kết nối rồi thử lại.",
                                      "The invite link could not be loaded. Check your connection and try again.")
@@ -220,7 +213,7 @@ Item {
                             color: Theme.linkColor
                         }
                     }
-                    Hint {
+                    SettingsSectionHint {
                         visible: ZaloClient.groupAdmin.link.loaded === true && ZaloClient.groupAdmin.link.enabled !== true && ZaloClient.groupAdmin.link.error !== true
                         text: root.canEdit ? I18n.t("Link tham gia đang tắt. Bật để mọi người có link đều xin vào được nhóm.",
                                                     "The invite link is off. Turn it on so anyone with the link can ask to join.")
@@ -262,9 +255,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
                         ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: settingsLoadingRow.visible }
-                        Hint { text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…") }
+                        SettingsSectionHint { text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…") }
                     }
-                    Hint {
+                    SettingsSectionHint {
                         visible: root.settingsKnown && !root.canEdit
                         text: I18n.t("Chỉ trưởng hoặc phó nhóm thay đổi được các cài đặt này.",
                                      "Only the owner or deputies can change these settings.")
@@ -295,9 +288,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
                         ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: pendingLoadingRow.visible }
-                        Hint { text: I18n.t("Đang tải…", "Loading…") }
+                        SettingsSectionHint { text: I18n.t("Đang tải…", "Loading…") }
                     }
-                    Hint {
+                    SettingsSectionHint {
                         visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && ZaloClient.groupAdmin.pendingLoaded
                         text: ZaloClient.social.groupSettings.flag("joinAppr") ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
                               : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
@@ -331,9 +324,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
                         ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: blockedLoadingRow.visible }
-                        Hint { text: I18n.t("Đang tải…", "Loading…") }
+                        SettingsSectionHint { text: I18n.t("Đang tải…", "Loading…") }
                     }
-                    Hint {
+                    SettingsSectionHint {
                         visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && ZaloClient.groupAdmin.blockedLoaded
                         text: I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
                                      "Nobody is blocked. Blocked people cannot join the group again.")

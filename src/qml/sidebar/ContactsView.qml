@@ -88,9 +88,9 @@ Rectangle {
 
         RowLayout {
             id: categoryRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: cat.left
+            anchors.right: cat.right
+            anchors.verticalCenter: cat.verticalCenter
             anchors.leftMargin: Theme.dp(12)
             anchors.rightMargin: Theme.dp(12)
             spacing: Theme.dp(12)
@@ -153,6 +153,7 @@ Rectangle {
         spacing: 0
 
         Rectangle {
+            id: listPane
             visible: !root.compact
             Layout.preferredWidth: Theme.sidebarWidth
             Layout.minimumWidth: 260
@@ -161,9 +162,9 @@ Rectangle {
             color: ThemeManager.surfaceColor
 
             Rectangle {
-                anchors.right: parent.right
+                anchors.right: listPane.right
                 width: 1
-                height: parent.height
+                height: listPane.height
                 color: ThemeManager.borderColor
             }
 
@@ -212,7 +213,7 @@ Rectangle {
                                 placeholderTextColor: ThemeManager.secondaryTextColor
                                 onTextChanged: {
                                     contactSearchDebounce.targetText = text;
-                                    if (text.length === 0) {
+                                    if (text === "") {
                                         contactSearchDebounce.stop()
                                         ZaloClient.contactModel.setSearchFilter("")
                                     } else {
@@ -303,22 +304,23 @@ Rectangle {
                 spacing: 0
 
                 Rectangle {
+                    id: detailHeader
                     Layout.fillWidth: true
                     implicitHeight: Math.max(Theme.dp(64), headerRow.implicitHeight + Theme.dp(12))
                     color: ThemeManager.surfaceColor
 
                     Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
+                        anchors.bottom: detailHeader.bottom
+                        width: detailHeader.width
                         height: 1
                         color: ThemeManager.borderColor
                     }
 
                     RowLayout {
                         id: headerRow
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: detailHeader.left
+                        anchors.right: detailHeader.right
+                        anchors.verticalCenter: detailHeader.verticalCenter
                         anchors.leftMargin: 20
                         anchors.rightMargin: 12
                         spacing: 10
@@ -376,7 +378,7 @@ Rectangle {
                                         spacing: Theme.dp(6)
                                         ZText {
                                             id: chipText
-                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.verticalCenter: chipRow.verticalCenter
                                             text: chipItem.key === "invites" && !chipItem.showBadge && ZaloClient.contactModel.inviteCount > 0
                                                   ? I18n.t(chipItem.vi, chipItem.en) + " (" + ZaloClient.contactModel.inviteCount + ")"
                                                   : I18n.t(chipItem.vi, chipItem.en)
@@ -385,7 +387,7 @@ Rectangle {
                                         }
                                         Rectangle {
                                             visible: chipItem.showBadge
-                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.verticalCenter: chipRow.verticalCenter
                                             height: Theme.dp(18)
                                             width: Math.max(Theme.dp(18), chipBadgeText.implicitWidth + Theme.dp(8))
                                             radius: height / 2
@@ -441,7 +443,7 @@ Rectangle {
                         Row {
                             id: subTabsRow
                             height: implicitHeight
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenter: subTabsFlick.contentItem.verticalCenter
                             spacing: Theme.dp(6)
                             Repeater {
                                 model: ListModel {
@@ -501,7 +503,7 @@ Rectangle {
                         rightPadding: Theme.dp(8)
                         onTextChanged: {
                             contactSearchDebounce.targetText = text;
-                            if (text.length === 0) {
+                            if (text === "") {
                                 contactSearchDebounce.stop();
                                 ZaloClient.contactModel.setSearchFilter("");
                             } else {
@@ -525,9 +527,9 @@ Rectangle {
 
                     RowLayout {
                         id: pendingBannerRow
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: pendingInvitesBanner.left
+                        anchors.right: pendingInvitesBanner.right
+                        anchors.verticalCenter: pendingInvitesBanner.verticalCenter
                         anchors.leftMargin: Theme.dp(14)
                         anchors.rightMargin: Theme.dp(10)
                         spacing: Theme.dp(10)
@@ -570,6 +572,7 @@ Rectangle {
                 }
 
                 Item {
+                    id: contactsArea
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
@@ -597,7 +600,7 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (sentRow.modelData.uid.length > 0)
+                                    if (sentRow.modelData.uid !== "")
                                         ZaloClient.viewProfile(sentRow.modelData.uid);
                                 }
                             }
@@ -623,13 +626,13 @@ Rectangle {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        visible: sentRow.modelData.message.length > 0
+                                        visible: sentRow.modelData.message !== ""
                                         id: sentMsgText
                                         text: ZaloClient.linkifyText(sentRow.modelData.message)
                                         textFormat: Text.StyledText
                                         linkColor: Theme.linkColor
-                                        onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                                        HoverHandler { cursorShape: sentMsgText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                        onLinkActivated: function(link: string) { ZaloClient.openLink(link); }
+                                        HoverHandler { cursorShape: sentMsgText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSmall
@@ -686,7 +689,7 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar {}
                         reuseItems: true
                         cacheBuffer: 160
-                        onActivated: function(index) {
+                        onActivated: function(index: int) {
                             const id = ZaloClient.contactModel.idAtRow(index);
                             if (id !== "") ZaloClient.openConversationWithContact(id, ZaloClient.contactModel.nameAtRow(index), ZaloClient.contactModel.avatarAtRow(index));
                         }
@@ -745,9 +748,9 @@ Rectangle {
 
                             RowLayout {
                                 id: contactRowLayout
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: contactRow.left
+                                anchors.right: contactRow.right
+                                anchors.verticalCenter: contactRow.verticalCenter
                                 anchors.leftMargin: Theme.dp(8)
                                 anchors.rightMargin: Theme.dp(8)
                                 spacing: Theme.dp(12)
@@ -798,7 +801,7 @@ Rectangle {
                                     }
                                     ZText {
                                         Layout.fillWidth: true
-                                        visible: contactRow.isInvite && (contactRow.subtitle || "").length > 0
+                                        visible: contactRow.isInvite && (contactRow.subtitle || "") !== ""
                                         text: contactRow.subtitle || ""
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
@@ -836,105 +839,36 @@ Rectangle {
                                     sourceComponent: Row {
                                         spacing: Theme.dp(4)
 
-                                        Rectangle {
+                                        ContactActionButton {
                                             visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
-                                            width: Theme.dp(32)
-                                            height: Theme.dp(32)
-                                            radius: width / 2
-                                            color: actVoiceMouse.pressed ? ThemeManager.selectedColor :
-                                                   (actVoiceMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-                                            scale: actVoiceMouse.pressed ? 0.92 : 1.0
-                                            Behavior on scale { enabled: !contactRow.reusing; NumberAnimation { duration: 100 } }
-
-                                            ZIcon {
-                                                anchors.centerIn: parent
-                                                name: "phone"
-                                                size: 16
-                                                color: ThemeManager.textColor
-                                            }
-
-                                            MouseArea {
-                                                id: actVoiceMouse
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                hoverEnabled: true
-                                                onClicked: {
-                                                    ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                                    ZaloClient.startVoiceCall();
-                                                }
-                                                ZTip {
-                                                    shown: actVoiceMouse.containsMouse
-                                                    openDelay: 350
-                                                    text: I18n.t("Cuộc gọi thoại", "Voice call")
-                                                }
+                                            iconName: "phone"
+                                            tipText: I18n.t("Cuộc gọi thoại", "Voice call")
+                                            reusing: contactRow.reusing
+                                            onActivated: {
+                                                ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
+                                                ZaloClient.startVoiceCall();
                                             }
                                         }
 
-                                        Rectangle {
+                                        ContactActionButton {
                                             visible: contactRow.id !== ZaloClient.myCloudId
-                                            width: Theme.dp(32)
-                                            height: Theme.dp(32)
-                                            radius: width / 2
-                                            color: actVideoMouse.pressed ? ThemeManager.selectedColor :
-                                                   (actVideoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-                                            scale: actVideoMouse.pressed ? 0.92 : 1.0
-                                            Behavior on scale { enabled: !contactRow.reusing; NumberAnimation { duration: 100 } }
-
-                                            ZIcon {
-                                                anchors.centerIn: parent
-                                                name: "video"
-                                                size: 16
-                                                color: ThemeManager.textColor
-                                            }
-
-                                            MouseArea {
-                                                id: actVideoMouse
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                hoverEnabled: true
-                                                onClicked: {
-                                                    ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
-                                                    if (contactRow.isGroup) ZaloClient.ui.openGroupCallPicker(contactRow.id);
-                                                    else ZaloClient.startVideoCall();
-                                                }
-                                                ZTip {
-                                                    shown: actVideoMouse.containsMouse
-                                                    openDelay: 350
-                                                    text: contactRow.isGroup
-                                                              ? I18n.t("Cuộc gọi video nhóm", "Group video call")
-                                                              : I18n.t("Cuộc gọi video", "Video call")
-                                                }
+                                            iconName: "video"
+                                            tipText: contactRow.isGroup
+                                                         ? I18n.t("Cuộc gọi video nhóm", "Group video call")
+                                                         : I18n.t("Cuộc gọi video", "Video call")
+                                            reusing: contactRow.reusing
+                                            onActivated: {
+                                                ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
+                                                if (contactRow.isGroup) ZaloClient.ui.openGroupCallPicker(contactRow.id);
+                                                else ZaloClient.startVideoCall();
                                             }
                                         }
 
-                                        Rectangle {
-                                            width: Theme.dp(32)
-                                            height: Theme.dp(32)
-                                            radius: width / 2
-                                            color: actChatMouse.pressed ? ThemeManager.selectedColor :
-                                                   (actChatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-                                            scale: actChatMouse.pressed ? 0.92 : 1.0
-                                            Behavior on scale { enabled: !contactRow.reusing; NumberAnimation { duration: 100 } }
-
-                                            ZIcon {
-                                                anchors.centerIn: parent
-                                                name: "chat"
-                                                size: 16
-                                                color: ThemeManager.textColor
-                                            }
-
-                                            MouseArea {
-                                                id: actChatMouse
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                hoverEnabled: true
-                                                onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
-                                                ZTip {
-                                                    shown: actChatMouse.containsMouse
-                                                    openDelay: 350
-                                                    text: I18n.t("Nhắn tin", "Chat")
-                                                }
-                                            }
+                                        ContactActionButton {
+                                            iconName: "chat"
+                                            tipText: I18n.t("Nhắn tin", "Chat")
+                                            reusing: contactRow.reusing
+                                            onActivated: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                                         }
                                     }
                                 }
@@ -953,7 +887,7 @@ Rectangle {
                             id: grpInvRow
                             required property GroupInviteView modelData
                             readonly property string grpId: grpInvRow.modelData.groupId
-                            readonly property string grpName: grpInvRow.modelData.name.length > 0 ? grpInvRow.modelData.name : grpInvRow.grpId
+                            readonly property string grpName: grpInvRow.modelData.name !== "" ? grpInvRow.modelData.name : grpInvRow.grpId
                             readonly property string grpAvatar: grpInvRow.modelData.avatar
                             readonly property string inviterName: grpInvRow.modelData.inviterName
                             readonly property int memberCount: grpInvRow.modelData.memberCount
@@ -981,7 +915,7 @@ Rectangle {
                                     }
                                     ZText {
                                         Layout.fillWidth: true
-                                        text: (grpInvRow.inviterName.length > 0 ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
+                                        text: (grpInvRow.inviterName !== "" ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
                                               + grpInvRow.memberCount + " " + I18n.t("thành viên", "members")
                                         elide: Text.ElideRight
                                         font.pixelSize: Theme.fontCaption
@@ -1013,7 +947,7 @@ Rectangle {
                             id: recRow
                             required property SocialUserView modelData
                             readonly property string uid: recRow.modelData.uid
-                            readonly property string userName: recRow.modelData.name.length > 0 ? recRow.modelData.name : recRow.uid
+                            readonly property string userName: recRow.modelData.name !== "" ? recRow.modelData.name : recRow.uid
                             readonly property string userAvatar: recRow.modelData.avatar
                             readonly property string recMsg: recRow.modelData.message
                             readonly property bool reqSent: recRow.modelData.isSent
@@ -1040,13 +974,13 @@ Rectangle {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        visible: recRow.recMsg.length > 0
+                                        visible: recRow.recMsg !== ""
                                         id: recMsgText
                                         text: ZaloClient.linkifyText(recRow.recMsg)
                                         textFormat: Text.StyledText
                                         linkColor: Theme.linkColor
-                                        onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                                        HoverHandler { cursorShape: recMsgText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                        onLinkActivated: function(link: string) { ZaloClient.openLink(link); }
+                                        HoverHandler { cursorShape: recMsgText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontCaption
@@ -1066,15 +1000,15 @@ Rectangle {
                     ZEmptyState {
                         objectName: "contactsEmptyState"
                         anchors.centerIn: parent
-                        width: Math.min(parent.width - 48, 360)
+                        width: Math.min(contactsArea.width - 48, 360)
                         visible: !root.showingSentRequests && contactsList.count === 0 && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
                         busy: ZaloClient.isSyncing
-                        iconName: ZaloClient.contactModel.searchQuery.length > 0 ? "search"
+                        iconName: ZaloClient.contactModel.searchQuery !== "" ? "search"
                                   : root.activeCategory === "groups" ? "group_add"
                                   : root.activeCategory === "invites" ? "user_add"
                                   : "contacts"
                         title: ZaloClient.isSyncing ? I18n.t("Đang tải danh bạ…", "Loading contacts…")
-                            : ZaloClient.contactModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                            : ZaloClient.contactModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
                             : root.activeCategory === "groups" ? I18n.t("Bạn chưa tham gia nhóm nào", "You haven't joined any groups")
                             : root.activeCategory === "invites" ? I18n.t("Không có lời mời kết bạn nào", "No friend requests")
                             : I18n.t("Danh bạ chưa có bạn bè", "No friends yet")

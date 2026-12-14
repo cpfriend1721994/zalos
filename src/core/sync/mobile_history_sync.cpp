@@ -2297,6 +2297,15 @@ void MobileHistorySync::processNextV2Download() {
             pumpV2();
             return;
         }
+        bool declaredOk = false;
+        const qint64 declaredBytes = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong(&declaredOk);
+        if (declaredOk && declaredBytes > kMaxV2BatchBytes) {
+            m_v2InFlightDownload = false;
+            releaseV2Sessions(2);
+            m_v2Active = false;
+            fail(L("Dữ liệu điện thoại gửi quá lớn (trên 64 MB) nên chưa nhận được.", "The data sent by the phone is too large (over 64 MB) to receive."));
+            return;
+        }
         const QByteArray bytes = reply->readAll();
         if (bytes.size() > kMaxV2BatchBytes) {
             m_v2InFlightDownload = false;
@@ -2313,18 +2322,28 @@ void MobileHistorySync::processNextV2Download() {
                 fail(L("Thiếu thông tin đồng bộ từ điện thoại. Vui lòng thử lại.", "Sync details from the phone are missing. Please try again."));
                 return;
             }
-            const QString path = QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1.bin").arg(++m_v2SpoolSeq));
-            if (!spoolV2Batch(path, bytes)) {
-                m_v2InFlightDownload = false;
-                releaseV2Sessions(2);
-                m_v2Active = false;
-                fail(L("Không lưu tạm được tin nhắn điện thoại gửi. Hãy kiểm tra dung lượng trống rồi thử lại.",
-                       "Couldn't save the messages sent by the phone. Check free disk space and try again."));
-                return;
-            }
-            m_v2Spooled.append(path);
-            m_v2InFlightDownload = false;
-            pumpV2();
+            const QString path = QDir(v2WorkDir()).filePath(QStringLiteral("v2-%1-%2.bin").arg(gen).arg(++m_v2SpoolSeq));
+            const QPointer<MobileHistorySync> self(this);
+            QThreadPool::globalInstance()->start([self, gen, path, bytes]() {
+                const bool ok = spoolV2Batch(path, bytes);
+                QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, path, ok]() {
+                    if (!self || gen != self->m_generation || !self->m_v2Active) {
+                        if (ok) QFile::remove(path);
+                        return;
+                    }
+                    if (!ok) {
+                        self->m_v2InFlightDownload = false;
+                        self->releaseV2Sessions(2);
+                        self->m_v2Active = false;
+                        self->fail(self->L("Không lưu tạm được tin nhắn điện thoại gửi. Hãy kiểm tra dung lượng trống rồi thử lại.",
+                                           "Couldn't save the messages sent by the phone. Check free disk space and try again."));
+                        return;
+                    }
+                    self->m_v2Spooled.append(path);
+                    self->m_v2InFlightDownload = false;
+                    self->pumpV2();
+                }, Qt::QueuedConnection);
+            });
             return;
         }
         m_v2InFlightDownload = false;

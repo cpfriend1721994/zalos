@@ -26,7 +26,7 @@ ZPopup {
     readonly property int detailType: pinView.detailType
     readonly property int imageCount: pinView.images.length
     readonly property string image: ZaloClient.brokenMediaRevision >= 0 ? pinDetailPopup.firstUsable() : ""
-    readonly property bool imageShown: pinDetailImage.status === Image.Ready && pinDetailPopup.urlText(pinDetailImage.source).length > 0
+    readonly property bool imageShown: pinDetailImage.status === Image.Ready && pinDetailPopup.urlText(pinDetailImage.source) !== ""
     function firstUsable(): string {
         const list = pinView.images;
         for (let i = 0; i < list.length; ++i) {
@@ -90,7 +90,7 @@ ZPopup {
         }
         ZText {
             Layout.fillWidth: true
-            visible: pinDetailPopup.senderName.length > 0
+            visible: pinDetailPopup.senderName !== ""
             text: I18n.t("Người gửi: ", "From: ") + pinDetailPopup.senderName
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSmall
@@ -112,19 +112,19 @@ ZPopup {
                     anchors.centerIn: parent
                     spacing: 6
                     ZBusyIndicator {
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.horizontalCenter: pinImagePlaceholderCol.horizontalCenter
                         visible: pinDetailImage.status !== Image.Error && pinDetailPopup.image !== ""
                         running: visible && pinDetailPopup.opened
                     }
                     ZIcon {
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.horizontalCenter: pinImagePlaceholderCol.horizontalCenter
                         visible: pinDetailImage.status === Image.Error
                         name: "image"
                         size: 28
                         color: ThemeManager.secondaryTextColor
                     }
                     ZText {
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.horizontalCenter: pinImagePlaceholderCol.horizontalCenter
                         text: pinDetailImage.status === Image.Error
                               ? I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
                               : I18n.t("Đang tải ảnh…", "Loading picture…")
@@ -137,7 +137,7 @@ ZPopup {
                 id: pinDetailImage
                 anchors.fill: parent
                 visible: pinDetailPopup.imageShown
-                source: pinDetailPopup.image.length > 0 ? MediaSource.toSource(pinDetailPopup.image) : ""
+                source: pinDetailPopup.image !== "" ? MediaSource.toSource(pinDetailPopup.image) : ""
                 sourceSize.width: 720
                 fillMode: Image.PreserveAspectFit
                 horizontalAlignment: Image.AlignLeft
@@ -149,7 +149,7 @@ ZPopup {
                 cursorShape: pinDetailImage.status === Image.Loading ? Qt.BusyCursor : Qt.PointingHandCursor
                 onClicked: {
                     if (pinDetailPopup.imageShown)
-                        ZaloClient.openLink(pinDetailPopup.href.length > 0 ? pinDetailPopup.href : pinDetailPopup.image);
+                        ZaloClient.openLink(pinDetailPopup.href !== "" ? pinDetailPopup.href : pinDetailPopup.image);
                     else if (pinDetailImage.status !== Image.Loading)
                         pinDetailPopup.retryImages();
                 }
@@ -157,7 +157,7 @@ ZPopup {
         }
         Flickable {
             id: pinDetailFlick
-            visible: pinDetailPopup.fullText.length > 0
+            visible: pinDetailPopup.fullText !== ""
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(pinDetailText.implicitHeight, 360)
@@ -171,8 +171,8 @@ ZPopup {
                 width: pinDetailFlick.width - 8
                 text: Theme.linkStyle + ZaloClient.linkifyText(pinDetailPopup.fullText)
                 textFormat: TextEdit.RichText
-                onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                HoverHandler { cursorShape: pinDetailText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
+                HoverHandler { cursorShape: pinDetailText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                 readOnly: true
                 selectByMouse: true
                 persistentSelection: true
@@ -186,7 +186,7 @@ ZPopup {
         }
         ZText {
             Layout.fillWidth: true
-            visible: pinDetailPopup.href.length > 0 && pinDetailPopup.href !== pinDetailPopup.fullText
+            visible: pinDetailPopup.href !== "" && pinDetailPopup.href !== pinDetailPopup.fullText
             text: pinDetailPopup.href
             elide: Text.ElideMiddle
             font.pixelSize: Theme.fontSmall
@@ -202,7 +202,7 @@ ZPopup {
         }
         ZText {
             Layout.fillWidth: true
-            visible: !pinDetailPopup.pinView.isLocal && pinDetailPopup.pinView.msgId.length > 0
+            visible: !pinDetailPopup.pinView.isLocal && pinDetailPopup.pinView.msgId !== ""
             text: I18n.t("Tin nhắn gốc không có trong lịch sử đã tải; nội dung lấy từ danh sách ghim.",
                          "The original message is not in the loaded history; the content comes from the pinboard.")
             wrapMode: Text.Wrap
@@ -228,11 +228,11 @@ ZPopup {
                 }
             }
             ZButton {
-                visible: pinDetailPopup.fullText.length > 0
+                visible: pinDetailPopup.fullText !== ""
                 variant: "primary"
-                text: pinDetailText.selectedText.length > 0 ? I18n.t("Sao chép đoạn chọn", "Copy selection")
+                text: pinDetailText.selectedText !== "" ? I18n.t("Sao chép đoạn chọn", "Copy selection")
                                                              : I18n.t("Sao chép", "Copy")
-                onClicked: pinDetailPopup.copyRequested(pinDetailText.selectedText.length > 0 ? pinDetailText.selectedText
+                onClicked: pinDetailPopup.copyRequested(pinDetailText.selectedText !== "" ? pinDetailText.selectedText
                                                                                   : pinDetailPopup.fullText)
             }
         }

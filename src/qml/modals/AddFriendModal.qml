@@ -6,7 +6,6 @@ import Zalos
 Item {
     id: root
     objectName: "addFriendModal"
-    readonly property bool windowShowing: UiWindow.showing
     visible: ZaloClient.ui.showAddFriendModal
     anchors.fill: parent
     z: 200
@@ -34,6 +33,13 @@ Item {
 
     ListModel {
         id: localMatchesModel
+    }
+
+    Timer {
+        id: localMatchesDebounce
+        interval: 200
+        repeat: false
+        onTriggered: root.refreshLocalMatches()
     }
 
     function refreshLocalMatches(): void {
@@ -337,7 +343,7 @@ Item {
                                                 : I18n.t("Tên, số điện thoại hoặc @username", "Name, phone number, or @username"))
                             onTextChanged: {
                                 root.searchError = "";
-                                root.refreshLocalMatches();
+                                localMatchesDebounce.restart();
                             }
                             Keys.onReturnPressed: root.triggerSearch()
                             Keys.onEnterPressed: root.triggerSearch()
@@ -360,7 +366,7 @@ Item {
                         ZBusyIndicator {
                             Layout.preferredWidth: Theme.dp(22)
                             Layout.preferredHeight: Theme.dp(22)
-                            running: root.searching && root.windowShowing
+                            running: root.searching && UiWindow.showing
                         }
 
                         ZText {
@@ -373,6 +379,7 @@ Item {
                     }
 
                     Rectangle {
+                        id: searchErrorCard
                         visible: root.searchError.length > 0 && !root.searching
                         Layout.fillWidth: true
                         implicitHeight: errorText.implicitHeight + Theme.dp(16)
@@ -383,9 +390,9 @@ Item {
 
                         ZText {
                             id: errorText
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: searchErrorCard.left
+                            anchors.right: searchErrorCard.right
+                            anchors.verticalCenter: searchErrorCard.verticalCenter
                             anchors.margins: Theme.dp(10)
                             text: root.searchError
                             color: Theme.badgeRed
@@ -435,9 +442,9 @@ Item {
 
                                 RowLayout {
                                     id: localRowLayout
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: localRow.left
+                                    anchors.right: localRow.right
+                                    anchors.verticalCenter: localRow.verticalCenter
                                     anchors.margins: Theme.dp(10)
                                     spacing: Theme.dp(10)
 
@@ -492,6 +499,7 @@ Item {
                     }
 
                     Rectangle {
+                        id: resultCard
                         visible: root.hasResult
                         Layout.fillWidth: true
                         implicitHeight: resultLayout.implicitHeight + Theme.dp(24)
@@ -502,9 +510,9 @@ Item {
 
                         ColumnLayout {
                             id: resultLayout
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: resultCard.left
+                            anchors.right: resultCard.right
+                            anchors.verticalCenter: resultCard.verticalCenter
                             anchors.margins: Theme.dp(12)
                             spacing: Theme.dp(12)
 
@@ -540,7 +548,7 @@ Item {
                                             Layout.fillWidth: true
                                             text: root.foundIsFriend
                                                   ? I18n.t("Đã là bạn bè", "Already friends")
-                                                  : (root.foundProfile.subtitle.length > 0
+                                                  : (root.foundProfile.subtitle !== ""
                                                      ? root.foundProfile.subtitle
                                                      : I18n.t("Người dùng Zalo", "Zalo user"))
                                             font.pixelSize: Theme.fontCaption

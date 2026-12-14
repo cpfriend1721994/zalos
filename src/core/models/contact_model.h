@@ -70,7 +70,6 @@ public:
     Q_INVOKABLE QString nameAtRow(int row) const;
     Q_INVOKABLE QString avatarAtRow(int row) const;
 
-    void addContact(const ContactItem& item);
     void setContacts(const QVector<ContactItem>& items);
     void setOnlineIds(const QSet<QString>& ids);
 

@@ -13,9 +13,9 @@ Rectangle {
 
     Rectangle {
         visible: !root.compactWindow
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.left: root.left
+        anchors.top: root.top
+        anchors.bottom: root.bottom
         width: 1
         color: ThemeManager.borderColor
         z: 5
@@ -23,7 +23,7 @@ Rectangle {
 
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
-    readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
+    readonly property bool hasConversation: ZaloClient.currentConversationId !== ""
     property string groupDesc: ""
 
     ZDialog {
@@ -53,7 +53,7 @@ Rectangle {
             const oldName = root.trimmedText(ZaloClient.currentConversationName);
             if (newName !== oldName) {
                 if (ZaloClient.currentConversationIsGroup) {
-                    if (newName.length > 0) ZaloClient.changeGroupName(cid, newName);
+                    if (newName !== "") ZaloClient.changeGroupName(cid, newName);
                 } else {
                     ZaloClient.changeFriendAlias(cid, newName);
                 }
@@ -61,7 +61,7 @@ Rectangle {
             if (ZaloClient.currentConversationIsGroup && root.trimmedText(descArea.text) !== root.trimmedText(root.groupDesc)) {
                 ZaloClient.changeGroupDescription(cid, descArea.text);
             }
-            if (ZaloClient.currentConversationIsGroup && infoEditDialog.pendingAvatarPath.length > 0) {
+            if (ZaloClient.currentConversationIsGroup && infoEditDialog.pendingAvatarPath !== "") {
                 ZaloClient.changeGroupAvatar(cid, infoEditDialog.pendingAvatarPath);
             }
             infoEditDialog.pendingAvatarUrl = "";
@@ -125,7 +125,7 @@ Rectangle {
 
                         Image {
                             anchors.fill: parent
-                            visible: infoEditDialog.pendingAvatarPath.length > 0
+                            visible: infoEditDialog.pendingAvatarPath !== ""
                             source: infoEditDialog.pendingAvatarUrl
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
@@ -134,7 +134,7 @@ Rectangle {
 
                         ZIcon {
                             anchors.centerIn: parent
-                            visible: infoEditDialog.pendingAvatarPath.length === 0
+                            visible: infoEditDialog.pendingAvatarPath === ""
                             name: "photo_camera"
                             size: 18
                             color: ThemeManager.secondaryTextColor
@@ -145,7 +145,7 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
-                        text: infoEditDialog.pendingAvatarPath.length > 0 ? I18n.t("Mới", "New")
+                        text: infoEditDialog.pendingAvatarPath !== "" ? I18n.t("Mới", "New")
                                                                            : I18n.t("Chưa chọn", "Not chosen")
                     }
                 }
@@ -339,7 +339,7 @@ Rectangle {
     }
 
     function requestServerShared(): void {
-        if (!root.visible || ZaloClient.currentConversationId.length === 0) return;
+        if (!root.visible || ZaloClient.currentConversationId === "") return;
         ZaloClient.fetchConversationSharedMedia(ZaloClient.currentConversationId);
     }
 
@@ -380,7 +380,7 @@ Rectangle {
     onVisibleChanged: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
     Connections {
         target: ZaloClient
-        function onCurrentConversationChanged() {
+        function onCurrentConversationChanged(): void {
             const cid = ZaloClient.currentConversationId;
             const switched = cid !== root.trackedConvId;
             root.trackedConvId = cid;
@@ -391,17 +391,17 @@ Rectangle {
             root.refreshShared();
             if (switched) root.requestServerShared();
         }
-        function onGroupMembersChanged(groupId: string) {
+        function onGroupMembersChanged(groupId: string): void {
             if (groupId === ZaloClient.currentConversationId) root.refreshMembers();
         }
-        function onSharedMediaUpdated(convId: string) {
+        function onSharedMediaUpdated(convId: string): void {
             if (convId === ZaloClient.currentConversationId) root.refreshShared();
         }
     }
     Connections {
         target: ZaloClient.messageModel
-        function onRowsInserted() { sharedTimer.restart(); }
-        function onModelReset() { sharedTimer.restart(); }
+        function onRowsInserted(): void { sharedTimer.restart(); }
+        function onModelReset(): void { sharedTimer.restart(); }
     }
     Timer { id: sharedTimer; interval: 400; onTriggered: root.refreshShared() }
 
@@ -412,7 +412,7 @@ Rectangle {
                                                        && leaveOwnerRoster.allCount > 0
         maxWidth: ownerMustPickSuccessor ? 380 : 340
         danger: root.confirmAction !== "owner"
-        okEnabled: !ownerMustPickSuccessor || root.selectedNewOwnerId.length > 0
+        okEnabled: !ownerMustPickSuccessor || root.selectedNewOwnerId !== ""
         okText: root.confirmAction === "disperse" ? I18n.t("Giải tán", "Disband")
               : root.confirmAction === "owner" ? I18n.t("Chuyển quyền", "Transfer")
               : root.confirmAction === "block" ? I18n.t("Chặn", "Block")
@@ -540,7 +540,7 @@ Rectangle {
                 checked: false
                 text: I18n.t("Rời nhóm trong im lặng (không thông báo cho thành viên khác)",
                              "Leave quietly (don't notify other members)")
-                onToggled: (value) => leaveSilentCheck.checked = value
+                onToggled: function(value: bool): void { leaveSilentCheck.checked = value; }
             }
         }
 
@@ -583,7 +583,7 @@ Rectangle {
         id: reminderDialog
         maxWidth: 320
         title: I18n.t("Thêm nhắc hẹn", "Add reminder")
-        okEnabled: root.trimmedText(remTitle.text).length > 0 && root.reminderMs() > 0
+        okEnabled: root.trimmedText(remTitle.text) !== "" && root.reminderMs() > 0
         okText: I18n.t("Thêm", "Add")
         onAboutToShow: {
             const whenMs = TextUtils.nowMs() + 3600000;
@@ -608,7 +608,7 @@ Rectangle {
                 ZTextField { id: remTime; Layout.preferredWidth: 90; placeholderText: "HH:mm" }
             }
             ZText {
-                visible: (remDate.text.length > 0 || remTime.text.length > 0) && root.reminderMs() < 0
+                visible: (remDate.text !== "" || remTime.text !== "") && root.reminderMs() < 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.t("Nhập ngày dd/MM/yyyy và giờ HH:mm trong tương lai.", "Enter a future date as dd/MM/yyyy and time as HH:mm.")
@@ -628,7 +628,7 @@ Rectangle {
         }
         onAccepted: {
             const t = root.trimmedText(remTitle.text);
-            if (t.length === 0) return;
+            if (t === "") return;
             const ms = root.reminderMs();
             if (ms <= 0) return;
             ZaloClient.createReminder(t, ms, root.trimmedText(remEmoji.text), remRepeat.currentIndex);
@@ -758,12 +758,12 @@ Rectangle {
                             id: mouseAreaTip1
                             anchors.fill: parent
                             hoverEnabled: true
-                            cursorShape: (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
+                            cursorShape: (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar !== "")
                                          ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: {
                                 if (!ZaloClient.currentConversationIsGroup) {
                                     ZaloClient.viewProfile(ZaloClient.currentConversationId);
-                                } else if (ZaloClient.currentConversationAvatar.length > 0) {
+                                } else if (ZaloClient.currentConversationAvatar !== "") {
                                     root.avatarViewerItems = [{
                                         url: ZaloClient.currentConversationAvatar,
                                         thumb: ZaloClient.currentConversationAvatar,
@@ -774,7 +774,7 @@ Rectangle {
                                 }
                             }
                             ZTip {
-                                shown: mouseAreaTip1.containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
+                                shown: mouseAreaTip1.containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar !== "")
                                 text: !ZaloClient.currentConversationIsGroup
                                           ? I18n.t("Xem thông tin cá nhân", "View profile")
                                           : I18n.t("Xem ảnh đại diện nhóm", "View group avatar")
@@ -843,7 +843,7 @@ Rectangle {
 
                     ZText {
                         id: groupDescText
-                        visible: ZaloClient.currentConversationIsGroup && root.groupDesc.length > 0
+                        visible: ZaloClient.currentConversationIsGroup && root.groupDesc !== ""
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -973,7 +973,7 @@ Rectangle {
                         chromeMinimumWidth: Theme.dp(72)
                         model: root.ttlLabels
                         currentIndex: root.ttlIndex()
-                        onActivated: function(idx: int) { root.setTtlIndex(idx); }
+                        onActivated: function(idx: int): void { root.setTtlIndex(idx); }
                     }
                 }
 
@@ -1042,7 +1042,7 @@ Rectangle {
                                 Text {
                                     textFormat: Text.PlainText
                                     font.family: Theme.fontFamily
-                                    text: remRow.emoji.length > 0 ? remRow.emoji : "⏰"
+                                    text: remRow.emoji !== "" ? remRow.emoji : "⏰"
                                     font.pixelSize: Theme.fontTitle
                                 }
                                 ColumnLayout {
@@ -1054,8 +1054,8 @@ Rectangle {
                                         text: ZaloClient.linkifyText(remRow.title)
                                         textFormat: Text.StyledText
                                         linkColor: Theme.linkColor
-                                        onLinkActivated: function(link) { ZaloClient.openLink(link); }
-                                        HoverHandler { cursorShape: remTitleText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                        onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
+                                        HoverHandler { cursorShape: remTitleText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                         wrapMode: Text.WordWrap
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontBody
@@ -1063,7 +1063,7 @@ Rectangle {
                                     }
                                     ZText {
                                         Layout.fillWidth: true
-                                        visible: text.length > 0
+                                        visible: text !== ""
                                         text: root.dueLabel(remRow.startTime)
                                         font.pixelSize: Theme.fontCaption
                                         color: ThemeManager.secondaryTextColor
@@ -1088,7 +1088,7 @@ Rectangle {
                                 }
                             }
                             ZTip {
-                                shown: remRowMouse.containsMouse && remRow.title.length > 0
+                                shown: remRowMouse.containsMouse && remRow.title !== ""
                                 openDelay: 400
                                 text: remRow.title + "\n" + root.dueLabel(remRow.startTime)
                             }
@@ -1204,10 +1204,10 @@ Rectangle {
                                     spacing: 0
                                     ZText {
                                         Layout.fillWidth: true
-                                        text: (memberRow.memberName.length > 0 ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
+                                        text: (memberRow.memberName !== "" ? memberRow.memberName : I18n.t("Đang tải tên…", "Loading name…"))
                                               + (memberRow.memberIsMe ? I18n.t(" (Bạn)", " (You)") : "")
                                         elide: Text.ElideRight
-                                        color: memberRow.memberName.length > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor
+                                        color: memberRow.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
                                     }
                                     ZText {
                                         visible: memberRow.memberRole !== "member"
@@ -1351,7 +1351,7 @@ Rectangle {
                                     ZIcon {
                                         objectName: "sharedMediaGlyph"
                                         anchors.centerIn: parent
-                                        visible: !(mediaThumb.status === Image.Ready && root.mediaUrlText(mediaThumb.source).length > 0)
+                                        visible: !(mediaThumb.status === Image.Ready && root.mediaUrlText(mediaThumb.source) !== "")
                                                  && !mediaView.isVideo
                                         name: "image"
                                         size: 20
@@ -1361,7 +1361,7 @@ Rectangle {
                                 Image {
                                     id: mediaThumb
                                     anchors.fill: parent
-                                    source: mediaView.thumb.length > 0 ? MediaSource.toSource(mediaView.thumb) : ""
+                                    source: mediaView.thumb !== "" ? MediaSource.toSource(mediaView.thumb) : ""
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 160

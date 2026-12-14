@@ -8,15 +8,15 @@ Item {
     property string text: ""
     signal toggled(bool checked)
 
-    implicitWidth: Theme.dp(24) + (text.length > 0 ? Theme.dp(8) + label.implicitWidth : 0)
-    implicitHeight: Math.max(Theme.dp(24), text.length > 0 ? label.implicitHeight + Theme.dp(4) : 0)
+    implicitWidth: Theme.dp(24) + (text !== "" ? Theme.dp(8) + label.implicitWidth : 0)
+    implicitHeight: Math.max(Theme.dp(24), text !== "" ? label.implicitHeight + Theme.dp(4) : 0)
     activeFocusOnTab: enabled
-    Keys.onSpacePressed: function(event) {
+    Keys.onSpacePressed: function(event: KeyEvent) {
         if (!root.enabled) return;
         root.toggled(!root.checked);
         event.accepted = true;
     }
-    Keys.onReturnPressed: function(event) {
+    Keys.onReturnPressed: function(event: KeyEvent) {
         if (!root.enabled) return;
         root.toggled(!root.checked);
         event.accepted = true;
@@ -24,7 +24,7 @@ Item {
 
     Rectangle {
         id: box
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         x: Theme.dp(4)
         width: Theme.dp(16)
         height: Theme.dp(16)
@@ -43,11 +43,11 @@ Item {
     }
     ZText {
         id: label
-        visible: root.text.length > 0
+        visible: root.text !== ""
         anchors.left: box.right
         anchors.leftMargin: Theme.dp(8)
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: root.right
+        anchors.verticalCenter: root.verticalCenter
         wrapMode: Text.WordWrap
         text: root.text
         color: root.enabled ? ThemeManager.textColor : ThemeManager.secondaryTextColor

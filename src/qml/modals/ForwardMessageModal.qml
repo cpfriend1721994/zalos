@@ -151,6 +151,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
+                id: forwardPreviewCard
                 height: Math.min(68, previewCol.implicitHeight + 16)
                 radius: 6
                 color: ThemeManager.cardBackgroundColor
@@ -158,9 +159,9 @@ Item {
                 border.width: 1
 
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
+                    anchors.left: forwardPreviewCard.left
+                    anchors.top: forwardPreviewCard.top
+                    anchors.bottom: forwardPreviewCard.bottom
                     width: 3
                     radius: 1.5
                     color: ThemeManager.accentColor
@@ -184,7 +185,7 @@ Item {
 
                     ZText {
                         Layout.fillWidth: true
-                        text: ZaloClient.ui.forwardSourcePreview.length > 0
+                        text: ZaloClient.ui.forwardSourcePreview !== ""
                               ? ZaloClient.ui.forwardSourcePreview
                               : I18n.t("[Tin nhắn / Tệp đính kèm]", "[Message / Attachment]")
                         elide: Text.ElideRight
@@ -222,7 +223,7 @@ Item {
                         }
                         TapHandler {
                             acceptedButtons: Qt.RightButton
-                            onTapped: (point) => filterInputEditMenu.openAt(point.position)
+                            onTapped: function(point: QEventPoint): void { filterInputEditMenu.openAt(point.position); }
                         }
                         Layout.fillWidth: true
                         font.family: Theme.fontFamily
@@ -231,7 +232,7 @@ Item {
                         selectionColor: ThemeManager.accentColor
                         selectByMouse: true
                         clip: true
-                        Keys.onDownPressed: function(event) {
+                        Keys.onDownPressed: function(event: KeyEvent): void {
                             root.focusRows();
                             event.accepted = true;
                         }
@@ -254,7 +255,7 @@ Item {
                     }
 
                     ZIconButton {
-                        visible: filterInput.text.length > 0
+                        visible: filterInput.length > 0
                         width: Theme.dp(18)
                         height: Theme.dp(18)
                         iconName: "close"
@@ -369,7 +370,7 @@ Item {
 
                 ZKeyList {
                     id: targetList
-                    onActivated: function(index) {
+                    onActivated: function(index: int): void {
                         const row = targetList.currentItem as TargetRow;
                         if (row) row.activate();
                     }
@@ -383,12 +384,12 @@ Item {
                         required property ForwardTargetView modelData
                         width: targetList.width
                         rowId: modelData.id
-                        rowName: modelData.name.length > 0 ? modelData.name : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
+                        rowName: modelData.name !== "" ? modelData.name : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
                         rowAvatar: modelData.avatarUrl
                         rowIsGroup: modelData.isGroup
                         rowMemberCount: modelData.memberCount
                         rowMembers: modelData.memberAvatars
-                        rowSub: modelData.lastMessage.length > 0 ? modelData.lastMessage : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
+                        rowSub: modelData.lastMessage !== "" ? modelData.lastMessage : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
                     }
                 }
 
@@ -406,7 +407,7 @@ Item {
 
                 ZKeyList {
                     id: friendList
-                    onActivated: function(index) {
+                    onActivated: function(index: int): void {
                         const row = friendList.currentItem as TargetRow;
                         if (row) row.activate();
                     }

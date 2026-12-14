@@ -76,7 +76,7 @@ ZPopup {
                         elide: Text.ElideRight
                     }
                     ZText {
-                        visible: text.length > 0
+                        visible: text !== ""
                         Layout.fillWidth: true
                         text: suggestPopup.mode === "mention" ? sugView.hint : sugView.preview
                         font.pixelSize: Theme.fontCaption

@@ -29,12 +29,12 @@ Item {
     Component.onCompleted: compositeMembers.assign(root.memberAvatars, root.memberCount)
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
-    readonly property bool imagePending: root.avatarUrl.length > 0 && (avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
+    readonly property bool imagePending: root.avatarUrl !== "" && (avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: ThemeManager.cardBackgroundColor
     readonly property int memberAvatarCount: compositeMembers.total
-    readonly property bool composite: root.isGroup && root.avatarUrl.length === 0 && root.memberAvatarCount > 0
+    readonly property bool composite: root.isGroup && root.avatarUrl === "" && root.memberAvatarCount > 0
     readonly property int shownMembers: compositeMembers.shownCount
     readonly property bool countCell: root.memberCount > 4
 
@@ -54,7 +54,7 @@ Item {
 
         ZText {
             anchors.centerIn: parent
-            visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text.length > 0
+            visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text !== ""
             text: root.initials(root.name)
             font.weight: Font.DemiBold
             font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
@@ -63,7 +63,7 @@ Item {
 
         ZIcon {
             anchors.centerIn: parent
-            visible: !root.imagePending && (root.isGroup || root.isMyDocs || root.initials(root.name).length === 0)
+            visible: !root.imagePending && (root.isGroup || root.isMyDocs || root.initials(root.name) === "")
             name: root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user")
             scaleWithUi: false
             size: Math.max(12, Math.floor(root.scaledSize * 0.5))
@@ -81,7 +81,7 @@ Item {
         fillMode: Image.PreserveAspectFit
         sourceSize.width: root.scaledSize
         sourceSize.height: root.scaledSize
-        source: root.avatarUrl.length > 0 ? "image://avatar/" + TextUtils.urlEncode(root.avatarUrl) : ""
+        source: root.avatarUrl !== "" ? "image://avatar/" + TextUtils.urlEncode(root.avatarUrl) : ""
         visible: root.hasImage
         opacity: root.hasImage ? 1.0 : 0.0
         Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -94,8 +94,8 @@ Item {
         width: Math.max(Theme.dp(11), Math.round(root.scaledSize * 0.35))
         height: width
         readonly property int innerRatio: Math.round((Math.max(Theme.dp(6), width - (root.scaledSize >= Theme.dp(40) ? Theme.dp(4) : Theme.dp(3))) / width) * 1000)
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
+        anchors.bottom: root.bottom
+        anchors.right: root.right
         anchors.bottomMargin: -Math.round(width * 0.15)
         anchors.rightMargin: -Math.round(width * 0.15)
         source: visible
@@ -114,8 +114,8 @@ Item {
         visible: root.showVerifiedBadge
         width: Math.max(Theme.dp(14), Math.round(root.scaledSize * 0.36))
         height: width
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
+        anchors.bottom: root.bottom
+        anchors.right: root.right
         anchors.bottomMargin: -Math.round(width * 0.12)
         anchors.rightMargin: -Math.round(width * 0.12)
 

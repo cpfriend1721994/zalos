@@ -168,9 +168,17 @@ void OptionListModel::appendKeyLabelRows(const QVariantList& rows) {
 }
 
 void OptionListModel::appendFontFamilies(const QStringList& families, const QString& choice) {
+    QList<Row> rows;
+    rows.reserve(families.size() + 1);
     if (!choice.isEmpty() && choice != Platform::ThemeManager::desktopFontChoice() && !families.contains(choice))
-        append(choice, choice, choice);
-    for (const QString& family : families) append(family, family, family);
+        rows.append(Row{choice, choice, choice});
+    for (const QString& family : families) rows.append(Row{family, family, family});
+    if (rows.isEmpty()) return;
+    const int first = static_cast<int>(m_rows.size());
+    beginInsertRows(QModelIndex(), first, first + static_cast<int>(rows.size()) - 1);
+    m_rows.append(rows);
+    endInsertRows();
+    emit countChanged();
 }
 
 int OptionListModel::indexOfValue(const QString& value) const {

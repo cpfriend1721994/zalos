@@ -54,7 +54,7 @@ Rectangle {
             }
         }
         ZIcon {
-            visible: !row.showDot && row.icon.length > 0
+            visible: !row.showDot && row.icon !== ""
             name: row.icon
             size: 16
             color: row.danger ? Theme.badgeRed : ThemeManager.iconColor
@@ -66,7 +66,7 @@ Rectangle {
             color: row.danger ? Theme.badgeRed : ThemeManager.textColor
         }
         ZText {
-            visible: row.shortcut.length > 0
+            visible: row.shortcut !== ""
             text: row.shortcut
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor

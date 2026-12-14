@@ -60,6 +60,7 @@ ZPopup {
     }
 
     contentItem: Flickable {
+        id: quickMsgFlick
         clip: true
         contentWidth: width
         contentHeight: quickMsgCol.implicitHeight
@@ -67,7 +68,7 @@ ZPopup {
 
         ColumnLayout {
             id: quickMsgCol
-            width: parent.width
+            width: quickMsgFlick.contentWidth
             spacing: 6
 
         RowLayout {

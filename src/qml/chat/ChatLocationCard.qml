@@ -18,17 +18,17 @@ ColumnLayout {
     readonly property bool hasCoords: locCard.extra.hasCoords
     readonly property real lat: locCard.hasCoords ? locCard.extra.lat : 0
     readonly property real lng: locCard.hasCoords ? locCard.extra.lng : 0
-    readonly property bool hasThumb: locCard.mediaUrl.length > 0
+    readonly property bool hasThumb: locCard.mediaUrl !== ""
     property bool thumbFailed: false
     readonly property string thumbKey: locCard.mediaUrl
     onThumbKeyChanged: locCard.thumbFailed = false
     readonly property bool thumbOk: locCard.hasThumb && !(locCard.thumbFailed && locCard.hasCoords)
     readonly property bool hasMap: locCard.hasThumb || locCard.hasCoords
-    readonly property string markerAvatar: (locCard.senderAvatar && locCard.senderAvatar.length > 0)
+    readonly property string markerAvatar: (locCard.senderAvatar !== "")
                                            ? locCard.senderAvatar
                                            : (locCard.mine ? ZaloClient.currentUserAvatar
                                                           : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
-    readonly property string markerName: (locCard.senderName && locCard.senderName.length > 0)
+    readonly property string markerName: (locCard.senderName !== "")
                                          ? locCard.senderName
                                          : (locCard.mine ? ZaloClient.currentUserName
                                                         : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
@@ -103,12 +103,13 @@ ColumnLayout {
         }
 
         Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.verticalCenter
+            id: markerColumn
+            anchors.horizontalCenter: mapBox.horizontalCenter
+            anchors.bottom: mapBox.verticalCenter
             anchors.bottomMargin: -4
             spacing: 0
             Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenter: markerColumn.horizontalCenter
                 width: Theme.dp(36)
                 height: Theme.dp(36)
                 radius: width / 2
@@ -116,14 +117,14 @@ ColumnLayout {
                 border.color: "#FFFFFF"
                 border.width: 2
                 ZAvatar {
-                    visible: locCard.markerAvatar.length > 0 || locCard.markerName.length > 0
+                    visible: locCard.markerAvatar !== "" || locCard.markerName !== ""
                     anchors.centerIn: parent
                     size: 30
                     avatarUrl: locCard.markerAvatar
                     name: locCard.markerName
                 }
                 ZIcon {
-                    visible: locCard.markerAvatar.length === 0 && locCard.markerName.length === 0
+                    visible: locCard.markerAvatar === "" && locCard.markerName === ""
                     anchors.centerIn: parent
                     name: "location"
                     size: 18
@@ -131,7 +132,7 @@ ColumnLayout {
                 }
             }
             Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenter: markerColumn.horizontalCenter
                 width: 8
                 height: 8
                 radius: 4
@@ -143,8 +144,8 @@ ColumnLayout {
 
         Rectangle {
             visible: !locCard.thumbOk && locCard.hasCoords
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            anchors.right: mapBox.right
+            anchors.bottom: mapBox.bottom
             anchors.margins: 4
             width: osmAttrText.implicitWidth + 8
             height: osmAttrText.implicitHeight + 4
@@ -184,7 +185,7 @@ ColumnLayout {
                 font.weight: Font.DemiBold
             }
             ZText {
-                visible: text.length > 0
+                visible: text !== ""
                 Layout.fillWidth: true
                 text: locCard.isLocation ? (locCard.extra.locationDesc || locCard.extra.locationCoords) : ""
                 wrapMode: Text.Wrap
@@ -196,7 +197,7 @@ ColumnLayout {
             Item {
                 id: chooseMapLink
                 objectName: "locationChooseMapLink"
-                visible: locCard.hasCoords || locCard.href.length > 0
+                visible: locCard.hasCoords || locCard.href !== ""
                 Layout.preferredWidth: chooseMapText.implicitWidth
                 Layout.preferredHeight: chooseMapText.implicitHeight
                 z: 2
@@ -216,7 +217,7 @@ ColumnLayout {
                     onClicked: {
                         if (locCard.hasCoords)
                             locCard.mapPickerRequested(chooseMapLink, locCard.lat, locCard.lng, locCard.text, locCard.href);
-                        else if (locCard.href.length > 0)
+                        else if (locCard.href !== "")
                             ZaloClient.openLink(locCard.href);
                     }
                 }
@@ -229,9 +230,9 @@ ColumnLayout {
             if (chooseMapMouse.containsMouse) return;
             if (locCard.hasCoords)
                 ZaloClient.openLocationInMap(ZaloClient.mapProvider, locCard.lat, locCard.lng, locCard.text, locCard.href);
-            else if (locCard.href.length > 0)
+            else if (locCard.href !== "")
                 ZaloClient.openLink(locCard.href);
         }
     }
-    HoverHandler { cursorShape: (locCard.hasCoords || locCard.href.length > 0) ? Qt.PointingHandCursor : Qt.ArrowCursor }
+    HoverHandler { cursorShape: (locCard.hasCoords || locCard.href !== "") ? Qt.PointingHandCursor : Qt.ArrowCursor }
 }

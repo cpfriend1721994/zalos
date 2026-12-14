@@ -44,12 +44,7 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case MemberAvatarsRole: return m_memberAvatars.value(item.id);
         case HasUnreadMentionRole: return item.hasUnreadMention;
         case IsHiddenRole: return m_hiddenIds.contains(item.id);
-        case IsOfficialRole: {
-            if (item.isGroup || item.id.isEmpty()) return false;
-            if (m_officialIds.contains(item.id)) return true;
-            const QString key = !item.foldedName.isEmpty() ? item.foldedName : foldForSearch(item.name).simplified();
-            return !key.isEmpty() && isOfficialTitle(item, key);
-        }
+        case IsOfficialRole: return isOfficialAccount(item);
         default: return {};
     }
 }
@@ -86,7 +81,7 @@ QHash<int, QByteArray> ConversationModel::roleNames() const {
 void ConversationModel::setCategoryFilter(const QString& category) {
     if (m_activeCategory != category) {
         m_activeCategory = category;
-        refilter();
+        applyFilter();
         emit filterChanged();
     }
 }
@@ -95,7 +90,7 @@ void ConversationModel::setSearchFilter(const QString& query) {
     if (m_searchQuery != query) {
         m_searchQuery = query;
         m_searchTerms = foldTerms(m_searchQuery);
-        refilter();
+        applyFilter();
         emit filterChanged();
     }
 }
@@ -198,11 +193,6 @@ void ConversationModel::applyFilter() {
     publishFiltered(std::move(next));
 }
 
-void ConversationModel::refilter() {
-    m_resetPending = true;
-    applyFilter();
-}
-
 QString ConversationModel::folded(const QString& text) const {
     auto it = m_foldCache.constFind(text);
     if (it != m_foldCache.constEnd()) return it.value();
@@ -211,6 +201,10 @@ QString ConversationModel::folded(const QString& text) const {
 }
 
 namespace {
+bool isPersonalFolderKey(const QString& key) {
+    return key == QLatin1String("my documents") || key == QLatin1String("cloud cua toi") || key == QLatin1String("truyen file");
+}
+
 QVector<int> diffConversationRoles(const ConversationItem& a, const ConversationItem& b) {
     QVector<int> roles;
     if (a.id != b.id) roles << ConversationModel::IdRole;
@@ -533,7 +527,7 @@ void ConversationModel::setTag(const QString& convId, const QString& tag, const 
 void ConversationModel::setLabelFilter(int labelId) {
     if (labelId == m_labelFilter) return;
     m_labelFilter = labelId;
-    refilter();
+    applyFilter();
     emit filterChanged();
 }
 
@@ -545,7 +539,7 @@ void ConversationModel::setTypeFilter(const QString& filter) {
                          ? filter : QStringLiteral("all");
     if (next == m_typeFilter) return;
     m_typeFilter = next;
-    refilter();
+    applyFilter();
     emit filterChanged();
 }
 
@@ -553,14 +547,15 @@ void ConversationModel::setViewMode(const QString& mode) {
     const QString next = mode.isEmpty() ? QStringLiteral("normal") : mode;
     if (next == m_viewMode) return;
     m_viewMode = next;
-    refilter();
+    applyFilter();
     emit filterChanged();
 }
 
 void ConversationModel::setHiddenThreads(const QSet<QString>& ids) {
     if (ids == m_hiddenIds) return;
     m_hiddenIds = ids;
-    refilter();
+    applyFilter();
+    if (!m_filteredItems.isEmpty()) emit dataChanged(index(0), index(m_filteredItems.size() - 1), {IsHiddenRole});
     emitUnreadChanged();
     emit filterChanged();
 }
@@ -568,13 +563,13 @@ void ConversationModel::setHiddenThreads(const QSet<QString>& ids) {
 void ConversationModel::setHiddenPinReveal(bool reveal) {
     if (reveal == m_hiddenPinReveal) return;
     m_hiddenPinReveal = reveal;
-    refilter();
+    applyFilter();
 }
 
 void ConversationModel::setArchivedThreads(const QSet<QString>& ids) {
     if (ids == m_archivedIds) return;
     m_archivedIds = ids;
-    refilter();
+    applyFilter();
     emitUnreadChanged();
     emit filterChanged();
 }
@@ -585,7 +580,7 @@ void ConversationModel::setSplitPriorityInbox(bool enabled) {
     if (!m_splitPriorityInbox && m_viewMode == QLatin1String("archived")) {
         m_viewMode = QStringLiteral("normal");
     }
-    refilter();
+    applyFilter();
     emitUnreadChanged();
     emit filterChanged();
 }
@@ -593,14 +588,14 @@ void ConversationModel::setSplitPriorityInbox(bool enabled) {
 void ConversationModel::setStrangerOnly(bool on) {
     if (on == m_strangerOnly) return;
     m_strangerOnly = on;
-    refilter();
+    applyFilter();
     emit filterChanged();
 }
 
 void ConversationModel::setHideStrangers(bool on) {
     if (on == m_hideStrangers) return;
     m_hideStrangers = on;
-    refilter();
+    applyFilter();
     emit filterChanged();
 }
 
@@ -612,10 +607,9 @@ void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSe
     m_myUid = myUid;
     m_friendsKnown = known;
     if (m_hideStrangers || m_strangerOnly || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
-        refilter();
-    } else if (!m_filteredItems.isEmpty()) {
-        emit dataChanged(index(0), index(m_filteredItems.size() - 1), {IsOfficialRole});
+        applyFilter();
     }
+    if (!m_filteredItems.isEmpty()) emit dataChanged(index(0), index(m_filteredItems.size() - 1), {IsOfficialRole});
     emit filterChanged();
 }
 
@@ -627,12 +621,17 @@ bool ConversationModel::isOfficialTitle(const ConversationItem& item, const QStr
         || key == QLatin1String("thoi tiet") || key.contains(QLatin1String("medlatec"));
 }
 
-bool ConversationModel::isOfficialConversation(const ConversationItem& item) const {
+bool ConversationModel::isOfficialAccount(const ConversationItem& item) const {
     if (item.isGroup || item.id.isEmpty()) return false;
-    const QString key = !item.foldedName.isEmpty() ? item.foldedName : foldForSearch(item.name).simplified();
-    if (key == QLatin1String("my documents") || key == QLatin1String("cloud cua toi") || key == QLatin1String("truyen file"))
-        return false;
-    return m_officialIds.contains(item.id) || isOfficialTitle(item, key);
+    return m_officialIds.contains(item.id) || isOfficialTitle(item, officialKey(item));
+}
+
+QString ConversationModel::officialKey(const ConversationItem& item) {
+    return !item.foldedName.isEmpty() ? item.foldedName : foldForSearch(item.name).simplified();
+}
+
+bool ConversationModel::isOfficialConversation(const ConversationItem& item) const {
+    return isOfficialAccount(item) && !isPersonalFolderKey(officialKey(item));
 }
 
 bool ConversationModel::isStrangerConversation(const ConversationItem& item) const {
@@ -642,11 +641,8 @@ bool ConversationModel::isStrangerConversation(const ConversationItem& item) con
 bool ConversationModel::isSystemOrOfficial(const ConversationItem& item) const {
     if (item.isGroup || item.id.isEmpty()) return false;
     if (m_officialIds.contains(item.id)) return true;
-    const QString key = !item.foldedName.isEmpty() ? item.foldedName : foldForSearch(item.name).simplified();
-    if (key.isEmpty()) return false;
-    if (key == QLatin1String("my documents") || key == QLatin1String("cloud cua toi") || key == QLatin1String("truyen file"))
-        return true;
-    return isOfficialTitle(item, key);
+    const QString key = officialKey(item);
+    return isPersonalFolderKey(key) || isOfficialTitle(item, key);
 }
 
 bool ConversationModel::strangerId(const QString& convId, bool isGroup) const {
@@ -668,7 +664,7 @@ void ConversationModel::applyLabels(const QHash<QString, QVariantMap>& labels) {
         item.tag = l.value("text").toString();
         item.tagColor = l.value("color").toString();
     });
-    if (m_labelFilter > 0) refilter();
+    if (m_labelFilter > 0) applyFilter();
 }
 
 void ConversationModel::setOnlineIds(const QSet<QString>& ids) {

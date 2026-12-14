@@ -9,8 +9,8 @@ ZPopup {
     parent: T.Overlay.overlay
     anchors.centerIn: parent
     margins: Theme.dp(8)
-    width: Math.min(Theme.dp(360), parent ? parent.width - Theme.dp(32) : Theme.dp(360))
-    height: Math.min(appLinkCol.implicitHeight + Theme.dp(40), parent ? parent.height - Theme.dp(24) : Theme.dp(485))
+    width: Math.min(Theme.dp(360), root.overlayItem ? root.overlayItem.width - Theme.dp(32) : Theme.dp(360))
+    height: Math.min(appLinkCol.implicitHeight + Theme.dp(40), root.overlayItem ? root.overlayItem.height - Theme.dp(24) : Theme.dp(485))
     modal: true
     padding: Theme.dp(20)
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
@@ -18,6 +18,7 @@ ZPopup {
     property string url: ""
     property string title: ""
     property string thumb: ""
+    readonly property Item overlayItem: T.Overlay.overlay
     QrCodeView {
         id: linkQr
     }
@@ -37,6 +38,7 @@ ZPopup {
     }
 
     contentItem: Flickable {
+        id: appLinkFlick
         clip: true
         contentWidth: width
         contentHeight: appLinkCol.implicitHeight
@@ -44,7 +46,7 @@ ZPopup {
 
         ColumnLayout {
             id: appLinkCol
-            width: parent.width
+            width: appLinkFlick.contentItem.width
             spacing: 12
 
         ZText {

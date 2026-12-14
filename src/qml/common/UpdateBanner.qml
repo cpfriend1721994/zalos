@@ -8,7 +8,7 @@ Rectangle {
     objectName: "updateBanner"
 
     readonly property bool showUpdate: ZaloClient.updates.updateBannerVisible
-    readonly property bool showWhatsNew: !root.showUpdate && ZaloClient.updates.whatsNewVersion.length > 0
+    readonly property bool showWhatsNew: !root.showUpdate && ZaloClient.updates.whatsNewVersion !== ""
     readonly property bool busy: ZaloClient.updates.updatingApp
     readonly property bool restart: ZaloClient.updates.updateInstalledRestartRequired
     readonly property bool failed: ZaloClient.updates.updateFailed && !root.busy && !root.restart
@@ -40,9 +40,9 @@ Rectangle {
 
     ColumnLayout {
         id: content
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: root.left
+        anchors.right: root.right
+        anchors.verticalCenter: root.verticalCenter
         anchors.leftMargin: 12
         anchors.rightMargin: 6
         spacing: 8
@@ -74,7 +74,7 @@ Rectangle {
                 }
 
                 ZText {
-                    visible: text.length > 0
+                    visible: text !== ""
                     Layout.fillWidth: true
                     text: root.subtitleText()
                     wrapMode: Text.WordWrap
@@ -95,6 +95,7 @@ Rectangle {
         }
 
         Rectangle {
+            id: progressTrack
             visible: root.busy
             Layout.fillWidth: true
             Layout.rightMargin: 6
@@ -103,10 +104,10 @@ Rectangle {
             color: ThemeManager.hoverColor
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
+                anchors.left: progressTrack.left
+                anchors.top: progressTrack.top
+                anchors.bottom: progressTrack.bottom
+                width: progressTrack.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
                 radius: 2
                 color: Theme.zaloBlue
             }
@@ -142,7 +143,7 @@ Rectangle {
                 text: root.showWhatsNew ? I18n.t("Có gì mới", "What's new") : I18n.t("Xem thay đổi", "What changed")
                 onClicked: {
                     if (root.showWhatsNew) ZaloClient.openExternalUrl(ZaloClient.updates.whatsNewUrl);
-                    else if (ZaloClient.updates.updateNotes.length > 0) notesPopup.open();
+                    else if (ZaloClient.updates.updateNotes !== "") notesPopup.open();
                     else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
             }
@@ -153,9 +154,9 @@ Rectangle {
         id: notesPopup
         objectName: "updateNotesPopup"
         parent: T.Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent ? parent.width - 32 : 480, 480)
-        height: Math.min(parent ? parent.height - 40 : 520, 520)
+        anchors.centerIn: T.Overlay.overlay
+        width: Math.min(T.Overlay.overlay ? T.Overlay.overlay.width - 32 : 480, 480)
+        height: Math.min(T.Overlay.overlay ? T.Overlay.overlay.height - 40 : 520, 520)
         modal: true
         padding: 16
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
@@ -188,13 +189,14 @@ Rectangle {
             }
 
             ZScrollView {
+                id: notesScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 contentWidth: availableWidth
 
                 ZText {
-                    width: parent ? parent.width : 0
+                    width: notesScroll.contentWidth
                     text: ZaloClient.updates.updateNotes
                     wrapMode: Text.WordWrap
                     lineHeight: 1.2

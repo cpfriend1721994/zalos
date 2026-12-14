@@ -33,11 +33,11 @@ ListView {
         root.activated(root.currentIndex);
     }
 
-    Keys.onUpPressed: function(event) { root.moveCurrent(-1); event.accepted = true; }
-    Keys.onDownPressed: function(event) { root.moveCurrent(1); event.accepted = true; }
-    Keys.onReturnPressed: function(event) { root.activateCurrent(); event.accepted = true; }
-    Keys.onEnterPressed: function(event) { root.activateCurrent(); event.accepted = true; }
-    Keys.onPressed: function(event) {
+    Keys.onUpPressed: function(event: KeyEvent) { root.moveCurrent(-1); event.accepted = true; }
+    Keys.onDownPressed: function(event: KeyEvent) { root.moveCurrent(1); event.accepted = true; }
+    Keys.onReturnPressed: function(event: KeyEvent) { root.activateCurrent(); event.accepted = true; }
+    Keys.onEnterPressed: function(event: KeyEvent) { root.activateCurrent(); event.accepted = true; }
+    Keys.onPressed: function(event: KeyEvent) {
         const page = Math.max(1, Math.floor(root.height / root.pageRowHeight) - root.pageOverlap);
         if (event.key === Qt.Key_PageUp) root.moveCurrent(-page);
         else if (event.key === Qt.Key_PageDown) root.moveCurrent(page);

@@ -7,28 +7,26 @@ import Zalos
 
 Item {
     id: root
-    readonly property bool windowShowing: UiWindow.showing
     objectName: "callOverlayRoot"
     property bool minimized: false
     property bool splitView: false
     property bool deviceMenuOpen: false
     property string selectedScreenId: ""
-    onDeviceMenuOpenChanged: if (deviceMenuOpen && ZaloClient.calls) ZaloClient.calls.refreshDevicesAsync()
+    onDeviceMenuOpenChanged: if (deviceMenuOpen) ZaloClient.calls.refreshDevicesAsync()
     property real pipX: -1
     property real pipY: 56
-    readonly property string phase: ZaloClient.calls ? ZaloClient.calls.phase : ""
-    readonly property bool screenShareOn: !!(ZaloClient.calls && ZaloClient.calls.screenShareOn)
-    readonly property bool screenSharePending: !!(ZaloClient.calls && ZaloClient.calls.screenSharePending)
-    readonly property bool screenPickerOpen: !!(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
-    readonly property bool weakNetwork: !!(ZaloClient.calls && ZaloClient.calls.weakNetwork)
+    readonly property string phase: ZaloClient.calls.phase
+    readonly property bool screenShareOn: !!(ZaloClient.calls.screenShareOn)
+    readonly property bool screenSharePending: !!(ZaloClient.calls.screenSharePending)
+    readonly property bool screenPickerOpen: !!(ZaloClient.calls.screenPickerOpen)
+    readonly property bool weakNetwork: !!(ZaloClient.calls.weakNetwork)
     readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
     readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
     readonly property list<var> emptyMemberAvatars: []
 
     function firstScreenSourceId(): string {
-        if (!ZaloClient.calls) return "";
         const list = ZaloClient.calls.screenSources;
-        if (list.length > 0 && list[0].sourceId.length > 0) return list[0].sourceId;
+        if (list.length > 0 && list[0].sourceId !== "") return list[0].sourceId;
         return "";
     }
 
@@ -39,20 +37,20 @@ Item {
             root.selectedScreenId = root.firstScreenSourceId();
         }
     }
-    readonly property bool groupVideoShown: !!(ZaloClient.calls && ZaloClient.calls.isGroup && root.phase !== "ended"
+    readonly property bool groupVideoShown: !!(ZaloClient.calls.isGroup && root.phase !== "ended"
                                                && ((ZaloClient.calls.groupMembers.length > 0)
                                                    || (ZaloClient.calls.groupVideoSources.length > 0)))
     readonly property bool peerVideoShown: root.groupVideoShown
-                                           || !!(ZaloClient.calls && ZaloClient.calls.peerVideoActive
+                                           || !!(ZaloClient.calls.peerVideoActive
                                                  && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
-    readonly property bool hasLocalVideo: !!(ZaloClient.calls && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn))
+    readonly property bool hasLocalVideo: !!(ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn)
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
                                           && !root.groupVideoShown
     readonly property bool splitStacked: root.height > root.width
     readonly property int selfViewWidth: Math.min(200, Math.round(root.width * 0.4))
     readonly property real controlBarHeight: bar.height
-    visible: phase.length > 0
+    visible: phase !== ""
     z: 2000
 
     onPhaseChanged: {
@@ -63,8 +61,8 @@ Item {
         }
     }
     onScreenShareOnChanged: {
-        if (screenShareOn && !(ZaloClient.calls && ZaloClient.calls.isGroup)) root.minimized = true;
-        else if (!screenShareOn && !!(ZaloClient.calls && ZaloClient.calls.cameraError.length > 0)) root.minimized = false;
+        if (screenShareOn && !(ZaloClient.calls.isGroup)) root.minimized = true;
+        else if (!screenShareOn && !!(ZaloClient.calls.cameraError !== "")) root.minimized = false;
     }
     onMinimizedChanged: if (minimized) root.deviceMenuOpen = false
 
@@ -72,7 +70,7 @@ Item {
     Timer {
         interval: 1000
         repeat: true
-        running: root.phase === "connected" && root.windowShowing
+        running: root.phase === "connected" && UiWindow.showing
         triggeredOnStart: true
         onTriggered: root.now = TextUtils.nowMs()
     }
@@ -83,7 +81,7 @@ Item {
     }
 
     function durationText(): string {
-        if (!ZaloClient.calls || ZaloClient.calls.since <= 0) return "";
+        if (ZaloClient.calls.since <= 0) return "";
         const s = Math.max(0, Math.floor((root.now - ZaloClient.calls.since) / 1000));
         const m = Math.floor(s / 60);
         return root.twoDigits(m) + ":" + root.twoDigits(s % 60);
@@ -100,7 +98,7 @@ Item {
         for (let i = 0; i < count; ++i) {
             const name = notice ? ZaloClient.calls.noticeNameAt(i) : ZaloClient.calls.statusNameAt(i);
             if (i > 0) out += ", ";
-            out += name.length > 0 ? name : I18n.t("Thành viên", "Participant");
+            out += name !== "" ? name : I18n.t("Thành viên", "Participant");
         }
         return out;
     }
@@ -110,7 +108,7 @@ Item {
         const count = notice ? ZaloClient.calls.noticeCount : ZaloClient.calls.statusCount;
         const duration = notice ? ZaloClient.calls.noticeDuration : ZaloClient.calls.statusDuration;
         const nameCount = notice ? ZaloClient.calls.noticeNameCount : ZaloClient.calls.statusNameCount;
-        const inviter = inviterName.length > 0 ? inviterName : I18n.t("Ai đó", "Someone");
+        const inviter = inviterName !== "" ? inviterName : I18n.t("Ai đó", "Someone");
         switch (code) {
         case "ringing":
         case "groupRinging": return I18n.t("Đang đổ chuông...", "Ringing...");
@@ -118,7 +116,7 @@ Item {
         case "disconnected": return I18n.t("Mất kết nối với bộ gọi điện", "Lost connection to the call engine");
         case "recipientUnreachable": return I18n.t("Người nhận không liên lạc được", "The recipient can't be reached");
         case "recipientNoAnswer": return I18n.t("Người nhận không trả lời", "No answer");
-        case "memberNoAnswer": return (inviterName.length > 0 ? inviterName : I18n.t("Một thành viên", "A member")) + I18n.t(" không trả lời", " did not answer");
+        case "memberNoAnswer": return (inviterName !== "" ? inviterName : I18n.t("Một thành viên", "A member")) + I18n.t(" không trả lời", " did not answer");
         case "recipientDeclined": return I18n.t("Người nhận đã từ chối cuộc gọi", "The recipient declined the call");
         case "callFailed": return I18n.t("Không gọi được", "Couldn't place the call");
         case "serverUnreachable": return I18n.t("Không kết nối được máy chủ cuộc gọi", "Couldn't reach the call server");
@@ -160,10 +158,10 @@ Item {
     }
 
     function phaseText(): string {
-        var isVid = !!(ZaloClient.calls && ZaloClient.calls.isVideo);
-        var isGrp = !!(ZaloClient.calls && ZaloClient.calls.isGroup);
+        var isVid = !!(ZaloClient.calls.isVideo);
+        var isGrp = !!(ZaloClient.calls.isGroup);
         if (root.phase === "connected" && !isGrp) return "";
-        var label = ZaloClient.calls && ZaloClient.calls.statusCode.length > 0 ? statusLabel(ZaloClient.calls.statusCode, false) : "";
+        var label = ZaloClient.calls.statusCode !== "" ? statusLabel(ZaloClient.calls.statusCode, false) : "";
         if (label.length > 0) return label;
         switch (root.phase) {
         case "outgoing":
@@ -190,7 +188,7 @@ Item {
         interval: 2500
         running: root.phase === "ended"
         onTriggered: {
-            if (ZaloClient.calls) ZaloClient.calls.hangup();
+            ZaloClient.calls.hangup();
         }
     }
 
@@ -198,7 +196,7 @@ Item {
         interval: 4500
         running: root.phase === "ended"
         onTriggered: {
-            if (ZaloClient.calls) ZaloClient.calls.hangup();
+            ZaloClient.calls.hangup();
         }
     }
 
@@ -239,7 +237,7 @@ Item {
                 onClicked: pbRoot.clicked()
             }
             ZTip {
-                shown: pbMouse.containsMouse && pbRoot.tip.length > 0
+                shown: pbMouse.containsMouse && pbRoot.tip !== ""
                 openDelay: 400
                 text: pbRoot.tip
             }
@@ -274,7 +272,7 @@ Item {
             onClicked: mb.clicked()
         }
         ZTip {
-            shown: mbMouse.containsMouse && mb.tip.length > 0
+            shown: mbMouse.containsMouse && mb.tip !== ""
             openDelay: 400
             text: mb.tip
         }
@@ -373,7 +371,7 @@ Item {
             onClicked: rb.clicked()
         }
         ZTip {
-            shown: rbMouse.containsMouse && rb.tip.length > 0
+            shown: rbMouse.containsMouse && rb.tip !== ""
             openDelay: 400
             text: rb.tip
         }
@@ -403,13 +401,13 @@ Item {
             property real pressMouseY: 0
             property real startPipX: 0
             property real startPipY: 0
-            onPressed: function(mouse) {
+            onPressed: function(mouse: MouseEvent) {
                 startPipX = callCard.x;
                 startPipY = callCard.y;
                 pressMouseX = callCard.x + mouse.x;
                 pressMouseY = callCard.y + mouse.y;
             }
-            onPositionChanged: function(mouse) {
+            onPositionChanged: function(mouse: MouseEvent) {
                 if (!pressed || !root.minimized) return;
                 const ptX = callCard.x + mouse.x;
                 const ptY = callCard.y + mouse.y;
@@ -421,10 +419,10 @@ Item {
 
         Item {
             id: stage
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
+            anchors.left: callCard.left
+            anchors.right: callCard.right
+            anchors.top: callCard.top
+            anchors.bottom: callCard.bottom
             anchors.bottomMargin: root.minimized ? 44 : 0
             clip: true
 
@@ -435,7 +433,7 @@ Item {
                 anchors.centerIn: parent
                 scale: Math.max((stage.width + 120) / 256, (stage.height + 120) / 256, 1)
                 visible: !root.minimized && !root.peerVideoShown
-                         && !(ZaloClient.calls && ZaloClient.calls.isGroup)
+                         && !(ZaloClient.calls.isGroup)
                          && bgAvatar.status === Image.Ready
 
                 Image {
@@ -444,8 +442,8 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     source: (!root.minimized && !root.peerVideoShown && root.visible && root.phase !== ""
                              && root.phase !== "ended"
-                             && !(ZaloClient.calls && ZaloClient.calls.isGroup)
-                             && ZaloClient.calls && ZaloClient.calls.peerAvatar.length > 0)
+                             && !(ZaloClient.calls.isGroup)
+                             && ZaloClient.calls.peerAvatar !== "")
                             ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : ""
                     sourceSize.width: 256
                     sourceSize.height: 256
@@ -475,13 +473,13 @@ Item {
                 visible: root.peerVideoShown
                 active: ZaloClient.multimediaAvailable && root.peerVideoShown
                 source: active ? "../common/ZVideoView.qml" : ""
-                onLoaded: if (ZaloClient.calls) ZaloClient.calls.setPeerVideoSink(root.peerVideoView.videoSink)
-                onActiveChanged: if (!active && ZaloClient.calls) ZaloClient.calls.setPeerVideoSink(null)
+                onLoaded: ZaloClient.calls.setPeerVideoSink(root.peerVideoView.videoSink)
+                onActiveChanged: if (!active) ZaloClient.calls.setPeerVideoSink(null)
             }
             Connections {
                 target: peerVideo.item
                 function onVideoSinkChanged(): void {
-                    if (ZaloClient.calls && root.peerVideoView) ZaloClient.calls.setPeerVideoSink(root.peerVideoView.videoSink);
+                    if (root.peerVideoView) ZaloClient.calls.setPeerVideoSink(root.peerVideoView.videoSink);
                 }
             }
 
@@ -547,7 +545,6 @@ Item {
                 }
 
                 function rebuildTiles(): void {
-                    if (!ZaloClient.calls) return;
                     const rows = ZaloClient.calls.groupTileRows();
                     const sids = ZaloClient.calls.groupTileKey();
                     const sameLayout = groupVideoGrid.lastSids === sids && groupTiles.count === rows.length;
@@ -607,12 +604,11 @@ Item {
                         readonly property bool isPinned: groupVideoGrid.spotlight && memberTile.sid === groupVideoGrid.focusSid
                         readonly property int src: memberTile.sid
                         function bindVideoSink(): void {
-                            if (!ZaloClient.calls || !memberTile.memberVideoView) return;
+                            if (!memberTile.memberVideoView) return;
                             if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(memberTile.memberVideoView.videoSink);
                             else ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink);
                         }
                         function unbindVideoSink(): void {
-                            if (!ZaloClient.calls) return;
                             if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(null);
                             else ZaloClient.calls.setMemberVideoSink(memberTile.src, null);
                         }
@@ -623,6 +619,7 @@ Item {
                         y: groupVideoGrid.spotlight ? (memberTile.isPinned ? 0 : memberTile.stripIndex * (groupVideoGrid.stripCellHeight + groupVideoGrid.spacing)) : Math.floor(memberTile.index / groupVideoGrid.columns) * (groupVideoGrid.cellHeight + groupVideoGrid.spacing)
 
                         Rectangle {
+                            id: memberFill
                             anchors.fill: parent
                             radius: Theme.dp(8)
                             color: "#3C4043"
@@ -630,7 +627,7 @@ Item {
 
                             ZAvatar {
                                 anchors.centerIn: parent
-                                size: Math.min(parent.width, parent.height) * 0.4
+                                size: Math.min(memberFill.width, memberFill.height) * 0.4
                                 avatarUrl: memberTile.avatar
                                 name: memberTile.name
                             }
@@ -675,13 +672,13 @@ Item {
                             visible: memberTile.memberState !== "incall"
                             text: I18n.t("Chưa vào cuộc gọi", "Not joined yet")
                             color: "#FFFFFF"
-                            x: (parent.width - width) / 2
-                            y: parent.height / 2 + Math.min(parent.width, parent.height) * 0.3
+                            x: (memberTile.width - width) / 2
+                            y: memberTile.height / 2 + Math.min(memberTile.width, memberTile.height) * 0.3
                         }
 
                         Rectangle {
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
+                            anchors.left: memberTile.left
+                            anchors.bottom: memberTile.bottom
                             anchors.margins: Theme.dp(8)
                             width: badgeRow.implicitWidth + Theme.dp(14)
                             height: badgeRow.implicitHeight + Theme.dp(6)
@@ -696,21 +693,21 @@ Item {
                                     name: "screen_share"
                                     size: 14
                                     color: "#FFFFFF"
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenter: badgeRow.verticalCenter
                                 }
                                 ZIcon {
                                     visible: memberTile.muted
                                     name: "mic_off"
                                     size: 14
                                     color: "#FFFFFF"
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenter: badgeRow.verticalCenter
                                 }
                                 ZIcon {
                                     visible: memberTile.camOff
                                     name: "camera_off"
                                     size: 14
                                     color: "#FFFFFF"
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenter: badgeRow.verticalCenter
                                 }
                                 ZText {
                                     id: memberNameText
@@ -719,7 +716,7 @@ Item {
                                     width: Math.min(implicitWidth, Theme.dp(160))
                                     font.pixelSize: Theme.fontSmall
                                     color: "#FFFFFF"
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenter: badgeRow.verticalCenter
                                 }
                             }
                         }
@@ -729,8 +726,8 @@ Item {
 
             Rectangle {
                 visible: !root.minimized && groupVideoGrid.presenterSid !== 0 && groupVideoGrid.viewMode === "auto"
-                anchors.top: parent.top
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: stage.top
+                anchors.horizontalCenter: stage.horizontalCenter
                 anchors.topMargin: Theme.dp(10)
                 height: Theme.dp(30)
                 width: presentText.implicitWidth + Theme.dp(28)
@@ -756,12 +753,11 @@ Item {
                 property int boundSid: 0
 
                 function unbindSink(): void {
-                    if (boundSid !== 0 && ZaloClient.calls) ZaloClient.calls.setMemberVideoSink(boundSid, null);
+                    if (boundSid !== 0) ZaloClient.calls.setMemberVideoSink(boundSid, null);
                     boundSid = 0;
                 }
 
                 function bindSink(): void {
-                    if (!ZaloClient.calls) return;
                     if (boundSid !== sid) unbindSink();
                     if (sid === 0 || !featuredView) return;
                     boundSid = sid;
@@ -799,11 +795,11 @@ Item {
             }
 
             ZText {
-                visible: !ZaloClient.multimediaAvailable && !!ZaloClient.calls && ZaloClient.calls.peerVideoActive && !root.minimized
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
+                visible: !ZaloClient.multimediaAvailable && ZaloClient.calls.peerVideoActive && !root.minimized
+                anchors.horizontalCenter: stage.horizontalCenter
+                anchors.bottom: stage.bottom
                 anchors.bottomMargin: 120
-                width: Math.min(parent.width - 48, 420)
+                width: Math.min(stage.width - 48, 420)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: I18n.t("Máy này chưa hiển thị được video nên cuộc gọi chỉ có âm thanh.",
@@ -812,8 +808,8 @@ Item {
             }
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
+                anchors.left: stage.left
+                anchors.top: stage.top
                 anchors.margins: Theme.dp(14)
                 visible: !root.minimized && root.phase === "connected"
                 height: Theme.dp(34)
@@ -851,18 +847,18 @@ Item {
                 visible: root.minimized && !root.hasAnyVideo
                 ZAvatar {
                     size: 36
-                    isGroup: !!(ZaloClient.calls && ZaloClient.calls.isGroup)
-                    avatarUrl: ZaloClient.calls ? ZaloClient.calls.peerAvatar : ""
-                    name: ZaloClient.calls ? ZaloClient.calls.peerName : ""
-                    memberAvatars: ZaloClient.calls ? ZaloClient.calls.peerMemberAvatars : root.emptyMemberAvatars
-                    memberCount: ZaloClient.calls ? ZaloClient.calls.peerMemberCount : 0
+                    isGroup: !!(ZaloClient.calls.isGroup)
+                    avatarUrl: ZaloClient.calls.peerAvatar
+                    name: ZaloClient.calls.peerName
+                    memberAvatars: ZaloClient.calls.peerMemberAvatars
+                    memberCount: ZaloClient.calls.peerMemberCount
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
                     ZText {
                         Layout.fillWidth: true
-                        text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
+                        text: ZaloClient.calls.peerName
                         elide: Text.ElideRight
                         color: "#FFFFFF"
                         font.weight: Font.DemiBold
@@ -879,14 +875,15 @@ Item {
             }
 
             ColumnLayout {
+                id: peerInfoColumn
                 anchors.centerIn: parent
                 visible: !root.minimized && !root.peerVideoShown
-            width: Math.min(parent.width - 32, 420)
+            width: Math.min(stage.width - 32, 420)
             spacing: 10
 
             Item {
                 id: avatarBox
-                visible: !(ZaloClient.calls && ZaloClient.calls.isGroup) || root.phase === "ended" || root.phase === "incoming"
+                visible: !(ZaloClient.calls.isGroup) || root.phase === "ended" || root.phase === "incoming"
                 readonly property int d: root.phase === "connected" ? 160 : 125
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: callAvatar.scaledSize
@@ -895,11 +892,11 @@ Item {
                     id: callAvatar
                     anchors.centerIn: parent
                     size: avatarBox.d
-                    isGroup: !!(ZaloClient.calls && ZaloClient.calls.isGroup)
-                    avatarUrl: ZaloClient.calls ? ZaloClient.calls.peerAvatar : ""
-                    name: ZaloClient.calls ? ZaloClient.calls.peerName : ""
-                    memberAvatars: ZaloClient.calls ? ZaloClient.calls.peerMemberAvatars : root.emptyMemberAvatars
-                    memberCount: ZaloClient.calls ? ZaloClient.calls.peerMemberCount : 0
+                    isGroup: !!(ZaloClient.calls.isGroup)
+                    avatarUrl: ZaloClient.calls.peerAvatar
+                    name: ZaloClient.calls.peerName
+                    memberAvatars: ZaloClient.calls.peerMemberAvatars
+                    memberCount: ZaloClient.calls.peerMemberCount
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -907,14 +904,14 @@ Item {
                     color: "transparent"
                     border.width: 6
                     border.color: "#8C969696"
-                    visible: root.phase !== "connected" && !(ZaloClient.calls && ZaloClient.calls.isGroup)
+                    visible: root.phase !== "connected" && !(ZaloClient.calls.isGroup)
                 }
             }
 
             ZText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
+                text: ZaloClient.calls.peerName
                 elide: Text.ElideRight
                 color: "#FFFFFF"
                 font.pixelSize: Theme.fontHeadline
@@ -922,7 +919,7 @@ Item {
             }
             ZText {
                 Layout.fillWidth: true
-                visible: text.length > 0
+                visible: text !== ""
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: root.phaseText()
@@ -931,7 +928,7 @@ Item {
             }
             Rectangle {
                 id: plainMediaStrip
-                readonly property bool show: !!ZaloClient.calls && ZaloClient.calls.plainMedia && root.phase === "connected"
+                readonly property bool show: ZaloClient.calls.plainMedia && root.phase === "connected"
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: Math.min(420, root.width - 32)
                 Layout.preferredWidth: plainMediaText.implicitWidth + 24
@@ -954,13 +951,13 @@ Item {
             }
             Rectangle {
                 id: noticeStrip
-                readonly property string label: ZaloClient.calls && ZaloClient.calls.noticeCode.length > 0 && root.phase !== "ended"
+                readonly property string label: ZaloClient.calls.noticeCode !== "" && root.phase !== "ended"
                                                 ? root.statusLabel(ZaloClient.calls.noticeCode, true) : ""
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: Math.min(420, root.width - 32)
                 Layout.preferredWidth: noticeText.implicitWidth + 24
                 Layout.preferredHeight: noticeText.implicitHeight + 12
-                visible: label.length > 0
+                visible: label !== ""
                 radius: 10
                 color: "#D9D93333"
                 ZText {
@@ -978,7 +975,7 @@ Item {
             }
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !!(ZaloClient.calls && ZaloClient.calls.peerMuted && root.phase === "connected")
+                visible: !!(ZaloClient.calls.peerMuted && root.phase === "connected")
                 Layout.preferredHeight: 26
                 Layout.preferredWidth: noteText.implicitWidth + 20
                 radius: 13
@@ -993,7 +990,7 @@ Item {
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && ZaloClient.calls.peerCamOff && root.phase === "connected")
+                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.peerCamOff && root.phase === "connected")
                 Layout.preferredHeight: 26
                 Layout.preferredWidth: camNoteText.implicitWidth + 20
                 radius: 13
@@ -1008,7 +1005,7 @@ Item {
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !!(ZaloClient.calls && (ZaloClient.calls.held || ZaloClient.calls.peerHeld) && root.phase === "connected")
+                visible: !!((ZaloClient.calls.held || ZaloClient.calls.peerHeld) && root.phase === "connected")
                 Layout.preferredHeight: 26
                 Layout.preferredWidth: holdNoteText.implicitWidth + 20
                 radius: 13
@@ -1016,14 +1013,14 @@ Item {
                 ZText {
                     id: holdNoteText
                     anchors.centerIn: parent
-                    text: ZaloClient.calls && ZaloClient.calls.held ? I18n.t("Bạn đang giữ máy", "You put the call on hold") : I18n.t("Người kia đang giữ máy", "The other person put the call on hold")
+                    text: ZaloClient.calls.held ? I18n.t("Bạn đang giữ máy", "You put the call on hold") : I18n.t("Người kia đang giữ máy", "The other person put the call on hold")
                     color: "#FFFFFF"
                 }
             }
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !!(ZaloClient.calls && ZaloClient.calls.upgradeRequest && !ZaloClient.calls.isVideo && root.phase === "connected")
+                visible: !!(ZaloClient.calls.upgradeRequest && !ZaloClient.calls.isVideo && root.phase === "connected")
                 Layout.preferredHeight: 44
                 Layout.preferredWidth: upgradeRow.implicitWidth + 24
                 radius: 22
@@ -1033,32 +1030,32 @@ Item {
                     anchors.centerIn: parent
                     spacing: 10
                     ZText {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: upgradeRow.verticalCenter
                         text: I18n.t("Người kia muốn chuyển sang video", "The other person wants to switch to video")
                         color: "#FFFFFF"
                     }
                     ZButton {
                         variant: "secondary"
                         text: I18n.t("Từ chối", "Decline")
-                        onClicked: if (ZaloClient.calls) ZaloClient.calls.respondVideoUpgrade(false)
+                        onClicked: ZaloClient.calls.respondVideoUpgrade(false)
                     }
                     ZButton {
                         variant: "primary"
                         text: I18n.t("Đồng ý", "Accept")
-                        onClicked: if (ZaloClient.calls) ZaloClient.calls.respondVideoUpgrade(true)
+                        onClicked: ZaloClient.calls.respondVideoUpgrade(true)
                     }
                 }
             }
 
             Row {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: parent.width
+                Layout.maximumWidth: peerInfoColumn.width
                 clip: true
                 spacing: 12
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isGroup && ZaloClient.calls.groupMembers.length > 0)
+                visible: !!(ZaloClient.calls.isGroup && ZaloClient.calls.groupMembers.length > 0)
 
                 Repeater {
-                    model: ZaloClient.calls ? ZaloClient.calls.groupMembers : 0
+                    model: ZaloClient.calls.groupMembers
                     delegate: Column {
                         id: partCol
                         required property int index
@@ -1066,9 +1063,10 @@ Item {
                         visible: partCol.index < 6
                         spacing: Theme.dp(4)
                         Item {
+                            id: memberAvatarBox
                             width: Theme.dp(48)
                             height: Theme.dp(48)
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.horizontalCenter: partCol.horizontalCenter
                             ZAvatar {
                                 anchors.fill: parent
                                 size: 48
@@ -1080,8 +1078,8 @@ Item {
                                 width: Theme.dp(16)
                                 height: Theme.dp(16)
                                 radius: Theme.dp(8)
-                                anchors.top: parent.top
-                                anchors.right: parent.right
+                                anchors.top: memberAvatarBox.top
+                                anchors.right: memberAvatarBox.right
                                 color: "#99000000"
                                 ZIcon {
                                     anchors.centerIn: parent
@@ -1094,15 +1092,15 @@ Item {
                                 width: Theme.dp(14)
                                 height: Theme.dp(14)
                                 radius: Theme.dp(7)
-                                anchors.bottom: parent.bottom
-                                anchors.right: parent.right
+                                anchors.bottom: memberAvatarBox.bottom
+                                anchors.right: memberAvatarBox.right
                                 color: partCol.modelData.state === "incall" ? "#34C759" : (partCol.modelData.state === "calling" || partCol.modelData.state === "ringing" ? "#FF9500" : "#8E8E93")
                                 border.width: 2
                                 border.color: "#000000"
                             }
                         }
                         ZText {
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.horizontalCenter: partCol.horizontalCenter
                             text: partCol.modelData.lastWord
                             font.pixelSize: Theme.fontCaption
                             color: "#FFFFFF"
@@ -1112,7 +1110,7 @@ Item {
                         }
                         ZText {
                             visible: partCol.modelData.state !== "incall"
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.horizontalCenter: partCol.horizontalCenter
                             text: I18n.t("Chưa vào", "Not joined")
                             font.pixelSize: Theme.fontSmall
                             color: "#FF9500"
@@ -1128,10 +1126,10 @@ Item {
             id: selfView
             x: root.isSplitActive
                ? (root.splitStacked ? 0 : stage.width / 2)
-               : (parent.width - width - (root.minimized ? (root.peerVideoShown ? 6 : 0) : 16))
+               : (stage.width - width - (root.minimized ? (root.peerVideoShown ? 6 : 0) : 16))
             y: root.isSplitActive
                ? (root.splitStacked ? stage.height / 2 : 0)
-               : (parent.height - height - (root.minimized ? (root.peerVideoShown ? 6 : 0) : 96))
+               : (stage.height - height - (root.minimized ? (root.peerVideoShown ? 6 : 0) : 96))
             width: root.isSplitActive
                    ? (root.splitStacked ? stage.width : stage.width / 2)
                    : (root.minimized ? (root.peerVideoShown ? 84 : stage.width) : root.selfViewWidth)
@@ -1142,39 +1140,39 @@ Item {
             color: "#000000"
             border.width: (root.isSplitActive || (root.minimized && !root.peerVideoShown)) ? 0 : 1
             border.color: "#40FFFFFF"
-            visible: !!(ZaloClient.calls && !ZaloClient.calls.isGroup && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn) && root.phase !== "ended")
+            visible: !!(!ZaloClient.calls.isGroup && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn) && root.phase !== "ended")
             clip: true
             Loader {
                 id: selfVideo
                 anchors.fill: parent
-                active: ZaloClient.multimediaAvailable && root.hasLocalVideo && !(ZaloClient.calls && ZaloClient.calls.isGroup)
-                onActiveChanged: if (!active && ZaloClient.calls && !ZaloClient.calls.isGroup) ZaloClient.calls.setLocalVideoSink(null)
+                active: ZaloClient.multimediaAvailable && root.hasLocalVideo && !(ZaloClient.calls.isGroup)
+                onActiveChanged: if (!active && !ZaloClient.calls.isGroup) ZaloClient.calls.setLocalVideoSink(null)
                 source: active ? "../common/ZVideoView.qml" : ""
-                transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls && ZaloClient.calls.screenShareOn ? 1 : -1 }
+                transform: Scale { origin.x: selfVideo.width / 2; xScale: ZaloClient.calls.screenShareOn ? 1 : -1 }
                 Binding {
                     target: selfVideo.item
                     property: "fillMode"
-                    value: ZaloClient.calls && ZaloClient.calls.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop
+                    value: ZaloClient.calls.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop
                 }
-                onLoaded: if (ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
+                onLoaded: ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
             }
             Connections {
                 target: selfVideo.item
                 function onVideoSinkChanged(): void {
-                    if (ZaloClient.calls && root.localVideoView) ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
+                    if (root.localVideoView) ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
                 }
             }
         }
 
         Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
+            anchors.horizontalCenter: stage.horizontalCenter
+            anchors.top: stage.top
             anchors.topMargin: 12
             height: 26
             width: peerShareLabel.implicitWidth + 24
             radius: 13
             color: "#B2000000"
-            visible: !root.minimized && !!(ZaloClient.calls && ZaloClient.calls.peerSharing && root.phase === "connected")
+            visible: !root.minimized && !!(ZaloClient.calls.peerSharing && root.phase === "connected")
             ZText {
                 id: peerShareLabel
                 anchors.centerIn: parent
@@ -1188,8 +1186,8 @@ Item {
         Row {
             id: topActions
             z: 5
-            anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.right: stage.right
+            anchors.top: stage.top
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(8)
             visible: !root.minimized && root.phase !== "incoming" && root.phase !== "ended"
@@ -1230,26 +1228,26 @@ Item {
         }
 
         Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
+            id: videoNoteBox
+            anchors.right: stage.right
+            anchors.top: stage.top
             anchors.margins: 16
             anchors.topMargin: topActions.visible ? 56 : 16
             width: 240
             height: videoNote.implicitHeight + 20
             radius: 8
             color: "#B2000000"
-            visible: !root.minimized && !!(ZaloClient.calls && (ZaloClient.calls.isVideo || ZaloClient.calls.screenShareOn || ZaloClient.calls.cameraError.length > 0)
-                        && root.phase !== "ended" && videoNote.text.length > 0)
+            visible: !root.minimized && !!((ZaloClient.calls.isVideo || ZaloClient.calls.screenShareOn || ZaloClient.calls.cameraError !== "")
+                        && root.phase !== "ended" && videoNote.text !== "")
 
             ZText {
                 id: videoNote
                 anchors.centerIn: parent
-                width: parent.width - 20
+                width: videoNoteBox.width - 20
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 text: {
                     const c = ZaloClient.calls;
-                    if (!c) return "";
                     if (!c.videoSupported)
                         return I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Zalos. Cuộc gọi này chỉ có âm thanh.",
                                       "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Zalos. This call is audio only.");
@@ -1260,7 +1258,7 @@ Item {
                     if (c.cameraError === "screen_capture_unavailable")
                         return I18n.t("Máy này chưa chia sẻ được màn hình, nên không có gì được chia sẻ.",
                                       "Screen sharing isn't available on this computer, so nothing is shared.");
-                    if (c.cameraError.length > 0 && c.cameraError !== "no_encoder" && c.cameraError !== "no_camera")
+                    if (c.cameraError !== "" && c.cameraError !== "no_encoder" && c.cameraError !== "no_camera")
                         return I18n.t("Không mở được camera. Camera có thể đang được ứng dụng khác dùng.",
                                       "Couldn't open the camera. Another app may be using it.");
                     return "";
@@ -1275,9 +1273,9 @@ Item {
         id: bar
         z: 7
         visible: !root.minimized
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.left: callCard.left
+        anchors.right: callCard.right
+        anchors.bottom: callCard.bottom
         height: 120
         gradient: Gradient {
             GradientStop { position: 0.0; color: "#00000000" }
@@ -1286,8 +1284,8 @@ Item {
 
         Rectangle {
             visible: controlRow.visible
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: bar.horizontalCenter
+            anchors.bottom: bar.bottom
             anchors.bottomMargin: 18
             width: controlRow.width + Theme.dp(28)
             height: Theme.dp(72)
@@ -1297,8 +1295,8 @@ Item {
 
         Row {
             id: controlRow
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: bar.horizontalCenter
+            anchors.bottom: bar.bottom
             anchors.bottomMargin: 28
             spacing: root.width < 560 ? 8 : 16
             baselineOffset: 0
@@ -1310,64 +1308,64 @@ Item {
                 onClicked: ZaloClient.calls.reject()
             }
             CircleButton {
-                visible: root.phase === "incoming" && !!ZaloClient.calls && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
+                visible: root.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
                 icon: "phone"
                 tint: "#0068FF"
                 tip: I18n.t("Trả lời không camera", "Answer without camera")
                 onClicked: ZaloClient.calls.accept(true)
             }
             CircleButton {
-                visible: root.phase === "incoming" && !!ZaloClient.calls && ZaloClient.calls.canAnswer
-                icon: ZaloClient.calls && ZaloClient.calls.isVideo ? "camera" : "phone"
+                visible: root.phase === "incoming" && ZaloClient.calls.canAnswer
+                icon: ZaloClient.calls.isVideo ? "camera" : "phone"
                 tint: "#2BB673"
-                tip: ZaloClient.calls && ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
+                tip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
                 onClicked: ZaloClient.calls.accept(false)
             }
             PillButton {
                 visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: ZaloClient.calls && ZaloClient.calls.muted ? "mic_off" : "mic"
-                on: !!(ZaloClient.calls && ZaloClient.calls.muted)
-                tip: ZaloClient.calls && ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
+                icon: ZaloClient.calls.muted ? "mic_off" : "mic"
+                on: !!(ZaloClient.calls.muted)
+                tip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
                 onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
             }
             PillButton {
-                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing") && !!ZaloClient.calls
+                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 icon: "record"
-                on: !!(ZaloClient.calls && ZaloClient.calls.recording)
-                tip: ZaloClient.calls && ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
+                on: !!(ZaloClient.calls.recording)
+                tip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
                 onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
             }
             PillButton {
                 visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: ZaloClient.calls && ZaloClient.calls.speakerOff ? "volume_off" : "volume"
-                on: !!(ZaloClient.calls && ZaloClient.calls.speakerOff)
-                tip: ZaloClient.calls && ZaloClient.calls.speakerOff ? I18n.t("Bật loa", "Speaker on") : I18n.t("Tắt loa", "Speaker off")
+                icon: ZaloClient.calls.speakerOff ? "volume_off" : "volume"
+                on: !!(ZaloClient.calls.speakerOff)
+                tip: ZaloClient.calls.speakerOff ? I18n.t("Bật loa", "Speaker on") : I18n.t("Tắt loa", "Speaker off")
                 onClicked: ZaloClient.calls.setSpeakerOff(!ZaloClient.calls.speakerOff)
             }
             PillButton {
-                visible: root.phase === "connected" && !!ZaloClient.calls && !ZaloClient.calls.isGroup
+                visible: root.phase === "connected" && !ZaloClient.calls.isGroup
                 icon: "pause"
-                on: !!(ZaloClient.calls && ZaloClient.calls.held)
-                tip: ZaloClient.calls && ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
-                onClicked: if (ZaloClient.calls) ZaloClient.calls.setHold(!ZaloClient.calls.held)
+                on: !!(ZaloClient.calls.held)
+                tip: ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
+                onClicked: ZaloClient.calls.setHold(!ZaloClient.calls.held)
             }
             PillButton {
-                visible: root.phase === "connected" && !!ZaloClient.calls && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
+                visible: root.phase === "connected" && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
                 icon: "camera"
                 tip: I18n.t("Chuyển sang video", "Switch to video")
-                onClicked: if (ZaloClient.calls) ZaloClient.calls.requestVideoUpgrade()
+                onClicked: ZaloClient.calls.requestVideoUpgrade()
             }
             PillButton {
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                enabled: !!(ZaloClient.calls && (ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn))
-                icon: ZaloClient.calls && ZaloClient.calls.cameraOn ? "camera" : "camera_off"
-                on: !(ZaloClient.calls && ZaloClient.calls.cameraOn)
-                tip: ZaloClient.calls && ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
+                visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
+                enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
+                icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
+                on: !(ZaloClient.calls.cameraOn)
+                tip: ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
                 onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
             }
             PillButton {
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
-                enabled: !!(ZaloClient.calls && (ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending))
+                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
+                enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending
                 tip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
@@ -1409,10 +1407,10 @@ Item {
         objectName: "callDeviceMenu"
         z: 7
         visible: !root.minimized && root.deviceMenuOpen && root.phase !== "ended" && root.phase !== "incoming"
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: callCard.horizontalCenter
         anchors.bottom: bar.top
         anchors.bottomMargin: 8
-        width: Math.min(340, parent.width - 32)
+        width: Math.min(340, callCard.width - 32)
         height: Math.min(440, Math.max(120, root.height - bar.height - 28), devCol.implicitHeight + Theme.dp(24))
         radius: Theme.dp(8)
         color: ThemeManager.surfaceColor
@@ -1442,9 +1440,9 @@ Item {
                     objectName: "callMicSelect"
                     Layout.fillWidth: true
                     measureLabels: false
-                    model: ZaloClient.calls && ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("mic", root.systemDeviceLabel) : root.systemDeviceOnly
-                    currentIndex: ZaloClient.calls ? ZaloClient.calls.deviceIndexOf("mic", ZaloClient.calls.selectedMicId) : 0
-                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", ZaloClient.calls.deviceIdAt("mic", index)); }
+                    model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("mic", root.systemDeviceLabel) : root.systemDeviceOnly
+                    currentIndex: ZaloClient.calls.deviceIndexOf("mic", ZaloClient.calls.selectedMicId)
+                    onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("mic", ZaloClient.calls.deviceIdAt("mic", index)); }
                 }
 
                 RowLayout {
@@ -1458,8 +1456,8 @@ Item {
                     }
                     ZSwitch {
                         objectName: "callMicModeToggle"
-                        checked: ZaloClient.calls ? ZaloClient.calls.micAutoGain : true
-                        onToggled: (value) => { if (ZaloClient.calls) ZaloClient.calls.setMicAutoGain(value); }
+                        checked: ZaloClient.calls.micAutoGain
+                        onToggled: function(value: bool) { ZaloClient.calls.setMicAutoGain(value); }
                     }
                 }
 
@@ -1474,7 +1472,7 @@ Item {
                         font.pixelSize: Theme.fontCaption
                     }
                     ZText {
-                        text: TextUtils.numberText(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
+                        text: TextUtils.numberText(ZaloClient.calls.micVolume) + "%"
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                     }
@@ -1487,11 +1485,12 @@ Item {
                     from: 0
                     to: 1
                     stepSize: 0.01
-                    value: (ZaloClient.calls ? ZaloClient.calls.micVolume : 100) / 100.0
-                    onMoved: { if (ZaloClient.calls) ZaloClient.calls.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
+                    value: ZaloClient.calls.micVolume / 100.0
+                    onMoved: { ZaloClient.calls.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
                 }
 
                 Rectangle {
+                    id: micMeterTrack
                     Layout.fillWidth: true
                     height: Theme.dp(4)
                     radius: height / 2
@@ -1501,9 +1500,9 @@ Item {
                     Rectangle {
                         id: micMeterFill
                         objectName: "callMicMeterFill"
-                        height: parent.height
-                        readonly property int dbov: ZaloClient.calls ? Math.max(0, Math.min(60, ZaloClient.calls.micLevel)) : 60
-                        width: Math.max(0, Math.min(1, (60 - micMeterFill.dbov) / 60.0)) * parent.width
+                        height: micMeterTrack.height
+                        readonly property int dbov: Math.max(0, Math.min(60, ZaloClient.calls.micLevel))
+                        width: Math.max(0, Math.min(1, (60 - micMeterFill.dbov) / 60.0)) * micMeterTrack.width
                         radius: height / 2
                         color: micMeterFill.dbov <= 9 ? ThemeManager.badgeColor : ThemeManager.successColor
                     }
@@ -1519,25 +1518,25 @@ Item {
                     objectName: "callSpeakerSelect"
                     Layout.fillWidth: true
                     measureLabels: false
-                    model: ZaloClient.calls && ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("speaker", root.systemDeviceLabel) : root.systemDeviceOnly
-                    currentIndex: ZaloClient.calls ? ZaloClient.calls.deviceIndexOf("speaker", ZaloClient.calls.selectedSpeakerId) : 0
-                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", ZaloClient.calls.deviceIdAt("speaker", index)); }
+                    model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("speaker", root.systemDeviceLabel) : root.systemDeviceOnly
+                    currentIndex: ZaloClient.calls.deviceIndexOf("speaker", ZaloClient.calls.selectedSpeakerId)
+                    onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("speaker", ZaloClient.calls.deviceIdAt("speaker", index)); }
                 }
 
                 DeviceSection {
-                    visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
+                    visible: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
                     iconName: "camera"
                     labelText: I18n.t("Camera", "Camera")
                 }
 
                 ZComboBox {
                     objectName: "callCameraSelect"
-                    visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
+                    visible: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
                     Layout.fillWidth: true
                     measureLabels: false
-                    model: ZaloClient.calls && ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("camera", root.autoCameraLabel) : root.autoCameraOnly
-                    currentIndex: ZaloClient.calls ? ZaloClient.calls.deviceIndexOf("camera", ZaloClient.calls.selectedCameraId) : 0
-                    onActivated: (index) => { if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(ZaloClient.calls.deviceIdAt("camera", index)); }
+                    model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("camera", root.autoCameraLabel) : root.autoCameraOnly
+                    currentIndex: ZaloClient.calls.deviceIndexOf("camera", ZaloClient.calls.selectedCameraId)
+                    onActivated: function(index: int) { ZaloClient.calls.selectCameraDevice(ZaloClient.calls.deviceIdAt("camera", index)); }
                 }
             }
         }
@@ -1547,9 +1546,9 @@ Item {
         id: miniBar
         z: 5
         visible: root.minimized
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.left: callCard.left
+        anchors.right: callCard.right
+        anchors.bottom: callCard.bottom
         height: Theme.dp(44)
         color: "#D912161E"
 
@@ -1560,29 +1559,29 @@ Item {
 
             MiniButton {
                 visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: ZaloClient.calls && ZaloClient.calls.muted ? "mic_off" : "mic"
-                on: !!(ZaloClient.calls && ZaloClient.calls.muted)
-                tip: ZaloClient.calls && ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
+                icon: ZaloClient.calls.muted ? "mic_off" : "mic"
+                on: !!(ZaloClient.calls.muted)
+                tip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
                 onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
             }
             MiniButton {
-                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing") && !!ZaloClient.calls
+                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 icon: "record"
-                on: !!(ZaloClient.calls && ZaloClient.calls.recording)
-                tip: ZaloClient.calls && ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
+                on: !!(ZaloClient.calls.recording)
+                tip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
                 onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
             }
             MiniButton {
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                enabled: !!(ZaloClient.calls && (ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn))
-                icon: ZaloClient.calls && ZaloClient.calls.cameraOn ? "camera" : "camera_off"
-                on: !(ZaloClient.calls && ZaloClient.calls.cameraOn)
-                tip: ZaloClient.calls && ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
+                visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
+                enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
+                icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
+                on: !(ZaloClient.calls.cameraOn)
+                tip: ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
                 onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
             }
             MiniButton {
-                visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
-                enabled: !!(ZaloClient.calls && (ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending))
+                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
+                enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending
                 tip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
@@ -1607,32 +1606,32 @@ Item {
     Shortcut {
         sequence: "Esc"
         enabled: root.screenPickerOpen && root.phase === "connected"
-        onActivated: if (ZaloClient.calls) ZaloClient.calls.closeScreenPicker()
+        onActivated: ZaloClient.calls.closeScreenPicker()
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.answer")
         enabled: root.phase === "incoming"
-        onActivated: if (ZaloClient.calls) ZaloClient.calls.accept(false)
+        onActivated: ZaloClient.calls.accept(false)
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.decline")
         enabled: root.phase === "incoming"
-        onActivated: if (ZaloClient.calls) ZaloClient.calls.reject()
+        onActivated: ZaloClient.calls.reject()
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.toggleMic")
         enabled: root.phase === "connected"
-        onActivated: if (ZaloClient.calls) ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
+        onActivated: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.toggleCamera")
-        enabled: root.phase === "connected" && !!(ZaloClient.calls && ZaloClient.calls.cameraAvailable)
-        onActivated: if (ZaloClient.calls) ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
+        enabled: root.phase === "connected" && !!(ZaloClient.calls.cameraAvailable)
+        onActivated: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("call.hangup")
         enabled: root.phase !== "" && root.phase !== "ended" && root.phase !== "incoming"
-        onActivated: if (ZaloClient.calls) ZaloClient.calls.hangup()
+        onActivated: ZaloClient.calls.hangup()
     }
 
     MouseArea {
@@ -1640,7 +1639,7 @@ Item {
         anchors.fill: parent
         enabled: root.screenPickerOpen && root.phase === "connected"
         visible: enabled
-        onClicked: if (ZaloClient.calls) ZaloClient.calls.closeScreenPicker()
+        onClicked: ZaloClient.calls.closeScreenPicker()
 
         Rectangle {
             anchors.fill: parent
@@ -1701,7 +1700,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: if (ZaloClient.calls) ZaloClient.calls.closeScreenPicker()
+                        onClicked: ZaloClient.calls.closeScreenPicker()
                     }
                 }
             }
@@ -1722,7 +1721,7 @@ Item {
                     spacing: 12
 
                     Repeater {
-                        model: root.screenPickerOpen && ZaloClient.calls ? ZaloClient.calls.screenSources : 0
+                        model: root.screenPickerOpen ? ZaloClient.calls.screenSources : 0
                         delegate: Rectangle {
                             id: srcCard
                             required property CallScreenSourceView modelData
@@ -1749,6 +1748,7 @@ Item {
                                 spacing: 6
 
                                 Rectangle {
+                                    id: srcThumb
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     radius: 6
@@ -1762,7 +1762,7 @@ Item {
                                         cache: false
                                         asynchronous: true
                                         sourceSize.width: 480
-                                        visible: srcCard.previewUrl.length > 0
+                                        visible: srcCard.previewUrl !== ""
                                     }
 
                                     ZIcon {
@@ -1770,13 +1770,13 @@ Item {
                                         name: "screen_share"
                                         size: 32
                                         color: "#8EA4C2"
-                                        visible: srcCard.previewUrl.length === 0
+                                        visible: srcCard.previewUrl === ""
                                     }
 
                                     Rectangle {
                                         visible: srcCard.isSelected
-                                        anchors.top: parent.top
-                                        anchors.right: parent.right
+                                        anchors.top: srcThumb.top
+                                        anchors.right: srcThumb.right
                                         anchors.margins: Theme.dp(6)
                                         width: Theme.dp(22)
                                         height: Theme.dp(22)
@@ -1807,7 +1807,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: srcCard.isAll
                                           ? I18n.t("%1×%2 · %3 màn hình", "%1×%2 · %3 monitors").arg(srcCard.w).arg(srcCard.h).arg(srcCard.screenCount)
-                                          : (srcCard.monName.length > 0
+                                          : (srcCard.monName !== ""
                                              ? (srcCard.monName + " · " + srcCard.w + "×" + srcCard.h)
                                              : (srcCard.w + "×" + srcCard.h))
                                     color: "#9DB2CE"
@@ -1822,7 +1822,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.selectedScreenId = srcCard.sourceId
-                                onDoubleClicked: if (ZaloClient.calls) ZaloClient.calls.startScreenShareTarget(srcCard.sourceId)
+                                onDoubleClicked: ZaloClient.calls.startScreenShareTarget(srcCard.sourceId)
                             }
                         }
                     }
@@ -1839,15 +1839,15 @@ Item {
                 ZButton {
                     variant: "secondary"
                     text: I18n.t("Hủy", "Cancel")
-                    onClicked: if (ZaloClient.calls) ZaloClient.calls.closeScreenPicker()
+                    onClicked: ZaloClient.calls.closeScreenPicker()
                 }
 
                 ZButton {
                     objectName: "callScreenPickerShareBtn"
                     variant: "primary"
-                    enabled: root.selectedScreenId.length > 0
+                    enabled: root.selectedScreenId !== ""
                     text: I18n.t("Chia sẻ", "Share")
-                    onClicked: if (ZaloClient.calls && root.selectedScreenId.length > 0) ZaloClient.calls.startScreenShareTarget(root.selectedScreenId)
+                    onClicked: if (root.selectedScreenId !== "") ZaloClient.calls.startScreenShareTarget(root.selectedScreenId)
                 }
             }
         }

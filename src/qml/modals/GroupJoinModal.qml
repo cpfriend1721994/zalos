@@ -25,7 +25,7 @@ Item {
 
     Component.onCompleted: {
         linkField.text = root.previewLink;
-        if (linkField.text.length === 0) linkField.forceActiveFocus();
+        if (linkField.length === 0) linkField.forceActiveFocus();
     }
 
     ZModalScrim {
@@ -44,6 +44,7 @@ Item {
         MouseArea { anchors.fill: parent }
 
         Flickable {
+            id: joinFlick
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
             anchors.fill: parent
             anchors.margins: 20
@@ -54,7 +55,7 @@ Item {
 
             ColumnLayout {
                 id: content
-                width: parent.width
+                width: joinFlick.contentItem.width
                 spacing: 12
 
             RowLayout {
@@ -157,7 +158,7 @@ Item {
                     text: ZaloClient.linkifyText(root.previewDesc)
                     textFormat: Text.StyledText
                     linkColor: Theme.linkColor
-                    onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                    onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                     HoverHandler { cursorShape: previewDescText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBody

@@ -16,14 +16,14 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         onClicked: overlay.collapseRequested()
-        onWheel: function(wheel) { wheel.accepted = true }
+        onWheel: function(wheel: WheelEvent): void { wheel.accepted = true }
     }
     Rectangle {
         id: pinPanel
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: Math.min(44 + pinPanelList.contentHeight + 8, parent.height * 0.7)
+        anchors.top: overlay.top
+        anchors.left: overlay.left
+        anchors.right: overlay.right
+        height: Math.min(44 + pinPanelList.contentHeight + 8, overlay.height * 0.7)
         color: ThemeManager.surfaceColor
         MouseArea { anchors.fill: parent }
         ColumnLayout {
@@ -42,22 +42,23 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
                 Rectangle {
+                    id: pinCollapseButton
                     Layout.preferredHeight: Theme.dp(28)
                     Layout.preferredWidth: pinCollapseLabel.implicitWidth + Theme.dp(36)
                     radius: Theme.dp(4)
                     color: pinCollapseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZText {
                         id: pinCollapseLabel
-                        anchors.left: parent.left
+                        anchors.left: pinCollapseButton.left
                         anchors.leftMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: pinCollapseButton.verticalCenter
                         text: I18n.t("Thu gọn", "Collapse")
                         font.weight: Font.Normal
                     }
                     ZIcon {
-                        anchors.right: parent.right
+                        anchors.right: pinCollapseButton.right
                         anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: pinCollapseButton.verticalCenter
                         name: "chevron_down"
                         rotation: 180
                         size: 16
@@ -88,7 +89,7 @@ Rectangle {
                     height: Theme.dp(56)
                     topic: pinPanelRow.modelData
                     onActivated: overlay.pinActivated(pinPanelRow.topicId)
-                    onMoreClicked: function(anchorItem) {
+                    onMoreClicked: function(anchorItem: Item): void {
                         overlay.pinMenuRequested(pinPanelRow.modelData, pinPanelRow.index, anchorItem);
                     }
                 }

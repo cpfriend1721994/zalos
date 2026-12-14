@@ -25,11 +25,11 @@ ZPopup {
     }
 
     parent: T.Overlay.overlay
-    anchors.centerIn: parent
+    anchors.centerIn: T.Overlay.overlay
     modal: true
     focus: true
-    width: (parent && parent.width > Theme.dp(24))
-           ? Math.min(parent.width - Theme.dp(24), Math.max(Theme.dp(240), Theme.dp(root.maxWidth)))
+    width: (T.Overlay.overlay && T.Overlay.overlay.width > Theme.dp(24))
+           ? Math.min(T.Overlay.overlay.width - Theme.dp(24), Math.max(Theme.dp(240), Theme.dp(root.maxWidth)))
            : Theme.dp(root.maxWidth)
     padding: Theme.spacingLarge
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
@@ -44,12 +44,12 @@ ZPopup {
     contentItem: ColumnLayout {
         spacing: Theme.spacingMedium
         focus: true
-        Keys.onReturnPressed: function(event) {
+        Keys.onReturnPressed: function(event: KeyEvent) {
             if (!root.okEnabled || (root.danger && (event.modifiers & Qt.ControlModifier) === 0)) return;
             event.accepted = true;
             root.accept();
         }
-        Keys.onEnterPressed: function(event) {
+        Keys.onEnterPressed: function(event: KeyEvent) {
             if (!root.okEnabled || (root.danger && (event.modifiers & Qt.ControlModifier) === 0)) return;
             event.accepted = true;
             root.accept();
@@ -57,7 +57,7 @@ ZPopup {
 
         ZText {
             Layout.fillWidth: true
-            visible: root.title.length > 0
+            visible: root.title !== ""
             text: root.title
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontTitle

@@ -8,7 +8,7 @@ QtObject {
     property list<string> selectedIds: []
 
     function enter(msgId: string): void {
-        selection.selectedIds = msgId.length > 0 ? [msgId] : [];
+        selection.selectedIds = msgId !== "" ? [msgId] : [];
         selection.selectionMode = true;
     }
 

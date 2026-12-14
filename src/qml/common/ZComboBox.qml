@@ -32,7 +32,7 @@ T.ComboBox {
     implicitHeight: Theme.dp(34)
     property real chromeMinimumWidth: Theme.dp(160)
     implicitWidth: Math.max(chromeMinimumWidth,
-                            Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole.length > 0 ? Theme.dp(24) : 0))
+                            Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole !== "" ? Theme.dp(24) : 0))
     Layout.minimumWidth: implicitWidth
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
@@ -46,7 +46,7 @@ T.ComboBox {
     contentItem: RowLayout {
         spacing: Theme.dp(8)
         ZIcon {
-            visible: control.iconRole.length > 0 && name !== ""
+            visible: control.iconRole !== "" && name !== ""
             Layout.leftMargin: Theme.dp(10)
             Layout.alignment: Qt.AlignVCenter
             name: VariantRoles.indexedRoleText(control.model, control.currentIndex, control.iconRole)
@@ -55,7 +55,7 @@ T.ComboBox {
         }
         Text {
             Layout.fillWidth: true
-            Layout.leftMargin: control.iconRole.length > 0 ? 0 : Theme.dp(10)
+            Layout.leftMargin: control.iconRole !== "" ? 0 : Theme.dp(10)
             Layout.rightMargin: Theme.dp(26)
             Layout.alignment: Qt.AlignVCenter
             textFormat: Text.PlainText
@@ -67,9 +67,9 @@ T.ComboBox {
         }
     }
     indicator: ZIcon {
-        anchors.right: parent.right
+        anchors.right: control.right
         anchors.rightMargin: Theme.dp(8)
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: control.verticalCenter
         name: "chevron_down"
         size: 14
         color: ThemeManager.secondaryTextColor
@@ -80,7 +80,7 @@ T.ComboBox {
         maxMenuWidth: Math.max(control.width, Theme.dp(360))
         contentItem: ListView {
             clip: true
-            implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp(20) + (control.iconRole.length > 0 ? Theme.dp(24) : 0)
+            implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp(20) + (control.iconRole !== "" ? Theme.dp(24) : 0)
             implicitHeight: Math.min(Theme.dp(240), contentHeight)
             spacing: Theme.dp(2)
             model: control.popup.visible ? control.delegateModel : null
@@ -98,7 +98,7 @@ T.ComboBox {
         contentItem: RowLayout {
             spacing: Theme.dp(8)
             ZIcon {
-                visible: control.iconRole.length > 0 && name !== ""
+                visible: control.iconRole !== "" && name !== ""
                 Layout.alignment: Qt.AlignVCenter
                 name: VariantRoles.roleText(row.modelData, control.iconRole)
                 size: 16

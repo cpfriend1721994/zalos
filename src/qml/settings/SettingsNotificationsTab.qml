@@ -76,20 +76,23 @@ ColumnLayout {
         spacing: 12
 
         SettingsPreviewOption {
+            id: notifyOnOption
             label: I18n.t("Bật", "On")
             selected: ZaloClient.notifyNewMessage
             previewColor: ThemeManager.cardBackgroundColor
             onChosen: ZaloClient.notifyNewMessage = true
 
             Item {
+                id: notifyOnPreview
                 anchors.centerIn: parent
-                width: Math.min(96, parent.width - 8)
+                width: Math.min(96, notifyOnOption.previewArea.width - 8)
                 height: 60
 
                 Rectangle {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width * 0.84
+                    id: notifyOnBubble
+                    anchors.top: notifyOnPreview.top
+                    anchors.horizontalCenter: notifyOnPreview.horizontalCenter
+                    width: notifyOnPreview.width * 0.84
                     height: 50
                     radius: Theme.radiusSmall
                     color: (ThemeManager.cardBackgroundColor)
@@ -97,11 +100,11 @@ ColumnLayout {
                     border.width: 1.5
 
                     Rectangle {
-                        anchors.top: parent.top
+                        anchors.top: notifyOnBubble.top
                         anchors.topMargin: 4
-                        anchors.right: parent.right
+                        anchors.right: notifyOnBubble.right
                         anchors.rightMargin: 4
-                        width: Math.min(38, parent.width - 8)
+                        width: Math.min(38, notifyOnBubble.width - 8)
                         height: 16
                         radius: Theme.radiusSmall
                         color: ThemeManager.surfaceColor
@@ -119,9 +122,9 @@ ColumnLayout {
                 }
 
                 Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width
+                    anchors.bottom: notifyOnPreview.bottom
+                    anchors.horizontalCenter: notifyOnPreview.horizontalCenter
+                    width: notifyOnPreview.width
                     height: 6
                     radius: Theme.radiusSmall
                     color: ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
@@ -130,20 +133,22 @@ ColumnLayout {
         }
 
         SettingsPreviewOption {
+            id: notifyOffOption
             label: I18n.t("Tắt", "Off")
             selected: !ZaloClient.notifyNewMessage
             previewColor: ThemeManager.cardBackgroundColor
             onChosen: ZaloClient.notifyNewMessage = false
 
             Item {
+                id: notifyOffPreview
                 anchors.centerIn: parent
-                width: Math.min(96, parent.width - 8)
+                width: Math.min(96, notifyOffOption.previewArea.width - 8)
                 height: 60
 
                 Rectangle {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width * 0.84
+                    anchors.top: notifyOffPreview.top
+                    anchors.horizontalCenter: notifyOffPreview.horizontalCenter
+                    width: notifyOffPreview.width * 0.84
                     height: 50
                     radius: Theme.radiusSmall
                     color: (ThemeManager.cardBackgroundColor)
@@ -152,9 +157,9 @@ ColumnLayout {
                 }
 
                 Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width
+                    anchors.bottom: notifyOffPreview.bottom
+                    anchors.horizontalCenter: notifyOffPreview.horizontalCenter
+                    width: notifyOffPreview.width
                     height: 6
                     radius: Theme.radiusSmall
                     color: !ZaloClient.notifyNewMessage ? Theme.zaloBlue : (ThemeManager.dividerColor)
@@ -169,7 +174,7 @@ ColumnLayout {
         title: I18n.t("Thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn",
                       "Notify me when someone reacts to my messages")
         checked: ZaloClient.notifyReactions
-        onToggled: function(value) { ZaloClient.setNotifyReactions(value); }
+        onToggled: function(value: bool): void { ZaloClient.setNotifyReactions(value); }
     }
 
     SettingsToggleRow {
@@ -178,7 +183,7 @@ ColumnLayout {
         subtitle: I18n.t("Thông báo khi có người gửi lời mời kết bạn",
                          "Notify when someone sends you a friend request")
         checked: ZaloClient.notifyFriendRequests
-        onToggled: function(value) { ZaloClient.notifyFriendRequests = value; }
+        onToggled: function(value: bool): void { ZaloClient.notifyFriendRequests = value; }
     }
 
     Rectangle {
@@ -195,7 +200,7 @@ ColumnLayout {
         title: I18n.t("Phát âm thanh khi có tin nhắn và thông báo mới",
                       "Play a sound for new messages and notifications")
         checked: ZaloClient.notifySound
-        onToggled: (value) => ZaloClient.notifySound = value
+        onToggled: function(value: bool): void { ZaloClient.notifySound = value; }
     }
 
     ColumnLayout {
@@ -209,7 +214,7 @@ ColumnLayout {
             iconName: "bell"
             soundType: "noti"
             selectedKey: ZaloClient.selectedNotiSound
-            onPicked: (key) => ZaloClient.selectedNotiSound = key
+            onPicked: function(key: string): void { ZaloClient.selectedNotiSound = key; }
             options: messageSoundOptions
         }
 
@@ -220,7 +225,7 @@ ColumnLayout {
             iconName: "call_received"
             soundType: "ringtone"
             selectedKey: ZaloClient.selectedRingtone
-            onPicked: (key) => ZaloClient.selectedRingtone = key
+            onPicked: function(key: string): void { ZaloClient.selectedRingtone = key; }
             options: ringtoneOptions
         }
 
@@ -232,7 +237,7 @@ ColumnLayout {
             iconName: "call_made"
             soundType: "ringback"
             selectedKey: ZaloClient.selectedRingback
-            onPicked: (key) => ZaloClient.selectedRingback = key
+            onPicked: function(key: string): void { ZaloClient.selectedRingback = key; }
             options: ringbackOptions
         }
     }

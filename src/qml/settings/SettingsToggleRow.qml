@@ -18,9 +18,9 @@ Rectangle {
 
     RowLayout {
         id: toggleLayout
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: toggleRow.left
+        anchors.right: toggleRow.right
+        anchors.verticalCenter: toggleRow.verticalCenter
         anchors.leftMargin: Theme.dp(16)
         anchors.rightMargin: Theme.dp(12)
         spacing: Theme.dp(12)
@@ -51,7 +51,7 @@ Rectangle {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             Layout.leftMargin: 12
             checked: toggleRow.checked
-            onToggled: function(value) { toggleRow.toggled(value); }
+            onToggled: function(value: bool): void { toggleRow.toggled(value); }
         }
     }
 }

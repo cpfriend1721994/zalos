@@ -1,6 +1,7 @@
 #include "print_portal.h"
 
 #include "fs/file_utils.h"
+#include "portal_request.h"
 #include "storage_manager.h"
 
 #include <QDBusArgument>
@@ -27,7 +28,6 @@ namespace {
 const QString kService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString kObjectPath = QStringLiteral("/org/freedesktop/portal/desktop");
 const QString kPrintInterface = QStringLiteral("org.freedesktop.portal.Print");
-const QString kRequestInterface = QStringLiteral("org.freedesktop.portal.Request");
 
 QVariantMap toMap(const QVariant& value) {
     if (value.canConvert<QDBusArgument>()) return qdbus_cast<QVariantMap>(value.value<QDBusArgument>());
@@ -122,20 +122,16 @@ void PrintPortal::print(const QImage& image, const QString& title) {
 
 QString PrintPortal::beginRequest(const char* slot) {
     clearRequest();
-    QDBusConnection bus = QDBusConnection::sessionBus();
     const QString token = QStringLiteral("zalos_print_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_seq);
-    QString sender = bus.baseService().mid(1);
-    sender.replace(QLatin1Char('.'), QLatin1Char('_'));
-    m_requestPath = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
+    m_requestPath = PortalRequest::objectPath(token);
     m_requestSlot = slot;
-    bus.connect(kService, m_requestPath, kRequestInterface, QStringLiteral("Response"), this, slot);
+    PortalRequest::listen(m_requestPath, this, slot);
     return token;
 }
 
 void PrintPortal::clearRequest() {
     if (m_requestPath.isEmpty() || !m_requestSlot) return;
-    QDBusConnection::sessionBus().disconnect(kService, m_requestPath, kRequestInterface, QStringLiteral("Response"),
-                                             this, m_requestSlot);
+    PortalRequest::unlisten(m_requestPath, this, m_requestSlot);
     m_requestPath.clear();
     m_requestSlot = nullptr;
 }

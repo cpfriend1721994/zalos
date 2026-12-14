@@ -119,6 +119,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/input_method_control.cpp
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
+    src/core/platform/portal_request.h
+    src/core/platform/portal_request.cpp
     src/core/platform/background_portal.h
     src/core/platform/background_portal.cpp
     src/core/platform/print_portal.h
@@ -407,6 +409,7 @@ qt_add_qml_module(zalos_app
         src/qml/modals/ScreenshotPreviewModal.qml
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/EmojiPickerPopup.qml
+        src/qml/sidebar/ContactActionButton.qml
         src/qml/sidebar/ContactsView.qml
         src/qml/common/ZIcon.qml
         src/qml/common/BankLogo.qml

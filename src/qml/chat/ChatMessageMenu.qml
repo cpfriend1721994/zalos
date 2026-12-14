@@ -195,7 +195,7 @@ ZPopupMenu {
         }
 
         ZMenuRow {
-            visible: messageMenu.messageType === "image" && messageMenu.messageUrl.length > 0
+            visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""
             icon: "zoom_in"
             label: I18n.t("Xem ảnh", "View picture")
             onTriggered: { messageMenu.viewerRequested(messageMenu.msgId); messageMenu.close(); }
@@ -204,26 +204,26 @@ ZPopupMenu {
             visible: (messageMenu.messageType === "video"
                       || (messageMenu.messageType === "file"
                           && ZaloClient.isVideoFileName(messageMenu.messageText || messageMenu.messageUrl)))
-                     && messageMenu.messageUrl.length > 0
+                     && messageMenu.messageUrl !== ""
             icon: "play"
             label: I18n.t("Xem video", "Watch video")
             onTriggered: { messageMenu.viewerRequested(messageMenu.msgId); messageMenu.close(); }
         }
         ZMenuRow {
-            visible: messageMenu.messageType === "image" && messageMenu.messageUrl.length > 0
+            visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""
             icon: "copy"
             label: I18n.t("Sao chép ảnh", "Copy picture")
             onTriggered: { ZaloClient.copyImage(messageMenu.messageUrl); messageMenu.close(); }
         }
         ZMenuRow {
-            visible: messageMenu.messageType === "image" && messageMenu.messageUrl.length > 0
+            visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""
             icon: "download"
             label: I18n.t("Lưu ảnh về máy", "Save picture")
             onTriggered: { messageMenu.saveImageRequested(); messageMenu.close(); }
         }
         ZMenuRow {
             objectName: "menuQuickMessageRow"
-            visible: messageMenu.messageType === "text" && messageMenu.messageText.length > 0
+            visible: messageMenu.messageType === "text" && messageMenu.messageText !== ""
             icon: "quick_message"
             label: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
             onTriggered: { messageMenu.quickMessageRequested(messageMenu.messageText); messageMenu.close(); }
@@ -238,7 +238,7 @@ ZPopupMenu {
         ZMenuRow {
             objectName: "saveFileAsRow"
             visible: (messageMenu.messageType === "file" || messageMenu.messageType === "video")
-                     && messageMenu.messageUrl.length > 0
+                     && messageMenu.messageUrl !== ""
             icon: "download"
             label: I18n.t("Lưu thành…", "Save as…")
             onTriggered: { messageMenu.saveFileRequested(); messageMenu.close(); }
@@ -251,7 +251,7 @@ ZPopupMenu {
             onTriggered: { ZaloClient.setReplyTarget(messageMenu.msgId); messageMenu.close(); messageMenu.input.forceActiveFocus(); }
         }
         ZMenuRow {
-            visible: messageMenu.canCopy && messageMenu.messageText.length > 0
+            visible: messageMenu.canCopy && messageMenu.messageText !== ""
             icon: "copy"
             label: I18n.t("Sao chép", "Copy")
             onTriggered: { ZaloClient.copyText(messageMenu.messageText); messageMenu.close(); }
@@ -288,7 +288,7 @@ ZPopupMenu {
         }
         ZMenuRow {
             objectName: "menuSaveToDocsRow"
-            visible: messageMenu.canForward && ZaloClient.myCloudId.length > 0
+            visible: messageMenu.canForward && ZaloClient.myCloudId !== ""
                      && ZaloClient.currentConversationId !== ZaloClient.myCloudId
             icon: "my_docs"
             label: I18n.t("Lưu vào Tài liệu của tôi", "Save to My Documents")

@@ -19,7 +19,7 @@ T.TextArea {
         y: control.topPadding
         width: Math.max(0, control.width - control.leftPadding - control.rightPadding)
         clip: true
-        visible: control.length === 0 && control.preeditText.length === 0 && control.placeholderText.length > 0
+        visible: control.length === 0 && control.preeditText === "" && control.placeholderText !== ""
         text: control.placeholderText
         color: control.placeholderTextColor
         font: control.font

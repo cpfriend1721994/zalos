@@ -29,6 +29,15 @@ QString downloadIndexKeyOf(const QString& url) {
            + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
 }
 
+void copyLocalFileTo(const QString& source, const QString& path, const std::function<void(const QString& error)>& done) {
+    runOffThread(
+        [source, path]() {
+            QFile::remove(path);
+            return QFile::copy(source, path) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+        },
+        [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
+}
+
 }
 
 void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
@@ -481,24 +490,13 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
     if (m_mediaArchive) {
         const QString archived = m_mediaArchive->localPathForUrl(url);
         if (!archived.isEmpty() && QFile::exists(archived)) {
-            runOffThread(
-                [archived, path]() {
-                    QFile::remove(path);
-                    return QFile::copy(archived, path) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
-                },
-                [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
+            copyLocalFileTo(archived, path, done);
             return;
         }
     }
     const QUrl u(url);
     if (u.isLocalFile()) {
-        const QString source = u.toLocalFile();
-        runOffThread(
-            [source, path]() {
-                QFile::remove(path);
-                return QFile::copy(source, path) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
-            },
-            [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
+        copyLocalFileTo(u.toLocalFile(), path, done);
         return;
     }
     if (!UrlPolicy::isWebUrl(u)) {

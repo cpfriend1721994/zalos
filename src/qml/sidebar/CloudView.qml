@@ -110,6 +110,7 @@ Rectangle {
         spacing: 0
 
         Rectangle {
+            id: tabBarFrame
             Layout.fillWidth: true
             Layout.preferredHeight: tabFlick.height + Theme.dp(20)
             color: ThemeManager.surfaceColor
@@ -119,9 +120,9 @@ Rectangle {
             Flickable {
                 id: tabFlick
                 objectName: "cloudSubTabsBar"
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: tabBarFrame.left
+                anchors.right: tabBarFrame.right
+                anchors.verticalCenter: tabBarFrame.verticalCenter
                 anchors.leftMargin: Theme.dp(20)
                 anchors.rightMargin: Theme.dp(20)
                 height: tabRow.implicitHeight + Theme.dp(4)
@@ -135,7 +136,7 @@ Rectangle {
                 Row {
                     id: tabRow
                     height: implicitHeight
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: tabFlick.contentItem.verticalCenter
                     spacing: Theme.dp(6)
 
                     Repeater {
@@ -191,7 +192,7 @@ Rectangle {
                 id: sortBox
                 model: root.sortLabels
                 currentIndex: ZaloClient.cloudItems.sortMode
-                onActivated: function(index) { ZaloClient.cloudItems.sortMode = index; }
+                onActivated: function(index: int) { ZaloClient.cloudItems.sortMode = index; }
             }
 
         }
@@ -202,7 +203,7 @@ Rectangle {
 
             ZKeyList {
                 id: cloudList
-                onActivated: function(index) { if (index >= 0) root.openCloudItem(index); }
+                onActivated: function(index: int) { if (index >= 0) root.openCloudItem(index); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
@@ -227,8 +228,8 @@ Rectangle {
 
                     ZText {
                         visible: ZaloClient.cloudItems.groupedByDay
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: daySection.left
+                        anchors.verticalCenter: daySection.verticalCenter
                         anchors.leftMargin: Theme.dp(4)
                         text: TextUtils.dayKeyLabel(daySection.section, I18n.currentLanguage === "en")
                         font.pixelSize: Theme.fontCaption
@@ -311,7 +312,7 @@ Rectangle {
 
                                 ZText {
                                     anchors.centerIn: parent
-                                    width: parent.width - Theme.dp(4)
+                                    width: fileTypeTile.width - Theme.dp(4)
                                     horizontalAlignment: Text.AlignHCenter
                                     text: TextUtils.substring(TextUtils.upper(TextUtils.fileExtension(itemCard.title) || "file"), 0, 4)
                                     color: "#FFFFFF"
@@ -418,12 +419,12 @@ Rectangle {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
                         onPressed: { itemMouse.held = false; }
-                        onPressAndHold: function(mouse) {
+                        onPressAndHold: function(mouse: MouseEvent) {
                             if (!InputActivity.touchActive) return;
                             itemMouse.held = true;
                             root.showItemMenu(itemCard.msgId, itemCard, mouse.x, mouse.y);
                         }
-                        onClicked: function(mouse) {
+                        onClicked: function(mouse: MouseEvent) {
                             if (!itemMouse.held) root.itemClicked(itemCard.index, itemCard, mouse);
                         }
                     }

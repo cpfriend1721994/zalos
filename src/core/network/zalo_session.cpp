@@ -133,11 +133,7 @@ void ZaloSession::reset() {
     m_wsReconnectAttempts = 0;
 }
 
-void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offline::PcBackup::KeyPtr)> done) {
-    if (owner.isEmpty() || owner != m_uid || m_imei.isEmpty() || !isReady()) {
-        done({});
-        return;
-    }
+QNetworkReply* ZaloSession::startPcLoginInfo(int clientVersion, bool manualCookieSave, QByteArray* requestKey) {
     constexpr int pcApiType = 24;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
@@ -148,7 +144,7 @@ void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offl
         {"enc_ver", encryptor.encVersion()},
         {"params", encryptor.encrypt(compactJson(data).toUtf8())},
         {"type", QString::number(pcApiType)},
-        {"client_version", QString::number(m_apiVersion)},
+        {"client_version", QString::number(clientVersion)},
     };
     QList<QPair<QString, QString>> query;
     for (auto it = params.cbegin(); it != params.cend(); ++it) query.append(qMakePair(it.key(), it.value()));
@@ -156,15 +152,25 @@ void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offl
     query.append({QStringLiteral("nretry"), QStringLiteral("0")});
     QNetworkRequest request(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", query, false));
     applyHeaders(request, false);
-    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    if (manualCookieSave) request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
 
     auto* reply = m_nam->get(request);
     QTimer::singleShot(Timeouts::kRequestMs, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    *requestKey = encryptor.encryptKey().toUtf8();
+    return reply;
+}
+
+void ZaloSession::fetchPcBackupKey(const QString& owner, std::function<void(Offline::PcBackup::KeyPtr)> done) {
+    if (owner.isEmpty() || owner != m_uid || m_imei.isEmpty() || !isReady()) {
+        done({});
+        return;
+    }
+    QByteArray requestKey;
+    auto* reply = startPcLoginInfo(m_apiVersion, true, &requestKey);
     const auto generation = m_sessionGen;
-    const auto requestKey = encryptor.encryptKey().toUtf8();
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, owner, requestKey, done = std::move(done)] {
         reply->deleteLater();
         if (generation != m_sessionGen || owner != m_uid || reply->error() != QNetworkReply::NoError
@@ -184,33 +190,10 @@ void ZaloSession::enableGroupCalls(std::function<void(bool)> done) {
         done(false);
         return;
     }
-    constexpr int pcApiType = 24;
     constexpr int pcClientVersion = 665;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
-    const ZaloCrypto::ParamsEncryptor encryptor(pcApiType, m_imei, now);
-    const QMap<QString, QString> params{
-        {"zcid", encryptor.zcid()},
-        {"zcid_ext", encryptor.zcidExt()},
-        {"enc_ver", encryptor.encVersion()},
-        {"params", encryptor.encrypt(compactJson(data).toUtf8())},
-        {"type", QString::number(pcApiType)},
-        {"client_version", QString::number(pcClientVersion)},
-    };
-    QList<QPair<QString, QString>> query;
-    for (auto it = params.cbegin(); it != params.cend(); ++it) query.append(qMakePair(it.key(), it.value()));
-    query.append({QStringLiteral("signkey"), ZaloCrypto::signKey("getlogininfo", params)});
-    query.append({QStringLiteral("nretry"), QStringLiteral("0")});
-    QNetworkRequest request(makeUrl("https://wpa.chat.zalo.me/api/login/getLoginInfo", query, false));
-    applyHeaders(request, false);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
-    request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
-
-    auto* reply = m_nam->get(request);
-    QTimer::singleShot(Timeouts::kRequestMs, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    QByteArray requestKey;
+    auto* reply = startPcLoginInfo(pcClientVersion, false, &requestKey);
     const auto generation = m_sessionGen;
-    const auto requestKey = encryptor.encryptKey().toUtf8();
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, requestKey, done = std::move(done)] {
         reply->deleteLater();
         bool ok = generation == m_sessionGen && reply->error() == QNetworkReply::NoError
@@ -223,10 +206,6 @@ void ZaloSession::enableGroupCalls(std::function<void(bool)> done) {
         }
         done(ok);
     });
-}
-
-QString ZaloSession::phonebookVersion() const {
-    return QString::number(m_extraVer.value("phonebook").toVariant().toLongLong());
 }
 
 bool ZaloSession::saveCredentials(const QString& path) const {
@@ -1230,19 +1209,25 @@ void avatarJpegAsync(const QString& path, std::function<void(bool, const QByteAr
 
 }
 
+QString ZaloSession::avatarUploadBase(bool jpegOk, const Callback& cb) {
+    if (!jpegOk) {
+        cb(false, {}, QStringLiteral("file_unreadable"), -1);
+        return {};
+    }
+    const QString base = serviceUrl("file");
+    if (base.isEmpty() || m_secretKey.isEmpty()) {
+        cb(false, {}, QStringLiteral("not_logged_in"), -1);
+        return {};
+    }
+    return base;
+}
+
 void ZaloSession::uploadProfileAvatar(const QString& imagePath, Callback cb) {
     QPointer<ZaloSession> self(this);
     avatarJpegAsync(imagePath, [self, cb](bool ok, const QByteArray& jpeg, const QSize& size) {
         if (!self) return;
-        if (!ok) {
-            cb(false, {}, QStringLiteral("file_unreadable"), -1);
-            return;
-        }
-        const QString base = self->serviceUrl("file");
-        if (base.isEmpty() || self->m_secretKey.isEmpty()) {
-            cb(false, {}, QStringLiteral("not_logged_in"), -1);
-            return;
-        }
+        const QString base = self->avatarUploadBase(ok, cb);
+        if (base.isEmpty()) return;
         const QJsonObject dims{{"width", size.width()}, {"height", size.height()}};
         QJsonObject processed = dims;
         processed["size"] = jpeg.size();
@@ -1260,15 +1245,8 @@ void ZaloSession::uploadGroupAvatar(const QString& groupId, const QString& image
     QPointer<ZaloSession> self(this);
     avatarJpegAsync(imagePath, [self, groupId, cb](bool ok, const QByteArray& jpeg, const QSize& size) {
         if (!self) return;
-        if (!ok) {
-            cb(false, {}, QStringLiteral("file_unreadable"), -1);
-            return;
-        }
-        const QString base = self->serviceUrl("file");
-        if (base.isEmpty() || self->m_secretKey.isEmpty()) {
-            cb(false, {}, QStringLiteral("not_logged_in"), -1);
-            return;
-        }
+        const QString base = self->avatarUploadBase(ok, cb);
+        if (base.isEmpty()) return;
         const QJsonObject params{
             {"grid", groupId},
             {"avatarSize", 120},

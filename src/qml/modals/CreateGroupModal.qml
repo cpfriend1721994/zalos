@@ -196,7 +196,7 @@ Item {
                         }
                         TapHandler {
                             acceptedButtons: Qt.RightButton
-                            onTapped: (point) => groupNameInputEditMenu.openAt(point.position)
+                            onTapped: function(point: QEventPoint): void { groupNameInputEditMenu.openAt(point.position); }
                         }
                         anchors.fill: parent
                         anchors.leftMargin: 10
@@ -257,7 +257,7 @@ Item {
                         }
                         TapHandler {
                             acceptedButtons: Qt.RightButton
-                            onTapped: (point) => memberSearchInputEditMenu.openAt(point.position)
+                            onTapped: function(point: QEventPoint): void { memberSearchInputEditMenu.openAt(point.position); }
                         }
                         Layout.fillWidth: true
                         Layout.fillHeight: true

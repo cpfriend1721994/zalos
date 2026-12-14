@@ -14,7 +14,7 @@ ColumnLayout {
         subtitle: I18n.t("Người khác sẽ không thấy “Đang soạn tin...” khi bạn gõ phím",
                          "Others won't see “typing...” while you type")
         checked: ZaloClient.blockTyping
-        onToggled: (value) => ZaloClient.blockTyping = value
+        onToggled: function(value: bool): void { ZaloClient.blockTyping = value; }
     }
 
     SettingsToggleRow {
@@ -22,7 +22,7 @@ ColumnLayout {
         subtitle: I18n.t("Người gửi sẽ không biết tin nhắn đã đến máy bạn",
                          "Senders won't know their message reached you")
         checked: ZaloClient.blockDelivered
-        onToggled: (value) => ZaloClient.blockDelivered = value
+        onToggled: function(value: bool): void { ZaloClient.blockDelivered = value; }
     }
 
     SettingsToggleRow {
@@ -30,7 +30,7 @@ ColumnLayout {
         subtitle: I18n.t("Đọc tin nhắn mà không hiện “Đã xem” cho người gửi",
                          "Read messages without showing “Seen” to the sender")
         checked: ZaloClient.blockSeen
-        onToggled: (value) => ZaloClient.blockSeen = value
+        onToggled: function(value: bool): void { ZaloClient.blockSeen = value; }
     }
 
     SettingsToggleRow {
@@ -39,7 +39,7 @@ ColumnLayout {
         subtitle: I18n.t("Làm mờ tin nhắn cho tới khi rê chuột vào, ẩn nội dung trong thông báo. Bật/tắt nhanh: %1 hoặc menu biểu tượng ở khay hệ thống",
                          "Dims messages until hovered and hides notification content. Quick switch: %1 or the tray icon menu").arg(hideShortcut)
         checked: ZaloClient.antiPeeking
-        onToggled: (value) => ZaloClient.setAntiPeeking(value)
+        onToggled: function(value: bool): void { ZaloClient.setAntiPeeking(value); }
     }
 
     SettingsToggleRow {
@@ -47,7 +47,7 @@ ColumnLayout {
         subtitle: I18n.t("Trò chuyện với người chưa kết bạn không hiện trong danh sách chính. Vẫn tìm thấy khi tìm kiếm và trong bộ lọc Người lạ",
                          "Chats with people you haven't added stay out of the main list. They still appear in search and the Strangers filter")
         checked: ZaloClient.hideStrangers
-        onToggled: (value) => ZaloClient.setHideStrangers(value)
+        onToggled: function(value: bool): void { ZaloClient.setHideStrangers(value); }
     }
 
     SettingsSectionTitle { text: I18n.t("Quyền riêng tư (đồng bộ máy chủ)", "Privacy (synced with server)") }
@@ -60,44 +60,44 @@ ColumnLayout {
         title: I18n.t("Hiển thị trạng thái hoạt động", "Show active status")
         subtitle: I18n.t("Cho bạn bè thấy khi bạn đang hoạt động", "Let friends see when you're active")
         checked: ZaloClient.showOnlineStatus
-        onToggled: (value) => ZaloClient.setServerSetting("show_online_status", value ? 1 : 0)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("show_online_status", value ? 1 : 0); }
     }
     SettingsToggleRow {
         title: I18n.t("Hiển thị trạng thái đã xem", "Show seen status")
         subtitle: I18n.t("Người gửi thấy “Đã xem” khi bạn đọc tin nhắn", "Senders see “Seen” when you read their message")
         checked: ZaloClient.displaySeenStatus
-        onToggled: (value) => ZaloClient.setServerSetting("display_seen_status", value ? 1 : 0)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("display_seen_status", value ? 1 : 0); }
     }
     SettingsToggleRow {
         title: I18n.t("Nhận tin nhắn từ người lạ", "Receive messages from strangers")
         subtitle: I18n.t("Tắt để chỉ bạn bè mới nhắn được cho bạn", "Off: only friends can message you")
         checked: ZaloClient.receiveStrangerMessage
-        onToggled: (value) => ZaloClient.setServerSetting("receive_message", value ? 1 : 2)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("receive_message", value ? 1 : 2); }
     }
     SettingsToggleRow {
         title: I18n.t("Nhận cuộc gọi từ người lạ", "Accept calls from strangers")
         subtitle: I18n.t("Tắt để chỉ bạn bè mới gọi được cho bạn", "Off: only friends can call you")
         checked: ZaloClient.acceptStrangerCall
-        onToggled: (value) => ZaloClient.setServerSetting("accept_stranger_call", value ? 3 : 2)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("accept_stranger_call", value ? 3 : 2); }
     }
     SettingsToggleRow {
         title: I18n.t("Hiện tôi trong gợi ý kết bạn", "Show me in friend suggestions")
         checked: ZaloClient.displayOnRecommendFriend
-        onToggled: (value) => ZaloClient.setServerSetting("display_on_recommend_friend", value ? 1 : 0)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("display_on_recommend_friend", value ? 1 : 0); }
     }
     SettingsToggleRow {
         title: I18n.t("Cho phép kết bạn qua số điện thoại", "Allow friend requests via phone number")
         checked: ZaloClient.addFriendViaPhone
-        onToggled: (value) => ZaloClient.setServerSetting("add_friend_via_phone", value ? 1 : 0)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("add_friend_via_phone", value ? 1 : 0); }
     }
     SettingsToggleRow {
         title: I18n.t("Cho phép kết bạn qua mã QR", "Allow friend requests via QR code")
         checked: ZaloClient.addFriendViaQr
-        onToggled: (value) => ZaloClient.setServerSetting("add_friend_via_qr", value ? 1 : 0)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("add_friend_via_qr", value ? 1 : 0); }
     }
     SettingsToggleRow {
         title: I18n.t("Cho phép kết bạn qua nhóm chung", "Allow friend requests via common groups")
         checked: ZaloClient.addFriendViaGroup
-        onToggled: (value) => ZaloClient.setServerSetting("add_friend_via_group", value ? 1 : 0)
+        onToggled: function(value: bool): void { ZaloClient.setServerSetting("add_friend_via_group", value ? 1 : 0); }
     }
 }

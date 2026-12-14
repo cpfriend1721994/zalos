@@ -34,11 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Updates:** a group description changed on another device updates Conversation info and posts "updated the group description" in the chat right away, without restarting Zalos.
 - **Profile Action Icons:** the icons in your and other people's profiles show a tooltip on hover.
 - **QR Codes:** loading your QR picture and opening a personal QR link now go through the same address checks as other pictures and links from the internet, with a size limit on the QR picture.
+- **Forwarding:** forwarding a message to several chats no longer leaks memory each time.
+- **Phone History Sync:** a batch of history sent by the phone is saved to disk in the background, so the window stays responsive during a large sync, and a batch over 64 MB is refused before it is fully received.
 
 ### Optimized
 
 - **Memory at Start-up:** Zalos no longer loads the video and audio playback libraries or connects to the sound server when it starts. They load the first time you play a video or voice message, or start a call.
 - **Notification Sounds:** built-in notification sounds and ringtones play through the system sound player (pw-play or paplay) when it is installed, so a sound no longer loads the playback libraries into Zalos.
+- **Chat List Search:** typing in search and changing filters update the list in place, so the scroll position and selection stay where they were.
+- **Find & Add Friends:** the search of your contacts waits 200 ms after the last keystroke before it runs.
+- **Call Panel:** members and devices in a call redraw only when their state changes.
+- **Font List:** the system font list in Settings loads in one batch.
 
 ## [1.5.4] - 2026-12-13
 

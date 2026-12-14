@@ -28,15 +28,15 @@ Rectangle {
     activeFocusOnTab: true
     border.width: root.activeFocus ? 2 : 0
     border.color: Theme.zaloBlue
-    Keys.onReturnPressed: function(event) {
+    Keys.onReturnPressed: function(event: KeyEvent) {
         root.clicked();
         event.accepted = true;
     }
-    Keys.onEnterPressed: function(event) {
+    Keys.onEnterPressed: function(event: KeyEvent) {
         root.clicked();
         event.accepted = true;
     }
-    Keys.onSpacePressed: function(event) {
+    Keys.onSpacePressed: function(event: KeyEvent) {
         root.clicked();
         event.accepted = true;
     }
@@ -48,7 +48,7 @@ Rectangle {
     Behavior on scale { NumberAnimation { duration: 100 } }
 
     Accessible.role: Accessible.Button
-    Accessible.name: root.tooltip.length > 0 ? root.tooltip : root.iconName
+    Accessible.name: root.tooltip !== "" ? root.tooltip : root.iconName
     Accessible.focusable: true
     Accessible.onPressAction: root.clicked()
 
@@ -71,7 +71,7 @@ Rectangle {
         onClicked: root.clicked()
         Loader {
             anchors.fill: parent
-            active: mouse.containsMouse && root.tooltip.length > 0
+            active: mouse.containsMouse && root.tooltip !== ""
             sourceComponent: ZTip {
                 shown: true
                 openDelay: root.tooltipDelay

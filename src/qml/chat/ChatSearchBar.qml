@@ -36,7 +36,7 @@ Rectangle {
     function runSearch(): void {
         const pre = inChatSearchInput.preeditText;
         const pos = Math.max(0, Math.min(inChatSearchInput.cursorPosition, inChatSearchInput.length));
-        const q = (pre && pre.length > 0)
+        const q = (pre !== "")
                   ? inChatSearchInput.text.substring(0, pos) + pre + inChatSearchInput.text.substring(pos)
                   : inChatSearchInput.text;
         const details = ZaloClient.searchConversationHits(q);
@@ -63,9 +63,9 @@ Rectangle {
     color: ThemeManager.surfaceColor
 
     Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.left: bar.left
+        anchors.right: bar.right
+        anchors.bottom: bar.bottom
         height: 1
         color: ThemeManager.borderColor
         z: 2
@@ -87,7 +87,7 @@ Rectangle {
             }
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: (point) => inChatSearchInputEditMenu.openAt(point.position)
+                onTapped: function(point: QEventPoint): void { inChatSearchInputEditMenu.openAt(point.position); }
             }
             objectName: "inChatSearchInput"
             Layout.fillWidth: true
@@ -98,12 +98,12 @@ Rectangle {
 
             onTextChanged: searchDebounce.restart()
             onPreeditTextChanged: searchDebounce.restart()
-            Keys.onReturnPressed: function(event) {
+            Keys.onReturnPressed: function(event: KeyEvent): void {
                 event.accepted = true;
                 InputMethodControl.commit();
                 bar.stepSearch((event.modifiers & Qt.ShiftModifier) ? 1 : -1);
             }
-            Keys.onEnterPressed: function(event) {
+            Keys.onEnterPressed: function(event: KeyEvent): void {
                 event.accepted = true;
                 InputMethodControl.commit();
                 bar.stepSearch((event.modifiers & Qt.ShiftModifier) ? 1 : -1);
@@ -119,7 +119,7 @@ Rectangle {
                              "Search messages in this conversation...")
                 color: ThemeManager.secondaryTextColor
                 visible: !inChatSearchInput.text && !inChatSearchInput.preeditText && !inChatSearchInput.activeFocus
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: inChatSearchInput.verticalCenter
             }
         }
 

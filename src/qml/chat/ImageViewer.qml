@@ -7,7 +7,6 @@ import Zalos
 
 Rectangle {
     id: root
-    readonly property bool windowShowing: UiWindow.showing
     objectName: "imageViewerRoot"
     color: "#EB000000"
     focus: true
@@ -190,7 +189,7 @@ Rectangle {
         else videoPlayer.play();
     }
     function retryCurrentMedia(): void {
-        if (root.currentUrl.length === 0) return;
+        if (root.currentUrl === "") return;
         if (root.isVideo) {
             root.releaseVideo();
             root.loadVideo(root.currentUrl);
@@ -230,7 +229,7 @@ Rectangle {
     onCurrentUrlChanged: {
         root.stopVideo();
         root.fullResDecode = false;
-        if (root.isVideo && root.currentUrl.length > 0) {
+        if (root.isVideo && root.currentUrl !== "") {
             root.loadVideo(root.currentUrl);
         } else if (videoPlayer) {
             releaseVideo();
@@ -247,7 +246,7 @@ Rectangle {
     Keys.onEscapePressed: { root.stopVideo(); ImageViewerState.close(); }
     Keys.onLeftPressed: go(-1)
     Keys.onRightPressed: go(1)
-    Keys.onPressed: function(event) {
+    Keys.onPressed: function(event: KeyEvent): void {
         if (event.key === Qt.Key_Space && root.isVideo) { root.toggleVideoPlayback(); event.accepted = true; }
         else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { zoomBy(1.25); event.accepted = true; }
         else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
@@ -278,7 +277,7 @@ Rectangle {
         function onVideoPlaybackReady(originalUrl: string, localFileUrl: string, error: string): void {
             if (!root.isVideo || originalUrl !== root.currentUrl) return;
             root.videoFetching = false;
-            if (error.length > 0 || localFileUrl.length === 0) {
+            if (error !== "" || localFileUrl === "") {
                 root.videoFetchError = true;
                 return;
             }
@@ -298,9 +297,9 @@ Rectangle {
     Item {
         id: stage
         anchors.top: topBar.bottom
-        anchors.bottom: videoControls.visible ? videoControls.top : (strip.visible ? strip.top : parent.bottom)
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.bottom: videoControls.visible ? videoControls.top : (strip.visible ? strip.top : root.bottom)
+        anchors.left: root.left
+        anchors.right: root.right
         anchors.margins: 16
         clip: true
 
@@ -338,11 +337,11 @@ Rectangle {
             AnimatedImage {
                 id: animPhoto
                 anchors.fill: parent
-                source: (!root.isVideo && root.isAnimated && root.currentUrl.length > 0) ? root.currentUrl : ""
+                source: (!root.isVideo && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
                 cache: false
                 smooth: true
                 fillMode: Image.PreserveAspectFit
-                playing: status === Image.Ready && root.visible && !root.annotating && root.windowShowing
+                playing: status === Image.Ready && root.visible && !root.annotating && UiWindow.showing
                 visible: status === Image.Ready
             }
 
@@ -431,7 +430,7 @@ Rectangle {
                         enabled: root.annotating && !root.isVideo
                         cursorShape: Qt.CrossCursor
                         preventStealing: true
-                        onPressed: function(mouse) {
+                        onPressed: function(mouse: MouseEvent): void {
                             if (root.currentDrawTool === "pen") {
                                 root.currentStroke = root.strokes.startStroke("pen", root.drawHex, mouse.x, mouse.y)
                             } else if (root.currentDrawTool === "rect") {
@@ -444,7 +443,7 @@ Rectangle {
                                 textInputDialog.open();
                             }
                         }
-                        onPositionChanged: function(mouse) {
+                        onPositionChanged: function(mouse: MouseEvent): void {
                             if (!root.currentStroke) return
                             if (root.currentDrawTool === "pen") {
                                 root.currentStroke.addPoint(mouse.x, mouse.y)
@@ -455,7 +454,7 @@ Rectangle {
                             }
                             drawCanvas.requestPaint()
                         }
-                        onReleased: function(mouse) {
+                        onReleased: function(mouse: MouseEvent): void {
                             if (root.currentStroke) {
                                 root.strokes.append(root.currentStroke)
                                 root.currentStroke = null
@@ -498,7 +497,7 @@ Rectangle {
         WheelHandler {
             enabled: !root.isVideo
             target: null
-            onWheel: function(event) { root.zoomBy(event.angleDelta.y > 0 ? 1.15 : 1 / 1.15); }
+            onWheel: function(event: WheelEvent): void { root.zoomBy(event.angleDelta.y > 0 ? 1.15 : 1 / 1.15); }
         }
 
         PinchHandler {
@@ -558,7 +557,7 @@ Rectangle {
             }
             ZButton {
                 objectName: "imageViewerRetryButton"
-                visible: (!root.isVideo || ZaloClient.multimediaAvailable) && root.currentUrl.length > 0
+                visible: (!root.isVideo || ZaloClient.multimediaAvailable) && root.currentUrl !== ""
                 variant: "primary"
                 Layout.alignment: Qt.AlignHCenter
                 text: I18n.t("Thử lại", "Retry")
@@ -582,8 +581,8 @@ Rectangle {
                 width: Theme.dp(44)
                 height: Theme.dp(44)
                 radius: width / 2
-                anchors.verticalCenter: parent.verticalCenter
-                x: navBtn.atLeft ? 0 : parent.width - width
+                anchors.verticalCenter: stage.verticalCenter
+                x: navBtn.atLeft ? 0 : stage.width - width
                 color: navMouse.containsMouse ? "#47FFFFFF" : "#24FFFFFF"
                 ZIcon { anchors.centerIn: parent; name: navBtn.icon; size: 24; color: "#FFFFFF" }
                 MouseArea {
@@ -600,10 +599,10 @@ Rectangle {
     Rectangle {
         id: videoControls
         visible: root.isVideo
-        anchors.bottom: strip.visible ? strip.top : parent.bottom
+        anchors.bottom: strip.visible ? strip.top : root.bottom
         anchors.bottomMargin: strip.visible ? Theme.dp(8) : Theme.dp(16)
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - Theme.dp(48), Theme.dp(640))
+        anchors.horizontalCenter: root.horizontalCenter
+        width: Math.min(root.width - Theme.dp(48), Theme.dp(640))
         height: Theme.dp(44)
         radius: height / 2
         color: "#A6000000"
@@ -651,6 +650,7 @@ Rectangle {
                     if (root.videoSeekable) root.videoPlayer.position = value;
                 }
                 background: Rectangle {
+                    id: seekTrack
                     x: seekSlider.leftPadding
                     y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
                     implicitWidth: Theme.dp(200)
@@ -660,8 +660,8 @@ Rectangle {
                     radius: height / 2
                     color: "#40FFFFFF"
                     Rectangle {
-                        width: seekSlider.visualPosition * parent.width
-                        height: parent.height
+                        width: seekSlider.visualPosition * seekTrack.width
+                        height: seekTrack.height
                         color: Theme.zaloBlue
                         radius: height / 2
                     }
@@ -705,9 +705,9 @@ Rectangle {
 
     Rectangle {
         id: topBar
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.top: root.top
+        anchors.left: root.left
+        anchors.right: root.right
         height: Theme.dp(56)
         color: "#59000000"
         MouseArea { anchors.fill: parent }
@@ -754,17 +754,17 @@ Rectangle {
                 property bool active: false
                 signal clicked()
                 implicitHeight: Theme.dp(36)
-                implicitWidth: label.length > 0 ? labelText.implicitWidth + Theme.dp(20) : Theme.dp(36)
+                implicitWidth: label !== "" ? labelText.implicitWidth + Theme.dp(20) : Theme.dp(36)
                 width: implicitWidth
                 height: implicitHeight
                 Layout.preferredHeight: implicitHeight
                 Layout.preferredWidth: implicitWidth
                 radius: height / 2
                 color: active ? Theme.zaloBlue : (tbMouse.containsMouse ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
-                ZIcon { visible: tb.icon.length > 0; anchors.centerIn: parent; name: tb.icon; size: 20; color: "#FFFFFF" }
+                ZIcon { visible: tb.icon !== ""; anchors.centerIn: parent; name: tb.icon; size: 20; color: "#FFFFFF" }
                 ZText {
                     id: labelText
-                    visible: tb.label.length > 0
+                    visible: tb.label !== ""
                     anchors.centerIn: parent
                     text: tb.label
                     color: "#FFFFFF"
@@ -776,7 +776,7 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: tb.clicked()
                     ZTip {
-                        shown: tbMouse.containsMouse && tb.tip.length > 0
+                        shown: tbMouse.containsMouse && tb.tip !== ""
                         openDelay: 400
                         text: tb.tip
                     }
@@ -921,10 +921,10 @@ Rectangle {
         id: strip
         reuseItems: true
         visible: root.count > 1
-        anchors.bottom: parent.bottom
+        anchors.bottom: root.bottom
         anchors.bottomMargin: Theme.dp(12)
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - Theme.dp(48), root.count * Theme.dp(64))
+        anchors.horizontalCenter: root.horizontalCenter
+        width: Math.min(root.width - Theme.dp(48), root.count * Theme.dp(64))
         height: Theme.dp(56)
         orientation: ListView.Horizontal
         spacing: Theme.dp(8)
@@ -964,8 +964,8 @@ Rectangle {
             }
             Rectangle {
                 visible: ImageViewerState.isSelected(thumbTile.index)
-                anchors.top: parent.top
-                anchors.right: parent.right
+                anchors.top: thumbTile.top
+                anchors.right: thumbTile.right
                 anchors.margins: Theme.dp(3)
                 width: Theme.dp(18)
                 height: Theme.dp(18)
@@ -976,7 +976,7 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: mouse => root.thumbClicked(thumbTile.index, mouse.modifiers)
+                onClicked: function(mouse: MouseEvent): void { root.thumbClicked(thumbTile.index, mouse.modifiers); }
             }
         }
     }
@@ -1006,11 +1006,11 @@ Rectangle {
         id: annotationBar
         anchors.top: topBar.bottom
         anchors.topMargin: Theme.dp(12)
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: root.horizontalCenter
         z: 10
         visible: root.annotating && !root.isVideo
         height: Theme.dp(44)
-        width: Math.min(parent.width - Theme.dp(24), annotateRow.implicitWidth + Theme.dp(28))
+        width: Math.min(root.width - Theme.dp(24), annotateRow.implicitWidth + Theme.dp(28))
         radius: height / 2
         clip: true
         color: "#E0141414"
@@ -1054,7 +1054,7 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.currentDrawTool = atb.tool
                         ZTip {
-                            shown: atbMouse.containsMouse && atb.tip.length > 0
+                            shown: atbMouse.containsMouse && atb.tip !== ""
                             openDelay: 300
                             text: atb.tip
                         }

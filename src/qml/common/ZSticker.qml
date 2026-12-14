@@ -8,19 +8,18 @@ Item {
     property var info: ({})
     property string fallbackUrl: ""
     property bool playing: true
-    readonly property bool windowShowing: UiWindow.showing
 
     StickerInfoView {
         id: stickerInfo
         source: root.info
     }
 
-    readonly property string stillUrl: stickerInfo.url.length > 0 ? stickerInfo.url : root.fallbackUrl
+    readonly property string stillUrl: stickerInfo.url !== "" ? stickerInfo.url : root.fallbackUrl
     readonly property string animatedUrl: stickerInfo.animatedUrl
     readonly property string spriteUrl: stickerInfo.spriteUrl
     readonly property int frames: stickerInfo.frames
     readonly property int duration: stickerInfo.duration
-    readonly property bool spriteMode: root.animatedUrl.length === 0 && root.spriteUrl.length > 0 && root.frames > 1
+    readonly property bool spriteMode: root.animatedUrl === "" && root.spriteUrl !== "" && root.frames > 1
     readonly property AnimatedImage animatedItem: animLoader.item as AnimatedImage
     readonly property int status: animatedItem && animatedItem.status === Image.Ready ? Image.Ready
                                   : spriteImage.status === Image.Ready ? Image.Ready : stillImage.status
@@ -50,12 +49,12 @@ Item {
     Loader {
         id: animLoader
         anchors.fill: parent
-        active: root.animatedUrl.length > 0
+        active: root.animatedUrl !== ""
         sourceComponent: AnimatedImage {
             source: root.animatedUrl
             cache: false
             fillMode: Image.PreserveAspectFit
-            playing: root.playing && visible && root.windowShowing
+            playing: root.playing && visible && UiWindow.showing
             visible: status === Image.Ready
         }
     }
@@ -81,7 +80,7 @@ Item {
     Timer {
         interval: root.duration
         repeat: true
-        running: root.spriteMode && root.playing && root.visible && root.windowShowing && spriteImage.status === Image.Ready
+        running: root.spriteMode && root.playing && root.visible && UiWindow.showing && spriteImage.status === Image.Ready
         onTriggered: root.frame = (root.frame + 1) % root.frames
     }
 }

@@ -28,9 +28,11 @@ ColumnLayout {
             onChosen: ZaloClient.composerCompact = true
 
             Item {
+                id: compactPreviewBody
                 anchors.fill: parent
 
                 Rectangle {
+                    id: compactBubbleTheir
                     x: Theme.dp(10)
                     y: Theme.dp(10)
                     width: Theme.dp(62)
@@ -38,8 +40,8 @@ ColumnLayout {
                     radius: Theme.dp(6)
                     color: ThemeManager.chatBubbleTheir
                     Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
+                        anchors.verticalCenter: compactBubbleTheir.verticalCenter
+                        anchors.left: compactBubbleTheir.left
                         anchors.leftMargin: Theme.dp(6)
                         width: Theme.dp(38)
                         height: Theme.dp(4)
@@ -50,7 +52,8 @@ ColumnLayout {
                 }
 
                 Rectangle {
-                    anchors.right: parent.right
+                    id: compactBubbleMine
+                    anchors.right: compactPreviewBody.right
                     anchors.rightMargin: Theme.dp(10)
                     y: Theme.dp(30)
                     width: Theme.dp(56)
@@ -58,8 +61,8 @@ ColumnLayout {
                     radius: Theme.dp(6)
                     color: ThemeManager.chatBubbleMine
                     Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
+                        anchors.verticalCenter: compactBubbleMine.verticalCenter
+                        anchors.left: compactBubbleMine.left
                         anchors.leftMargin: Theme.dp(6)
                         width: Theme.dp(34)
                         height: Theme.dp(4)
@@ -70,16 +73,17 @@ ColumnLayout {
                 }
 
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    id: compactComposerBar
+                    anchors.left: compactPreviewBody.left
+                    anchors.right: compactPreviewBody.right
+                    anchors.bottom: compactPreviewBody.bottom
                     height: Theme.dp(26)
                     color: ThemeManager.surfaceColor
 
                     Rectangle {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.top: compactComposerBar.top
+                        anchors.left: compactComposerBar.left
+                        anchors.right: compactComposerBar.right
                         height: 1
                         color: ThemeManager.borderColor
                     }
@@ -93,13 +97,14 @@ ColumnLayout {
                         ZIcon { name: "more_horiz"; size: 11; color: ThemeManager.secondaryTextColor }
 
                         Rectangle {
+                            id: compactComposerInput
                             Layout.fillWidth: true
                             Layout.preferredHeight: Theme.dp(14)
                             radius: Theme.dp(7)
                             color: ThemeManager.inputFillColor
                             Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
+                                anchors.verticalCenter: compactComposerInput.verticalCenter
+                                anchors.left: compactComposerInput.left
                                 anchors.leftMargin: Theme.dp(6)
                                 width: Theme.dp(32)
                                 height: Theme.dp(3)
@@ -124,9 +129,11 @@ ColumnLayout {
             onChosen: ZaloClient.composerCompact = false
 
             Item {
+                id: classicPreviewBody
                 anchors.fill: parent
 
                 Rectangle {
+                    id: classicBubbleTheir
                     x: Theme.dp(10)
                     y: Theme.dp(8)
                     width: Theme.dp(58)
@@ -134,8 +141,8 @@ ColumnLayout {
                     radius: Theme.dp(5)
                     color: ThemeManager.chatBubbleTheir
                     Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
+                        anchors.verticalCenter: classicBubbleTheir.verticalCenter
+                        anchors.left: classicBubbleTheir.left
                         anchors.leftMargin: Theme.dp(6)
                         width: Theme.dp(34)
                         height: Theme.dp(3)
@@ -146,7 +153,8 @@ ColumnLayout {
                 }
 
                 Rectangle {
-                    anchors.right: parent.right
+                    id: classicBubbleMine
+                    anchors.right: classicPreviewBody.right
                     anchors.rightMargin: Theme.dp(10)
                     y: Theme.dp(24)
                     width: Theme.dp(50)
@@ -154,8 +162,8 @@ ColumnLayout {
                     radius: Theme.dp(5)
                     color: ThemeManager.chatBubbleMine
                     Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
+                        anchors.verticalCenter: classicBubbleMine.verticalCenter
+                        anchors.left: classicBubbleMine.left
                         anchors.leftMargin: Theme.dp(6)
                         width: Theme.dp(28)
                         height: Theme.dp(3)
@@ -166,48 +174,50 @@ ColumnLayout {
                 }
 
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    id: classicComposerBar
+                    anchors.left: classicPreviewBody.left
+                    anchors.right: classicPreviewBody.right
+                    anchors.bottom: classicPreviewBody.bottom
                     height: Theme.dp(44)
                     color: ThemeManager.surfaceColor
 
                     Rectangle {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.top: classicComposerBar.top
+                        anchors.left: classicComposerBar.left
+                        anchors.right: classicComposerBar.right
                         height: 1
                         color: ThemeManager.borderColor
                     }
 
                     Row {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
+                        id: classicIconRow
+                        anchors.top: classicComposerBar.top
+                        anchors.left: classicComposerBar.left
                         anchors.leftMargin: Theme.dp(6)
                         height: Theme.dp(17)
                         spacing: Theme.dp(5)
 
-                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "sticker"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "clip"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "poll"; size: 10; color: ThemeManager.secondaryTextColor }
-                        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "format_text"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "sticker"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "image"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "clip"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "poll"; size: 10; color: ThemeManager.secondaryTextColor }
+                        ZIcon { anchors.verticalCenter: classicIconRow.verticalCenter; name: "format_text"; size: 10; color: ThemeManager.secondaryTextColor }
                     }
 
                     Rectangle {
-                        anchors.top: parent.top
+                        anchors.top: classicComposerBar.top
                         anchors.topMargin: Theme.dp(17)
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.left: classicComposerBar.left
+                        anchors.right: classicComposerBar.right
                         height: 1
                         color: ThemeManager.dividerColor
                     }
 
                     RowLayout {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.top: parent.top
+                        anchors.left: classicComposerBar.left
+                        anchors.right: classicComposerBar.right
+                        anchors.bottom: classicComposerBar.bottom
+                        anchors.top: classicComposerBar.top
                         anchors.topMargin: Theme.dp(18)
                         anchors.leftMargin: Theme.dp(6)
                         anchors.rightMargin: Theme.dp(6)
@@ -360,6 +370,7 @@ ColumnLayout {
             value: ZaloClient.chatBackgroundOpacity
             onMoved: ZaloClient.chatBackgroundOpacity = value
             background: Rectangle {
+                id: opacityTrack
                 x: opacitySlider.leftPadding
                 y: opacitySlider.topPadding + opacitySlider.availableHeight / 2 - height / 2
                 implicitWidth: 200
@@ -369,8 +380,8 @@ ColumnLayout {
                 radius: height / 2
                 color: ThemeManager.borderColor
                 Rectangle {
-                    width: opacitySlider.visualPosition * parent.width
-                    height: parent.height
+                    width: opacitySlider.visualPosition * opacityTrack.width
+                    height: opacityTrack.height
                     color: Theme.zaloBlue
                     radius: height / 2
                 }
@@ -387,14 +398,14 @@ ColumnLayout {
             Layout.preferredWidth: 60
             Layout.preferredHeight: 60
             Layout.alignment: Qt.AlignVCenter
-            visible: ZaloClient.chatBackgroundImage.length > 0
+            visible: ZaloClient.chatBackgroundImage !== ""
             radius: Theme.radiusSmall
             color: ThemeManager.hoverColor
             clip: true
             Image {
                 anchors.fill: parent
                 anchors.margins: 2
-                source: ZaloClient.currentConversationBackground.length > 0
+                source: ZaloClient.currentConversationBackground !== ""
                         ? "image://cover/" + TextUtils.urlEncode(ZaloClient.currentConversationBackground) : ""
                 sourceSize.width: 160
                 fillMode: Image.PreserveAspectCrop
@@ -412,13 +423,13 @@ ColumnLayout {
                     senderName: I18n.t("Hình nền trò chuyện", "Chat background"),
                     isVideo: false
                 }]
-                cursorShape: ZaloClient.currentConversationBackground.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: ZaloClient.currentConversationBackground !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
-                    if (ZaloClient.currentConversationBackground.length > 0)
+                    if (ZaloClient.currentConversationBackground !== "")
                         ImageViewerState.show(mouseAreaTip1.viewerItems, 0);
                 }
                 ZTip {
-                    shown: mouseAreaTip1.containsMouse && ZaloClient.currentConversationBackground.length > 0
+                    shown: mouseAreaTip1.containsMouse && ZaloClient.currentConversationBackground !== ""
                     openDelay: 600
                     text: I18n.t("Xem hình nền", "View background")
                 }
@@ -426,14 +437,14 @@ ColumnLayout {
         }
 
         ZButton {
-            text: ZaloClient.chatBackgroundImage.length > 0
+            text: ZaloClient.chatBackgroundImage !== ""
                   ? I18n.t("Đổi ảnh…", "Change image…")
                   : I18n.t("Chọn ảnh…", "Choose image…")
             onClicked: chatBackgroundDialog.open()
         }
 
         ZButton {
-            visible: ZaloClient.chatBackgroundImage.length > 0
+            visible: ZaloClient.chatBackgroundImage !== ""
             variant: "danger"
             text: I18n.t("Bỏ ảnh", "Remove image")
             onClicked: ZaloClient.clearChatBackgroundImage()
@@ -522,7 +533,7 @@ ColumnLayout {
                 if (cur === "vietmap") return 5;
                 return 0;
             }
-            onActivated: (idx) => {
+            onActivated: function(idx: int): void {
                 if (idx === 1) ZaloClient.mapProvider = "apple";
                 else if (idx === 2) ZaloClient.mapProvider = "osm";
                 else if (idx === 3) ZaloClient.mapProvider = "here";

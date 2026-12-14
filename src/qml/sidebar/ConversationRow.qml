@@ -101,9 +101,9 @@ Rectangle {
     Row {
         id: swipeActions
         objectName: "conversationSwipeActions"
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.right: conversationRow.right
+        anchors.top: conversationRow.top
+        anchors.bottom: conversationRow.bottom
         anchors.topMargin: Theme.dp(4)
         anchors.bottomMargin: Theme.dp(4)
         visible: conversationRow.swipeX < 0
@@ -115,17 +115,17 @@ Rectangle {
             height: conversationRow.height - Theme.dp(8)
             color: Theme.zaloBlue
             ZIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
+                anchors.horizontalCenter: swipePinAction.horizontalCenter
+                anchors.top: swipePinAction.top
                 anchors.topMargin: Theme.dp(10)
                 name: "pin"
                 size: 20
                 color: "#FFFFFF"
             }
             ZText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.left: swipePinAction.left
+                anchors.right: swipePinAction.right
+                anchors.bottom: swipePinAction.bottom
                 anchors.bottomMargin: Theme.dp(8)
                 anchors.leftMargin: Theme.dp(4)
                 anchors.rightMargin: Theme.dp(4)
@@ -151,17 +151,17 @@ Rectangle {
             height: conversationRow.height - Theme.dp(8)
             color: Theme.badgeRed
             ZIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
+                anchors.horizontalCenter: swipeMuteAction.horizontalCenter
+                anchors.top: swipeMuteAction.top
                 anchors.topMargin: Theme.dp(10)
                 name: conversationRow.isMuted ? "bell" : "bell_off"
                 size: 20
                 color: "#FFFFFF"
             }
             ZText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.left: swipeMuteAction.left
+                anchors.right: swipeMuteAction.right
+                anchors.bottom: swipeMuteAction.bottom
                 anchors.bottomMargin: Theme.dp(8)
                 anchors.leftMargin: Theme.dp(4)
                 anchors.rightMargin: Theme.dp(4)
@@ -193,17 +193,17 @@ Rectangle {
             height: conversationRow.height - Theme.dp(8)
             color: ThemeManager.secondaryTextColor
             ZIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
+                anchors.horizontalCenter: swipeArchiveAction.horizontalCenter
+                anchors.top: swipeArchiveAction.top
                 anchors.topMargin: Theme.dp(10)
                 name: "archive"
                 size: 20
                 color: "#FFFFFF"
             }
             ZText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.left: swipeArchiveAction.left
+                anchors.right: swipeArchiveAction.right
+                anchors.bottom: swipeArchiveAction.bottom
                 anchors.bottomMargin: Theme.dp(8)
                 anchors.leftMargin: Theme.dp(4)
                 anchors.rightMargin: Theme.dp(4)
@@ -231,7 +231,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: function(mouse) {
+        onClicked: function(mouse: MouseEvent) {
             if (mouse.button === Qt.RightButton) {
                 conversationRow.contextMenuRequested(mouse.x, mouse.y);
                 return;

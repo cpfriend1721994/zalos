@@ -58,9 +58,9 @@ ColumnLayout {
 
         ColumnLayout {
             id: lockCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: lockCard.left
+            anchors.right: lockCard.right
+            anchors.verticalCenter: lockCard.verticalCenter
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
 
@@ -143,7 +143,7 @@ ColumnLayout {
                     ]
                     model: labels
                     currentIndex: Math.max(0, minutes.indexOf(ZaloClient.appLock.autoLockMinutes))
-                    onActivated: (index) => ZaloClient.appLock.autoLockMinutes = autoLockBox.minutes[index]
+                    onActivated: function(index: int): void { ZaloClient.appLock.autoLockMinutes = autoLockBox.minutes[index]; }
                 }
             }
 
@@ -181,6 +181,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: hiddenCard
         Layout.fillWidth: true
         implicitHeight: hiddenCol.implicitHeight + Theme.dp(28)
         radius: Theme.radiusMedium
@@ -188,9 +189,9 @@ ColumnLayout {
 
         ColumnLayout {
             id: hiddenCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: hiddenCard.left
+            anchors.right: hiddenCard.right
+            anchors.verticalCenter: hiddenCard.verticalCenter
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
 
@@ -275,6 +276,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: devicesCard
         visible: ZaloClient.isLoggedIn
         Layout.fillWidth: true
         implicitHeight: devicesCol.implicitHeight + Theme.dp(28)
@@ -285,9 +287,9 @@ ColumnLayout {
 
         ColumnLayout {
             id: devicesCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: devicesCard.left
+            anchors.right: devicesCard.right
+            anchors.verticalCenter: devicesCard.verticalCenter
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
 
@@ -332,6 +334,7 @@ ColumnLayout {
             }
 
             Rectangle {
+                id: currentDeviceCard
                 objectName: "currentZalosDeviceRow"
                 Layout.fillWidth: true
                 implicitHeight: currentDevRow.implicitHeight + Theme.dp(16)
@@ -342,9 +345,9 @@ ColumnLayout {
 
                 RowLayout {
                     id: currentDevRow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: currentDeviceCard.left
+                    anchors.right: currentDeviceCard.right
+                    anchors.verticalCenter: currentDeviceCard.verticalCenter
                     anchors.margins: Theme.dp(10)
                     spacing: Theme.dp(10)
 
@@ -455,7 +458,7 @@ ColumnLayout {
                         } else {
                             base = I18n.t("Thiết bị đi kèm", "Linked device");
                         }
-                        return devRow.deviceName.length > 0 ? base + " · " + devRow.deviceName : base;
+                        return devRow.deviceName !== "" ? base + " · " + devRow.deviceName : base;
                     }
 
                     readonly property string statusText: {
@@ -466,8 +469,8 @@ ColumnLayout {
 
                     readonly property string metaLine: {
                         let parts = devRow.statusText;
-                        if (devRow.timeText.length > 0) parts += " · " + I18n.t("Cập nhật %1", "Updated %1").arg(devRow.timeText);
-                        else if (devRow.expireText.length > 0) parts += " · " + I18n.t("Hết hạn %1", "Expires %1").arg(devRow.expireText);
+                        if (devRow.timeText !== "") parts += " · " + I18n.t("Cập nhật %1", "Updated %1").arg(devRow.timeText);
+                        else if (devRow.expireText !== "") parts += " · " + I18n.t("Hết hạn %1", "Expires %1").arg(devRow.expireText);
                         return parts;
                     }
 
@@ -480,9 +483,9 @@ ColumnLayout {
 
                     RowLayout {
                         id: devRowLayout
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: devRow.left
+                        anchors.right: devRow.right
+                        anchors.verticalCenter: devRow.verticalCenter
                         anchors.margins: Theme.dp(10)
                         spacing: Theme.dp(10)
 

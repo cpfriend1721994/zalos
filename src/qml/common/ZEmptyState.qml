@@ -22,7 +22,7 @@ ColumnLayout {
         Layout.preferredHeight: Theme.dp(64)
         Layout.bottomMargin: Theme.spacingTiny
         radius: Theme.dp(32)
-        visible: root.iconName.length > 0 && !root.busy
+        visible: root.iconName !== "" && !root.busy
         color: Theme.zaloBlueLight
 
         ZIcon {
@@ -41,7 +41,7 @@ ColumnLayout {
 
     ZText {
         Layout.fillWidth: true
-        visible: root.title.length > 0
+        visible: root.title !== ""
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: root.title
@@ -51,7 +51,7 @@ ColumnLayout {
 
     ZText {
         Layout.fillWidth: true
-        visible: root.subtitle.length > 0
+        visible: root.subtitle !== ""
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: root.subtitle
@@ -62,7 +62,7 @@ ColumnLayout {
     ZButton {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: 4
-        visible: root.actionText.length > 0
+        visible: root.actionText !== ""
         variant: "tonal"
         text: root.actionText
         onClicked: root.actionTriggered()

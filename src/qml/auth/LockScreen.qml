@@ -8,18 +8,18 @@ Rectangle {
     property bool failed: false
 
     function submit(): void {
-        if (passField.text.length === 0) return;
+        if (passField.length === 0) return;
         root.failed = !ZaloClient.appLock.unlock(passField.text);
         passField.text = "";
         if (root.failed) passField.forceActiveFocus();
     }
 
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: (wheel) => wheel.accepted = true }
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; } }
     Component.onCompleted: passField.forceActiveFocus()
 
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 320)
+        width: Math.min(root.width - 48, 320)
         spacing: 14
 
         Image {
@@ -69,7 +69,7 @@ Rectangle {
         ZButton {
             Layout.fillWidth: true
             text: I18n.t("Mở khóa", "Unlock")
-            enabled: passField.enabled && passField.text.length > 0
+            enabled: passField.enabled && passField.length > 0
             onClicked: root.submit()
         }
         ZButton {

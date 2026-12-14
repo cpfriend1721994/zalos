@@ -8,7 +8,6 @@ import Zalos
 Rectangle {
     id: root
     objectName: "welcomeArea"
-    readonly property bool windowShowing: UiWindow.showing
     color: ThemeManager.chatBackgroundColor
 
     property int currentSlide: 0
@@ -23,12 +22,12 @@ Rectangle {
 
     function keyText(command: string): string {
         const keys = root.shortcutText(command);
-        return keys.length > 0 ? keys : "—";
+        return keys !== "" ? keys : "—";
     }
 
     function keyParts(command: string): var {
         const keys = root.shortcutText(command);
-        return keys.length > 0 ? keys.split("+") : [];
+        return keys !== "" ? keys.split("+") : [];
     }
 
     function discoverRows(): var {
@@ -108,7 +107,7 @@ Rectangle {
 
     Timer {
         interval: 6000
-        running: root.visible && root.windowShowing
+        running: root.visible && UiWindow.showing
         repeat: true
         onTriggered: root.nextSlide()
     }
@@ -173,12 +172,14 @@ Rectangle {
                     transformOrigin: Item.TopLeft
 
                     Item {
+                        id: slide0Layer
                         visible: root.currentSlide === 0
                         anchors.fill: parent
 
                         Rectangle {
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: -Theme.dp(28)
+                            id: slide0Video
                             width: Theme.dp(170)
                             height: Theme.dp(120)
                             radius: Theme.dp(12)
@@ -188,9 +189,9 @@ Rectangle {
                             border.width: 2
 
                             Rectangle {
-                                anchors.bottom: parent.bottom
+                                anchors.bottom: slide0Video.bottom
                                 anchors.bottomMargin: Theme.dp(8)
-                                anchors.left: parent.left
+                                anchors.left: slide0Video.left
                                 anchors.leftMargin: Theme.dp(12)
                                 width: Theme.dp(70)
                                 height: Theme.dp(50)
@@ -199,9 +200,9 @@ Rectangle {
                                 rotation: 45
                             }
                             Rectangle {
-                                anchors.bottom: parent.bottom
+                                anchors.bottom: slide0Video.bottom
                                 anchors.bottomMargin: Theme.dp(8)
-                                anchors.right: parent.right
+                                anchors.right: slide0Video.right
                                 anchors.rightMargin: Theme.dp(16)
                                 width: Theme.dp(90)
                                 height: Theme.dp(60)
@@ -215,9 +216,9 @@ Rectangle {
                                 height: Theme.dp(20)
                                 radius: Theme.dp(10)
                                 color: Theme.warningColor
-                                anchors.top: parent.top
+                                anchors.top: slide0Video.top
                                 anchors.topMargin: Theme.dp(16)
-                                anchors.left: parent.left
+                                anchors.left: slide0Video.left
                                 anchors.leftMargin: Theme.dp(20)
                             }
                         }
@@ -234,9 +235,9 @@ Rectangle {
                         }
 
                         Rectangle {
-                            anchors.right: parent.right
+                            anchors.right: slide0Layer.right
                             anchors.rightMargin: Theme.dp(12)
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenter: slide0Layer.verticalCenter
                             anchors.verticalCenterOffset: -Theme.dp(10)
                             width: Theme.dp(110)
                             height: Theme.dp(130)
@@ -286,8 +287,8 @@ Rectangle {
                         }
 
                         Rectangle {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: slide0Layer.left
+                            anchors.verticalCenter: slide0Layer.verticalCenter
                             width: Theme.dp(44)
                             height: Theme.dp(44)
                             radius: width / 2
@@ -305,13 +306,14 @@ Rectangle {
                     }
 
                     Item {
+                        id: slide1Layer
                         visible: root.currentSlide === 1
                         anchors.fill: parent
 
                         Rectangle {
-                            anchors.top: parent.top
+                            anchors.top: slide1Layer.top
                             anchors.topMargin: Theme.dp(10)
-                            anchors.right: parent.right
+                            anchors.right: slide1Layer.right
                             anchors.rightMargin: Theme.dp(40)
                             width: Theme.dp(60)
                             height: Theme.dp(40)
@@ -327,9 +329,9 @@ Rectangle {
                         }
 
                         Rectangle {
-                            anchors.top: parent.top
+                            anchors.top: slide1Layer.top
                             anchors.topMargin: Theme.dp(20)
-                            anchors.right: parent.right
+                            anchors.right: slide1Layer.right
                             anchors.rightMargin: Theme.dp(10)
                             width: Theme.dp(70)
                             height: Theme.dp(34)
@@ -357,14 +359,15 @@ Rectangle {
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: Theme.dp(30)
                             anchors.verticalCenterOffset: Theme.dp(20)
+                            id: slide1Preview
                             width: Theme.dp(110)
                             height: Theme.dp(75)
                             radius: Theme.dp(8)
                             color: Theme.warningColor
 
                             Rectangle {
-                                anchors.top: parent.top
-                                anchors.left: parent.left
+                                anchors.top: slide1Preview.top
+                                anchors.left: slide1Preview.left
                                 width: Theme.dp(40)
                                 height: Theme.dp(12)
                                 radius: Theme.dp(4)
@@ -409,6 +412,7 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
+                            id: slide3Card
                             width: Theme.dp(160)
                             height: Theme.dp(120)
                             radius: Theme.dp(16)
@@ -418,7 +422,7 @@ Rectangle {
 
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                width: parent.width - 16
+                                width: slide3Card.width - 16
                                 spacing: Theme.dp(8)
                                 ZIcon { Layout.alignment: Qt.AlignHCenter; name: "chat"; size: 36; color: Theme.zaloBlue }
                                 ZText {
@@ -516,6 +520,7 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
+                            id: slide4Search
                             width: Theme.dp(260)
                             height: Theme.dp(92)
                             radius: Theme.dp(14)
@@ -524,9 +529,9 @@ Rectangle {
                             border.width: 1.5
 
                             ZIcon {
-                                anchors.left: parent.left
+                                anchors.left: slide4Search.left
                                 anchors.leftMargin: Theme.dp(14)
-                                anchors.top: parent.top
+                                anchors.top: slide4Search.top
                                 anchors.topMargin: Theme.dp(14)
                                 name: "search"
                                 size: 18
@@ -534,9 +539,9 @@ Rectangle {
                             }
 
                             Flow {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
+                                anchors.left: slide4Search.left
+                                anchors.right: slide4Search.right
+                                anchors.bottom: slide4Search.bottom
                                 anchors.margins: Theme.dp(14)
                                 spacing: Theme.dp(6)
 
@@ -565,6 +570,7 @@ Rectangle {
                     }
 
                     Item {
+                        id: slide7Reply
                         visible: root.currentSlide === 7
                         anchors.fill: parent
 
@@ -589,8 +595,9 @@ Rectangle {
                         }
 
                         Row {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
+                            id: wlReplyRow
+                            anchors.horizontalCenter: slide7Reply.horizontalCenter
+                            anchors.bottom: slide7Reply.bottom
                             anchors.bottomMargin: Theme.dp(10)
                             spacing: Theme.dp(6)
 
@@ -619,7 +626,7 @@ Rectangle {
                             }
 
                             ZText {
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenter: wlReplyRow.verticalCenter
                                 text: "/"
                                 color: ThemeManager.secondaryTextColor
                             }
@@ -662,12 +669,13 @@ Rectangle {
                             color: ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
+                            id: wlScheduleCard
 
                             ZIcon {
                                 id: wlScheduleClock
-                                anchors.left: parent.left
+                                anchors.left: wlScheduleCard.left
                                 anchors.leftMargin: Theme.dp(16)
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenter: wlScheduleCard.verticalCenter
                                 name: "clock"
                                 size: 34
                                 color: Theme.zaloBlue
@@ -676,9 +684,9 @@ Rectangle {
                             Column {
                                 anchors.left: wlScheduleClock.right
                                 anchors.leftMargin: Theme.dp(14)
-                                anchors.right: parent.right
+                                anchors.right: wlScheduleCard.right
                                 anchors.rightMargin: Theme.dp(16)
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenter: wlScheduleCard.verticalCenter
                                 spacing: Theme.dp(8)
 
                                 Rectangle { width: Theme.dp(150); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
@@ -703,6 +711,7 @@ Rectangle {
                     }
 
                     Item {
+                        id: slide9Shot
                         visible: root.currentSlide === 9
                         anchors.fill: parent
 
@@ -728,8 +737,8 @@ Rectangle {
                         }
 
                         Row {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: slide9Shot.horizontalCenter
+                            anchors.bottom: slide9Shot.bottom
                             anchors.bottomMargin: Theme.dp(10)
                             spacing: Theme.dp(6)
 
@@ -760,6 +769,7 @@ Rectangle {
                     }
 
                     Item {
+                        id: slide10Pin
                         visible: root.currentSlide === 10
                         anchors.fill: parent
 
@@ -781,9 +791,9 @@ Rectangle {
                                     border.width: wlPinRow.index === 0 ? 2 : 1
 
                                     ZIcon {
-                                        anchors.left: parent.left
+                                        anchors.left: wlPinRow.left
                                         anchors.leftMargin: Theme.dp(10)
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.verticalCenter: wlPinRow.verticalCenter
                                         name: "pin"
                                         size: 16
                                         color: wlPinRow.index === 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
@@ -793,8 +803,8 @@ Rectangle {
                         }
 
                         Row {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: slide10Pin.horizontalCenter
+                            anchors.bottom: slide10Pin.bottom
                             anchors.bottomMargin: Theme.dp(10)
                             spacing: Theme.dp(6)
 
@@ -836,12 +846,13 @@ Rectangle {
                             color: ThemeManager.surfaceColor
                             border.color: Theme.zaloBlue
                             border.width: 1.5
+                            id: slide11Card
 
                             ZIcon {
                                 id: wlReminderBell
-                                anchors.left: parent.left
+                                anchors.left: slide11Card.left
                                 anchors.leftMargin: Theme.dp(16)
-                                anchors.top: parent.top
+                                anchors.top: slide11Card.top
                                 anchors.topMargin: Theme.dp(16)
                                 name: "bell"
                                 size: 30
@@ -851,7 +862,7 @@ Rectangle {
                             ZText {
                                 anchors.left: wlReminderBell.right
                                 anchors.leftMargin: Theme.dp(12)
-                                anchors.right: parent.right
+                                anchors.right: slide11Card.right
                                 anchors.rightMargin: Theme.dp(16)
                                 anchors.verticalCenter: wlReminderBell.verticalCenter
                                 text: I18n.t("Nhắc hẹn", "Reminders")
@@ -861,11 +872,11 @@ Rectangle {
                             }
 
                             Column {
-                                anchors.left: parent.left
+                                anchors.left: slide11Card.left
                                 anchors.leftMargin: Theme.dp(16)
-                                anchors.right: parent.right
+                                anchors.right: slide11Card.right
                                 anchors.rightMargin: Theme.dp(16)
-                                anchors.bottom: parent.bottom
+                                anchors.bottom: slide11Card.bottom
                                 anchors.bottomMargin: Theme.dp(16)
                                 spacing: Theme.dp(8)
 
@@ -876,6 +887,7 @@ Rectangle {
                     }
 
                     Item {
+                        id: slide12Layer
                         visible: root.currentSlide === 12
                         anchors.fill: parent
 
@@ -898,9 +910,9 @@ Rectangle {
                         }
 
                         Rectangle {
-                            anchors.right: parent.right
+                            anchors.right: slide12Layer.right
                             anchors.rightMargin: Theme.dp(28)
-                            anchors.bottom: parent.bottom
+                            anchors.bottom: slide12Layer.bottom
                             anchors.bottomMargin: Theme.dp(20)
                             width: wlTtlRow.implicitWidth + Theme.dp(20)
                             height: Theme.dp(32)
@@ -913,14 +925,14 @@ Rectangle {
                                 spacing: Theme.dp(6)
 
                                 ZIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenter: wlTtlRow.verticalCenter
                                     name: "clock"
                                     size: 16
                                     color: Theme.textOnColor
                                 }
 
                                 ZText {
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenter: wlTtlRow.verticalCenter
                                     text: I18n.t("Tự xóa", "Disappearing")
                                     font.pixelSize: Theme.fontTiny
                                     font.weight: Font.DemiBold
@@ -1116,9 +1128,9 @@ Rectangle {
 
     Item {
         visible: root.showChevrons
-        anchors.left: parent.left
+        anchors.left: root.left
         anchors.leftMargin: Theme.dp(20)
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         width: Theme.dp(44)
         height: Theme.dp(44)
 
@@ -1150,9 +1162,9 @@ Rectangle {
 
     Item {
         visible: root.showChevrons
-        anchors.right: parent.right
+        anchors.right: root.right
         anchors.rightMargin: Theme.dp(20)
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         width: Theme.dp(44)
         height: Theme.dp(44)
 

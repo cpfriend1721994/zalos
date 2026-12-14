@@ -33,10 +33,10 @@ ColumnLayout {
 
     Connections {
         target: ZaloClient.storage
-        function onUsageReady() {
+        function onUsageReady(): void {
             storageTab.usageLoading = false;
         }
-        function onUsageChanged() {
+        function onUsageChanged(): void {
             if (storageTab.visible) storageTab.refresh();
         }
     }
@@ -267,7 +267,7 @@ ColumnLayout {
                 readonly property list<var> sizeLabels: ["100 MB", "300 MB", "500 MB", "1 GB", "2 GB"]
                 model: sizeLabels
                 currentIndex: Math.max(0, sizes.indexOf(ZaloClient.storage.avatarLimitMb))
-                onActivated: (index) => ZaloClient.storage.avatarLimitMb = avatarLimitBox.sizes[index]
+                onActivated: function(index: int): void { ZaloClient.storage.avatarLimitMb = avatarLimitBox.sizes[index]; }
             }
         }
         SettingsRow {
@@ -278,7 +278,7 @@ ColumnLayout {
                 readonly property list<var> ageLabels: [I18n.t("7 ngày", "7 days"), I18n.t("1 tháng", "1 month"), I18n.t("3 tháng", "3 months"), I18n.t("1 năm", "1 year")]
                 model: ageLabels
                 currentIndex: Math.max(0, days.indexOf(ZaloClient.storage.maxAgeDays))
-                onActivated: (index) => ZaloClient.storage.maxAgeDays = ageBox.days[index]
+                onActivated: function(index: int): void { ZaloClient.storage.maxAgeDays = ageBox.days[index]; }
             }
         }
     }

@@ -16,9 +16,9 @@ Rectangle {
 
     Flow {
         id: settingLayout
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: settingRow.left
+        anchors.right: settingRow.right
+        anchors.verticalCenter: settingRow.verticalCenter
         anchors.leftMargin: Theme.dp(16)
         anchors.rightMargin: Theme.dp(12)
         spacing: Theme.dp(12)

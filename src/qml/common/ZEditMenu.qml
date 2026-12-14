@@ -20,8 +20,8 @@ ZPopupMenu {
     readonly property string plainText: inputTarget !== null ? inputTarget.text : (editTarget !== null ? editTarget.text : "")
     readonly property bool canUndo: (inputTarget !== null && inputTarget.canUndo) || (editTarget !== null && editTarget.canUndo)
     readonly property bool canRedo: (inputTarget !== null && inputTarget.canRedo) || (editTarget !== null && editTarget.canRedo)
-    readonly property bool hasSelection: itemTarget !== null && selectedText.length > 0
-    readonly property bool hasText: itemTarget !== null && plainText.length > 0
+    readonly property bool hasSelection: itemTarget !== null && selectedText !== ""
+    readonly property bool hasText: itemTarget !== null && plainText !== ""
 
     parent: T.Overlay.overlay
     onClosed: {

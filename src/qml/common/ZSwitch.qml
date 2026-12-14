@@ -10,12 +10,12 @@ Item {
     implicitHeight: Theme.dp(24)
     opacity: enabled ? 1.0 : 0.9
     activeFocusOnTab: enabled
-    Keys.onSpacePressed: function(event) {
+    Keys.onSpacePressed: function(event: KeyEvent) {
         if (!root.enabled) return;
         root.toggled(!root.checked);
         event.accepted = true;
     }
-    Keys.onReturnPressed: function(event) {
+    Keys.onReturnPressed: function(event: KeyEvent) {
         if (!root.enabled) return;
         root.toggled(!root.checked);
         event.accepted = true;
@@ -23,7 +23,7 @@ Item {
 
     Rectangle {
         id: track
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: root.verticalCenter
         width: Theme.dp(40)
         height: Theme.dp(20)
         radius: height / 2

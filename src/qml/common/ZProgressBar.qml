@@ -13,9 +13,10 @@ T.ProgressBar {
     }
 
     contentItem: Item {
+        id: fillArea
         Rectangle {
-            width: control.visualPosition * parent.width
-            height: parent.height
+            width: control.visualPosition * fillArea.width
+            height: fillArea.height
             radius: height / 2
             color: ThemeManager.accentColor
         }

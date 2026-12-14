@@ -23,8 +23,8 @@ Rectangle {
 
     Rectangle {
         visible: root.newCount > 0
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.top
+        anchors.horizontalCenter: root.horizontalCenter
+        anchors.bottom: root.top
         anchors.bottomMargin: -Theme.dp(8)
         height: Theme.dp(18)
         width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))

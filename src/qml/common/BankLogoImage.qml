@@ -11,7 +11,7 @@ Item {
 
     implicitHeight: logoHeight
     implicitWidth: logoHeight * 2.6
-    visible: logoUrl.length > 0 && picture.status === Image.Ready
+    visible: logoUrl !== "" && picture.status === Image.Ready
 
     Rectangle {
         anchors.fill: parent

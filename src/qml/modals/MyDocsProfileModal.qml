@@ -72,8 +72,8 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(parent.width - Theme.dp(32), Theme.dp(396)))
-        height: Math.min(parent.height - Theme.dp(40), bodyColumn.implicitHeight + Theme.dp(24))
+        width: Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(396)))
+        height: Math.min(root.height - Theme.dp(40), bodyColumn.implicitHeight + Theme.dp(24))
         radius: Theme.radiusLarge
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
@@ -83,6 +83,7 @@ Item {
         MouseArea { anchors.fill: parent }
 
         Flickable {
+            id: bodyFlick
             anchors.fill: parent
             contentWidth: width
             contentHeight: bodyColumn.implicitHeight + Theme.dp(24)
@@ -90,7 +91,7 @@ Item {
 
             ColumnLayout {
                 id: bodyColumn
-                width: parent.width
+                width: bodyFlick.contentItem.width
                 spacing: Theme.dp(16)
 
                 RowLayout {
@@ -146,6 +147,7 @@ Item {
                 }
 
                 Rectangle {
+                    id: overviewCard
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(16)
@@ -155,9 +157,9 @@ Item {
 
                     ColumnLayout {
                         id: overviewColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
+                        anchors.left: overviewCard.left
+                        anchors.right: overviewCard.right
+                        anchors.top: overviewCard.top
                         anchors.margins: Theme.dp(12)
                         spacing: Theme.dp(8)
 

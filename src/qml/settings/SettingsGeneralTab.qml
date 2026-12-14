@@ -47,7 +47,7 @@ ColumnLayout {
         subtitle: I18n.t("Tự mở Zalos khi bạn đăng nhập vào máy tính",
                          "Open Zalos automatically when you sign in to the computer")
         checked: ZaloClient.startWithSystem
-        onToggled: (value) => ZaloClient.startWithSystem = value
+        onToggled: function(value: bool): void { ZaloClient.startWithSystem = value; }
     }
 
     SettingsToggleRow {
@@ -56,7 +56,7 @@ ColumnLayout {
         subtitle: I18n.t("Khi khởi động cùng hệ thống, Zalos chạy nền ở khay hệ thống, không hiện cửa sổ",
                          "When started with the system, Zalos runs in the tray without showing its window")
         checked: ZaloClient.startHiddenInTray
-        onToggled: (value) => ZaloClient.startHiddenInTray = value
+        onToggled: function(value: bool): void { ZaloClient.startHiddenInTray = value; }
     }
 
     SettingsToggleRow {
@@ -65,7 +65,7 @@ ColumnLayout {
         subtitle: I18n.t("Nút đóng chỉ ẩn cửa sổ, Zalos vẫn nhận tin nhắn; thoát hẳn bằng " + generalTab.quitShortcut + " hoặc menu khay hệ thống",
                          "The close button only hides the window and Zalos keeps receiving messages; quit with " + generalTab.quitShortcut + " or the tray menu")
         checked: ZaloClient.closeToTray
-        onToggled: (value) => ZaloClient.closeToTray = value
+        onToggled: function(value: bool): void { ZaloClient.closeToTray = value; }
     }
 
     SettingsToggleRow {
@@ -74,7 +74,7 @@ ColumnLayout {
         subtitle: I18n.t("Vẽ biểu tượng khay hệ thống một màu theo thanh trạng thái: trắng khi giao diện tối, đen khi giao diện sáng",
                          "Draws the system tray icon in one colour that matches the panel: white in dark mode, black in light mode")
         checked: ZaloClient.trayMonochrome
-        onToggled: (value) => ZaloClient.trayMonochrome = value
+        onToggled: function(value: bool): void { ZaloClient.trayMonochrome = value; }
     }
 
     SettingsRow {
@@ -100,7 +100,7 @@ ColumnLayout {
         subtitle: I18n.t("Mặc định tắt để chạy ổn định trên mọi máy. Nếu bật mà card đồ họa gặp lỗi, Zalos sẽ tự chuyển về chế độ thường (cần khởi động lại Zalos)",
                          "Off by default so Zalos runs reliably on every machine. If the graphics card fails after you turn it on, Zalos switches back automatically (requires restarting Zalos)")
         checked: ZaloClient.hardwareAcceleration
-        onToggled: (value) => ZaloClient.hardwareAcceleration = value
+        onToggled: function(value: bool): void { ZaloClient.hardwareAcceleration = value; }
     }
 
     SettingsRow {
@@ -119,22 +119,23 @@ ColumnLayout {
             readonly property list<var> labels: [I18n.t("Tự động", "Automatic"), "OpenGL", "Vulkan"]
             model: labels
             currentIndex: Math.max(0, keys.indexOf(ZaloClient.renderBackendChoice))
-            onActivated: (index) => ZaloClient.renderBackendChoice = renderBackendBox.keys[index]
+            onActivated: function(index: int): void { ZaloClient.renderBackendChoice = renderBackendBox.keys[index]; }
         }
     }
 
     Rectangle {
         visible: ZaloClient.hardwareAccelerationFailed
         Layout.fillWidth: true
+        id: gpuFailedCard
         implicitHeight: gpuFailedText.implicitHeight + 16
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         ZText {
             id: gpuFailedText
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: gpuFailedCard.left
+            anchors.right: gpuFailedCard.right
+            anchors.verticalCenter: gpuFailedCard.verticalCenter
             anchors.margins: 12
             wrapMode: Text.WordWrap
             text: I18n.t("Tăng tốc phần cứng không chạy được trên máy này ở lần mở trước nên Zalos đã tự tắt và chuyển về chế độ thường. Bạn có thể bật lại để thử.",
@@ -144,6 +145,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: gpuRestartCard
         visible: ZaloClient.hardwareAccelerationRestartRequired
         Layout.fillWidth: true
         implicitHeight: gpuRestartRow.implicitHeight + 16
@@ -154,9 +156,9 @@ ColumnLayout {
 
         RowLayout {
             id: gpuRestartRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: gpuRestartCard.left
+            anchors.right: gpuRestartCard.right
+            anchors.verticalCenter: gpuRestartCard.verticalCenter
             anchors.margins: 12
             spacing: 10
 

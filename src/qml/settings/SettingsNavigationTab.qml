@@ -21,9 +21,9 @@ ColumnLayout {
 
         Rectangle {
             visible: pItem.styleMode === "squircle" && pItem.active
-            anchors.left: parent.left
+            anchors.left: pItem.left
             anchors.leftMargin: -Theme.dp(5)
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: pItem.verticalCenter
             width: Theme.dp(3)
             height: Theme.dp(12)
             radius: width / 2
@@ -186,7 +186,7 @@ ColumnLayout {
             subtitle: I18n.t("Hiển thị lối tắt tới danh mục sản phẩm và trả lời tự động trên thanh điều hướng.",
                              "Show the shortcut for product catalog and auto-reply on the navigation bar.")
             checked: ZaloClient.showBusinessButton
-            onToggled: (value) => ZaloClient.showBusinessButton = value
+            onToggled: function(value: bool): void { ZaloClient.showBusinessButton = value; }
         }
 
         SettingsToggleRow {
@@ -196,7 +196,7 @@ ColumnLayout {
             subtitle: I18n.t("Hiển thị nút mở nhanh Trợ lý Kiki ở cuối thanh điều hướng.",
                              "Show the quick-access button for Kiki Assistant at the bottom of the navigation bar.")
             checked: ZaloClient.showKikiButton
-            onToggled: (value) => ZaloClient.showKikiButton = value
+            onToggled: function(value: bool): void { ZaloClient.showKikiButton = value; }
         }
     }
 
@@ -224,21 +224,22 @@ ColumnLayout {
         subtitle: I18n.t("Bật để hiển thị các thẻ phân loại ở cạnh trái.",
                          "Turn on to display your labels on the left rail.")
         checked: ZaloClient.showLabelFolders
-        onToggled: (value) => ZaloClient.showLabelFolders = value
+        onToggled: function(value: bool): void { ZaloClient.showLabelFolders = value; }
     }
 
     Rectangle {
         visible: ZaloClient.showLabelFolders
         Layout.fillWidth: true
         implicitHeight: labelThemeCol.implicitHeight + Theme.dp(28)
+        id: labelThemeCard
         radius: Theme.radiusMedium
         color: ThemeManager.cardBackgroundColor
 
         ColumnLayout {
             id: labelThemeCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: labelThemeCard.left
+            anchors.right: labelThemeCard.right
+            anchors.verticalCenter: labelThemeCard.verticalCenter
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(12)
 
@@ -333,6 +334,6 @@ ColumnLayout {
         Layout.fillWidth: true
         title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
         checked: ZaloClient.labelFolderShowCount
-        onToggled: (value) => ZaloClient.labelFolderShowCount = value
+        onToggled: function(value: bool): void { ZaloClient.labelFolderShowCount = value; }
     }
 }

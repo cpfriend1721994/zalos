@@ -9,9 +9,9 @@ ZPopup {
     objectName: "drawingBackgroundPopup"
     signal closedRequested()
     property string sourceUrl: ""
-    property int mode: bgPopup.sourceUrl.length > 0 ? 1 : 0
+    property int mode: bgPopup.sourceUrl !== "" ? 1 : 0
     property string pickedColor: "#FFFFFF"
-    readonly property bool hasPicture: bgPopup.sourceUrl.length > 0
+    readonly property bool hasPicture: bgPopup.sourceUrl !== ""
     readonly property bool pictureReady: cropImage.status === Image.Ready && cropImage.paintedWidth > 0
     readonly property real paintX: cropImage.x + (cropImage.width - cropImage.paintedWidth) / 2
     readonly property real paintY: cropImage.y + (cropImage.height - cropImage.paintedHeight) / 2
@@ -329,7 +329,7 @@ ZPopup {
                     MouseArea {
                         anchors.fill: corner
                         cursorShape: Qt.SizeFDiagCursor
-                        onPositionChanged: (mouse) => {
+                        onPositionChanged: function(mouse: MouseEvent): void {
                             const p = corner.mapToItem(cropArea, mouse.x, mouse.y);
                             bgPopup.dragCorner(corner.cornerName, p.x, p.y);
                         }

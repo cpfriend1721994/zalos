@@ -205,9 +205,9 @@ Item {
                     ColumnLayout {
                         id: editCol
                         visible: labelRow.editing
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
+                        anchors.left: labelRow.left
+                        anchors.right: labelRow.right
+                        anchors.top: labelRow.top
                         anchors.margins: 8
                         spacing: 8
                         ZTextField {
@@ -220,7 +220,7 @@ Item {
                         }
                         Swatches {
                             selected: root.editColor
-                            onPicked: (c) => root.editColor = c
+                            onPicked: function(c: string): void { root.editColor = c; }
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -266,7 +266,7 @@ Item {
             }
             Swatches {
                 selected: root.newColor
-                onPicked: (c) => root.newColor = c
+                onPicked: function(c: string): void { root.newColor = c; }
             }
             ZText {
                 visible: root.error.length > 0

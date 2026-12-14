@@ -10,7 +10,6 @@ Rectangle {
     property bool docsView: false
     readonly property bool docsMode: root.docsView && ZaloClient.currentConversationId === ZaloClient.myCloudId
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
-    readonly property bool windowShowing: UiWindow.showing
     objectName: "chatArea"
     color: ThemeManager.chatBackgroundColor
     signal focusSidebarRequested()
@@ -91,7 +90,7 @@ Rectangle {
 
     function showSearchHit(): void {
         const id = root.searchFocusId;
-        if (id.length === 0 || !ZaloClient.revealMessage(id)) return;
+        if (id === "" || !ZaloClient.revealMessage(id)) return;
         messageList.stickToBottom = false;
         root.revealMessageAtRow(ZaloClient.messageModel.rowOfMessage(id));
         root.flashMessage(id);
@@ -155,7 +154,7 @@ Rectangle {
         return true;
     }
 
-    Keys.onEscapePressed: (event) => { event.accepted = root.compactBack(); }
+    Keys.onEscapePressed: function(event: KeyEvent): void { event.accepted = root.compactBack(); }
 
     property string reactionMsgId: ""
     readonly property list<var> emptyItems: []
@@ -375,16 +374,16 @@ Rectangle {
     Timer {
         id: draftSaveTimer
         interval: 400
-        onTriggered: if (root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text)
+        onTriggered: if (root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text)
     }
 
     function swapDraft(): void {
         draftSaveTimer.stop();
-        if (root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        if (root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text);
         root.draftConvId = ZaloClient.currentConversationId;
         root.loadingDraft = true;
         ZaloClient.composer.resetPreedit();
-        msgInput.text = root.draftConvId.length > 0 ? ZaloClient.draftFor(root.draftConvId) : "";
+        msgInput.text = root.draftConvId !== "" ? ZaloClient.draftFor(root.draftConvId) : "";
         msgInput.cursorPosition = msgInput.text.length;
         ZaloClient.composer.clearFormatting(0, 0);
         root.loadingDraft = false;
@@ -394,7 +393,7 @@ Rectangle {
     function jumpToMessage(msgId: string, cliMsgId: string): bool {
         ZaloClient.revealMessage(msgId);
         let row = ZaloClient.messageModel.rowOfMessage(msgId);
-        if (row < 0 && cliMsgId.length > 0) {
+        if (row < 0 && cliMsgId !== "") {
             ZaloClient.revealMessage(cliMsgId);
             row = ZaloClient.messageModel.rowOfMessage(cliMsgId);
         }
@@ -465,7 +464,7 @@ Rectangle {
     function goToNextUnreadReaction(): void {
         for (let attempt = 0; attempt < 20; ++attempt) {
             const id = root.nextUnreadReactionId();
-            if (id.length === 0 || root.revealReactionTarget(id)) return;
+            if (id === "" || root.revealReactionTarget(id)) return;
         }
     }
     Connections {
@@ -499,7 +498,7 @@ Rectangle {
 
     Component.onDestruction: {
         ZaloClient.screenshot.registerChatItem(null);
-        if (draftSaveTimer.running && root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        if (draftSaveTimer.running && root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text);
     }
 
     ChatDraftAttachments {
@@ -558,7 +557,7 @@ Rectangle {
     function composerComposedText(): string {
         const t = msgInput.text;
         const pre = msgInput.preeditText;
-        if (!pre || pre.length === 0) return t;
+        if (!pre || pre === "") return t;
         const pos = Math.max(0, Math.min(msgInput.cursorPosition, t.length));
         return TextUtils.substring(t, 0, pos) + pre + TextUtils.substring(t, pos, t.length);
     }
@@ -624,7 +623,7 @@ Rectangle {
         id: suggest
         source: root.suggestSource
         isGroup: ZaloClient.currentConversationIsGroup
-        onTextReplaced: function(text: string, cursor: int) {
+        onTextReplaced: function(text: string, cursor: int): void {
             root.applySuggestionText(text, cursor);
         }
     }
@@ -674,7 +673,7 @@ Rectangle {
     }
     function stepReply(direction: int): void {
         const id = root.stepReplyId(direction);
-        if (id.length > 0) {
+        if (id !== "") {
             const row = ZaloClient.messageModel.rowOfMessage(id);
             if (row >= 0) {
                 messageList.stickToBottom = false;
@@ -699,7 +698,7 @@ Rectangle {
     Shortcut {
         sequence: "Esc"
         enabled: root.visible && !UiWindow.anyModalOpen && !ImageViewerState.open
-                 && !(ZaloClient.calls && ZaloClient.calls.screenPickerOpen)
+                 && !(ZaloClient.calls.screenPickerOpen)
                  && (selection.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
     }
@@ -721,7 +720,7 @@ Rectangle {
             const markerRow = ZaloClient.messageModel.unreadMarkerRow();
             root.convSwitchAt = TextUtils.nowMs();
             const anchorId = markerRow < 0 ? ZaloClient.scrollAnchor(ZaloClient.currentConversationId) : "";
-            const anchorRow = anchorId.length > 0 ? ZaloClient.messageModel.rowOfMessage(anchorId) : -1;
+            const anchorRow = anchorId !== "" ? ZaloClient.messageModel.rowOfMessage(anchorId) : -1;
             messageList.stickToBottom = markerRow < 0 && anchorRow < 0;
             messageList.endReached = false;
             const scrollRow = markerRow >= 0 ? markerRow : anchorRow;
@@ -731,7 +730,7 @@ Rectangle {
             }
         }
         function onNavigationTabChanged(): void {
-            if (ZaloClient.currentNavigationTab !== "messages" || root.draftConvId.length === 0) return;
+            if (ZaloClient.currentNavigationTab !== "messages" || root.draftConvId === "") return;
             const d = ZaloClient.draftFor(root.draftConvId);
             if (d !== msgInput.text) {
                 root.loadingDraft = true;
@@ -740,7 +739,7 @@ Rectangle {
                 root.loadingDraft = false;
             }
         }
-        function onGroupMembersChanged(groupId: string) {
+        function onGroupMembersChanged(groupId: string): void {
             if (suggest.mode === "mention" && groupId === ZaloClient.currentConversationId) {
                 suggest.lastText = "";
                 suggest.lastCursor = -1;
@@ -754,7 +753,7 @@ Rectangle {
 
     Connections {
         target: ZaloClient.composer
-        function onSubmitRequested() { root.handleComposerSubmit(); }
+        function onSubmitRequested(): void { root.handleComposerSubmit(); }
     }
 
     function applyStyle(st: string): void {
@@ -799,7 +798,7 @@ Rectangle {
                 searchOpen: root.showInChatSearch
                 onHeaderTargetRequested: root.openHeaderTarget()
                 onSearchToggled: root.showInChatSearch ? root.closeSearch() : root.openSearch()
-                onMoreRequested: function(anchor: Item) {
+                onMoreRequested: function(anchor: Item): void {
                     const menu = root.headerMorePopup();
                     const p = root.mapFromItem(anchor, anchor.width, anchor.height);
                     const menuWidth = menu.width;
@@ -857,6 +856,7 @@ Rectangle {
         }
 
         Item {
+            id: chatBodyArea
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -883,7 +883,7 @@ Rectangle {
             Item {
                 anchors.centerIn: parent
                 visible: messageList.count === 0 && !ZaloClient.isLoadingHistory && !ZaloClient.isSyncing
-                width: Math.min(parent.width - 40, 360)
+                width: Math.min(chatBodyArea.width - 40, 360)
                 height: emptyCol.implicitHeight
 
                 ColumnLayout {
@@ -958,10 +958,10 @@ Rectangle {
                 anchors.fill: parent
                 z: 50
                 keys: ["text/uri-list", "text/plain"]
-                onDropped: function(drop) {
+                onDropped: function(drop: DropEvent): void {
                     if (drop.hasUrls && drop.urls.length > 0) {
                         for (let i = 0; i < drop.urls.length; ++i) draftAttachments.addFile(root.fileUrlText(drop.urls[i]));
-                    } else if (drop.hasText && drop.text.length > 0) {
+                    } else if (drop.hasText && drop.text !== "") {
                         msgInput.insert(msgInput.cursorPosition, drop.text);
                     }
                     msgInput.forceActiveFocus();
@@ -1069,17 +1069,17 @@ Rectangle {
                 color: ThemeManager.surfaceColor
                 onVisibleChanged: if (!visible) expanded = false
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    anchors.left: pinBar.left
+                    anchors.right: pinBar.right
+                    anchors.bottom: pinBar.bottom
                     height: 1
                     color: ThemeManager.borderColor
                 }
                 PinTopicRow {
-                    anchors.left: parent.left
+                    anchors.left: pinBar.left
                     anchors.right: pinBarActions.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
+                    anchors.top: pinBar.top
+                    anchors.bottom: pinBar.bottom
                     anchors.bottomMargin: 1
                     topic: pinBar.topPin
                     hoverable: false
@@ -1088,11 +1088,12 @@ Rectangle {
                 }
                 RowLayout {
                     id: pinBarActions
-                    anchors.right: parent.right
+                    anchors.right: pinBar.right
                     anchors.rightMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: pinBar.verticalCenter
                     spacing: 6
                     Rectangle {
+                        id: pinMoreBox
                         visible: ZaloClient.pins.pins.length > 1
                         Layout.preferredHeight: 26
                         Layout.preferredWidth: pinMoreLabel.implicitWidth + 34
@@ -1101,17 +1102,17 @@ Rectangle {
                         color: pinMoreMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                         ZText {
                             id: pinMoreLabel
-                            anchors.left: parent.left
+                            anchors.left: pinMoreBox.left
                             anchors.leftMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenter: pinMoreBox.verticalCenter
                             text: I18n.t("+%1 ghim", "+%1 pins").arg(ZaloClient.pins.pins.length - 1)
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.Normal
                         }
                         ZIcon {
-                            anchors.right: parent.right
+                            anchors.right: pinMoreBox.right
                             anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenter: pinMoreBox.verticalCenter
                             name: "chevron_down"
                             size: 16
                             color: ThemeManager.iconColor
@@ -1138,8 +1139,8 @@ Rectangle {
                 anchors.fill: messageList
                 visible: pinBar.visible && pinBar.expanded
                 onCollapseRequested: pinBar.expanded = false
-                onPinActivated: (pinId) => root.openPinDetail(pinId)
-                onPinMenuRequested: (topic, index, anchor) => root.openPinMenu(topic, index, anchor)
+                onPinActivated: function(pinId: string): void { root.openPinDetail(pinId); }
+                onPinMenuRequested: function(topic: var, index: int, anchor: Item): void { root.openPinMenu(topic, index, anchor); }
             }
 
             Rectangle {
@@ -1156,7 +1157,7 @@ Rectangle {
                 radius: Theme.dp(10)
                 color: Theme.timestampPill
                 opacity: shown ? 1 : 0
-                visible: opacity > 0 && label.length > 0
+                visible: opacity > 0 && label !== ""
                 Behavior on opacity { NumberAnimation { duration: 180 } }
 
                 ZText {
@@ -1202,9 +1203,9 @@ Rectangle {
                     messageList.stickToBottom = (maxY - nextY) < 48;
                     if (deltaY < 0 && nextY <= minY + Theme.dp(80)) ZaloClient.loadOlderMessages();
                 }
-                Keys.onUpPressed: function(event) { messageList.scrollMessagesBy(-Theme.dp(64)); event.accepted = true; }
-                Keys.onDownPressed: function(event) { messageList.scrollMessagesBy(Theme.dp(64)); event.accepted = true; }
-                Keys.onPressed: function(event) {
+                Keys.onUpPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(-Theme.dp(64)); event.accepted = true; }
+                Keys.onDownPressed: function(event: KeyEvent): void { messageList.scrollMessagesBy(Theme.dp(64)); event.accepted = true; }
+                Keys.onPressed: function(event: KeyEvent): void {
                     const page = Math.max(Theme.dp(120), messageList.height * 0.85);
                     if (event.key === Qt.Key_PageUp) {
                         messageList.scrollMessagesBy(-page);
@@ -1292,20 +1293,20 @@ Rectangle {
                 }
                 Connections {
                     target: ZaloClient.messageModel
-                    function onIncomingAppended(count: int) {
+                    function onIncomingAppended(count: int): void {
                         if (!messageList.stickToBottom) root.newBelow += count;
                     }
-                    function onUnreadMarkerChanged(row: int) {
+                    function onUnreadMarkerChanged(row: int): void {
                         if (row < 0) return;
                         messageList.stickToBottom = false;
                         markerScrollTimer.row = row;
                         markerScrollTimer.restart();
                     }
-                    function onModelAboutToBeReset() {
+                    function onModelAboutToBeReset(): void {
                         messageList.countBeforeReset = messageList.count;
                         messageList.resetting = true;
                     }
-                    function onModelReset() {
+                    function onModelReset(): void {
                         resettingClearTimer.restart();
                         const added = messageList.count - messageList.countBeforeReset;
                         if (!messageList.stickToBottom && added > 0 && messageList.countBeforeReset > 0) {
@@ -1323,7 +1324,7 @@ Rectangle {
                         width: Theme.dp(24)
                         height: Theme.dp(24)
                         visible: ZaloClient.isLoadingHistory
-                        running: visible && root.visible && root.windowShowing
+                        running: visible && root.visible && UiWindow.showing
                     }
                 }
 
@@ -1333,26 +1334,26 @@ Rectangle {
                     viewportHeight: messageList.height
                     selectionMode: selection.selectionMode
                     selected: selection.selectionMode && selection.contains(msgId)
-                    onSelectionToggled: (id) => selection.toggle(id)
-                    searchFocusId: root.searchFocusId.length > 0 ? root.searchFocusId : root.foundMsgId
+                    onSelectionToggled: function(id: string): void { selection.toggle(id); }
+                    searchFocusId: root.searchFocusId !== "" ? root.searchFocusId : root.foundMsgId
                     flashMsgId: root.flashMsgId
                     touchActionMsgId: root.touchActionMsgId
-                    onTouchActionRequested: (touchMsgId) => root.touchActionMsgId = touchMsgId
+                    onTouchActionRequested: function(touchMsgId: string): void { root.touchActionMsgId = touchMsgId; }
                     onFocusComposerRequested: msgInput.forceActiveFocus()
-                    onOpenMessageMenuRequested: (item, msg, mx, my) => root.openMessageMenu(item, msg, mx, my)
-                    onOpenMapPickerRequested: (anchor, lat, lng, label, fallbackHref) => root.openMapPicker(anchor, lat, lng, label, fallbackHref)
-                    onOpenReactionDetailsRequested: (msgId, anchor) => root.openReactionDetails(msgId, anchor)
-                    onOpenSeenDetailsRequested: (uids) => root.openSeenDetails(uids)
-                    onOpenViewerRequested: (msgId) => root.openViewer(msgId)
-                    onJumpToMessageRequested: (msgId, cliMsgId) => root.jumpToMessage(msgId, cliMsgId)
+                    onOpenMessageMenuRequested: function(item: Item, msg: var, mx: real, my: real): void { root.openMessageMenu(item, msg, mx, my); }
+                    onOpenMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void { root.openMapPicker(anchor, lat, lng, label, fallbackHref); }
+                    onOpenReactionDetailsRequested: function(msgId: string, anchor: Item): void { root.openReactionDetails(msgId, anchor); }
+                    onOpenSeenDetailsRequested: function(uids: var): void { root.openSeenDetails(uids); }
+                    onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
+                    onJumpToMessageRequested: function(msgId: string, cliMsgId: string): void { root.jumpToMessage(msgId, cliMsgId); }
                 }
             }
 
             Rectangle {
                 id: typingIndicatorPill
                 objectName: "typingPill"
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
+                anchors.left: chatBodyArea.left
+                anchors.bottom: chatBodyArea.bottom
                 anchors.leftMargin: 16
                 anchors.bottomMargin: 3
                 implicitWidth: typingRow.implicitWidth + 20
@@ -1392,7 +1393,7 @@ Rectangle {
                                 color: Theme.zaloBlue
 
                                 SequentialAnimation on y {
-                                    running: typingIndicatorPill.isPartnerTyping && typingIndicatorPill.visible && root.windowShowing
+                                    running: typingIndicatorPill.isPartnerTyping && typingIndicatorPill.visible && UiWindow.showing
                                     loops: Animation.Infinite
                                     PauseAnimation { duration: dot.dotIndex * 140 }
                                     NumberAnimation { from: 0; to: -3; duration: 240; easing.type: Easing.OutQuad }
@@ -1479,12 +1480,13 @@ Rectangle {
                 Rectangle { Layout.preferredWidth: Theme.dp(3); Layout.fillHeight: true; Layout.topMargin: Theme.dp(8); Layout.bottomMargin: Theme.dp(8); color: Theme.zaloBlue }
                 ZIcon { name: "reply"; size: 16; color: Theme.zaloBlue }
                 Item {
+                    id: composerStage
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     ColumnLayout {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: composerStage.left
+                        anchors.right: composerStage.right
+                        anchors.verticalCenter: composerStage.verticalCenter
                         spacing: 1
                         ZText {
                             Layout.fillWidth: true
@@ -1599,8 +1601,8 @@ Rectangle {
                         }
 
                         Rectangle {
-                            anchors.top: parent.top
-                            anchors.right: parent.right
+                            anchors.top: draftChip.top
+                            anchors.right: draftChip.right
                             anchors.margins: Theme.dp(2)
                             width: Theme.dp(18)
                             height: Theme.dp(18)
@@ -1664,9 +1666,9 @@ Rectangle {
             color: ThemeManager.surfaceColor
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.left: composerLockBar.left
+                anchors.right: composerLockBar.right
+                anchors.top: composerLockBar.top
                 height: 1
                 color: ThemeManager.dividerColor
             }
@@ -1699,7 +1701,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(56)
             color: ThemeManager.surfaceColor
-            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: ThemeManager.dividerColor }
+            Rectangle { anchors.left: selectionBar.left; anchors.right: selectionBar.right; anchors.top: selectionBar.top; height: 1; color: ThemeManager.dividerColor }
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.dp(12)
@@ -1724,7 +1726,7 @@ Rectangle {
                     iconName: "copy"
                     tooltip: I18n.t("Sao chép", "Copy")
                     onClicked: {
-                        if (root.copiedText().length > 0) ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
+                        if (root.copiedText() !== "") ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
                         selection.exit();
                     }
                 }
@@ -1780,9 +1782,9 @@ Rectangle {
             color: ThemeManager.surfaceColor
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.left: composerBox.left
+                anchors.right: composerBox.right
+                anchors.top: composerBox.top
                 height: 1
                 z: 60
                 color: ThemeManager.dividerColor
@@ -1805,7 +1807,7 @@ Rectangle {
                         radius: 6
                         color: Theme.badgeRed
                         SequentialAnimation on opacity {
-                            running: ZaloClient.voiceRecorder.recording && root.visible && root.windowShowing
+                            running: ZaloClient.voiceRecorder.recording && root.visible && UiWindow.showing
                             loops: Animation.Infinite
                             NumberAnimation { to: 0.25; duration: 600 }
                             NumberAnimation { to: 1.0; duration: 600 }
@@ -1844,7 +1846,7 @@ Rectangle {
                     formattingActive: root.isFormattingActive
                     editorExpanded: root.isEditorExpanded
                     moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
-                    onEmojiPickerRequested: (tab) => root.openEmojiPicker(tab)
+                    onEmojiPickerRequested: function(tab: int): void { root.openEmojiPicker(tab); }
                     onImageRequested: imageFileDialog.open()
                     onFileRequested: documentFileDialog.open()
                     onMentionRequested: {
@@ -1856,13 +1858,13 @@ Rectangle {
                     onDoodleRequested: root.openDrawing()
                     onFormattingToggled: root.isFormattingActive = !root.isFormattingActive
                     onExpandToggled: root.isEditorExpanded = !root.isEditorExpanded
-                    onMoreRequested: function(anchor: Item) { root.openComposerMore(anchor); }
+                    onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
                 }
 
                     Item {
                         id: bankChipBar
                         objectName: "bankChip"
-                        visible: root.bankHintNumber.length > 0
+                        visible: root.bankHintNumber !== ""
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.dp(12)
                         Layout.rightMargin: Theme.dp(12)
@@ -1912,7 +1914,7 @@ Rectangle {
                                 ZText {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
-                                    text: root.bankHintName.length > 0 ? root.bankHintName
+                                    text: root.bankHintName !== "" ? root.bankHintName
                                                                        : I18n.t("Chưa rõ ngân hàng", "Bank not recognised")
                                     font.pixelSize: Theme.fontCaption
                                     font.weight: Font.DemiBold
@@ -2019,8 +2021,8 @@ Rectangle {
                                     readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
                                                                ? fmtView.list === fmtButton.st
                                                                : fmtButton.st === "ind_inc" ? fmtView.indent > 0
-                                                               : fmtButton.st === "size" ? fmtView.size.length > 0
-                                                               : fmtButton.st === "color" ? fmtButton.fmtColor.length > 0
+                                                               : fmtButton.st === "size" ? fmtView.size !== ""
+                                                               : fmtButton.st === "color" ? fmtButton.fmtColor !== ""
                                                                : fmtView.isOn(fmtButton.st)
                                     Layout.preferredWidth: Theme.dp(26)
                                     Layout.preferredHeight: Theme.dp(26)
@@ -2099,6 +2101,7 @@ Rectangle {
                         }
 
                     Item {
+                        id: composerLayer
                         Layout.fillWidth: true
                         Layout.fillHeight: true
 
@@ -2114,10 +2117,10 @@ Rectangle {
 
                         Text {
                             id: composerHintLabel
-                            visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText.length === 0
-                                && parent.width > composerHintMetrics.advanceWidth + Theme.dp(24)
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
+                            visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText === ""
+                                && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
+                            anchors.verticalCenter: composerLayer.verticalCenter
+                            anchors.left: composerLayer.left
                             anchors.leftMargin: Theme.dp(12)
                             text: composerHintMetrics.text
                             color: ThemeManager.placeholderColor
@@ -2131,8 +2134,8 @@ Rectangle {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.dp(12)
                             anchors.rightMargin: Theme.dp(12)
-                            anchors.topMargin: root.composerCompact ? Math.max(0, (parent.height - msgInput.contentHeight) / 2) : Theme.dp(6)
-                            anchors.bottomMargin: root.composerCompact ? Math.max(0, (parent.height - msgInput.contentHeight) / 2) : Theme.dp(4)
+                            anchors.topMargin: root.composerCompact ? Math.max(0, (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(6)
+                            anchors.bottomMargin: root.composerCompact ? Math.max(0, (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(4)
                             contentWidth: width
                             contentHeight: msgInput.contentHeight
                             clip: true
@@ -2143,13 +2146,13 @@ Rectangle {
                                     id: msgInputEditMenu
                                     target: msgInput
                                     formattingEnabled: true
-                                    onFormatStyleRequested: (st) => root.applyStyle(st)
-                                    onFormatListRequested: (st) => root.toggleList(st)
+                                    onFormatStyleRequested: function(st: string): void { root.applyStyle(st); }
+                                    onFormatListRequested: function(st: string): void { root.toggleList(st); }
                                     onClearFormattingRequested: root.clearFormatting()
                                 }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
-                                    onTapped: (point) => msgInputEditMenu.openAt(point.position)
+                                    onTapped: function(point: QEventPoint): void { msgInputEditMenu.openAt(point.position); }
                                 }
                                 objectName: "msgInput"
                                 wrapMode: TextEdit.Wrap
@@ -2173,7 +2176,7 @@ Rectangle {
                                     : I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
                                 placeholderTextColor: ThemeManager.placeholderColor
 
-                                Keys.onPressed: function(event) {
+                                Keys.onPressed: function(event: KeyEvent): void {
                                     if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
                                         if (ZaloClient.pasteClipboardToDraft()) {
                                             event.accepted = true;
@@ -2219,17 +2222,17 @@ Rectangle {
                                 onTextChanged: {
                                     root.updateSuggestions();
                                     root.refreshBankHint();
-                                    if (msgInput.preeditText.length === 0) ZaloClient.updateStickerSuggestions(msgInput.text);
+                                    if (msgInput.preeditText === "") ZaloClient.updateStickerSuggestions(msgInput.text);
                                     if (!root.loadingDraft) {
                                         draftSaveTimer.restart();
-                                        if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {
+                                        if (msgInput.activeFocus && (msgInput.text !== "" || msgInput.preeditText !== "")) {
                                             ZaloClient.notifyTyping();
                                         }
                                     }
                                 }
                                 onPreeditTextChanged: {
                                     root.updateSuggestions();
-                                    if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText.length > 0) {
+                                    if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText !== "") {
                                         ZaloClient.notifyTyping();
                                     }
                                 }
@@ -2237,7 +2240,7 @@ Rectangle {
                                     ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
                                     if (suggest.mode !== "") root.updateSuggestions();
                                 }
-                                Keys.onUpPressed: function(event) {
+                                Keys.onUpPressed: function(event: KeyEvent): void {
                                     if (suggest.count === 0 && msgInput.text === "" && msgInput.preeditText === ""
                                             && event.modifiers === Qt.NoModifier && messageList.visible) {
                                         messageList.forceActiveFocus();
@@ -2248,22 +2251,22 @@ Rectangle {
                                     if (suggest.count === 0) { event.accepted = false; return; }
                                     suggest.index = (suggest.index + suggest.count - 1) % suggest.count;
                                 }
-                                Keys.onDownPressed: function(event) {
+                                Keys.onDownPressed: function(event: KeyEvent): void {
                                     if (suggest.count === 0) { event.accepted = false; return; }
                                     suggest.index = (suggest.index + 1) % suggest.count;
                                 }
-                                Keys.onTabPressed: function(event) {
+                                Keys.onTabPressed: function(event: KeyEvent): void {
                                     if (suggest.count === 0) { event.accepted = false; return; }
                                     root.acceptSuggestion(suggest.index);
                                 }
 
-                                Keys.onReturnPressed: function(event) {
+                                Keys.onReturnPressed: function(event: KeyEvent): void {
                                     root.handleComposerReturn(event);
                                 }
-                                Keys.onEnterPressed: function(event) {
+                                Keys.onEnterPressed: function(event: KeyEvent): void {
                                     root.handleComposerReturn(event);
                                 }
-                                Keys.onEscapePressed: function(event) {
+                                Keys.onEscapePressed: function(event: KeyEvent): void {
                                     if (suggest.count > 0) {
                                         event.accepted = true;
                                         suggest.close();
@@ -2289,7 +2292,7 @@ Rectangle {
                             visible: suggest.mode === "gif" && msgInput.activeFocus
                             x: Theme.dp(12)
                             y: Math.max(-composerBox.y + Theme.dp(8), -height - Theme.dp(8))
-                            width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
+                            width: Math.min(Theme.dp(360), composerLayer.width - Theme.dp(24))
                             height: Math.max(Theme.dp(160), Math.min(Theme.dp(300), root.height - Theme.dp(96)))
                             padding: Theme.dp(4)
                             focus: false
@@ -2344,7 +2347,7 @@ Rectangle {
                             }
                             ZEmptyState {
                                 anchors.centerIn: parent
-                                width: parent.width - Theme.dp(24)
+                                width: gifSuggestPopup.width - Theme.dp(24)
                                 visible: suggest.count === 0
                                 busy: ZaloClient.gifLoading
                                 iconName: "gif"
@@ -2362,7 +2365,7 @@ Rectangle {
                             composerFocused: msgInput.activeFocus
                             composerY: composerBox.y
                             areaHeight: root.height
-                            onChosen: function(index) { root.acceptSuggestion(index); }
+                            onChosen: function(index: int): void { root.acceptSuggestion(index); }
                         }
                     }
 
@@ -2413,7 +2416,7 @@ Rectangle {
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
-                                visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
+                                visible: root.width >= Theme.dp(420) && (msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== "")
                             }
 
                             Item { Layout.fillWidth: true }
@@ -2442,11 +2445,11 @@ Rectangle {
         active: root.docsMode
         visible: active
         z: 4
-        anchors.top: parent.top
+        anchors.top: root.top
         anchors.topMargin: Theme.dp(56)
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: infoSlot.visible ? infoSlot.left : parent.right
+        anchors.bottom: root.bottom
+        anchors.left: root.left
+        anchors.right: infoSlot.visible ? infoSlot.left : root.right
         source: active ? Qt.resolvedUrl("../sidebar/CloudView.qml") : ""
     }
 
@@ -2477,9 +2480,9 @@ Rectangle {
         objectName: "conversationInfoLoader"
         active: ZaloClient.ui.showConversationInfo
         visible: active
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
+        anchors.top: root.top
+        anchors.bottom: root.bottom
+        anchors.right: root.right
         width: root.infoPanelWidth
         z: 41
         source: active ? Qt.resolvedUrl("ConversationInfoPanel.qml") : ""
@@ -2597,7 +2600,7 @@ Rectangle {
         }
 
     function openPinDetail(topicId: string): void {
-        if (topicId.length === 0) return;
+        if (topicId === "") return;
         pinDetailHost.topicId = "";
         pinDetailHost.topicId = topicId;
         pinDetailPopup.open();
@@ -2714,7 +2717,7 @@ Rectangle {
                 contentItem: ColumnLayout {
                     spacing: Theme.dp(2)
                     ZMenuRow {
-                        visible: pinItemMenu.topicMsgId.length > 0
+                        visible: pinItemMenu.topicMsgId !== ""
                         icon: "open_external"
                         label: I18n.t("Xem trong chat", "Show in chat")
                         onTriggered: {
@@ -2724,7 +2727,7 @@ Rectangle {
                         }
                     }
                     ZMenuRow {
-                        visible: pinItemMenu.topicTitle.length > 0
+                        visible: pinItemMenu.topicTitle !== ""
                         icon: "copy"
                         label: I18n.t("Sao chép", "Copy")
                         onTriggered: {
@@ -2771,7 +2774,7 @@ Rectangle {
                 Connections {
                     target: ZaloClient.messageModel
                     enabled: reactionPopup.opened
-                    function onDataChanged() { ZaloClient.reactionDetailView(root.reactionMsgId); }
+                    function onDataChanged(): void { ZaloClient.reactionDetailView(root.reactionMsgId); }
                 }
                 contentItem: ColumnLayout {
                     spacing: 10
@@ -2810,7 +2813,7 @@ Rectangle {
                                 ZText {
                                     id: tabText
                                     anchors.centerIn: parent
-                                    text: (tabRect.modelData.emoji.length > 0 ? tabRect.modelData.emoji : I18n.t("Tất cả", "All")) + " " + tabRect.modelData.count
+                                    text: (tabRect.modelData.emoji !== "" ? tabRect.modelData.emoji : I18n.t("Tất cả", "All")) + " " + tabRect.modelData.count
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: tabRect.active ? Font.DemiBold : Font.Normal
                                 }
@@ -2869,7 +2872,7 @@ Rectangle {
                                     onClicked: ZaloClient.removeMyReaction(root.reactionMsgId)
                                 }
                                 ZText {
-                                    text: root.reactionTab.length > 0
+                                    text: root.reactionTab !== ""
                                           ? root.reactionTab + " " + personRow.modelData.countOf(root.reactionTab)
                                           : personRow.modelData.emojis + (personRow.modelData.count > 1 ? " " + personRow.modelData.count : "")
                                     font.pixelSize: Theme.fontSubtitle
@@ -3015,12 +3018,12 @@ Rectangle {
             messageIsMine: root.menuMessageIsMine
             messageType: root.menuMessageType
             messageUrl: root.menuMessageUrl
-            onViewerRequested: msgId => root.openViewer(msgId)
-            onSelectionRequested: msgId => selection.enter(msgId)
-            onQuickMessageRequested: text => root.openQuickMessageWithText(text)
+            onViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
+            onSelectionRequested: function(msgId: string): void { selection.enter(msgId); }
+            onQuickMessageRequested: function(text: string): void { root.openQuickMessageWithText(text); }
             onSaveImageRequested: saveImageDialog.open()
             onSaveFileRequested: saveFileDialog.open()
-            onDeleteForEveryoneRequested: msgId => {
+            onDeleteForEveryoneRequested: function(msgId: string): void {
                 root.deleteEveryoneMsgId = msgId;
                 root.deleteEveryonePopup().open();
             }
@@ -3077,7 +3080,7 @@ Rectangle {
                         width: Theme.dp(28)
                         height: Theme.dp(28)
                         radius: width / 2
-                        color: swatch.hex.length > 0 ? swatch.hex : ThemeManager.textColor
+                        color: swatch.hex !== "" ? swatch.hex : ThemeManager.textColor
                         border.color: swatch.current ? Theme.zaloBlue : ThemeManager.borderColor
                         border.width: swatch.current ? 2 : 1
                         MouseArea {
@@ -3161,7 +3164,7 @@ Rectangle {
         id: saveFileDialog
         title: I18n.t("Lưu tệp", "Save file")
         fileMode: ZFilePicker.SaveFile
-        currentFile: root.menuMessageType === "file" && root.menuMessageText.length > 0
+        currentFile: root.menuMessageType === "file" && root.menuMessageText !== ""
                      ? ZaloClient.downloadFileUrl(root.menuMessageText)
                      : ZaloClient.suggestedMediaSaveUrl(root.menuMessageUrl || "")
         onAccepted: ZaloClient.saveMediaTo(root.menuMessageUrl, root.fileUrlText(selectedFile))

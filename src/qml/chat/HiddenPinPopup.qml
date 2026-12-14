@@ -9,7 +9,7 @@ ZDialog {
     objectName: "hiddenPinPopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(380), parent ? parent.width - Theme.dp(32) : Theme.dp(380))
+    width: Math.min(Theme.dp(380), T.Overlay.overlay ? T.Overlay.overlay.width - Theme.dp(32) : Theme.dp(380))
     closePolicy: root.busy ? T.Popup.NoAutoClose : (T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside)
     title: root.stepTitle()
     titleCentered: true
@@ -146,7 +146,7 @@ ZDialog {
 
     Connections {
         target: ZaloClient
-        function onHiddenOpFinished(op: string, ok: bool) {
+        function onHiddenOpFinished(op: string, ok: bool): void {
             if (!root.opened || !root.busy) return;
             if (op === "pin" && root.pendingOp === "hide") {
                 if (!ok) { root.busy = false; root.goTo("set"); }
@@ -179,7 +179,7 @@ ZDialog {
     }
 
     ZText {
-        visible: text.length > 0
+        visible: text !== ""
         Layout.fillWidth: true
         text: root.stepBody()
         wrapMode: Text.Wrap
@@ -221,7 +221,7 @@ ZDialog {
                     radius: Theme.radiusMedium
                     color: ThemeManager.inputFillColor
                     border.width: 1
-                    border.color: root.error.length > 0 ? Theme.badgeRed
+                    border.color: root.error !== "" ? Theme.badgeRed
                                 : (pinInput.activeFocus && index === Math.min(pinInput.text.length, 3)) ? Theme.zaloBlue
                                 : ThemeManager.borderColor
                     ZText {
@@ -241,7 +241,7 @@ ZDialog {
     }
 
     ZText {
-        visible: root.error.length > 0
+        visible: root.error !== ""
         Layout.fillWidth: true
         text: root.error
         wrapMode: Text.Wrap

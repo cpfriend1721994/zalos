@@ -170,17 +170,6 @@ void ContactModel::applyFilter() {
     emit countChanged();
 }
 
-void ContactModel::addContact(const ContactItem& item) {
-    ContactItem copy = item;
-    if (copy.foldedName.isEmpty()) copy.foldedName = foldForSearch(copy.name);
-    auto pos = std::lower_bound(m_allItems.begin(), m_allItems.end(), copy, [](const ContactItem& a, const ContactItem& b) {
-        return a.name.localeAwareCompare(b.name) < 0;
-    });
-    m_allItems.insert(pos, std::move(copy));
-    recomputeCounts();
-    applyFilter();
-}
-
 bool ContactModel::sameContacts(const QVector<ContactItem>& items) const {
     if (items.size() != m_allItems.size()) return false;
     QHash<QString, const ContactItem*> byId;

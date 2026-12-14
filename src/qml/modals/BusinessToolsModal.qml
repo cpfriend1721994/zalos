@@ -79,8 +79,8 @@ Item {
 
     Rectangle {
         id: card
-        width: Math.min(parent.width - Theme.dp(32), Theme.dp(660))
-        height: Math.min(parent.height - Theme.dp(40), Theme.dp(620))
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(660))
+        height: Math.min(root.height - Theme.dp(40), Theme.dp(620))
         anchors.centerIn: parent
         color: ThemeManager.surfaceColor
         radius: Theme.dp(12)
@@ -95,6 +95,7 @@ Item {
             spacing: 0
 
             Rectangle {
+                id: tabBarTop
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(54)
                 color: "transparent"
@@ -152,21 +153,22 @@ Item {
                 }
 
                 Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
+                    anchors.bottom: tabBarTop.bottom
+                    width: tabBarTop.width
                     height: 1
                     color: ThemeManager.borderColor
                 }
             }
 
             Rectangle {
+                id: tabBarBottom
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(42)
                 color: "transparent"
 
                 Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
+                    anchors.bottom: tabBarBottom.bottom
+                    width: tabBarBottom.width
                     height: 1
                     color: ThemeManager.borderColor
                 }
@@ -193,7 +195,7 @@ Item {
 
                     WheelHandler {
                         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: function(event) {
+                        onWheel: function(event: WheelEvent): void {
                             const limit = Math.max(0, tabFlick.contentWidth - tabFlick.width);
                             if (limit <= 0) return;
                             tabFlick.contentX = Math.max(0, Math.min(limit, tabFlick.contentX - event.angleDelta.x - event.angleDelta.y));
@@ -223,7 +225,7 @@ Item {
                                 required property string tabIcon
                                 readonly property bool selected: ZaloClient.business.tab === tabBtn.tabKey
 
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenter: tabRowStrip.verticalCenter
                                 height: Theme.dp(30)
                                 width: tabInner.implicitWidth + Theme.dp(20)
                                 radius: height / 2
@@ -271,6 +273,7 @@ Item {
                               : ZaloClient.business.tab === "package" ? 3 : 0
 
                 Flickable {
+                    id: profileFlick
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                     clip: true
                     contentWidth: width
@@ -279,9 +282,9 @@ Item {
 
                     ColumnLayout {
                         id: profileCol
-                        width: parent.width - 40
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
+                        width: profileFlick.contentItem.width - 40
+                        anchors.horizontalCenter: profileFlick.contentItem.horizontalCenter
+                        anchors.top: profileFlick.contentItem.top
                         anchors.topMargin: 20
                         spacing: 12
 
@@ -452,6 +455,7 @@ Item {
                         }
 
                         Flickable {
+                            id: catFlick
                             visible: ZaloClient.business.catalogCount > 0
                             Layout.fillWidth: true
                             Layout.preferredHeight: 34
@@ -463,7 +467,7 @@ Item {
 
                             Row {
                                 id: catStrip
-                                height: parent.height
+                                height: catFlick.contentItem.height
                                 spacing: 6
                                 Repeater {
                                     model: ZaloClient.business.catalogs
@@ -474,7 +478,7 @@ Item {
                                         readonly property string cname: catChip.modelData.name
                                         readonly property bool active: cid === ZaloClient.business.selectedCatalogId
                                         readonly property bool isDefault: catChip.modelData.isDefault
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.verticalCenter: catStrip.verticalCenter
                                         height: Theme.dp(28)
                                         width: catChipRow.implicitWidth + Theme.dp(16)
                                         radius: height / 2
@@ -688,7 +692,7 @@ Item {
                                                 text: ZaloClient.linkifyText(prodRow.pDesc)
                                                 textFormat: Text.StyledText
                                                 linkColor: Theme.linkColor
-                                                onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                                                 HoverHandler { cursorShape: prodDescText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontCaption
@@ -925,7 +929,7 @@ Item {
 
                                         ZSwitch {
                                             checked: ruleRow.rEnable
-                                            onToggled: function(val) {
+                                            onToggled: function(val: bool): void {
                                                 ZaloClient.business.updateAutoReply(
                                                     ruleRow.rId,
                                                     ruleRow.rContent,
@@ -945,7 +949,7 @@ Item {
                                                 text: ZaloClient.linkifyText(ruleRow.rContent)
                                                 textFormat: Text.StyledText
                                                 linkColor: Theme.linkColor
-                                                onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                                                 HoverHandler { cursorShape: ruleContentText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                                 wrapMode: Text.Wrap
                                                 maximumLineCount: 3
@@ -1006,9 +1010,9 @@ Item {
 
                     ColumnLayout {
                         id: pkgCol
-                        width: parent.width - 40
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
+                        width: pkgTab.contentItem.width - 40
+                        anchors.horizontalCenter: pkgTab.contentItem.horizontalCenter
+                        anchors.top: pkgTab.contentItem.top
                         anchors.topMargin: 20
                         spacing: 16
 

@@ -74,16 +74,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     if (!caption.trimmed().isEmpty() && !isImage) sendMessage(caption);
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = QString::number(m_lastClientId);
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
+    Models::MessageItem local = newLocalOutgoingItem(now);
     local.messageType = Zalos::Core::Network::FileNamePolicy::localAttachmentType(ext);
     local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
@@ -164,21 +155,11 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    const QString cliMsgId = QString::number(m_lastClientId);
-
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = cliMsgId;
+    Models::MessageItem local = newLocalOutgoingItem(now);
+    const QString cliMsgId = local.cliMsgId;
     local.messageType = QStringLiteral("sticker");
     local.text = L("[Sticker]", "[Sticker]");
     local.mediaUrl = stickerThumb(QString::number(stickerId));
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), now, false);
 
@@ -1133,8 +1114,9 @@ void ZaloClient::sendForwardToMany(const QStringList& targets) {
     m_ui->closeForwardModal();
     auto queue = std::make_shared<QStringList>(targets);
     auto step = std::make_shared<std::function<void()>>();
+    const std::weak_ptr<std::function<void()>> weakStep = step;
     QPointer<ZaloClient> guard(this);
-    *step = [guard, queue, step, mode, msgId, msgIds, cardUid, filePath]() {
+    *step = [guard, queue, weakStep, mode, msgId, msgIds, cardUid, filePath]() {
         if (!guard || queue->isEmpty()) return;
         const QString target = queue->takeFirst();
         if (mode == QLatin1String("card")) guard->sendContactCard(target, cardUid, QString());
@@ -1142,7 +1124,8 @@ void ZaloClient::sendForwardToMany(const QStringList& targets) {
         else if (mode == QLatin1String("messages")) guard->forwardMessageIdsTo(target, msgIds);
         else if (mode == QLatin1String("share")) guard->shareMessage(target, msgId);
         else guard->forwardMessage(target, msgId);
-        if (!queue->isEmpty()) QTimer::singleShot(400, guard, [step]() { (*step)(); });
+        if (queue->isEmpty()) return;
+        if (const auto next = weakStep.lock()) QTimer::singleShot(400, guard, [next]() { (*next)(); });
     };
     (*step)();
 }
@@ -2547,16 +2530,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
     const QString accHolder = nameAccBank.trimmed().toUpper();
     const QString bankName = m_bankDirectory->shortName(binBank);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = QString::number(m_lastClientId);
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
+    Models::MessageItem local = newLocalOutgoingItem(now);
     local.messageType = QStringLiteral("bankcard");
     local.text = !bankName.isEmpty() ? QStringLiteral("%1 · %2").arg(bankName, accNum) : accNum;
     local.extra = {{"binBank", binBank},

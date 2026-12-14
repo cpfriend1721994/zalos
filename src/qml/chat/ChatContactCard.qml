@@ -10,7 +10,7 @@ Rectangle {
     property string text
     readonly property string uid: contactCard.extra.contactUid
     readonly property string phone: contactCard.extra.contactPhone
-    readonly property bool isSelf: contactCard.uid.length > 0 && contactCard.uid === ZaloClient.myUid
+    readonly property bool isSelf: contactCard.uid !== "" && contactCard.uid === ZaloClient.myUid
     property string coverUrl: ""
 
     function refreshCover(): void {
@@ -19,7 +19,7 @@ Rectangle {
 
     Component.onCompleted: {
         contactCard.refreshCover();
-        if (contactCard.uid.length > 0) ZaloClient.requestUserCover(contactCard.uid);
+        if (contactCard.uid !== "") ZaloClient.requestUserCover(contactCard.uid);
     }
 
     Connections {
@@ -47,7 +47,7 @@ Rectangle {
 
     Loader {
         anchors.fill: parent
-        active: contactCard.coverUrl.length > 0
+        active: contactCard.coverUrl !== ""
         sourceComponent: Component {
             Item {
                 anchors.fill: parent
@@ -76,16 +76,16 @@ Rectangle {
 
     Item {
         id: cardHeader
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.left: contactCard.left
+        anchors.right: contactCard.right
+        anchors.top: contactCard.top
         height: Theme.dp(72)
 
         MouseArea {
             id: cardHeaderMouse
             anchors.fill: parent
-            enabled: contactCard.uid.length > 0
-            cursorShape: contactCard.uid.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+            enabled: contactCard.uid !== ""
+            cursorShape: contactCard.uid !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: ZaloClient.viewProfile(contactCard.uid)
         }
 
@@ -94,9 +94,9 @@ Rectangle {
             size: 48
             avatarUrl: contactCard.mediaUrl
             name: contactCard.text
-            anchors.left: parent.left
+            anchors.left: cardHeader.left
             anchors.leftMargin: Theme.dp(14)
-            anchors.bottom: parent.bottom
+            anchors.bottom: cardHeader.bottom
             anchors.bottomMargin: Theme.dp(12)
         }
 
@@ -104,7 +104,7 @@ Rectangle {
             id: cardName
             anchors.left: cardAvatar.right
             anchors.leftMargin: Theme.dp(10)
-            anchors.right: parent.right
+            anchors.right: cardHeader.right
             anchors.rightMargin: Theme.dp(14)
             anchors.bottom: cardPhone.top
             anchors.bottomMargin: Theme.dp(2)
@@ -119,11 +119,11 @@ Rectangle {
             id: cardPhone
             anchors.left: cardAvatar.right
             anchors.leftMargin: Theme.dp(10)
-            anchors.right: copyPhoneIcon.visible ? copyPhoneIcon.left : parent.right
+            anchors.right: copyPhoneIcon.visible ? copyPhoneIcon.left : cardHeader.right
             anchors.rightMargin: Theme.dp(6)
-            anchors.bottom: parent.bottom
+            anchors.bottom: cardHeader.bottom
             anchors.bottomMargin: Theme.dp(12)
-            text: contactCard.phone.length > 0 ? contactCard.phone
+            text: contactCard.phone !== "" ? contactCard.phone
                   : (contactCard.extra.contactOfficial ? I18n.t("Official Account", "Official Account")
                                                        : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
             elide: Text.ElideRight
@@ -133,10 +133,10 @@ Rectangle {
 
         ZIcon {
             id: copyPhoneIcon
-            visible: contactCard.phone.length > 0
-            anchors.right: parent.right
+            visible: contactCard.phone !== ""
+            anchors.right: cardHeader.right
             anchors.rightMargin: Theme.dp(14)
-            anchors.bottom: parent.bottom
+            anchors.bottom: cardHeader.bottom
             anchors.bottomMargin: Theme.dp(12)
             name: "copy"
             size: 14
@@ -156,8 +156,8 @@ Rectangle {
 
     RowLayout {
         id: buttonRow
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.left: contactCard.left
+        anchors.right: contactCard.right
         anchors.top: cardHeader.bottom
         anchors.leftMargin: Theme.dp(14)
         anchors.rightMargin: Theme.dp(14)
@@ -169,7 +169,7 @@ Rectangle {
             objectName: "contactCardMessageButton"
             variant: "primary"
             iconName: "chat"
-            enabled: contactCard.uid.length > 0 && !contactCard.isSelf
+            enabled: contactCard.uid !== "" && !contactCard.isSelf
             text: I18n.t("Nhắn tin", "Message")
             onClicked: ZaloClient.openConversationWithContact(contactCard.uid, contactCard.text, contactCard.mediaUrl)
         }
@@ -179,7 +179,7 @@ Rectangle {
             objectName: "contactCardProfileButton"
             variant: "primary"
             iconName: "user"
-            enabled: contactCard.uid.length > 0
+            enabled: contactCard.uid !== ""
             text: I18n.t("Xem hồ sơ", "View profile")
             onClicked: ZaloClient.viewProfile(contactCard.uid)
         }

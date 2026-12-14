@@ -201,7 +201,7 @@ Item {
                             font.weight: Font.DemiBold
                         }
                         ZText {
-                            text: questionInput.text.length + "/200"
+                            text: questionInput.length + "/200"
                             font.pixelSize: Theme.fontCaption
                             color: ThemeManager.secondaryTextColor
                         }

@@ -50,10 +50,10 @@ T.TextField {
     }
 
     Text {
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: control.verticalCenter
         x: control.leftPadding
         width: Math.max(0, control.width - control.leftPadding - control.rightPadding)
-        visible: control.length === 0 && control.preeditText.length === 0 && control.placeholderText.length > 0
+        visible: control.length === 0 && control.preeditText === "" && control.placeholderText !== ""
         text: control.placeholderText
         color: control.placeholderTextColor
         font: control.font

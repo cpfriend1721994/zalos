@@ -97,7 +97,7 @@ Rectangle {
         }
 
         ComposerButton {
-            visible: ZaloClient.currentConversationId.length > 0 && !bar.overflow
+            visible: ZaloClient.currentConversationId !== "" && !bar.overflow
             iconName: "contact_card"
             tooltip: I18n.t("Gửi danh thiếp", "Send a contact card")
             onClicked: ZaloClient.openSendCardPicker()
@@ -130,7 +130,7 @@ Rectangle {
             opacity: ZaloClient.voiceRecorder.available ? 1.0 : 0.45
             readonly property string voiceShortcut: ZaloClient.shortcuts.primaryText("composer.voice")
             tooltip: ZaloClient.voiceRecorder.available
-                ? I18n.t("Ghi âm tin nhắn thoại", "Record a voice message") + (tbVoice.voiceShortcut.length > 0 ? " (" + tbVoice.voiceShortcut + ")" : "")
+                ? I18n.t("Ghi âm tin nhắn thoại", "Record a voice message") + (tbVoice.voiceShortcut !== "" ? " (" + tbVoice.voiceShortcut + ")" : "")
                 : (ZaloClient.voiceRecorder.unavailableReason === "no_microphone"
                    ? I18n.t("Không tìm thấy micro", "No microphone found")
                    : (ZaloClient.voiceRecorder.unavailableReason === "no_multimedia"

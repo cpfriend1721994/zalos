@@ -27,7 +27,7 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        enabled: root.zoomable && root.imageUrl.length > 0
+        enabled: root.zoomable && root.imageUrl !== ""
         cursorShape: Qt.PointingHandCursor
         onClicked: zoomLoader.active = true
     }
@@ -57,7 +57,7 @@ Rectangle {
                     spacing: Theme.dp(12)
                     ZText {
                         Layout.alignment: Qt.AlignHCenter
-                        visible: root.zoomCaption.length > 0
+                        visible: root.zoomCaption !== ""
                         text: root.zoomCaption
                         font.pixelSize: Theme.fontSubtitle
                         font.weight: Font.DemiBold

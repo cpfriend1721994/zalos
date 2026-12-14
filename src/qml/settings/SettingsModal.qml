@@ -124,7 +124,7 @@ Item {
 
     Connections {
         target: ZaloClient.ui
-        function onSettingsModalChanged() {
+        function onSettingsModalChanged(): void {
             if (ZaloClient.ui.showSettingsModal)
                 root.applyInitialTab();
         }
@@ -141,8 +141,8 @@ Item {
         id: dialogCard
         anchors.centerIn: parent
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
-        width: fullWindow ? parent.width : Math.max(0, Math.min(parent.width - Theme.dp(32), Theme.dp(820)))
-        height: fullWindow ? parent.height : Math.max(0, Math.min(parent.height - Theme.dp(32),
+        width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(820)))
+        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32),
                                      Math.max(Theme.dp(520), Theme.dp(53) + contentContainer.implicitHeight + Theme.dp(8),
                                               Theme.dp(78) + tabColumn.implicitHeight)))
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -158,7 +158,7 @@ Item {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onWheel: (wheel) => wheel.accepted = true
+            onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
         }
 
         ColumnLayout {
@@ -167,15 +167,16 @@ Item {
             spacing: 0
 
             Item {
+                id: settingsHeaderBar
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(52)
 
                 ZText {
-                    anchors.left: parent.left
+                    anchors.left: settingsHeaderBar.left
                     anchors.leftMargin: Theme.dp(20)
                     anchors.right: closeButton.left
                     anchors.rightMargin: Theme.dp(12)
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: settingsHeaderBar.verticalCenter
                     text: I18n.t("Cài đặt", "Settings")
                     font.weight: Font.DemiBold
                     font.pixelSize: Theme.fontTitle
@@ -184,9 +185,9 @@ Item {
 
                 ZIconButton {
                     id: closeButton
-                    anchors.right: parent.right
+                    anchors.right: settingsHeaderBar.right
                     anchors.rightMargin: Theme.dp(12)
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: settingsHeaderBar.verticalCenter
                     width: Theme.dp(32)
                     height: Theme.dp(32)
                     iconName: "close"
@@ -229,9 +230,9 @@ Item {
 
                     Rectangle {
                         visible: !dialogCard.fullWindow
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
+                        anchors.left: navRail.left
+                        anchors.right: navRail.right
+                        anchors.top: navRail.top
                         height: Math.max(0, dialogCard.radius - 1)
                         color: ThemeManager.cardBackgroundColor
                         z: -1
@@ -239,18 +240,18 @@ Item {
 
                     Rectangle {
                         visible: !dialogCard.fullWindow
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
+                        anchors.right: navRail.right
+                        anchors.top: navRail.top
+                        anchors.bottom: navRail.bottom
                         width: Math.max(0, dialogCard.radius - 1)
                         color: ThemeManager.cardBackgroundColor
                         z: -1
                     }
 
                     Rectangle {
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
+                        anchors.right: navRail.right
+                        anchors.top: navRail.top
+                        anchors.bottom: navRail.bottom
                         width: 1
                         color: ThemeManager.borderColor
                     }
@@ -271,12 +272,12 @@ Item {
                             gesturePolicy: TapHandler.ReleaseWithinBounds
                             onTapped: tabFlick.forceActiveFocus()
                         }
-                        Keys.onUpPressed: function(event) { root.stepTab(-1); event.accepted = true; }
-                        Keys.onDownPressed: function(event) { root.stepTab(1); event.accepted = true; }
+                        Keys.onUpPressed: function(event: KeyEvent): void { root.stepTab(-1); event.accepted = true; }
+                        Keys.onDownPressed: function(event: KeyEvent): void { root.stepTab(1); event.accepted = true; }
 
                         ColumnLayout {
                             id: tabColumn
-                            width: parent.width
+                            width: tabFlick.width
                             spacing: Theme.dp(2)
 
                             Repeater {
@@ -312,8 +313,8 @@ Item {
                                     ZIcon {
                                         id: tabIcon
                                         objectName: "settingsNavIcon"
-                                        x: root.compact ? Math.round((parent.width - width) / 2) : Theme.dp(12)
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp(12)
+                                        anchors.verticalCenter: tabItem.verticalCenter
                                         name: tabItem.iconName
                                         size: 18
                                         color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
@@ -324,9 +325,9 @@ Item {
                                         visible: !root.compact
                                         anchors.left: tabIcon.right
                                         anchors.leftMargin: Theme.dp(10)
-                                        anchors.right: parent.right
+                                        anchors.right: tabItem.right
                                         anchors.rightMargin: Theme.dp(10)
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.verticalCenter: tabItem.verticalCenter
                                         text: tabItem.tabLabel
                                         font.weight: tabItem.active ? Font.DemiBold : Font.Normal
                                         color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.textColor

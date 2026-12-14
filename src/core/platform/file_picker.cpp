@@ -1,6 +1,7 @@
 #include "file_picker.h"
 
 #include "fs/file_utils.h"
+#include "portal_request.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -69,7 +70,6 @@ namespace {
 
 const QString kPortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString kPortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
-const QString kRequestInterface = QStringLiteral("org.freedesktop.portal.Request");
 
 std::function<void()>& unavailableHandler() {
     static std::function<void()> handler;
@@ -218,11 +218,8 @@ bool FilePicker::openWithPortal() {
     const QString token = QStringLiteral("zalos%1_%2")
                               .arg(m_generation)
                               .arg(QRandomGenerator::global()->generate() & 0xffffff);
-    QString sender = bus.baseService();
-    sender.remove(0, sender.startsWith(QLatin1Char(':')) ? 1 : 0).replace(QLatin1Char('.'), QLatin1Char('_'));
-    m_requestPath = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
-    bus.connect(kPortalService, m_requestPath, kRequestInterface, QStringLiteral("Response"), this,
-                SLOT(onPortalResponse(uint,QVariantMap)));
+    m_requestPath = PortalRequest::objectPath(token);
+    PortalRequest::listen(m_requestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
 
     QVariantMap options{{QStringLiteral("handle_token"), token}, {QStringLiteral("modal"), true}};
     Detail::PortalFilterList filters;
@@ -274,9 +271,7 @@ bool FilePicker::openWithPortal() {
         if (!handle.isEmpty() && handle != m_requestPath) {
             disconnectPortal();
             m_requestPath = handle;
-            QDBusConnection::sessionBus().connect(kPortalService, m_requestPath, kRequestInterface,
-                                                  QStringLiteral("Response"), this,
-                                                  SLOT(onPortalResponse(uint,QVariantMap)));
+            PortalRequest::listen(m_requestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
         }
     });
     return true;
@@ -346,9 +341,7 @@ void FilePicker::finish(const QList<QUrl>& urls) {
 
 void FilePicker::disconnectPortal() {
     if (m_requestPath.isEmpty()) return;
-    QDBusConnection::sessionBus().disconnect(kPortalService, m_requestPath, kRequestInterface,
-                                             QStringLiteral("Response"), this,
-                                             SLOT(onPortalResponse(uint,QVariantMap)));
+    PortalRequest::unlisten(m_requestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
     m_requestPath.clear();
 }
 

@@ -10,7 +10,7 @@ RowLayout {
     property string text
     property string time: ""
     readonly property string durationText: card.extra.callDuration
-    readonly property string callMeta: card.time.length > 0 && card.durationText.length > 0 ? card.time + " · " + card.durationText : card.time + card.durationText
+    readonly property string callMeta: card.time !== "" && card.durationText !== "" ? card.time + " · " + card.durationText : card.time + card.durationText
     spacing: 10
     Rectangle {
         Layout.preferredWidth: Theme.dp(32)
@@ -33,7 +33,7 @@ RowLayout {
             color: card.isCall && card.extra.callMissed ? Theme.badgeRed : ThemeManager.textColor
         }
         ZText {
-            visible: text.length > 0
+            visible: text !== ""
             text: card.isCall ? card.callMeta : ""
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
@@ -83,7 +83,7 @@ RowLayout {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: if (ZaloClient.calls) ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo)
+            onClicked: ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo)
         }
     }
 }

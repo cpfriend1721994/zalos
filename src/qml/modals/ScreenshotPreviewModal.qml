@@ -18,8 +18,8 @@ Item {
     property real dragEndY: 0
 
     readonly property bool canSendOrDraft: ZaloClient.isLoggedIn
-        && (ZaloClient.currentConversationId.length > 0
-            || ZaloClient.myCloudId.length > 0
+        && (ZaloClient.currentConversationId !== ""
+            || ZaloClient.myCloudId !== ""
             || ZaloClient.conversationModel.rowCount() > 0)
     readonly property real paintedX: (previewImage.width - previewImage.paintedWidth) * 0.5
     readonly property real paintedY: (previewImage.height - previewImage.paintedHeight) * 0.5
@@ -166,7 +166,7 @@ Item {
                         id: sizePillText
                         anchors.centerIn: parent
                         text: ZaloClient.screenshot.imageWidth + " × " + ZaloClient.screenshot.imageHeight
-                              + (ZaloClient.screenshot.aspectRatioLabel.length > 0 ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
+                              + (ZaloClient.screenshot.aspectRatioLabel !== "" ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                     }
@@ -193,9 +193,9 @@ Item {
 
                 ZText {
                     id: modeHintText
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: modeHintBanner.left
+                    anchors.right: modeHintBanner.right
+                    anchors.verticalCenter: modeHintBanner.verticalCenter
                     anchors.leftMargin: Theme.dp(12)
                     anchors.rightMargin: Theme.dp(12)
                     wrapMode: Text.WordWrap
@@ -297,7 +297,7 @@ Item {
                     enabled: root.mode !== "none" && previewImage.paintedWidth > 4 && previewImage.paintedHeight > 4
                     cursorShape: root.mode !== "none" ? Qt.CrossCursor : Qt.ArrowCursor
 
-                    onPressed: function(mouse) {
+                    onPressed: function(mouse: MouseEvent): void {
                         const cx = root.clampX(mouse.x);
                         const cy = root.clampY(mouse.y);
                         root.dragging = true;
@@ -307,7 +307,7 @@ Item {
                         root.dragEndY = cy;
                     }
 
-                    onPositionChanged: function(mouse) {
+                    onPositionChanged: function(mouse: MouseEvent): void {
                         if (!root.dragging) return;
                         root.dragEndX = root.clampX(mouse.x);
                         root.dragEndY = root.clampY(mouse.y);
@@ -347,9 +347,9 @@ Item {
 
                 Flow {
                     id: editFlow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: editToolbarBox.left
+                    anchors.right: editToolbarBox.right
+                    anchors.verticalCenter: editToolbarBox.verticalCenter
                     anchors.margins: Theme.dp(8)
                     spacing: Theme.dp(8)
 

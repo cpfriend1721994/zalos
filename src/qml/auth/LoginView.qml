@@ -6,7 +6,6 @@ import Zalos
 
 Rectangle {
     id: root
-    readonly property bool windowShowing: UiWindow.showing
     objectName: "loginViewRoot"
     color: ThemeManager.chatBackgroundColor
 
@@ -40,7 +39,7 @@ Rectangle {
             }
         }
         function onLoginStatusMessageChanged(): void {
-            if (ZaloClient.hasLoginError && ZaloClient.loginStatusMessage.length > 0) {
+            if (ZaloClient.hasLoginError && ZaloClient.loginStatusMessage !== "") {
                 root.loginNoticeVisible = true;
                 loginNoticeTimer.restart();
             }
@@ -57,8 +56,8 @@ Rectangle {
 
     readonly property bool isWide: root.width >= 680
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
-    readonly property bool qrReady: ((ZaloClient.qrImageUrl.length > 0) || ZaloClient.qrSize > 0) && ZaloClient.qrSecondsRemaining > 0
-    readonly property bool phoneFormValid: root.trimmedText(phoneInput.text).length >= 8 && passInput.text.length >= 6
+    readonly property bool qrReady: ((ZaloClient.qrImageUrl !== "") || ZaloClient.qrSize > 0) && ZaloClient.qrSecondsRemaining > 0
+    readonly property bool phoneFormValid: root.trimmedText(phoneInput.text).length >= 8 && passInput.length >= 6
 
     onQrReadyChanged: if (!qrReady) qrZoomOpen = false
     onQrZoomOpenChanged: {
@@ -76,6 +75,7 @@ Rectangle {
     }
 
     component LinkText: ZText {
+        id: linkText
         signal activated()
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
@@ -90,7 +90,7 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: (parent as LinkText).activated()
+            onClicked: linkText.activated()
         }
     }
 
@@ -103,6 +103,7 @@ Rectangle {
         T.ScrollBar.horizontal.policy: T.ScrollBar.AlwaysOff
 
         Item {
+            id: scrollContent
             implicitWidth: root.width
             width: scroll.availableWidth
             implicitHeight: Math.max(root.height, mainContainer.implicitHeight + 48)
@@ -110,9 +111,9 @@ Rectangle {
 
             ColumnLayout {
                 id: mainContainer
-                width: Math.max(0, Math.min(parent.width - 32, root.isWide ? 760 : 420))
-                x: Math.floor((parent.width - width) / 2)
-                y: Math.max(24, Math.floor((parent.height - implicitHeight) / 2))
+                width: Math.max(0, Math.min(scrollContent.width - 32, root.isWide ? 760 : 420))
+                x: Math.floor((scrollContent.width - width) / 2)
+                y: Math.max(24, Math.floor((scrollContent.height - implicitHeight) / 2))
                 spacing: 12
 
                 RowLayout {
@@ -178,15 +179,16 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: cardContent.implicitHeight + 40
                     radius: 16
+                    id: loginCard
                     color: ThemeManager.surfaceColor
                     border.color: ThemeManager.borderColor
                     border.width: 1
 
                     ColumnLayout {
                         id: cardContent
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.top: loginCard.top
+                        anchors.left: loginCard.left
+                        anchors.right: loginCard.right
                         anchors.margins: 20
                         spacing: 16
 
@@ -270,6 +272,7 @@ Rectangle {
                                     Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: 224
+                                        id: qrCardFrame
                                         Layout.preferredHeight: qrCardColumn.implicitHeight + 20
                                         radius: 12
                                         color: "#FFFFFF"
@@ -278,9 +281,9 @@ Rectangle {
 
                                         ColumnLayout {
                                             id: qrCardColumn
-                                            anchors.top: parent.top
-                                            anchors.left: parent.left
-                                            anchors.right: parent.right
+                                            anchors.top: qrCardFrame.top
+                                            anchors.left: qrCardFrame.left
+                                            anchors.right: qrCardFrame.right
                                             anchors.margins: 10
                                             spacing: 6
 
@@ -292,7 +295,7 @@ Rectangle {
                                                 Image {
                                                     id: qrServerImage
                                                     anchors.fill: parent
-                                                    visible: ZaloClient.qrImageUrl.length > 0 && status === Image.Ready
+                                                    visible: ZaloClient.qrImageUrl !== "" && status === Image.Ready
                                                     source: ZaloClient.qrImageUrl
                                                     fillMode: Image.PreserveAspectFit
                                                     asynchronous: true
@@ -323,8 +326,8 @@ Rectangle {
 
                                                     Rectangle {
                                                         id: qrShimmerBand
-                                                        width: parent.width * 0.55
-                                                        height: parent.height
+                                                        width: qrShimmer.width * 0.55
+                                                        height: qrShimmer.height
                                                         x: -width
                                                         gradient: Gradient {
                                                             orientation: Gradient.Horizontal
@@ -338,15 +341,15 @@ Rectangle {
                                                             to: qrShimmer.width
                                                             duration: 1400
                                                             loops: Animation.Infinite
-                                                            running: qrShimmer.visible && root.visible && root.windowShowing
+                                                            running: qrShimmer.visible && root.visible && UiWindow.showing
                                                         }
                                                     }
 
                                                     ZText {
-                                                        anchors.horizontalCenter: parent.horizontalCenter
-                                                        anchors.bottom: parent.bottom
+                                                        anchors.horizontalCenter: qrShimmer.horizontalCenter
+                                                        anchors.bottom: qrShimmer.bottom
                                                         anchors.bottomMargin: 12
-                                                        width: parent.width - 24
+                                                        width: qrShimmer.width - 24
                                                         horizontalAlignment: Text.AlignHCenter
                                                         wrapMode: Text.WordWrap
                                                         text: I18n.t("Đang tải mã QR…", "Loading QR code…")
@@ -371,6 +374,7 @@ Rectangle {
                                                 }
 
                                                 Rectangle {
+                                                    id: qrExpiredOverlay
                                                     anchors.fill: parent
                                                     visible: ZaloClient.qrSecondsRemaining <= 0
                                                     color: "#E5FFFFFF"
@@ -378,7 +382,7 @@ Rectangle {
 
                                                     ColumnLayout {
                                                         anchors.centerIn: parent
-                                                        width: parent.width - 24
+                                                        width: qrExpiredOverlay.width - 24
                                                         spacing: 8
 
                                                         Text {
@@ -465,6 +469,7 @@ Rectangle {
                                     Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: 224
+                                        id: scannedCard
                                         Layout.preferredHeight: scannedColumn.implicitHeight + 36
                                         radius: 12
                                         color: ThemeManager.surfaceColor
@@ -474,7 +479,7 @@ Rectangle {
                                         ColumnLayout {
                                             id: scannedColumn
                                             anchors.centerIn: parent
-                                            width: parent.width - 28
+                                            width: scannedCard.width - 28
                                             spacing: 10
 
                                             ZAvatar {
@@ -486,7 +491,7 @@ Rectangle {
 
                                             ZText {
                                                 Layout.fillWidth: true
-                                                visible: ZaloClient.scannedUserName.length > 0
+                                                visible: ZaloClient.scannedUserName !== ""
                                                 horizontalAlignment: Text.AlignHCenter
                                                 elide: Text.ElideRight
                                                 text: ZaloClient.scannedUserName
@@ -679,7 +684,7 @@ Rectangle {
                                         Layout.fillWidth: true
                                         checked: root.rememberLogin
                                         text: I18n.t("Ghi nhớ đăng nhập trên thiết bị này", "Remember me on this device")
-                                        onToggled: (val) => root.rememberLogin = val
+                                        onToggled: function(val: bool): void { root.rememberLogin = val; }
                                     }
 
                                     ZButton {
@@ -717,11 +722,12 @@ Rectangle {
     }
 
     Rectangle {
+        id: loginNoticeBar
         visible: root.loginNoticeVisible && (ZaloClient.isLoggingIn || ZaloClient.hasLoginError)
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: root.bottom
+        anchors.horizontalCenter: root.horizontalCenter
         anchors.bottomMargin: 20
-        width: Math.min(parent.width - 32, Math.max(260, statusRow.implicitWidth + 28))
+        width: Math.min(root.width - 32, Math.max(260, statusRow.implicitWidth + 28))
         height: statusRow.implicitHeight + 16
         radius: 10
         z: 50
@@ -731,9 +737,9 @@ Rectangle {
 
         RowLayout {
             id: statusRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: loginNoticeBar.left
+            anchors.right: loginNoticeBar.right
+            anchors.verticalCenter: loginNoticeBar.verticalCenter
             anchors.leftMargin: 14
             anchors.rightMargin: 14
             spacing: 8
@@ -749,7 +755,7 @@ Rectangle {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: ZaloClient.loginStatusMessage.length > 0
+                text: ZaloClient.loginStatusMessage !== ""
                       ? ZaloClient.loginStatusMessage
                       : I18n.t("Đang xác thực tài khoản...", "Verifying your account...")
                 font.pixelSize: Theme.fontSmall
@@ -810,6 +816,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    id: qrZoomBox
                     readonly property int qrBoxSize: Math.max(240, Math.min(root.width - 80, root.height - 180, 380))
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: qrBoxSize + 24
@@ -822,9 +829,9 @@ Rectangle {
                     Image {
                         id: qrZoomServerImage
                         anchors.centerIn: parent
-                        width: parent.width - 24
-                        height: parent.height - 24
-                        visible: ZaloClient.qrImageUrl.length > 0 && status === Image.Ready
+                        width: qrZoomBox.width - 24
+                        height: qrZoomBox.height - 24
+                        visible: ZaloClient.qrImageUrl !== "" && status === Image.Ready
                         source: ZaloClient.qrImageUrl
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
@@ -837,8 +844,8 @@ Rectangle {
                     Image {
                         id: qrZoomImage
                         anchors.centerIn: parent
-                        width: parent.width - 24
-                        height: parent.height - 24
+                        width: qrZoomBox.width - 24
+                        height: qrZoomBox.height - 24
                         source: ZaloClient.qrRenderedUrl
                         smooth: false
                         fillMode: Image.PreserveAspectFit

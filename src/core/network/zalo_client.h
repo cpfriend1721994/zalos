@@ -1249,6 +1249,7 @@ private:
     void collectCurrentMentions(const QString& convId, int unreadCount);
     void loadDrafts();
     void sendSeenFor(const QString& convId, bool isGroup);
+    Models::MessageItem newLocalOutgoingItem(qint64 now);
     void sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
                     const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray());

@@ -75,7 +75,6 @@ public:
     QString userAgent() const { return m_userAgent; }
     QString send2meId() const { return m_loginInfo.value("send2me_id").toString(); }
     QJsonObject loginInfo() const { return m_loginInfo; }
-    QString phonebookVersion() const;
 
     bool saveCredentials(const QString& path) const;
     static bool loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent);
@@ -387,6 +386,8 @@ private:
     void handleApiReply(QNetworkReply* reply, Callback cb);
     void postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content, Callback cb);
     void requestServerInfo(int retryCount = 0, bool signAll = false);
+    QNetworkReply* startPcLoginInfo(int clientVersion, bool manualCookieSave, QByteArray* requestKey);
+    QString avatarUploadBase(bool jpegOk, const Callback& cb);
     QString m_syncV2ReleaseReqId;
     void sendWs(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey = QStringLiteral("req_id"));
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);

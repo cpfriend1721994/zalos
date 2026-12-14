@@ -633,9 +633,18 @@ bool ZrtcMedia::isP2pCandidate(const Server& from) const {
     return std::any_of(m_p2pCands.begin(), m_p2pCands.end(), [&from](const std::pair<Server, uint32_t>& c) { return c.first == from; });
 }
 
+ZrtcMedia::Server ZrtcMedia::peerOf(const QHostAddress& addr, quint16 port) {
+    if (port != m_peerPort || !addr.isEqual(m_peerAddr, QHostAddress::StrictConversion)) {
+        m_peerAddr = addr;
+        m_peerPort = port;
+        m_peer = Server{addr.toString(), port, {}};
+    }
+    return m_peer;
+}
+
 void ZrtcMedia::onP2p(const QByteArray& msg, const QHostAddress& addr, quint16 port) {
     if (msg.size() < P2p::HeaderLen) return;
-    const Server from{addr.toString(), port, {}};
+    const Server from = peerOf(addr, port);
     const int kind = u8at(msg, 7);
     const bool callee = m_params.role == QLatin1String("callee");
     const uint32_t callId = u32mod(m_params.callId);
@@ -1141,6 +1150,17 @@ void ZrtcMedia::sendShareVidQualConfig() {
                                       {VidLayer{0, kbps, uint32_t(m_share->width), uint32_t(m_share->height)}}));
 }
 
+QByteArray ZrtcMedia::protectOutRtp(const QByteArray& hdr, const QByteArray& chunk, uint16_t seq, uint32_t ssrc, uint32_t roc) {
+    if (m_plainMedia || !m_srtp) return hdr + chunk;
+    if (m_noSeqVideo) return m_indexZero->protect(hdr, chunk, ssrc);
+    return protectRtp(hdr, chunk, *m_srtp, seq, ssrc, roc);
+}
+
+void ZrtcMedia::sendVideoNow(const QByteArray& relay, const QByteArray& rtp) {
+    sendTo(relay, *m_activeServer);
+    if (m_p2pPath) sendTo(wrapP2pVideo(m_params.role == QLatin1String("callee"), u32mod(m_params.callId), rtp), *m_p2pPath);
+}
+
 void ZrtcMedia::sendShareFrame(const OutVideoFrame& f) {
     if (!m_share || !m_share->token) return;
     if (f.w > 0 && f.h > 0 && (f.w != m_share->width || f.h != m_share->height)) {
@@ -1170,9 +1190,7 @@ void ZrtcMedia::sendShareFrame(const OutVideoFrame& f) {
         a.captureMs = captureMs;
         a.sendMs = wall();
         const QByteArray hdr = buildGroupVideoRtpHeader(a, sfu);
-        const QByteArray rtp = m_plainMedia || !m_srtp ? hdr + chunks[i]
-                               : m_noSeqVideo ? m_indexZero->protect(hdr, chunks[i], m_share->uid)
-                                              : protectRtp(hdr, chunks[i], *m_srtp, m_share->seq, m_share->uid, 0);
+        const QByteArray rtp = protectOutRtp(hdr, chunks[i], m_share->seq, m_share->uid, 0);
         m_share->queue.append(wrapMediaPacket(MsgType::VideoRtp, m_share->token, rtp));
         m_share->seq = uint16_t(m_share->seq + 1);
         m_share->twSeq = uint16_t(m_share->twSeq + 1);
@@ -1255,9 +1273,7 @@ void ZrtcMedia::sendVideoFrame(const OutVideoFrame& f) {
         a.captureMs = captureMs;
         a.sendMs = wall();
         const QByteArray hdr = sfuOn ? buildGroupVideoRtpHeader(a, sfu) : buildAudioRtpHeader(a);
-        const QByteArray rtp = m_plainMedia ? hdr + chunks[i]
-                               : m_noSeqVideo ? m_indexZero->protect(hdr, chunks[i], ssrc)
-                                              : protectRtp(hdr, chunks[i], *m_srtp, uint16_t(m_vSeq), ssrc, m_vRoc);
+        const QByteArray rtp = protectOutRtp(hdr, chunks[i], uint16_t(m_vSeq), ssrc, m_vRoc);
         m_vRtx.push(uint16_t(m_vSeq), now, rtp);
         const QByteArray relay = wrapMediaPacket(MsgType::VideoRtp, m_serverToken, rtp);
         if (chunks.size() > kVideoBurst || !m_vOut.isEmpty()) {
@@ -1269,8 +1285,7 @@ void ZrtcMedia::sendVideoFrame(const OutVideoFrame& f) {
                 }
             }
         } else {
-            sendTo(relay, *m_activeServer);
-            if (m_p2pPath) sendTo(wrapP2pVideo(callee, callId, rtp), *m_p2pPath);
+            sendVideoNow(relay, rtp);
         }
         m_vTxBytes += uint64_t(rtp.size());
         m_vTxPkts++;
@@ -1392,11 +1407,8 @@ void ZrtcMedia::noteAudioLoss(const QByteArray& buf) {
 
 void ZrtcMedia::resendVideo(const QVector<uint16_t>& seqs) {
     if (!m_active || !m_activeServer) return;
-    const bool callee = m_params.role == QLatin1String("callee");
-    const uint32_t callId = u32mod(m_params.callId);
     for (const QByteArray& rtp : m_vRtx.take(seqs, mono())) {
-        sendTo(wrapMediaPacket(MsgType::VideoRtp, m_serverToken, rtp), *m_activeServer);
-        if (m_p2pPath) sendTo(wrapP2pVideo(callee, callId, rtp), *m_p2pPath);
+        sendVideoNow(wrapMediaPacket(MsgType::VideoRtp, m_serverToken, rtp), rtp);
         if (m_rtcp) m_rtcp->counters().resent++;
     }
 }
@@ -1448,8 +1460,8 @@ ZrtcMedia::MediaRx ZrtcMedia::acceptRtp(const QByteArray& rtp, const Server& fro
     if (m_group && m_params.localUid && headerSsrc == u32mod(m_params.localUid)) return MediaRx::Dropped;
     if ((m_plainMedia || indexZero) && !fromTrusted(from)) return MediaRx::Dropped;
     const RxStream<N>* known = table.find(headerSsrc);
-    const RxStream<N> fresh{};
-    const RxStream<N>& base = known ? *known : fresh;
+    std::optional<RxStream<N>> fresh;
+    const RxStream<N>& base = known ? *known : fresh.emplace();
     uint32_t roc = base.roc.guess(seq);
     if (m_plainMedia) {
         if ((u8at(rtp, 0) >> 6) != 2) return MediaRx::Dropped;
@@ -1707,11 +1719,12 @@ void ZrtcMedia::onUdp(const QByteArray& msg, const QHostAddress& addr, quint16 p
         if (m_active && m_hasParams) onP2p(msg, addr, port);
         return;
     }
-    const Server from{addr.toString(), port, {}};
+    const Server from = peerOf(addr, port);
     if (t == MsgType::VideoFec && msg.size() > 5) {
         if (m_active && m_startedAt && fromTrusted(from)) {
-            onVideoRtcp(msg.mid(5));
-            peerRtcp(true, msg.mid(5));
+            const QByteArray body = msg.mid(5);
+            onVideoRtcp(body);
+            peerRtcp(true, body);
         }
         return;
     }

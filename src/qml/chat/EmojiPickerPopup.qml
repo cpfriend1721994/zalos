@@ -6,7 +6,6 @@ import Zalos
 
 Rectangle {
     id: root
-    readonly property bool windowShowing: UiWindow.showing
     readonly property bool searchFocused: emojiSearch.activeFocus || gifSearch.activeFocus || stickerSearch.activeFocus
     width: parent ? Math.min(Theme.dp(380), parent.width - Theme.dp(32)) : Theme.dp(380)
     height: Math.min(parent ? parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
@@ -31,8 +30,8 @@ Rectangle {
     }
 
     Component.onCompleted: {
-        if (ZaloClient.emojis.searchQuery.length > 0) ZaloClient.emojis.search("");
-        if (ZaloClient.stickers.searchQuery.length > 0) ZaloClient.stickers.search("");
+        if (ZaloClient.emojis.searchQuery !== "") ZaloClient.emojis.search("");
+        if (ZaloClient.stickers.searchQuery !== "") ZaloClient.stickers.search("");
         if (ZaloClient.gifKeyword() !== "") ZaloClient.loadGifs("");
     }
 
@@ -74,8 +73,8 @@ Rectangle {
                         color: tabItem.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                     }
                     Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
+                        anchors.bottom: tabItem.bottom
+                        width: tabItem.width
                         height: 2
                         color: tabItem.current ? Theme.zaloBlue : "transparent"
                     }
@@ -114,14 +113,14 @@ Rectangle {
             id: emojiSearch
             visible: root.tab === 0
             Layout.fillWidth: true
-            Keys.onDownPressed: function(event) {
+            Keys.onDownPressed: function(event: KeyEvent): void {
                 emojiSectionList.forceActiveFocus();
                 emojiSectionList.moveKey(1, 0);
                 event.accepted = true;
             }
             placeholderText: I18n.t("Tìm biểu tượng (ví dụ: cười, tim, :), cà phê)", "Search emoji (e.g. smile, heart, :), coffee)")
             onTextChanged: {
-                if (text.length === 0) {
+                if (text === "") {
                     emojiSearchTimer.stop();
                     ZaloClient.emojis.search("");
                 } else {
@@ -210,13 +209,13 @@ Rectangle {
                     ZaloClient.emojis.recordRecent(text);
                     root.emojiSelected(text);
                 }
-                Keys.onUpPressed: function(event) { emojiSectionList.moveKey(-1, 0); event.accepted = true; }
-                Keys.onDownPressed: function(event) { emojiSectionList.moveKey(1, 0); event.accepted = true; }
-                Keys.onLeftPressed: function(event) { emojiSectionList.moveKey(0, -1); event.accepted = true; }
-                Keys.onRightPressed: function(event) { emojiSectionList.moveKey(0, 1); event.accepted = true; }
-                Keys.onReturnPressed: function(event) { emojiSectionList.pickCurrent(); event.accepted = true; }
-                Keys.onEnterPressed: function(event) { emojiSectionList.pickCurrent(); event.accepted = true; }
-                Keys.onSpacePressed: function(event) { emojiSectionList.pickCurrent(); event.accepted = true; }
+                Keys.onUpPressed: function(event: KeyEvent): void { emojiSectionList.moveKey(-1, 0); event.accepted = true; }
+                Keys.onDownPressed: function(event: KeyEvent): void { emojiSectionList.moveKey(1, 0); event.accepted = true; }
+                Keys.onLeftPressed: function(event: KeyEvent): void { emojiSectionList.moveKey(0, -1); event.accepted = true; }
+                Keys.onRightPressed: function(event: KeyEvent): void { emojiSectionList.moveKey(0, 1); event.accepted = true; }
+                Keys.onReturnPressed: function(event: KeyEvent): void { emojiSectionList.pickCurrent(); event.accepted = true; }
+                Keys.onEnterPressed: function(event: KeyEvent): void { emojiSectionList.pickCurrent(); event.accepted = true; }
+                Keys.onSpacePressed: function(event: KeyEvent): void { emojiSectionList.pickCurrent(); event.accepted = true; }
 
                 delegate: Item {
                     id: rowDelegate
@@ -230,7 +229,7 @@ Rectangle {
 
                     ZText {
                         visible: rowDelegate.isHeader
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
+                        anchors { left: rowDelegate.left; right: rowDelegate.right; bottom: rowDelegate.bottom; bottomMargin: 2 }
                         text: I18n.t(rowDelegate.nameVi, rowDelegate.nameEn)
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
@@ -259,7 +258,7 @@ Rectangle {
 
                                 Text {
                                     textFormat: Text.PlainText
-                                    visible: emojiCell.icon.length === 0
+                                    visible: emojiCell.icon === ""
                                     anchors.centerIn: parent
                                     text: emojiCell.glyph
                                     font.family: Theme.fontFamily
@@ -267,7 +266,7 @@ Rectangle {
                                 }
                                 Image {
                                     readonly property int iconPx: Math.round(Theme.fontEmojiPicker * 0.9)
-                                    visible: emojiCell.icon.length > 0
+                                    visible: emojiCell.icon !== ""
                                     anchors.centerIn: parent
                                     width: iconPx
                                     height: iconPx
@@ -291,14 +290,14 @@ Rectangle {
                     }
                 }
                 ZTip {
-                    shown: emojiSectionList.hoveredCode.length > 0
+                    shown: emojiSectionList.hoveredCode !== ""
                     text: emojiSectionList.hoveredCode
                 }
             }
 
             ZEmptyState {
                 anchors.centerIn: parent
-                width: parent.width - 24
+                width: emojiListContainer.width - 24
                 visible: ZaloClient.emojis.sections.length === 0
                 iconName: "search"
                 title: I18n.t("Không tìm thấy biểu tượng phù hợp.", "No matching emoji.")
@@ -324,6 +323,7 @@ Rectangle {
         }
 
         Item {
+            id: gifPane
             visible: root.tab === 2
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -358,7 +358,7 @@ Rectangle {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: false
-                        playing: gifCell.inView && root.visible && root.tab === 2 && root.windowShowing
+                        playing: gifCell.inView && root.visible && root.tab === 2 && UiWindow.showing
                     }
                     MouseArea {
                         id: gifMouse
@@ -371,7 +371,7 @@ Rectangle {
             }
             ZEmptyState {
                 anchors.centerIn: parent
-                width: parent.width - 24
+                width: gifPane.width - 24
                 visible: ZaloClient.gifResults.length === 0
                 busy: ZaloClient.gifLoading
                 iconName: "gif"
@@ -393,7 +393,7 @@ Rectangle {
             onTextChanged: {
                 if (TextUtils.isBlank(text)) {
                     stickerSearchTimer.stop()
-                    if (ZaloClient.stickers.searchQuery.length > 0)
+                    if (ZaloClient.stickers.searchQuery !== "")
                         ZaloClient.stickers.search("")
                 } else {
                     stickerSearchTimer.restart()
@@ -407,15 +407,16 @@ Rectangle {
         }
 
         Item {
+            id: stickerPane
             visible: root.tab === 1
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             ZText {
                 id: stickerHeader
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                visible: text.length > 0
-                text: ZaloClient.stickers.searchQuery.length > 0
+                anchors { left: stickerPane.left; right: stickerPane.right; top: stickerPane.top }
+                visible: text !== ""
+                text: ZaloClient.stickers.searchQuery !== ""
                       ? I18n.t("Kết quả tìm kiếm", "Search results")
                       : ZaloClient.stickers.currentCategoryName
                 font.pixelSize: Theme.fontSmall
@@ -428,11 +429,11 @@ Rectangle {
                 id: stickerGrid
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: stickerHeader.visible ? stickerHeader.bottom : parent.top
+                    left: stickerPane.left
+                    right: stickerPane.right
+                    top: stickerHeader.visible ? stickerHeader.bottom : stickerPane.top
                     topMargin: stickerHeader.visible ? 4 : 0
-                    bottom: parent.bottom
+                    bottom: stickerPane.bottom
                 }
                 clip: true
                 cacheBuffer: 120
@@ -464,13 +465,13 @@ Rectangle {
 
             ZEmptyState {
                 anchors.centerIn: parent
-                width: parent.width - 24
+                width: stickerPane.width - 24
                 visible: ZaloClient.stickers.stickers.length === 0
                 busy: ZaloClient.stickers.loading
                 iconName: "sticker"
                 title: ZaloClient.stickers.loading ? ""
                        : !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng sticker.", "Connect to Zalo to use stickers.")
-                       : ZaloClient.stickers.searchQuery.length > 0 ? I18n.t("Không tìm thấy sticker phù hợp.", "No matching stickers.")
+                       : ZaloClient.stickers.searchQuery !== "" ? I18n.t("Không tìm thấy sticker phù hợp.", "No matching stickers.")
                        : ZaloClient.stickers.categories.length === 0 ? I18n.t("Nhập từ khóa rồi nhấn Enter để tìm sticker.", "Type a keyword and press Enter.")
                        : I18n.t("Bộ sticker này chưa có gì.", "This pack is empty.")
             }
@@ -491,7 +492,7 @@ Rectangle {
                 readonly property int packId: pack.modelData.packId
                 readonly property string packIconUrl: pack.modelData.iconUrl
                 readonly property string packName: pack.modelData.name
-                readonly property bool active: ZaloClient.stickers.searchQuery.length === 0 && ZaloClient.stickers.currentCategory === pack.packId
+                readonly property bool active: ZaloClient.stickers.searchQuery === "" && ZaloClient.stickers.currentCategory === pack.packId
                 width: Theme.dp(40)
                 height: Theme.dp(40)
                 radius: Theme.dp(8)
@@ -523,7 +524,7 @@ Rectangle {
                     }
                 }
                 ZTip {
-                    shown: packMouse.containsMouse && (pack.packName.length > 0 || pack.packId === -1)
+                    shown: packMouse.containsMouse && (pack.packName !== "" || pack.packId === -1)
                     text: pack.packId === -1 ? I18n.t("Gần đây", "Recent") : pack.packName
                 }
             }

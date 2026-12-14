@@ -151,7 +151,7 @@ Item {
                         }
                         TapHandler {
                             acceptedButtons: Qt.RightButton
-                            onTapped: (point) => searchInputEditMenu.openAt(point.position)
+                            onTapped: function(point: QEventPoint): void { searchInputEditMenu.openAt(point.position); }
                         }
                         Layout.fillWidth: true
                         Layout.fillHeight: true

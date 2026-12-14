@@ -1,6 +1,7 @@
 #include "platform/screenshot_service.h"
 
 #include "fs/file_utils.h"
+#include "platform/portal_request.h"
 #include "platform/storage_manager.h"
 
 #include <QClipboard>
@@ -339,12 +340,8 @@ void ScreenshotService::captureViaPortal() {
 
     disconnectPortal();
     const QString token = QStringLiteral("zalos_shot_%1").arg(QDateTime::currentMSecsSinceEpoch());
-    QString sender = bus.baseService().mid(1);
-    sender.replace(QLatin1Char('.'), QLatin1Char('_'));
-    m_portalRequestPath = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
-    bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), m_portalRequestPath,
-                QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                this, SLOT(onPortalResponse(uint,QVariantMap)));
+    m_portalRequestPath = PortalRequest::objectPath(token);
+    PortalRequest::listen(m_portalRequestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
 
     QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
                                                       QStringLiteral("/org/freedesktop/portal/desktop"),
@@ -363,14 +360,9 @@ void ScreenshotService::captureViaPortal() {
             if (reply.isValid() && !reply.value().path().isEmpty()) {
                 const QString actualPath = reply.value().path();
                 if (actualPath != m_portalRequestPath) {
-                    QDBusConnection bus = QDBusConnection::sessionBus();
-                    bus.disconnect(QStringLiteral("org.freedesktop.portal.Desktop"), m_portalRequestPath,
-                                   QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                                   this, SLOT(onPortalResponse(uint,QVariantMap)));
+                    PortalRequest::unlisten(m_portalRequestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
                     m_portalRequestPath = actualPath;
-                    bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), m_portalRequestPath,
-                                QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                                this, SLOT(onPortalResponse(uint,QVariantMap)));
+                    PortalRequest::listen(m_portalRequestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
                 }
             }
             return;
@@ -456,9 +448,7 @@ void ScreenshotService::finishCaptureFailed(const QString& noticeText) {
 
 void ScreenshotService::disconnectPortal() {
     if (m_portalRequestPath.isEmpty()) return;
-    QDBusConnection::sessionBus().disconnect(QStringLiteral("org.freedesktop.portal.Desktop"), m_portalRequestPath,
-                                             QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Response"),
-                                             this, SLOT(onPortalResponse(uint,QVariantMap)));
+    PortalRequest::unlisten(m_portalRequestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
     m_portalRequestPath.clear();
 }
 

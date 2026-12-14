@@ -11,7 +11,6 @@ Rectangle {
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property real menuMaxWidth: (Window.window ? Window.window.width : 1000) - Theme.dp(16)
     readonly property int rowHeight: root.shortWindow ? Theme.dp(60) : Theme.dp(72)
-    readonly property bool windowShowing: UiWindow.showing
     readonly property real unboundedHeight: 1e9
     objectName: "sidebar"
     width: Theme.sidebarWidth
@@ -95,7 +94,7 @@ Rectangle {
     }
     property int menuRevision: 0
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
-    readonly property bool searching: root.trimmedSearchQuery.length > 0
+    readonly property bool searching: root.trimmedSearchQuery !== ""
     readonly property bool lookupEligible: root.searching && (ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
                                                               || TextUtils.startsWith(root.trimmedSearchQuery, "@"))
     property string searchTab: "chats"
@@ -167,7 +166,7 @@ Rectangle {
         property int fontPx: Theme.fontBody
         readonly property bool selected: ZaloClient.conversationModel.viewMode === "normal"
                                          && ZaloClient.conversationModel.activeCategory === ctab.categoryKey
-        height: parent ? parent.height : 36
+        height: tabRow.height
         width: ctabLabel.implicitWidth
 
         ZText {
@@ -180,8 +179,8 @@ Rectangle {
         }
 
         Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
+            anchors.bottom: ctab.bottom
+            width: ctab.width
             height: 2
             color: ctab.selected ? Theme.zaloBlue : "transparent"
         }
@@ -217,7 +216,7 @@ Rectangle {
             spacing: Theme.dp(5)
 
             ZText {
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: stabRow.verticalCenter
                 text: stab.title
                 font.weight: stab.selected ? Font.DemiBold : Font.Normal
                 font.pixelSize: Theme.fontSmall
@@ -226,7 +225,7 @@ Rectangle {
 
             Rectangle {
                 visible: stab.hits > 0
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: stabRow.verticalCenter
                 width: Math.max(Theme.dp(18), stabHitText.implicitWidth + Theme.dp(8))
                 height: Theme.dp(16)
                 radius: Theme.radiusRound
@@ -255,7 +254,7 @@ Rectangle {
         }
     }
     component TabDivider: Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: tabRow.verticalCenter
         width: 1
         height: 12
         color: ThemeManager.borderColor
@@ -270,14 +269,14 @@ Rectangle {
         property int fontPx: Theme.fontBody
         readonly property bool selected: ZaloClient.conversationModel.viewMode === vtab.viewKey
         signal clicked()
-        height: parent ? parent.height : 36
+        height: tabRow.height
         width: vtabRow.implicitWidth
         Row {
             id: vtabRow
             anchors.centerIn: parent
             spacing: Theme.dp(4)
             ZText {
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: vtabRow.verticalCenter
                 text: vtab.title
                 font.weight: vtab.selected ? Font.DemiBold : Font.Normal
                 font.pixelSize: vtab.fontPx
@@ -285,7 +284,7 @@ Rectangle {
             }
             Rectangle {
                 visible: vtab.badgeCount > 0
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: vtabRow.verticalCenter
                 width: Math.max(Theme.dp(16), vtabBadgeText.implicitWidth + Theme.dp(8))
                 height: Theme.dp(15)
                 radius: height / 2
@@ -301,8 +300,8 @@ Rectangle {
             }
         }
         Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
+            anchors.bottom: vtab.bottom
+            width: vtab.width
             height: 2
             color: vtab.selected ? Theme.zaloBlue : "transparent"
         }
@@ -320,9 +319,9 @@ Rectangle {
     }
 
     Rectangle {
-        anchors.right: parent.right
+        anchors.right: root.right
         width: 1
-        height: parent.height
+        height: root.height
         color: ThemeManager.borderColor
         z: 5
     }
@@ -365,6 +364,7 @@ Rectangle {
                         spacing: 6
 
                         ZIcon {
+                            id: searchGlyphIcon
                             name: "search"
                             size: 14
                             color: ThemeManager.secondaryTextColor
@@ -372,8 +372,8 @@ Rectangle {
                             ZIcon {
                                 objectName: "hiddenUnreadDot"
                                 visible: ZaloClient.hiddenChats.hiddenUnread
-                                anchors.top: parent.top
-                                anchors.right: parent.right
+                                anchors.top: searchGlyphIcon.top
+                                anchors.right: searchGlyphIcon.right
                                 anchors.topMargin: -2
                                 anchors.rightMargin: -3
                                 name: "dot"
@@ -400,14 +400,14 @@ Rectangle {
                             font.pixelSize: Theme.fontSmall
                             clip: true
                             function effectiveQuery(): string {
-                                if (!searchInput.preeditText || searchInput.preeditText.length === 0) return searchInput.text;
-                                const pos = Math.max(0, Math.min(searchInput.cursorPosition, searchInput.text.length));
-                                return TextUtils.substring(searchInput.text, 0, pos) + searchInput.preeditText + TextUtils.substring(searchInput.text, pos, searchInput.text.length);
+                                if (!searchInput.preeditText || searchInput.preeditText === "") return searchInput.text;
+                                const pos = Math.max(0, Math.min(searchInput.cursorPosition, searchInput.length));
+                                return TextUtils.substring(searchInput.text, 0, pos) + searchInput.preeditText + TextUtils.substring(searchInput.text, pos, searchInput.length);
                             }
                             function syncQuery(): void {
                                 const q = searchInput.effectiveQuery();
                                 ZaloClient.clearSidebarLookup();
-                                if (q.length === 0) {
+                                if (q === "") {
                                     searchDebounce.stop();
                                     ZaloClient.conversationModel.setSearchFilter("");
                                     ZaloClient.messageSearch.setQuery("");
@@ -419,9 +419,9 @@ Rectangle {
                             }
                             onTextChanged: syncQuery()
                             onPreeditTextChanged: syncQuery()
-                            Keys.onReturnPressed: function(event) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
-                            Keys.onEnterPressed: function(event) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
-                            Keys.onDownPressed: function(event) {
+                            Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
+                            Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
+                            Keys.onDownPressed: function(event: KeyEvent) {
                                 if (!convList.visible || convList.count <= 0) { event.accepted = false; return; }
                                 convList.forceActiveFocus();
                                 if (ZaloClient.currentConversationId === "") convList.selectRow(0);
@@ -442,8 +442,8 @@ Rectangle {
                             Keys.onEscapePressed: { InputMethodControl.reset(); text = ""; focus = false; }
 
                             ZText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
+                                anchors.verticalCenter: searchInput.verticalCenter
+                                width: searchInput.width
                                 elide: Text.ElideRight
                                 text: I18n.t("Tìm kiếm", "Search")
                                 color: ThemeManager.secondaryTextColor
@@ -459,7 +459,7 @@ Rectangle {
                             width: Theme.dp(20)
                             height: Theme.dp(20)
                             radius: width / 2
-                            visible: searchInput.text.length > 0 || searchInput.preeditText.length > 0
+                            visible: searchInput.text !== "" || searchInput.preeditText !== ""
                             iconName: "close"
                             iconSize: 12
                             iconColor: ThemeManager.secondaryTextColor
@@ -503,6 +503,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    id: addGroupButton
                     Layout.preferredWidth: Theme.dp(32)
                     Layout.preferredHeight: Theme.dp(32)
                     radius: width / 2
@@ -532,8 +533,8 @@ Rectangle {
 
                     ZPopupMenu {
                         id: groupMenu
-                        y: parent.height + Theme.dp(4)
-                        x: parent.width - width
+                        y: addGroupButton.height + Theme.dp(4)
+                        x: addGroupButton.width - width
                         contentItem: ColumnLayout {
                             spacing: Theme.dp(2)
                             ZMenuRow {
@@ -553,6 +554,7 @@ Rectangle {
         }
 
         Flickable {
+            id: searchTabFlick
             objectName: "searchTabBar"
             visible: root.searching
             Layout.fillWidth: true
@@ -568,7 +570,7 @@ Rectangle {
 
             Row {
                 id: searchTabRow
-                height: parent.height
+                height: searchTabFlick.contentItem.height
                 spacing: Theme.dp(6)
 
                 SearchTab {
@@ -607,9 +609,9 @@ Rectangle {
 
             ColumnLayout {
                 id: lookupCardCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: sidebarQuickLookupCard.left
+                anchors.right: sidebarQuickLookupCard.right
+                anchors.verticalCenter: sidebarQuickLookupCard.verticalCenter
                 anchors.margins: Theme.dp(10)
                 spacing: Theme.dp(8)
 
@@ -672,7 +674,7 @@ Rectangle {
                     ZBusyIndicator {
                         Layout.preferredWidth: Theme.dp(20)
                         Layout.preferredHeight: Theme.dp(20)
-                        running: ZaloClient.sidebarLookupBusy && root.windowShowing
+                        running: ZaloClient.sidebarLookupBusy && UiWindow.showing
                     }
 
                     ZText {
@@ -685,7 +687,7 @@ Rectangle {
                 }
 
                 ZText {
-                    visible: ZaloClient.sidebarLookupError.length > 0 && !ZaloClient.sidebarLookupBusy
+                    visible: ZaloClient.sidebarLookupError !== "" && !ZaloClient.sidebarLookupBusy
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: ZaloClient.sidebarLookupError
@@ -720,7 +722,7 @@ Rectangle {
                             elide: Text.ElideRight
                             text: ZaloClient.sidebarLookupUser.isFriend
                                   ? I18n.t("Bạn bè", "Friend")
-                                  : (ZaloClient.sidebarLookupUser.subtitle.length > 0
+                                  : (ZaloClient.sidebarLookupUser.subtitle !== ""
                                      ? ZaloClient.sidebarLookupUser.subtitle
                                      : I18n.t("Người dùng Zalo", "Zalo user"))
                             font.pixelSize: Theme.fontCaption
@@ -765,11 +767,12 @@ Rectangle {
             Layout.preferredHeight: Theme.dp(36)
 
             Flickable {
-                anchors.left: parent.left
+                id: tabScroll
+                anchors.left: tabBar.left
                 anchors.leftMargin: Theme.dp(14)
                 anchors.right: labelFilterButton.left
                 anchors.rightMargin: Theme.dp(6)
-                anchors.top: parent.top
+                anchors.top: tabBar.top
                 height: Theme.dp(36)
                 clip: true
                 contentWidth: tabRow.implicitWidth
@@ -780,7 +783,7 @@ Rectangle {
 
                 Row {
                     id: tabRow
-                    height: parent.height
+                    height: tabScroll.contentItem.height
                     spacing: Theme.dp(8)
 
                     ViewCategoryTab {
@@ -825,7 +828,7 @@ Rectangle {
                     ZaloClient.labelRows.revision;
                     return ZaloClient.labelRows.labelById(ZaloClient.conversationModel.labelFilter);
                 }
-                readonly property bool hasCurrent: currentText.length > 0
+                readonly property bool hasCurrent: currentText !== ""
                 readonly property string currentText: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.text : ""
                 readonly property color currentColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.dotColor : "transparent"
                 readonly property bool currentHasColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.hasColor : false
@@ -841,14 +844,14 @@ Rectangle {
 
                     ZIcon {
                         visible: labelFilterButton.hasCurrent
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: labelFilterRow.verticalCenter
                         name: "dot"
                         size: 7
                         color: labelFilterButton.hasCurrent ? labelFilterButton.currentColor : "transparent"
                     }
 
                     ZIcon {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: labelFilterRow.verticalCenter
                         name: "tag"
                         size: 15
                         color: labelFilterButton.hasCurrent
@@ -889,7 +892,7 @@ Rectangle {
             Rectangle {
                 id: typeFilterButton
                 objectName: "typeFilterButton"
-                anchors.right: parent.right
+                anchors.right: tabBar.right
                 anchors.rightMargin: Theme.dp(10)
                 y: Math.round((tabBar.height - height) / 2)
                 width: typeFilterRow.implicitWidth + Theme.dp(14)
@@ -907,7 +910,7 @@ Rectangle {
                     spacing: 4
 
                     ZIcon {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: typeFilterRow.verticalCenter
                         name: "filter"
                         size: 17
                         color: typeFilterButton.hasCurrent || typeFilterMouse.containsMouse
@@ -963,6 +966,7 @@ Rectangle {
                     width: Math.max(Theme.dp(200), Math.min(root.menuMaxWidth, Math.max(labelProbe.item ? (labelProbe.item as Item).implicitWidth : 0, typeProbe.item ? (typeProbe.item as Item).implicitWidth : 0) + leftPadding + rightPadding))
                     height: Math.min(filterLoader.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(120), root.height - Theme.dp(32)))
                     contentItem: Flickable {
+                        id: filterMenuFlick
                         implicitWidth: filterLoader.implicitWidth
                         clip: true
                         contentWidth: width
@@ -975,7 +979,7 @@ Rectangle {
 
                         Loader {
                             id: filterLoader
-                            width: parent.width
+                            width: filterMenuFlick.contentItem.width
                             sourceComponent: root.filterMode === "label" ? labelFilterContent : typeFilterContent
                         }
                         Loader {
@@ -1117,7 +1121,7 @@ Rectangle {
         UpdateBanner {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            visible: !root.searching && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion.length > 0)
+            visible: !root.searching && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion !== "")
         }
 
         ZText {
@@ -1188,8 +1192,8 @@ Rectangle {
             focus: true
             pageRowHeight: root.rowHeight
             pageOverlap: 1
-            onRowRequested: function(row) { convList.selectRow(row); }
-            onActivated: function(index) { if (ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
+            onRowRequested: function(row: int) { convList.selectRow(row); }
+            onActivated: function(index: int) { if (ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
             visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
@@ -1230,7 +1234,7 @@ Rectangle {
                 target: ZaloClient
                 function onCurrentConversationChanged(): void { convList.ensureSelectedVisible(); convList.syncAnchor(); }
             }
-            Keys.onRightPressed: function(event) {
+            Keys.onRightPressed: function(event: KeyEvent) {
                 if (ZaloClient.currentConversationId !== "") { root.focusChatRequested(); event.accepted = true; }
             }
             onVisibleChanged: if (convList.visible) convList.claimIdleFocus()
@@ -1260,7 +1264,7 @@ Rectangle {
             readonly property double initialNow: TextUtils.nowMs()
             Timer {
                 interval: 60000
-                running: convList.visible && root.windowShowing
+                running: convList.visible && UiWindow.showing
                 repeat: true
                 onTriggered: convList.now = TextUtils.nowMs()
             }
@@ -1371,7 +1375,7 @@ Rectangle {
                     anchors.fill: parent
                     avatarUrl: hitRow.avatar
                     title: hitRow.convName
-                    subtitle: (hitRow.senderName.length > 0 ? hitRow.senderName + ": " : "") + hitRow.text
+                    subtitle: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
                     dateText: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
                     isGroup: hitRow.isGroup
                 }
@@ -1379,28 +1383,29 @@ Rectangle {
         }
 
         Item {
+            id: conversationEmptyArea
             visible: root.searching ? root.searchTabCount(root.searchTab) === 0 : convList.count === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             ColumnLayout {
                 anchors.centerIn: parent
-                width: Math.min(parent.width - Theme.dp(32), Theme.dp(270))
+                width: Math.min(conversationEmptyArea.width - Theme.dp(32), Theme.dp(270))
                 spacing: Theme.dp(10)
 
                 ZEmptyState {
                     objectName: "conversationsEmptyState"
                     Layout.fillWidth: true
                     busy: ZaloClient.isSyncing
-                    iconName: ZaloClient.conversationModel.searchQuery.length > 0 ? "search" : "chat"
+                    iconName: ZaloClient.conversationModel.searchQuery !== "" ? "search" : "chat"
                     title: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
-                           : ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                           : ZaloClient.conversationModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
                            : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
                            : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
                            : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
                            : I18n.tr("no_conversations")
                     subtitle: ZaloClient.isSyncing ? ""
-                              : (ZaloClient.conversationModel.searchQuery.length > 0
+                              : (ZaloClient.conversationModel.searchQuery !== ""
                                  ? (root.lookupEligible
                                     ? ""
                                     : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
@@ -1461,7 +1466,7 @@ Rectangle {
                 onTriggered: { hitMenu.close(); ZaloClient.openForwardModal(root.menuHitMsgId, root.menuHitText); }
             }
             ZMenuRow {
-                visible: root.menuHitText.length > 0
+                visible: root.menuHitText !== ""
                 icon: "copy"
                 label: I18n.t("Sao chép", "Copy")
                 onTriggered: { hitMenu.close(); ZaloClient.copyText(root.menuHitText); }
@@ -1556,6 +1561,7 @@ Rectangle {
         height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), root.height - Theme.dp(24)))
 
         contentItem: Flickable {
+            id: convMenuFlick
             implicitWidth: convMenuCol.implicitWidth
             clip: true
             contentWidth: width
@@ -1564,7 +1570,7 @@ Rectangle {
 
             ColumnLayout {
                 id: convMenuCol
-                width: parent.width
+                width: convMenuFlick.contentItem.width
                 spacing: Theme.dp(2)
             ZMenuRow {
                 icon: "pin"

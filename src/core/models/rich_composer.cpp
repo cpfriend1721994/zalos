@@ -8,6 +8,7 @@
 #include <QInputMethod>
 #include <QInputMethodEvent>
 #include <QQuickTextDocument>
+#include <QSet>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -96,6 +97,22 @@ bool allHave(QTextDocument* doc, int start, int end, const QString& st) {
         if (!keysOf(f).contains(st)) all = false;
     });
     return any && all;
+}
+
+QSet<QString> sharedKeys(QTextDocument* doc, int start, int end) {
+    QSet<QString> shared;
+    bool first = true;
+    forEachPiece(doc, start, end, [&](int, int, const QTextCharFormat& f) {
+        const QStringList keys = keysOf(f);
+        const QSet<QString> pieceKeys(keys.cbegin(), keys.cend());
+        if (first) {
+            shared = pieceKeys;
+            first = false;
+        } else {
+            shared.intersect(pieceKeys);
+        }
+    });
+    return shared;
 }
 
 QString listKey(const QTextBlock& b) {
@@ -353,12 +370,13 @@ void RichComposer::refresh(int start, int end) {
         int e = qBound(0, qMax(start, end), max);
         if (s == e && s > 0) s -= 1;
         if (s < e) {
+            const QSet<QString> shared = sharedKeys(doc, s, e);
             for (const QString& key : {QStringLiteral("b"), QStringLiteral("i"), QStringLiteral("u"), QStringLiteral("s")})
-                state.insert(key, allHave(doc, s, e, key));
+                state.insert(key, shared.contains(key));
             for (const QString& color : colorStyles())
-                if (allHave(doc, s, e, color)) state.insert("color", color);
+                if (shared.contains(color)) state.insert("color", color);
             for (const QString& size : {QStringLiteral("f_13"), QStringLiteral("f_18")})
-                if (allHave(doc, s, e, size)) state.insert("size", size);
+                if (shared.contains(size)) state.insert("size", size);
         }
         const QTextBlock blk = doc->findBlock(qBound(0, start, max));
         state.insert("list", listKey(blk));

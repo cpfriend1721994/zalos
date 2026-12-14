@@ -25,26 +25,26 @@ Rectangle {
         id: content
         anchors.centerIn: parent
         spacing: Theme.dp(8)
-        ZIcon { anchors.verticalCenter: parent.verticalCenter; name: "arrow_up"; size: 16; color: Theme.zaloBlue }
+        ZIcon { anchors.verticalCenter: content.verticalCenter; name: "arrow_up"; size: 16; color: Theme.zaloBlue }
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: content.verticalCenter
             width: 1
             height: Theme.dp(18)
             color: ThemeManager.dividerColor
         }
         Item {
             id: glyphBox
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: content.verticalCenter
             width: Theme.dp(16)
             height: Theme.dp(16)
             readonly property bool isMentionGlyph: root.emoji === "@"
             Text {
                 anchors.centerIn: parent
-                text: root.emoji.length > 0 ? root.emoji : "❤️"
+                text: root.emoji !== "" ? root.emoji : "❤️"
                 textFormat: Text.PlainText
                 font.family: glyphBox.isMentionGlyph
                              ? Theme.fontFamily
-                             : (ThemeManager.emojiFontFamily.length > 0 ? ThemeManager.emojiFontFamily : Theme.fontFamily)
+                             : (ThemeManager.emojiFontFamily !== "" ? ThemeManager.emojiFontFamily : Theme.fontFamily)
                 font.pixelSize: glyphBox.isMentionGlyph ? Theme.fontBodyLarge : Theme.fontEmojiStrike
                 font.weight: glyphBox.isMentionGlyph ? Font.Bold : Font.Normal
                 color: glyphBox.isMentionGlyph ? Theme.zaloBlue : ThemeManager.textColor
@@ -58,9 +58,9 @@ Rectangle {
 
     Rectangle {
         visible: root.count > 1
-        anchors.right: parent.right
+        anchors.right: root.right
         anchors.rightMargin: -Theme.dp(4)
-        anchors.bottom: parent.top
+        anchors.bottom: root.top
         anchors.bottomMargin: -Theme.dp(10)
         height: Theme.dp(18)
         width: Math.max(Theme.dp(18), countText.implicitWidth + Theme.dp(10))

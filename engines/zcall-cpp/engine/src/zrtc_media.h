@@ -181,6 +181,7 @@ private:
     void sendTo(const QByteArray& pkt, const Server& s);
     void onDatagram();
     void onUdp(const QByteArray& msg, const QHostAddress& addr, quint16 port);
+    Server peerOf(const QHostAddress& addr, quint16 port);
     void onShareDatagram();
     void sendShare(const QByteArray& pkt);
     void sendShareFrame(const OutVideoFrame& f);
@@ -232,6 +233,8 @@ private:
     void p2pStart();
     void p2pBindTick();
     void drainVideo();
+    QByteArray protectOutRtp(const QByteArray& hdr, const QByteArray& chunk, uint16_t seq, uint32_t ssrc, uint32_t roc);
+    void sendVideoNow(const QByteArray& relay, const QByteArray& rtp);
     void drainStep();
     void mediaFailed(const QString& why);
     void sendVidQual();
@@ -346,6 +349,9 @@ private:
     double m_lastIpCheckAt{0};
     double m_startedAt{0};
     std::optional<Server> m_p2pPath;
+    QHostAddress m_peerAddr;
+    quint16 m_peerPort{0};
+    Server m_peer;
     bool m_p2pSeen{false};
     uint32_t m_p2pSeq{0};
     double m_p2pBindStart{0};

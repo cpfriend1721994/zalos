@@ -38,14 +38,15 @@ RowLayout {
         readonly property real progress: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
             ? Math.min(1, ZaloClient.voicePlayback.voicePosition / ZaloClient.voicePlayback.voiceDuration) : 0
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
+            id: voiceTrack
+            anchors.verticalCenter: voiceSeek.verticalCenter
+            width: voiceSeek.width
             height: 4
             radius: 2
             color: ThemeManager.dividerColor
             Rectangle {
-                width: parent.width * voiceSeek.progress
-                height: parent.height
+                width: voiceTrack.width * voiceSeek.progress
+                height: voiceTrack.height
                 radius: 2
                 color: Theme.zaloBlue
             }
@@ -54,7 +55,7 @@ RowLayout {
             anchors.fill: parent
             enabled: voiceRow.playing && ZaloClient.voicePlayback.voiceDuration > 0
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: (mouse) => ZaloClient.voicePlayback.seekVoice(Math.round(mouse.x / width * ZaloClient.voicePlayback.voiceDuration))
+            onClicked: function(mouse: MouseEvent): void { ZaloClient.voicePlayback.seekVoice(Math.round(mouse.x / width * ZaloClient.voicePlayback.voiceDuration)); }
         }
     }
     ZText {

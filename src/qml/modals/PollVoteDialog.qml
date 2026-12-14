@@ -200,7 +200,7 @@ Item {
                             text: ZaloClient.linkifyText(root.question)
                             textFormat: Text.StyledText
                             linkColor: Theme.linkColor
-                            onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                            onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                             HoverHandler { cursorShape: pollQuestionText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                             wrapMode: Text.Wrap
                             font.family: Theme.fontFamily
@@ -261,9 +261,9 @@ Item {
                             color: ThemeManager.inputFillColor
                             ZText {
                                 id: reasonLbl
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: reasonBox.left
+                                anchors.right: reasonBox.right
+                                anchors.verticalCenter: reasonBox.verticalCenter
                                 anchors.margins: 10
                                 text: reasonBox.message
                                 wrapMode: Text.Wrap
@@ -290,8 +290,8 @@ Item {
 
                                 Rectangle {
                                     visible: !root.hideResults
-                                    width: parent.width * optRow.weight
-                                    height: parent.height
+                                    width: optRow.width * optRow.weight
+                                    height: optRow.height
                                     radius: Theme.dp(8)
                                     color: Theme.zaloBlueLight
                                 }
@@ -433,9 +433,9 @@ Item {
 
                     ZText {
                         visible: !root.canViewVoters
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.top: votersPagePane.top
+                        anchors.left: votersPagePane.left
+                        anchors.right: votersPagePane.right
                         wrapMode: Text.Wrap
                         text: root.anonymous
                               ? I18n.t("Người tham gia không thể thấy người khác bình chọn.", "Participants can't see who voted.")
@@ -465,17 +465,18 @@ Item {
                             height: voterEntry.kind === "header" ? Theme.dp(54) : (voterEntry.kind === "empty" ? Theme.dp(30) : Theme.dp(46))
 
                             Item {
+                                id: voterHeader
                                 visible: voterEntry.kind === "header"
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
+                                anchors.left: voterEntry.left
+                                anchors.right: voterEntry.right
+                                anchors.bottom: voterEntry.bottom
                                 anchors.bottomMargin: Theme.dp(6)
                                 height: Theme.dp(44)
 
                                 RowLayout {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
+                                    anchors.left: voterHeader.left
+                                    anchors.right: voterHeader.right
+                                    anchors.top: voterHeader.top
                                     spacing: Theme.dp(8)
                                     ZText {
                                         Layout.fillWidth: true
@@ -499,15 +500,16 @@ Item {
                                     }
                                 }
                                 Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
+                                    id: voterBar
+                                    anchors.left: voterHeader.left
+                                    anchors.right: voterHeader.right
+                                    anchors.bottom: voterHeader.bottom
                                     height: Theme.dp(4)
                                     radius: Theme.dp(2)
                                     color: ThemeManager.inputFillColor
                                     Rectangle {
-                                        width: parent.width * voterEntry.weight
-                                        height: parent.height
+                                        width: voterBar.width * voterEntry.weight
+                                        height: voterBar.height
                                         radius: Theme.dp(2)
                                         color: Theme.zaloBlue
                                     }
@@ -516,10 +518,10 @@ Item {
 
                             ZText {
                                 visible: voterEntry.kind === "empty"
-                                anchors.left: parent.left
+                                anchors.left: voterEntry.left
                                 anchors.leftMargin: Theme.dp(42)
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: voterEntry.right
+                                anchors.verticalCenter: voterEntry.verticalCenter
                                 text: voterEntry.label
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontSmall

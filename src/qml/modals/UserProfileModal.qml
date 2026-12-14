@@ -80,7 +80,7 @@ Item {
     Connections {
         target: ZaloClient.myQr
         function onChanged(): void {
-            if (!root.myQrSharePending || ZaloClient.myQr.imageUrl.length === 0) return;
+            if (!root.myQrSharePending || ZaloClient.myQr.imageUrl === "") return;
             root.myQrSharePending = false;
             if (ZaloClient.shareMyQr()) ZaloClient.closeUserProfile();
         }
@@ -156,7 +156,7 @@ Item {
 
     Connections {
         target: ZaloClient
-        function onCurrentProfileChanged() {
+        function onCurrentProfileChanged(): void {
             if (!root.isEditing) {
                 root.editGender = ZaloClient.profileGender;
                 if (nameEdit) nameEdit.text = ZaloClient.profileDisplayName;
@@ -240,17 +240,18 @@ Item {
         Accessible.onPressAction: footerBtn.clicked()
 
         Row {
+            id: buttonRow
             anchors.centerIn: parent
             spacing: Theme.dp(5)
             ZIcon {
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: buttonRow.verticalCenter
                 name: footerBtn.iconName
                 size: 14
                 color: footerBtn.iconColor
             }
             ZText {
                 id: footerLabel
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: buttonRow.verticalCenter
                 width: Math.min(implicitWidth, footerBtn.width - Theme.dp(14) - Theme.dp(5) - Theme.dp(16))
                 elide: Text.ElideRight
                 text: footerBtn.label
@@ -278,8 +279,8 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(parent.width - Theme.dp(32), Math.max(Theme.dp(396), footerRow.implicitWidth + 48)))
-        height: Math.max(0, Math.min(parent.height - Theme.dp(40),
+        width: Math.max(0, Math.min(root.width - Theme.dp(32), Math.max(Theme.dp(396), footerRow.implicitWidth + 48)))
+        height: Math.max(0, Math.min(root.height - Theme.dp(40),
                 avatarBorder.y + avatarBorder.height + bodyScroll.anchors.topMargin + bodyColumn.implicitHeight + bodyScroll.anchors.bottomMargin))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
         scale: root.visible ? 1.0 : 0.92
@@ -296,9 +297,9 @@ Item {
 
         Item {
             id: coverBackdrop
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.top: card.top
+            anchors.left: card.left
+            anchors.right: card.right
             property real actionsBottom: 0
             height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp(20))
             clip: true
@@ -339,7 +340,7 @@ Item {
             ZRoundedImage {
                 anchors.fill: parent
                 radius: card.radius
-                visible: (ZaloClient.profileCover || "").length > 0
+                visible: ZaloClient.profileCover !== ""
                 source: ZaloClient.profileCover
                 sourceSize.width: Math.max(1, Math.min(4096, Math.round(width * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
@@ -348,7 +349,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: card.radius
-                visible: (ZaloClient.profileCover || "").length > 0
+                visible: ZaloClient.profileCover !== ""
                 opacity: 0.6
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "#00000000" }
@@ -360,33 +361,33 @@ Item {
 
         Item {
             id: coverArea
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.top: card.top
+            anchors.left: card.left
+            anchors.right: card.right
             height: 120
             clip: true
 
             MouseArea {
                 id: mouseAreaTip1
                 anchors.fill: parent
-                enabled: (ZaloClient.profileCover || "").length > 0
+                enabled: ZaloClient.profileCover !== ""
                 hoverEnabled: true
-                cursorShape: (ZaloClient.profileCover || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: ZaloClient.profileCover !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
-                    if ((ZaloClient.profileCover || "").length > 0) {
+                    if (ZaloClient.profileCover !== "") {
                         root.showProfileImage(ZaloClient.profileCover, ZaloClient.profileDisplayName);
                     }
                 }
                 ZTip {
-                    shown: mouseAreaTip1.containsMouse && (ZaloClient.profileCover || "").length > 0
+                    shown: mouseAreaTip1.containsMouse && ZaloClient.profileCover !== ""
                     openDelay: 600
                     text: I18n.t("Xem ảnh bìa", "View cover photo")
                 }
             }
 
             Rectangle {
-                anchors.top: parent.top
-                anchors.right: parent.right
+                anchors.top: coverArea.top
+                anchors.right: coverArea.right
                 anchors.margins: Theme.dp(10)
                 width: Theme.dp(30)
                 height: Theme.dp(30)
@@ -440,7 +441,7 @@ Item {
 
         Rectangle {
             id: avatarBorder
-            anchors.left: parent.left
+            anchors.left: card.left
             anchors.leftMargin: Theme.dp(20)
             anchors.top: coverArea.bottom
             anchors.topMargin: -Theme.dp(38)
@@ -465,16 +466,16 @@ Item {
             MouseArea {
                 id: mouseAreaTip3
                 anchors.fill: parent
-                enabled: (ZaloClient.profileAvatar || "").length > 0
+                enabled: ZaloClient.profileAvatar !== ""
                 hoverEnabled: true
-                cursorShape: (ZaloClient.profileAvatar || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: ZaloClient.profileAvatar !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
-                    if ((ZaloClient.profileAvatar || "").length > 0) {
+                    if (ZaloClient.profileAvatar !== "") {
                         root.showProfileImage(ZaloClient.profileFullAvatar || ZaloClient.profileAvatar, ZaloClient.profileDisplayName);
                     }
                 }
                 ZTip {
-                    shown: mouseAreaTip3.containsMouse && (ZaloClient.profileAvatar || "").length > 0
+                    shown: mouseAreaTip3.containsMouse && ZaloClient.profileAvatar !== ""
                     openDelay: 600
                     text: I18n.t("Xem ảnh đại diện", "View avatar")
                 }
@@ -482,8 +483,8 @@ Item {
 
             Rectangle {
                 visible: ZaloClient.profileIsSelf
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.right: avatarBorder.right
+                anchors.bottom: avatarBorder.bottom
                 width: Theme.dp(28)
                 height: Theme.dp(28)
                 radius: width / 2
@@ -516,9 +517,9 @@ Item {
             id: bodyScroll
             anchors.top: avatarBorder.bottom
             anchors.topMargin: 8
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            anchors.left: card.left
+            anchors.right: card.right
+            anchors.bottom: card.bottom
             anchors.leftMargin: 20
             anchors.rightMargin: 20
             anchors.bottomMargin: 16
@@ -543,7 +544,7 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
-                            text: ZaloClient.profileDisplayName.length > 0
+                            text: ZaloClient.profileDisplayName !== ""
                                   ? ZaloClient.profileDisplayName
                                   : I18n.t("Người dùng Zalo", "Zalo User")
                             font.family: Theme.fontFamily
@@ -580,7 +581,7 @@ Item {
 
                     TextEdit {
                         textFormat: TextEdit.PlainText
-                        visible: ZaloClient.profileZaloName.length > 0 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
+                        visible: ZaloClient.profileZaloName !== "" && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
                         Layout.fillWidth: true
                         readOnly: true
                         selectByMouse: true
@@ -595,7 +596,7 @@ Item {
                     Rectangle {
                         id: statusCard
                         property bool editingStatus: false
-                        readonly property bool hasStatus: ZaloClient.profileBio.length > 0
+                        readonly property bool hasStatus: ZaloClient.profileBio !== ""
                         visible: !root.isEditing && (ZaloClient.profileIsSelf || statusCard.hasStatus)
                         Layout.fillWidth: true
                         Layout.topMargin: 4
@@ -615,7 +616,7 @@ Item {
 
                         Connections {
                             target: ZaloClient
-                            function onCurrentProfileChanged() { statusCard.editingStatus = false; }
+                            function onCurrentProfileChanged(): void { statusCard.editingStatus = false; }
                         }
 
                         RowLayout {
@@ -646,7 +647,7 @@ Item {
                                       ? Theme.linkStyle + ZaloClient.linkifyText(ZaloClient.profileBio)
                                       : I18n.t("Thêm trạng thái để bạn bè biết bạn đang thế nào…",
                                                "Add a status so friends know how you're doing…")
-                                onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                                 HoverHandler { cursorShape: profileBioText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
@@ -762,7 +763,7 @@ Item {
                         iconName: "qr_share"
                         tooltipText: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
                         onClicked: {
-                            if (ZaloClient.myQr.imageUrl.length > 0) {
+                            if (ZaloClient.myQr.imageUrl !== "") {
                                 if (ZaloClient.shareMyQr()) ZaloClient.closeUserProfile();
                             } else {
                                 root.myQrSharePending = true;
@@ -773,7 +774,7 @@ Item {
 
                     ProfileIconButton {
                         objectName: "profileSelfShareContact"
-                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId.length > 0
+                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId !== ""
                         iconName: "contact_card"
                         tooltipText: I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
                         onClicked: {
@@ -793,7 +794,7 @@ Item {
 
                     ZButton {
                         objectName: "profileAddFriend"
-                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId.length > 0 && !ZaloClient.profileIsSelf
+                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId !== "" && !ZaloClient.profileIsSelf
                                  && !ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         Layout.fillWidth: true
@@ -849,7 +850,7 @@ Item {
 
                     ProfileIconButton {
                         objectName: "profileShareContact"
-                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId.length > 0
+                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId !== ""
                         iconName: "contact_card"
                         tooltipText: I18n.t("Chia sẻ danh thiếp", "Share contact card")
                         onClicked: {
@@ -918,7 +919,7 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
-                            text: (ZaloClient.profilePhone || "").length > 0
+                            text: ZaloClient.profilePhone !== ""
                                   ? root.formatPhone(ZaloClient.profilePhone)
                                   : I18n.t("Không công khai", "Private")
                             font.family: Theme.fontFamily
@@ -929,7 +930,7 @@ Item {
                         }
 
                         Item {
-                            visible: (ZaloClient.profilePhone || "").length > 0
+                            visible: ZaloClient.profilePhone !== ""
                             Layout.preferredWidth: Theme.dp(24)
                             Layout.preferredHeight: Theme.dp(24)
 
@@ -1006,7 +1007,7 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
-                            text: (ZaloClient.profileDob || "").length > 0
+                            text: ZaloClient.profileDob !== ""
                                   ? ZaloClient.profileDob
                                   : I18n.t("Chưa cập nhật", "Not updated")
                             font.family: Theme.fontFamily
@@ -1064,8 +1065,8 @@ Item {
                                     }
                                 }
                                 Rectangle {
-                                    anchors.top: parent.top
-                                    anchors.right: parent.right
+                                    anchors.top: avatarCell.top
+                                    anchors.right: avatarCell.right
                                     width: Theme.dp(18)
                                     height: Theme.dp(18)
                                     radius: width / 2

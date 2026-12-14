@@ -13,7 +13,7 @@ ColumnLayout {
     readonly property int binBank: bankCardBox.isBankCard ? bankCardBox.extra.bankBin : 0
     readonly property string accNum: bankCardBox.isBankCard ? bankCardBox.extra.bankAccount : ""
     readonly property string accHolder: bankCardBox.isBankCard ? bankCardBox.extra.bankHolder : ""
-    readonly property bool hasDetails: accNum.length > 0
+    readonly property bool hasDetails: accNum !== ""
     readonly property string shortBankName: {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.shortName(bankCardBox.binBank) : "";
         return fromDirectory !== "" ? fromDirectory : bankCardBox.bankName;

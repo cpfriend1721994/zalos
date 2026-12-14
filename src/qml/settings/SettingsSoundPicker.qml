@@ -35,9 +35,9 @@ Rectangle {
 
     GridLayout {
         id: soundLayout
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: soundPicker.left
+        anchors.right: soundPicker.right
+        anchors.verticalCenter: soundPicker.verticalCenter
         anchors.leftMargin: Theme.dp(14)
         anchors.rightMargin: Theme.dp(14)
         columns: soundPicker.wideRow ? 2 : 1
@@ -105,7 +105,7 @@ Rectangle {
                 model: soundPicker.options
                 textRole: "label"
                 currentIndex: soundPicker.options.count > 0 ? soundPicker.options.indexOfValue(soundPicker.selectedKey) : 0
-                onActivated: (index) => soundPicker.selectAndPreview(soundPicker.options.valueAt(index))
+                onActivated: function(index: int): void { soundPicker.selectAndPreview(soundPicker.options.valueAt(index)); }
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 background: Rectangle {
@@ -124,9 +124,9 @@ Rectangle {
                     elide: Text.ElideRight
                 }
                 indicator: ZIcon {
-                    anchors.right: parent.right
+                    anchors.right: soundCombo.right
                     anchors.rightMargin: Theme.dp(8)
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: soundCombo.verticalCenter
                     name: "arrow_down"
                     size: 14
                     color: ThemeManager.secondaryTextColor

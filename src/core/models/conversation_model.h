@@ -154,7 +154,6 @@ private:
     void applyFilter();
     void applyFilterFor(const QString& convId);
     bool passesFilter(const ConversationItem& item, const QStringList& terms) const;
-    void refilter();
     void publishFiltered(QVector<ConversationItem> next);
     void resetFiltered(QVector<ConversationItem>&& value);
     void reindex();
@@ -194,6 +193,8 @@ private:
     QString m_myUid;
     bool strangerId(const QString& convId, bool isGroup) const;
     bool isOfficialTitle(const ConversationItem& item, const QString& key) const;
+    bool isOfficialAccount(const ConversationItem& item) const;
+    static QString officialKey(const ConversationItem& item);
     bool isSystemOrOfficial(const ConversationItem& item) const;
     static void stampFolded(ConversationItem& item);
     void stampLabel(ConversationItem& item) const;

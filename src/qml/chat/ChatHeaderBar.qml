@@ -27,9 +27,9 @@ Rectangle {
     color: ThemeManager.surfaceColor
 
     Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.left: bar.left
+        anchors.right: bar.right
+        anchors.bottom: bar.bottom
         height: 1
         color: ThemeManager.borderColor
         z: 2
@@ -84,7 +84,7 @@ Rectangle {
             spacing: 2
 
             ZText {
-                text: ZaloClient.currentConversationName.length > 0
+                text: ZaloClient.currentConversationName !== ""
                       ? ZaloClient.currentConversationName
                       : I18n.t("Người dùng Zalo", "Zalo user")
                 font.weight: Font.DemiBold
@@ -107,7 +107,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 5
                 visible: !ZaloClient.currentConversationIsCloud && (ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationIsOnline
-                         || ZaloClient.currentConversationStatus.length > 0 || ZaloClient.currentConversationHasPresence)
+                         || ZaloClient.currentConversationStatus !== "" || ZaloClient.currentConversationHasPresence)
 
                 ZIcon {
                     visible: !ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline
@@ -129,7 +129,7 @@ Rectangle {
                         if (ZaloClient.currentConversationIsOnline) {
                             return I18n.t("Đang hoạt động", "Active now");
                         }
-                        if (ZaloClient.currentConversationStatus.length > 0) return ZaloClient.currentConversationStatus;
+                        if (ZaloClient.currentConversationStatus !== "") return ZaloClient.currentConversationStatus;
                         return ZaloClient.currentConversationHasPresence ? I18n.t("Truy cập gần đây", "Recently active") : "";
                     }
                     font.pixelSize: Theme.fontCaption
@@ -216,7 +216,7 @@ Rectangle {
             ZIconButton {
                 id: btnOpenDocs
                 objectName: "headerOpenDocsButton"
-                visible: ZaloClient.currentConversationId.length > 0
+                visible: ZaloClient.currentConversationId !== ""
                          && ZaloClient.currentConversationId === ZaloClient.myCloudId
                          && !bar.headerOverflow
                 iconName: "my_docs"

@@ -319,11 +319,11 @@ Item {
         anchors.fill: parent
         asynchronous: true
         fillMode: Image.PreserveAspectFit
-        visible: root.name === "dot" || root.pathData.length > 0
+        visible: root.name === "dot" || root.pathData !== ""
         source: !root.visible ? ""
                 : root.name === "dot"
                 ? "image://icon/dot/transparent/" + TextUtils.urlEncode(root.color.toString()) + "/1000"
-                : (root.pathData.length > 0
+                : (root.pathData !== ""
                    ? "image://icon/" + (root.filled ? "f" : "s") + "/" + TextUtils.urlEncode(root.color.toString())
                      + "/" + TextUtils.urlEncode(root.pathData)
                    : "")

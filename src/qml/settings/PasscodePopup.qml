@@ -9,20 +9,21 @@ ZDialog {
     objectName: "passcodePopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(380), parent ? parent.width - Theme.dp(32) : Theme.dp(380))
+    width: Math.min(Theme.dp(380), root.overlayItem ? root.overlayItem.width - Theme.dp(32) : Theme.dp(380))
     title: root.stepTitle()
     titleCentered: true
 
+    readonly property Item overlayItem: T.Overlay.overlay
     property string action: "set"
     property string error: ""
 
     readonly property bool needsCurrent: root.action === "change" || root.action === "remove"
     readonly property bool needsNew: root.action === "set" || root.action === "change"
-    readonly property bool newValid: newField.text.length >= 4 && confirmField.text === newField.text
+    readonly property bool newValid: newField.length >= 4 && confirmField.text === newField.text
     readonly property bool canSave: root.action === "remove"
-                                    ? currentField.text.length > 0
+                                    ? currentField.length > 0
                                     : root.action === "change"
-                                      ? currentField.text.length > 0 && root.newValid
+                                      ? currentField.length > 0 && root.newValid
                                       : root.newValid
 
     function start(actionName: string): void {
@@ -59,7 +60,7 @@ ZDialog {
         if (root.action === "remove") {
             return I18n.t("Nhập mã hiện tại để xóa mã khóa ứng dụng.", "Enter the current passcode to remove the app passcode.");
         }
-        if (newField.text.length > 0 && confirmField.text.length > 0 && confirmField.text !== newField.text) {
+        if (newField.length > 0 && confirmField.length > 0 && confirmField.text !== newField.text) {
             return I18n.t("Hai lần nhập chưa khớp.", "The two entries do not match.");
         }
         return I18n.t("Ít nhất 4 ký tự. Mã chỉ khóa giao diện trên máy này.",
@@ -71,7 +72,7 @@ ZDialog {
         text: root.stepBody()
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        color: newField.text.length > 0 && confirmField.text.length > 0 && confirmField.text !== newField.text
+        color: newField.length > 0 && confirmField.length > 0 && confirmField.text !== newField.text
                ? Theme.badgeRed : ThemeManager.secondaryTextColor
     }
 
@@ -98,7 +99,7 @@ ZDialog {
         id: confirmField
         objectName: "passcodeConfirmInput"
         Layout.fillWidth: true
-        visible: root.needsNew && newField.text.length > 0
+        visible: root.needsNew && newField.length > 0
         echoMode: TextInput.Password
         placeholderText: I18n.t("Nhập lại mã mới", "Re-enter new passcode")
         onAccepted: if (root.canSave) root.save()

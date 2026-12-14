@@ -27,7 +27,7 @@ Rectangle {
     ZText {
         id: segmentLabel
         anchors.centerIn: parent
-        width: Math.max(0, parent.width - Theme.dp(8))
+        width: Math.max(0, segmentedOption.width - Theme.dp(8))
         horizontalAlignment: Text.AlignHCenter
         text: segmentedOption.label
         font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal

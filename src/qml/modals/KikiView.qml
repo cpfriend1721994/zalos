@@ -48,7 +48,7 @@ Rectangle {
         });
 
         let reply = "";
-        if (ZaloClient.kikiAvailable && ZaloClient.kikiUrl.length > 0) {
+        if (ZaloClient.kikiAvailable && ZaloClient.kikiUrl !== "") {
             reply = I18n.t("Dịch vụ Trợ lý Kiki trực tuyến của Zalo khả dụng tại:\n%1\n\nBạn có thể bấm vào liên kết trên để mở phiên làm việc trên trình duyệt.",
                            "Zalo Kiki Assistant web service is available at:\n%1\n\nClick the link to open the online assistant.").arg(ZaloClient.kikiUrl);
         } else {
@@ -165,8 +165,8 @@ Rectangle {
                 ColumnLayout {
                     id: centerCol
                     width: Math.min(kikiEmptyFlick.width - Theme.dp(40), Theme.dp(680))
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
+                    anchors.horizontalCenter: kikiEmptyFlick.contentItem.horizontalCenter
+                    anchors.top: kikiEmptyFlick.contentItem.top
                     anchors.topMargin: 32
                     spacing: 24
 
@@ -214,7 +214,7 @@ Rectangle {
 
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: parent.width > 560 ? 2 : 1
+                        columns: centerCol.width > 560 ? 2 : 1
                         columnSpacing: 12
                         rowSpacing: 12
 
@@ -374,7 +374,7 @@ Rectangle {
                             ColumnLayout {
                                 id: bubbleContent
                                 anchors.centerIn: parent
-                                width: parent.width - 24
+                                width: bubbleBox.width - 24
                                 spacing: 4
 
                                 Text {
@@ -383,7 +383,7 @@ Rectangle {
                                     text: ZaloClient.linkifyText(msgDelegate.text)
                                     textFormat: Text.StyledText
                                     linkColor: msgDelegate.isUser ? "#FFFFFF" : Theme.linkColor
-                                    onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                                    onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                                     HoverHandler { cursorShape: bubbleText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                     wrapMode: Text.WordWrap
                                     Layout.minimumWidth: 0
@@ -456,7 +456,7 @@ Rectangle {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     const msgText = msgDelegate.text || "";
-                                    if (ZaloClient.currentConversationId.length > 0) {
+                                    if (ZaloClient.currentConversationId !== "") {
                                         const existing = ZaloClient.draftFor(ZaloClient.currentConversationId);
                                         const combined = existing !== "" ? existing + "\n" + msgText : msgText;
                                         ZaloClient.setDraft(ZaloClient.currentConversationId, combined);
@@ -475,13 +475,14 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
+            id: footerCard
             Layout.preferredHeight: Theme.dp(62)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.borderColor
             border.width: 1
 
             RowLayout {
-                width: Math.min(parent.width - Theme.dp(32), Theme.dp(680))
+                width: Math.min(footerCard.width - Theme.dp(32), Theme.dp(680))
                 anchors.centerIn: parent
                 spacing: Theme.dp(10)
 
@@ -510,8 +511,8 @@ Rectangle {
                             placeholderTextColor: ThemeManager.secondaryTextColor
                             HoverHandler { id: inputHover }
                             onAccepted: sendBtn.send()
-                            Keys.onReturnPressed: function(event) { event.accepted = true; sendBtn.send(); }
-                            Keys.onEnterPressed: function(event) { event.accepted = true; sendBtn.send(); }
+                            Keys.onReturnPressed: function(event: KeyEvent): void { event.accepted = true; sendBtn.send(); }
+                            Keys.onEnterPressed: function(event: KeyEvent): void { event.accepted = true; sendBtn.send(); }
                             ZTip {
                                 shown: inputHover.hovered
                                 openDelay: 400

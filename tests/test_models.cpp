@@ -1626,7 +1626,7 @@ private slots:
         model.setSearchFilter(QStringLiteral("renamed"));
         QCOMPARE(model.rowCount(), 1);
         QCOMPARE(convIdAt(model, 0), QStringLiteral("c-2"));
-        QCOMPARE(resets.count(), 1);
+        QCOMPARE(resets.count(), 0);
 
         model.setMuted(QStringLiteral("c-1"), false);
         model.setTyping(QStringLiteral("c-2"), true);
@@ -1651,6 +1651,8 @@ private slots:
         QCOMPARE(convIdAt(model, 3), QStringLiteral("c-3"));
 
         changed.clear();
+        inserted.clear();
+        removed.clear();
         model.setMuted(QStringLiteral("c-2"), false);
         model.setDraft(QStringLiteral("c-3"), QStringLiteral("Fixture draft 3"));
         model.setTyping(QStringLiteral("c-4"), false);
@@ -1660,7 +1662,7 @@ private slots:
         QCOMPARE(changed.at(2).at(0).value<QModelIndex>().row(), 0);
         QVERIFY(!model.data(model.index(0), ConversationModel::IsTypingRole).toBool());
         QCOMPARE(model.data(model.index(3), ConversationModel::DraftRole).toString(), QStringLiteral("Fixture draft 3"));
-        QCOMPARE(resets.count(), 2);
+        QCOMPARE(resets.count(), 0);
         QCOMPARE(inserted.count(), 0);
         QCOMPARE(removed.count(), 0);
     }

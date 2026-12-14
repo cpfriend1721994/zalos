@@ -10,6 +10,7 @@ ColumnLayout {
     SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
 
     Rectangle {
+        id: aboutHeaderCard
         Layout.fillWidth: true
         Layout.preferredHeight: aboutHeaderRow.implicitHeight + 28
         radius: Theme.radiusMedium
@@ -17,9 +18,9 @@ ColumnLayout {
 
         RowLayout {
             id: aboutHeaderRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: aboutHeaderCard.left
+            anchors.right: aboutHeaderCard.right
+            anchors.verticalCenter: aboutHeaderCard.verticalCenter
             anchors.margins: 14
             spacing: 14
 
@@ -54,6 +55,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: aboutMetaCard
         Layout.fillWidth: true
         Layout.preferredHeight: aboutMetaCol.implicitHeight + 24
         radius: Theme.radiusMedium
@@ -61,9 +63,9 @@ ColumnLayout {
 
         ColumnLayout {
             id: aboutMetaCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: aboutMetaCard.left
+            anchors.right: aboutMetaCard.right
+            anchors.verticalCenter: aboutMetaCard.verticalCenter
             anchors.margins: 14
             spacing: 10
 
@@ -142,7 +144,7 @@ ColumnLayout {
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
             model: labels
             currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
-            onActivated: (index) => ZaloClient.updates.setUpdateCheckHours(updateFreqBox.hours[index])
+            onActivated: function(index: int): void { ZaloClient.updates.setUpdateCheckHours(updateFreqBox.hours[index]); }
         }
     }
 
@@ -153,7 +155,7 @@ ColumnLayout {
         subtitle: I18n.t("Khi tìm thấy bản mới, Zalos tự tải, kiểm tra và cài đặt; cần khởi động lại để dùng bản mới",
                          "When a new version is found, Zalos downloads, verifies and installs it; restart to use it")
         checked: ZaloClient.updates.autoInstallUpdates
-        onToggled: (value) => ZaloClient.updates.setAutoInstallUpdates(value)
+        onToggled: function(value: bool): void { ZaloClient.updates.setAutoInstallUpdates(value); }
     }
 
     ColumnLayout {
@@ -186,7 +188,7 @@ ColumnLayout {
             }
 
             ZButton {
-                visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.updateUrl.length > 0 && !ZaloClient.updates.updateInstalledRestartRequired
+                visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.updateUrl !== "" && !ZaloClient.updates.updateInstalledRestartRequired
                 variant: ZaloClient.updates.canInAppUpdate ? "secondary" : "tonal"
                 iconName: ZaloClient.updates.canInAppUpdate ? "open_external" : "download"
                 text: ZaloClient.updates.canInAppUpdate
@@ -197,6 +199,7 @@ ColumnLayout {
         }
 
         Rectangle {
+            id: updateProgressTrack
             visible: ZaloClient.updates.updatingApp
             Layout.fillWidth: true
             Layout.preferredHeight: 6
@@ -204,17 +207,17 @@ ColumnLayout {
             color: ThemeManager.hoverColor
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: parent.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
+                anchors.left: updateProgressTrack.left
+                anchors.top: updateProgressTrack.top
+                anchors.bottom: updateProgressTrack.bottom
+                width: updateProgressTrack.width * Math.max(0.0, Math.min(1.0, ZaloClient.updates.updateProgress))
                 radius: height / 2
                 color: Theme.zaloBlue
             }
         }
 
         ZText {
-            visible: ZaloClient.updates.updateStatus.length > 0
+            visible: ZaloClient.updates.updateStatus !== ""
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: ZaloClient.updates.updateStatus

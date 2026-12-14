@@ -48,8 +48,8 @@ Rectangle {
         case 49: tag = I18n.t("[GIF]", "[GIF]"); break;
         default: break;
         }
-        if (tag.length === 0) return title.length > 0 ? title : I18n.t("[Tin nhắn]", "[Message]");
-        return title.length > 0 ? tag + " " + title : tag;
+        if (tag.length === 0) return title !== "" ? title : I18n.t("[Tin nhắn]", "[Message]");
+        return title !== "" ? tag + " " + title : tag;
     }
 
     color: topicRow.hoverable && topicRowHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
@@ -82,9 +82,9 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 4
                 ZText {
-                    visible: text.length > 0
+                    visible: text !== ""
                     Layout.maximumWidth: 160
-                    text: topicRow.senderName.length > 0 ? topicRow.senderName + ":" : ""
+                    text: topicRow.senderName !== "" ? topicRow.senderName + ":" : ""
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
@@ -108,7 +108,7 @@ Rectangle {
                     Image {
                         id: topicThumb
                         anchors.fill: parent
-                        source: topicRow.thumb.length > 0 ? MediaSource.toSource(topicRow.thumb) : ""
+                        source: topicRow.thumb !== "" ? MediaSource.toSource(topicRow.thumb) : ""
                         sourceSize.width: 36
                         sourceSize.height: 36
                         fillMode: Image.PreserveAspectCrop

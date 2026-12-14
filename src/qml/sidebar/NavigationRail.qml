@@ -72,8 +72,8 @@ Rectangle {
             visible: btn.badge > 0
             scale: btn.badge > 0 ? 1.0 : 0.0
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-            anchors.top: parent.top
-            anchors.right: parent.right
+            anchors.top: btn.top
+            anchors.right: btn.right
             anchors.topMargin: 2
             anchors.rightMargin: 2
             height: Theme.dp(20)
@@ -102,7 +102,7 @@ Rectangle {
         }
 
         ZTip {
-            shown: btnMouse.containsMouse && btn.tip.length > 0
+            shown: btnMouse.containsMouse && btn.tip !== ""
             openDelay: 400
             text: btn.tip
         }
@@ -122,9 +122,9 @@ Rectangle {
 
         Rectangle {
             visible: root.folderStyle === "squircle" && (folder.active || folderMouse.containsMouse)
-            anchors.left: parent.left
+            anchors.left: folder.left
             anchors.leftMargin: root.compact ? -Theme.dp(4) : -Theme.dp(8)
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: folder.verticalCenter
             width: Theme.dp(3)
             height: folder.active ? Theme.dp(20) : Theme.dp(10)
             radius: width / 2
@@ -237,7 +237,7 @@ Rectangle {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: function(mouse) {
+            onClicked: function(mouse: MouseEvent) {
                 if (mouse.button === Qt.RightButton) folder.contextRequested(folder);
                 else folder.clicked();
             }
@@ -282,7 +282,7 @@ Rectangle {
                 }
             }
             ZTip {
-                shown: avatarMouse.containsMouse && !accountMenu.opened && ZaloClient.currentUserName.length > 0
+                shown: avatarMouse.containsMouse && !accountMenu.opened && ZaloClient.currentUserName !== ""
                 openDelay: 400
                 text: ZaloClient.currentUserName
             }
@@ -317,7 +317,7 @@ Rectangle {
             badge: ZaloClient.unreadFriendRequestCount
             onClicked: {
                 ZaloClient.setCurrentNavigationTab("contacts");
-                if (ZaloClient.contactModel.activeCategory.length === 0) {
+                if (ZaloClient.contactModel.activeCategory === "") {
                     ZaloClient.contactModel.setCategoryFilter("friends");
                 }
             }
@@ -361,7 +361,7 @@ Rectangle {
             ColumnLayout {
                 id: folderColumn
                 y: 4
-                width: parent.width
+                width: folderFlick.contentWidth
                 spacing: 4
                 Repeater {
                     model: ZaloClient.labelRows.rows
@@ -563,7 +563,7 @@ Rectangle {
 
                             ZText {
                                 Layout.fillWidth: true
-                                text: ZaloClient.currentUserName.length > 0 ? ZaloClient.currentUserName
+                                text: ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName
                                                                             : I18n.t("Tài khoản Zalo", "Zalo account")
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontSubtitle
@@ -571,7 +571,7 @@ Rectangle {
                             }
                             ZText {
                                 Layout.fillWidth: true
-                                text: ZaloClient.currentUserPhone.length > 0 ? ZaloClient.currentUserPhone
+                                text: ZaloClient.currentUserPhone !== "" ? ZaloClient.currentUserPhone
                                                                              : I18n.t("Xem hồ sơ", "View profile")
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontSmall
@@ -665,7 +665,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "chat"
-                    enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId.length > 0
+                    enabled: ZaloClient.currentNavigationTab === "messages" && ZaloClient.currentConversationId !== ""
                     label: I18n.t("Chụp khung trò chuyện", "Capture chat area")
                     onTriggered: {
                         snipMenu.close();

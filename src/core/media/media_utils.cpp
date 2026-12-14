@@ -43,8 +43,15 @@ QByteArray MediaUtils::generateThumbnailBuffer(const QByteArray& inputBuffer, in
         return QByteArray();
     }
 
-    QImage image;
-    if (!image.loadFromData(inputBuffer)) {
+    QBuffer source;
+    source.setData(inputBuffer);
+    if (!source.open(QIODevice::ReadOnly)) {
+        return QByteArray();
+    }
+    QImageReader reader(&source);
+    reader.setAutoTransform(true);
+    QImage image = reader.read();
+    if (image.isNull()) {
         return QByteArray();
     }
 

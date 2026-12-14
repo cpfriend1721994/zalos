@@ -82,7 +82,7 @@ ColumnLayout {
 
                     ZText {
                         Layout.fillWidth: true
-                        text: ZaloClient.mobileSyncStatus.length > 0
+                        text: ZaloClient.mobileSyncStatus !== ""
                               ? ZaloClient.mobileSyncStatus
                               : I18n.t("Giữ nguyên mọi tin nhắn đang có trên máy tính này.",
                                        "Keeps all messages already on this computer.")
@@ -93,13 +93,14 @@ ColumnLayout {
                 }
 
                 Item {
+                    id: syncButtonSlot
                     visible: syncHead.buttonVisible
                     width: syncHead.buttonWidth
                     height: syncHead.sideBySide ? syncTextCol.implicitHeight : syncBtn.height
 
                     ZButton {
                         id: syncBtn
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: syncButtonSlot.verticalCenter
                         text: ZaloClient.mobileSyncState === 4
                               ? I18n.t("Đồng bộ lại", "Sync again")
                               : (ZaloClient.mobileSyncState === 5
@@ -165,22 +166,22 @@ ColumnLayout {
                 ZCheckBox {
                     text: I18n.t("Ảnh", "Photos")
                     checked: ZaloClient.mediaArchive.autoSavePhotos
-                    onToggled: (v) => ZaloClient.mediaArchive.autoSavePhotos = v
+                    onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSavePhotos = v; }
                 }
                 ZCheckBox {
                     text: I18n.t("Video", "Videos")
                     checked: ZaloClient.mediaArchive.autoSaveVideos
-                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveVideos = v
+                    onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSaveVideos = v; }
                 }
                 ZCheckBox {
                     text: I18n.t("Tệp", "Files")
                     checked: ZaloClient.mediaArchive.autoSaveFiles
-                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveFiles = v
+                    onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSaveFiles = v; }
                 }
                 ZCheckBox {
                     text: I18n.t("Tin thoại", "Voice")
                     checked: ZaloClient.mediaArchive.autoSaveVoice
-                    onToggled: (v) => ZaloClient.mediaArchive.autoSaveVoice = v
+                    onToggled: function(v: bool): void { ZaloClient.mediaArchive.autoSaveVoice = v; }
                 }
             }
         }
@@ -194,7 +195,7 @@ ColumnLayout {
             readonly property list<var> sizeLabels: ["10 MB", "25 MB", "50 MB", "100 MB", "250 MB", "500 MB", I18n.t("Không giới hạn", "Unlimited")]
             model: sizeLabels
             currentIndex: Math.max(0, caps.indexOf(ZaloClient.mediaArchive.maxAutoSaveMb))
-            onActivated: (index) => ZaloClient.mediaArchive.maxAutoSaveMb = mediaCapBox.caps[index]
+            onActivated: function(index: int): void { ZaloClient.mediaArchive.maxAutoSaveMb = mediaCapBox.caps[index]; }
         }
     }
 
@@ -229,11 +230,11 @@ ColumnLayout {
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.dp(12)
-                ZCheckBox { id: expMessages; checked: true; text: I18n.t("Tin nhắn", "Messages"); onToggled: (v) => expMessages.checked = v }
-                ZCheckBox { id: expPhotos; checked: true; text: I18n.t("Ảnh", "Photos"); onToggled: (v) => expPhotos.checked = v }
-                ZCheckBox { id: expVideos; checked: true; text: I18n.t("Video", "Videos"); onToggled: (v) => expVideos.checked = v }
-                ZCheckBox { id: expFiles; checked: true; text: I18n.t("Tệp", "Files"); onToggled: (v) => expFiles.checked = v }
-                ZCheckBox { id: expVoice; checked: true; text: I18n.t("Tin thoại", "Voice"); onToggled: (v) => expVoice.checked = v }
+                ZCheckBox { id: expMessages; checked: true; text: I18n.t("Tin nhắn", "Messages"); onToggled: function(v: bool): void { expMessages.checked = v; } }
+                ZCheckBox { id: expPhotos; checked: true; text: I18n.t("Ảnh", "Photos"); onToggled: function(v: bool): void { expPhotos.checked = v; } }
+                ZCheckBox { id: expVideos; checked: true; text: I18n.t("Video", "Videos"); onToggled: function(v: bool): void { expVideos.checked = v; } }
+                ZCheckBox { id: expFiles; checked: true; text: I18n.t("Tệp", "Files"); onToggled: function(v: bool): void { expFiles.checked = v; } }
+                ZCheckBox { id: expVoice; checked: true; text: I18n.t("Tin thoại", "Voice"); onToggled: function(v: bool): void { expVoice.checked = v; } }
             }
 
             ZText {
@@ -290,21 +291,22 @@ ColumnLayout {
             }
 
             Rectangle {
+                id: transferTrack
                 visible: ZaloClient.dataTransfer.busy
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(6)
                 radius: Theme.dp(3)
                 color: ThemeManager.controlBorderColor
                 Rectangle {
-                    width: parent.width * Math.max(0.02, ZaloClient.dataTransfer.progress)
-                    height: parent.height
+                    width: transferTrack.width * Math.max(0.02, ZaloClient.dataTransfer.progress)
+                    height: transferTrack.height
                     radius: Theme.dp(3)
                     color: Theme.zaloBlue
                 }
             }
 
             ZText {
-                visible: ZaloClient.dataTransfer.statusText.length > 0
+                visible: ZaloClient.dataTransfer.statusText !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: ZaloClient.dataTransfer.statusText

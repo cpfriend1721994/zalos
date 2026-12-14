@@ -138,7 +138,7 @@ ZDialog {
 
         ZEmptyState {
             anchors.centerIn: parent
-            width: parent.width - Theme.dp(24)
+            width: memberList.contentItem.width - Theme.dp(24)
             visible: memberList.count === 0
             iconName: "search"
             title: I18n.t("Không tìm thấy hội thoại", "No matching chats")

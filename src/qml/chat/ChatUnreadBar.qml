@@ -2,11 +2,12 @@ import QtQuick
 import Zalos
 
 Item {
+    id: unreadBar
     implicitHeight: visible ? Theme.dp(28) : 0
 
     Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        width: parent.width
+        anchors.verticalCenter: unreadBar.verticalCenter
+        width: unreadBar.width
         height: 1
         color: Theme.zaloBlue
         opacity: 0.35

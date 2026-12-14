@@ -24,7 +24,7 @@ Item {
     property string qrBankName: ""
     property string qrAccount: ""
     property string qrHolder: ""
-    readonly property bool inConversation: ZaloClient.currentConversationId.length > 0
+    readonly property bool inConversation: ZaloClient.currentConversationId !== ""
     readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccountList.count))
     readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp(10) + Theme.dp(128)
     BankQrView {
@@ -121,8 +121,8 @@ Item {
             root.selectedBankName = hint.bankName;
         }
         root.numberText = hint.accountNumber;
-        if (hint.holderName.length > 0) root.holderText = hint.holderName;
-        root.hintLine = I18n.t("Đã nhận diện: ", "Detected: ") + (hint.bankName.length > 0 ? hint.bankName : I18n.t("chưa rõ ngân hàng", "bank not recognised"))
+        if (hint.holderName !== "") root.holderText = hint.holderName;
+        root.hintLine = I18n.t("Đã nhận diện: ", "Detected: ") + (hint.bankName !== "" ? hint.bankName : I18n.t("chưa rõ ngân hàng", "bank not recognised"))
                         + " · " + hint.accountNumber;
     }
 
@@ -558,7 +558,7 @@ Item {
                                     }
                                     ZText {
                                         Layout.fillWidth: true
-                                        visible: accountRow.account.nameAccBank.length > 0
+                                        visible: accountRow.account.nameAccBank !== ""
                                         text: accountRow.account.nameAccBank
                                         elide: Text.ElideRight
                                         font.pixelSize: Theme.fontCaption

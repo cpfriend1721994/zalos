@@ -90,7 +90,7 @@ T.ApplicationWindow {
         const pct = delta === 0 ? ZaloClient.resetInterfaceScale() : ZaloClient.stepInterfaceScale(delta);
         mainWindow.showScaleNotice(pct);
     }
-    readonly property bool inActiveCall: !!(ZaloClient.calls && ZaloClient.calls.phase.length > 0 && ZaloClient.calls.phase !== "ended")
+    readonly property bool inActiveCall: !!(ZaloClient.calls.phase !== "" && ZaloClient.calls.phase !== "ended")
     property bool forceQuit: false
     property int preHideVisibility: Window.AutomaticVisibility
     property int preScreenshotVisibility: Window.AutomaticVisibility
@@ -255,7 +255,7 @@ T.ApplicationWindow {
         }
     }
 
-    onClosing: (close) => {
+    onClosing: function(close: CloseEvent) {
         if (mainWindow.forceQuit) return;
         mainWindow.recordGeometry();
         if (mainWindow.inActiveCall) {
@@ -352,7 +352,7 @@ T.ApplicationWindow {
                 }
 
                 ZText {
-                    text: ZaloClient.loginStatusMessage.length > 0 ? ZaloClient.loginStatusMessage
+                    text: ZaloClient.loginStatusMessage !== "" ? ZaloClient.loginStatusMessage
                                                                  : I18n.t("Đang kết nối tới máy chủ...", "Connecting to server...")
                     color: ThemeManager.secondaryTextColor
                 }
@@ -515,7 +515,7 @@ T.ApplicationWindow {
     }
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("composer.voice")
-        enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId.length > 0
+        enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""
         onActivated: {
             if (ZaloClient.voiceRecorder.recording) ZaloClient.voiceRecorder.stop();
             else ZaloClient.voiceRecorder.start();
@@ -597,11 +597,11 @@ T.ApplicationWindow {
         property string requestMessage: ""
         visible: false
         z: 2502
-        anchors.right: parent.right
+        anchors.right: mainWindow.contentItem.right
         anchors.rightMargin: Theme.dp(16)
-        anchors.top: parent.top
+        anchors.top: mainWindow.contentItem.top
         anchors.topMargin: Theme.dp(16)
-        width: Math.min(parent.width - Theme.dp(32), Theme.dp(360))
+        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), Theme.dp(360))
         height: friendToastRow.implicitHeight + Theme.dp(18)
         radius: Theme.radiusMedium
         color: ThemeManager.surfaceColor
@@ -625,7 +625,7 @@ T.ApplicationWindow {
                 spacing: Theme.dp(2)
                 ZText {
                     Layout.fillWidth: true
-                    text: friendToast.senderName.length > 0
+                    text: friendToast.senderName !== ""
                           ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
                           : I18n.t("Có lời mời kết bạn mới", "New friend request")
                     font.pixelSize: Theme.fontSmall
@@ -633,7 +633,7 @@ T.ApplicationWindow {
                     elide: Text.ElideRight
                 }
                 ZText {
-                    visible: friendToast.requestMessage.length > 0
+                    visible: friendToast.requestMessage !== ""
                     Layout.fillWidth: true
                     text: friendToast.requestMessage
                     font.pixelSize: Theme.fontCaption
@@ -673,12 +673,12 @@ T.ApplicationWindow {
     Rectangle {
         id: undoDeleteBar
         objectName: "undoDeleteBar"
-        visible: ZaloClient.pendingDeleteConversation.length > 0
+        visible: ZaloClient.pendingDeleteConversation !== ""
         z: 2501
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
+        anchors.bottom: mainWindow.contentItem.bottom
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
-        width: Math.min(parent.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
+        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
         radius: Theme.dp(8)
         color: ThemeManager.surfaceColor
@@ -721,12 +721,12 @@ T.ApplicationWindow {
             function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
         }
         z: 2501
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
+        anchors.bottom: mainWindow.contentItem.bottom
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
                               + (undoDeleteBar.visible ? undoDeleteBar.height + Theme.dp(8) : 0)
                               + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
-        width: Math.min(parent.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
+        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
         radius: Theme.dp(8)
         color: ThemeManager.surfaceColor
@@ -758,10 +758,10 @@ T.ApplicationWindow {
         objectName: "noticeBox"
         visible: false
         z: 2500
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
+        anchors.bottom: mainWindow.contentItem.bottom
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
-        width: Math.min(parent.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
+        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
         height: noticeText.implicitHeight + Theme.dp(20)
         radius: Theme.dp(8)
         color: ThemeManager.surfaceColor
@@ -772,7 +772,7 @@ T.ApplicationWindow {
             id: noticeText
             objectName: "noticeText"
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - Theme.dp(32))
+            width: Math.min(implicitWidth, noticeBox.width - Theme.dp(32))
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: Theme.fontSmall
@@ -868,7 +868,7 @@ T.ApplicationWindow {
     LazyOverlay {
         id: callOverlayLoader
         z: 2000
-        active: !!(ZaloClient.calls && ZaloClient.calls.phase.length > 0)
+        active: !!(ZaloClient.calls.phase !== "")
         source: active ? Qt.resolvedUrl("call/CallOverlay.qml") : ""
     }
 
@@ -913,14 +913,14 @@ T.ApplicationWindow {
             Layout.fillWidth: true
             checked: false
             text: I18n.t("Xóa ảnh, video và tệp đã tự lưu trên máy", "Delete auto-saved photos, videos and files on this computer")
-            onToggled: (v) => clearMediaOnLogoutCheck.checked = v
+            onToggled: function(v: bool) { clearMediaOnLogoutCheck.checked = v; }
         }
         onAccepted: ZaloClient.logout(clearMediaOnLogoutCheck.checked)
     }
 
     Connections {
         target: ZaloClient.ui
-        function onLogoutConfirmRequested() {
+        function onLogoutConfirmRequested(): void {
             ZaloClient.ui.closeSettings();
             clearMediaOnLogoutCheck.checked = false;
             logoutConfirmDialog.open();

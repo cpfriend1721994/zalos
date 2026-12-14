@@ -5,7 +5,6 @@ import Zalos
 
 Item {
     id: root
-    readonly property bool windowShowing: UiWindow.showing
     property url source: ""
     readonly property AnimatedImage anim: animLoader.item as AnimatedImage
     readonly property bool animReady: root.anim !== null && root.anim.status === Image.Ready
@@ -48,7 +47,7 @@ Item {
         id: autoRetryTimer
         repeat: false
         onTriggered: {
-            if (!root.visible || root.pooled || !root.windowShowing || img.status !== Image.Error) return;
+            if (!root.visible || root.pooled || !UiWindow.showing || img.status !== Image.Error) return;
             const src = root.source;
             const raw = TextUtils.urlText(src);
             if (raw === "" || ZaloClient.isMediaTooLarge(raw)) return;
@@ -101,7 +100,7 @@ Item {
             height: Theme.dp(20)
             active: img.status === Image.Loading
                     && !root.animReady && root.width >= 48 && root.height >= 48
-                    && root.visible && root.windowShowing && !root.pooled
+                    && root.visible && UiWindow.showing && !root.pooled
             source: active ? Qt.resolvedUrl("ZBusyIndicator.qml") : ""
         }
         ZIcon {
@@ -140,7 +139,7 @@ Item {
                 } else if (status === Image.Error && !root.animReady) {
                     root.maskArmed = false;
                     const raw = TextUtils.urlText(root.source);
-                    if (root.autoRetryRecent && root.visible && !root.pooled && root.windowShowing
+                    if (root.autoRetryRecent && root.visible && !root.pooled && UiWindow.showing
                             && root.autoRetryAttempt < 3 && raw !== "" && !ZaloClient.isMediaTooLarge(raw)) {
                         autoRetryTimer.interval = root.autoRetryAttempt === 0 ? 2000 : (root.autoRetryAttempt === 1 ? 5000 : 10000);
                         autoRetryTimer.restart();
@@ -160,7 +159,7 @@ Item {
                 cache: false
                 smooth: true
                 fillMode: img.fillMode
-                playing: root.animate && status === Image.Ready && root.visible && root.windowShowing
+                playing: root.animate && status === Image.Ready && root.visible && UiWindow.showing
                 visible: status === Image.Ready
             }
         }
@@ -179,12 +178,13 @@ Item {
         anchors.fill: parent
         visible: root.masked
         Rectangle {
+            id: maskRect
             anchors.fill: parent
             radius: root.radius
             Rectangle {
                 visible: root.topOnly
-                anchors.bottom: parent.bottom
-                width: parent.width
+                anchors.bottom: maskRect.bottom
+                width: maskRect.width
                 height: root.radius
             }
         }

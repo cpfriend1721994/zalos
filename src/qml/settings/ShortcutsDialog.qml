@@ -241,6 +241,7 @@ Item {
             }
 
             Flickable {
+                id: shortcutsFlick
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -251,7 +252,7 @@ Item {
 
                 Row {
                     id: columns
-                    width: parent.width
+                    width: shortcutsFlick.width
                     spacing: root.columnGap
 
                     readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)

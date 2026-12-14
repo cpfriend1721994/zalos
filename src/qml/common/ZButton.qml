@@ -46,8 +46,8 @@ T.Button {
             anchors.centerIn: parent
             spacing: Theme.dp(6)
             ZIcon {
-                visible: control.iconName.length > 0
-                anchors.verticalCenter: parent.verticalCenter
+                visible: control.iconName !== ""
+                anchors.verticalCenter: row.verticalCenter
                 name: control.iconName
                 size: 16
                 color: label.color
@@ -55,7 +55,7 @@ T.Button {
             Text {
                 textFormat: Text.PlainText
                 id: label
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: row.verticalCenter
                 text: control.text
                 font: control.font
                 color: control.themedDisabled ? ThemeManager.disabledButtonTextColor

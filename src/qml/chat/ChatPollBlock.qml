@@ -27,7 +27,7 @@ ColumnLayout {
     readonly property string settingsEn: root.loaded ? root.poll.settingsCardEn : ""
     readonly property int voterCount: root.loaded ? root.poll.voterCount : 0
     readonly property string lockReason: root.loaded ? root.poll.lockReason : ""
-    readonly property string action: root.loaded && root.poll.action.length > 0 ? root.poll.action : "vote"
+    readonly property string action: root.loaded && root.poll.action !== "" ? root.poll.action : "vote"
     readonly property int optionCount: root.poll.options.length
     readonly property string pollTextVi: root.extra.pollTextVi
     readonly property string pollTextEn: root.extra.pollTextEn
@@ -124,7 +124,7 @@ ColumnLayout {
         }
 
         ZText {
-            visible: root.actor.length > 0
+            visible: root.actor !== ""
             Layout.alignment: Qt.AlignTop
             Layout.maximumWidth: 160
             text: root.actor
@@ -136,7 +136,7 @@ ColumnLayout {
         ZText {
             Layout.maximumWidth: root.availableWidth - 280
             wrapMode: Text.Wrap
-            text: root.actionText + (root.shortQuestion.length > 0 ? " “" + root.shortQuestion + "”" : "")
+            text: root.actionText + (root.shortQuestion !== "" ? " “" + root.shortQuestion + "”" : "")
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
@@ -182,9 +182,9 @@ ColumnLayout {
 
         ColumnLayout {
             id: cardCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.left: card.left
+            anchors.right: card.right
+            anchors.top: card.top
             anchors.margins: 14
             spacing: 8
 
@@ -200,7 +200,7 @@ ColumnLayout {
 
             ZText {
                 readonly property string value: I18n.t(root.settingsVi, root.settingsEn)
-                visible: value.length > 0
+                visible: value !== ""
                 Layout.fillWidth: true
                 text: value
                 wrapMode: Text.Wrap
@@ -262,8 +262,8 @@ ColumnLayout {
 
                     Rectangle {
                         visible: !root.hideResults
-                        width: parent.width * optRow.modelData.weight
-                        height: parent.height
+                        width: optRow.width * optRow.modelData.weight
+                        height: optRow.height
                         radius: Theme.dp(8)
                         color: Theme.zaloBlueLight
                     }

@@ -17,7 +17,7 @@ ColumnLayout {
         fontOptions.clear();
         const desktop = ThemeManager.desktopFontFamily;
         fontOptions.append("", I18n.t("Mặc định (%1)", "Default (%1)").arg(ThemeManager.defaultFontFamily), ThemeManager.defaultFontFamily);
-        fontOptions.append(":desktop", desktop.length > 0 ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
+        fontOptions.append(":desktop", desktop !== "" ? I18n.t("Theo hệ thống (%1)", "Follow system (%1)").arg(desktop)
                                                           : I18n.t("Theo hệ thống", "Follow system"), desktop);
         fontOptions.appendFontFamilies(ThemeManager.availableFontFamilies(), ThemeManager.fontChoice);
     }
@@ -104,39 +104,46 @@ ColumnLayout {
                 previewColor: lightFrameColor
                 onChosen: ThemeManager.setThemeMode(0)
 
-                Rectangle {
-                    x: 4; y: 4
-                    width: 22
-                    height: parent.height - 8
-                    radius: Theme.radiusSmall
-                    readonly property color lightRailColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "rail")
-                    color: lightRailColor
+                Item {
+                    id: lightPreview
+                    anchors.fill: parent
 
                     Rectangle {
-                        width: 10; height: 10; radius: width / 2
-                        color: appearanceTab.previewFor(0, ThemeManager.lightVariant, "surface")
-                        anchors.top: parent.top
-                        anchors.topMargin: 4
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        id: lightRail
+                        x: 4; y: 4
+                        width: 22
+                        height: lightPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color lightRailColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "rail")
+                        color: lightRailColor
+
+                        Rectangle {
+                            width: 10; height: 10; radius: width / 2
+                            color: appearanceTab.previewFor(0, ThemeManager.lightVariant, "surface")
+                            anchors.top: lightRail.top
+                            anchors.topMargin: 4
+                            anchors.horizontalCenter: lightRail.horizontalCenter
+                        }
                     }
-                }
-
-                Rectangle {
-                    x: 30; y: 4
-                    width: parent.width - 34
-                    height: parent.height - 8
-                    radius: Theme.radiusSmall
-                    readonly property color lightChatColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "chat")
-                    color: lightChatColor
 
                     Rectangle {
-                        width: Math.min(44, parent.width - 16); height: 18; radius: Theme.radiusSmall
-                        readonly property color lightBubbleColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "bubbleMine")
-                        color: lightBubbleColor
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 8
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        id: lightChat
+                        x: 30; y: 4
+                        width: lightPreview.width - 34
+                        height: lightPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color lightChatColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "chat")
+                        color: lightChatColor
+
+                        Rectangle {
+                            width: Math.min(44, lightChat.width - 16); height: 18; radius: Theme.radiusSmall
+                            readonly property color lightBubbleColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "bubbleMine")
+                            color: lightBubbleColor
+                            anchors.bottom: lightChat.bottom
+                            anchors.bottomMargin: 8
+                            anchors.right: lightChat.right
+                            anchors.rightMargin: 8
+                        }
                     }
                 }
             }
@@ -149,39 +156,46 @@ ColumnLayout {
                 previewColor: darkFrameColor
                 onChosen: ThemeManager.setThemeMode(1)
 
-                Rectangle {
-                    x: 4; y: 4
-                    width: 22
-                    height: parent.height - 8
-                    radius: Theme.radiusSmall
-                    readonly property color darkRailColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "rail")
-                    color: darkRailColor
+                Item {
+                    id: darkPreview
+                    anchors.fill: parent
 
                     Rectangle {
-                        width: 10; height: 10; radius: width / 2
-                        color: appearanceTab.previewFor(1, ThemeManager.darkVariant, "surface")
-                        anchors.top: parent.top
-                        anchors.topMargin: 4
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        id: darkRail
+                        x: 4; y: 4
+                        width: 22
+                        height: darkPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color darkRailColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "rail")
+                        color: darkRailColor
+
+                        Rectangle {
+                            width: 10; height: 10; radius: width / 2
+                            color: appearanceTab.previewFor(1, ThemeManager.darkVariant, "surface")
+                            anchors.top: darkRail.top
+                            anchors.topMargin: 4
+                            anchors.horizontalCenter: darkRail.horizontalCenter
+                        }
                     }
-                }
-
-                Rectangle {
-                    x: 30; y: 4
-                    width: parent.width - 34
-                    height: parent.height - 8
-                    radius: Theme.radiusSmall
-                    readonly property color darkChatColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "chat")
-                    color: darkChatColor
 
                     Rectangle {
-                        width: Math.min(44, parent.width - 16); height: 18; radius: Theme.radiusSmall
-                        readonly property color darkBubbleColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "bubbleMine")
-                        color: darkBubbleColor
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 8
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        id: darkChat
+                        x: 30; y: 4
+                        width: darkPreview.width - 34
+                        height: darkPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color darkChatColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "chat")
+                        color: darkChatColor
+
+                        Rectangle {
+                            width: Math.min(44, darkChat.width - 16); height: 18; radius: Theme.radiusSmall
+                            readonly property color darkBubbleColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "bubbleMine")
+                            color: darkBubbleColor
+                            anchors.bottom: darkChat.bottom
+                            anchors.bottomMargin: 8
+                            anchors.right: darkChat.right
+                            anchors.rightMargin: 8
+                        }
                     }
                 }
             }
@@ -195,39 +209,46 @@ ColumnLayout {
                 previewColor: systemFrameColor
                 onChosen: ThemeManager.setThemeMode(2)
 
-                Rectangle {
-                    x: 4; y: 4
-                    width: 22
-                    height: parent.height - 8
-                    radius: Theme.radiusSmall
-                    readonly property color systemRailColor: ThemeManager.systemPreviewColor("rail")
-                    color: systemRailColor
+                Item {
+                    id: systemPreview
+                    anchors.fill: parent
 
                     Rectangle {
-                        width: 10; height: 10; radius: width / 2
-                        color: ThemeManager.systemPreviewDark() ? "#64748B" : "#FFFFFF"
-                        anchors.top: parent.top
-                        anchors.topMargin: 4
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        id: systemRail
+                        x: 4; y: 4
+                        width: 22
+                        height: systemPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color systemRailColor: ThemeManager.systemPreviewColor("rail")
+                        color: systemRailColor
+
+                        Rectangle {
+                            width: 10; height: 10; radius: width / 2
+                            color: ThemeManager.systemPreviewDark() ? "#64748B" : "#FFFFFF"
+                            anchors.top: systemRail.top
+                            anchors.topMargin: 4
+                            anchors.horizontalCenter: systemRail.horizontalCenter
+                        }
                     }
-                }
-
-                Rectangle {
-                    x: 30; y: 4
-                    width: parent.width - 34
-                    height: parent.height - 8
-                    radius: Theme.radiusSmall
-                    readonly property color systemChatColor: ThemeManager.systemPreviewColor("chat")
-                    color: systemChatColor
 
                     Rectangle {
-                        width: Math.min(44, parent.width - 16); height: 18; radius: Theme.radiusSmall
-                        readonly property color systemBubbleColor: ThemeManager.systemPreviewColor("bubbleMine")
-                        color: systemBubbleColor
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 8
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        id: systemChat
+                        x: 30; y: 4
+                        width: systemPreview.width - 34
+                        height: systemPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color systemChatColor: ThemeManager.systemPreviewColor("chat")
+                        color: systemChatColor
+
+                        Rectangle {
+                            width: Math.min(44, systemChat.width - 16); height: 18; radius: Theme.radiusSmall
+                            readonly property color systemBubbleColor: ThemeManager.systemPreviewColor("bubbleMine")
+                            color: systemBubbleColor
+                            anchors.bottom: systemChat.bottom
+                            anchors.bottomMargin: 8
+                            anchors.right: systemChat.right
+                            anchors.rightMargin: 8
+                        }
                     }
                 }
             }
@@ -324,10 +345,11 @@ ColumnLayout {
             subtitle: I18n.t("Zalos tự vẽ thanh tiêu đề và các nút thu nhỏ, phóng to, đóng. Bật nếu cửa sổ không có thanh tiêu đề.",
                              "Zalos draws its own title bar with minimize, maximize and close buttons. Turn on if the window has no title bar.")
             checked: ZaloClient.customWindowFrame
-            onToggled: (value) => ZaloClient.customWindowFrame = value
+            onToggled: function(value: bool): void { ZaloClient.customWindowFrame = value; }
         }
 
         Rectangle {
+            id: frameRestartCard
             visible: ZaloClient.windowFrameRestartRequired
             Layout.fillWidth: true
             implicitHeight: frameRestartRow.implicitHeight + 16
@@ -338,9 +360,9 @@ ColumnLayout {
 
             RowLayout {
                 id: frameRestartRow
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: frameRestartCard.left
+                anchors.right: frameRestartCard.right
+                anchors.verticalCenter: frameRestartCard.verticalCenter
                 anchors.margins: 12
                 spacing: 10
 
@@ -391,7 +413,7 @@ ColumnLayout {
         WheelHandler {
             enabled: scaleCard.cardFocused || scaleHover.hovered
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: (event) => {
+            onWheel: function(event: WheelEvent): void {
                 scaleCard.wheelDeltaAccum += event.angleDelta.y;
                 if (Math.abs(scaleCard.wheelDeltaAccum) >= 120) {
                     const steps = scaleCard.wheelDeltaAccum > 0 ? 1 : -1;
@@ -402,16 +424,16 @@ ColumnLayout {
             }
         }
 
-        Keys.onUpPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-        Keys.onRightPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-        Keys.onDownPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
-        Keys.onLeftPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+        Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+        Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+        Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+        Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
 
         ColumnLayout {
             id: scaleCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: scaleCard.left
+            anchors.right: scaleCard.right
+            anchors.verticalCenter: scaleCard.verticalCenter
             anchors.margins: Theme.dp(14)
             spacing: Theme.dp(10)
 
@@ -510,10 +532,10 @@ ColumnLayout {
                             }
                         }
 
-                        Keys.onUpPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-                        Keys.onRightPressed: (event) => { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
-                        Keys.onDownPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
-                        Keys.onLeftPressed: (event) => { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+                        Keys.onUpPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+                        Keys.onRightPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(1); event.accepted = true; }
+                        Keys.onDownPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
+                        Keys.onLeftPressed: function(event: KeyEvent): void { ZaloClient.stepInterfaceScale(-1); event.accepted = true; }
 
                         background: Item {
                             id: scaleBackground
@@ -543,8 +565,8 @@ ColumnLayout {
                                 Rectangle {
                                     required property int index
                                     readonly property real ratio: index / 14.0
-                                    x: Math.round(ratio * (parent.width - width))
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: Math.round(ratio * (scaleBackground.width - width))
+                                    anchors.verticalCenter: scaleBackground.verticalCenter
                                     width: index % 5 === 0 ? Theme.dp(3) : Theme.dp(2)
                                     height: index % 5 === 0 ? Theme.dp(10) : Theme.dp(6)
                                     radius: width / 2
@@ -567,6 +589,7 @@ ColumnLayout {
                     }
 
                     Item {
+                        id: milestoneRow
                         Layout.fillWidth: true
                         implicitHeight: Theme.dp(18)
 
@@ -577,9 +600,9 @@ ColumnLayout {
                                 required property int modelData
                                 readonly property real posRatio: (modelData - 80) / 70.0
                                 readonly property bool isCurrent: Math.round(scaleSlider.value) === modelData
-                                x: Math.max(0, Math.min(parent.width - width, posRatio * parent.width - width / 2))
+                                x: Math.max(0, Math.min(milestoneRow.width - width, posRatio * milestoneRow.width - width / 2))
                                 width: milestoneLabel.implicitWidth + Theme.dp(8)
-                                height: parent.height
+                                height: milestoneRow.height
 
                                 ZText {
                                     id: milestoneLabel
@@ -654,7 +677,7 @@ ColumnLayout {
             fontFamilyRole: "family"
             model: fontOptions
             currentIndex: fontOptions.count > 0 ? fontOptions.indexOfValue(ThemeManager.fontChoice) : 0
-            onActivated: (index) => ThemeManager.fontChoice = fontOptions.valueAt(index)
+            onActivated: function(index: int): void { ThemeManager.fontChoice = fontOptions.valueAt(index); }
         }
     }
 }
