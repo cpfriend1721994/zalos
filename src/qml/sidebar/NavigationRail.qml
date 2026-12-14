@@ -371,8 +371,9 @@ Rectangle {
                         row: modelData
                         active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id
                         onClicked: {
+                            const exit = ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id;
                             ZaloClient.setCurrentNavigationTab("messages");
-                            ZaloClient.conversationModel.setLabelFilter(modelData.id);
+                            ZaloClient.conversationModel.setLabelFilter(exit ? 0 : modelData.id);
                         }
                     }
                 }

@@ -1600,7 +1600,7 @@ private:
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
     QString m_labelFolderStyle{QStringLiteral("classic")};
-    QString m_labelFolderBadge{QStringLiteral("initials")};
+    QString m_labelFolderBadge{QStringLiteral("tag")};
     bool m_labelFolderShowCount{false};
     bool m_composerCompact{true};
     QString m_mapProvider{QStringLiteral("google")};

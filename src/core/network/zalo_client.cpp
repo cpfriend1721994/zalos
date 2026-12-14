@@ -935,12 +935,12 @@ void ZaloClient::loadSession() {
     } else {
         m_labelFolderStyle = QStringLiteral("classic");
     }
-    const QString folderBadge = settings.value("settings/labelFolderBadge", QStringLiteral("initials")).toString();
+    const QString folderBadge = settings.value("settings/labelFolderBadge", QStringLiteral("tag")).toString();
     if (folderBadge == QLatin1String("initials") || folderBadge == QLatin1String("folder")
         || folderBadge == QLatin1String("tag")) {
         m_labelFolderBadge = folderBadge;
     } else {
-        m_labelFolderBadge = QStringLiteral("initials");
+        m_labelFolderBadge = QStringLiteral("tag");
     }
     m_labelFolderShowCount = settings.value("settings/labelFolderShowCount", false).toBool();
     m_composerCompact = settings.value("settings/composerCompact", true).toBool();

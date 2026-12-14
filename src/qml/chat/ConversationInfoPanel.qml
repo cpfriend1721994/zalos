@@ -24,8 +24,11 @@ Rectangle {
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
     readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
-    readonly property int quickActionCount: 2 + (ZaloClient.currentConversationIsGroup ? 1 : 0)
-        + (ZaloClient.currentConversationCanShareContact ? 1 : 0) + (ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
+    readonly property int quickActionCount: 3 + (ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
+    readonly property LabelView currentLabel: {
+        ZaloClient.labelRows.revision;
+        return ZaloClient.labelRows.labelById(ZaloClient.labels.labelOf(ZaloClient.currentConversationId));
+    }
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
 
     property list<var> members
@@ -440,55 +443,6 @@ Rectangle {
         anchors.leftMargin: root.compactWindow ? 0 : 1
         spacing: 0
 
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(56)
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: root.compactWindow ? Theme.dp(8) : Theme.dp(16)
-                anchors.rightMargin: Theme.dp(12)
-                spacing: Theme.dp(8)
-
-                ZIconButton {
-                    objectName: "infoBackButton"
-                    visible: root.compactWindow
-                    iconName: "arrow_left"
-                    iconSize: 16
-                    tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
-                    onClicked: ZaloClient.ui.toggleConversationInfo()
-                }
-
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Thông tin hội thoại", "Conversation info")
-                    font.pixelSize: Theme.fontSubtitle
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                ZIconButton {
-                    visible: !root.compactWindow
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    Layout.preferredWidth: Theme.dp(28)
-                    Layout.preferredHeight: Theme.dp(28)
-                    iconName: "close"
-                    iconSize: 16
-                    iconColor: ThemeManager.secondaryTextColor
-                    tooltip: I18n.t("Đóng", "Close")
-                    onClicked: ZaloClient.ui.toggleConversationInfo()
-                }
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 1
-                color: ThemeManager.borderColor
-            }
-        }
-
         ZScrollView {
             id: bodyScroll
             objectName: "infoScroll"
@@ -504,7 +458,35 @@ Rectangle {
                 width: bodyScroll.availableWidth
                 spacing: Theme.dp(16)
 
-                Item { Layout.preferredHeight: 4 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.dp(8)
+                    Layout.rightMargin: Theme.dp(8)
+                    Layout.topMargin: Theme.dp(4)
+                    spacing: 0
+
+                    ZIconButton {
+                        objectName: "infoBackButton"
+                        visible: root.compactWindow
+                        iconName: "arrow_left"
+                        iconSize: 16
+                        tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
+                        onClicked: ZaloClient.ui.toggleConversationInfo()
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    ZIconButton {
+                        visible: !root.compactWindow
+                        Layout.preferredWidth: Theme.dp(28)
+                        Layout.preferredHeight: Theme.dp(28)
+                        iconName: "close"
+                        iconSize: 16
+                        iconColor: ThemeManager.secondaryTextColor
+                        tooltip: I18n.t("Đóng", "Close")
+                        onClicked: ZaloClient.ui.toggleConversationInfo()
+                    }
+                }
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -688,6 +670,34 @@ Rectangle {
                             }
                         }
                     }
+
+                    Rectangle {
+                        objectName: "infoLabelChip"
+                        visible: root.hasConversation && root.currentLabel !== null
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: labelChipRow.implicitWidth + Theme.dp(16)
+                        implicitHeight: Theme.dp(24)
+                        radius: height / 2
+                        color: ThemeManager.inputFillColor
+                        border.color: ThemeManager.borderColor
+                        border.width: 1
+
+                        RowLayout {
+                            id: labelChipRow
+                            anchors.centerIn: parent
+                            spacing: Theme.dp(6)
+                            Rectangle {
+                                Layout.preferredWidth: Theme.dp(8)
+                                Layout.preferredHeight: Theme.dp(8)
+                                radius: width / 2
+                                color: root.currentLabel !== null ? root.currentLabel.dotColor : "transparent"
+                            }
+                            ZText {
+                                text: root.currentLabel !== null ? root.currentLabel.text : ""
+                                font.pixelSize: Theme.fontSmall
+                            }
+                        }
+                    }
                 }
 
                 RowLayout {
@@ -715,29 +725,35 @@ Rectangle {
 
                     QuickAction {
                         Layout.preferredWidth: root.quickActionWidth
-                        visible: ZaloClient.currentConversationIsGroup
-                        actionEnabled: root.hasConversation
-                        iconName: "poll"
-                        caption: I18n.t("Bình chọn", "Poll")
-                        onTriggered: ZaloClient.ui.openCreatePollModal()
-                    }
-
-                    QuickAction {
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: ZaloClient.currentConversationCanShareContact
-                        actionEnabled: root.hasConversation
-                        iconName: "contact_card"
-                        caption: I18n.t("Chia sẻ danh thiếp", "Share card")
-                        onTriggered: ZaloClient.openShareCard(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
-                    }
-
-                    QuickAction {
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: ZaloClient.currentConversationCanCreateGroup
+                        visible: ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationCanCreateGroup
                         actionEnabled: root.hasConversation
                         iconName: "group_add"
-                        caption: ZaloClient.currentConversationIsGroup ? I18n.t("Thêm thành viên", "Add member") : I18n.t("Tạo nhóm", "Create group")
-                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId) : ZaloClient.ui.openCreateGroup()
+                        caption: I18n.t("Thêm thành viên", "Add member")
+                        onTriggered: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
+                    }
+
+                    QuickAction {
+                        id: hideAction
+                        objectName: "infoHideRow"
+                        property bool hiddenNow: false
+                        property bool canHide: false
+                        function refresh(): void {
+                            hideAction.hiddenNow = ZaloClient.isConversationHidden(ZaloClient.currentConversationId);
+                            hideAction.canHide = ZaloClient.canHideConversation(ZaloClient.currentConversationId);
+                        }
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && (hideAction.hiddenNow || hideAction.canHide)
+                        actionEnabled: root.hasConversation
+                        iconName: hideAction.hiddenNow ? "eye" : "eye_off"
+                        caption: hideAction.hiddenNow ? I18n.t("Bỏ ẩn", "Unhide") : I18n.t("Ẩn trò chuyện", "Hide chat")
+                        onTriggered: ZaloClient.requestHiddenFlow(hideAction.hiddenNow ? "unhide" : "hide",
+                                                                  ZaloClient.currentConversationId, true)
+                        Component.onCompleted: hideAction.refresh()
+                        Connections {
+                            target: ZaloClient
+                            function onConversationFlagsChanged(): void { hideAction.refresh(); }
+                            function onCurrentConversationChanged(): void { hideAction.refresh(); }
+                        }
                     }
                 }
 
@@ -911,49 +927,6 @@ Rectangle {
                 }
 
                 Rectangle {
-                    id: hideRow
-                    objectName: "infoHideRow"
-                    property bool hiddenNow: false
-                    property bool canHide: false
-                    function refresh(): void {
-                        hideRow.hiddenNow = ZaloClient.isConversationHidden(ZaloClient.currentConversationId);
-                        hideRow.canHide = ZaloClient.canHideConversation(ZaloClient.currentConversationId);
-                    }
-                    visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && (hideRow.hiddenNow || hideRow.canHide)
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.preferredHeight: 36
-                    radius: 6
-                    color: hideRowMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.hoverClearColor
-                    Component.onCompleted: hideRow.refresh()
-                    Connections {
-                        target: ZaloClient
-                        function onConversationFlagsChanged() { hideRow.refresh(); }
-                        function onCurrentConversationChanged() { hideRow.refresh(); }
-                    }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 4
-                        spacing: 8
-                        ZIcon { name: hideRow.hiddenNow ? "eye" : "eye_off"; size: 16; color: ThemeManager.secondaryTextColor }
-                        ZText {
-                            Layout.fillWidth: true
-                            text: hideRow.hiddenNow ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
-                                                    : I18n.t("Ẩn trò chuyện", "Hide conversation")
-                        }
-                    }
-                    MouseArea {
-                        id: hideRowMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.requestHiddenFlow(hideRow.hiddenNow ? "unhide" : "hide",
-                                                                ZaloClient.currentConversationId, true)
-                    }
-                }
-
-                Rectangle {
                     visible: root.hasConversation
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
@@ -973,7 +946,7 @@ Rectangle {
                         ZIcon { name: "reminder"; size: 16; color: Theme.zaloBlue }
                         ZText {
                             Layout.fillWidth: true
-                            text: I18n.t("Nhắc hẹn", "Reminders")
+                            text: I18n.t("Nhắc hẹn", "Reminders") + " (" + ZaloClient.reminders.length + ")"
                             font.weight: Font.DemiBold
                         }
                         Rectangle {
@@ -996,15 +969,6 @@ Rectangle {
                         }
                     }
 
-                    ZEmptyState {
-                        objectName: "remindersEmptyState"
-                        visible: ZaloClient.reminders.length === 0
-                        Layout.fillWidth: true
-                        Layout.topMargin: Theme.dp(4)
-                        busy: ZaloClient.isLoadingReminders
-                        title: ZaloClient.isLoadingReminders ? I18n.t("Đang tải…", "Loading…")
-                                                             : I18n.t("Chưa có nhắc hẹn nào", "No reminders yet")
-                    }
 
                     Repeater {
                         model: VariantRowModel { rows: ZaloClient.reminders }
@@ -1302,7 +1266,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "image"; size: 16; color: Theme.zaloBlue }
                         ZText {
-                            text: I18n.t("Ảnh/Video", "Photos/Videos") + (root.sharedMediaCount > 0 ? " (" + root.sharedMediaCount + ")" : "")
+                            text: I18n.t("Ảnh/Video", "Photos/Videos") + " (" + root.sharedMediaCount + ")"
                             font.weight: Font.DemiBold
                         }
                     }
@@ -1361,21 +1325,13 @@ Rectangle {
                             }
                         }
                     }
-                    ZEmptyState {
-                        visible: root.sharedMediaCount === 0
-                        Layout.fillWidth: true
-                        busy: ZaloClient.isLoadingHistory
-                        title: ZaloClient.isLoadingHistory
-                               ? I18n.t("Đang tải ảnh/video…", "Loading photos and videos…")
-                               : I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
-                    }
 
                     RowLayout {
                         Layout.topMargin: 8
                         spacing: 8
                         ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
                         ZText {
-                            text: I18n.t("File", "Files") + (root.sharedFilesCount > 0 ? " (" + root.sharedFilesCount + ")" : "")
+                            text: I18n.t("File", "Files") + " (" + root.sharedFilesCount + ")"
                             font.weight: Font.DemiBold
                         }
                     }
@@ -1399,21 +1355,13 @@ Rectangle {
                             }
                         }
                     }
-                    ZEmptyState {
-                        visible: root.sharedFilesCount === 0
-                        Layout.fillWidth: true
-                        busy: ZaloClient.isLoadingHistory
-                        title: ZaloClient.isLoadingHistory
-                               ? I18n.t("Đang tải tệp…", "Loading files…")
-                               : I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
-                    }
 
                     RowLayout {
                         Layout.topMargin: 8
                         spacing: 8
                         ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
                         ZText {
-                            text: I18n.t("Link", "Links") + (root.sharedLinksCount > 0 ? " (" + root.sharedLinksCount + ")" : "")
+                            text: I18n.t("Link", "Links") + " (" + root.sharedLinksCount + ")"
                             font.weight: Font.DemiBold
                         }
                     }
@@ -1437,14 +1385,6 @@ Rectangle {
                                 onClicked: ZaloClient.openLink(linkView.url)
                             }
                         }
-                    }
-                    ZEmptyState {
-                        visible: root.sharedLinksCount === 0
-                        Layout.fillWidth: true
-                        busy: ZaloClient.isLoadingHistory
-                        title: ZaloClient.isLoadingHistory
-                               ? I18n.t("Đang tải liên kết…", "Loading links…")
-                               : I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
                     }
                 }
 

@@ -788,6 +788,7 @@ Rectangle {
             spacing: 0
 
             ChatHeaderBar {
+                id: chatHeaderBar
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(56)
                 docsOpen: root.docsMode
@@ -2624,15 +2625,30 @@ Rectangle {
                     }
                 }
                 ZMenuRow {
-                    visible: ZaloClient.currentConversationCanCreateGroup
+                    visible: ZaloClient.currentConversationCanCreateGroup && ZaloClient.currentConversationIsGroup
                     icon: "user_add"
-                    label: ZaloClient.currentConversationIsGroup
-                        ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
-                        : I18n.t("Tạo nhóm với người này", "Create group with this person")
+                    label: I18n.t("Thêm thành viên vào nhóm", "Add member to group")
                     onTriggered: {
                         headerMoreMenu.close();
-                        if (ZaloClient.currentConversationIsGroup) ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId);
-                        else ZaloClient.ui.openCreateGroup();
+                        ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId);
+                    }
+                }
+                ZMenuRow {
+                    visible: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup
+                    icon: "group_add"
+                    label: I18n.t("Thêm vào nhóm", "Add to groups")
+                    onTriggered: {
+                        headerMoreMenu.close();
+                        chatHeaderBar.openAddToGroups();
+                    }
+                }
+                ZMenuRow {
+                    visible: ZaloClient.currentConversationCanShareContact
+                    icon: "contact_card"
+                    label: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                    onTriggered: {
+                        headerMoreMenu.close();
+                        ZaloClient.openShareCard(ZaloClient.currentConversationId, ZaloClient.currentConversationName);
                     }
                 }
                 ZMenuRow {

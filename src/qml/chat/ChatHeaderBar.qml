@@ -12,6 +12,10 @@ Rectangle {
     property bool searchOpen: false
     property bool docsOpen: false
     signal docsToggleRequested()
+    function openAddToGroups(): void {
+        addToGroupsLoader.wanted = true;
+        if (addToGroupsLoader.item) (addToGroupsLoader.item as AddToGroupsPopup).openFor(ZaloClient.currentConversationId, ZaloClient.currentConversationName);
+    }
     readonly property list<var> noMemberAvatars: []
     signal headerTargetRequested()
     signal searchToggled()
@@ -146,13 +150,31 @@ Rectangle {
 
             ZIconButton {
                 id: btnAddMember
-                visible: ZaloClient.currentConversationCanCreateGroup && !bar.headerOverflow
+                visible: ZaloClient.currentConversationCanCreateGroup && ZaloClient.currentConversationIsGroup && !bar.headerOverflow
                 iconName: "user_add"
                 iconSize: 20
-                tooltip: ZaloClient.currentConversationIsGroup
-                    ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
-                    : I18n.t("Tạo nhóm với người này", "Create group with this person")
-                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId) : ZaloClient.ui.openCreateGroup()
+                tooltip: I18n.t("Thêm thành viên vào nhóm", "Add member to group")
+                onClicked: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
+            }
+
+            ZIconButton {
+                id: btnAddToGroups
+                objectName: "headerAddToGroupsButton"
+                visible: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup && !bar.headerOverflow
+                iconName: "group_add"
+                iconSize: 20
+                tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
+                onClicked: bar.openAddToGroups()
+            }
+
+            ZIconButton {
+                id: btnShareCard
+                objectName: "headerShareCardButton"
+                visible: ZaloClient.currentConversationCanShareContact && !bar.headerOverflow
+                iconName: "contact_card"
+                iconSize: 20
+                tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                onClicked: ZaloClient.openShareCard(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
             }
 
             ZIconButton {
@@ -221,5 +243,13 @@ Rectangle {
                 onClicked: bar.moreRequested(btnHeaderMore)
             }
         }
+    }
+
+    Loader {
+        id: addToGroupsLoader
+        property bool wanted: false
+        active: wanted
+        source: active ? Qt.resolvedUrl("../modals/AddToGroupsPopup.qml") : ""
+        onLoaded: (item as AddToGroupsPopup).openFor(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
     }
 }

@@ -236,8 +236,8 @@ Item {
 
                     ZText {
                         Layout.fillWidth: true
-                        text: I18n.t("Tìm theo tên trong danh bạ, hoặc số điện thoại / @username trên Zalo.",
-                                     "Search contacts by name, or find anyone on Zalo by phone or @username.")
+                        text: I18n.t("Tìm theo tên trong danh bạ và nhóm chung. Để tìm người lạ trên Zalo, nhập số điện thoại hoặc @username.",
+                                     "Search by name in your contacts and shared groups. To find anyone on Zalo, enter a phone number or @username.")
                         font.pixelSize: Theme.fontCaption
                         color: ThemeManager.secondaryTextColor
                         wrapMode: Text.WordWrap
@@ -606,37 +606,6 @@ Item {
                                         ZaloClient.sendFriendRequest(root.foundUid, greetingInput.text);
                                     }
                                 }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: searchTipRow.implicitHeight + Theme.dp(14)
-                        radius: Theme.radiusSmall
-                        color: ThemeManager.infoBackgroundColor
-
-                        RowLayout {
-                            id: searchTipRow
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: Theme.dp(10)
-                            spacing: Theme.dp(8)
-
-                            ZIcon {
-                                Layout.alignment: Qt.AlignTop
-                                name: "info"
-                                size: 15
-                                color: Theme.zaloBlueTonalText
-                            }
-
-                            ZText {
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                text: I18n.t("Tìm theo tên sẽ lọc bạn bè và người quen trong nhóm chung. Để tìm người lạ trên Zalo, nhập số điện thoại hoặc @username.",
-                                             "Name search covers friends and people in shared groups. To find new people on Zalo, enter a phone number or @username.")
-                                font.pixelSize: Theme.fontCaption
                             }
                         }
                     }
