@@ -35,6 +35,7 @@ These libraries are loaded from the host at run time. They are not in the packag
 - zlib (`libz.so.1`; zlib license)
 - bzip2 (`libbz2.so.1`) and libdrm (`libdrm.so.2`) for the FFmpeg and Multimedia libraries
 - OpenSSL (`libssl`, `libcrypto`; Apache-2.0), used by the TLS backend and the FFmpeg stubs
+- libcurl (`libcurl.so.4`; curl license, MIT-style), loaded at run time to download pictures, files and link previews; the Snap ships Ubuntu's `libcurl4t64`
 - GLib (`libglib-2.0.so.0`; LGPL-2.1-or-later), Mesa / libGL / libEGL, libxkbcommon, PulseAudio, fontconfig, D-Bus, Wayland client libraries
 - OpenH264 (`libopenh264`; Cisco BSD-2-Clause binary, loaded only when the user installs it)
 

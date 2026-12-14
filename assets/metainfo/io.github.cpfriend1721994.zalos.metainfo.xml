@@ -43,7 +43,7 @@
   <releases>
     <release version="1.5.5" date="2026-12-14">
       <description>
-        <p>Lower memory use: the video and audio playback libraries load only when you first play a video or voice message or start a call, and notification sounds play through the system sound player. Loading your QR picture and opening personal QR links use the same address checks as other internet content. Conversation info is tidier: Hide chat sits in the action row, labels show under the name, and the chat header has Add to groups and Share contact card for direct chats. The rail shows label icons by default, and clicking the active label again clears the filter.</p>
+        <p>Zalos no longer quits while it downloads photos, voice messages, files or link previews from old or broken servers, and media that could not be saved before is tried once more. Group description changes made on another device show at once with a notice in the chat. New: a label menu on the rail, a Conversation bar settings tab, label icons in the chat list, group description editing, group actions by role, disappearing messages, a profile-style contact card, a profile cover, your QR code with Share, and Add to groups and Share contact card in the chat header. Photos sent together form one collage, group chats in the list show who is typing, and the font picker and the one-line message box hint are fixed. Lower memory at start-up, smoother chat list search, and notification sounds play through the system sound player.</p>
       </description>
     </release>
     <release version="1.5.4" date="2026-12-13">

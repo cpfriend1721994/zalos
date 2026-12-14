@@ -104,5 +104,6 @@ parts:
       - libopenh264-8
       - libpulse0
       - libzstd1
+      - libcurl4t64
     parse-info:
       - usr/share/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml

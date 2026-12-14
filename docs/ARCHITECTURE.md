@@ -35,6 +35,9 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
   interface is compiled this way.
 - **Bundled runtime.** The AppImage, `.deb` and `.rpm` packages ship their own Qt 6 runtime, so they do not depend on
   the system's Qt packages.
+- **Downloads through libcurl.** Pictures, files, link previews and update downloads go through libcurl, loaded at
+  run time, instead of Qt's HTTPS code, so a server with a broken certificate gives a normal download error instead of
+  crashing the app. Requests to Zalo's own API stay on Qt; without libcurl everything falls back to Qt.
 - **Freedesktop integration.** Tray, notifications, file dialogs, screen capture and background start use the
   standard D-Bus interfaces and XDG portals, so the app follows the desktop's own look and sandbox rules.
 - **Local data only.** Zalos has no servers of its own. The session and the message database stay on the user's

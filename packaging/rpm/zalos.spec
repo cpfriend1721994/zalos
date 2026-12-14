@@ -96,12 +96,15 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %changelog
 * Mon Dec 14 2026 Zalos Team <dev@zalos.local> - 1.5.5-1
-- Lower memory at start-up: video and audio playback libraries load on first use.
-- Notification sounds play through the system sound player when it is installed.
-- Your QR picture and personal QR links use the same address checks as other internet content.
-- Conversation info: Hide chat in the action row, labels under the name, close button at the top; direct chats get Add to groups and Share contact card in the chat header.
-- Label rail shows label icons by default; clicking the active label again clears the filter.
-- Profile QR share button has its own icon and action icons show tooltips.
+- No more crashes when downloading media or link previews from old or broken servers; failed media is retried once (#82).
+- Pictures, files and link previews download through libcurl; the package now requires it.
+- Group description changes from other devices show at once with a notice in the chat.
+- Label menu on the rail, Conversation bar settings tab and label icons in the chat list.
+- Group description editing, group actions by role and disappearing messages in Conversation info.
+- Profile-style contact card, profile cover, QR code sharing; Add to groups and Share contact card in the chat header.
+- Photo collage for photos sent together; group chat rows show who is typing.
+- Fixed font picker names, one-line message box hint and forwarding memory use.
+- Lower memory at start-up; notification sounds play through the system sound player.
 
 * Sun Dec 13 2026 Zalos Team <dev@zalos.local> - 1.5.4-1
 - Touch screens: long-press menus, swipe to reply, swipe chat rows for pin, mute and archive, pinch to zoom images, bottom-sheet menus in narrow windows.

@@ -179,6 +179,7 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix
 * FFmpeg 9.0.2 bản rút gọn ([LGPL](https://ffmpeg.org/legal.html)): phát đa phương tiện, đi cùng Qt Multimedia; mã nguồn tại https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): thư viện hệ thống, nạp lúc chạy
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): thư viện hệ thống
+* libcurl ([curl License](https://curl.se/docs/copyright.html)): tải ảnh, tệp và bản xem trước liên kết; thư viện hệ thống, nạp lúc chạy (Snap có sẵn)
 * SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): cơ sở dữ liệu tin nhắn cục bộ, nhúng trong driver `QSQLITE` của Qt, có FTS5 để tìm kiếm (bỏ FTS3/FTS4, R*Tree và Geopoly)
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/)): thư viện hệ thống
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): thư viện hệ thống, giải nén dữ liệu đồng bộ lịch sử từ điện thoại

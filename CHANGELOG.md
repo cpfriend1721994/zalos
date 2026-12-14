@@ -12,12 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Label Menu:** right-click a label on the rail to open a menu with Edit, Mark as read and Remove label. The header shows the label name. Edit opens a window to add or remove chats in that label; Mark as read marks the label's chats as read; Remove label asks first.
-- **Conversation Bar Settings:** a new Conversation bar tab holds the Split Priority & Other inbox switch and the label display choice.
+- **Conversation Bar Settings:** a new Conversation bar tab holds, in order, the label display choice, the Split Priority & Other inbox switch and Hide strangers from the main list (moved from Privacy).
 - **Chat List Labels:** a conversation's label shows as a label icon beside the pin and mute icons, in the label colour. Text tag is available in Conversation bar settings.
 - **Group Description:** the group description shows under the group name in Conversation info. Owners and deputies can edit it with the pencil button. Changes made on another device appear without a restart and post "updated the group description" in the chat.
 - **Group Actions by Role:** group actions in Conversation info are round buttons, laid out in balanced rows of up to four, with Leave group always last. Owners and deputies see Manage group and Add member, the owner also sees Disband, and everyone sees Copy link. Members can add members and change the group name and photo only when the group settings allow it.
 - **Disappearing Messages:** a horizontal row with a dropdown for Off, 1, 7 or 14 days, below the action buttons.
-- **Contact Card:** a shared contact card has the profile look: a cover header that fades down to the buttons, a white-or-theme name, a copy icon next to the phone number, and Message and View profile buttons. It has no bubble or border.
+- **Contact Card:** a shared contact card has the profile look: a cover header that fades down to the buttons, a white-or-theme name, a copy icon next to the phone number, and softer Message and View profile buttons. It has no bubble or border.
 - **Profile Cover:** the cover photo extends down behind the name and the action buttons, and fades gradually into the theme colour. A copy icon sits next to the phone number.
 - **My QR Code:** your profile has a View QR button that opens your QR code with Share, Copy and Save buttons, and a separate Share QR button that shares it directly.
 - **Chat Header:** direct chats have Add to groups and Share contact card buttons in place of Create group. The overflow menu lists the same actions.
@@ -34,17 +34,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Settings Tabs:** the settings sidebar shows all its tabs without scrolling when the window is tall enough.
 - **Group Info Save:** the Save button in group info editing matches the Change photo and Cancel buttons.
 - **Profile Buttons:** Edit profile has the same style as Chat, and the Friend and Stranger badges have the same style as the You badge.
+- **Package Dependencies:** the `.deb`, `.rpm`, Snap and Nix packages now need libcurl (`libcurl4t64` / `libcurl4` on Ubuntu and Debian, `libcurl` on Fedora), which Zalos uses to download pictures, files and link previews. Without it Zalos still runs and downloads the old way. `zalos --check-deps` shows a `libcurl` line.
 - **Photo Collage:** several photos sent together form one collage that fits inside the bubble. It is wide when the chat is wide and taller when the chat takes half the screen, and it never grows past a fixed height.
 
 ### Fixed
 
-- **Crashes on Old Media Links:** Zalos no longer quits while it downloads photos, voice messages, files or link previews from old or broken servers, such as the old Zalo media servers whose security certificates have expired. Those downloads now just fail, and media that could not be saved before is tried once more after updating (#82).
+- **Crashes on Old Media Links:** Zalos no longer quits while it downloads photos, voice messages, files or link previews from old or broken servers, such as the old Zalo media servers whose security certificates have expired. Pictures, files, link previews and update downloads now go through libcurl instead of Qt's own HTTPS code, which crashed when a server's certificate was invalid, so those downloads now just fail. Media that could not be saved before is tried once more after updating (#82).
 - **Group Updates:** a group description changed on another device updates Conversation info and posts "updated the group description" in the chat right away, without restarting Zalos.
 - **Profile Action Icons:** the icons in your and other people's profiles show a tooltip on hover.
 - **QR Codes:** loading your QR picture and opening a personal QR link now go through the same address checks as other pictures and links from the internet, with a size limit on the QR picture.
 - **Forwarding:** forwarding a message to several chats no longer leaks memory each time.
 - **Phone History Sync:** a batch of history sent by the phone is saved to disk in the background, so the window stays responsive during a large sync, and a batch over 64 MB is refused before it is fully received.
-- **Font Picker:** the selected font in the list shows its name again.
+- **My Documents beside Conversation Info:** with Conversation info open, My Documents stays to the left of the panel instead of losing its right edge.
+- **Font Picker:** every font in the list shows its name again, not only the selected one.
+- **Message Box Hint:** in the one-line message box, the "Press Enter to send" hint sits on the same line as the typing cursor instead of above it.
 
 ### Optimized
 
