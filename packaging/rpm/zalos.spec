@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.5.4
+Version:        1.5.5
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -94,6 +94,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Mon Dec 14 2026 Zalos Team <dev@zalos.local> - 1.5.5-1
+- Lower memory at start-up: video and audio playback libraries load on first use.
+- Notification sounds play through the system sound player when it is installed.
+- Your QR picture and personal QR links use the same address checks as other internet content.
+
 * Sun Dec 13 2026 Zalos Team <dev@zalos.local> - 1.5.4-1
 - Touch screens: long-press menus, swipe to reply, swipe chat rows for pin, mute and archive, pinch to zoom images, bottom-sheet menus in narrow windows.
 - Personal QR codes: show, copy, save or share your QR code, and open other people's QR links.

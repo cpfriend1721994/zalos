@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.5.5" date="2026-12-14">
+      <description>
+        <p>Lower memory use: the video and audio playback libraries load only when you first play a video or voice message or start a call, and notification sounds play through the system sound player. Loading your QR picture and opening personal QR links use the same address checks as other internet content.</p>
+      </description>
+    </release>
     <release version="1.5.4" date="2026-12-13">
       <description>
         <p>Touch screens: long-press message menus, swipe to reply, swipe chat rows to pin, mute or archive, pinch to zoom images and bottom-sheet menus in narrow windows. Personal QR codes: show, copy, save or share your QR code, and open other people's QR links. Contacts tabs for Official accounts, Strangers and deleted accounts. Forward a message to several chats at once. Recall shows a 3-second undo countdown. Keyboard focus moves between the chat list and the conversation with Left, Escape and Up (#81). The monochrome tray icon is a symbolic Z.</p>

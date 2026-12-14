@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.5] - 2026-12-14
+
+### Fixed
+
+- **QR Codes:** loading your QR picture and opening a personal QR link now go through the same address checks as other pictures and links from the internet, with a size limit on the QR picture.
+
+### Optimized
+
+- **Memory at Start-up:** Zalos no longer loads the video and audio playback libraries or connects to the sound server when it starts. They load the first time you play a video or voice message, or start a call.
+- **Notification Sounds:** built-in notification sounds and ringtones play through the system sound player (pw-play or paplay) when it is installed, so a sound no longer loads the playback libraries into Zalos.
+
 ## [1.5.4] - 2026-12-13
 
 ### Added

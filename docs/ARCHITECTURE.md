@@ -1,9 +1,9 @@
 # Architecture
 
-Zalos is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. It is a single desktop process: a C++
-core talks to Zalo's servers and keeps local data, and QML draws the interface on top of it. This page maps the
-source tree so a contributor can find the right place for a change. Build and test steps are in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+Zalos is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. A C++ core talks to Zalo's servers and
+keeps local data, and QML draws the interface on top of it. Calls run in two helper processes, `zalos-call` and
+`zalos-call-audio`, which start with a call and exit when it ends. This page maps the source tree so a contributor
+can find the right place for a change. Build and test steps are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Source map
 
@@ -11,17 +11,17 @@ source tree so a contributor can find the right place for a change. Build and te
 | :--- | :--- |
 | `src/main.cpp` | Start-up: command-line options, QML engine, wiring between the core services and the interface. |
 | `src/core/network/` | `ZaloClient`, the facade the interface uses. Sign-in, REST and realtime connections, profile data, and persisted settings. |
-| `src/core/call/` | Call sessions. Bridges the UI to the call engine in `engines/zcall-cpp/`. |
+| `src/core/call/` | Call sessions. Bridges the UI to the call engine process; camera capture, video decoding and screen sharing for calls. |
 | `src/core/crypto/` | Cryptographic helpers used by the network and storage layers. |
 | `src/core/fs/` | File helpers shared by downloads, uploads and backups. |
-| `src/core/media/` | Thumbnails, media playback and media caches. |
-| `src/core/models/` | Qt item models exposed to QML (conversations, messages, contacts). |
+| `src/core/media/` | Media helpers, voice recording and playback, and the software video item. |
+| `src/core/models/` | Qt item models exposed to QML (conversations, messages, contacts, search, emoji, My Documents). |
 | `src/core/offline/` | Local database and backup/restore of message data. |
 | `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
-| `engines/zcall-cpp/` | Standalone call engine (audio, media transport, tests, and vendored Opus). |
+| `engines/zcall-cpp/` | Call engine programs `zalos-call` (signalling and media transport) and `zalos-call-audio` (audio), their tests, and vendored Opus. |
 | `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Nix, Flatpak and Snap. |
 | `scripts/` | Release helpers, package test drivers and the version bump script. |
 | `tests/` | Qt Test suites for the app. `engines/zcall-cpp/tests/` holds the call engine tests. |
