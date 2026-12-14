@@ -1,5 +1,7 @@
 #pragma once
 
+#include "safe_network_access_manager.h"
+
 #include <QNetworkAccessManager>
 #include <QUrl>
 #include <QtQml/qqmlnetworkaccessmanagerfactory.h>
@@ -8,12 +10,13 @@
 
 namespace Zalos::Core::Network {
 
-class GuardedNetworkAccessManager : public QNetworkAccessManager {
+class GuardedNetworkAccessManager : public SafeNetworkAccessManager {
 public:
-    using QNetworkAccessManager::QNetworkAccessManager;
+    using SafeNetworkAccessManager::SafeNetworkAccessManager;
 
 protected:
     QNetworkReply* createRequest(Operation op, const QNetworkRequest& request, QIODevice* outgoingData) override;
+    bool allowsUrl(const QUrl& url) const override;
 };
 
 class GuardedNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory {

@@ -1,3 +1,5 @@
+#include "network/curl_runtime.h"
+#include "network/safe_network_access_manager.h"
 #include "network/timeouts.h"
 #include "media_archive.h"
 #include "core/fs/file_utils.h"
@@ -31,6 +33,7 @@ namespace {
 
 constexpr qint64 kMb = 1024LL * 1024LL;
 constexpr int kMaxRedirects = 3;
+constexpr int kQueueVersionCurlRetry = 1;
 
 bool hostMatchesDomain(const QString& host, const QString& domain) {
     return host == domain || host.endsWith(QLatin1Char('.') + domain);
@@ -65,7 +68,7 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_autoSaveFiles = settings.value(QStringLiteral("mediaArchive/autoSaveFiles"), true).toBool();
     m_maxAutoSaveMb = qBound(0, settings.value(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25).toInt(), 500);
 
-    m_nam = new QNetworkAccessManager(this);
+    m_nam = new Zalos::Core::Network::SafeNetworkAccessManager(this);
     m_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kMediaTransferMs);
 
     m_pumpTimer = new QTimer(this);
@@ -285,6 +288,13 @@ bool MediaArchive::openIndexDatabase() {
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_msg ON media_queue(msg_id);"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_cli ON media_queue(cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_conv ON media_queue(conv_id);"));
+    if (Zalos::Core::Network::Curl::available()) {
+        const int version = q.exec(QStringLiteral("PRAGMA user_version;")) && q.next() ? q.value(0).toInt() : 0;
+        if (version < kQueueVersionCurlRetry
+            && q.exec(QStringLiteral("UPDATE media_queue SET state = 'pending', attempts = 0, next_retry_ms = 0 WHERE state = 'failed';"))) {
+            q.exec(QStringLiteral("PRAGMA user_version = %1;").arg(kQueueVersionCurlRetry));
+        }
+    }
     return true;
 }
 

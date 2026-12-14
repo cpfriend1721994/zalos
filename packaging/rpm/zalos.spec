@@ -37,6 +37,7 @@ Requires:       libwayland-client
 Requires:       libwayland-cursor
 Requires:       libwayland-egl
 Requires:       openssl-libs
+Requires:       libcurl.so.4()(64bit)
 Requires:       xz-libs
 Requires:       zlib
 Requires:       libzstd

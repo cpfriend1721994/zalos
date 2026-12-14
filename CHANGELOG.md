@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Crashes on Old Media Links:** Zalos no longer quits while it downloads photos, voice messages, files or link previews from old or broken servers, such as the old Zalo media servers whose security certificates have expired. Those downloads now just fail, and media that could not be saved before is tried once more after updating (#82).
 - **Group Updates:** a group description changed on another device updates Conversation info and posts "updated the group description" in the chat right away, without restarting Zalos.
 - **Profile Action Icons:** the icons in your and other people's profiles show a tooltip on hover.
 - **QR Codes:** loading your QR picture and opening a personal QR link now go through the same address checks as other pictures and links from the internet, with a size limit on the QR picture.

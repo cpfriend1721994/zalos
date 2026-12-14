@@ -55,7 +55,7 @@ std::function<QString(const QString&)> s_localMediaResolver;
 QNetworkAccessManager* sharedNam() {
     static QPointer<QNetworkAccessManager> s_nam;
     if (!s_nam) {
-        s_nam = new QNetworkAccessManager(QCoreApplication::instance());
+        s_nam = new Network::SafeNetworkAccessManager(QCoreApplication::instance());
         s_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kAvatarTransferMs);
     }
     return s_nam;

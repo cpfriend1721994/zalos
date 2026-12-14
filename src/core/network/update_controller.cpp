@@ -173,7 +173,7 @@ QString UpdateController::updateStatus() const {
 }
 
 QNetworkAccessManager* UpdateController::ensureUpdateNam() {
-    if (!m_updateNam) m_updateNam = new QNetworkAccessManager(this);
+    if (!m_updateNam) m_updateNam = new SafeNetworkAccessManager(this);
     return m_updateNam;
 }
 

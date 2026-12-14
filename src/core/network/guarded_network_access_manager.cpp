@@ -34,10 +34,12 @@ protected:
 
 QNetworkReply* GuardedNetworkAccessManager::createRequest(Operation op, const QNetworkRequest& request,
                                                           QIODevice* outgoingData) {
-    if (UrlPolicy::isWebUrl(request.url()) && !UrlPolicy::isAllowedRemoteLiteral(request.url())) {
-        return new BlockedReply(request, this);
-    }
-    return QNetworkAccessManager::createRequest(op, request, outgoingData);
+    if (!allowsUrl(request.url())) return new BlockedReply(request, this);
+    return SafeNetworkAccessManager::createRequest(op, request, outgoingData);
+}
+
+bool GuardedNetworkAccessManager::allowsUrl(const QUrl& url) const {
+    return !UrlPolicy::isWebUrl(url) || UrlPolicy::isAllowedRemoteLiteral(url);
 }
 
 QNetworkAccessManager* GuardedNetworkAccessManagerFactory::create(QObject* parent) {

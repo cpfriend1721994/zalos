@@ -51,7 +51,7 @@ pkgs.stdenv.mkDerivation rec {
   qtWrapperArgs = [
     "--set-default ZALOS_OPENH264 ${pkgs.openh264}/lib/libopenh264.so"
     "--prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.pulseaudio ]}"
-    "--prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.libpulseaudio ]}"
+    "--prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.libpulseaudio pkgs.curl ]}"
   ];
 
   cmakeFlags = [

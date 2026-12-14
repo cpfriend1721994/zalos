@@ -151,7 +151,7 @@ void BankDirectory::requestLogos() {
 
 void BankDirectory::fetchLogo(int bin, const QUrl& url) {
     QPointer<BankDirectory> guard(this);
-    if (!m_network) m_network = new QNetworkAccessManager(this);
+    if (!m_network) m_network = new SafeNetworkAccessManager(this);
     startGuardedGet(
         [guard](const QUrl& target) -> QNetworkReply* {
             if (!guard || !guard->m_network) return nullptr;

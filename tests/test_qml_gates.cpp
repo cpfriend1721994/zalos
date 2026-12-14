@@ -373,6 +373,8 @@ void TestQmlGates::cppInvariants() {
     const QRegularExpression absHomeRe(QStringLiteral("/home/nnmt"));
     const QRegularExpression glibcxx20Re(QStringLiteral(R"re(#\s*include\s*<format>|\bstd::chrono::tzdb\b)re"));
     const QRegularExpression unsafePaletteRe(QStringLiteral(R"re(QPalette::(Light|Midlight|Mid|Dark|Shadow|BrightText)\b)re"));
+    const QRegularExpression rawNamRe(QStringLiteral(
+        R"re(\bnew\s+QNetworkAccessManager\b|make_(unique|shared)<QNetworkAccessManager>|\bQNetworkAccessManager\s+[A-Za-z_]\w*\s*[;({])re"));
 
     QStringList errors;
 
@@ -399,6 +401,8 @@ void TestQmlGates::cppInvariants() {
                 errors << QStringLiteral("%1: C5 hardcoded home path or raw session cookie").arg(where);
             if (unsafePaletteRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: C7 unsafe QPalette role (use surface/border/text roles)").arg(where);
+            if (rawNamRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: C8 raw QNetworkAccessManager (use Network::SafeNetworkAccessManager)").arg(where);
         }
     }
 
@@ -432,6 +436,8 @@ void TestQmlGates::cppInvariants() {
                 errors << QStringLiteral("%1: C5 hardcoded home path or raw session cookie").arg(where);
             if (unsafePaletteRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: C7 unsafe QPalette role (use surface/border/text roles)").arg(where);
+            if (rawNamRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: C8 raw QNetworkAccessManager (use Network::SafeNetworkAccessManager)").arg(where);
         }
     }
 

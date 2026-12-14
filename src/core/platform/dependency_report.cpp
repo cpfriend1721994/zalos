@@ -3,6 +3,7 @@
 #include "call/call_bridge.h"
 #include "call/h264_codec.h"
 #include "multimedia_support.h"
+#include "network/curl_runtime.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -112,6 +113,8 @@ QList<Line> collect() {
 
     auto& h264 = Call::OpenH264::instance();
     out.append({"openh264", h264.available() ? h264.version() : QStringLiteral("missing (") + h264.unavailableReason() + ")"});
+    out.append({"libcurl", Network::Curl::available() ? Network::Curl::version()
+                                                     : QStringLiteral("missing (") + Network::Curl::unavailableReason() + ")"});
 
     out.append({"dbus-session", yesNo(QDBusConnection::sessionBus().isConnected())});
 

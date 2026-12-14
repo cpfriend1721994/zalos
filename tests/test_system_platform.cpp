@@ -21,8 +21,73 @@
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include "network/curl_reply.h"
+#include "network/curl_runtime.h"
 #include "network/guarded_network_access_manager.h"
+#include "network/safe_network_access_manager.h"
 #include "network/url_policy.h"
+
+#include <QHash>
+
+#include <functional>
+
+namespace {
+
+QByteArray httpResponse(int status, const QByteArray& reason, const QByteArray& body, const QByteArray& extraHeaders = {}) {
+    return "HTTP/1.1 " + QByteArray::number(status) + " " + reason + "\r\nContent-Length: " + QByteArray::number(body.size())
+           + "\r\nConnection: close\r\n" + extraHeaders + "\r\n" + body;
+}
+
+class RawHttpServer {
+public:
+    using Handler = std::function<QByteArray(const QByteArray& path, const QByteArray& head)>;
+
+    explicit RawHttpServer(Handler handler) : m_handler(std::move(handler)) {
+        m_server.listen(QHostAddress::LocalHost, 0);
+        QObject::connect(&m_server, &QTcpServer::newConnection, &m_server, [this]() {
+            while (QTcpSocket* socket = m_server.nextPendingConnection()) {
+                socket->setParent(&m_server);
+                QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket]() { onReadyRead(socket); });
+                QObject::connect(socket, &QTcpSocket::disconnected, socket, [this, socket]() {
+                    m_buffers.remove(socket);
+                    socket->deleteLater();
+                });
+            }
+        });
+    }
+
+    ~RawHttpServer() {
+        for (QTcpSocket* socket : m_server.findChildren<QTcpSocket*>()) socket->disconnect();
+    }
+
+    bool listening() const { return m_server.isListening(); }
+
+    QUrl url(const QString& path) const {
+        return QUrl(QStringLiteral("http://127.0.0.1:%1%2").arg(m_server.serverPort()).arg(path));
+    }
+
+private:
+    void onReadyRead(QTcpSocket* socket) {
+        QByteArray& buffer = m_buffers[socket];
+        buffer += socket->readAll();
+        const qsizetype end = buffer.indexOf("\r\n\r\n");
+        if (end < 0) return;
+        const QByteArray head = buffer.left(end);
+        m_buffers.remove(socket);
+        const qsizetype lineEnd = head.indexOf("\r\n");
+        const QList<QByteArray> first = (lineEnd < 0 ? head : head.left(lineEnd)).split(' ');
+        const QByteArray response = m_handler(first.value(1), head);
+        if (response.isEmpty()) return;
+        socket->write(response);
+        socket->disconnectFromHost();
+    }
+
+    QTcpServer m_server;
+    QHash<QTcpSocket*, QByteArray> m_buffers;
+    Handler m_handler;
+};
+
+}
 
 class TestSystemPlatform : public QObject {
     Q_OBJECT
@@ -658,6 +723,136 @@ private slots:
         QCOMPARE(reply->error(), QNetworkReply::ContentAccessDenied);
         QCOMPARE(hits, 0);
         reply->deleteLater();
+    }
+
+    void testSafeManagerFetchesThroughCurl() {
+        using Zalos::Core::Network::CurlReply;
+        using Zalos::Core::Network::SafeNetworkAccessManager;
+        namespace Curl = Zalos::Core::Network::Curl;
+        QVERIFY2(Curl::available(), qPrintable(Curl::unavailableReason()));
+        RawHttpServer server([](const QByteArray& path, const QByteArray& head) -> QByteArray {
+            if (path == "/ok") return httpResponse(200, "OK", "fixture-body", "X-Fixture: yes\r\nSet-Cookie: fx=1; Path=/\r\n");
+            if (path == "/hop") return httpResponse(302, "Found", {}, "Location: /ok\r\n");
+            if (path == "/cookie") return httpResponse(200, "OK", head.toLower().contains("cookie: fx=1") ? "with-cookie" : "no-cookie");
+            return httpResponse(404, "Not Found", "missing");
+        });
+        QVERIFY(server.listening());
+        SafeNetworkAccessManager nam;
+        auto finish = [](QNetworkReply* reply) {
+            QSignalSpy finished(reply, &QNetworkReply::finished);
+            return reply->isFinished() || finished.wait(10000);
+        };
+
+        QNetworkReply* ok = nam.get(QNetworkRequest(server.url(QStringLiteral("/ok"))));
+        QVERIFY(dynamic_cast<CurlReply*>(ok));
+        QSignalSpy progress(ok, &QNetworkReply::downloadProgress);
+        QVERIFY(finish(ok));
+        QCOMPARE(ok->error(), QNetworkReply::NoError);
+        QCOMPARE(ok->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
+        QCOMPARE(ok->rawHeader("X-Fixture"), QByteArray("yes"));
+        QCOMPARE(ok->readAll(), QByteArray("fixture-body"));
+        QVERIFY(progress.count() >= 1);
+        ok->deleteLater();
+
+        QNetworkReply* cookie = nam.get(QNetworkRequest(server.url(QStringLiteral("/cookie"))));
+        QVERIFY(finish(cookie));
+        QCOMPARE(cookie->readAll(), QByteArray("with-cookie"));
+        cookie->deleteLater();
+
+        QNetworkReply* followed = nam.get(QNetworkRequest(server.url(QStringLiteral("/hop"))));
+        QSignalSpy redirected(followed, &QNetworkReply::redirected);
+        QVERIFY(finish(followed));
+        QCOMPARE(followed->error(), QNetworkReply::NoError);
+        QCOMPARE(followed->url().path(), QStringLiteral("/ok"));
+        QCOMPARE(followed->readAll(), QByteArray("fixture-body"));
+        QCOMPARE(redirected.count(), 1);
+        followed->deleteLater();
+
+        QNetworkRequest manualRequest(server.url(QStringLiteral("/hop")));
+        manualRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        QNetworkReply* manual = nam.get(manualRequest);
+        QVERIFY(finish(manual));
+        QCOMPARE(manual->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 302);
+        QCOMPARE(manual->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl(), QUrl(QStringLiteral("/ok")));
+        manual->deleteLater();
+
+        QNetworkReply* missing = nam.get(QNetworkRequest(server.url(QStringLiteral("/missing"))));
+        QVERIFY(finish(missing));
+        QCOMPARE(missing->error(), QNetworkReply::ContentNotFoundError);
+        QCOMPARE(missing->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 404);
+        missing->deleteLater();
+
+        QNetworkReply* head = nam.head(QNetworkRequest(server.url(QStringLiteral("/ok"))));
+        QVERIFY(finish(head));
+        QCOMPARE(head->error(), QNetworkReply::NoError);
+        QCOMPARE(head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
+        QVERIFY(head->readAll().isEmpty());
+        head->deleteLater();
+    }
+
+    void testCurlTlsFailureIsAnOrdinaryError() {
+        using Zalos::Core::Network::SafeNetworkAccessManager;
+        QVERIFY(Zalos::Core::Network::Curl::available());
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        connect(&server, &QTcpServer::newConnection, &server, [&server]() {
+            while (QTcpSocket* socket = server.nextPendingConnection()) {
+                connect(socket, &QTcpSocket::readyRead, socket, [socket]() {
+                    socket->readAll();
+                    socket->write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        SafeNetworkAccessManager nam;
+        const QUrl url(QStringLiteral("https://127.0.0.1:%1/legacy.jpg").arg(server.serverPort()));
+        QNetworkReply* reply = nam.get(QNetworkRequest(url));
+        QSignalSpy finished(reply, &QNetworkReply::finished);
+        QVERIFY(finished.wait(10000));
+        QCOMPARE(reply->error(), QNetworkReply::SslHandshakeFailedError);
+        reply->deleteLater();
+    }
+
+    void testCurlAbortAndRouting() {
+        using Zalos::Core::Network::CurlReply;
+        using Zalos::Core::Network::SafeNetworkAccessManager;
+        namespace Curl = Zalos::Core::Network::Curl;
+        QVERIFY(Curl::available());
+        RawHttpServer server([](const QByteArray&, const QByteArray&) { return QByteArray(); });
+        QVERIFY(server.listening());
+        SafeNetworkAccessManager nam;
+        QNetworkReply* held = nam.get(QNetworkRequest(server.url(QStringLiteral("/held"))));
+        QSignalSpy finished(held, &QNetworkReply::finished);
+        QTest::qWait(100);
+        held->abort();
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(held->error(), QNetworkReply::OperationCanceledError);
+        QTest::qWait(300);
+        QCOMPARE(finished.count(), 1);
+        held->deleteLater();
+
+        const QNetworkRequest cdn(QUrl(QStringLiteral("https://f1.photo.talk.zdn.vn/a.jpg")));
+        QVERIFY(SafeNetworkAccessManager::routesThroughCurl(QNetworkAccessManager::GetOperation, cdn, nullptr));
+        QVERIFY(SafeNetworkAccessManager::routesThroughCurl(QNetworkAccessManager::HeadOperation, cdn, nullptr));
+        QVERIFY(!SafeNetworkAccessManager::routesThroughCurl(QNetworkAccessManager::PostOperation, cdn, nullptr));
+        QVERIFY(!SafeNetworkAccessManager::routesThroughCurl(
+            QNetworkAccessManager::GetOperation, QNetworkRequest(QUrl(QStringLiteral("https://chat.zalo.me/api"))), nullptr));
+        QVERIFY(!SafeNetworkAccessManager::routesThroughCurl(
+            QNetworkAccessManager::GetOperation, QNetworkRequest(QUrl(QStringLiteral("qrc:/a.png"))), nullptr));
+
+        Curl::setDisabledForTesting(true);
+        QVERIFY(!SafeNetworkAccessManager::routesThroughCurl(QNetworkAccessManager::GetOperation, cdn, nullptr));
+        QNetworkReply* fallback = nam.get(QNetworkRequest(server.url(QStringLiteral("/fallback"))));
+        QVERIFY(!dynamic_cast<CurlReply*>(fallback));
+        fallback->abort();
+        fallback->deleteLater();
+        Curl::setDisabledForTesting(false);
+
+        QCOMPARE(CurlReply::errorForCurl(Curl::PeerFailedVerification), QNetworkReply::SslHandshakeFailedError);
+        QCOMPARE(CurlReply::errorForCurl(Curl::OperationTimedOut), QNetworkReply::TimeoutError);
+        QCOMPARE(CurlReply::errorForHttp(410), QNetworkReply::ContentGoneError);
+        QCOMPARE(CurlReply::errorForHttp(502), QNetworkReply::UnknownServerError);
     }
 
     void testRemoteReferencesNeverPointAtLocalFiles() {

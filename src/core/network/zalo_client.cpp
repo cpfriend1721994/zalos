@@ -2117,7 +2117,7 @@ void ZaloClient::resolveQrProfileLink(const QString& url) {
     const auto fail = [self]() {
         if (self) emit self->notice(self->L("Không mở được hồ sơ từ mã QR này.", "Couldn't open the profile from this QR code."));
     };
-    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
+    if (!m_linkNet) m_linkNet = new SafeNetworkAccessManager(this);
     startGuardedGet(
         [self](const QUrl& next) -> QNetworkReply* {
             if (!self || !self->m_linkNet) return nullptr;

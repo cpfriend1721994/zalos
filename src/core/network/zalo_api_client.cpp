@@ -1,5 +1,6 @@
 #include "browser_session_reader.h"
 #include "zalo_api_client.h"
+#include "safe_network_access_manager.h"
 #include "zalo_crypto.h"
 
 #include <QCoreApplication>
@@ -48,7 +49,7 @@ void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate 
 
 ZaloApiClient::ZaloApiClient(QObject* parent)
     : QObject(parent) {
-    m_netManager = new QNetworkAccessManager(this);
+    m_netManager = new SafeNetworkAccessManager(this);
     m_netManager->setTransferTimeout(kTransferTimeoutMs);
     m_jar = new SessionCookieJar(this);
     m_netManager->setCookieJar(m_jar);

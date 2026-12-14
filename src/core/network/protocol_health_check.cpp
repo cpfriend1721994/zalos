@@ -1,5 +1,6 @@
 #include "protocol_health_check.h"
 
+#include "safe_network_access_manager.h"
 #include "zalo_api_client.h"
 #include "zalo_session.h"
 
@@ -22,7 +23,7 @@ constexpr int kTransferTimeoutMs = 15000;
 
 int run() {
     QTextStream out(stdout);
-    QNetworkAccessManager nam;
+    SafeNetworkAccessManager nam;
     auto* jar = new SessionCookieJar(&nam);
     QString imei;
     QString userAgent;

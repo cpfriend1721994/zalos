@@ -139,6 +139,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/url_policy.cpp
     src/core/network/guarded_network_access_manager.h
     src/core/network/guarded_network_access_manager.cpp
+    src/core/network/safe_network_access_manager.h
+    src/core/network/safe_network_access_manager.cpp
+    src/core/network/curl_reply.h
+    src/core/network/curl_reply.cpp
+    src/core/network/curl_runtime.h
+    src/core/network/curl_runtime.cpp
     src/core/network/epoch_time.h
     src/core/network/timeouts.h
     src/core/network/vietqr.h

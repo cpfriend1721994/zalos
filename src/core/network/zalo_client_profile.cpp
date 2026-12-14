@@ -303,7 +303,7 @@ void ZaloClient::fetchMyQrImage(const QString& url) {
         fail();
         return;
     }
-    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
+    if (!m_linkNet) m_linkNet = new SafeNetworkAccessManager(this);
     startGuardedGet(
         [self](const QUrl& next) -> QNetworkReply* {
             if (!self || !self->m_linkNet) return nullptr;
