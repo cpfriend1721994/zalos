@@ -35,6 +35,7 @@ public:
     static int durationMs(const QString& key);
 
     static QString renderToFile(const QString& key);
+    static QString externalPlayer();
 
 signals:
     void playingChanged(bool playing);
@@ -42,7 +43,6 @@ signals:
 private:
     QSoundEffect* ensureEffect();
     QMediaPlayer* ensurePlayer();
-    static QString externalPlayer();
     void startExternal();
     void playExternal(const QString& file, bool loop);
     void haltExternal();

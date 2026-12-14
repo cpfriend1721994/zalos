@@ -175,6 +175,14 @@ private slots:
         s.remove("render/hardwareFailed");
     }
 
+    void testCallBridgeDefersMediaDevices() {
+        using Zalos::Core::Call::CallBridge;
+        CallBridge bridge(nullptr);
+        QVERIFY(bridge.findChild<QMediaDevices*>() == nullptr);
+        bridge.refreshDevicesAsync();
+        QCOMPARE(bridge.findChild<QMediaDevices*>() != nullptr, Zalos::Core::Platform::MultimediaSupport::available());
+    }
+
     void testCallDeviceHelpersMapSelection() {
         using Zalos::Core::Call::CallBridge;
         CallBridge bridge(nullptr);

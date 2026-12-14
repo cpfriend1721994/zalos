@@ -110,11 +110,6 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     m_selectedMicId = settings.value(QStringLiteral("call/micDevice")).toString();
     m_selectedSpeakerId = settings.value(QStringLiteral("call/speakerDevice")).toString();
     m_selectedCameraId = settings.value(QStringLiteral("call/cameraDevice")).toString();
-    if (Platform::MultimediaSupport::available()) {
-        m_mediaDevices = new QMediaDevices(this);
-        connect(m_mediaDevices, &QMediaDevices::audioInputsChanged, this, &CallBridge::refreshDevicesAsync);
-        connect(m_mediaDevices, &QMediaDevices::audioOutputsChanged, this, &CallBridge::refreshDevicesAsync);
-    }
 
     m_idleShutdownTimer = new QTimer(this);
     m_idleShutdownTimer->setSingleShot(true);
@@ -1734,6 +1729,11 @@ void CallBridge::resetUi() {
 
 void CallBridge::refreshDevicesAsync() {
     if (!Platform::MultimediaSupport::available()) return;
+    if (!m_mediaDevices) {
+        m_mediaDevices = new QMediaDevices(this);
+        connect(m_mediaDevices, &QMediaDevices::audioInputsChanged, this, &CallBridge::refreshDevicesAsync);
+        connect(m_mediaDevices, &QMediaDevices::audioOutputsChanged, this, &CallBridge::refreshDevicesAsync);
+    }
     if (m_devicesScanning.exchange(true)) return;
     const QPointer<CallBridge> self(this);
     QMetaObject::invokeMethod(this, [self]() {

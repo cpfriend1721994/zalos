@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "guarded_network_access_manager.h"
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
 #include "platform/desktop_entry.h"
@@ -274,19 +275,42 @@ void ZaloClient::loadMyQr() {
 }
 
 void ZaloClient::fetchMyQrImage(const QString& url) {
-    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
-    QNetworkRequest request{QUrl(url)};
-    request.setTransferTimeout(10000);
-    QNetworkReply* reply = m_linkNet->get(request);
+    constexpr qint64 kMaxQrBytes = 2LL * 1024 * 1024;
     QPointer<ZaloClient> self(this);
-    connect(reply, &QNetworkReply::finished, this, [self, reply]() {
-        reply->deleteLater();
-        if (!self || !self->m_myQr) return;
-        QImage image;
-        if (reply->error() == QNetworkReply::NoError) image.loadFromData(reply->readAll());
-        if (image.isNull()) emit self->notice(self->L("Không tải được mã QR", "Couldn't load the QR code"));
-        else self->m_myQr->setImage(image);
-    });
+    const auto fail = [self]() {
+        if (self) emit self->notice(self->L("Không tải được mã QR", "Couldn't load the QR code"));
+    };
+    const QUrl target = UrlPolicy::upgradeToHttps(QUrl(url));
+    if (!UrlPolicy::isWebUrl(target)) {
+        fail();
+        return;
+    }
+    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
+    startGuardedGet(
+        [self](const QUrl& next) -> QNetworkReply* {
+            if (!self || !self->m_linkNet) return nullptr;
+            QNetworkRequest request(next);
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+            request.setTransferTimeout(10000);
+            return self->m_linkNet->get(request);
+        },
+        target, 0,
+        [self, fail, kMaxQrBytes](QNetworkReply* reply) {
+            connect(reply, &QNetworkReply::readyRead, reply, [reply, kMaxQrBytes]() {
+                if (reply->bytesAvailable() > kMaxQrBytes) reply->abort();
+            });
+            connect(reply, &QNetworkReply::finished, reply, [self, fail, reply, kMaxQrBytes]() {
+                reply->deleteLater();
+                if (!self || !self->m_myQr) return;
+                const QByteArray bytes = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
+                QImage image;
+                if (!bytes.isEmpty() && bytes.size() <= kMaxQrBytes && Media::MediaUtils::isAllowedImageBytes(bytes))
+                    image.loadFromData(bytes);
+                if (image.isNull()) fail();
+                else self->m_myQr->setImage(image);
+            });
+        },
+        [fail](const QString&) { fail(); });
 }
 
 QImage ZaloClient::myQrImage() {

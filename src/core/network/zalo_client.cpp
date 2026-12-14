@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "guarded_network_access_manager.h"
 #include "platform/app_settings.h"
 #include "platform/qr_image_provider.h"
 #include <QCollator>
@@ -451,7 +452,12 @@ void ZaloClient::wireSocialServices() {
         hooks.account = [this]() { return m_myUid; };
         m_stickerStore = new StickerStore(std::move(hooks), this);
     }
-    m_emojiCatalog = new Models::EmojiCatalog(this);
+    {
+        Models::EmojiCatalog::RecentStore store;
+        store.load = []() { return Platform::AppSettings::value(QStringLiteral("emoji/recent")).toStringList(); };
+        store.save = [](const QStringList& recent) { Platform::AppSettings::setValue(QStringLiteral("emoji/recent"), recent); };
+        m_emojiCatalog = new Models::EmojiCatalog(std::move(store), this);
+    }
     {
         PinBoard::Hooks hooks{baseHooks()};
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
@@ -2091,26 +2097,33 @@ void ZaloClient::runDeepLink(const DeepLink& link) {
 }
 
 void ZaloClient::resolveQrProfileLink(const QString& url) {
-    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
-    QNetworkRequest request{QUrl(url)};
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(10000);
-    QNetworkReply* reply = m_linkNet->get(request);
     QPointer<ZaloClient> self(this);
-    connect(reply, &QNetworkReply::finished, this, [self, reply]() {
-        reply->deleteLater();
-        if (!self) return;
-        if (reply->error() != QNetworkReply::NoError) {
-            emit self->notice(self->L("Không mở được hồ sơ từ mã QR này.", "Couldn't open the profile from this QR code."));
-            return;
-        }
-        const DeepLink next = DeepLink::parse(reply->url().toString());
-        if (!next.isValid() || next.kind == DeepLink::Kind::QrProfile) {
-            emit self->notice(self->L("Không mở được hồ sơ từ mã QR này.", "Couldn't open the profile from this QR code."));
-            return;
-        }
-        self->runDeepLink(next);
-    });
+    const auto fail = [self]() {
+        if (self) emit self->notice(self->L("Không mở được hồ sơ từ mã QR này.", "Couldn't open the profile from this QR code."));
+    };
+    if (!m_linkNet) m_linkNet = new QNetworkAccessManager(this);
+    startGuardedGet(
+        [self](const QUrl& next) -> QNetworkReply* {
+            if (!self || !self->m_linkNet) return nullptr;
+            QNetworkRequest request(next);
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+            request.setTransferTimeout(10000);
+            return self->m_linkNet->get(request);
+        },
+        QUrl(url), 0,
+        [self, fail](QNetworkReply* reply) {
+            const QUrl landed = reply->url();
+            reply->abort();
+            reply->deleteLater();
+            if (!self) return;
+            const DeepLink next = DeepLink::parse(landed.toString());
+            if (!next.isValid() || next.kind == DeepLink::Kind::QrProfile) {
+                fail();
+                return;
+            }
+            self->runDeepLink(next);
+        },
+        [fail](const QString&) { fail(); });
 }
 
 void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone) {

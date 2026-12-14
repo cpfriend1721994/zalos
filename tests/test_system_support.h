@@ -35,6 +35,7 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVideoSink>
+#include <QMediaDevices>
 #include <QMediaPlayer>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>

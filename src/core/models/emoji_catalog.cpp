@@ -2,7 +2,6 @@
 #include "models/emoji_catalog.h"
 
 #include <QSet>
-#include <QSettings>
 #include <QVariantMap>
 
 namespace Zalos::Core::Models {
@@ -977,6 +976,8 @@ QVariantMap makeSection(const char* id, const char* nameVi, const char* nameEn, 
 
 EmojiCatalog::EmojiCatalog(QObject* parent) : QObject(parent) {}
 
+EmojiCatalog::EmojiCatalog(RecentStore store, QObject* parent) : QObject(parent), m_store(std::move(store)) {}
+
 int EmojiCatalog::totalCount() {
     return static_cast<int>(sizeof(kEmojis) / sizeof(kEmojis[0]));
 }
@@ -1010,16 +1011,12 @@ QString EmojiCatalog::currentCategoryNameEn() const {
 void EmojiCatalog::ensureRecentLoaded() const {
     if (m_recentLoaded) return;
     m_recentLoaded = true;
-    m_recent = QSettings()
-                   .value(QStringLiteral("emoji/recent"))
-                   .toStringList();
+    if (m_store.load) m_recent = m_store.load();
     if (m_recent.size() > kMaxRecent) m_recent = m_recent.mid(0, kMaxRecent);
 }
 
 void EmojiCatalog::saveRecent() const {
-    QSettings settings;
-    settings.setValue(QStringLiteral("emoji/recent"), m_recent);
-    settings.sync();
+    if (m_store.save) m_store.save(m_recent);
 }
 
 QVariantList EmojiCatalog::items() const {

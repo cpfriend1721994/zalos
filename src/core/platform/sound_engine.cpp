@@ -270,6 +270,8 @@ void SoundEngine::startExternal() {
     }
     QStringList args;
     if (tool.endsWith(QLatin1String("canberra-gtk-play"))) args << "-f" << m_externalFile;
+    else if (tool.endsWith(QLatin1String("pw-play"))) args << "--volume=0.8" << m_externalFile;
+    else if (tool.endsWith(QLatin1String("paplay"))) args << "--volume=52429" << m_externalFile;
     else args << m_externalFile;
     m_externalStopping = false;
     m_externalStarted.start();
@@ -337,11 +339,12 @@ void SoundEngine::play(const QString& kind, const QString& key, bool loop) {
         haltExternal();
         return;
     }
-    if (!MultimediaSupport::available()) {
-        if (externalPlayer().isEmpty()) return;
+    if (!externalPlayer().isEmpty()) {
+        if (m_effect) m_effect->stop();
         playExternal(path, loop);
         return;
     }
+    if (!MultimediaSupport::available()) return;
     haltExternal();
     ensureEffect();
     m_effect->stop();

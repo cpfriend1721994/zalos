@@ -302,7 +302,9 @@ private slots:
         QVERIFY(!engine.isPlaying());
         engine.stop();
         engine.play("notification", "pop");
-        QVERIFY(engine.findChild<QSoundEffect*>() != nullptr);
+        const bool effectCreated = engine.findChild<QSoundEffect*>() != nullptr;
+        QCOMPARE(effectCreated, SoundEngine::externalPlayer().isEmpty()
+                                    && Zalos::Core::Platform::MultimediaSupport::available());
         engine.stop();
     }
 

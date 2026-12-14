@@ -8,6 +8,8 @@
 #include <QStringList>
 #include <QVariantList>
 
+#include <functional>
+
 namespace Zalos::Core::Models {
 
 class EmojiCatalog : public QObject {
@@ -26,7 +28,13 @@ public:
     static constexpr int kMaxRecent = 28;
     static constexpr int kMaxSearch = 120;
 
+    struct RecentStore {
+        std::function<QStringList()> load;
+        std::function<void(const QStringList&)> save;
+    };
+
     explicit EmojiCatalog(QObject* parent = nullptr);
+    EmojiCatalog(RecentStore store, QObject* parent = nullptr);
 
     QVariantList categories() const;
     QString currentCategory() const { return m_currentCategory; }
@@ -52,6 +60,7 @@ private:
     void ensureRecentLoaded() const;
     void saveRecent() const;
 
+    RecentStore m_store;
     QString m_currentCategory{QStringLiteral("zalo")};
     QString m_searchQuery;
     mutable bool m_recentLoaded{false};

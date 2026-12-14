@@ -2,6 +2,7 @@
 #include <QDateTime>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <memory>
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
@@ -1042,7 +1043,14 @@ private slots:
 
     void testEmojiCatalog() {
         QStandardPaths::setTestModeEnabled(true);
-        EmojiCatalog catalog;
+        auto stored = std::make_shared<QStringList>();
+        const auto makeStore = [stored]() {
+            EmojiCatalog::RecentStore store;
+            store.load = [stored]() { return *stored; };
+            store.save = [stored](const QStringList& recent) { *stored = recent; };
+            return store;
+        };
+        EmojiCatalog catalog(makeStore());
         QCOMPARE(EmojiCatalog::categoryCount(), 11);
         QVERIFY(EmojiCatalog::totalCount() >= 600);
         QCOMPARE(catalog.categories().size(), 11);
@@ -1109,7 +1117,7 @@ private slots:
         QCOMPARE(searchSections.size(), 1);
         QCOMPARE(searchSections.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("search"));
 
-        EmojiCatalog reloaded;
+        EmojiCatalog reloaded(makeStore());
         const QVariantList reloadedSections = reloaded.sections();
         QCOMPARE(reloadedSections.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("recent"));
         const QVariantList reloadedRecent = reloadedSections.first().toMap().value(QStringLiteral("items")).toList();
