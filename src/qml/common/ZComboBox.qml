@@ -15,11 +15,11 @@ T.ComboBox {
             id: labelRepeater
             model: control.measureLabels ? control.model : 0
             Text {
+                required property int index
                 textFormat: Text.PlainText
-                required property var modelData
                 font: control.font
                 color: ThemeManager.textColor
-                text: VariantRoles.labelText(modelData, control.textRole)
+                text: control.textAt(index)
             }
         }
     }
@@ -90,7 +90,6 @@ T.ComboBox {
     }
     delegate: T.ItemDelegate {
         id: row
-        required property var modelData
         required property int index
         width: ListView.view ? ListView.view.width : control.width
         height: Theme.dp(34)
@@ -100,7 +99,7 @@ T.ComboBox {
             ZIcon {
                 visible: control.iconRole !== "" && name !== ""
                 Layout.alignment: Qt.AlignVCenter
-                name: VariantRoles.roleText(row.modelData, control.iconRole)
+                name: VariantRoles.indexedRoleText(control.model, row.index, control.iconRole)
                 size: 16
                 color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : ThemeManager.iconColor
             }
@@ -108,9 +107,9 @@ T.ComboBox {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 textFormat: Text.PlainText
-                text: VariantRoles.labelText(row.modelData, control.textRole)
+                text: control.textAt(row.index)
                 color: ThemeManager.textColor
-                font.family: VariantRoles.familyFor(row.modelData, control.fontFamilyRole, row.highlighted || control.currentIndex === row.index, control.font.family)
+                font.family: VariantRoles.familyAt(control.model, row.index, control.fontFamilyRole, row.highlighted || control.currentIndex === row.index, control.font.family)
                 font.pixelSize: control.font.pixelSize
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight

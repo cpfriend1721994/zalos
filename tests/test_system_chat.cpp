@@ -1748,6 +1748,50 @@ private slots:
         QCOMPARE(client.currentConversationId(), QStringLiteral("u-peer"));
     }
 
+    void testCompactComposerHintSitsOnCursorLine() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("Cannot anchor to an item")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setComposerCompact(true);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
+        client.setUserForTesting("u-hint", "Fixture Hint", "");
+        client.selectConversation("u-hint", "Fixture Hint", "");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr);
+        auto findHint = [window]() -> QQuickItem* {
+            for (QQuickItem* item : window->findChildren<QQuickItem*>()) {
+                if (item->inherits("QQuickText") && item->isVisible() && item->width() > 0
+                    && item->property("text").toString().contains(QStringLiteral("Shift + Enter")))
+                    return item;
+            }
+            return nullptr;
+        };
+        QQuickItem* hint = nullptr;
+        QTRY_VERIFY((hint = findHint()) != nullptr);
+        QTRY_VERIFY(input->height() > 0);
+        const QRectF cursor = input->property("cursorRectangle").toRectF();
+        const QPointF cursorCenter = input->mapToScene(QPointF(cursor.x(), cursor.center().y()));
+        const QPointF hintCenter = hint->mapToScene(QPointF(0, hint->height() / 2));
+        QVERIFY2(qAbs(hintCenter.y() - cursorCenter.y()) <= 1.0,
+                 qPrintable(QStringLiteral("hint y %1 vs cursor y %2").arg(hintCenter.y()).arg(cursorCenter.y())));
+        QVERIFY(qAbs(hintCenter.x() - cursorCenter.x()) <= 1.0);
+        QCOMPARE(hint->property("font").value<QFont>().pixelSize(), input->property("font").value<QFont>().pixelSize());
+    }
+
     void testChatScrollbarDragIsNotPulledBack() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -2227,6 +2271,34 @@ private slots:
         emit tray.hideStrangersToggled(true);
         QCOMPARE(client.hideStrangers(), true);
         client.setHideStrangers(false);
+        QCOMPARE(client.hideStrangers(), false);
+    }
+
+    void testConversationBarSettingsOrderAndStrangers() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setHideStrangers(false);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("SettingsConversationTab"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> obj(comp.create());
+        auto* tab = qobject_cast<QQuickItem*>(obj.get());
+        QVERIFY(tab != nullptr);
+        tab->setWidth(520);
+        auto* labels = tab->findChild<QQuickItem*>(QStringLiteral("convLabelStyleRow"));
+        auto* split = tab->findChild<QQuickItem*>(QStringLiteral("splitPriorityInboxToggle"));
+        auto* strangers = tab->findChild<QQuickItem*>(QStringLiteral("hideStrangersToggle"));
+        QVERIFY(labels && split && strangers);
+        QTRY_VERIFY(labels->y() < split->y() && split->y() < strangers->y());
+        QVERIFY(QMetaObject::invokeMethod(strangers, "toggled", Q_ARG(bool, true)));
+        QCOMPARE(client.hideStrangers(), true);
+        QTRY_COMPARE(strangers->property("checked").toBool(), true);
+        QVERIFY(QMetaObject::invokeMethod(strangers, "toggled", Q_ARG(bool, false)));
         QCOMPARE(client.hideStrangers(), false);
     }
 

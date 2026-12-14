@@ -414,6 +414,9 @@ private slots:
                 : (index == 1 ? themeMgr.desktopFontFamily() : entryFamily);
             QTRY_COMPARE(uiFamily(), expected);
             QTRY_COMPARE(box->property("currentIndex").toInt(), index);
+            const QString entryLabel = entryIndex.data(fontModel->roleNames().key("label")).toString();
+            QVERIFY(!entryLabel.isEmpty());
+            QTRY_COMPARE(box->property("displayText").toString(), entryLabel);
         }
         auto* popup = box->property("popup").value<QObject*>();
         QVERIFY(popup != nullptr);
@@ -437,8 +440,15 @@ private slots:
                     const int rowIndex = item->property("index").toInt();
                     const bool preview = item->property("highlighted").toBool()
                                          || rowIndex == box->property("currentIndex").toInt();
-                    auto* label = item->property("contentItem").value<QQuickItem*>();
-                    const QString family = label ? label->property("font").value<QFont>().family() : QString();
+                    QQuickItem* label = nullptr;
+                    if (auto* content = item->property("contentItem").value<QQuickItem*>()) {
+                        for (QQuickItem* child : content->childItems())
+                            if (child->inherits("QQuickText")) label = child;
+                    }
+                    QVERIFY(label != nullptr);
+                    QCOMPARE(label->property("text").toString(),
+                             fontModel->index(rowIndex, 0).data(fontModel->roleNames().key("label")).toString());
+                    const QString family = label->property("font").value<QFont>().family();
                     if (!preview)
                         QCOMPARE(family, themeMgr.systemFontFamily());
                 }

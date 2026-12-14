@@ -7,6 +7,7 @@
 #include "platform/qr_image_provider.h"
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
+#include "views/settings_views.h"
 #include "platform/input_activity.h"
 #include <QSignalSpy>
 #include <QWindow>
@@ -156,18 +157,23 @@ private slots:
         QCOMPARE(placement.dropdownTop(350, 30, 200, 400, 10), 140.0);
 
         Zalos::Core::Platform::VariantRoles roles;
-        QCOMPARE(roles.labelText(QVariant(QStringLiteral("Alpha")), QString()), QStringLiteral("Alpha"));
-        QCOMPARE(roles.labelText(QVariant(QVariantMap{{QStringLiteral("text"), QStringLiteral("Beta")}}), QStringLiteral("text")),
-                 QStringLiteral("Beta"));
         QCOMPARE(roles.roleText(QVariant(QStringLiteral("plain")), QStringLiteral("icon")), QString());
         const QVariantList rows{QVariantMap{{QStringLiteral("icon"), QStringLiteral("star")}}};
         QCOMPARE(roles.indexedRoleText(QVariant(rows), 0, QStringLiteral("icon")), QStringLiteral("star"));
         QCOMPARE(roles.indexedRoleText(QVariant(rows), 3, QStringLiteral("icon")), QString());
-        QCOMPARE(roles.familyFor(QVariant(QVariantMap{}), QStringLiteral("family"), true, QStringLiteral("Fallback")),
-                 QStringLiteral("Fallback"));
-        QCOMPARE(roles.familyFor(QVariant(QVariantMap{{QStringLiteral("family"), QStringLiteral("Sans")}}),
-                                 QStringLiteral("family"), false, QStringLiteral("Fallback")),
-                 QStringLiteral("Fallback"));
+        Zalos::Core::Views::OptionListModel options;
+        options.append(QStringLiteral("v0"), QStringLiteral("Label 0"), QStringLiteral("Sans"));
+        options.append(QStringLiteral("v1"), QStringLiteral("Label 1"));
+        const QVariant model = QVariant::fromValue(static_cast<QObject*>(&options));
+        QCOMPARE(roles.indexedRoleText(model, 0, QStringLiteral("label")), QStringLiteral("Label 0"));
+        QCOMPARE(roles.indexedRoleText(model, 5, QStringLiteral("label")), QString());
+        QCOMPARE(roles.indexedRoleText(model, 0, QStringLiteral("missing")), QString());
+        QCOMPARE(roles.familyAt(model, 0, QStringLiteral("family"), true, QStringLiteral("Fallback")), QStringLiteral("Sans"));
+        QCOMPARE(roles.familyAt(model, 1, QStringLiteral("family"), true, QStringLiteral("Fallback")), QStringLiteral("Fallback"));
+        QCOMPARE(roles.familyAt(model, 0, QStringLiteral("family"), false, QStringLiteral("Fallback")), QStringLiteral("Fallback"));
+        QCOMPARE(roles.familyAt(QVariant(QVariantList{QVariantMap{{QStringLiteral("family"), QStringLiteral("Serif")}}}), 0,
+                                QStringLiteral("family"), true, QStringLiteral("Fallback")),
+                 QStringLiteral("Serif"));
         QVERIFY(roles.roleBool(QVariant(QVariantMap{{QStringLiteral("isFriend"), true}}), QStringLiteral("isFriend")));
         QVERIFY(!roles.roleBool(QVariant(QVariantMap{}), QStringLiteral("isFriend")));
     }

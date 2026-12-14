@@ -167,7 +167,7 @@ Rectangle {
         ZButton {
             Layout.fillWidth: true
             objectName: "contactCardMessageButton"
-            variant: "primary"
+            variant: "secondary"
             iconName: "chat"
             enabled: contactCard.uid !== "" && !contactCard.isSelf
             text: I18n.t("Nhắn tin", "Message")
@@ -177,7 +177,7 @@ Rectangle {
         ZButton {
             Layout.fillWidth: true
             objectName: "contactCardProfileButton"
-            variant: "primary"
+            variant: "secondary"
             iconName: "user"
             enabled: contactCard.uid !== ""
             text: I18n.t("Xem hồ sơ", "View profile")

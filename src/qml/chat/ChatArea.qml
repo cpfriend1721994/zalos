@@ -2114,19 +2114,20 @@ Rectangle {
                                 if (!msgInput.activeFocus) msgInput.cursorPosition = msgInput.length;
                                 msgInput.forceActiveFocus();
                             }
+                        }
 
                         Text {
                             id: composerHintLabel
                             visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText === ""
                                 && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
-                            anchors.verticalCenter: composerLayer.verticalCenter
-                            anchors.left: composerLayer.left
-                            anchors.leftMargin: Theme.dp(12)
+                            x: flickArea.x
+                            y: flickArea.y + msgInput.cursorRectangle.y
+                            height: msgInput.cursorRectangle.height
+                            verticalAlignment: Text.AlignVCenter
                             text: composerHintMetrics.text
                             color: ThemeManager.placeholderColor
-                            font: composerHintMetrics.font
+                            font: msgInput.font
                             textFormat: Text.PlainText
-                        }
                         }
 
                         Flickable {
@@ -2449,7 +2450,8 @@ Rectangle {
         anchors.topMargin: Theme.dp(56)
         anchors.bottom: root.bottom
         anchors.left: root.left
-        anchors.right: infoSlot.visible ? infoSlot.left : root.right
+        anchors.right: root.right
+        anchors.rightMargin: infoSlot.visible ? infoSlot.width : 0
         source: active ? Qt.resolvedUrl("../sidebar/CloudView.qml") : ""
     }
 
