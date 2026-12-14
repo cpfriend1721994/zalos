@@ -579,20 +579,6 @@ Item {
                         }
                     }
 
-                    TextEdit {
-                        textFormat: TextEdit.PlainText
-                        visible: ZaloClient.profileZaloName !== "" && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
-                        Layout.fillWidth: true
-                        readOnly: true
-                        selectByMouse: true
-                        text: I18n.t("Tên Zalo: ", "Zalo Name: ") + ZaloClient.profileZaloName
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                        selectionColor: Theme.zaloBlueLight
-                        wrapMode: TextEdit.Wrap
-                    }
-
                     Rectangle {
                         id: statusCard
                         property bool editingStatus: false
@@ -602,7 +588,9 @@ Item {
                         Layout.topMargin: 4
                         implicitHeight: statusRow.implicitHeight + 16
                         radius: 8
-                        color: ThemeManager.inputFillColor
+                        color: Qt.alpha(ThemeManager.surfaceColor, statusCard.editingStatus ? 0.9 : 0.55)
+                        border.width: 1
+                        border.color: Qt.alpha(ThemeManager.textColor, 0.1)
 
                         function startEdit(): void {
                             statusField.text = ZaloClient.profileBio;
@@ -680,7 +668,7 @@ Item {
                                 Layout.preferredWidth: Theme.dp(24)
                                 Layout.preferredHeight: Theme.dp(24)
                                 radius: width / 2
-                                color: statusEditMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
+                                color: Qt.alpha(ThemeManager.surfaceColor, statusEditMouse.containsMouse ? 0.95 : 0.6)
                                 ZIcon { anchors.centerIn: parent; name: "edit"; size: 13; color: ThemeManager.secondaryTextColor }
                                 MouseArea {
                                     id: statusEditMouse
@@ -799,7 +787,7 @@ Item {
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
-                        variant: "tonal"
+                        variant: "primary"
                         iconName: root.friendRequestSentTo === ZaloClient.profileUserId ? "user_check" : "user_add"
                         enabled: !root.friendRequestPending && root.friendRequestSentTo !== ZaloClient.profileUserId
                         text: root.friendRequestSentTo === ZaloClient.profileUserId
@@ -898,6 +886,35 @@ Item {
                             Layout.fillWidth: true
                             text: I18n.t("Đang tải thông tin cá nhân…", "Loading profile details…")
                             color: ThemeManager.secondaryTextColor
+                        }
+                    }
+
+                    RowLayout {
+                        objectName: "profileZaloNameRow"
+                        visible: !ZaloClient.profileLoading && ZaloClient.profileZaloName !== ""
+                                 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        ZIcon { name: "contact_card"; size: 16; color: ThemeManager.secondaryTextColor }
+
+                        ZText {
+                            text: I18n.t("Tên Zalo", "Zalo name")
+                            color: ThemeManager.secondaryTextColor
+                            Layout.preferredWidth: Theme.dp(80)
+                        }
+
+                        TextEdit {
+                            textFormat: TextEdit.PlainText
+                            Layout.fillWidth: true
+                            readOnly: true
+                            selectByMouse: true
+                            text: ZaloClient.profileZaloName
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontBody
+                            color: ThemeManager.textColor
+                            selectionColor: Theme.zaloBlueLight
+                            wrapMode: TextEdit.Wrap
                         }
                     }
 

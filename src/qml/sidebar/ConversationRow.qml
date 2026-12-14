@@ -20,6 +20,7 @@ Rectangle {
     required property bool isHidden
     required property bool isOfficial
     required property bool isTyping
+    required property string typingName
     required property string draft
     required property string lastMessage
     required property string senderPrefix
@@ -326,7 +327,11 @@ Rectangle {
                 ZText {
                     text: {
                         if (conversationRow.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
-                        if (conversationRow.isTyping) return I18n.t("Đang soạn tin...", "Typing...");
+                        if (conversationRow.isTyping) {
+                            return conversationRow.typingName !== ""
+                                   ? I18n.t("%1 đang soạn tin...", "%1 is typing...").arg(conversationRow.typingName)
+                                   : I18n.t("Đang soạn tin...", "Typing...");
+                        }
                         if (ZaloClient.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
                         if (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) {
                             return I18n.t("[Bản nháp] ", "[Draft] ") + TextUtils.flattenLines(conversationRow.draft);

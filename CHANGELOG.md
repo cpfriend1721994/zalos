@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Typing in Group Chats:** in the chat list, a group whose member is typing shows the member's name before "is typing...", instead of just "Typing...".
+- **Zalo Name in Profile:** when you gave someone a custom name, their original Zalo name shows as a Zalo name row in Personal Information instead of under the name at the top.
+- **Add Friend Button:** in someone's profile, Add friend has the same blue style as Chat.
+- **Profile Status:** the status box in a profile is see-through frosted glass, so the cover photo stays visible behind it in every theme. It turns almost solid while you edit your own status.
 - **Label Rail:** the labels on the left rail show a label icon by default instead of initials. Settings › Conversation bar › Show label tags switches to text tags. Clicking the active label again leaves the label filter.
 - **Conversation Info:** the title and the close button are gone; the back arrow stays in the compact window. Poll and Create group are removed for direct chats, and Hide chat moved into the top row. Reminders, Photos/Videos, Files and Links always show their count, for example (0), and the sections are separated by thin dividers.
 - **Find & Add Friends:** the note at the bottom of the window is merged into the description.

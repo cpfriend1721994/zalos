@@ -40,6 +40,7 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case IsGroupRole: return item.isGroup;
         case LastTsRole: return item.lastTs;
         case IsTypingRole: return item.isTyping;
+        case TypingNameRole: return item.typingName;
         case DraftRole: return m_drafts.value(item.id);
         case MemberAvatarsRole: return m_memberAvatars.value(item.id);
         case HasUnreadMentionRole: return item.hasUnreadMention;
@@ -69,6 +70,7 @@ QHash<int, QByteArray> ConversationModel::roleNames() const {
         {IsGroupRole, "isGroup"},
         {LastTsRole, "lastTs"},
         {IsTypingRole, "isTyping"},
+        {TypingNameRole, "typingName"},
         {DraftRole, "draft"},
         {MemberAvatarsRole, "memberAvatars"},
         {HasUnreadMentionRole, "hasUnreadMention"},
@@ -225,6 +227,7 @@ QVector<int> diffConversationRoles(const ConversationItem& a, const Conversation
     if (a.isGroup != b.isGroup) roles << ConversationModel::IsGroupRole;
     if (a.lastTs != b.lastTs) roles << ConversationModel::LastTsRole;
     if (a.isTyping != b.isTyping) roles << ConversationModel::IsTypingRole;
+    if (a.typingName != b.typingName) roles << ConversationModel::TypingNameRole;
     if (a.hasUnreadMention != b.hasUnreadMention) roles << ConversationModel::HasUnreadMentionRole;
     return roles;
 }
@@ -673,14 +676,17 @@ void ConversationModel::setOnlineIds(const QSet<QString>& ids) {
     });
 }
 
-void ConversationModel::setTyping(const QString& convId, bool typing) {
+void ConversationModel::setTyping(const QString& convId, bool typing, const QString& typingName) {
     const int i = indexOf(convId);
-    if (i < 0 || m_allItems[i].isTyping == typing) return;
+    const QString name = typing ? typingName : QString();
+    if (i < 0 || (m_allItems[i].isTyping == typing && m_allItems[i].typingName == name)) return;
     m_allItems[i].isTyping = typing;
+    m_allItems[i].typingName = name;
     const int row = filteredRow(convId);
     if (row < 0) return;
     m_filteredItems[row].isTyping = typing;
-    emit dataChanged(index(row), index(row), {IsTypingRole});
+    m_filteredItems[row].typingName = name;
+    emit dataChanged(index(row), index(row), {IsTypingRole, TypingNameRole});
 }
 
 QString ConversationModel::adjacentId(const QString& convId, int delta) const {

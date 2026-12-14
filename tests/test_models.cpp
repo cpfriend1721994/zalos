@@ -1633,6 +1633,18 @@ private slots:
         QCOMPARE(changed.count(), 1);
         QCOMPARE(changed.first().at(0).value<QModelIndex>().row(), 0);
         QVERIFY(model.data(model.index(0), ConversationModel::IsTypingRole).toBool());
+        QCOMPARE(model.data(model.index(0), ConversationModel::TypingNameRole).toString(), QString());
+
+        changed.clear();
+        model.setTyping(QStringLiteral("c-2"), true, QStringLiteral("Fixture Member"));
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(model.data(model.index(0), ConversationModel::TypingNameRole).toString(), QStringLiteral("Fixture Member"));
+        model.setTyping(QStringLiteral("c-2"), true, QStringLiteral("Fixture Member"));
+        QCOMPARE(changed.count(), 1);
+        model.setTyping(QStringLiteral("c-2"), false, QStringLiteral("Fixture Member"));
+        QCOMPARE(changed.count(), 2);
+        QVERIFY(!model.data(model.index(0), ConversationModel::IsTypingRole).toBool());
+        QCOMPARE(model.data(model.index(0), ConversationModel::TypingNameRole).toString(), QString());
 
         changed.clear();
         model.setSearchFilter(QString());

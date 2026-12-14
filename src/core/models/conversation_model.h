@@ -31,6 +31,7 @@ struct ConversationItem {
     bool isGroup{false};
     qint64 lastTs{0};
     bool isTyping{false};
+    QString typingName{""};
     bool hasUnreadMention{false};
     QString foldedName;
 };
@@ -68,6 +69,7 @@ public:
         IsGroupRole,
         LastTsRole,
         IsTypingRole,
+        TypingNameRole,
         DraftRole,
         MemberAvatarsRole,
         HasUnreadMentionRole,
@@ -130,7 +132,7 @@ public:
     void setMuted(const QString& convId, bool muted);
     void setTag(const QString& convId, const QString& tag, const QString& color);
     void setOnlineIds(const QSet<QString>& ids);
-    void setTyping(const QString& convId, bool typing);
+    void setTyping(const QString& convId, bool typing, const QString& typingName = {});
     void setDraft(const QString& convId, const QString& text);
     QString draft(const QString& convId) const { return m_drafts.value(convId); }
     void clearDrafts();

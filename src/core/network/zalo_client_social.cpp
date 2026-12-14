@@ -1439,9 +1439,14 @@ void ZaloClient::notifyTyping() {
 void ZaloClient::handleTyping(const QString& threadId, const QString& userId, bool isGroup) {
     if (userId == m_myUid || threadId.isEmpty()) return;
     m_typingUntil[threadId] = QDateTime::currentMSecsSinceEpoch() + 6000;
-    if (isGroup && !userId.isEmpty()) m_typingUser[threadId] = userId;
-    else m_typingUser.remove(threadId);
-    m_conversationModel->setTyping(threadId, true);
+    QString typingName;
+    if (isGroup && !userId.isEmpty()) {
+        m_typingUser[threadId] = userId;
+        typingName = displayNameOf(userId);
+    } else {
+        m_typingUser.remove(threadId);
+    }
+    m_conversationModel->setTyping(threadId, true, typingName);
     if (!m_typingTimer->isActive()) m_typingTimer->start();
     if (threadId == m_currentConvId) emit conversationStatusChanged();
 }
