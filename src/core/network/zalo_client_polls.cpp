@@ -131,7 +131,8 @@ void ZaloClient::submitPollChoices(qint64 pollId, const QVariantList& selectedId
             storePollDetail(pollId, merged);
         }
         refreshPoll(pollId, true);
-        QTimer::singleShot(2000, this, [this, pollId]() { refreshPoll(pollId, true); });
+        const quint64 retryGen = m_logoutGen;
+        QTimer::singleShot(2000, this, [this, pollId, retryGen]() { if (retryGen == m_logoutGen) refreshPoll(pollId, true); });
     };
     if (!added.isEmpty()) m_apiClient->session()->addPollOptions(pollId, added, ids, done);
     else m_apiClient->session()->votePoll(pollId, ids, done);
@@ -171,9 +172,10 @@ void ZaloClient::refreshPoll(qint64 pollId, bool force) {
         if (m_pollDetails.contains(pollId)) m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
         return;
     }
-    if (!m_pollFetchedAt.contains(pollId)) dropOldestIfFull(m_pollFetchedAt);
     m_pollFetchedAt.insert(pollId, now);
-    m_apiClient->session()->fetchPollDetail(pollId, [this, pollId](bool ok, const QJsonValue& data, const QString&, int) {
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchPollDetail(pollId, [this, pollId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_logoutGen) return;
         if (!ok) {
             if (m_pollDialogId == pollId)
                 emit notice(L("Có lỗi xảy ra khi lấy thông tin bình chọn", "Couldn't load the poll"));
@@ -185,7 +187,6 @@ void ZaloClient::refreshPoll(qint64 pollId, bool force) {
 
 void ZaloClient::storePollDetail(qint64 pollId, const QJsonObject& detail) {
     if (pollId <= 0 || detail.isEmpty()) return;
-    if (!m_pollDetails.contains(pollId)) dropOldestIfFull(m_pollDetails);
     m_pollDetails.insert(pollId, detail);
     m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
     refreshPollObject(pollId);
@@ -196,8 +197,7 @@ void ZaloClient::storePollDetail(qint64 pollId, const QJsonObject& detail) {
 Zalos::Core::Models::PollView* ZaloClient::pollObject(qint64 pollId) {
     if (auto it = m_pollObjects.find(pollId); it != m_pollObjects.end()) return it.value();
     if (m_pollObjects.size() >= kMaxTrackedIds) {
-        const QList<qint64> ids = m_pollObjects.keys();
-        if (auto* oldest = m_pollObjects.take(ids.first())) oldest->deleteLater();
+        if (auto* oldest = m_pollObjects.takeOldest()) oldest->deleteLater();
     }
     auto* view = new Models::PollView(this);
     m_pollObjects.insert(pollId, view);

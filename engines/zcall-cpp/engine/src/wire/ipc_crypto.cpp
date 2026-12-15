@@ -95,9 +95,14 @@ FrameParser::FrameParser(QByteArray key, bool expectToken, std::function<void(co
 
 void FrameParser::push(const QByteArray& chunk) {
     m_buf += chunk;
+    if (m_pushing) return;
+    m_pushing = true;
     if (m_needToken) {
         const int nl = m_buf.indexOf('\n');
-        if (nl < 0) return;
+        if (nl < 0) {
+            m_pushing = false;
+            return;
+        }
         int i = 0;
         while (i < m_buf.size() && isLowerHex(m_buf[i])) ++i;
         const bool hexFrame = i > 0 && i < m_buf.size() && m_buf[i] == '$';
@@ -110,10 +115,11 @@ void FrameParser::push(const QByteArray& chunk) {
         }
         m_needToken = false;
     }
-    int i;
-    while ((i = m_buf.indexOf('$')) >= 0) {
-        QByteArray raw = m_buf.left(i).trimmed();
-        m_buf.remove(0, i + 1);
+    qsizetype pos = 0;
+    qsizetype end;
+    while ((end = m_buf.indexOf('$', pos)) >= 0) {
+        QByteArray raw = m_buf.mid(pos, end - pos).trimmed();
+        pos = end + 1;
         if (raw.isEmpty()) continue;
         static const QRegularExpression chunkRe(QStringLiteral("^([0-9a-f]*)#(\\d+)#(\\d+)#(\\d+)#$"));
         const auto m = chunkRe.match(QString::fromLatin1(raw));
@@ -122,21 +128,22 @@ void FrameParser::push(const QByteArray& chunk) {
             const int total = m.captured(3).toInt();
             const int index = m.captured(4).toInt();
             if (total <= 0 || total > 4096 || index < 0 || index >= total) continue;
-            if (!m_chunks.contains(id) && m_chunks.size() >= 64) {
-                const auto keys = m_chunks.keys();
-                m_chunks.remove(keys.first());
+            auto it = m_chunks.find(id);
+            if (it == m_chunks.end()) {
+                while (m_chunks.size() >= 64 && !m_chunkOrder.isEmpty()) m_chunks.remove(m_chunkOrder.takeFirst());
+                m_chunkOrder.push_back(id);
+                it = m_chunks.insert(id, PendingChunks{});
             }
-            auto& parts = m_chunks[id];
-            if (parts.size() < total) parts.resize(total);
-            parts[index] = m.captured(1).toLatin1();
-            int have = 0;
-            for (const auto& p : parts)
-                if (p) ++have;
-            if (have < total) continue;
+            PendingChunks& pending = it.value();
+            if (pending.parts.size() < total) pending.parts.resize(total);
+            if (!pending.parts[index]) ++pending.received;
+            pending.parts[index] = m.captured(1).toLatin1();
+            if (pending.received < pending.parts.size()) continue;
             raw.clear();
-            for (const auto& p : parts)
+            for (const auto& p : std::as_const(pending.parts))
                 if (p) raw += *p;
-            m_chunks.remove(id);
+            m_chunks.erase(it);
+            m_chunkOrder.removeOne(id);
         }
         IpcFrame f;
         f.raw = raw;
@@ -156,6 +163,8 @@ void FrameParser::push(const QByteArray& chunk) {
         else f.json = QString::fromUtf8(*text);
         m_onFrame(f);
     }
+    if (pos > 0) m_buf.remove(0, pos);
+    m_pushing = false;
 }
 
 }

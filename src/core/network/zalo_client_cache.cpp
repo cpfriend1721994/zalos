@@ -132,9 +132,10 @@ void ZaloClient::migrateCachedParses() {
             timer->deleteLater();
             return;
         }
+        const qint64 before = cursor->afterRowId;
         if (m_offlineStore->reparseStoredChunk(parse, cursor->afterRowId, Offline::ZaloOfflineStore::kReparseChunkRows, cursor->touched,
                                                archivedUrl())) {
-            timer->start();
+            timer->start(cursor->afterRowId == before ? 1000 : 0);
             return;
         }
         timer->deleteLater();
@@ -324,15 +325,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     for (Models::MessageItem& row : rows) {
         const QJsonObject raw = raws.value(row.id);
         if (!raw.isEmpty() && !row.isRecalled) {
-            const QJsonArray seenUids = raw.value(QLatin1String("seenUids")).toArray();
-            QSet<QString> have(row.seenUids.cbegin(), row.seenUids.cend());
-            for (const QJsonValue& v : seenUids) {
-                const QString u = idOf(v);
-                if (!u.isEmpty() && u != QLatin1String("0") && !have.contains(u)) {
-                    have.insert(u);
-                    row.seenUids.append(u);
-                }
-            }
+            mergeSeenUids(&row.seenUids, raw.value(QLatin1String("seenUids")).toArray());
             const QString type = raw.value("msgType").toString();
             if (raw.contains("mentions") || raw.contains("quote") || raw.contains("textProperties")
                 || raw.contains("propertyExt") || isReparsedOnLoad(type)) {
@@ -343,14 +336,8 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
                 rebuilt.status = row.status;
                 rebuilt.reaction = row.reaction;
                 Offline::ZaloOfflineStore::keepArchivedAttachment(row, &rebuilt, archivedUrl());
-                QSet<QString> have(rebuilt.seenUids.cbegin(), rebuilt.seenUids.cend());
-                for (const QString& u : row.seenUids) {
-                    if (!have.contains(u)) {
-                        have.insert(u);
-                        rebuilt.seenUids.append(u);
-                    }
-                }
-                row = rebuilt;
+                mergeSeenUids(&rebuilt.seenUids, row.seenUids);
+                row = std::move(rebuilt);
             }
         }
         if (!row.seenUids.isEmpty() && row.isMine && row.status.isEmpty()) row.status = QStringLiteral("seen");
@@ -362,13 +349,17 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     });
     for (const auto& item : rows) {
         if (hasReactions(item.id)) refreshReactionSummary(convId, item.id);
-        if (item.messageType == "sticker" && !item.extra.contains("sticker")) {
-            const qint64 stickerId = raws.value(item.id).value("content").toObject().value("id").toVariant().toLongLong();
-            if (stickerId > 0) resolveSticker(convId, item.id, stickerId);
-        } else if (item.messageType == "bankcard" && item.extra.value("accountNumber").toString().isEmpty()) {
-            const QString dataUrl = item.extra.value("dataUrl").toString();
-            if (!dataUrl.isEmpty()) resolveZInstantBankCard(convId, item.id, dataUrl);
-        }
+        resolveDeferredContent(convId, item, raws.value(item.id));
+    }
+}
+
+void ZaloClient::resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw) {
+    if (item.messageType == QLatin1String("sticker") && !item.extra.contains(QStringLiteral("sticker"))) {
+        const qint64 stickerId = raw.value(QLatin1String("content")).toObject().value(QLatin1String("id")).toVariant().toLongLong();
+        if (stickerId > 0) resolveSticker(convId, item.id, stickerId);
+    } else if (item.messageType == QLatin1String("bankcard") && item.extra.value(QStringLiteral("accountNumber")).toString().isEmpty()) {
+        const QString dataUrl = item.extra.value(QStringLiteral("dataUrl")).toString();
+        if (!dataUrl.isEmpty()) resolveZInstantBankCard(convId, item.id, dataUrl);
     }
 }
 
@@ -432,6 +423,7 @@ void ZaloClient::evictColdThreads(int maxResident) {
         m_messageModel->clearThread(t);
         m_serverSharedMedia.remove(t);
         m_cacheMerged.remove(t);
+        m_cacheFloor.remove(t);
         m_residentThreads.removeAll(t);
     }
     releaseFreedMemory();

@@ -18,7 +18,6 @@ namespace Zalos::Core::Network {
 class UpdateController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(bool checkingUpdate READ checkingUpdate NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(int updateCheckHours READ updateCheckHours WRITE setUpdateCheckHours NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool autoInstallUpdates READ autoInstallUpdates WRITE setAutoInstallUpdates NOTIFY settingsChanged FINAL)
@@ -42,7 +41,6 @@ class UpdateController : public QObject {
 public:
     explicit UpdateController(std::function<QString(const QString&, const QString&)> tr, QObject* parent = nullptr);
 
-    bool checkingUpdate() const { return m_checkingUpdate; }
     bool updateAvailable() const { return m_updateAvailable; }
     QString latestVersion() const { return m_latestVersion; }
     QString updateUrl() const { return m_updateUrl; }

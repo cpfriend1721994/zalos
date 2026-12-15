@@ -333,6 +333,7 @@ public slots:
 private:
     void initSystemThemeDetection();
     void detectKdeTheme();
+    const QByteArray& kdeGlobals();
     void watchKdeGlobals();
     void watchGtkConfigs();
     bool adwaitaStyleActive() const;
@@ -377,6 +378,8 @@ private:
     qreal m_uiScale{1.0};
     QFileSystemWatcher* m_kdeWatcher{nullptr};
     QTimer m_kdeDebounce;
+    QByteArray m_kdeGlobals;
+    bool m_kdeGlobalsLoaded{false};
     QFileSystemWatcher* m_gtkWatcher{nullptr};
     QTimer m_gtkDebounce;
 };

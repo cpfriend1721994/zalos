@@ -80,11 +80,21 @@ signals:
     void menuChanged();
 
 private:
+    struct SourceKeys {
+        QString foldedTitle;
+        QString foldedUrl;
+        double ts{0.0};
+        double fileSize{0.0};
+    };
+    void setSource(QVector<QVariantMap> source);
     void rebuildView();
     void notifySelectionChanged();
+    const QVector<int>& titleRanks();
 
     Provider m_provider;
     QVector<QVariantMap> m_source;
+    QVector<SourceKeys> m_keys;
+    QVector<int> m_titleRank;
     QVector<int> m_view;
     QList<int> m_tabCounts{0, 0, 0, 0, 0, 0};
     QStringList m_selected;

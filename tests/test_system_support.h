@@ -74,7 +74,6 @@
 #include "core/fs/file_utils.h"
 #include "core/platform/file_picker.h"
 #include "core/media/media_utils.h"
-#include "core/call/zcall_engine.h"
 #include "core/offline/offline_store.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_session.h"

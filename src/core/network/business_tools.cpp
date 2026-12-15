@@ -85,6 +85,8 @@ void BusinessTools::setTab(const QString& tab) {
 }
 
 void BusinessTools::reset() {
+    ++m_generation;
+    ++m_catalogLoadGen;
     m_loading = false;
     m_profileView->apply(QVariantMap{}, english());
     m_catalogs.clear();
@@ -100,8 +102,9 @@ void BusinessTools::loadProfile() {
     m_loading = true;
     emit dataChanged();
     QPointer<BusinessTools> self(this);
-    session()->fetchBizAccount(myUid(), [self](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self) return;
+    const quint64 sessionGen = m_generation;
+    session()->fetchBizAccount(myUid(), [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
         self->m_loading = false;
         if (!ok) {
             if (code != 0) self->notice(self->m_hooks.friendlyError(err, code));
@@ -137,9 +140,10 @@ void BusinessTools::loadCatalogs() {
 void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 gen) {
     if (!session()) return;
     QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
     session()->fetchCatalogList(page, kCatalogPageLimit,
-        [self, page, collected, gen](bool ok, const QJsonValue& data, const QString& err, int code) mutable {
-        if (!self || gen != self->m_catalogLoadGen) return;
+        [self, sessionGen, page, collected, gen](bool ok, const QJsonValue& data, const QString& err, int code) mutable {
+        if (!self || gen != self->m_catalogLoadGen || self->m_generation != sessionGen) return;
         if (!ok) {
             if (page > 0 && !collected.isEmpty()) {
                 self->applyCatalogs(collected);
@@ -214,8 +218,9 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
     m_loading = true;
     emit dataChanged();
     QPointer<BusinessTools> self(this);
-    session()->fetchProductCatalogList(catalogId, 0, 100, [self, catalogId](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self || self->m_selectedCatalogId != catalogId) return;
+    const quint64 sessionGen = m_generation;
+    session()->fetchProductCatalogList(catalogId, 0, 100, [self, sessionGen, catalogId](bool ok, const QJsonValue& data, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen || self->m_selectedCatalogId != catalogId) return;
         self->m_loading = false;
         if (!ok) {
             self->notice(self->m_hooks.friendlyError(err, code));
@@ -256,8 +261,9 @@ void BusinessTools::createCatalog(const QString& name) {
     const QString trimmed = name.trimmed();
     if (trimmed.isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
-    session()->createCatalog(trimmed, [self](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self) return;
+    const quint64 sessionGen = m_generation;
+    session()->createCatalog(trimmed, [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
             self->notice(self->m_hooks.friendlyError(err, code));
             return;
@@ -273,8 +279,9 @@ void BusinessTools::updateCatalog(const QString& catalogId, const QString& name)
     const QString trimmed = name.trimmed();
     if (catalogId.isEmpty() || trimmed.isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
-    session()->updateCatalog(catalogId, trimmed, [self](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self) return;
+    const quint64 sessionGen = m_generation;
+    session()->updateCatalog(catalogId, trimmed, [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
             self->notice(self->m_hooks.friendlyError(err, code));
             return;
@@ -287,8 +294,9 @@ void BusinessTools::updateCatalog(const QString& catalogId, const QString& name)
 void BusinessTools::deleteCatalog(const QString& catalogId) {
     if (catalogId.isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
-    session()->deleteCatalog(catalogId, [self, catalogId](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self) return;
+    const quint64 sessionGen = m_generation;
+    session()->deleteCatalog(catalogId, [self, sessionGen, catalogId](bool ok, const QJsonValue&, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
             self->notice(self->m_hooks.friendlyError(err, code));
             return;
@@ -304,10 +312,11 @@ void BusinessTools::createProduct(const QString& catalogId, const QString& name,
     const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
     if (cid.isEmpty() || name.trimmed().isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
     session()->createProductCatalog(
         cid, name.trimmed(), price.trimmed(), description.trimmed(), {},
-        [self, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
+        [self, sessionGen, cid](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
                 self->notice(self->m_hooks.friendlyError(err, code));
                 return;
@@ -331,10 +340,11 @@ void BusinessTools::updateProduct(const QString& catalogId, const QString& produ
         }
     }
     QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
     session()->updateProductCatalog(
         cid, productId, name.trimmed(), price.trimmed(), description.trimmed(), photos, createTime,
-        [self, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
+        [self, sessionGen, cid](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
                 self->notice(self->m_hooks.friendlyError(err, code));
                 return;
@@ -348,10 +358,11 @@ void BusinessTools::deleteProduct(const QString& catalogId, const QString& produ
     const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
     if (cid.isEmpty() || productId.isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
     session()->deleteProductCatalog(
         cid, {productId},
-        [self, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
+        [self, sessionGen, cid](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
                 self->notice(self->m_hooks.friendlyError(err, code));
                 return;
@@ -366,8 +377,9 @@ void BusinessTools::loadAutoReplies() {
     m_loading = true;
     emit dataChanged();
     QPointer<BusinessTools> self(this);
-    session()->fetchAutoReplyList(language(), [self](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!self) return;
+    const quint64 sessionGen = m_generation;
+    session()->fetchAutoReplyList(language(), [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
         self->m_loading = false;
         if (!ok) {
             self->notice(self->m_hooks.friendlyError(err, code));
@@ -404,10 +416,11 @@ void BusinessTools::createAutoReply(const QString& content, bool enable, int sco
     const QString trimmed = content.trimmed();
     if (trimmed.isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
     session()->createAutoReply(
         language(), trimmed, enable, startTime, endTime, scope, {},
-        [self](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
+        [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
                 self->notice(self->m_hooks.friendlyError(err, code));
                 return;
@@ -429,10 +442,11 @@ void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enab
         }
     }
     QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
     session()->updateAutoReply(
         language(), id, trimmed, enable, startTime, endTime, scope, uids,
-        [self](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self) return;
+        [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
                 self->notice(self->m_hooks.friendlyError(err, code));
                 return;
@@ -445,8 +459,9 @@ void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enab
 void BusinessTools::deleteAutoReply(qint64 id) {
     if (id <= 0 || !session()) return;
     QPointer<BusinessTools> self(this);
-    session()->deleteAutoReply(language(), id, [self](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (!self) return;
+    const quint64 sessionGen = m_generation;
+    session()->deleteAutoReply(language(), id, [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
         if (!ok) {
             self->notice(self->m_hooks.friendlyError(err, code));
             return;

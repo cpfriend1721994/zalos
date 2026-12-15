@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QPair>
 #include <QPointer>
+#include <QProcessEnvironment>
 #include <QRect>
 #include <QSize>
 #include <QString>
@@ -104,6 +105,8 @@ private:
     QTimer* m_screenTimer{nullptr};
     QProcess* m_grabProcess{nullptr};
     QString m_grabTempFile;
+    QProcessEnvironment m_grabEnv;
+    bool m_grabEnvReady{false};
     QStringList m_grabTools;
     int m_grabToolIndex{0};
     int m_grabFailures{0};

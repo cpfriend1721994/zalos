@@ -34,6 +34,8 @@ constexpr double kPliMinGapMs = 1000;
 constexpr double kRtcpLogMs = 5000;
 constexpr int kVideoBurst = 8;
 constexpr int kShareBurst = 6;
+constexpr std::size_t kMaxVOutQueue = 240;
+constexpr std::size_t kMaxShareQueue = 240;
 constexpr double kVideoTxLogMs = 5000;
 constexpr double kAudioTxLogMs = 10000;
 constexpr int kSpeakDbov = 50;
@@ -938,7 +940,8 @@ void ZrtcMedia::onAudioStderr() {
         const QString line = QString::fromUtf8(m_audioErr.left(i));
         m_audioErr.remove(0, i + 1);
         if (line.trimmed().isEmpty()) continue;
-        zlog(QString(line).replace(QRegularExpression(QStringLiteral("^\\[audio-io\\] ")), QStringLiteral("audio: ")));
+        static const QRegularExpression ioPrefix(QStringLiteral("^\\[audio-io\\] "));
+        zlog(QString(line).replace(ioPrefix, QStringLiteral("audio: ")));
         static const QRegularExpression fault(QStringLiteral("^\\[audio-io\\] fault: (mic|speaker)\\b"));
         static const QRegularExpression vol(QStringLiteral("^\\[audio-io\\] mic volume: (\\d+)%"));
         static const QRegularExpression mode(QStringLiteral("^\\[audio-io\\] mic mode: (auto|manual)\\b"));
@@ -1176,6 +1179,11 @@ void ZrtcMedia::sendShareFrame(const OutVideoFrame& f) {
     const uint32_t ts = m_share->tsBase + u32mod(std::floor(mono() - m_share->start) * 90.0);
     const SfuExt sfu = m_plan && m_plan->hasSfu ? SfuExt{m_plan->sfuId, m_plan->sfuLong} : SfuExt{12, false};
     const QVector<QByteArray> chunks = packetizeFrame(f.data);
+    if (!m_share->queue.empty() && m_share->queue.size() + std::size_t(chunks.size()) > kMaxShareQueue) {
+        m_share->keySent = false;
+        if (m_listener) m_listener->mediaKeyframe(QStringLiteral("share-backlog"));
+        return;
+    }
     const double captureMs = wall();
     for (int i = 0; i < chunks.size(); ++i) {
         RtpHeaderArgs a;
@@ -1191,7 +1199,7 @@ void ZrtcMedia::sendShareFrame(const OutVideoFrame& f) {
         a.sendMs = wall();
         const QByteArray hdr = buildGroupVideoRtpHeader(a, sfu);
         const QByteArray rtp = protectOutRtp(hdr, chunks[i], m_share->seq, m_share->uid, 0);
-        m_share->queue.append(wrapMediaPacket(MsgType::VideoRtp, m_share->token, rtp));
+        m_share->queue.push_back(wrapMediaPacket(MsgType::VideoRtp, m_share->token, rtp));
         m_share->seq = uint16_t(m_share->seq + 1);
         m_share->twSeq = uint16_t(m_share->twSeq + 1);
     }
@@ -1210,10 +1218,13 @@ void ZrtcMedia::drainShare() {
 
 void ZrtcMedia::shareDrainStep() {
     if (!m_share) return;
-    const int n = std::min(int(m_share->queue.size()), kShareBurst);
-    for (int i = 0; i < n; ++i) sendShare(m_share->queue.at(i));
-    m_share->queue.remove(0, n);
-    if (m_share->queue.isEmpty()) {
+    for (int i = 0; i < kShareBurst && !m_share->queue.empty(); ++i) {
+        const QByteArray pkt = std::move(m_share->queue.front());
+        m_share->queue.pop_front();
+        sendShare(pkt);
+        if (!m_share) return;
+    }
+    if (m_share->queue.empty()) {
         m_share->draining = false;
         return;
     }
@@ -1276,12 +1287,11 @@ void ZrtcMedia::sendVideoFrame(const OutVideoFrame& f) {
         const QByteArray rtp = protectOutRtp(hdr, chunks[i], uint16_t(m_vSeq), ssrc, m_vRoc);
         m_vRtx.push(uint16_t(m_vSeq), now, rtp);
         const QByteArray relay = wrapMediaPacket(MsgType::VideoRtp, m_serverToken, rtp);
-        if (chunks.size() > kVideoBurst || !m_vOut.isEmpty()) {
-            constexpr int kMaxVOutQueue = 240;
+        if (chunks.size() > kVideoBurst || !m_vOut.empty()) {
             if (m_vOut.size() < kMaxVOutQueue) {
-                m_vOut.append(Queued{relay, *m_activeServer});
+                m_vOut.push_back(Queued{relay, *m_activeServer});
                 if (m_p2pPath && m_vOut.size() < kMaxVOutQueue) {
-                    m_vOut.append(Queued{wrapP2pVideo(callee, callId, rtp), *m_p2pPath});
+                    m_vOut.push_back(Queued{wrapP2pVideo(callee, callId, rtp), *m_p2pPath});
                 }
             }
         } else {
@@ -1295,7 +1305,7 @@ void ZrtcMedia::sendVideoFrame(const OutVideoFrame& f) {
         if (m_vSeq == 0) m_vRoc++;
         m_twSeq = uint16_t(m_twSeq + 1);
     }
-    if (!m_vOut.isEmpty()) drainVideo();
+    if (!m_vOut.empty()) drainVideo();
     noteVideoTx(f.key);
 }
 
@@ -1311,11 +1321,12 @@ void ZrtcMedia::drainStep() {
         m_vDraining = false;
         return;
     }
-    for (int n = 0; n < kVideoBurst * 2 && !m_vOut.isEmpty(); ++n) {
-        const Queued q = m_vOut.takeFirst();
+    for (int n = 0; n < kVideoBurst * 2 && !m_vOut.empty(); ++n) {
+        const Queued q = std::move(m_vOut.front());
+        m_vOut.pop_front();
         sendTo(q.pkt, q.dst);
     }
-    if (!m_vOut.isEmpty()) {
+    if (!m_vOut.empty()) {
         QTimer::singleShot(1, this, [this] { drainStep(); });
     } else {
         m_vDraining = false;

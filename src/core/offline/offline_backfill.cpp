@@ -294,6 +294,13 @@ bool scrubRecalledStep(QSqlDatabase& db) {
     return true;
 }
 
+bool tsIndexStep(QSqlDatabase& db) {
+    if (!runStatement(db, "BEGIN IMMEDIATE;")) return false;
+    const bool ok = runStatement(db, "CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts);")
+                    && writeMeta(db, "ts_index_version", QStringLiteral("1"));
+    return finishTransaction(db, ok);
+}
+
 BackfillOutcome outcomeOf(StepStatus status) {
     return status == StepStatus::Failed ? BackfillOutcome::Failed : BackfillOutcome::Pending;
 }
@@ -316,6 +323,12 @@ BackfillOutcome runSteps(QSqlDatabase& db, const BackfillOptions& options) {
     if (scrubbed != QLatin1String("1")) {
         if (stopRequested(options)) return BackfillOutcome::Pending;
         if (!scrubRecalledStep(db)) return BackfillOutcome::Failed;
+    }
+    QString tsIndexed;
+    if (!readMeta(db, "ts_index_version", &tsIndexed)) return BackfillOutcome::Failed;
+    if (tsIndexed != QLatin1String("1")) {
+        if (stopRequested(options)) return BackfillOutcome::Pending;
+        if (!tsIndexStep(db)) return BackfillOutcome::Failed;
     }
     if (!options.includeFts) return BackfillOutcome::Complete;
     const StepStatus fts = runChunked(db, options, kFtsStep, &chunksRun);

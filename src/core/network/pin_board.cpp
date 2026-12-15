@@ -256,8 +256,9 @@ void PinBoard::pinMessage(const QString& msgId) {
     else if (senderName.isEmpty() && m_hooks.displayName) senderName = m_hooks.displayName(senderUid);
     const QJsonObject topic = topicForMessage(raw, me, senderName);
     QPointer<PinBoard> self(this);
-    auto done = [self, convId](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!self) return;
+    const quint64 gen = m_generation;
+    auto done = [self, convId, gen](bool ok, const QJsonValue&, const QString& e, int code) {
+        if (!self || gen != self->m_generation) return;
         if (!ok) {
             self->notice(self->t("Không ghim được tin nhắn: ", "Could not pin the message: ") + self->err(e, code));
             return;
@@ -274,8 +275,9 @@ void PinBoard::unpin(const QString& topicId) {
     const QString convId = m_current;
     if (!s || convId.isEmpty() || topicId.isEmpty()) return;
     QPointer<PinBoard> self(this);
-    auto done = [self, convId](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!self) return;
+    const quint64 gen = m_generation;
+    auto done = [self, convId, gen](bool ok, const QJsonValue&, const QString& e, int code) {
+        if (!self || gen != self->m_generation) return;
         if (!ok) {
             self->notice(self->t("Không bỏ ghim được: ", "Could not unpin: ") + self->err(e, code));
             self->load(convId);
@@ -309,8 +311,9 @@ void PinBoard::moveToTop(const QString& topicId) {
         if (id != topicId) order << id;
     }
     QPointer<PinBoard> self(this);
-    auto done = [self, convId](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!self) return;
+    const quint64 gen = m_generation;
+    auto done = [self, convId, gen](bool ok, const QJsonValue&, const QString& e, int code) {
+        if (!self || gen != self->m_generation) return;
         if (!ok) self->notice(self->t("Không sắp xếp được tin ghim: ", "Could not reorder pins: ") + self->err(e, code));
         self->load(convId);
     };

@@ -32,7 +32,7 @@ QProcessEnvironment FileUtils::launchEnvironment(const QProcessEnvironment& env)
         if (!appDir.isEmpty() && (entry == appDir || entry.startsWith(appDir + QLatin1Char('/')))) return true;
         return entry.contains(QLatin1String("/qt6-fallback")) || entry.contains(QLatin1String("/zalos/qt6"))
                || entry.contains(QLatin1String("/zalos/fallback")) || entry.contains(QLatin1String("/xkb-fallback"))
-               || entry.startsWith(QLatin1String("/opt/qt6"));
+               || entry.contains(QLatin1String("/openssl3-fallback")) || entry.startsWith(QLatin1String("/opt/qt6"));
     };
     const auto filterList = [&](const QString& key) {
         if (!out.contains(key)) return;

@@ -185,7 +185,20 @@ Rectangle {
                 Layout.fillWidth: true
                 text: ZaloClient.cloudItems.searchText
                 placeholderText: I18n.t("Tìm theo tên hoặc liên kết", "Search by name or link")
-                onTextChanged: ZaloClient.cloudItems.searchText = text
+                onTextChanged: {
+                    if (searchField.text === "") {
+                        searchDebounce.stop();
+                        ZaloClient.cloudItems.searchText = "";
+                    } else {
+                        searchDebounce.restart();
+                    }
+                }
+
+                Timer {
+                    id: searchDebounce
+                    interval: 150
+                    onTriggered: ZaloClient.cloudItems.searchText = searchField.text
+                }
             }
 
             ZComboBox {

@@ -38,8 +38,14 @@ private:
     QByteArray m_key;
     QByteArray m_buf;
     bool m_needToken;
+    bool m_pushing{false};
     std::function<void(const IpcFrame&)> m_onFrame;
-    QHash<QByteArray, QVector<std::optional<QByteArray>>> m_chunks;
+    struct PendingChunks {
+        QVector<std::optional<QByteArray>> parts;
+        int received{0};
+    };
+    QHash<QByteArray, PendingChunks> m_chunks;
+    QVector<QByteArray> m_chunkOrder;
 };
 
 }

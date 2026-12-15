@@ -26,6 +26,12 @@ Item {
         root.updateFilter();
     }
 
+    Timer {
+        id: filterDebounce
+        interval: 150
+        onTriggered: root.updateFilter()
+    }
+
     function updateFilter(): void {
         memberRoster.filterByName(root.filterText);
     }
@@ -163,7 +169,12 @@ Item {
                         clip: true
                         onTextChanged: {
                             root.filterText = text;
-                            root.updateFilter();
+                            if (text === "") {
+                                filterDebounce.stop();
+                                root.updateFilter();
+                            } else {
+                                filterDebounce.restart();
+                            }
                         }
 
                         ZText {

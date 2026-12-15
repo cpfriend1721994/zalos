@@ -11,6 +11,7 @@
 #include <QPointer>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -446,6 +447,25 @@ bool PortalScreenCast::parseVideoFormatPod(const void* pod, quint32* formatOut, 
 
 QImage PortalScreenCast::convertVideoBuffer(quint32 spaFormat, int width, int height,
                                             const uchar* data, int stride, int size) {
+    return convertVideoBuffer(spaFormat, width, height, data, stride, size, 0, 0);
+}
+
+int PortalScreenCast::downscaleFactor(int width, int height, int maxSide, int maxShort) {
+    double scale = 1.0;
+    const int maxDim = std::max(width, height);
+    const int minDim = std::min(width, height);
+    if (maxSide > 0 && maxDim > maxSide) scale = std::min(scale, double(maxSide) / maxDim);
+    if (maxShort > 0 && minDim > maxShort) scale = std::min(scale, double(maxShort) / minDim);
+    return std::clamp(int(1.0 / scale), 1, 4);
+}
+
+void PortalScreenCast::setMaxFrameSize(int maxSide, int maxShort) {
+    m_maxSide.store(maxSide);
+    m_maxShort.store(maxShort);
+}
+
+QImage PortalScreenCast::convertVideoBuffer(quint32 spaFormat, int width, int height,
+                                            const uchar* data, int stride, int size, int maxSide, int maxShort) {
     if (!data || width <= 0 || height <= 0 || size <= 0) return {};
     QImage::Format imgFormat = QImage::Format_Invalid;
     switch (spaFormat) {
@@ -469,6 +489,33 @@ QImage PortalScreenCast::convertVideoBuffer(quint32 spaFormat, int width, int he
     const int srcStride = stride > 0 ? stride : rowBytes;
     if (srcStride < rowBytes) return {};
     if (qint64(srcStride) * qint64(height) > qint64(size)) return {};
+
+    const int k = downscaleFactor(width, height, maxSide, maxShort);
+    if (k > 1) {
+        const int outW = width / k;
+        const int outH = height / k;
+        QImage out(outW, outH, imgFormat);
+        if (out.isNull()) return {};
+        const int area = k * k;
+        for (int y = 0; y < outH; ++y) {
+            uchar* dst = out.scanLine(y);
+            const uchar* rows = data + qint64(y) * k * srcStride;
+            for (int x = 0; x < outW; ++x) {
+                int sum[4] = {0, 0, 0, 0};
+                for (int dy = 0; dy < k; ++dy) {
+                    const uchar* p = rows + qint64(dy) * srcStride + qint64(x) * k * 4;
+                    for (int dx = 0; dx < k; ++dx, p += 4) {
+                        sum[0] += p[0];
+                        sum[1] += p[1];
+                        sum[2] += p[2];
+                        sum[3] += p[3];
+                    }
+                }
+                for (int ch = 0; ch < 4; ++ch) dst[x * 4 + ch] = uchar(sum[ch] / area);
+            }
+        }
+        return out;
+    }
 
     QImage out(width, height, imgFormat);
     if (out.isNull()) return {};
@@ -532,8 +579,8 @@ void PortalScreenCast::closePortalSession() {
 void PortalScreenCast::callCreateSession() {
     QDBusConnection bus = QDBusConnection::sessionBus();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const QString token = QStringLiteral("zalos_sc_req_%1_%2").arg(now).arg(m_generation);
-    const QString sessionToken = QStringLiteral("zalos_sc_sess_%1_%2").arg(now).arg(m_generation);
+    const QString token = QStringLiteral("zalos_sc_req_%1_%2").arg(now).arg(m_generation.load());
+    const QString sessionToken = QStringLiteral("zalos_sc_sess_%1_%2").arg(now).arg(m_generation.load());
     m_stage = Stage::CreateSession;
     bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
                           .arg(portalSenderName(bus), token));
@@ -566,7 +613,7 @@ void PortalScreenCast::callCreateSession() {
 
 void PortalScreenCast::callSelectSources() {
     QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString token = QStringLiteral("zalos_sc_sel_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation);
+    const QString token = QStringLiteral("zalos_sc_sel_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
     m_stage = Stage::SelectSources;
     bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
                           .arg(portalSenderName(bus), token));
@@ -602,7 +649,7 @@ void PortalScreenCast::callSelectSources() {
 
 void PortalScreenCast::callStart() {
     QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString token = QStringLiteral("zalos_sc_start_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation);
+    const QString token = QStringLiteral("zalos_sc_start_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
     m_stage = Stage::Start;
     bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
                           .arg(portalSenderName(bus), token));
@@ -835,8 +882,7 @@ void PortalScreenCast::handleStreamStateChanged(int state, const char* error) {
     const quint64 gen = m_generation;
     const QPointer<PortalScreenCast> self(this);
     if (state == kPwStreamStateStreaming) {
-        if (!m_streamingStarted) {
-            m_streamingStarted = true;
+        if (!m_streamingStarted.exchange(true)) {
             QMetaObject::invokeMethod(this, [this, self, gen]() {
                 if (!self || gen != m_generation) return;
                 emit started();
@@ -878,7 +924,8 @@ void PortalScreenCast::handleStreamProcess() {
         const SpaChunk* chunk = d.chunk;
         const bool corrupted = chunk && (chunk->flags & kSpaChunkFlagCorrupted);
         if (!corrupted) {
-            const qint64 nowNs = QDateTime::currentMSecsSinceEpoch() * 1000000LL;
+            const qint64 nowNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
             if (m_lastFrameNs == 0 || nowNs - m_lastFrameNs >= 60000000LL) {
                 const uchar* base = static_cast<const uchar*>(d.data);
                 void* mapped = nullptr;
@@ -898,7 +945,7 @@ void PortalScreenCast::handleStreamProcess() {
                     const quint32 dataSize = (chunk && chunk->size > 0u) ? std::min(chunk->size, availMax) : availMax;
                     const int stride = chunk ? int(chunk->stride) : (m_videoWidth * 4);
                     frame = convertVideoBuffer(m_videoFormat, m_videoWidth, m_videoHeight,
-                                               base + offset, stride, int(dataSize));
+                                               base + offset, stride, int(dataSize), m_maxSide.load(), m_maxShort.load());
                     if (!frame.isNull()) m_lastFrameNs = nowNs;
                 }
                 if (mapped) ::munmap(mapped, mappedLen);

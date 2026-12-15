@@ -73,7 +73,7 @@ public:
     QString uid() const { return m_uid; }
     QString imei() const { return m_imei; }
     QString userAgent() const { return m_userAgent; }
-    QString send2meId() const { return m_loginInfo.value("send2me_id").toString(); }
+    QString send2meId() const { return m_send2meId; }
     QJsonObject loginInfo() const { return m_loginInfo; }
 
     bool saveCredentials(const QString& path) const;
@@ -303,7 +303,6 @@ public:
     void requestOldMessages(bool isGroup, const QString& lastMsgId = QString());
     void requestOldReactions(bool isGroup);
     bool canPullQueue(int cmd, int subCmd) const;
-    QList<QPair<int, int>> serverQueues() const { return m_serverQueues; }
 
     static QList<QPair<int, int>> queuesFromAuth(const QJsonObject& auth);
     static QJsonObject globalIdDecryptParams(const QStringList& globalIds);
@@ -364,6 +363,7 @@ public:
     QStringList serviceUrls(const QString& service) const;
     void setLoginInfoForTesting(const QJsonObject& info) {
         m_loginInfo = info;
+        m_send2meId = info.value(QStringLiteral("send2me_id")).toString();
         if (info.contains(QStringLiteral("zpw_enk"))) m_secretKey = info.value(QStringLiteral("zpw_enk")).toString();
         if (info.contains(QStringLiteral("uid"))) m_uid = info.value(QStringLiteral("uid")).toVariant().toString();
     }
@@ -444,6 +444,7 @@ private:
     QString m_secretKey;
     QString m_uid;
     QJsonObject m_loginInfo;
+    QString m_send2meId;
     QJsonObject m_serverSettings;
     int m_drSupportMaintenance{-1};
     int m_nextUrgency{0};

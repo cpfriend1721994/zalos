@@ -209,7 +209,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool notifyReactions READ notifyReactions WRITE setNotifyReactions NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool notifyFriendRequests READ notifyFriendRequests WRITE setNotifyFriendRequests NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int unreadFriendRequestCount READ unreadFriendRequestCount NOTIFY unreadFriendRequestCountChanged FINAL)
-    Q_PROPERTY(QStringList currentUnreadReactionIds READ currentUnreadReactionIds NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(bool notifySound READ notifySound WRITE setNotifySound NOTIFY settingsChanged FINAL)
@@ -297,7 +296,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int viewBirthday READ viewBirthday NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(QVariantList reminders READ reminders NOTIFY remindersChanged FINAL)
-    Q_PROPERTY(bool isLoadingReminders READ isLoadingReminders NOTIFY remindersChanged FINAL)
     Q_PROPERTY(QVariantList sentFriendRequests READ sentFriendRequests NOTIFY sentFriendRequestsChanged FINAL)
     Q_PROPERTY(bool sentRequestsLoading READ sentRequestsLoading NOTIFY sentFriendRequestsChanged FINAL)
     Q_PROPERTY(QVariantList myAvatarHistory READ myAvatarHistory NOTIFY myAvatarHistoryChanged FINAL)
@@ -522,7 +520,6 @@ public:
     Q_INVOKABLE void openFriendRequests();
     int unreadFriendRequestCount() const { return m_unreadFriendRequestCount; }
     Q_INVOKABLE void markFriendRequestsSeen();
-    QStringList currentUnreadReactionIds() const { return m_currentUnreadReactionIds; }
     int currentUnreadReactionCount() const { return int(m_currentUnreadReactionIds.size()); }
     Q_INVOKABLE bool hasUnreadReaction(const QString& msgId) const { return m_currentUnreadReactionIds.contains(msgId); }
     QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
@@ -754,7 +751,6 @@ public:
     Q_INVOKABLE void setServerSetting(const QString& type, int value);
 
     QVariantList reminders() const { return m_reminders; }
-    bool isLoadingReminders() const { return m_loadingReminders; }
     Q_INVOKABLE void loadReminders();
     Q_INVOKABLE void createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
     Q_INVOKABLE void removeReminder(const QString& reminderId);
@@ -768,7 +764,7 @@ public:
     Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void resendFailedText(const QString& localId, const QString& text);
     Q_INVOKABLE void sendAttachment(const QString& type, const QString& name, const QString& url);
-    Q_INVOKABLE bool testE2EEDecryption();
+    bool testE2EEDecryption();
 
     Q_INVOKABLE void openSettings(const QString& initialTab = "appearance");
     Q_INVOKABLE void openUserProfile();
@@ -984,7 +980,6 @@ public:
     Q_INVOKABLE void syncOfflineData();
 
     Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);
-    Q_INVOKABLE QVariantMap deriveSrtpKeys(const QString& sessId);
 
     QVariantList groupInvites() const { return m_groupInvites; }
     bool groupInvitesLoading() const { return m_groupInvitesLoading; }
@@ -1062,7 +1057,6 @@ signals:
     void videoPlaybackReady(const QString& originalUrl, const QString& localFileUrl, const QString& error);
     void revealRequested(const QString& msgId);
     void messageSent(const QString& text);
-    void e2eeVerified(bool success, const QString& detail);
     void incomingCallStateChanged(bool active);
     void clipboardAttachmentsReady(const QVariantList& items);
     void systemSoundsChanged();
@@ -1096,7 +1090,6 @@ signals:
     void userCoverChanged(const QString& userId);
     void groupDescriptionChanged(const QString& groupId);
     void chatBackgroundImageChanged();
-    void attachmentStateChanged();
     void replyTargetChanged();
     void scheduledMessagesChanged();
     void requestHideForScreenshot();
@@ -1116,6 +1109,8 @@ private Q_SLOTS:
     void onPrepareForSleep(bool sleeping);
 
 private:
+    friend class MessageParser;
+
     struct Profile {
         QString name;
         QString avatar;
@@ -1300,6 +1295,7 @@ private:
     void loadAutoDeleteSettings();
     void resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId);
     void resolveZInstantBankCard(const QString& convId, const QString& msgId, const QString& dataUrl);
+    void resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw);
     QString threadOfMessage(const QString& msgId) const;
     bool isGroupThread(const QString& threadId) const;
     void handleMobileSyncControl(const QJsonObject& content);
@@ -1341,7 +1337,6 @@ private:
     bool m_userLookupInFlight{false};
     qint64 m_currentLastOnline{0};
     qint64 m_lastTypingSent{0};
-    int m_pendingAttachments{0};
     quint64 m_localSeq{0};
     QTimer* m_presenceTimer{nullptr};
     bool m_windowVisible{true};
@@ -1447,7 +1442,6 @@ private:
     void applyServerSettings(const QJsonValue& data);
     QVariantList m_reminders;
     QString m_remindersConvId;
-    bool m_loadingReminders{false};
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
     QTimer* m_labelDebounce{nullptr};
@@ -1496,7 +1490,8 @@ private:
     QHash<QString, Views::FileStateView*> m_fileStateViews;
     void applyFileState(Views::FileStateView* view, bool recheckPath);
     void refreshFileState(const QString& url, bool recheckPath);
-    void refreshAllFileStates(bool recheckPath);
+    void resetFileStates();
+    QSet<QString> m_staleFileStates;
     QString m_pendingDeleteId;
     Models::ConversationItem m_pendingDeleteItem;
     QHash<QString, Models::ConversationItem> m_deleteRestore;
@@ -1549,6 +1544,7 @@ private:
     bool m_syncing{false};
     quint64 m_accountLoadGen{0};
     quint64 m_logoutGen{0};
+    quint64 m_syncSettleEpoch{0};
     QTimer* m_userLookupTimer{nullptr};
 
     bool m_isLoggedIn{false};

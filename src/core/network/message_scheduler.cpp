@@ -9,6 +9,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <memory>
+
 namespace Zalos::Core::Network {
 
 namespace {
@@ -104,9 +106,10 @@ bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QStri
 }
 
 void MessageScheduler::cancel(const QString& id) {
-    for (auto& e : m_entries) {
+    for (qsizetype i = 0; i < m_entries.size(); ++i) {
+        const Entry& e = m_entries.at(i);
         if (e.id == id && (e.state == "pending" || e.state == "failed")) {
-            e.state = QStringLiteral("cancelled");
+            m_entries.removeAt(i);
             save();
             updateTimer();
             emit changed();
@@ -145,17 +148,24 @@ void MessageScheduler::runDue(qint64 nowMs) {
     save();
     QPointer<MessageScheduler> self(this);
     const quint64 gen = m_gen;
+    auto remaining = std::make_shared<qsizetype>(due.size());
     for (const auto& item : due) {
         if (!self) return;
         const QString id = item.id;
-        m_sender(item.convId, item.isGroup, item.text, [self, id, gen](bool ok, const QString& error) {
+        m_sender(item.convId, item.isGroup, item.text, [self, id, gen, remaining](bool ok, const QString& error) {
             if (!self || self->m_gen != gen) return;
-            for (auto& entry : self->m_entries) {
-                if (entry.id != id) continue;
-                entry.state = ok ? QStringLiteral("sent") : QStringLiteral("failed");
-                if (!ok) emit self->sendFailed(error);
+            for (qsizetype i = 0; i < self->m_entries.size(); ++i) {
+                if (self->m_entries.at(i).id != id) continue;
+                if (ok) {
+                    self->m_entries.removeAt(i);
+                } else {
+                    self->m_entries[i].state = QStringLiteral("failed");
+                    emit self->sendFailed(error);
+                }
+                break;
             }
-            self->save();
+            if (!self || self->m_gen != gen) return;
+            if (--*remaining == 0) self->save();
             self->updateTimer();
             emit self->changed();
         });

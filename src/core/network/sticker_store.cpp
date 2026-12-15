@@ -273,8 +273,9 @@ void StickerStore::selectCategory(int cateId) {
     if (!s) return;
     busy(1);
     QPointer<StickerStore> self(this);
-    s->fetchCategoryStickers(cateId, [self, cateId](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
+    const quint64 gen = m_resetGen;
+    s->fetchCategoryStickers(cateId, [self, cateId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
         self->busy(-1);
         if (ok) self->applyCategory(cateId, data);
     });

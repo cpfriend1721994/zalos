@@ -128,6 +128,7 @@ void ZaloSession::reset() {
     m_secretKey.clear();
     m_uid.clear();
     m_loginInfo = {};
+    m_send2meId.clear();
     m_serverSettings = {};
     m_extraVer = {};
     m_wsReconnectAttempts = 0;
@@ -426,6 +427,7 @@ void ZaloSession::requestLoginInfo(quint64 gen) {
             return;
         }
         m_loginInfo = info;
+        m_send2meId = info.value("send2me_id").toString();
         m_secretKey = info.value("zpw_enk").toString();
         m_uid = info.value("uid").toVariant().toString();
         requestServerInfo();
@@ -763,6 +765,12 @@ int ZaloSession::sharefileSetting(const char* key, int fallback) const {
 
 void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QString& filePath,
                                  const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl) {
+    if (!sendClientId.isEmpty() && m_photoSendExtras.contains(sendClientId)) {
+        cb = [this, done = std::move(cb), sendClientId](bool ok, const QJsonValue& data, const QString& error, int code) {
+            m_photoSendExtras.remove(sendClientId);
+            done(ok, data, error, code);
+        };
+    }
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);

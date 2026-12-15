@@ -26,13 +26,6 @@ Item {
         return fallback || "";
     }
 
-    function statusLabel(status: string): string {
-        if (status === "sending") return I18n.t("Đang gửi", "Sending");
-        if (status === "seen") return I18n.t("Đã xem", "Seen");
-        if (status === "failed") return I18n.t("Gửi lỗi", "Failed");
-        return I18n.t("Đã gửi", "Sent");
-    }
-
     id: msgRow
     objectName: "messageRow"
     width: msgRow.listWidth
@@ -391,105 +384,13 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 4
             Layout.bottomMargin: 4
-            sourceComponent: Rectangle {
-                id: ecardCard
-                readonly property bool suggest: extraView.suggestStickers
-                readonly property var stickers: extraView.stickers
-                readonly property int stickerCount: extraView.stickerCount
-                readonly property string desc: extraView.desc
-                implicitWidth: Math.min(340, msgRow.listWidth - 48)
-                implicitHeight: ecardCol.implicitHeight + 24
-                radius: 12
-                color: ThemeManager.surfaceColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
-                function prefetch(): void {
-                    if (ecardCard.suggest) ZaloClient.stickers.loadBirthdayStickers();
-                    else if (ecardCard.stickerCount > 0) ZaloClient.prefetchStickers(ecardCard.stickers);
-                }
-                readonly property string cardMsgId: msgRow.msgId
-                Component.onCompleted: ecardCard.prefetch()
-                onCardMsgIdChanged: ecardCard.prefetch()
-                onSuggestChanged: ecardCard.prefetch()
-                onStickersChanged: if (!ecardCard.suggest && ecardCard.stickerCount > 0) ZaloClient.prefetchStickers(ecardCard.stickers)
-
-                ColumnLayout {
-                    id: ecardCol
-                    anchors.left: ecardCard.left
-                    anchors.right: ecardCard.right
-                    anchors.top: ecardCard.top
-                    anchors.margins: 12
-                    spacing: 8
-
-                    ZAvatar {
-                        Layout.alignment: Qt.AlignHCenter
-                        size: 56
-                        avatarUrl: msgRow.senderAvatar
-                        name: msgRow.senderName
-                        showStatusDot: false
-                    }
-
-                    ZText {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: msgRow.text
-                        font.pixelSize: Theme.fontBodyLarge
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        id: ecardDescText
-                        visible: ecardCard.desc !== ""
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: ZaloClient.linkifyText(ecardCard.desc)
-                        textFormat: Text.StyledText
-                        linkColor: Theme.linkColor
-                        onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                        HoverHandler { cursorShape: ecardDescText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    ListView {
-                        id: ecardStickers
-                        visible: ecardCard.stickerCount > 0
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(64)
-                        orientation: ListView.Horizontal
-                        spacing: Theme.dp(6)
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: extraView.stickerViews
-                        delegate: Rectangle {
-                            id: ecardSticker
-                            required property StickerEntryView modelData
-                            width: Theme.dp(64)
-                            height: Theme.dp(64)
-                            radius: Theme.dp(8)
-                            color: ecardStickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            Image {
-                                anchors.fill: parent
-                                anchors.margins: 4
-                                fillMode: Image.PreserveAspectFit
-                                asynchronous: true
-                                sourceSize.width: 128
-                                sourceSize.height: 128
-                                source: ZaloClient.stickerRevision >= 0 ? ZaloClient.stickerThumb(ecardSticker.modelData.id) : ""
-                            }
-                            MouseArea {
-                                id: ecardStickerMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.sendStickerItem(ecardSticker.modelData.numericId, ecardSticker.modelData.cateId, ecardSticker.modelData.type)
-                            }
-                        }
-                    }
-                }
+            sourceComponent: ChatEcardCard {
+                extra: extraView
+                msgId: msgRow.msgId
+                senderAvatar: msgRow.senderAvatar
+                senderName: msgRow.senderName
+                text: msgRow.text
+                listWidth: msgRow.listWidth
             }
         }
 
@@ -658,117 +559,21 @@ Item {
                                 || (msgRow.messageType === "video" && msgRow.href !== ""))
                     visible: active
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
-                    sourceComponent: Item {
-                        id: mediaBox
-                        readonly property bool hasVideoSource: msgRow.messageType === "video" && msgRow.href !== ""
-                        readonly property real declW: extraView.mediaWidth
-                        readonly property real declH: extraView.mediaHeight
-                        property real imgW: 0
-                        property real imgH: 0
-                        readonly property string sizeKey: msgRow.mediaUrl
-                        onSizeKeyChanged: {
-                            imgW = 0;
-                            imgH = 0;
-                            captureSize();
+                    sourceComponent: ChatPhotoBubble {
+                        extra: extraView
+                        messageType: msgRow.messageType
+                        href: msgRow.href
+                        mediaUrl: msgRow.mediaUrl
+                        ts: msgRow.ts
+                        maxBubble: msgRow.maxBubble
+                        listWidth: msgRow.listWidth
+                        reusing: msgRow.reusing
+                        inViewport: msgRow.inViewport
+                        bubbleless: msgRow.bubbleless
+                        onMenuRequested: function(item: Item, mx: real, my: real): void {
+                            msgRow.openMessageMenuRequested(item, msgRow.menuInfo(), mx, my);
                         }
-                        function captureSize(): void {
-                            if (imgW > 0 || mediaImg.status !== Image.Ready) return;
-                            if (mediaImg.implicitImageWidth > 0 && mediaImg.implicitImageHeight > 0) {
-                                imgW = mediaImg.implicitImageWidth;
-                                imgH = mediaImg.implicitImageHeight;
-                            }
-                        }
-                        readonly property bool useDeclared: declW > 0 && declH > 0
-                            && (imgW <= 0 || imgH <= 0 || Math.abs(declW / declH - imgW / imgH) <= 0.03 * (imgW / imgH))
-                        readonly property real srcW: useDeclared ? declW : (imgW > 0 ? imgW : 240)
-                        readonly property real srcH: useDeclared ? declH : (imgH > 0 ? imgH : 180)
-                        readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 110))
-                        readonly property real fit: Math.min(maxW / srcW, 380 / srcH, 1.0)
-                        implicitWidth: Math.max(120, Math.round(srcW * fit))
-                        implicitHeight: Math.max(48, Math.round(srcH * fit))
-
-                        ZRoundedImage {
-                            id: mediaImg
-                            anchors.fill: parent
-                            cache: false
-                            pooled: msgRow.reusing
-                            autoRetryRecent: msgRow.ts > 0 && (TextUtils.nowMs() - msgRow.ts) < 300000
-                            errorGlyph: false
-                            animate: msgRow.inViewport
-                            source: msgRow.mediaUrl
-                            animatedSource: extraView.animatedUrl
-                            fillMode: Image.PreserveAspectFit
-                            sourceSize.width: 640
-                            sourceSize.height: 480
-                            topOnly: !msgRow.bubbleless
-                            onStatusChanged: mediaBox.captureSize()
-                            Component.onCompleted: mediaBox.captureSize()
-                        }
-                        ColumnLayout {
-                            objectName: "mediaExpiredHint"
-                            visible: mediaImg.status === Image.Error && !mediaBox.hasVideoSource
-                            anchors.centerIn: parent
-                            spacing: 6
-                            ZIcon {
-                                Layout.alignment: Qt.AlignHCenter
-                                name: msgRow.messageType === "video" ? "video" : "image"
-                                size: 24
-                                color: ThemeManager.secondaryTextColor
-                            }
-                            ZText {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
-                                      ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
-                                      : (msgRow.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
-                                                                        : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
-                                font.pixelSize: Theme.fontSmall
-                            }
-                            ZText {
-                                Layout.alignment: Qt.AlignHCenter
-                                visible: !ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
-                                text: I18n.t("Nhấn để thử lại", "Click to retry")
-                                font.pixelSize: Theme.fontCaption
-                                color: Theme.zaloBlue
-                            }
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 8
-                            color: Theme.mediaHover
-                            visible: mediaMouse.containsMouse
-                        }
-                        Rectangle {
-                            visible: msgRow.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
-                            anchors.centerIn: parent
-                            width: Theme.dp(44)
-                            height: Theme.dp(44)
-                            radius: width / 2
-                            color: "#8C000000"
-                            ZIcon { anchors.centerIn: parent; name: "play"; size: 26; color: "#FFFFFF" }
-                        }
-                        MouseArea {
-                            id: mediaMouse
-                            objectName: "mediaClickArea"
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: function(mouse: MouseEvent): void {
-                                if (mouse.button === Qt.RightButton) {
-                                    msgRow.openMessageMenuRequested(mediaMouse, msgRow.menuInfo(), mouse.x, mouse.y);
-                                } else if (mediaImg.status === Image.Error && !mediaBox.hasVideoSource
-                                           && !ZaloClient.isMediaTooLarge(msgRow.mediaUrl)) {
-                                    mediaImg.retry();
-                                } else {
-                                    msgRow.openViewerRequested(msgRow.msgId);
-                                }
-                            }
-                            ZTip {
-                                shown: mediaMouse.containsMouse && msgRow.messageType === "video"
-                                openDelay: 600
-                                text: I18n.t("Xem video", "Watch video")
-                            }
-                        }
+                        onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
                     }
                 }
 
@@ -829,120 +634,17 @@ Item {
                     active: msgRow.runHead
                     visible: active
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
-                    sourceComponent: Item {
-                        id: runItem
-                        readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 140))
-                        readonly property real maxH: Theme.dp(560)
-                        readonly property var runLayout: runView.layoutRun(runItem.maxW, runItem.maxH)
-                        implicitWidth: VariantRoles.roleNumber(runItem.runLayout, "width")
-                        implicitHeight: VariantRoles.roleNumber(runItem.runLayout, "height")
-                        Column {
-                            id: runColumn
-                            spacing: 4
-                            Repeater {
-                                model: VariantRoles.roleValue(runItem.runLayout, "rows")
-                                delegate: Row {
-                                    id: runRow
-                                    required property var modelData
-                                    width: runItem.width
-                                    height: VariantRoles.roleNumber(runRow.modelData, "height")
-                                    spacing: 4
-                                    layoutDirection: msgRow.bubbleRight ? Qt.RightToLeft : Qt.LeftToRight
-                                    Repeater {
-                                        model: VariantRoles.roleValue(runRow.modelData, "cells")
-                                        delegate: Item {
-                                            id: tile
-                                            objectName: "mediaRunTile"
-                                            required property var modelData
-                                            readonly property MediaTileView media: VariantRoles.roleValue(tile.modelData, "tile")
-                                            readonly property bool sticker: tile.media.isSticker
-                                            width: VariantRoles.roleNumber(tile.modelData, "width")
-                                            height: VariantRoles.roleNumber(tile.modelData, "height")
-                                            ZRoundedImage {
-                                                id: tileImage
-                                                visible: !tile.sticker
-                                                anchors.fill: parent
-                                                cache: false
-                                                pooled: msgRow.reusing
-                                                autoRetryRecent: tile.media.ts > 0 && (TextUtils.nowMs() - tile.media.ts) < 300000
-                                                animate: msgRow.inViewport
-                                                source: tile.sticker ? "" : tile.media.mediaUrl
-                                                animatedSource: tile.sticker ? "" : tile.media.animatedUrl
-                                                errorGlyph: false
-                                                sourceSize.width: 320
-                                            }
-                                            ColumnLayout {
-                                                objectName: "mediaRunExpiredHint"
-                                                visible: !tile.sticker && tileImage.status === Image.Error
-                                                anchors.centerIn: parent
-                                                spacing: 6
-                                                ZIcon {
-                                                    Layout.alignment: Qt.AlignHCenter
-                                                    name: tile.media.messageType === "video" ? "video" : "image"
-                                                    size: 24
-                                                    color: ThemeManager.secondaryTextColor
-                                                }
-                                                ZText {
-                                                    Layout.alignment: Qt.AlignHCenter
-                                                    text: tile.media.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
-                                                                                             : I18n.t("Không mở được ảnh", "Couldn't open this photo")
-                                                    font.pixelSize: Theme.fontSmall
-                                                    color: ThemeManager.secondaryTextColor
-                                                }
-                                                ZText {
-                                                    Layout.alignment: Qt.AlignHCenter
-                                                    visible: !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)
-                                                    text: I18n.t("Nhấn để thử lại", "Click to retry")
-                                                    font.pixelSize: Theme.fontCaption
-                                                    color: Theme.zaloBlue
-                                                }
-                                            }
-                                            ZSticker {
-                                                id: tileSticker
-                                                visible: tile.sticker
-                                                anchors.fill: parent
-                                                info: tile.media.stickerInfo
-                                                fallbackUrl: tile.sticker ? tile.media.mediaUrl : ""
-                                                playing: visible && msgRow.inViewport
-                                            }
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                visible: tile.sticker && tileSticker.status !== Image.Ready
-                                                radius: 12
-                                                color: Theme.mediaPlaceholder
-                                                ZIcon { anchors.centerIn: parent; name: "sticker"; size: 28; color: ThemeManager.secondaryTextColor }
-                                            }
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                radius: 8
-                                                color: Theme.mediaHover
-                                                visible: tileMouse.containsMouse && !tile.sticker
-                                            }
-                                            MouseArea {
-                                                id: tileMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                                onClicked: function(mouse: MouseEvent): void {
-                                                    if (mouse.button === Qt.RightButton) {
-                                                        msgRow.openMessageMenuRequested(tile, tile.media.menuInfo, mouse.x, mouse.y);
-                                                    } else if (tile.sticker) {
-                                                        if (tileSticker.status === Image.Ready)
-                                                            ImageViewerState.show(tile.media.viewerItems, 0);
-                                                    } else if (tileImage.status === Image.Error
-                                                               && !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)) {
-                                                        tileImage.retry();
-                                                    } else {
-                                                        msgRow.openViewerRequested(tile.media.msgId);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                    sourceComponent: ChatMediaRunGrid {
+                        run: runView
+                        maxBubble: msgRow.maxBubble
+                        listWidth: msgRow.listWidth
+                        bubbleRight: msgRow.bubbleRight
+                        reusing: msgRow.reusing
+                        inViewport: msgRow.inViewport
+                        onMenuRequested: function(item: Item, info: var, mx: real, my: real): void {
+                            msgRow.openMessageMenuRequested(item, info, mx, my);
                         }
+                        onViewerRequested: function(msgId: string): void { msgRow.openViewerRequested(msgId); }
                     }
                 }
 
@@ -1029,202 +731,13 @@ Item {
                         Loader {
                             active: msgRow.isFile
                             visible: active
-                            sourceComponent: Item {
-                                id: fileCardBox
-                                readonly property string fileUrl: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl
-                                readonly property bool isVideoFile: fileCard.ext === "mp4" || fileCard.ext === "mov" || fileCard.ext === "webm" || fileCard.ext === "mkv" || fileCard.ext === "m4v"
-                                readonly property int actionCount: (fileCard.hasLocalPath ? (fileCardBox.isVideoFile ? 1 : 2) : 0) + (fileCardBox.isVideoFile ? 1 : 0) + 1
-                                readonly property real chromeWidth: Theme.dp(40) + Theme.dp(28) + fileCardBox.actionCount * Theme.dp(32) + Math.max(0, fileCardBox.actionCount - 1) * Theme.dp(4)
-                                implicitWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(280), Math.ceil(fileNameMetrics.advanceWidth) + fileCardBox.chromeWidth))
-                                implicitHeight: fileCard.implicitHeight
-                                TextMetrics {
-                                    id: fileNameMetrics
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontBodyLarge
-                                    font.weight: Font.DemiBold
-                                    text: msgRow.text
-                                }
-                                MouseArea {
-                                    id: fileOpenMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (fileCardBox.isVideoFile && fileCardBox.fileUrl !== "") {
-                                            msgRow.openViewerRequested(msgRow.msgId);
-                                        } else {
-                                            ZaloClient.openFileMessage(fileCardBox.fileUrl, msgRow.text);
-                                        }
-                                    }
-                                    ZTip {
-                                        shown: fileOpenMouse.containsMouse && !fileDownloadMouse.containsMouse && !fileCard.actionHovered
-                                        openDelay: 400
-                                        text: msgRow.text
-                                    }
-                                }
-                            RowLayout {
-                                id: fileCard
-                                anchors.fill: parent
-                                spacing: Theme.dp(12)
-                                property bool actionHovered: false
-                                readonly property FileStateView fileState: ZaloClient.fileStateView(fileCardBox.fileUrl)
-                                readonly property bool hasLocalPath: fileCard.fileState.hasLocalPath
-                                readonly property string ext: TextUtils.fileExtension(msgRow.text || "")
-                                Rectangle {
-                                    id: fileIconBox
-                                    Layout.preferredWidth: Theme.dp(40)
-                                    Layout.preferredHeight: Theme.dp(48)
-                                    radius: Theme.dp(6)
-                                    color: Theme.fileTypeColor(fileCard.ext)
-                                    ZText {
-                                        anchors.centerIn: parent
-                                        width: fileIconBox.width - Theme.dp(4)
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: TextUtils.substring(TextUtils.upper(fileCard.ext || "file"), 0, 4)
-                                        color: "#FFFFFF"
-                                        font.pixelSize: Theme.fontTiny
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.dp(2)
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: msgRow.text
-                                        maximumLineCount: 2
-                                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Theme.fontBodyLarge
-                                        font.weight: Font.DemiBold
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: fileCard.fileState.downloading
-                                              ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round(fileCard.fileState.progress * 100))
-                                              : (fileCard.hasLocalPath ? TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en") + I18n.t(" · Đã tải", " · Downloaded")
-                                                                       : TextUtils.fileSize(msgRow.fileSize, I18n.currentLanguage === "en"))
-                                        font.pixelSize: Theme.fontSmall
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                    Rectangle {
-                                        id: fileProgressTrack
-                                        objectName: "fileProgressBar"
-                                        visible: fileCard.fileState.downloading
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 3
-                                        radius: 1.5
-                                        color: ThemeManager.dividerColor
-                                        Rectangle {
-                                            width: fileProgressTrack.width * fileCard.fileState.progress
-                                            height: fileProgressTrack.height
-                                            radius: 1.5
-                                            color: Theme.zaloBlue
-                                        }
-                                    }
-                                }
-                                RowLayout {
-                                    spacing: Theme.dp(4)
-                                    z: 2
-                                    Loader {
-                                        active: fileCard.hasLocalPath && !fileCardBox.isVideoFile
-                                        visible: active
-                                        Layout.preferredWidth: Theme.dp(32)
-                                        Layout.preferredHeight: Theme.dp(32)
-                                        sourceComponent: Rectangle {
-                                            objectName: "fileOpenButton"
-                                            radius: Theme.dp(4)
-                                            color: fileOpenBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                            ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
-                                            MouseArea {
-                                                id: fileOpenBtnMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onContainsMouseChanged: fileCard.actionHovered = containsMouse
-                                                onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, msgRow.text)
-                                                ZTip {
-                                                    shown: fileOpenBtnMouse.containsMouse
-                                                    openDelay: 400
-                                                    text: I18n.t("Mở tệp", "Open file")
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Loader {
-                                        active: fileCard.hasLocalPath
-                                        visible: active
-                                        Layout.preferredWidth: Theme.dp(32)
-                                        Layout.preferredHeight: Theme.dp(32)
-                                        sourceComponent: Rectangle {
-                                            objectName: "fileRevealButton"
-                                            radius: Theme.dp(4)
-                                            color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                            ZIcon { anchors.centerIn: parent; name: "folder"; size: 18; color: ThemeManager.secondaryTextColor }
-                                            MouseArea {
-                                                id: fileRevealMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onContainsMouseChanged: fileCard.actionHovered = containsMouse
-                                                onClicked: ZaloClient.revealFile(fileCard.fileState.path)
-                                                ZTip {
-                                                    shown: fileRevealMouse.containsMouse
-                                                    openDelay: 400
-                                                    text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Loader {
-                                        active: fileCardBox.isVideoFile
-                                        visible: active
-                                        Layout.preferredWidth: Theme.dp(32)
-                                        Layout.preferredHeight: Theme.dp(32)
-                                        sourceComponent: Rectangle {
-                                            radius: Theme.dp(4)
-                                            color: filePlayMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                            ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
-                                            MouseArea {
-                                                id: filePlayMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onContainsMouseChanged: fileCard.actionHovered = containsMouse
-                                                onClicked: msgRow.openViewerRequested(msgRow.msgId)
-                                                ZTip {
-                                                    shown: filePlayMouse.containsMouse
-                                                    openDelay: 400
-                                                    text: I18n.t("Xem video", "Watch video")
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Rectangle {
-                                        objectName: "fileDownloadButton"
-                                        Layout.preferredWidth: Theme.dp(32)
-                                        Layout.preferredHeight: Theme.dp(32)
-                                        radius: Theme.dp(4)
-                                        color: fileDownloadMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                        ZIcon { anchors.centerIn: parent; name: "download"; size: 20; color: ThemeManager.secondaryTextColor }
-                                        MouseArea {
-                                            id: fileDownloadMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: ZaloClient.downloadFileMessage(fileCardBox.fileUrl, msgRow.text)
-                                            ZTip {
-                                                shown: fileDownloadMouse.containsMouse
-                                                openDelay: 400
-                                                text: fileCardBox.isVideoFile
-                                                    ? I18n.t("Tải video về (lưu trong Tải xuống/Zalos)", "Download video (saved in Downloads/Zalos)")
-                                                    : I18n.t("Tải tệp về (lưu trong Tải xuống/Zalos)", "Download file (saved in Downloads/Zalos)")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            sourceComponent: ChatFileCard {
+                                href: msgRow.href
+                                mediaUrl: msgRow.mediaUrl
+                                text: msgRow.text
+                                fileSize: msgRow.fileSize
+                                innerMax: bubbleRect.innerMax
+                                onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
                             }
                         }
 
@@ -1375,6 +888,7 @@ Item {
                             active: msgRow.reaction !== ""
                             visible: active
                             sourceComponent: Rectangle {
+                                id: reactionPill
                                 implicitHeight: 22
                                 implicitWidth: reactionText.implicitWidth + 14
                                 radius: 11
@@ -1392,9 +906,10 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: msgRow.openReactionDetailsRequested(msgRow.msgId, parent)
+                                    onClicked: msgRow.openReactionDetailsRequested(msgRow.msgId, reactionPill)
                                 }
-                                ZTip {
+                                ZLazyTip {
+                                    host: reactionPill
                                     shown: reactionPillMouse.containsMouse
                                     openDelay: 400
                                     text: I18n.t("Xem ai đã thả cảm xúc", "See who reacted")
@@ -1404,97 +919,11 @@ Item {
                         Loader {
                             active: reactionRow.canReact && (rowHover.hovered || msgRow.quickReactBarOpen)
                             visible: active
-                            sourceComponent: Rectangle {
-                                id: quickLikeButton
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: quickLikeMouse.containsMouse ? ThemeManager.inputFillHoverColor : Theme.reactionBackground
-                                border.color: ThemeManager.borderColor
-                                border.width: 1
-                                Text {
-                                    textFormat: Text.PlainText
-                                    objectName: "quickReactEmoji"
-                                    anchors.centerIn: parent
-                                    opacity: quickLikeMouse.containsMouse ? 1.0 : 0.45
-                                    text: ZaloClient.defaultReactionEmoji
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontCaption
-                                    renderType: Text.NativeRendering
-                                }
-                                MouseArea {
-                                    id: quickLikeMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ZaloClient.reactToMessage(msgRow.msgId, ZaloClient.defaultReaction);
-                                        quickReactBar.close();
-                                    }
-                                }
-                                Timer {
-                                    interval: 350
-                                    running: quickLikeMouse.containsMouse && !quickReactBar.visible
-                                    onTriggered: quickReactBar.open()
-                                }
-                                Timer {
-                                    interval: 250
-                                    running: quickReactBar.visible && !quickLikeMouse.containsMouse && !quickReactBarHover.hovered
-                                    onTriggered: quickReactBar.close()
-                                }
-                                ZPopupMenu {
-                                    id: quickReactBar
-                                    objectName: "quickReactBar"
-                                    x: Math.round((quickLikeButton.width - width) / 2)
-                                    y: -height - Theme.dp(6)
-                                    minMenuWidth: 0
-                                    margins: Theme.dp(4)
-                                    padding: Theme.dp(4)
-                                    cornerRadius: height / 2
-                                    onOpened: msgRow.quickReactBarOpen = true
-                                    onClosed: msgRow.quickReactBarOpen = false
-                                    contentItem: Row {
-                                        spacing: Theme.dp(2)
-                                        HoverHandler { id: quickReactBarHover }
-                                        Repeater {
-                                            model: ZaloClient.defaultReactionOptions()
-                                            delegate: Rectangle {
-                                                id: quickReactItem
-                                                ReactionOptionView {
-                                                    id: quickReactView
-                                                    source: quickReactItem.modelData
-                                                }
-                                                required property int index
-                                                required property var modelData
-                                                objectName: "quickReactOption"
-                                                visible: quickReactItem.index < 6
-                                                width: Theme.dp(32)
-                                                height: Theme.dp(32)
-                                                radius: width / 2
-                                                color: quickReactItemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                                                Text {
-                                                    textFormat: Text.PlainText
-                                                    anchors.centerIn: parent
-                                                    text: quickReactView.emoji
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontTitle
-                                                    scale: quickReactItemMouse.containsMouse ? 1.2 : 1.0
-                                                    Behavior on scale { enabled: !msgRow.reusing; NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                                }
-                                                MouseArea {
-                                                    id: quickReactItemMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        ZaloClient.reactToMessage(msgRow.msgId, quickReactView.key);
-                                                        quickReactBar.close();
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                            sourceComponent: ChatQuickReactButton {
+                                msgId: msgRow.msgId
+                                reusing: msgRow.reusing
+                                onBarOpened: msgRow.quickReactBarOpen = true
+                                onBarClosed: msgRow.quickReactBarOpen = false
                             }
                         }
                     }
@@ -1505,140 +934,18 @@ Item {
                     visible: active
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     Layout.topMargin: 4
-                    sourceComponent: RowLayout {
-                        spacing: 6
-                        ZText {
-                            id: messageTimeLabel
-                            visible: msgRow.lastInGroup
-                            text: msgRow.time
-                            font.pixelSize: Theme.fontSmall
-                            color: ThemeManager.secondaryTextColor
-
-                            MouseArea {
-                                id: timeHoverArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.ArrowCursor
-                            }
-
-                            ZTip {
-                                shown: timeHoverArea.containsMouse && messageTimeLabel.text !== ""
-                                openDelay: 300
-                                text: timeHoverArea.containsMouse ? msgRow.fullTimestamp(msgRow.ts, msgRow.time) : ""
-                            }
-                        }
-                        Loader {
-                            active: msgRow.mine && ZaloClient.currentConversationIsGroup
-                            visible: active
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.preferredHeight: Theme.dp(16)
-                            sourceComponent: Component {
-                                Row {
-                                    id: groupSeenRow
-                                    readonly property bool seenActive: msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
-                                    readonly property int uidCount: groupSeenRow.seenActive ? msgRow.seenUids.length : 0
-                                    visible: groupSeenRow.seenActive
-                                    function uidAt(index: int): string {
-                                        return msgRow.seenUids[msgRow.seenUids.length - 1 - index];
-                                    }
-                                    function reversedSeenUids(): var {
-                                        return TextUtils.reversedTail(msgRow.seenUids, groupSeenRow.uidCount);
-                                    }
-                                    function seenTooltipText(): string {
-                                        if (groupSeenRow.uidCount === 0) return "";
-                                        let text = I18n.t("Đã xem: ", "Seen by: ");
-                                        for (let i = 0; i < groupSeenRow.uidCount; ++i) {
-                                            const uid = groupSeenRow.uidAt(i);
-                                            const name = ZaloClient.displayNameOf(uid);
-                                            text += (i > 0 ? ", " : "") + (name ? name : uid);
-                                        }
-                                        return text;
-                                    }
-                                    spacing: -Theme.dp(6)
-                                    Layout.alignment: Qt.AlignVCenter
-                                    height: Theme.dp(16)
-
-                                    Repeater {
-                                        model: Math.min(4, groupSeenRow.uidCount)
-                                        delegate: Rectangle {
-                                            id: seenAvatarItem
-                                            readonly property string uid: groupSeenRow.uidAt(seenAvatarItem.index) || ""
-                                            required property int index
-                                            readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
-                                            z: 10 - index
-                                            width: Theme.dp(16)
-                                            height: Theme.dp(16)
-                                            radius: width / 2
-                                            color: ThemeManager.chatBubbleMine
-                                            border.color: ThemeManager.surfaceColor
-                                            border.width: 1
-                                            clip: true
-                                            Image {
-                                                anchors.fill: parent
-                                                source: seenAvatarItem.avatarUrl !== ""
-                                                    ? "image://avatar/" + TextUtils.urlEncode(seenAvatarItem.avatarUrl) : ""
-                                                sourceSize.width: 16
-                                                sourceSize.height: 16
-                                                fillMode: Image.PreserveAspectCrop
-                                                asynchronous: true
-                                            }
-                                            ZIcon {
-                                                anchors.centerIn: parent
-                                                visible: seenAvatarItem.avatarUrl === ""
-                                                name: "user"
-                                                size: 10
-                                                color: ThemeManager.textColor
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        visible: groupSeenRow.uidCount > 4
-                                        z: 20
-                                        width: Theme.dp(16)
-                                        height: Theme.dp(16)
-                                        radius: width / 2
-                                        color: ThemeManager.hoverColor
-                                        border.color: ThemeManager.surfaceColor
-                                        border.width: 1
-                                        ZText {
-                                            anchors.centerIn: parent
-                                            text: "+" + Math.max(0, groupSeenRow.uidCount - 4)
-                                            font.pixelSize: Theme.fontMicro
-                                            font.weight: Font.DemiBold
-                                        }
-                                    }
-
-                                    HoverHandler {
-                                        id: groupSeenHover
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-
-                                    TapHandler {
-                                        onTapped: msgRow.openSeenDetailsRequested(groupSeenRow.reversedSeenUids())
-                                    }
-
-                                    ZTip {
-                                        shown: groupSeenHover.hovered
-                                        openDelay: 200
-                                        text: groupSeenHover.hovered ? groupSeenRow.seenTooltipText() : ""
-                                    }
-                            }
-                            }
-                        }
-                        Text {
-                            textFormat: Text.StyledText
-                            visible: msgRow.showStatus && (!ZaloClient.currentConversationIsGroup || !msgRow.seenUids || msgRow.seenUids.length === 0)
-                            text: msgRow.status === "failed" && msgRow.mine && msgRow.messageType === "text" && msgRow.text !== ""
-                                  ? msgRow.statusLabel(msgRow.status) + "  <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
-                                  : msgRow.statusLabel(msgRow.status)
-                            linkColor: Theme.zaloBlue
-                            onLinkActivated: ZaloClient.resendFailedText(msgRow.msgId, msgRow.text)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSmall
-                            color: msgRow.status === "failed" ? Theme.badgeRed
-                                   : msgRow.status === "seen" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-                        }
+                    sourceComponent: ChatMessageStatusRow {
+                        lastInGroup: msgRow.lastInGroup
+                        showStatus: msgRow.showStatus
+                        mine: msgRow.mine
+                        time: msgRow.time
+                        ts: msgRow.ts
+                        seenUids: msgRow.seenUids
+                        status: msgRow.status
+                        messageType: msgRow.messageType
+                        text: msgRow.text
+                        msgId: msgRow.msgId
+                        onSeenDetailsRequested: function(uids: var): void { msgRow.openSeenDetailsRequested(uids); }
                     }
                 }
 
@@ -1703,7 +1010,8 @@ Item {
                                     msgRow.openMessageMenuRequested(actMouse, msgRow.menuInfo(), mouse.x, mouse.y);
                                 }
                             }
-                            ZTip {
+                            ZLazyTip {
+                                host: actMouse
                                 shown: actMouse.containsMouse
                                 openDelay: 400
                                 text: I18n.t(actionBtn.vi, actionBtn.en)

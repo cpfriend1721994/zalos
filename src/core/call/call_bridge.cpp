@@ -339,49 +339,69 @@ bool CallBridge::writeKeyFile(QTemporaryFile* file, const QByteArray& key) {
 QByteArray CallBridge::encodeFrame(const QJsonObject& frame, const QByteArray& key) {
     const QByteArray hex = Network::ZaloCrypto::aesCbcEncrypt(key, QJsonDocument(frame).toJson(QJsonDocument::Compact)).toHex();
     if (hex.size() <= kMaxHexPerFrame) return hex + '$';
-    QByteArray out;
     const int total = int((hex.size() + kMaxHexPerFrame - 1) / kMaxHexPerFrame);
     static std::atomic<quint64> nextChunkId{0};
     const QByteArray id = QByteArray::number(++nextChunkId);
+    const QByteArray totalText = QByteArray::number(total);
+    QByteArray out;
+    out.reserve(hex.size() + qint64(total) * (id.size() + totalText.size() + 16));
     for (int i = 0; i < total; ++i) {
-        out += hex.mid(qint64(i) * kMaxHexPerFrame, kMaxHexPerFrame) + '#' + id + '#' + QByteArray::number(total) + '#'
-               + QByteArray::number(i) + "#$";
+        out.append(hex.mid(qint64(i) * kMaxHexPerFrame, kMaxHexPerFrame));
+        out.append('#').append(id).append('#').append(totalText).append('#').append(QByteArray::number(i)).append("#$");
     }
     return out;
 }
 
-QList<QJsonObject> CallBridge::decodeFrames(QByteArray& buffer, const QByteArray& key, QHash<QString, QStringList>* chunks) {
+QList<QJsonObject> CallBridge::decodeFrames(QByteArray& buffer, const QByteArray& key, FrameChunks* chunks) {
     QList<QJsonObject> frames;
-    int end;
-    while ((end = buffer.indexOf('$')) >= 0) {
-        QByteArray token = buffer.left(end);
-        buffer.remove(0, end + 1);
+    qsizetype pos = 0;
+    qsizetype end;
+    while ((end = buffer.indexOf('$', pos)) >= 0) {
+        const QByteArray token = buffer.mid(pos, end - pos);
+        pos = end + 1;
         if (token.isEmpty()) continue;
 
-        QByteArray hex = token;
+        QByteArray hex;
         if (token.contains('#')) {
             const QList<QByteArray> f = token.split('#');
             if (f.size() < 4 || !chunks) continue;
-            const QString id = QString::fromLatin1(f.at(1));
+            const QByteArray& id = f.at(1);
             const int total = f.at(2).toInt();
             const int index = f.at(3).toInt();
             if (total <= 0 || total > 4096 || index < 0 || index >= total) continue;
-            if (!chunks->contains(id) && chunks->size() >= 64) {
-                const auto keys = chunks->keys();
-                chunks->remove(keys.first());
+            auto it = chunks->pending.find(id);
+            if (it == chunks->pending.end()) {
+                while (chunks->pending.size() >= 64 && !chunks->order.isEmpty())
+                    chunks->pending.remove(chunks->order.takeFirst());
+                chunks->order.append(id);
+                it = chunks->pending.insert(id, FrameChunks::Pending{});
             }
-            QStringList& parts = (*chunks)[id];
-            if (parts.size() < total) parts.resize(total);
-            parts[index] = QString::fromLatin1(f.at(0));
-            if (parts.contains(QString())) continue;
-            hex = parts.join(QString()).toLatin1();
-            chunks->remove(id);
+            FrameChunks::Pending& p = it.value();
+            if (p.parts.size() < total) {
+                p.parts.resize(total);
+                p.have.resize(total, false);
+            }
+            if (!p.have.at(index)) {
+                p.have[index] = true;
+                ++p.received;
+            }
+            p.parts[index] = f.at(0);
+            if (p.received < p.parts.size()) continue;
+            qsizetype size = 0;
+            for (const QByteArray& part : std::as_const(p.parts)) size += part.size();
+            hex.reserve(size);
+            for (const QByteArray& part : std::as_const(p.parts)) hex += part;
+            chunks->pending.erase(it);
+            chunks->order.removeOne(id);
+        } else {
+            hex = token;
         }
         bool ok = false;
         const QByteArray plain = Network::ZaloCrypto::aesCbcDecrypt(key, QByteArray::fromHex(hex), &ok);
         const QJsonObject obj = QJsonDocument::fromJson(plain).object();
         if (ok && !obj.isEmpty()) frames.append(obj);
     }
+    if (pos > 0) buffer.remove(0, pos);
     return frames;
 }
 

@@ -1,0 +1,837 @@
+#include "theme_manager.h"
+#include "theme_manager_p.h"
+
+#include <QGuiApplication>
+#include <QPalette>
+#include <algorithm>
+#include <cmath>
+
+namespace Zalos::Core::Platform {
+
+namespace {
+
+constexpr ZaloPalette kLightStandard{
+    .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
+    .rail = 0xFF005AE0, .chat = 0xFFE9ECEF, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF081B3A, .secondaryText = 0xFF5A6981, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE5F1FF, .pinned = 0xFFF4F6F8,
+    .inputFill = 0xFFE1E6EC, .inputFillHover = 0xFFD8DFE7, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFDCDFE4, .divider = 0x18000000, .placeholder = 0xFF515E72,
+    .icon = 0xFF5A6981, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
+    .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF7D8690, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
+    .dropOverlay = 0xFFF0F7FF, .badge = 0xFFC31818, .success = 0xFF37B361, .errorBackground = 0xFFFBE4E4,
+    .warningBackground = 0xFFFFF7E0
+};
+
+constexpr ZaloPalette kLightSoft{
+    .accent = 0xFF0A64E8, .accentHover = 0xFF0047B0, .accentTonal = 0xFFE1EAF7, .accentTonalText = 0xFF0B4AA6,
+    .rail = 0xFF1E5CC0, .chat = 0xFFEDE7DC, .surface = 0xFFFAF7F1, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFFBF9F5,
+    .text = 0xFF2A2621, .secondaryText = 0xFF6A6257, .border = 0x1A3A2A10, .bubbleMine = 0xFFDDE8F6,
+    .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFDDE8F6, .pinned = 0xFFF3EEE5,
+    .inputFill = 0xFFE5DDD0, .inputFillHover = 0xFFDCD3C4, .controlFill = 0xFFF0EAE0, .controlFillHover = 0xFFE6DFD2,
+    .controlBorder = 0x2E3A2A10, .mediaPlaceholder = 0xFFDFD7C8, .divider = 0x183A2A10, .placeholder = 0xFF5E564C,
+    .icon = 0xFF6A6257, .link = 0xFF0B4AA6, .focusRing = 0xFF0A64E8, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0A64E8, .activeness = 0xFF0A64E8, .uiLink = 0xFF0A5AD0,
+    .reactionSurface = 0xFFFBF9F5, .inactiveSubtle = 0xFF827A6E, .inactiveDisabled = 0xFFDCD5C9, .activeDisabled = 0xFFB2CBEF,
+    .dropOverlay = 0xFFEEF2F8, .badge = 0xFFB8261C, .success = 0xFF3A9E5A, .errorBackground = 0xFFF7E2DA,
+    .warningBackground = 0xFFFAF0D8
+};
+
+constexpr ZaloPalette kLightHighContrast{
+    .accent = 0xFF0050C8, .accentHover = 0xFF003A94, .accentTonal = 0xFFD6E6FF, .accentTonalText = 0xFF002A6B,
+    .rail = 0xFF003C99, .chat = 0xFFE2E5EA, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFE2E5EA,
+    .text = 0xFF000000, .secondaryText = 0xFF2E3A48, .border = 0x73000000, .bubbleMine = 0xFFD6E6FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFF0F2F5,
+    .inputFill = 0xFFE2E5EA, .inputFillHover = 0xFFD5D9E0, .controlFill = 0xFFFFFFFF, .controlFillHover = 0xFFEEF0F3,
+    .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC8CDD5, .divider = 0x59000000, .placeholder = 0xFF36424F,
+    .icon = 0xFF1F2A37, .link = 0xFF0040A8, .focusRing = 0xFF0050C8, .railHover = 0x40000000, .railSelected = 0x66000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0050C8, .activeness = 0xFF0050C8, .uiLink = 0xFF0040A8,
+    .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF56606C, .inactiveDisabled = 0xFFC2C7CE, .activeDisabled = 0xFF8FB2E8,
+    .dropOverlay = 0xFFE0ECFF, .badge = 0xFFA80F0F, .success = 0xFF1E7A3D, .errorBackground = 0xFFF9D4D4,
+    .warningBackground = 0xFFFCEDC2
+};
+
+constexpr ZaloPalette kDarkStandard{
+    .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF00378A, .accentTonalText = 0xFF8FBFFF,
+    .rail = 0xFF111317, .chat = 0xFF15181C, .surface = 0xFF1C2026, .elevatedSurface = 0xFF2C323C, .card = 0xFF242931,
+    .text = 0xFFDFE2E7, .secondaryText = 0xFF9FACBC, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
+    .bubbleTheir = 0xFF242931, .hover = 0x14FFFFFF, .selected = 0xFF1F344D, .pinned = 0x26000000,
+    .inputFill = 0xFF15181C, .inputFillHover = 0xFF1E232A, .controlFill = 0xFF1A1E24, .controlFillHover = 0xFF2C323C,
+    .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF242931, .divider = 0x1AFFFFFF, .placeholder = 0xFF8B98A8,
+    .icon = 0xFF9FACBC, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .timestamp = 0x0DFFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
+    .reactionSurface = 0xFF242931, .inactiveSubtle = 0xFF6F7883, .inactiveDisabled = 0xFF333333, .activeDisabled = 0xFF00378A,
+    .dropOverlay = 0xFF001029, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1515,
+    .warningBackground = 0xFF3A2F0A
+};
+
+constexpr ZaloPalette kDarkBlack{
+    .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF002C6E, .accentTonalText = 0xFF8FBFFF,
+    .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0B0D10, .elevatedSurface = 0xFF1C2027, .card = 0xFF13161B,
+    .text = 0xFFE4E6EB, .secondaryText = 0xFF9AA4B1, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
+    .bubbleTheir = 0xFF16191E, .hover = 0x14FFFFFF, .selected = 0xFF10294A, .pinned = 0x0AFFFFFF,
+    .inputFill = 0xFF13161B, .inputFillHover = 0xFF1C2027, .controlFill = 0xFF0A0C0F, .controlFillHover = 0xFF1C2027,
+    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF13161B, .divider = 0x1AFFFFFF, .placeholder = 0xFF8D97A5,
+    .icon = 0xFF9AA4B1, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .timestamp = 0x14FFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
+    .reactionSurface = 0xFF13161B, .inactiveSubtle = 0xFF6B7480, .inactiveDisabled = 0xFF2A2D31, .activeDisabled = 0xFF00306F,
+    .dropOverlay = 0xFF000C20, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF2E0D0D,
+    .warningBackground = 0xFF2B2306
+};
+
+constexpr ZaloPalette kDarkHighContrast{
+    .accent = 0xFF0A5FE8, .accentHover = 0xFF3D85FF, .accentTonal = 0xFF0B3A80, .accentTonalText = 0xFFCFE2FF,
+    .rail = 0xFF0A0B0D, .chat = 0xFF0E1013, .surface = 0xFF1A1D21, .elevatedSurface = 0xFF2D333B, .card = 0xFF22262C,
+    .text = 0xFFFFFFFF, .secondaryText = 0xFFD0D7E0, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
+    .bubbleTheir = 0xFF262B31, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0x14FFFFFF,
+    .inputFill = 0xFF22262C, .inputFillHover = 0xFF2D333B, .controlFill = 0xFF191C21, .controlFillHover = 0xFF2D333B,
+    .controlBorder = 0x80FFFFFF, .mediaPlaceholder = 0xFF2A2F35, .divider = 0x40FFFFFF, .placeholder = 0xFFBAC4D0,
+    .icon = 0xFFD8DEE6, .link = 0xFF9CC7FF, .focusRing = 0xFF3D85FF, .railHover = 0x26FFFFFF, .railSelected = 0x1AFFFFFF,
+    .timestamp = 0x1AFFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF9CC7FF, .uiLink = 0xFF9CC7FF,
+    .reactionSurface = 0xFF262A30, .inactiveSubtle = 0xFF98A3B0, .inactiveDisabled = 0xFF3D434A, .activeDisabled = 0xFF0B3A80,
+    .dropOverlay = 0xFF04193D, .badge = 0xFFC92A2A, .success = 0xFF7DDB9C, .errorBackground = 0xFF4A1717,
+    .warningBackground = 0xFF47390C
+};
+
+constexpr ZaloPalette kDarkMidnight{
+    .accent = 0xFF2F7BFF, .accentHover = 0xFF5294FF, .accentTonal = 0xFF18365A, .accentTonalText = 0xFF9AC5FF,
+    .rail = 0xFF0B121B, .chat = 0xFF0E1621, .surface = 0xFF17212B, .elevatedSurface = 0xFF263340, .card = 0xFF202B36,
+    .text = 0xFFF5F7FA, .secondaryText = 0xFF8B9BAE, .border = 0x1AFFFFFF, .bubbleMine = 0xFF2B5278,
+    .bubbleTheir = 0xFF202B36, .hover = 0x14FFFFFF, .selected = 0xFF2B5278, .pinned = 0xFF131C27,
+    .inputFill = 0xFF0E1621, .inputFillHover = 0xFF131D2B, .controlFill = 0xFF161F29, .controlFillHover = 0xFF283644,
+    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF202B36, .divider = 0x1AFFFFFF, .placeholder = 0xFF7F91A4,
+    .icon = 0xFF8B9BAE, .link = 0xFF6BB1FF, .focusRing = 0xFF5294FF, .railHover = 0x1AFFFFFF, .railSelected = 0x14FFFFFF,
+    .timestamp = 0x14FFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF6BB1FF, .uiLink = 0xFF6BB1FF,
+    .reactionSurface = 0xFF202B36, .inactiveSubtle = 0xFF6C7D90, .inactiveDisabled = 0xFF2A3644, .activeDisabled = 0xFF18365A,
+    .dropOverlay = 0xFF0B1C33, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1820,
+    .warningBackground = 0xFF3A2F12
+};
+
+}
+
+namespace ThemeDetail {
+
+QColor accentPresetBaseColor(const QString& preset) {
+    if (preset == QLatin1String("sky")) return QColor(QStringLiteral("#0284C7"));
+    if (preset == QLatin1String("indigo")) return QColor(QStringLiteral("#4F46E5"));
+    if (preset == QLatin1String("teal")) return QColor(QStringLiteral("#0D9488"));
+    if (preset == QLatin1String("emerald")) return QColor(QStringLiteral("#059669"));
+    if (preset == QLatin1String("amber")) return QColor(QStringLiteral("#D97706"));
+    if (preset == QLatin1String("orange")) return QColor(QStringLiteral("#EA580C"));
+    if (preset == QLatin1String("rose")) return QColor(QStringLiteral("#E11D48"));
+    if (preset == QLatin1String("pink")) return QColor(QStringLiteral("#DB2777"));
+    if (preset == QLatin1String("violet")) return QColor(QStringLiteral("#7C3AED"));
+    return QColor(QStringLiteral("#0068FF"));
+}
+
+const ZaloPalette* paletteFor(int mode, int variant) {
+    static constexpr const ZaloPalette* light[] = {&kLightStandard, &kLightSoft, &kLightHighContrast};
+    static constexpr const ZaloPalette* dark[] = {&kDarkStandard, &kDarkBlack, &kDarkHighContrast, &kDarkMidnight};
+    if (mode == ThemeManager::ZaloLight) return light[ThemeManager::normalizeLightVariant(variant)];
+    if (mode == ThemeManager::ZaloDark) return dark[ThemeManager::normalizeDarkVariant(variant)];
+    return nullptr;
+}
+
+}
+
+using ThemeDetail::accentPresetBaseColor;
+using ThemeDetail::paletteFor;
+
+namespace {
+
+double srgbToLinear(double c) {
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+
+double linearToSrgb(double c) {
+    c = std::clamp(c, 0.0, 1.0);
+    return c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
+}
+
+double relativeLuminance(const QColor& c) {
+    return 0.2126 * srgbToLinear(c.redF()) + 0.7152 * srgbToLinear(c.greenF()) + 0.0722 * srgbToLinear(c.blueF());
+}
+
+QColor compositeOver(const QColor& fg, const QColor& bg) {
+    if (fg.alpha() >= 255) return fg;
+    const double a = fg.alphaF();
+    return QColor::fromRgbF(
+        fg.redF() * a + bg.redF() * (1.0 - a),
+        fg.greenF() * a + bg.greenF() * (1.0 - a),
+        fg.blueF() * a + bg.blueF() * (1.0 - a),
+        1.0);
+}
+
+struct OklabColor {
+    double L{0.0};
+    double a{0.0};
+    double b{0.0};
+};
+
+OklabColor rgbToOklab(const QColor& c) {
+    const double r = srgbToLinear(c.redF());
+    const double g = srgbToLinear(c.greenF());
+    const double b = srgbToLinear(c.blueF());
+    const double l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+    const double m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+    const double s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+    const double l_ = std::cbrt(std::max(0.0, l));
+    const double m_ = std::cbrt(std::max(0.0, m));
+    const double s_ = std::cbrt(std::max(0.0, s));
+    return {
+        0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+        1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+        0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    };
+}
+
+bool oklabToLinearRgb(double L, double a, double b, double* outR, double* outG, double* outB) {
+    const double l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+    const double m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+    const double s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    const double l = l_ * l_ * l_;
+    const double m = m_ * m_ * m_;
+    const double s = s_ * s_ * s_;
+    *outR = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+    *outG = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+    *outB = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+    return *outR >= -1e-6 && *outR <= 1.0 + 1e-6
+           && *outG >= -1e-6 && *outG <= 1.0 + 1.0e-6
+           && *outB >= -1e-6 && *outB <= 1.0 + 1e-6;
+}
+
+}
+
+const ZaloPalette* ThemeManager::zaloPalette() const {
+    return paletteFor(m_themeMode, m_themeMode == ZaloDark ? m_darkVariant : m_lightVariant);
+}
+
+QColor ThemeManager::previewColor(int mode, int variant, const QString& role) const {
+    const ZaloPalette* p = paletteFor(mode, variant);
+    if (!p) return {};
+    if (role == QLatin1String("surface")) return QColor::fromRgba(p->surface);
+    if (role == QLatin1String("rail")) {
+        if (mode == ZaloLight && m_accentPreset != QLatin1String("blue")) {
+            return liftLightness(accentPresetBaseColor(m_accentPreset), -0.05);
+        }
+        return QColor::fromRgba(p->rail);
+    }
+    if (role == QLatin1String("chat")) return QColor::fromRgba(p->chat);
+    if (role == QLatin1String("bubbleMine")) {
+        if (m_accentPreset != QLatin1String("blue")) {
+            const QColor acc = accentPresetBaseColor(m_accentPreset);
+            const QColor chatBg = QColor::fromRgba(p->chat);
+            const int alpha = mode == ZaloDark ? 75 : 42;
+            return QColor::fromRgbF(
+                acc.redF() * (alpha / 255.0) + chatBg.redF() * (1.0 - alpha / 255.0),
+                acc.greenF() * (alpha / 255.0) + chatBg.greenF() * (1.0 - alpha / 255.0),
+                acc.blueF() * (alpha / 255.0) + chatBg.blueF() * (1.0 - alpha / 255.0),
+                1.0);
+        }
+        return QColor::fromRgba(p->bubbleMine);
+    }
+    return {};
+}
+
+QVariantMap ThemeManager::computeSystemPreview() const {
+    auto* self = const_cast<ThemeManager*>(this);
+    const int mode = m_themeMode;
+    const bool dark = m_isDarkMode;
+    self->m_themeMode = SystemTheme;
+    self->m_isDarkMode = m_systemIsDark;
+    const QVariantMap out{
+        {QStringLiteral("dark"), m_systemIsDark},
+        {QStringLiteral("surface"), surfaceColor()},
+        {QStringLiteral("rail"), railBackgroundColor()},
+        {QStringLiteral("chat"), chatBackgroundColor()},
+        {QStringLiteral("bubbleMine"), chatBubbleMine()},
+    };
+    self->m_themeMode = mode;
+    self->m_isDarkMode = dark;
+    return out;
+}
+
+QColor ThemeManager::systemPreviewColor(const QString& role) const {
+    const QVariant v = systemPreview().value(role);
+    return v.canConvert<QColor>() ? v.value<QColor>() : QColor();
+}
+
+bool ThemeManager::systemPreviewDark() const {
+    return systemPreview().value(QStringLiteral("dark")).toBool();
+}
+
+QString ThemeManager::uiLinkColorHex() const {
+    return uiLinkColor().name(QColor::HexRgb);
+}
+
+QVariantMap ThemeManager::systemPreview() const {
+    if (m_systemPreview.isEmpty()) m_systemPreview = computeSystemPreview();
+    return m_systemPreview;
+}
+
+void ThemeManager::refreshSystemPreview() {
+    QVariantMap next = computeSystemPreview();
+    if (next == m_systemPreview) return;
+    m_systemPreview = std::move(next);
+    emit systemPreviewChanged();
+}
+
+bool ThemeManager::hasSystemButtonColor() const {
+    return m_themeMode == SystemTheme
+           && m_systemPalette.color(QPalette::Button).isValid()
+           && paletteIsDark(m_systemPalette) == m_isDarkMode
+           && !m_isGtkEnv;
+}
+
+QColor ThemeManager::buttonFillColor() const {
+    return hasSystemButtonColor() ? m_systemPalette.color(QPalette::Button) : accentColor();
+}
+
+QColor ThemeManager::buttonHoverColor() const {
+    return hasSystemButtonColor() ? buttonFillColor().darker(110) : accentHoverColor();
+}
+
+QColor ThemeManager::buttonTextColor() const {
+    const QColor fill = buttonFillColor();
+    const QColor white(QStringLiteral("#FFFFFF"));
+    const QColor dark(QStringLiteral("#111827"));
+    return contrastRatio(white, fill) >= contrastRatio(dark, fill) ? white : dark;
+}
+
+QColor ThemeManager::selectionTextColor() const {
+    const QColor bg = accentColor();
+    const QColor white(QStringLiteral("#FFFFFF"));
+    const QColor dark(QStringLiteral("#111827"));
+    return contrastRatio(white, bg) >= contrastRatio(dark, bg) ? white : dark;
+}
+
+QColor ThemeManager::disabledButtonFillColor() const {
+    if (!hasSystemButtonColor()) return controlFillColor();
+    QColor fill = m_systemPalette.color(QPalette::Disabled, QPalette::Button);
+    if (!fill.isValid()) fill = m_systemPalette.color(QPalette::Button);
+    const bool fillDark = fill.isValid() && (0.299 * fill.red() + 0.587 * fill.green() + 0.114 * fill.blue() < 128.0);
+    if (!fill.isValid() || fillDark != m_isDarkMode) return controlFillColor();
+    return fill;
+}
+
+QColor ThemeManager::disabledButtonTextColor() const {
+    const QColor fill = disabledButtonFillColor();
+    QColor text = secondaryTextColor();
+    if (hasSystemButtonColor()) {
+        QColor sysText = m_systemPalette.color(QPalette::Disabled, QPalette::ButtonText);
+        if (!sysText.isValid()) sysText = m_systemPalette.color(QPalette::ButtonText);
+        const bool textDark = sysText.isValid() && (0.299 * sysText.red() + 0.587 * sysText.green() + 0.114 * sysText.blue() < 128.0);
+        if (sysText.isValid() && textDark == !m_isDarkMode) text = sysText;
+    }
+    return ensureContrast(text, fill, 3.0, m_isDarkMode);
+}
+
+QColor ThemeManager::secondaryButtonFillColor() const {
+    if (hasSystemButtonColor()) return m_systemPalette.color(QPalette::Button);
+    return controlFillColor();
+}
+
+QColor ThemeManager::secondaryButtonHoverColor() const {
+    if (!hasSystemButtonColor()) return controlFillHoverColor();
+    const QColor base = m_systemPalette.color(QPalette::Button);
+    return base.lightnessF() > 0.5 ? base.darker(106) : base.lighter(120);
+}
+
+QColor ThemeManager::secondaryButtonBorderColor() const {
+    return controlBorderColor();
+}
+
+QColor ThemeManager::secondaryButtonTextColor() const {
+    const QColor fill = secondaryButtonFillColor();
+    const QColor candidate = hasSystemButtonColor() ? m_systemPalette.color(QPalette::ButtonText) : textColor();
+    return ensureContrast(candidate.isValid() ? candidate : textColor(), fill, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::tonalButtonFillColor() const {
+    if (!hasSystemButtonColor()) return accentTonalColor();
+    QColor fill = m_systemPalette.color(QPalette::Highlight);
+    fill.setAlpha(48);
+    return fill;
+}
+
+QColor ThemeManager::tonalButtonHoverColor() const {
+    if (!hasSystemButtonColor()) return accentTonalColor().darker(106);
+    QColor fill = m_systemPalette.color(QPalette::Highlight);
+    fill.setAlpha(80);
+    return fill;
+}
+
+QColor ThemeManager::primaryColor() const {
+    if (m_themeMode == 2 && m_systemAccentColor.isValid()) {
+        return m_systemAccentColor;
+    }
+    if (hasCustomAccent()) return accentColor();
+    return QColor("#0068FF");
+}
+
+QColor ThemeManager::accentColor() const {
+    if (hasCustomAccent()) return accentPresetBaseColor(m_accentPreset);
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accent);
+    if (m_systemAccentColor.isValid()) return m_systemAccentColor;
+    return m_isDarkMode ? QColor("#3384FF") : QColor("#0068FF");
+}
+
+double ThemeManager::contrastRatio(const QColor& fg, const QColor& bg) {
+    if (!fg.isValid() || !bg.isValid()) return 1.0;
+    const QColor effBg = bg.alpha() < 255 ? QColor(bg.red(), bg.green(), bg.blue(), 255) : bg;
+    const QColor effFg = fg.alpha() < 255 ? compositeOver(fg, effBg) : fg;
+    const double l1 = relativeLuminance(effFg);
+    const double l2 = relativeLuminance(effBg);
+    return (std::max(l1, l2) + 0.05) / (std::min(l1, l2) + 0.05);
+}
+
+double ThemeManager::oklabLightness(const QColor& color) {
+    if (!color.isValid()) return 0.0;
+    return rgbToOklab(color).L;
+}
+
+QColor ThemeManager::liftLightness(const QColor& color, double deltaL) {
+    if (!color.isValid()) return color;
+    const OklabColor lab = rgbToOklab(color);
+    const double targetL = std::clamp(lab.L + deltaL, 0.0, 1.0);
+    double r = 0.0, g = 0.0, b = 0.0;
+    if (!oklabToLinearRgb(targetL, lab.a, lab.b, &r, &g, &b)) {
+        double lo = 0.0;
+        double hi = 1.0;
+        for (int i = 0; i < 16; ++i) {
+            const double mid = 0.5 * (lo + hi);
+            double tr = 0.0, tg = 0.0, tb = 0.0;
+            if (oklabToLinearRgb(targetL, lab.a * mid, lab.b * mid, &tr, &tg, &tb)) lo = mid;
+            else hi = mid;
+        }
+        oklabToLinearRgb(targetL, lab.a * lo, lab.b * lo, &r, &g, &b);
+    }
+    return QColor::fromRgbF(linearToSrgb(r), linearToSrgb(g), linearToSrgb(b), color.alphaF());
+}
+
+QColor ThemeManager::ensureContrast(const QColor& fg, const QColor& bg, double minRatio, bool preferLighter) {
+    if (!bg.isValid()) return fg;
+    const QColor base = fg.isValid() ? compositeOver(fg, bg) : (preferLighter ? QColor("#FFFFFF") : QColor("#000000"));
+    if (contrastRatio(base, bg) >= minRatio) return base;
+
+    auto searchDirection = [&](bool lighter) -> QColor {
+        const double curL = oklabLightness(base);
+        const double maxSpan = lighter ? (1.0 - curL) : curL;
+        if (maxSpan <= 1e-4) return {};
+        const QColor limit = liftLightness(base, lighter ? maxSpan : -maxSpan);
+        if (contrastRatio(limit, bg) < minRatio) return {};
+        double lo = 0.0;
+        double hi = maxSpan;
+        QColor best = limit;
+        for (int i = 0; i < 16; ++i) {
+            const double mid = 0.5 * (lo + hi);
+            const QColor cand = liftLightness(base, lighter ? mid : -mid);
+            if (contrastRatio(cand, bg) >= minRatio) {
+                best = cand;
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        return best;
+    };
+
+    const QColor primary = searchDirection(preferLighter);
+    if (primary.isValid()) return primary;
+    const QColor fallback = searchDirection(!preferLighter);
+    if (fallback.isValid()) return fallback;
+    return contrastRatio(QColor("#FFFFFF"), bg) >= contrastRatio(QColor("#000000"), bg)
+        ? QColor("#FFFFFF") : QColor("#000000");
+}
+
+QColor ThemeManager::accentHoverColor() const {
+    if (hasCustomAccent()) return liftLightness(accentColor(), m_isDarkMode ? 0.07 : -0.07);
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accentHover);
+    return liftLightness(accentColor(), m_isDarkMode ? 0.07 : -0.07);
+}
+
+QColor ThemeManager::accentTonalColor() const {
+    if (hasCustomAccent()) {
+        const QColor acc = accentColor();
+        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 64 : 36), cardBackgroundColor());
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accentTonal);
+    QColor acc = accentColor();
+    return m_isDarkMode ? QColor(acc.red(), acc.green(), acc.blue(), 60)
+                        : QColor(acc.red(), acc.green(), acc.blue(), 35);
+}
+
+QColor ThemeManager::adwaitaAccentTextColor(const QColor& accent) const {
+    if (!gnomeStyleActive() || !accent.isValid()) return accent;
+    const double l = oklabLightness(accent);
+    const double target = m_isDarkMode ? std::max(l, 0.85) : std::min(l, 0.5);
+    return liftLightness(accent, target - l);
+}
+
+QColor ThemeManager::accentTonalTextColor() const {
+    if (hasCustomAccent()) {
+        const QColor effectiveBg = compositeOver(accentTonalColor(), cardBackgroundColor());
+        return ensureContrast(accentColor(), effectiveBg, 4.5, m_isDarkMode);
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accentTonalText);
+    const QColor effectiveBg = compositeOver(accentTonalColor(), cardBackgroundColor());
+    return ensureContrast(adwaitaAccentTextColor(accentColor()), effectiveBg, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::tonalButtonTextColor() const {
+    if (!hasSystemButtonColor()) {
+        if (zaloPalette()) return accentTonalTextColor();
+    }
+    const QColor effectiveBg = compositeOver(tonalButtonFillColor(), cardBackgroundColor());
+    const QColor candidate = hasSystemButtonColor() ? m_systemPalette.color(QPalette::Highlight) : accentColor();
+    return ensureContrast(candidate.isValid() ? candidate : accentColor(), effectiveBg, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::railBackgroundColor() const {
+    if (hasCustomAccent() && m_themeMode == ZaloLight) {
+        return liftLightness(accentColor(), -0.05);
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->rail);
+    if (gnomeStyleActive()) return m_isDarkMode ? QColor("#2E2E32") : QColor("#EBEBED");
+    if (m_isDarkMode) {
+        const QColor surf = surfaceColor();
+        return oklabLightness(surf) >= 0.21 ? liftLightness(surf, -0.055) : liftLightness(surf, -0.035);
+    }
+    return accentColor().darker(115);
+}
+
+bool ThemeManager::railIsLight() const {
+    return relativeLuminance(railBackgroundColor()) > 0.45;
+}
+
+QColor ThemeManager::railForegroundColor() const {
+    return railIsLight() ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#FFFFFF"));
+}
+
+QColor ThemeManager::railSurfaceTint() const {
+    QColor c = railForegroundColor();
+    c.setAlphaF(0.16f);
+    return c;
+}
+
+QColor ThemeManager::railSurfaceActiveTint() const {
+    QColor c = railForegroundColor();
+    c.setAlphaF(0.28f);
+    return c;
+}
+
+QColor ThemeManager::chatBackgroundColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->chat);
+    if (m_isDarkMode) {
+        const QColor base = systemPaletteColor(QPalette::Base);
+        if (base.isValid()) return base;
+        const QColor win = systemPaletteColor(QPalette::Window);
+        return win.isValid() ? win : QColor("#16191D");
+    }
+    const QColor surf = surfaceColor();
+    QColor win = systemPaletteColor(QPalette::AlternateBase);
+    if (!win.isValid()) win = systemPaletteColor(QPalette::Window);
+    if (win.isValid() && oklabLightness(surf) - oklabLightness(win) >= 0.035) return win;
+    return liftLightness(surf, -0.045);
+}
+
+QColor ThemeManager::backgroundColor() const {
+    return surfaceColor();
+}
+
+QColor ThemeManager::surfaceColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->surface);
+    QColor win = systemPaletteColor(QPalette::Window);
+    if (!win.isValid()) return m_isDarkMode ? QColor("#22262B") : QColor("#FFFFFF");
+    if (m_isDarkMode) {
+        const QColor chat = chatBackgroundColor();
+        if (oklabLightness(win) - oklabLightness(chat) < 0.055) {
+            return liftLightness(chat, 0.06);
+        }
+    }
+    return win;
+}
+
+QColor ThemeManager::elevatedSurfaceColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->elevatedSurface);
+    if (m_isDarkMode) return liftLightness(cardBackgroundColor(), 0.04);
+    return QColor(QStringLiteral("#FFFFFF"));
+}
+
+QColor ThemeManager::cardBackgroundColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->card);
+    if (adwaitaStyleActive()) return adwaitaPalette(m_isDarkMode).color(QPalette::AlternateBase);
+    const QColor surf = surfaceColor();
+    const QColor alt = systemPaletteColor(QPalette::AlternateBase);
+    const bool altMatchesMode = m_isDarkMode ? (oklabLightness(alt) < 0.5) : (oklabLightness(alt) > 0.5);
+    if (alt.isValid() && altMatchesMode && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.03) return alt;
+    return liftLightness(surf, -0.035);
+}
+
+QColor ThemeManager::textColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->text);
+    const QColor fg = systemPaletteColor(QPalette::WindowText);
+    const QColor surf = surfaceColor();
+    return ensureContrast(fg.isValid() ? fg : (m_isDarkMode ? QColor("#DFE2E7") : QColor("#081B3A")),
+                          surf, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::secondaryTextColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->secondaryText);
+    const QColor surf = surfaceColor();
+    const QColor t = systemPaletteColor(QPalette::WindowText);
+    const QColor c = t.isValid() ? QColor(t.red(), t.green(), t.blue(), 190)
+                                 : (m_isDarkMode ? QColor("#9FACBC") : QColor("#5A6981"));
+    return ensureContrast(c, surf, 4.5, m_isDarkMode);
+}
+
+QColor ThemeManager::borderColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->border);
+    return m_isDarkMode ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 28);
+}
+
+QColor ThemeManager::chatBubbleMine() const {
+    if (hasCustomAccent()) {
+        const QColor acc = accentColor();
+        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 75 : 42), chatBackgroundColor());
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->bubbleMine);
+    QColor acc = accentColor();
+    return m_isDarkMode ? QColor(acc.red(), acc.green(), acc.blue(), 75)
+                        : QColor(acc.red(), acc.green(), acc.blue(), 40);
+}
+
+QColor ThemeManager::chatBubbleTheir() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->bubbleTheir);
+    if (m_isDarkMode) {
+        const QColor chat = chatBackgroundColor();
+        const QColor win = systemPaletteColor(QPalette::Window);
+        if (win.isValid() && oklabLightness(win) - oklabLightness(chat) >= 0.095) return win;
+        return liftLightness(chat, 0.095);
+    }
+    const QColor base = systemPaletteColor(QPalette::Base);
+    const QColor chat = chatBackgroundColor();
+    if (base.isValid() && oklabLightness(base) - oklabLightness(chat) >= 0.04) return base;
+    return QColor("#FFFFFF");
+}
+
+QColor ThemeManager::hoverColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->hover);
+    return m_isDarkMode ? QColor(255, 255, 255, 18) : QColor(0, 0, 0, 15);
+}
+
+QColor ThemeManager::selectedColor() const {
+    if (hasCustomAccent()) {
+        const QColor acc = accentColor();
+        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 64 : 38), surfaceColor());
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->selected);
+    QColor acc = accentColor();
+    return QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 50 : 35);
+}
+
+QColor ThemeManager::pinnedColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->pinned);
+    return m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 15);
+}
+
+QColor ThemeManager::inputFillColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->inputFill);
+    const QColor surf = surfaceColor();
+    if (m_isDarkMode) {
+        const QColor base = systemPaletteColor(QPalette::Base);
+        if (base.isValid() && std::abs(oklabLightness(base) - oklabLightness(surf)) >= 0.045) return base;
+        return oklabLightness(surf) >= 0.22 ? liftLightness(surf, -0.05) : liftLightness(surf, 0.055);
+    }
+    const QColor alt = systemPaletteColor(QPalette::AlternateBase);
+    const bool altMatchesMode = m_isDarkMode ? (oklabLightness(alt) < 0.5) : (oklabLightness(alt) > 0.5);
+    if (alt.isValid() && altMatchesMode && std::abs(oklabLightness(alt) - oklabLightness(surf)) >= 0.04) return alt;
+    return liftLightness(surf, -0.055);
+}
+
+QColor ThemeManager::inputFillHoverColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->inputFillHover);
+    return cardBackgroundColor();
+}
+
+QColor ThemeManager::controlFillColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->controlFill);
+    return m_isDarkMode ? inputFillColor() : surfaceColor();
+}
+
+QColor ThemeManager::controlFillHoverColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->controlFillHover);
+    if (m_isDarkMode) return inputFillHoverColor();
+    return liftLightness(surfaceColor(), -0.02);
+}
+
+QColor ThemeManager::controlBorderColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->controlBorder);
+    if (m_isDarkMode) return borderColor();
+    return QColor(0, 0, 0, 46);
+}
+
+QColor ThemeManager::mediaPlaceholderColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->mediaPlaceholder);
+    if (m_isDarkMode) return cardBackgroundColor();
+    return liftLightness(chatBackgroundColor(), -0.05);
+}
+
+QColor ThemeManager::dividerColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->divider);
+    return m_isDarkMode ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 22);
+}
+
+QColor ThemeManager::placeholderColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->placeholder);
+    const QColor surf = surfaceColor();
+    const QColor inBg = inputFillColor();
+    const QColor raw = systemPaletteColor(QPalette::PlaceholderText);
+    const QColor seed = (raw.isValid() && raw.alpha() >= 100) ? raw : (m_isDarkMode ? QColor("#8B98A8") : QColor("#5C697D"));
+    QColor out = ensureContrast(seed, surf, 4.5, m_isDarkMode);
+    if (contrastRatio(out, inBg) < 4.5) out = ensureContrast(out, inBg, 4.5, m_isDarkMode);
+    if (contrastRatio(out, surf) < 4.5 || contrastRatio(out, inBg) < 4.5) {
+        return m_isDarkMode ? QColor("#C6CFD9") : QColor("#495566");
+    }
+    return out;
+}
+
+QColor ThemeManager::iconColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->icon);
+    return secondaryTextColor();
+}
+
+QColor ThemeManager::linkColor() const {
+    if (hasCustomAccent()) {
+        QColor out = ensureContrast(accentColor(), surfaceColor(), 4.5, m_isDarkMode);
+        if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
+            out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+        }
+        return out;
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->link);
+    const QColor l = systemPaletteColor(QPalette::Link);
+    const QColor candidate = l.isValid() ? l : accentColor();
+    QColor out = ensureContrast(candidate, surfaceColor(), 4.5, m_isDarkMode);
+    if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
+        out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+    }
+    return out;
+}
+
+QColor ThemeManager::focusRingColor() const {
+    if (hasCustomAccent()) return ensureContrast(accentColor(), surfaceColor(), 3.0, m_isDarkMode);
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->focusRing);
+    return ensureContrast(accentColor(), surfaceColor(), 3.0, m_isDarkMode);
+}
+
+QColor ThemeManager::badgeColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->badge);
+    return QColor(m_isDarkMode ? "#D63636" : "#C31818");
+}
+
+QColor ThemeManager::successColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->success);
+    return QColor(m_isDarkMode ? "#6ACD8B" : "#37B361");
+}
+
+QColor ThemeManager::errorBackgroundColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->errorBackground);
+    return QColor(m_isDarkMode ? "#3D1515" : "#FBE4E4");
+}
+
+QColor ThemeManager::warningBackgroundColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->warningBackground);
+    return QColor(m_isDarkMode ? "#3A2F0A" : "#FFF7E0");
+}
+
+QColor ThemeManager::infoBackgroundColor() const {
+    return selectedColor();
+}
+
+QColor ThemeManager::railHoverColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->railHover);
+    return m_isDarkMode ? QColor(255, 255, 255, 25) : QColor(0, 0, 0, 35);
+}
+
+QColor ThemeManager::railSelectedColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->railSelected);
+    return m_isDarkMode ? QColor(255, 255, 255, 40) : QColor(0, 0, 0, 60);
+}
+
+QColor ThemeManager::timestampColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->timestamp);
+    return m_isDarkMode ? QColor(255, 255, 255, 25) : QColor(0, 0, 0, 50);
+}
+
+QColor ThemeManager::reactionBackgroundColor() const {
+    return cardBackgroundColor();
+}
+
+QColor ThemeManager::uiAccentColor() const {
+    if (hasCustomAccent()) return accentColor();
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->uiAccent);
+    return accentColor();
+}
+
+QColor ThemeManager::activenessColor() const {
+    if (hasCustomAccent()) return focusRingColor();
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->activeness);
+    return accentColor();
+}
+
+QColor ThemeManager::uiLinkColor() const {
+    if (hasCustomAccent()) return linkColor();
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->uiLink);
+    const QColor l = systemPaletteColor(QPalette::Link);
+    const QColor candidate = l.isValid() ? l : accentColor();
+    QColor out = ensureContrast(candidate, surfaceColor(), 4.5, m_isDarkMode);
+    if (contrastRatio(out, cardBackgroundColor()) < 4.5) {
+        out = ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+    }
+    return out;
+}
+
+QColor ThemeManager::reactionSurfaceColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->reactionSurface);
+    QColor b = systemPaletteColor(QPalette::Base);
+    return b.isValid() ? b : (m_isDarkMode ? QColor("#1D2025") : QColor("#FFFFFF"));
+}
+
+QColor ThemeManager::inactiveSubtleColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->inactiveSubtle);
+    const QColor surf = surfaceColor();
+    const QColor raw = systemPaletteColor(QPalette::PlaceholderText);
+    const QColor seed = (raw.isValid() && raw.alpha() >= 100) ? raw : (m_isDarkMode ? QColor("#6F7883") : QColor("#8A929B"));
+    return ensureContrast(seed, surf, 3.0, m_isDarkMode);
+}
+
+QColor ThemeManager::inactiveDisabledColor() const {
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->inactiveDisabled);
+    QColor t = systemPaletteColor(QPalette::WindowText);
+    return t.isValid() ? QColor(t.red(), t.green(), t.blue(), 90)
+                       : (m_isDarkMode ? QColor("#333333") : QColor("#DBDBDB"));
+}
+
+QColor ThemeManager::activeDisabledColor() const {
+    if (hasCustomAccent()) {
+        const QColor acc = accentColor();
+        return QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 130 : 150);
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->activeDisabled);
+    QColor acc = accentColor();
+    return QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 130 : 150);
+}
+
+QColor ThemeManager::dropOverlayColor() const {
+    if (hasCustomAccent()) {
+        const QColor acc = accentColor();
+        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 45 : 28), surfaceColor());
+    }
+    if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->dropOverlay);
+    QColor acc = accentColor();
+    return QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 45 : 28);
+}
+
+}

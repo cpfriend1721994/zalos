@@ -76,6 +76,12 @@ Item {
         }
     }
 
+    Timer {
+        id: searchDebounce
+        interval: 150
+        onTriggered: detail.searchQuery = detailSearchField.text
+    }
+
     onSectionChanged: {
         detail.searchOpen = false;
         detail.searchQuery = "";
@@ -87,6 +93,7 @@ Item {
         spacing: 0
 
         Rectangle {
+            id: detailHeader
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(52)
             color: ThemeManager.surfaceColor
@@ -120,7 +127,14 @@ Item {
                     visible: detail.searchOpen
                     Layout.fillWidth: true
                     placeholderText: detail.searchHint
-                    onTextChanged: detail.searchQuery = text
+                    onTextChanged: {
+                        if (detailSearchField.text === "") {
+                            searchDebounce.stop();
+                            detail.searchQuery = "";
+                        } else {
+                            searchDebounce.restart();
+                        }
+                    }
                     Keys.onEscapePressed: {
                         detail.searchOpen = false;
                         detail.searchQuery = "";
@@ -155,21 +169,22 @@ Item {
             }
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.left: detailHeader.left
+                anchors.right: detailHeader.right
+                anchors.bottom: detailHeader.bottom
                 height: 1
                 color: ThemeManager.borderColor
             }
         }
 
         Item {
+            id: detailBody
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             ZEmptyState {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - Theme.dp(32), Theme.dp(260))
+                anchors.centerIn: detailBody
+                width: Math.min(detailBody.width - Theme.dp(32), Theme.dp(260))
                 visible: detail.filteredItems.length === 0
                 iconName: detail.searchQuery !== "" ? "search" : detail.emptyIcon
                 title: detail.searchQuery !== ""

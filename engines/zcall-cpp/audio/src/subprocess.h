@@ -9,6 +9,7 @@
 namespace zcall::audio {
 
 std::optional<std::string> which(const std::string& name);
+std::vector<std::string> hostEnvironment(char** envp, bool cLocale);
 
 struct RunResult {
     bool started{false};

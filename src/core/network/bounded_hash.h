@@ -75,6 +75,14 @@ public:
         m_map.remove(oldest);
     }
 
+    T takeOldest() {
+        if (m_order.empty()) return T();
+        const Key oldest = m_order.front();
+        m_order.pop_front();
+        m_orderPos.remove(oldest);
+        return m_map.take(oldest);
+    }
+
     const_iterator constFind(const Key& key) const { return m_map.constFind(key); }
     iterator find(const Key& key) { return m_map.find(key); }
     const_iterator cbegin() const { return m_map.cbegin(); }

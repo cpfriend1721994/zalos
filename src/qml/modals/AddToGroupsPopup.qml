@@ -6,6 +6,7 @@ import Zalos
 
 ZPopup {
     id: root
+    property string appliedQuery: ""
     objectName: "addToGroupsPopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
@@ -54,6 +55,14 @@ ZPopup {
         ZTextField {
             id: groupSearch
             objectName: "groupPickerSearch"
+            onTextChanged: {
+                if (groupSearch.text === "") {
+                    queryDebounce.stop();
+                    root.appliedQuery = "";
+                } else {
+                    queryDebounce.restart();
+                }
+            }
             Layout.fillWidth: true
             placeholderText: I18n.t("Tìm nhóm", "Search groups")
             rightPadding: groupSearchClear.visible ? groupSearchClear.width + 8 : 10
@@ -91,7 +100,7 @@ ZPopup {
             clip: true
             reuseItems: true
             spacing: 2
-            model: root.matchingGroups(groupSearch.text)
+            model: root.matchingGroups(root.appliedQuery)
             delegate: Rectangle {
                 id: groupRow
                 GroupRowView {
@@ -185,5 +194,11 @@ ZPopup {
                 }
             }
         }
+    }
+
+    Timer {
+        id: queryDebounce
+        interval: 150
+        onTriggered: root.appliedQuery = groupSearch.text
     }
 }

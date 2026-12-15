@@ -244,6 +244,10 @@ private slots:
         QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_version';")).first().first().toString(),
                  QStringLiteral("1"));
         QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT name FROM sqlite_master WHERE type = 'index' "
+                                                  "AND name = 'idx_messages_ts';")).size(), 1);
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'ts_index_version';")).first().first().toString(),
+                 QStringLiteral("1"));
         QCOMPARE(store.searchMessages(QStringLiteral("resume")).size(), 19);
         QCOMPARE(store.searchMessages(QStringLiteral("rewritten")).size(), 1);
     }

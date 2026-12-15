@@ -28,6 +28,18 @@
 namespace Zalos::Core::Platform {
 
 namespace {
+
+QDBusMessage hostRegisteredQuery() {
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.StatusNotifierWatcher"),
+        QStringLiteral("/StatusNotifierWatcher"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get"));
+    msg << QStringLiteral("org.kde.StatusNotifierWatcher")
+        << QStringLiteral("IsStatusNotifierHostRegistered");
+    return msg;
+}
+
 std::atomic<quint64> g_sniSeq{0};
 }
 
@@ -202,13 +214,7 @@ void SystemTrayController::registerDbusTypes() {
 bool SystemTrayController::isSystemTrayAvailable() {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return false;
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.StatusNotifierWatcher"),
-        QStringLiteral("/StatusNotifierWatcher"),
-        QStringLiteral("org.freedesktop.DBus.Properties"),
-        QStringLiteral("Get"));
-    msg << QStringLiteral("org.kde.StatusNotifierWatcher")
-        << QStringLiteral("IsStatusNotifierHostRegistered");
+    const QDBusMessage msg = hostRegisteredQuery();
     const QDBusReply<QDBusVariant> reply = bus.call(msg, QDBus::Block, 200);
     return reply.isValid() && reply.value().variant().toBool();
 }
@@ -271,13 +277,7 @@ void SystemTrayController::refreshAvailabilityAsync() {
         setAvailable(false);
         return;
     }
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.StatusNotifierWatcher"),
-        QStringLiteral("/StatusNotifierWatcher"),
-        QStringLiteral("org.freedesktop.DBus.Properties"),
-        QStringLiteral("Get"));
-    msg << QStringLiteral("org.kde.StatusNotifierWatcher")
-        << QStringLiteral("IsStatusNotifierHostRegistered");
+    const QDBusMessage msg = hostRegisteredQuery();
     auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, 200), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, gen](QDBusPendingCallWatcher* call) {
         call->deleteLater();
@@ -729,7 +729,8 @@ void SystemTrayController::setUnreadCount(int count, bool hasMentions, bool mute
         properties.insert(QStringLiteral("count"), qint64(m_unreadCount));
         properties.insert(QStringLiteral("count-visible"), m_unreadCount > 0);
         properties.insert(QStringLiteral("urgent"), m_hasMentions);
-        for (const QString& desktopFile : launcherDesktopFiles()) {
+        if (m_launcherDesktopFiles.isEmpty()) m_launcherDesktopFiles = launcherDesktopFiles();
+        for (const QString& desktopFile : std::as_const(m_launcherDesktopFiles)) {
             QDBusMessage copy = signal;
             copy << QStringLiteral("application://") + desktopFile << properties;
             bus.send(copy);
@@ -810,12 +811,6 @@ void SystemTrayController::setOffline(bool offline) {
     }
     if (m_offline || m_offlineDelay.isActive()) return;
     m_offlineDelay.start();
-}
-
-void SystemTrayController::setHasMentions(bool hasMentions) {
-    if (m_hasMentions == hasMentions) return;
-    m_hasMentions = hasMentions;
-    refreshIconAndTooltip();
 }
 
 void SystemTrayController::setAntiPeeking(bool on) {

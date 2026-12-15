@@ -29,7 +29,6 @@ QtObject {
     readonly property color timestampPill: ThemeManager.timestampColor
     readonly property color reactionBackground: ThemeManager.reactionSurfaceColor
     readonly property color dropOverlay: ThemeManager.dropOverlayColor
-    readonly property color downloadedGreen: "#2B974F"
 
     readonly property string fontFamily: ThemeManager.systemFontFamily !== "" ? ThemeManager.systemFontFamily : ThemeManager.appFontFamily
     readonly property real uiScale: ThemeManager.uiScale
@@ -62,7 +61,6 @@ QtObject {
 
     readonly property int railWidth: dp(64)
     readonly property int sidebarWidth: dp(368)
-    readonly property int titleBarHeight: dp(36)
 
     readonly property int spacingTiny: dp(4)
     readonly property int spacingSmall: dp(8)

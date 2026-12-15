@@ -140,7 +140,7 @@ Rectangle {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: I18n.tr("welcome_title")
+                    text: I18n.t("Chào mừng bạn đến với Zalos", "Welcome to Zalos")
                     font.pixelSize: Theme.fontHero
                     font.weight: Font.DemiBold
                 }
@@ -151,7 +151,7 @@ Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: I18n.tr("welcome_desc")
+                    text: I18n.t("Khám phá những tiện ích hỗ trợ làm việc và trò chuyện cùng người thân, bạn bè được tối ưu hóa cho máy tính của bạn.", "Discover productivity and messaging features optimized for your desktop with family, friends, and colleagues.")
                     color: ThemeManager.secondaryTextColor
                 }
             }

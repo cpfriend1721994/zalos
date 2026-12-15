@@ -124,7 +124,18 @@ void ConversationModel::emitUnreadChanged() {
         return;
     }
     m_unreadDirty = false;
-    emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention(), allUnreadMuted());
+    int total = 0;
+    bool mention = false;
+    bool anyUnread = false;
+    bool allMuted = true;
+    for (const auto& item : m_allItems) {
+        if (item.unreadCount <= 0 || m_hiddenIds.contains(item.id)) continue;
+        total += item.unreadCount;
+        anyUnread = true;
+        mention = mention || item.hasUnreadMention;
+        allMuted = allMuted && item.isMuted;
+    }
+    emit unreadCountChanged(total, mention, anyUnread && allMuted);
 }
 
 bool ConversationModel::passesFilter(const ConversationItem& item, const QStringList& terms) const {
@@ -133,13 +144,13 @@ bool ConversationModel::passesFilter(const ConversationItem& item, const QString
     const bool isHidden = m_hiddenIds.contains(item.id);
     if (isHidden && (!searching || m_hiddenPinReveal)) return false;
     auto typeFiltered = [&]() {
-        if (m_hideStrangers && !searching && m_typeFilter != QLatin1String("stranger") && !m_strangerOnly
+        if (m_hideStrangers && !searching && m_typeFilter != QLatin1String("stranger")
             && strangerId(item.id, item.isGroup) && !isSystemOrOfficial(item)) return true;
         if (m_labelFilter > 0 && item.labelId != m_labelFilter) return true;
         if (m_typeFilter == QLatin1String("group") && !item.isGroup) return true;
         if (m_typeFilter == QLatin1String("direct") && item.isGroup) return true;
         if (m_typeFilter == QLatin1String("friend") && (item.isGroup || !m_friendIds.contains(item.id))) return true;
-        return (m_typeFilter == QLatin1String("stranger") || m_strangerOnly)
+        return m_typeFilter == QLatin1String("stranger")
             && (!strangerId(item.id, item.isGroup) || isSystemOrOfficial(item));
     };
     if (m_viewMode == QLatin1String("archived")) {
@@ -434,7 +445,7 @@ bool ConversationModel::updateProfile(const QString& convId, const QString& name
         const QModelIndex idx = index(row);
         emit dataChanged(idx, idx, {NameRole, AvatarUrlRole, MemberCountRole, IsOfficialRole});
     }
-    if (nameChanged && (!m_searchQuery.isEmpty() || m_strangerOnly || m_typeFilter == QLatin1String("stranger")))
+    if (nameChanged && (!m_searchQuery.isEmpty() || m_typeFilter == QLatin1String("stranger")))
         applyFilterFor(convId);
     return true;
 }
@@ -596,13 +607,6 @@ void ConversationModel::setSplitPriorityInbox(bool enabled) {
     emit filterChanged();
 }
 
-void ConversationModel::setStrangerOnly(bool on) {
-    if (on == m_strangerOnly) return;
-    m_strangerOnly = on;
-    applyFilter();
-    emit filterChanged();
-}
-
 void ConversationModel::setHideStrangers(bool on) {
     if (on == m_hideStrangers) return;
     m_hideStrangers = on;
@@ -617,7 +621,7 @@ void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSe
     m_officialIds = officials;
     m_myUid = myUid;
     m_friendsKnown = known;
-    if (m_hideStrangers || m_strangerOnly || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
+    if (m_hideStrangers || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
         applyFilter();
     }
     if (!m_filteredItems.isEmpty()) emit dataChanged(index(0), index(m_filteredItems.size() - 1), {IsOfficialRole});
@@ -852,7 +856,6 @@ void ConversationModel::clearAll() {
     m_hiddenPinReveal = false;
     m_archivedIds.clear();
     m_splitPriorityInbox = true;
-    m_strangerOnly = false;
     m_friendsKnown = false;
     m_friendIds.clear();
     m_officialIds.clear();
@@ -872,6 +875,11 @@ void ConversationModel::clearAll() {
     endResetModel();
     emit filterChanged();
     emit unreadCountChanged(0, false, false);
+}
+
+qint64 ConversationModel::lastTsOf(const QString& convId) const {
+    const int i = indexOf(convId);
+    return i >= 0 ? m_allItems[i].lastTs : 0;
 }
 
 }

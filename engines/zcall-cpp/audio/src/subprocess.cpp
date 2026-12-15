@@ -41,6 +41,85 @@ std::optional<std::string> which(const std::string& name) {
 
 namespace {
 
+std::string envValue(const char* entry) {
+    const char* eq = std::strchr(entry, '=');
+    return eq ? std::string(eq + 1) : std::string();
+}
+
+std::string envName(const char* entry) {
+    const char* eq = std::strchr(entry, '=');
+    return eq ? std::string(entry, size_t(eq - entry)) : std::string(entry);
+}
+
+bool privateEntry(const std::string& entry, const std::string& appDir) {
+    if (entry.empty()) return true;
+    if (!appDir.empty() && (entry == appDir || entry.rfind(appDir + "/", 0) == 0)) return true;
+    for (const char* marker : {"/qt6-fallback", "/zalos/qt6", "/zalos/fallback", "/xkb-fallback", "/openssl3-fallback"}) {
+        if (entry.find(marker) != std::string::npos) return true;
+    }
+    return entry.rfind("/opt/qt6", 0) == 0;
+}
+
+std::string filterList(const std::string& value, const std::string& appDir) {
+    std::string kept;
+    size_t start = 0;
+    while (start <= value.size()) {
+        size_t end = value.find(':', start);
+        if (end == std::string::npos) end = value.size();
+        const std::string entry = value.substr(start, end - start);
+        if (!privateEntry(entry, appDir)) {
+            if (!kept.empty()) kept += ':';
+            kept += entry;
+        }
+        start = end + 1;
+    }
+    return kept;
+}
+
+}
+
+std::vector<std::string> hostEnvironment(char** envp, bool cLocale) {
+    std::string appDir;
+    bool ownScale = false;
+    for (char** e = envp; e && *e; ++e) {
+        const std::string name = envName(*e);
+        if (name == "APPDIR") appDir = envValue(*e);
+        else if (name == "ZALOS_OWN_SCALE_FACTOR") ownScale = true;
+    }
+    static const char* const kDropped[] = {"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "ZALOS_BUNDLED_QT",
+                                           "GLIBC_TUNABLES", "QT_QPA_PLATFORMTHEME", "APPDIR", "APPIMAGE", "ARGV0", "OWD",
+                                           "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID", "ZCALL_TOKEN", "ZCALL_UI_TOKEN",
+                                           "ZALOS_OWN_SCALE_FACTOR"};
+    std::vector<std::string> out;
+    bool hasPath = false;
+    for (char** e = envp; e && *e; ++e) {
+        const std::string name = envName(*e);
+        if (cLocale && name == "LC_ALL") continue;
+        if (ownScale && name == "QT_SCALE_FACTOR") continue;
+        bool dropped = false;
+        for (const char* d : kDropped) {
+            if (name == d) {
+                dropped = true;
+                break;
+            }
+        }
+        if (dropped) continue;
+        if (name == "LD_LIBRARY_PATH" || name == "PATH" || name == "XDG_DATA_DIRS") {
+            const std::string kept = filterList(envValue(*e), appDir);
+            if (kept.empty()) continue;
+            if (name == "PATH") hasPath = true;
+            out.push_back(name + "=" + kept);
+            continue;
+        }
+        out.emplace_back(*e);
+    }
+    if (!hasPath) out.emplace_back("PATH=/usr/local/bin:/usr/bin:/bin");
+    if (cLocale) out.emplace_back("LC_ALL=C");
+    return out;
+}
+
+namespace {
+
 struct Exec {
     std::string path;
     std::vector<std::string> args;
@@ -62,11 +141,7 @@ struct Exec {
         args = in;
         for (auto& a : args) argv.push_back(a.data());
         argv.push_back(nullptr);
-        for (char** e = environ; e && *e; ++e) {
-            if (cLocale && std::strncmp(*e, "LC_ALL=", 7) == 0) continue;
-            env.emplace_back(*e);
-        }
-        if (cLocale) env.emplace_back("LC_ALL=C");
+        env = hostEnvironment(environ, cLocale);
         for (auto& e : env) envp.push_back(e.data());
         envp.push_back(nullptr);
         return true;

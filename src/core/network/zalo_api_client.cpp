@@ -193,7 +193,6 @@ void ZaloApiClient::syncFromBrowserSession() {
                 }
                 self->m_jar->replaceCookies({});
                 ZaloSession::importCookies(self->m_jar, res.cookies);
-                emit self->credentialsObtained();
                 self->startSessionLogin(
                     res.imei, res.userAgent.isEmpty() ? ZaloSession::kDefaultUserAgent : res.userAgent,
                     self->m_language);
@@ -218,7 +217,6 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
 
     if (tag == "qr_step7_check_session") {
         if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::UnknownContentError) {
-            emit credentialsObtained();
             startSessionLogin(ZaloCrypto::generateImei(ZaloSession::kDefaultUserAgent), ZaloSession::kDefaultUserAgent,
                               m_language);
         } else {

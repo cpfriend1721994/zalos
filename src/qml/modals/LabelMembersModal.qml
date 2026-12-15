@@ -27,6 +27,12 @@ ZDialog {
 
     ListModel { id: memberModel }
 
+    Timer {
+        id: queryDebounce
+        interval: 150
+        onTriggered: root.rebuildRows()
+    }
+
     function rebuildRows(): void {
         const q = TextUtils.lower(TextUtils.trimmed(root.query));
         const rows = q === "" ? root.candidates : TextUtils.rowsWithNameContaining(root.candidates, q);
@@ -60,7 +66,12 @@ ZDialog {
         placeholderText: I18n.t("Tìm hội thoại", "Search chats")
         onTextChanged: {
             root.query = searchField.text;
-            root.rebuildRows();
+            if (searchField.text === "") {
+                queryDebounce.stop();
+                root.rebuildRows();
+            } else {
+                queryDebounce.restart();
+            }
         }
     }
 

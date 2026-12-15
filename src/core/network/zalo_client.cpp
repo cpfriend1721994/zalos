@@ -823,7 +823,8 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
             session->requestOldMessages(true);
             session->requestOldReactions(false);
             session->requestOldReactions(true);
-            QTimer::singleShot(8000, this, [this]() { setSyncing(false); });
+            const quint64 epoch = ++m_syncSettleEpoch;
+            QTimer::singleShot(8000, this, [this, epoch]() { if (epoch == m_syncSettleEpoch) setSyncing(false); });
         }
     });
     connect(session, &ZaloSession::realtimeReplaced, this, [this]() {
@@ -1293,8 +1294,7 @@ void ZaloClient::logout(bool clearMedia) {
     ++m_brokenMediaRevision;
     m_scrollAnchors.clear();
     m_downloadProgress.clear();
-    refreshAllFileStates(true);
-    m_pendingAttachments = 0;
+    resetFileStates();
     m_bankAccountList->apply(QVariantList{});
     m_gifResults.clear();
     m_gifKeyword.clear();
@@ -1326,6 +1326,9 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_apiClient && m_apiClient->session()) m_apiClient->session()->forgetQueueCursors();
     m_cachedUid.clear();
     m_cacheMerged.clear();
+    m_cacheFloor.clear();
+    m_pendingDescActors.clear();
+    m_phoneImportedResident.clear();
     resetReadPoints();
     m_residentThreads.clear();
     m_recentIds.clear();
@@ -1393,7 +1396,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_serverSettings.clear();
     m_reminders.clear();
     m_remindersConvId.clear();
-    m_loadingReminders = false;
     m_groupInvites.clear();
     m_friendRecommendations.clear();
     m_profileRelatedGroups.clear();
@@ -1928,7 +1930,6 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
         refreshGroupSenderPrefixes(resolved);
         for (const QString& id : unknown) {
             if (displayNameOf(id).isEmpty()) {
-                if (!m_unresolvedMembers.contains(id)) dropOldestIfFull(m_unresolvedMembers);
                 m_unresolvedMembers.insert(id);
             }
         }
@@ -2542,17 +2543,14 @@ QString ZaloClient::kikiUrl() const {
 void ZaloClient::loadReminders() {
     m_reminders.clear();
     if (!m_isLoggedIn || m_currentConvId.isEmpty()) {
-        m_loadingReminders = false;
         emit remindersChanged();
         return;
     }
     const QString conv = m_currentConvId;
-    m_loadingReminders = true;
     emit remindersChanged();
     m_apiClient->session()->listReminders(conv, isGroupThread(conv),
         [this, conv](bool ok, const QJsonValue& data, const QString&, int) {
             if (conv != m_currentConvId) return;
-            m_loadingReminders = false;
             m_reminders.clear();
             QJsonArray arr;
             if (data.isArray()) {
@@ -2694,7 +2692,6 @@ void ZaloClient::resolveUnknownUsers() {
                 refreshGroupSenderPrefixes(resolved2);
                 for (const QString& id : stillMissing) {
                     if (displayNameOf(id).isEmpty()) {
-                        if (!m_unresolvedMembers.contains(id)) dropOldestIfFull(m_unresolvedMembers);
                         m_unresolvedMembers.insert(id);
                     }
                 }

@@ -53,7 +53,6 @@ signals:
     void qrDeclined();
     void qrExpired();
     void qrFailed(const QString& reason);
-    void credentialsObtained();
     void credentialsUnavailable(const QString& reason);
 
 private:

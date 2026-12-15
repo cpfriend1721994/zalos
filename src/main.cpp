@@ -1,3 +1,4 @@
+#include <functional>
 #include <optional>
 #include <QAbstractEventDispatcher>
 #include <QGuiApplication>
@@ -129,7 +130,7 @@ const QByteArray& sessionBusOwnedNames() {
         proc.setProcessEnvironment(Zalos::Core::Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
         proc.start("dbus-send", {"--session", "--print-reply", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
                                  "org.freedesktop.DBus.ListNames"});
-        if (!proc.waitForFinished(1500) || proc.exitCode() != 0) return QByteArray{};
+        if (!proc.waitForFinished(300) || proc.exitCode() != 0) return QByteArray{};
         return proc.readAllStandardOutput();
     }();
     return names;
@@ -396,6 +397,197 @@ void migrateLegacySettings() {
     current.setValue(QStringLiteral("migration/fromZalosApp"), true);
 }
 
+void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayController,
+                        Zalos::Core::Network::ZaloClient* zaloClient,
+                        Zalos::Core::Platform::ThemeManager* themeManager) {
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::antiPeekingToggled,
+                     zaloClient, &Zalos::Core::Network::ZaloClient::setAntiPeeking);
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::hideStrangersToggled,
+                     zaloClient, &Zalos::Core::Network::ZaloClient::setHideStrangers);
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::notificationsToggled,
+                     zaloClient, &Zalos::Core::Network::ZaloClient::setNotifyNewMessage);
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController,
+                     [zaloClient, trayController]() {
+        trayController->setAntiPeeking(zaloClient->antiPeeking());
+        trayController->setHideStrangers(zaloClient->hideStrangers());
+        trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
+    });
+    trayController->setAntiPeeking(zaloClient->antiPeeking());
+    trayController->setHideStrangers(zaloClient->hideStrangers());
+    trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
+    const auto applyTrayIconAppearance = [zaloClient, themeManager, trayController]() {
+        trayController->setIconAppearance(zaloClient->trayMonochrome(), themeManager->isDarkMode());
+    };
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController, applyTrayIconAppearance);
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::darkModeChanged, trayController, applyTrayIconAppearance);
+    applyTrayIconAppearance();
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::appLanguageChanged, trayController,
+                     [zaloClient, trayController]() { trayController->setLanguage(zaloClient->appLanguage()); });
+    trayController->setLanguage(zaloClient->appLanguage());
+
+    QObject::connect(zaloClient->conversationModel(), &Zalos::Core::Models::ConversationModel::unreadCountChanged,
+                     trayController, &Zalos::Core::Platform::SystemTrayController::setUnreadCount);
+    trayController->setUnreadCount(zaloClient->conversationModel()->totalUnreadCount(),
+                                   zaloClient->conversationModel()->hasAnyUnreadMention(),
+                                   zaloClient->conversationModel()->allUnreadMuted());
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::markAllReadRequested,
+                     zaloClient, [zaloClient]() {
+        if (!zaloClient->isLoggedIn()) return;
+        if (zaloClient->appLock() && zaloClient->appLock()->locked()) return;
+        zaloClient->markAllConversationsRead();
+    });
+    if (zaloClient->appLock()) {
+        QObject::connect(zaloClient->appLock(), &Zalos::Core::Platform::AppLock::lockedChanged, trayController,
+                         [zaloClient, trayController]() { trayController->setLocked(zaloClient->appLock()->locked()); });
+        trayController->setLocked(zaloClient->appLock()->locked());
+    }
+    auto syncTrayOffline = [zaloClient, trayController]() {
+        trayController->setOffline(zaloClient->isLoggedIn() && !zaloClient->isConnected());
+    };
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::connectionStateChanged, trayController, syncTrayOffline);
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::loginStateChanged, trayController, syncTrayOffline);
+    syncTrayOffline();
+}
+
+void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* trayController,
+                    Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::SingleInstance& singleInstance) {
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::toggleWindowRequested,
+                     obj, [obj]() {
+        QMetaObject::invokeMethod(obj, "toggleVisibility");
+    });
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::openSettingsRequested,
+                     obj, [obj, zaloClient]() {
+        QMetaObject::invokeMethod(obj, "showAndActivate");
+        zaloClient->openSettings(QStringLiteral("general"));
+    });
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested,
+                     obj, [obj, zaloClient, trayController]() {
+        obj->setProperty("forceQuit", true);
+        if (zaloClient->calls()) {
+            zaloClient->calls()->hangup();
+            zaloClient->calls()->shutdown();
+        }
+        trayController->shutdown();
+        QGuiApplication::quit();
+    });
+    auto activate = [obj](const QString& token) {
+        if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+        QMetaObject::invokeMethod(obj, "showAndActivate");
+    };
+    QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::activationRequested, obj, activate);
+    QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::openRequested, zaloClient,
+                     [zaloClient](const QString& url) { zaloClient->openDeepLink(url); });
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::windowActivationRequested, obj, activate);
+}
+
+QStringList restartArguments() {
+    QStringList args;
+    for (const QString& a : QCoreApplication::arguments().mid(1)) {
+        if (a == QLatin1String("--hidden") || a == QLatin1String("--autostart")) continue;
+        if (Zalos::Core::Network::DeepLink::isLaunchUrl(a)) continue;
+        args << a;
+    }
+    return args;
+}
+
+void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::SingleInstance& singleInstance,
+                        const QProcessEnvironment& launchEnvironment, Zalos::Core::Network::ZaloClient* zaloClient,
+                        Zalos::Core::Platform::SystemTrayController* trayController) {
+    for (QObject* obj : engine.rootObjects()) {
+        if (obj) obj->setProperty("forceQuit", true);
+    }
+    if (zaloClient->calls()) {
+        zaloClient->calls()->hangup();
+        zaloClient->calls()->shutdown();
+    }
+    trayController->shutdown();
+    const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
+    const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
+    singleInstance.release();
+    QProcess relaunch;
+    relaunch.setProgram(exe);
+    relaunch.setArguments(restartArguments());
+    relaunch.setProcessEnvironment(launchEnvironment);
+    relaunch.startDetached();
+    QCoreApplication::exit(0);
+}
+
+bool callInProgress(Zalos::Core::Network::ZaloClient* zaloClient) {
+    auto* calls = zaloClient->calls();
+    return calls && !calls->phase().isEmpty() && calls->phase() != QLatin1String("ended");
+}
+
+void installIdleHeapDecay(Zalos::Core::Network::ZaloClient* zaloClient) {
+    auto* dispatcher = QCoreApplication::eventDispatcher();
+    if (!dispatcher) return;
+    auto idleClock = std::make_shared<QElapsedTimer>();
+    idleClock->start();
+    QObject::connect(dispatcher, &QAbstractEventDispatcher::aboutToBlock, zaloClient, [idleClock, zaloClient]() {
+        if (idleClock->elapsed() < 10000) return;
+        if (callInProgress(zaloClient)) return;
+        idleClock->restart();
+        Zalos::Core::Platform::decayProcessHeap();
+    });
+}
+
+void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Zalos::Core::Network::ZaloClient* zaloClient,
+                          const Zalos::Core::Platform::RenderProfile& renderProfile, const QElapsedTimer& startupClock,
+                          const std::function<void()>& performRestart) {
+    auto attemptMarked = std::make_shared<bool>(false);
+    auto firstFrameSwapped = std::make_shared<bool>(false);
+    if (window->isVisible() && renderProfile.guarded()) {
+        *attemptMarked = true;
+        Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
+    }
+    QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window,
+                     []() { Zalos::Core::Platform::RenderGuard::setRenderThread(); }, Qt::DirectConnection);
+    auto firstFrame = std::make_shared<QMetaObject::Connection>();
+    *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped, window, startupClock]() {
+        *firstFrameSwapped = true;
+        Zalos::Core::Platform::RenderGuard::markFirstFrame();
+        QObject::disconnect(*firstFrame);
+        const auto api = window->rendererInterface() ? window->rendererInterface()->graphicsApi()
+                                                     : QSGRendererInterface::Unknown;
+        const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
+                         : api == QSGRendererInterface::OpenGL ? "opengl"
+                         : api == QSGRendererInterface::Software ? "software" : "other";
+        std::cerr << "[zalos] renderer active: " << name << " (first frame " << startupClock.elapsed() << " ms)" << std::endl;
+    });
+    auto* bgTrimTimer = new QTimer(window);
+    bgTrimTimer->setSingleShot(true);
+    bgTrimTimer->setInterval(30000);
+    QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient]() {
+        if (window->isVisible() || callInProgress(zaloClient)) return;
+        zaloClient->trimMemoryForBackground();
+        Zalos::Core::Platform::IconImageProvider::clearCaches();
+        QPixmapCache::clear();
+        engine.trimComponentCache();
+        engine.collectGarbage();
+        window->releaseResources();
+        Zalos::Core::Platform::trimProcessHeap();
+        markColdAnonymousMappings();
+    });
+    zaloClient->setWindowVisible(window->isVisible());
+    QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
+                     [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {
+        if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {
+            *attemptMarked = true;
+            Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
+        }
+        zaloClient->setWindowVisible(visible);
+        if (visible) bgTrimTimer->stop();
+        else bgTrimTimer->start();
+    });
+    if (!window->isVisible()) bgTrimTimer->start();
+    QObject::connect(window, &QQuickWindow::sceneGraphError, window,
+                     [renderProfile, performRestart](QQuickWindow::SceneGraphError, const QString& message) {
+        std::cerr << "[zalos] scene graph error: " << message.toStdString() << std::endl;
+        if (!renderProfile.guarded()) return;
+        Zalos::Core::Platform::RenderGuard::recordFailure(renderProfile.backend);
+        performRestart();
+    });
+}
+
 }
 
 int main(int argc, char* argv[]) {
@@ -568,53 +760,7 @@ int main(int argc, char* argv[]) {
                                     || (parser.isSet(autostartOption) && zaloClient->startHiddenInTray())));
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
-    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::antiPeekingToggled,
-                     zaloClient, &Zalos::Core::Network::ZaloClient::setAntiPeeking);
-    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::hideStrangersToggled,
-                     zaloClient, &Zalos::Core::Network::ZaloClient::setHideStrangers);
-    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::notificationsToggled,
-                     zaloClient, &Zalos::Core::Network::ZaloClient::setNotifyNewMessage);
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController,
-                     [zaloClient, trayController]() {
-        trayController->setAntiPeeking(zaloClient->antiPeeking());
-        trayController->setHideStrangers(zaloClient->hideStrangers());
-        trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
-    });
-    trayController->setAntiPeeking(zaloClient->antiPeeking());
-    trayController->setHideStrangers(zaloClient->hideStrangers());
-    trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
-    const auto applyTrayIconAppearance = [zaloClient, themeManager, trayController]() {
-        trayController->setIconAppearance(zaloClient->trayMonochrome(), themeManager->isDarkMode());
-    };
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::settingsChanged, trayController, applyTrayIconAppearance);
-    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::darkModeChanged, trayController, applyTrayIconAppearance);
-    applyTrayIconAppearance();
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::appLanguageChanged, trayController,
-                     [zaloClient, trayController]() { trayController->setLanguage(zaloClient->appLanguage()); });
-    trayController->setLanguage(zaloClient->appLanguage());
-
-    QObject::connect(zaloClient->conversationModel(), &Zalos::Core::Models::ConversationModel::unreadCountChanged,
-                     trayController, &Zalos::Core::Platform::SystemTrayController::setUnreadCount);
-    trayController->setUnreadCount(zaloClient->conversationModel()->totalUnreadCount(),
-                                   zaloClient->conversationModel()->hasAnyUnreadMention(),
-                                   zaloClient->conversationModel()->allUnreadMuted());
-    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::markAllReadRequested,
-                     zaloClient, [zaloClient]() {
-        if (!zaloClient->isLoggedIn()) return;
-        if (zaloClient->appLock() && zaloClient->appLock()->locked()) return;
-        zaloClient->markAllConversationsRead();
-    });
-    if (zaloClient->appLock()) {
-        QObject::connect(zaloClient->appLock(), &Zalos::Core::Platform::AppLock::lockedChanged, trayController,
-                         [zaloClient, trayController]() { trayController->setLocked(zaloClient->appLock()->locked()); });
-        trayController->setLocked(zaloClient->appLock()->locked());
-    }
-    auto syncTrayOffline = [zaloClient, trayController]() {
-        trayController->setOffline(zaloClient->isLoggedIn() && !zaloClient->isConnected());
-    };
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::connectionStateChanged, trayController, syncTrayOffline);
-    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::loginStateChanged, trayController, syncTrayOffline);
-    syncTrayOffline();
+    wireTrayController(trayController, zaloClient, themeManager);
 
     if (parser.isSet(tabOption)) {
         const QString tab = parser.value(tabOption);
@@ -646,36 +792,7 @@ int main(int argc, char* argv[]) {
             QCoreApplication::exit(-1);
             return;
         }
-
-        if (obj) {
-            QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::toggleWindowRequested,
-                             obj, [obj]() {
-                QMetaObject::invokeMethod(obj, "toggleVisibility");
-            });
-            QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::openSettingsRequested,
-                             obj, [obj, zaloClient]() {
-                QMetaObject::invokeMethod(obj, "showAndActivate");
-                zaloClient->openSettings(QStringLiteral("general"));
-            });
-            QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested,
-                             obj, [obj, zaloClient, trayController]() {
-                obj->setProperty("forceQuit", true);
-                if (zaloClient->calls()) {
-                    zaloClient->calls()->hangup();
-                    zaloClient->calls()->shutdown();
-                }
-                trayController->shutdown();
-                QGuiApplication::quit();
-            });
-            auto activate = [obj](const QString& token) {
-                if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
-                QMetaObject::invokeMethod(obj, "showAndActivate");
-            };
-            QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::activationRequested, obj, activate);
-            QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::openRequested, zaloClient,
-                             [zaloClient](const QString& url) { zaloClient->openDeepLink(url); });
-            QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::windowActivationRequested, obj, activate);
-        }
+        wireRootObject(obj, trayController, zaloClient, singleInstance);
     }, Qt::QueuedConnection);
 
     engine.loadFromModule("Zalos", "Main");
@@ -687,36 +804,11 @@ int main(int argc, char* argv[]) {
         trayController->shutdown();
     });
 
-    auto restartArgs = []() {
-        QStringList args;
-        for (const QString& a : QCoreApplication::arguments().mid(1)) {
-            if (a == QLatin1String("--hidden") || a == QLatin1String("--autostart")) continue;
-            if (Zalos::Core::Network::DeepLink::isLaunchUrl(a)) continue;
-            args << a;
-        }
-        return args;
-    };
     auto restarting = std::make_shared<bool>(false);
-    auto performRestart = [&engine, &singleInstance, &launchEnvironment, zaloClient, trayController, restartArgs, restarting]() {
+    auto performRestart = [&engine, &singleInstance, &launchEnvironment, zaloClient, trayController, restarting]() {
         if (*restarting) return;
         *restarting = true;
-        for (QObject* obj : engine.rootObjects()) {
-            if (obj) obj->setProperty("forceQuit", true);
-        }
-        if (zaloClient->calls()) {
-            zaloClient->calls()->hangup();
-            zaloClient->calls()->shutdown();
-        }
-        trayController->shutdown();
-        const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
-        const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
-        singleInstance.release();
-        QProcess relaunch;
-        relaunch.setProgram(exe);
-        relaunch.setArguments(restartArgs());
-        relaunch.setProcessEnvironment(launchEnvironment);
-        relaunch.startDetached();
-        QCoreApplication::exit(0);
+        restartApplication(engine, singleInstance, launchEnvironment, zaloClient, trayController);
     };
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::restartRequested, &app, performRestart);
     zaloClient->updates()->startUpdateSchedule();
@@ -733,81 +825,13 @@ int main(int argc, char* argv[]) {
         window->installEventFilter(&inputActivity);
         window->installEventFilter(&swipeBack);
         window->installEventFilter(&wheelZoom);
-        auto attemptMarked = std::make_shared<bool>(false);
-        auto firstFrameSwapped = std::make_shared<bool>(false);
-        if (window->isVisible() && renderProfile.guarded()) {
-            *attemptMarked = true;
-            Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
-        }
-        QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window,
-                         []() { Zalos::Core::Platform::RenderGuard::setRenderThread(); }, Qt::DirectConnection);
-        auto firstFrame = std::make_shared<QMetaObject::Connection>();
-        *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped, window, startupClock]() {
-            *firstFrameSwapped = true;
-            Zalos::Core::Platform::RenderGuard::markFirstFrame();
-            QObject::disconnect(*firstFrame);
-            const auto api = window->rendererInterface() ? window->rendererInterface()->graphicsApi()
-                                                         : QSGRendererInterface::Unknown;
-            const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
-                             : api == QSGRendererInterface::OpenGL ? "opengl"
-                             : api == QSGRendererInterface::Software ? "software" : "other";
-            std::cerr << "[zalos] renderer active: " << name << " (first frame " << startupClock.elapsed() << " ms)" << std::endl;
-        });
-        auto* bgTrimTimer = new QTimer(window);
-        bgTrimTimer->setSingleShot(true);
-        bgTrimTimer->setInterval(30000);
-        QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient]() {
-            if (window->isVisible()) return;
-            if (zaloClient->calls() && !zaloClient->calls()->phase().isEmpty()
-                && zaloClient->calls()->phase() != QLatin1String("ended")) {
-                return;
-            }
-            zaloClient->trimMemoryForBackground();
-            Zalos::Core::Platform::IconImageProvider::clearCaches();
-            QPixmapCache::clear();
-            engine.trimComponentCache();
-            engine.collectGarbage();
-            window->releaseResources();
-            Zalos::Core::Platform::trimProcessHeap();
-            markColdAnonymousMappings();
-        });
-        if (auto* dispatcher = QCoreApplication::eventDispatcher()) {
-            auto idleClock = std::make_shared<QElapsedTimer>();
-            idleClock->start();
-            QObject::connect(dispatcher, &QAbstractEventDispatcher::aboutToBlock, window, [idleClock, zaloClient]() {
-                if (idleClock->elapsed() < 10000) return;
-                if (zaloClient->calls() && !zaloClient->calls()->phase().isEmpty()
-                    && zaloClient->calls()->phase() != QLatin1String("ended")) {
-                    return;
-                }
-                idleClock->restart();
-                Zalos::Core::Platform::decayProcessHeap();
-            });
-        }
-        zaloClient->setWindowVisible(window->isVisible());
-        QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
-                         [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {
-            if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {
-                *attemptMarked = true;
-                Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
-            }
-            zaloClient->setWindowVisible(visible);
-            if (visible) bgTrimTimer->stop();
-            else bgTrimTimer->start();
-        });
-        if (!window->isVisible()) bgTrimTimer->start();
-        QObject::connect(window, &QQuickWindow::sceneGraphError, &app,
-                         [renderProfile, performRestart](QQuickWindow::SceneGraphError, const QString& message) {
-            std::cerr << "[zalos] scene graph error: " << message.toStdString() << std::endl;
-            if (!renderProfile.guarded()) return;
-            Zalos::Core::Platform::RenderGuard::recordFailure(renderProfile.backend);
-            performRestart();
-        });
-        QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::memoryTrimRequested, &engine, [&engine]() {
-            engine.collectGarbage();
-            engine.trimComponentCache();
-        });
+        setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
+    installIdleHeapDecay(zaloClient);
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::memoryTrimRequested, &engine, [&engine]() {
+        engine.collectGarbage();
+        engine.trimComponentCache();
+    });
 
     const QString vulkanNotice = Zalos::Core::Platform::RenderGuard::takeVulkanNotice();
     if (!vulkanNotice.isEmpty()) {

@@ -1,0 +1,907 @@
+#include "epoch_time.h"
+#include "zalo_client_internal.h"
+#include "bank_catalog.h"
+#include "json_view.h"
+#include "../models/encrypted_payload.h"
+
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSet>
+#include <QUrl>
+
+namespace Zalos::Core::Network {
+
+using namespace Detail;
+
+namespace Detail {
+
+void applyRecalled(Models::MessageItem* item, const QString& text, const QString& kind, bool dropExtra) {
+    item->isRecalled = true;
+    item->messageType = QStringLiteral("text");
+    item->mediaUrl.clear();
+    item->href.clear();
+    if (dropExtra) item->extra.clear();
+    item->extra.insert(QStringLiteral("recall"), kind);
+    item->text = text;
+}
+
+void mergeSeenUids(QStringList* into, const QJsonArray& from) {
+    if (from.isEmpty()) return;
+    QSet<QString> have(into->cbegin(), into->cend());
+    for (const QJsonValue& v : from) {
+        const QString u = idOf(v);
+        if (!u.isEmpty() && u != QLatin1String("0") && !have.contains(u)) {
+            have.insert(u);
+            into->append(u);
+        }
+    }
+}
+
+void mergeSeenUids(QStringList* into, const QStringList& from) {
+    if (from.isEmpty()) return;
+    QSet<QString> have(into->cbegin(), into->cend());
+    for (const QString& u : from) {
+        if (!have.contains(u)) {
+            have.insert(u);
+            into->append(u);
+        }
+    }
+}
+
+}
+
+QString ZaloClient::quotePreviewText(const QJsonObject& quote) const {
+    const QString type = quoteTypeOf(quote);
+    const QJsonValue msgVal = quote.value(QLatin1String("msg"));
+    const QString msgRaw = msgVal.isString() ? msgVal.toString().trimmed() : QString();
+    QJsonObject meta = parseNestedJsonObject(quote.value(QLatin1String("attach")));
+    if (meta.isEmpty()) meta = msgVal.isObject() ? msgVal.toObject() : parseNestedJsonObject(msgVal);
+    const QJsonObject params = parseNestedJsonObject(meta.value(QLatin1String("params")));
+    const QString msgText = cleanQuoteText(msgRaw);
+    const QString action = meta.value(QLatin1String("action")).toString().toLower();
+    const QString href = pickString(meta, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
+    const QString title = pickString(meta, {"fileName", "name", "title"});
+    const QString desc = pickString(meta, {"description", "caption", "desc"});
+    auto withDetail = [](const QString& label, const QString& detail) {
+        return detail.isEmpty() ? label : label + QLatin1Char(' ') + detail;
+    };
+
+    if ((type == QLatin1String("chat.text") || type == QLatin1String("webchat")) && !msgText.isEmpty()) return msgText;
+    if (type == QLatin1String("chat.undo") || type == QLatin1String("undo")) return L("[Tin nhắn đã thu hồi]", "[Recalled message]");
+    if (type == QLatin1String("chat.sticker") || type == QLatin1String("sticker") || action == QLatin1String("recommened.stickerset")
+        || (meta.contains(QLatin1String("catId")) && meta.contains(QLatin1String("id")) && !meta.contains(QLatin1String("href"))))
+        return L("[Nhãn dán]", "[Sticker]");
+    if (type == QLatin1String("chat.voice") || type == QLatin1String("voice") || params.contains(QLatin1String("m4a"))
+        || params.contains(QLatin1String("waveform")))
+        return L("[Tin nhắn thoại]", "[Voice message]");
+    if (type == QLatin1String("chat.video") || type == QLatin1String("chat.video.msg") || type == QLatin1String("video")
+        || params.contains(QLatin1String("video_width")) || meta.contains(QLatin1String("videoUrl"))
+        || isVideoUrl(href) || isVideoUrl(msgRaw))
+        return withDetail(L("[Video]", "[Video]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(desc)}));
+    if (type == QLatin1String("chat.contact") || type == QLatin1String("contact")) {
+        if (action == QLatin1String("recommened.misscall")) return L("[Cuộc gọi nhỡ]", "[Missed call]");
+        if (action.startsWith(QLatin1String("recommened.calling")) || action.startsWith(QLatin1String("recommened.receivecall"))
+            || action.startsWith(QLatin1String("recommened.calltime")))
+            return L("[Cuộc gọi]", "[Call]");
+        if (action == QLatin1String("recommened.link"))
+            return firstNonEmpty({msgText, cleanQuoteText(title), cleanQuoteText(desc)}).isEmpty()
+                       ? L("[Liên kết]", "[Link]") : firstNonEmpty({msgText, cleanQuoteText(title), cleanQuoteText(desc)});
+        return withDetail(L("[Danh thiếp]", "[Contact card]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(title)}));
+    }
+    if (type.startsWith(QLatin1String("chat.location")) || type == QLatin1String("location"))
+        return withDetail(L("[Vị trí]", "[Location]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(title), quoteCaption(desc)}));
+    const bool photoType = type == QLatin1String("chat.photo") || type == QLatin1String("photo") || type == QLatin1String("chat.doodle")
+                           || type == QLatin1String("chat.gif") || type == QLatin1String("gif");
+    const bool fileMeta = meta.contains(QLatin1String("fileName")) || meta.contains(QLatin1String("fileExt"))
+                          || meta.contains(QLatin1String("fileSize")) || params.contains(QLatin1String("fileName"))
+                          || params.contains(QLatin1String("fileExt")) || params.contains(QLatin1String("fileSize"));
+    if (type == QLatin1String("chat.file") || type == QLatin1String("file") || type == QLatin1String("share.file") || (!photoType && fileMeta)) {
+        if (msgText.startsWith(L("[Tập tin]", "[File]"))) return msgText;
+        const QString name = firstNonEmpty({meta.value(QLatin1String("fileName")).toString(), params.value(QLatin1String("fileName")).toString(),
+                                            meta.value(QLatin1String("title")).toString(), params.value(QLatin1String("mediaTitle")).toString()});
+        return withDetail(L("[Tập tin]", "[File]"), isWebUrl(name) ? QString() : name);
+    }
+    if (photoType || isImageUrlOrName(msgRaw) || (msgText.isEmpty() && isImageUrlOrName(href)))
+        return withDetail(L("[Hình ảnh]", "[Photo]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(desc)}));
+    if (type == QLatin1String("chat.link") || type == QLatin1String("chat.recommended")) {
+        const QString text = firstNonEmpty({msgText, cleanQuoteText(title), cleanQuoteText(href)});
+        return text.isEmpty() ? L("[Liên kết]", "[Link]") : text;
+    }
+    if (!msgText.isEmpty()) return msgText;
+    if (!cleanQuoteText(title).isEmpty()) return cleanQuoteText(title);
+    return meta.isEmpty() && quote.value(QLatin1String("attach")).toString().isEmpty() ? L("[Tin nhắn]", "[Message]")
+                                                                                     : L("[Tệp đính kèm]", "[Attachment]");
+}
+
+void ZaloClient::callLogItem(const QJsonObject& obj, bool missed, Models::MessageItem* item, QString* label) const {
+    const QJsonObject params = parseNestedJsonObject(obj.value(QLatin1String("params")));
+    const int ct = params.contains("calltype") ? params.value("calltype").toInt() : params.value("callType").toInt();
+    const bool video = (ct == 1 || ct == 3 || ct == 6 || params.value("video").toBool() || params.value("isVideo").toBool());
+    const bool hasCallerFlag = params.contains("isCaller") || params.contains("is_caller");
+    const bool outgoing = hasCallerFlag
+        ? (params.value("isCaller").toInt() == 1 || params.value("is_caller").toBool())
+        : (jsonStringIs(obj.value("action"), QLatin1StringView("recommened.calling")));
+    const int seconds = params.contains("duration") ? params.value("duration").toInt()
+                                                    : obj.value("duration").toInt();
+    item->messageType = QStringLiteral("call");
+    if (missed) {
+        if (outgoing) {
+            item->text = seconds == 0
+                ? (video ? L("Cuộc gọi video đi đã hủy", "Canceled outgoing video call")
+                         : L("Cuộc gọi thoại đi đã hủy", "Canceled outgoing voice call"))
+                : (video ? L("Cuộc gọi video đi không được trả lời", "Unanswered outgoing video call")
+                         : L("Cuộc gọi thoại đi không được trả lời", "Unanswered outgoing voice call"));
+        } else {
+            item->text = video ? L("Cuộc gọi video nhỡ", "Missed video call")
+                               : L("Cuộc gọi thoại nhỡ", "Missed voice call");
+        }
+    } else {
+        item->text = outgoing ? (video ? L("Cuộc gọi video đi", "Outgoing video call") : L("Cuộc gọi thoại đi", "Outgoing voice call"))
+                              : (video ? L("Cuộc gọi video đến", "Incoming video call") : L("Cuộc gọi thoại đến", "Incoming voice call"));
+    }
+    QString duration;
+    if (!missed && seconds > 0) {
+        duration = seconds >= 60 ? L("%1 phút %2 giây", "%1 min %2 s").arg(seconds / 60).arg(seconds % 60)
+                                 : L("%1 giây", "%1 s").arg(seconds);
+    }
+    item->extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
+                   {"duration", duration}};
+    *label = "[" + item->text + "]";
+}
+
+class MessageParser {
+public:
+    MessageParser(const ZaloClient& client, const QJsonObject& msg, bool isGroup)
+        : c(client), msg(msg), isGroup(isGroup), english(client.m_appLanguage == QLatin1String("en")) {}
+
+    Models::MessageItem run(QString* threadIdOut, QString* preview) {
+        parseHeader();
+        *threadIdOut = threadId;
+        decodeContent();
+        dispatch();
+        finalize(preview);
+        return std::move(item);
+    }
+
+private:
+    using Handler = bool (MessageParser::*)();
+
+    struct WebContent {
+        QString title;
+        QString href;
+        QString localized;
+        QString templateId;
+        QJsonObject custom;
+        int webType{0};
+    };
+
+    void parseHeader();
+    void parseQuote();
+    void parseUrgency();
+    void parseSender();
+    void decodeContent();
+    void dispatch();
+    void finalize(QString* preview);
+
+    bool applyStyles(const QJsonObject& props);
+    bool handleText();
+    bool handleActionList();
+    bool handlePhoto();
+    bool handleSharedFile();
+    bool handleSticker();
+    bool handleVoice();
+    bool handleVideo();
+    bool handleLocation();
+    bool handleEcard();
+    bool handleListAction();
+    bool handleWebContent();
+    void webBankCard(const WebContent& w);
+    void webBirthday(const WebContent& w);
+    void webLinkTemplate(const WebContent& w);
+    void webLocalizedNotice(const WebContent& w);
+    void webFallback(const WebContent& w);
+    bool handleTodo();
+    bool handleRecommended();
+    void recommendedCard();
+    void recommendedLink();
+    bool handlePoll();
+    bool handleContact();
+    void handleUnknown();
+    bool isRecommendedType() const {
+        return type == QLatin1String("chat.recommended") || type == QLatin1String("chat.link");
+    }
+    QString L(const QString& vi, const QString& en) const { return c.L(vi, en); }
+    QString unsupportedText() const {
+        return L("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại", "This message isn't supported in the current version");
+    }
+
+    const ZaloClient& c;
+    const QJsonObject& msg;
+    const bool isGroup;
+    const bool english;
+    Models::MessageItem item;
+    QString threadId;
+    QString uidFrom;
+    QString type;
+    QJsonValue content;
+    QJsonObject obj;
+    QJsonObject objParams;
+    QJsonObject propertyExt;
+    QString label;
+};
+
+void MessageParser::parseHeader() {
+    uidFrom = idOf(msg.value("uidFrom"));
+    const QString idTo = idOf(msg.value("idTo"));
+    const bool isSelf = uidFrom == "0" || (!c.m_myUid.isEmpty() && uidFrom == c.m_myUid);
+    threadId = isGroup ? idTo : (isSelf ? idTo : uidFrom);
+
+    item.id = idOf(msg.value("msgId"));
+    item.cliMsgId = idOf(msg.value("cliMsgId"));
+    if (item.id.isEmpty()) item.id = item.cliMsgId;
+    parseQuote();
+    propertyExt = parseNestedJsonObject(msg.value("propertyExt"));
+    parseUrgency();
+    item.ts = msg.value("ts").toVariant().toLongLong();
+    item.timeStr = item.ts >= ZaloClient::kMinPlausibleEpochMs ? QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm") : QString();
+    item.isMine = isSelf;
+    item.status = isSelf ? QStringLiteral("sent") : QString();
+    item.senderId = isSelf ? c.m_myUid : uidFrom;
+    parseSender();
+}
+
+void MessageParser::parseQuote() {
+    const QJsonObject quote = msg.value("quote").toObject();
+    if (quote.isEmpty()) return;
+    item.quoteMsgId = idOf(quote.value("globalMsgId"));
+    if (item.quoteMsgId.isEmpty() || item.quoteMsgId == QLatin1String("0")) {
+        item.quoteMsgId = idOf(quote.value("msgId"));
+    }
+    if (item.quoteMsgId.isEmpty() || item.quoteMsgId == QLatin1String("0")) {
+        item.quoteMsgId = idOf(quote.value("cliMsgId"));
+    }
+    const QString owner = idOf(quote.value("ownerId"));
+    QString qSender;
+    if (!c.m_myUid.isEmpty() && owner == c.m_myUid) {
+        qSender = L("Bạn", "You");
+    } else {
+        qSender = c.displayNameOf(owner);
+        if (qSender.isEmpty()) qSender = quote.value("fromD").toString();
+    }
+    item.quoteSender = qSender;
+    item.quoteText = c.quotePreviewText(quote);
+    if ((item.quoteText == L("[Tin nhắn]", "[Message]") || item.quoteText == L("[Tệp đính kèm]", "[Attachment]"))
+        && !item.quoteMsgId.isEmpty()) {
+        const Models::MessageItem original = c.m_messageModel->message(threadId, item.quoteMsgId);
+        if (!original.id.isEmpty() && !original.isRecalled) {
+            if (original.messageType == QLatin1String("image")) item.quoteText = L("[Hình ảnh]", "[Photo]");
+            else if (original.messageType == QLatin1String("video")) item.quoteText = L("[Video]", "[Video]");
+            else if (original.messageType == QLatin1String("voice")) item.quoteText = L("[Tin nhắn thoại]", "[Voice message]");
+            else if (original.messageType == QLatin1String("sticker")) item.quoteText = L("[Nhãn dán]", "[Sticker]");
+            else if (original.messageType == QLatin1String("file")) item.quoteText = L("[Tập tin] ", "[File] ") + original.text;
+            else if (!original.text.trimmed().isEmpty()) item.quoteText = original.text.trimmed();
+        }
+    }
+}
+
+void MessageParser::parseUrgency() {
+    int urgency = msg.value("urgency").toVariant().toInt();
+    if (urgency == 0) urgency = parseNestedJsonObject(msg.value("metaData")).value("urgency").toVariant().toInt();
+    if (urgency == 0) urgency = propertyExt.value("urgency").toVariant().toInt();
+    if (urgency == 1 || urgency == 2) item.extra.insert(QStringLiteral("urgency"), urgency);
+}
+
+void MessageParser::parseSender() {
+    if (item.isMine) return;
+    const auto known = c.m_users.constFind(item.senderId);
+    const bool isKnown = known != c.m_users.cend();
+    const QString senderName = isKnown ? known->name : QString();
+    const QString alias = c.m_aliases.value(item.senderId);
+    const QString dName = msg.value("dName").toString();
+    if (!alias.isEmpty()) item.senderName = alias;
+    else if (!isKnown || (!dName.isEmpty() && dName != senderName)) item.senderName = dName.isEmpty() ? senderName : dName;
+}
+
+void MessageParser::decodeContent() {
+    type = msg.value("msgType").toString();
+    content = msg.value("content");
+    if (content.isString() && !type.isEmpty()) {
+        const QString trimmed = content.toString().trimmed();
+        if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
+            const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
+            if (type != QLatin1String("webchat")) {
+                if (doc.isObject()) content = doc.object();
+                else if (doc.isArray()) content = doc.array();
+            } else if (doc.isObject() && jsonStringIs(doc.object().value(QLatin1String("action")), QLatin1StringView("msginfo.actionlist"))) {
+                content = doc.object();
+            }
+        }
+    }
+    obj = content.toObject();
+    objParams = obj.isEmpty() ? QJsonObject() : parseNestedJsonObject(obj.value(QLatin1String("params")));
+}
+
+void MessageParser::dispatch() {
+    static constexpr Handler kHandlers[] = {
+        &MessageParser::handleText,       &MessageParser::handleActionList, &MessageParser::handlePhoto,
+        &MessageParser::handleSharedFile, &MessageParser::handleSticker,    &MessageParser::handleVoice,
+        &MessageParser::handleVideo,      &MessageParser::handleLocation,   &MessageParser::handleEcard,
+        &MessageParser::handleListAction, &MessageParser::handleWebContent, &MessageParser::handleTodo,
+        &MessageParser::handleRecommended, &MessageParser::handlePoll,      &MessageParser::handleContact,
+    };
+    for (const Handler handler : kHandlers) {
+        if ((this->*handler)()) return;
+    }
+    handleUnknown();
+}
+
+bool MessageParser::applyStyles(const QJsonObject& props) {
+    QVariantList styles;
+    for (const QJsonValue& v : props.value("styles").toArray()) {
+        const QJsonObject o = v.toObject();
+        const int start = o.value("start").toInt(-1);
+        const int len = o.value("len").toInt();
+        if (start < 0 || len <= 0 || start + len > item.text.size()) continue;
+        styles.append(QVariantMap{{"start", start}, {"len", len}, {"st", o.value("st").toString()}});
+    }
+    if (styles.isEmpty()) return false;
+    item.extra.insert("styles", styles);
+    return true;
+}
+
+bool MessageParser::handleText() {
+    if (!content.isString()) return false;
+    item.text = content.toString();
+    label = item.text;
+    if (!msg.contains(QLatin1String("quote")) && (isFriendSystemNoticeText(item.text) || isPinSystemNoticeText(item.text))) {
+        item.messageType = QStringLiteral("system");
+    }
+    if (!applyStyles(parseNestedJsonObject(msg.value(QLatin1String("textProperties"))))
+        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params")))))
+        applyStyles(propertyExt);
+    return true;
+}
+
+bool MessageParser::handleActionList() {
+    if (obj.isEmpty() || !jsonStringIs(obj.value("action"), QLatin1StringView("msginfo.actionlist"))) return false;
+    item.messageType = QStringLiteral("system");
+    const QJsonObject msgMap = objParams.value(QLatin1String("msg")).toObject().isEmpty()
+        ? objParams.value(QLatin1String("customMsg")).toObject().value(QLatin1String("msg")).toObject()
+        : objParams.value(QLatin1String("msg")).toObject();
+    const QString langKey = english ? QStringLiteral("en") : QStringLiteral("vi");
+    QString localized = msgMap.value(langKey).toString();
+    if (localized.isEmpty()) localized = msgMap.value(QStringLiteral("vi")).toString(msgMap.value(QStringLiteral("en")).toString());
+    if (!localized.isEmpty()) {
+        const QJsonArray hl = !objParams.value(QLatin1String("highLightsV2")).toArray().isEmpty()
+            ? objParams.value(QLatin1String("highLightsV2")).toArray()
+            : (!objParams.value(QLatin1String("highLights")).toArray().isEmpty()
+                   ? objParams.value(QLatin1String("highLights")).toArray()
+                   : objParams.value(QLatin1String("customMsg")).toObject().value(QLatin1String("highLightsV2")).toArray());
+        localized = c.fillHighlights(localized, hl);
+    }
+    QString text = localized.trimmed();
+    if (text.isEmpty()) text = obj.value(QLatin1String("title")).toString().trimmed();
+    if (text.isEmpty()) text = obj.value(QLatin1String("description")).toString().trimmed();
+    item.text = displayServerText(localizedServerNotice(text, english));
+    if (item.text.isEmpty()) item.text = L("Thông báo hệ thống", "System notice");
+    label = item.text;
+    return true;
+}
+
+bool MessageParser::handlePhoto() {
+    if (type != QLatin1String("chat.photo") && type != QLatin1String("chat.gif") && type != QLatin1String("chat.doodle")) return false;
+    item.messageType = QStringLiteral("image");
+    item.mediaUrl = pickString(obj, {"thumb", "thumbUrl", "hd"});
+    item.href = pickString(obj, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
+    if (item.mediaUrl.isEmpty()) item.mediaUrl = item.href;
+    if (item.href.isEmpty()) item.href = item.mediaUrl;
+    item.text = captionOf(obj);
+    storeDeclaredMediaSize(&item, objParams, "width", "height");
+    if (const QString layout = objParams.value("group_layout_id").toVariant().toString(); !layout.isEmpty() && layout != QLatin1String("0"))
+        item.extra.insert(QStringLiteral("groupLayoutId"), layout);
+    if (Offline::ZaloOfflineStore::isAnimatedImageHref(type, item.href))
+        item.extra.insert("animatedUrl", item.href);
+    label = L("[Hình ảnh]", "[Photo]");
+    return true;
+}
+
+bool MessageParser::handleSharedFile() {
+    if (type != QLatin1String("share.file")) return false;
+    item.messageType = QStringLiteral("file");
+    item.mediaUrl = obj.value("href").toString();
+    item.href = item.mediaUrl;
+    QString title = obj.value("title").toString().trimmed();
+    QString ext = objParams.value("fileExt").toString().trimmed();
+    while (ext.startsWith('.')) ext.remove(0, 1);
+    if (title.isEmpty() || title.compare(QLatin1String("renewMedia"), Qt::CaseInsensitive) == 0) {
+        const QString urlFile = QUrl(item.href).fileName();
+        if (!urlFile.isEmpty() && urlFile.compare(QLatin1String("renewMedia"), Qt::CaseInsensitive) != 0) {
+            title = urlFile;
+        } else {
+            title = QStringLiteral("attachment-%1").arg(item.id.isEmpty() ? QString::number(item.ts) : item.id);
+        }
+    }
+    if (!ext.isEmpty() && !title.endsWith(QLatin1Char('.') + ext, Qt::CaseInsensitive)) {
+        title += QLatin1Char('.') + ext;
+    }
+    item.text = title;
+    item.fileSize = objParams.value("fileSize").toVariant().toLongLong();
+    label = L("[Tệp] ", "[File] ") + item.text;
+    return true;
+}
+
+bool MessageParser::handleSticker() {
+    if (type != QLatin1String("chat.sticker")) return false;
+    item.messageType = QStringLiteral("sticker");
+    const QVariantMap info = c.m_stickerStore->info(idOf(obj.value("id")));
+    if (!info.isEmpty()) {
+        item.mediaUrl = info.value("url").toString();
+        item.extra.insert("sticker", info);
+    }
+    label = L("[Sticker]", "[Sticker]");
+    return true;
+}
+
+bool MessageParser::handleVoice() {
+    if (type != QLatin1String("chat.voice")) return false;
+    item.messageType = QStringLiteral("voice");
+    item.href = obj.value("href").toString();
+    if (item.href.isEmpty()) item.href = objParams.value("m4a").toString();
+    item.fileSize = objParams.value("fileSize").toVariant().toLongLong();
+    item.extra = {{"durationMs", objParams.value("duration").toVariant().toLongLong()}};
+    item.text = L("Tin nhắn thoại", "Voice message");
+    label = L("[Tin nhắn thoại]", "[Voice message]");
+    return true;
+}
+
+bool MessageParser::handleVideo() {
+    if (type != QLatin1String("chat.video.msg")) return false;
+    item.messageType = QStringLiteral("video");
+    item.mediaUrl = obj.value("thumb").toString();
+    item.href = obj.value("href").toString();
+    item.text = captionOf(obj);
+    item.fileSize = objParams.value("fileSize").toVariant().toLongLong();
+    storeDeclaredMediaSize(&item, objParams, "video_width", "video_height");
+    label = L("[Video]", "[Video]");
+    return true;
+}
+
+bool MessageParser::handleLocation() {
+    if (type != QLatin1String("chat.location.new")) return false;
+    auto field = [this](const char* key) {
+        const QString v = objParams.value(QLatin1String(key)).toVariant().toString();
+        return v.isEmpty() ? obj.value(QLatin1String(key)).toVariant().toString() : v;
+    };
+    bool latOk = false, lngOk = false;
+    const double lat = field("latitude").toDouble(&latOk);
+    const double lng = field("longitude").toDouble(&lngOk);
+    const bool hasCoords = latOk && lngOk && qAbs(lat) <= 90 && qAbs(lng) <= 180 && !(lat == 0 && lng == 0);
+    const QString coords = hasCoords ? QStringLiteral("%1, %2").arg(lat, 0, 'f', 6).arg(lng, 0, 'f', 6) : QString();
+    const QString title = field("title");
+    const QString thumb = field("thumb");
+    item.messageType = QStringLiteral("location");
+    item.text = !title.isEmpty() ? title : L("Vị trí được chia sẻ", "Shared location");
+    if (!thumb.isEmpty()) item.mediaUrl = thumb;
+    if (hasCoords) {
+        item.href = QStringLiteral("https://www.google.com/maps?q=%1,%2").arg(lat, 0, 'f', 6).arg(lng, 0, 'f', 6);
+    } else {
+        const QString rawHref = field("href");
+        if (!rawHref.isEmpty()) item.href = rawHref;
+    }
+    item.extra = {{"desc", field("description")},
+                  {"coords", coords},
+                  {"lat", hasCoords ? lat : 0.0},
+                  {"lng", hasCoords ? lng : 0.0},
+                  {"hasCoords", hasCoords}};
+    label = L("[Vị trí] ", "[Location] ") + item.text;
+    return true;
+}
+
+bool MessageParser::handleEcard() {
+    if (type != QLatin1String("chat.ecard")) return false;
+    item.messageType = QStringLiteral("ecard");
+    const QString ecardType = obj.value("type").toVariant().toString();
+    QVariantList stickers;
+    const QJsonArray actions = objParams.value("actions").toArray();
+    if (!actions.isEmpty()) {
+        const QJsonObject data = parseNestedJsonObject(actions.first().toObject().value(QLatin1String("data")));
+        for (const QJsonValue& v : data.value("stickerList").toArray()) {
+            const QJsonObject s = v.toObject();
+            const QString sid = idOf(s.value("id"));
+            if (sid.isEmpty()) continue;
+            stickers.append(QVariantMap{{"id", sid},
+                                        {"cateId", s.value("catId").toVariant().toLongLong()},
+                                        {"type", s.value("type").toInt(7)}});
+        }
+    }
+    const QString title = obj.value("title").toString();
+    const QString who = c.resolvedSenderName(item);
+    if (ecardType == QLatin1String("1") && !who.isEmpty()) {
+        item.text = L("Hôm nay là sinh nhật của %1", "Today is %1's birthday").arg(who);
+    } else {
+        item.text = title.isEmpty() ? L("Thiệp", "Card") : title;
+    }
+    const QString desc = obj.value("description").toString();
+    item.extra = {{"ecardType", ecardType},
+                  {"desc", ecardType == QLatin1String("1") && !stickers.isEmpty()
+                               ? L("Gửi ngay sticker dưới đây thay lời chúc mừng",
+                                   "Send one of these stickers as your wishes")
+                               : (desc == title ? QString() : desc)},
+                  {"thumb", obj.value("thumb").toString()},
+                  {"stickers", stickers}};
+    label = L("[Thiệp] ", "[Card] ") + item.text;
+    return true;
+}
+
+bool MessageParser::handleListAction() {
+    if (type != QLatin1String("chat.list.action")) return false;
+    if ((content.isArray() ? content.toArray().at(0).toObject() : obj).value("href").toString().isEmpty()) {
+        const QJsonObject first = content.isArray() ? content.toArray().at(0).toObject() : obj;
+        const QString title = first.value("title").toString();
+        const QString desc = first.value("description").toString();
+        if (isGroup) {
+            item.messageType = QStringLiteral("system");
+            item.text = !title.isEmpty() ? title : desc;
+        } else {
+            item.messageType = QStringLiteral("link");
+            item.text = !title.isEmpty() ? title : desc;
+            item.mediaUrl = first.value("thumb").toString();
+            item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}};
+        }
+        if (item.text.isEmpty()) item.text = unsupportedText();
+        label = item.text;
+        return true;
+    }
+    const QJsonArray cards = content.toArray();
+    const QJsonObject first = cards.isEmpty() ? obj : cards.first().toObject();
+    const QString title = first.value("title").toString();
+    const QString href = first.value("href").toString();
+    item.messageType = QStringLiteral("link");
+    item.href = href;
+    item.mediaUrl = first.value("thumb").toString();
+    item.text = title.isEmpty() ? href : title;
+    const QString desc = first.value("description").toString();
+    item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}};
+    label = L("[Liên kết] ", "[Link] ") + item.text;
+    return true;
+}
+
+bool MessageParser::handleWebContent() {
+    if (type != QLatin1String("chat.webcontent") && type != QLatin1String("chat.webcontent.v2")) return false;
+    WebContent w;
+    w.title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
+    w.href = obj.value("href").toString();
+    w.custom = objParams.value("customMsg").toObject();
+    const QJsonObject customMsg = w.custom.value("msg").toObject();
+    QString localized = customMsg.value(english ? "en" : "vi").toString();
+    if (localized.isEmpty()) localized = customMsg.value("en").toString();
+    if (localized.isEmpty()) localized = customMsg.value("vi").toString();
+    w.localized = localizedServerNotice(c.fillHighlights(localized, w.custom.value("highLightsV2").toArray()), english);
+    w.templateId = objParams.value("item").toObject().value("zinstantdata_id").toString();
+    w.webType = objParams.value("type").toVariant().toInt();
+    const bool birthday = w.webType == 11 || w.templateId == QLatin1String("templateId=14030");
+    const bool bankCard = w.templateId == QLatin1String("templateId=11845")
+                          || jsonStringIs(obj.value("action"), QLatin1StringView("zinstant.bankcard"))
+                          || jsonStringIs(objParams.value("action"), QLatin1StringView("zinstant.bankcard"));
+    if (bankCard) {
+        webBankCard(w);
+    } else if (birthday) {
+        webBirthday(w);
+    } else if (!w.localized.isEmpty() && !isGroup && w.webType != 9
+               && !isFriendSystemNoticeText(w.localized)
+               && w.custom.value("highLightsV2").toArray().isEmpty()
+               && w.templateId != QLatin1String("templateId=11366") && w.templateId != QLatin1String("templateId=10709")
+               && w.templateId != QLatin1String("templateId=10667")) {
+        webLinkTemplate(w);
+    } else if (!w.localized.isEmpty()) {
+        webLocalizedNotice(w);
+    } else {
+        webFallback(w);
+    }
+    return true;
+}
+
+void MessageParser::webBankCard(const WebContent& w) {
+    item.messageType = QStringLiteral("bankcard");
+    item.text = !w.localized.isEmpty() ? w.localized : (!w.title.isEmpty() ? w.title : L("Thông tin chuyển khoản", "Bank transfer details"));
+    const QJsonObject rootObj{{"obj", obj}, {"params", objParams}};
+    BankCardFields card = extractBankCardFields(rootObj, item.text);
+    if (card.binBank <= 0) {
+        const BankCatalog::BankHint named = BankCatalog::bankInText(
+            QString::fromUtf8(QJsonDocument(rootObj).toJson(QJsonDocument::Compact)), c.m_bankDirectory->banks());
+        card.binBank = named.bin;
+        if (card.bankName.isEmpty()) card.bankName = named.bankName;
+    }
+    const QString dataUrl = objParams.value("item").toObject().value("data_url").toString(obj.value("data_url").toString());
+    QString desc = L("Mở Zalo trên điện thoại để xem chi tiết và chuyển khoản",
+                     "Open Zalo on your phone to see the details and transfer");
+    if (!card.accountNumber.isEmpty() && !card.accountHolder.isEmpty()) {
+        desc = card.accountHolder;
+    }
+    item.extra = {{"desc", desc},
+                  {"binBank", card.binBank},
+                  {"bankName", card.bankName},
+                  {"accountNumber", card.accountNumber},
+                  {"accountHolder", card.accountHolder},
+                  {"dataUrl", dataUrl}};
+    label = card.accountNumber.isEmpty() ? item.text
+            : (card.bankName.isEmpty() ? card.accountNumber : card.bankName + QStringLiteral(" · ") + card.accountNumber);
+}
+
+void MessageParser::webBirthday(const WebContent& w) {
+    item.messageType = QStringLiteral("ecard");
+    const QString who = c.resolvedSenderName(item);
+    item.text = !w.localized.isEmpty() ? w.localized
+              : (!who.isEmpty() ? L("Hôm nay là sinh nhật của %1", "Today is %1's birthday").arg(who)
+                                : (w.title.isEmpty() ? L("Sinh nhật", "Birthday") : w.title));
+    item.extra = {{"ecardType", QStringLiteral("1")},
+                  {"desc", L("Gửi ngay sticker dưới đây thay lời chúc mừng", "Send one of these stickers as your wishes")},
+                  {"thumb", QString()},
+                  {"stickers", QVariantList{}},
+                  {"suggestStickers", true}};
+    label = L("[Sinh nhật] ", "[Birthday] ") + item.text;
+}
+
+void MessageParser::webLinkTemplate(const WebContent& w) {
+    const QString body = w.localized.trimmed();
+    const qsizetype cut = body.indexOf(QLatin1Char('\n'));
+    item.messageType = QStringLiteral("link");
+    item.text = cut > 0 ? body.left(cut).trimmed() : body;
+    item.mediaUrl = obj.value("thumb").toString();
+    QString buttonLabel = objParams.value("actionTitle").toString();
+    QString buttonUrl = w.href;
+    for (const QJsonValue& a : objParams.value("actions").toArray()) {
+        const QJsonObject act = a.toObject();
+        const QString at = act.value("actionTitle").toString(act.value("title").toString());
+        const QString au = act.value("actionUrl").toString(act.value("href").toString());
+        if (!at.isEmpty()) { buttonLabel = at; if (!au.isEmpty()) buttonUrl = au; break; }
+    }
+    if (buttonUrl.isEmpty() && !w.href.isEmpty()) buttonUrl = w.href;
+    item.href = buttonUrl;
+    item.extra = {{"desc", cut > 0 ? body.mid(cut + 1).trimmed() : QString()},
+                  {"domain", buttonUrl.isEmpty() ? QString() : QUrl(buttonUrl).host()},
+                  {"actionLabel", buttonLabel},
+                  {"template", true}};
+    label = item.text;
+}
+
+void MessageParser::webLocalizedNotice(const WebContent& w) {
+    item.messageType = QStringLiteral("system");
+    item.text = w.localized;
+    for (const QJsonValue& a : objParams.value("actions").toArray()) {
+        const QJsonObject act = a.toObject();
+        if (!jsonStringIs(act.value("actionType"), QLatin1StringView("action.open.calendar.event"))) continue;
+        const QJsonObject data = parseNestedJsonObject(act.value(QLatin1String("actionData")));
+        const QString eventId = idOf(data.value("eventId"));
+        if (!eventId.isEmpty()) item.extra.insert("reminderEventId", eventId);
+    }
+    label = item.text;
+}
+
+void MessageParser::webFallback(const WebContent& w) {
+    const QString& title = w.title;
+    const int webType = w.webType;
+    if (!w.href.isEmpty()) {
+        item.messageType = QStringLiteral("link");
+        item.href = w.href;
+        item.mediaUrl = obj.value("thumb").toString();
+        item.text = title.isEmpty() ? L("Nội dung web của Zalo", "Zalo web content") : title;
+        const QString desc = obj.value("description").toString();
+        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(w.href).host()}, {"template", true}};
+        label = L("[Liên kết] ", "[Link] ") + item.text;
+    } else if (!isGroup && webType != 6 && webType != 16 && webType != 19 && !isFriendSystemNoticeText(title)) {
+        item.messageType = QStringLiteral("link");
+        item.mediaUrl = obj.value("thumb").toString();
+        const QString desc = webType == 34 && !title.isEmpty() ? title : obj.value("description").toString();
+        item.text = webType == 34 ? L("Zalo gửi thông báo về an toàn tài khoản của bạn", "Zalo sent an account safety notice")
+                  : !title.isEmpty() ? title
+                  : (!desc.isEmpty() ? desc : unsupportedText());
+        item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}};
+        label = item.text;
+    } else {
+        item.messageType = QStringLiteral("system");
+        if (webType == 6) {
+            item.text = title.contains(QLatin1String("created"), Qt::CaseInsensitive)
+                            ? L("Bạn vừa tạo nhóm", "You just created the group")
+                            : L("Bạn đã trở thành thành viên của nhóm", "You became a member of the group");
+        } else if (webType == 19) {
+            item.text = L("Bạn được bổ nhiệm làm trưởng nhóm", "You were appointed as the group owner");
+        } else if (webType == 34) {
+            item.text = L("Zalo gửi thông báo về an toàn tài khoản của bạn", "Zalo sent an account safety notice");
+        } else if (!title.isEmpty()) {
+            item.text = title;
+        } else {
+            item.text = unsupportedText();
+        }
+        label = item.text;
+    }
+}
+
+bool MessageParser::handleTodo() {
+    if (type != QLatin1String("chat.todo")) return false;
+    const QJsonValue rawMessage = obj.value("message");
+    QString text = rawMessage.isString() ? rawMessage.toString() : rawMessage.toObject().value("message").toString();
+    if (text.isEmpty()) text = obj.value("title").toString();
+    if (text.isEmpty()) text = obj.value("description").toString();
+    item.messageType = QStringLiteral("system");
+    item.text = text.isEmpty() ? L("Nhắc nhở", "Reminder") : text;
+    const QString topicId = idOf(objParams.value("topicId").isUndefined() ? objParams.value("id") : objParams.value("topicId"));
+    if (!topicId.isEmpty()) item.extra.insert("reminderEventId", topicId);
+    label = item.text;
+    return true;
+}
+
+bool MessageParser::handleRecommended() {
+    if (!isRecommendedType()) return false;
+    const QJsonValue action = obj.value("action");
+    if (jsonStringIs(action, QLatin1StringView("recommened.misscall"))) {
+        c.callLogItem(obj, true, &item, &label);
+    } else if (jsonStringIs(action, QLatin1StringView("recommened.calltime"))
+               || jsonStringIs(action, QLatin1StringView("recommened.calling"))
+               || jsonStringIs(action, QLatin1StringView("recommened.receivecall"))) {
+        c.callLogItem(obj, false, &item, &label);
+    } else if (jsonStringIs(action, QLatin1StringView("recommened.user"))
+               || jsonStringIs(action, QLatin1StringView("recommened.vip"))) {
+        recommendedCard();
+    } else if (isGroupCallStartTitle(obj.value("title").toString())) {
+        applyGroupCallCard(item, label, false, english, idOf(objParams.value(QLatin1String("callId"))),
+                           item.isMine ? c.m_myUid : uidFrom,
+                           objParams.value(QLatin1String("type")).toInt() == 1);
+    } else {
+        recommendedLink();
+    }
+    return true;
+}
+
+void MessageParser::recommendedCard() {
+    item.messageType = QStringLiteral("card");
+    item.text = obj.value("title").toString();
+    item.mediaUrl = obj.value("thumb").toString();
+    const QJsonObject desc = parseNestedJsonObject(obj.value(QLatin1String("description")));
+    const QJsonValue params = obj.value("params");
+    QString uid = params.isString() ? params.toString() : idOf(params);
+    if (uid.startsWith('{')) uid = idOf(objParams.value("uid"));
+    item.href = obj.value("href").toString();
+    item.extra = {{"uid", uid}, {"phone", desc.value("phone").toVariant().toString()},
+                  {"qrCodeUrl", desc.value("qrCodeUrl").toString()},
+                  {"official", jsonStringIs(obj.value("action"), QLatin1StringView("recommened.vip"))}};
+    if (item.text.isEmpty()) item.text = L("Danh thiếp", "Contact card");
+    label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
+}
+
+void MessageParser::recommendedLink() {
+    const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
+    const QString href = ZaloClient::linkHrefOf(obj, objParams);
+    item.messageType = QStringLiteral("link");
+    item.href = href;
+    item.mediaUrl = obj.value("thumb").toString();
+    item.text = title.isEmpty() ? href : title;
+    const QString desc = obj.value("description").toString();
+    item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}};
+    label = L("[Liên kết] ", "[Link] ") + item.text;
+}
+
+bool MessageParser::handlePoll() {
+    if (type != QLatin1String("group.poll") && type != QLatin1String("chat.poll") && !obj.contains("poll_id")) return false;
+    const QString action = obj.value("action").toString();
+    item.messageType = QStringLiteral("poll");
+    const QString q = obj.value("question").toString(objParams.value("question").toString());
+    item.text = q.isEmpty() ? L("Cuộc bình chọn", "Poll") : q;
+    label = L("[Bình chọn] ", "[Poll] ") + item.text;
+    qint64 pollId = obj.value("poll_id").toVariant().toLongLong();
+    if (pollId <= 0) pollId = objParams.value("pollId").toVariant().toLongLong();
+    if (pollId <= 0) pollId = objParams.value("poll_id").toVariant().toLongLong();
+    item.pollData = QVariantMap{{"poll_id", pollId}, {"question", item.text}, {"loaded", false}};
+    if (pollId > 0 && c.m_pollDetails.contains(pollId)) item.pollData = c.pollView(pollId);
+    const bool created = action.isEmpty() || action == QLatin1String("create");
+    const QJsonObject templates = objParams.value("msg").toObject();
+    QString vi = templates.value("vi").toString();
+    QString en = templates.value("en").toString();
+    if (vi.isEmpty()) vi = en;
+    if (en.isEmpty()) en = vi;
+    const bool anonymousActor = objParams.value("isAnonymous").toBool() && !vi.contains(QStringLiteral("%1$s"))
+                                && !en.contains(QStringLiteral("%1$s"));
+    QString viText = ZaloClient::pollTemplateText(vi);
+    QString enText = ZaloClient::pollTemplateText(en);
+    viText.remove(QStringLiteral("Có thành viên"));
+    enText.remove(QStringLiteral("A member"));
+    if (viText.trimmed().isEmpty()) viText = created ? QStringLiteral("tạo cuộc bình chọn mới") : QStringLiteral("cập nhật cuộc bình chọn");
+    if (enText.trimmed().isEmpty()) enText = created ? QStringLiteral("created a new poll") : QStringLiteral("updated the poll");
+    item.extra.insert(QStringLiteral("pollTextVi"), viText.simplified());
+    item.extra.insert(QStringLiteral("pollTextEn"), enText.simplified());
+    item.extra.insert(QStringLiteral("pollAnonActor"), anonymousActor);
+    if (!created) item.extra.insert(QStringLiteral("pollEvent"), action);
+    return true;
+}
+
+bool MessageParser::handleContact() {
+    if (type != QLatin1String("chat.contact") && msg.value("msgType").toInt() != 6 && !obj.contains("contactUid")) return false;
+    item.messageType = QStringLiteral("card");
+    const QString uid = idOf(obj.value("contactUid"));
+    QString cName = obj.value("contactName").toString();
+    if (cName.isEmpty()) cName = c.displayNameOf(uid);
+    item.text = cName.isEmpty() ? L("Danh thiếp", "Contact card") : cName;
+    item.mediaUrl = c.m_users.value(uid).avatar;
+    item.extra = {{"uid", uid}, {"phone", obj.value("phone").toVariant().toString()},
+                  {"qrCodeUrl", obj.value("qrCodeUrl").toString()}};
+    label = L("[Danh thiếp] ", "[Contact Card] ") + item.text;
+    return true;
+}
+
+void MessageParser::handleUnknown() {
+    item.text = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
+    if (item.text.isEmpty()) item.text = displayServerText(localizedServerNotice(obj.value("description").toString(), english));
+    if (item.text.isEmpty())
+        item.text = L("[Tin nhắn chưa hỗ trợ ở phiên bản hiện tại]", "[Message not supported in this version]");
+    label = item.text;
+}
+
+void MessageParser::finalize(QString* preview) {
+    if (type == QLatin1String("chat.undo") || type == QLatin1String("chat.delete.everyone")) {
+        const bool undo = type == QLatin1String("chat.undo");
+        applyRecalled(&item, undo ? L("Tin nhắn đã thu hồi", "Message recalled") : L("Tin nhắn đã bị xóa", "Message deleted"),
+                      undo ? QStringLiteral("undo") : QStringLiteral("delete"), true);
+        label = item.text;
+    }
+    if (item.messageType == QLatin1String("text") && isGroupCallEndedText(item.text)) {
+        applyGroupCallCard(item, label, true, english);
+    }
+
+    for (const QJsonValue& v : msg.value("mentions").toArray()) {
+        const QJsonObject m = v.toObject();
+        Models::MessageMention mention;
+        mention.uid = idOf(m.value("uid"));
+        mention.pos = m.value("pos").toInt(-1);
+        mention.len = m.value("len").toInt();
+        if (mention.pos >= 0 && mention.len > 0 && mention.pos + mention.len <= item.text.size()) {
+            item.mentions.append(mention);
+        }
+    }
+
+    item.isE2EE = msg.value(QLatin1String("e2eeStatus")).toInt() > 0 || msg.value(QLatin1String("e2ee")).toBool()
+        || msg.contains(QLatin1String("e2eeExt")) || type == QLatin1String("chat.e2ee.replace")
+        || (msg.contains(QLatin1String("params")) && msg.value(QLatin1String("params")).toString().contains(QLatin1String("e2ee")));
+    if (item.isE2EE && (item.messageType.isEmpty() || item.messageType == QLatin1String("text"))
+        && (item.text.trimmed().isEmpty() || Models::isEncryptedPayload(item.text))) {
+        item.text = L("Tin nhắn này được mã hóa đầu cuối nên chưa hiển thị được trên Zalos.",
+                      "This message is end-to-end encrypted, so Zalos can't show it yet.");
+        label = item.text;
+    }
+
+    if (preview) {
+        constexpr qsizetype kPreviewChars = 200;
+        QString compact = label.simplified();
+        if (compact.size() > kPreviewChars) {
+            qsizetype keep = kPreviewChars;
+            if (compact.at(keep - 1).isHighSurrogate()) --keep;
+            compact.truncate(keep);
+        }
+        *preview = compact;
+    }
+    if (const qint64 expireOn = Offline::ZaloOfflineStore::expiryOf(msg, item.ts); expireOn > 0) {
+        item.extra.insert(QStringLiteral("expireOn"), expireOn);
+        item.expireOn = expireOn;
+    } else if (item.extra.contains(QStringLiteral("expireOn"))) {
+        item.expireOn = item.extra.value(QStringLiteral("expireOn")).toLongLong();
+    }
+
+    const QJsonObject decorLog = parseNestedJsonObject(msg.value(QLatin1String("decorLog")));
+    const QJsonObject ref = parseNestedJsonObject(msg.value(QLatin1String("reference")));
+    item.isForwarded = decorLog.contains(QLatin1String("fw")) || ref.contains(QLatin1String("fw"))
+        || msg.contains(QLatin1String("forwardRefLog")) || msg.value(QLatin1String("isForward")).toBool();
+
+    const QString snapshotReaction = parseReactionSnapshot(msg);
+    if (!snapshotReaction.isEmpty()) item.reaction = snapshotReaction;
+
+    mergeSeenUids(&item.seenUids, msg.value(QLatin1String("seenUids")).toArray());
+    if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
+
+    if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+}
+
+Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const {
+    return MessageParser(*this, msg, isGroup).run(threadId, preview);
+}
+
+}

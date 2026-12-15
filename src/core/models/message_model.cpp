@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace Zalos::Core::Models {
 
@@ -41,6 +42,14 @@ int pacmanPxForJumbo(int emojiPx);
 int itemJumboEmojiSize(const MessageItem& item);
 int scaledPx(int base, qreal scale);
 int scaledEmojiPx(int base, qreal scale);
+
+const QString& groupLayoutIdOf(const MessageItem& m) {
+    if (!m.layoutIdCached) {
+        m.layoutIdCache = m.extra.value(QStringLiteral("groupLayoutId")).toString();
+        m.layoutIdCached = true;
+    }
+    return m.layoutIdCache;
+}
 
 qint64 localDay(const MessageItem& m) {
     if (m.dayCache < 0)
@@ -87,7 +96,6 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case TextRole: return displayText(item);
         case TimeRole: return item.timeStr;
         case IsMineRole: return item.isMine;
-        case IsE2EERole: return item.isE2EE;
         case ReactionRole: return item.reaction;
         case MessageTypeRole: return displayMessageType(item);
         case MediaUrlRole: return item.mediaUrl;
@@ -130,10 +138,9 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case RichTextRole: {
             const QString text = displayText(item);
             const int baseJumboPx = itemJumboEmojiSize(item);
-            const QString key = item.id + QLatin1Char(':') + QString::number(m_richTextRev) + QLatin1Char(':')
-                              + QString::number(text.size()) + QLatin1Char(':') + QString::number(baseJumboPx);
-            if (const QString* cached = m_richTextLru.object(key)) {
-                return *cached;
+            if (const RichTextEntry* cached = item.id.isEmpty() ? nullptr : m_richTextLru.object(item.id);
+                cached && cached->textSize == text.size() && cached->jumboPx == baseJumboPx) {
+                return cached->html;
             }
             QString html;
             if (baseJumboPx > 0) {
@@ -145,7 +152,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                     ? styledHtml(text, item.mentions, styles, m_uiScale)
                     : (item.mentions.isEmpty() ? linkify(text, m_uiScale) : linkify(text, item.mentions, m_uiScale));
             }
-            m_richTextLru.insert(key, new QString(html));
+            if (!item.id.isEmpty()) m_richTextLru.insert(item.id, new RichTextEntry{html, int(text.size()), baseJumboPx});
             return html;
         }
         case JumboEmojiSizeRole: {
@@ -155,7 +162,6 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case CanReactRole: return (actionsFor(item) & ActionReact) != 0;
         case CanReplyRole: return (actionsFor(item) & ActionReply) != 0;
         case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
-        case CanCopyRole: return (actionsFor(item) & ActionCopy) != 0;
         case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
         case ExtraRole: return displayExtra(item);
         case SeenUidsRole: return item.seenUids;
@@ -185,7 +191,6 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {TextRole, "text"},
         {TimeRole, "time"},
         {IsMineRole, "isMine"},
-        {IsE2EERole, "isE2EE"},
         {ReactionRole, "reaction"},
         {MessageTypeRole, "messageType"},
         {MediaUrlRole, "mediaUrl"},
@@ -215,7 +220,6 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {CanReactRole, "canReact"},
         {CanReplyRole, "canReply"},
         {CanForwardRole, "canForward"},
-        {CanCopyRole, "canCopy"},
         {HasMenuRole, "hasMenu"}
     };
     return kRoles;
@@ -234,8 +238,8 @@ bool MessageModel::runPairsWithPrevious(int idx) const {
     if (idx <= 0 || idx >= m_items.size() || !isRunTile(idx) || !isRunTile(idx - 1)) return false;
     const auto& a = m_items.at(idx - 1);
     const auto& b = m_items.at(idx);
-    const QString layoutA = a.extra.value(QStringLiteral("groupLayoutId")).toString();
-    const QString layoutB = b.extra.value(QStringLiteral("groupLayoutId")).toString();
+    const QString& layoutA = groupLayoutIdOf(a);
+    const QString& layoutB = groupLayoutIdOf(b);
     if (!layoutA.isEmpty() && !layoutB.isEmpty()) return layoutA == layoutB && a.senderId == b.senderId;
     return a.senderId == b.senderId && a.isMine == b.isMine && b.ts - a.ts <= kMediaRunGapMs && b.ts >= a.ts
            && localDay(a) == localDay(b);
@@ -279,8 +283,11 @@ void MessageModel::resetRunStarts(int fromRow) {
 }
 
 void MessageModel::invalidateRichText() {
-    ++m_richTextRev;
     m_richTextLru.clear();
+}
+
+void MessageModel::invalidateRichText(const QString& msgId) {
+    if (!msgId.isEmpty()) m_richTextLru.remove(msgId);
 }
 
 void MessageModel::refreshRunsAround(int row) {
@@ -302,6 +309,95 @@ void MessageModel::recomputeLastMineRow() {
             break;
         }
     }
+}
+
+void MessageModel::reindexActiveRows(int from, int to) {
+    from = qMax(0, from);
+    to = qMin(int(m_items.size()) - 1, to);
+    for (int i = from; i <= to; ++i) {
+        const MessageItem& m = m_items.at(i);
+        if (!m.id.isEmpty()) m_activeRowById.insert(m.id, i);
+        if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) m_activeRowByCliId.insert(m.cliMsgId, i);
+    }
+}
+
+bool MessageModel::moveRowsIntoOrder(const QVector<int>& changedRows) {
+    const int n = int(m_items.size());
+    QVector<int> moved = changedRows;
+    std::sort(moved.begin(), moved.end());
+    moved.erase(std::unique(moved.begin(), moved.end()), moved.end());
+    if (moved.isEmpty() || moved.size() > kMaxRowMoves || moved.first() < 0 || moved.last() >= n) return false;
+    QVector<bool> isMoved(n, false);
+    for (int r : std::as_const(moved)) isMoved[r] = true;
+    QVector<int> fixed;
+    fixed.reserve(n - moved.size());
+    for (int r = 0; r < n; ++r) {
+        if (isMoved.at(r)) continue;
+        if (!fixed.isEmpty() && m_items.at(r).ts < m_items.at(fixed.last()).ts) return false;
+        fixed.append(r);
+    }
+    const auto before = [this](int a, int b) {
+        const qint64 ta = m_items.at(a).ts;
+        const qint64 tb = m_items.at(b).ts;
+        return ta < tb || (ta == tb && a < b);
+    };
+    std::sort(moved.begin(), moved.end(), before);
+    QVector<int> target;
+    target.reserve(n);
+    std::merge(fixed.cbegin(), fixed.cend(), moved.cbegin(), moved.cend(), std::back_inserter(target), before);
+    QVector<int> rowOf(n);
+    QVector<int> origAt(n);
+    for (int r = 0; r < n; ++r) {
+        rowOf[r] = r;
+        origAt[r] = r;
+    }
+    QSet<QString> touchedIds;
+    const auto touch = [&](int row) {
+        if (row >= 0 && row < n) touchedIds.insert(m_items.at(row).id);
+    };
+    touch(m_lastMineRow);
+    int minRow = n;
+    for (int p = 0; p < n; ++p) {
+        const int orig = target.at(p);
+        if (!isMoved.at(orig)) continue;
+        const int src = rowOf.at(orig);
+        const int anchor = p == 0 ? -1 : rowOf.at(target.at(p - 1));
+        if (src == anchor + 1) continue;
+        const int dest = anchor + 1;
+        const int finalRow = src < dest ? dest - 1 : dest;
+        touch(src - 1);
+        touch(src + 1);
+        beginMoveRows(QModelIndex(), src, src, QModelIndex(), dest);
+        m_items.move(src, finalRow);
+        const int lo = qMin(src, finalRow);
+        const int hi = qMax(src, finalRow);
+        origAt.move(src, finalRow);
+        for (int r = lo; r <= hi; ++r) rowOf[origAt.at(r)] = r;
+        reindexActiveRows(lo, hi);
+        minRow = qMin(minRow, lo);
+        resetRunStarts(lo);
+        recomputeLastMineRow();
+        endMoveRows();
+        touch(finalRow - 1);
+        touch(finalRow);
+        touch(finalRow + 1);
+    }
+    if (minRow >= n) return true;
+    touch(m_lastMineRow);
+    QVector<int> rows;
+    rows.reserve(touchedIds.size() + 2);
+    for (const QString& id : std::as_const(touchedIds)) {
+        const int row = m_activeRowById.value(id, -1);
+        if (row >= 0 && row < n) rows.append(row);
+    }
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+    for (int row : std::as_const(rows)) {
+        emit dataChanged(index(row), index(row),
+                         {FirstInGroupRole, LastInGroupRole, DateSeparatorRole, ShowStatusRole, UnreadMarkerRole});
+    }
+    for (int row : std::as_const(rows)) refreshRunsAround(row);
+    return true;
 }
 
 void MessageModel::rebuildActiveIndex() {
@@ -349,6 +445,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     QHash<QString, int>& byCliId = isActive ? m_activeRowByCliId : localByCliId;
     bool needSort = false;
     bool baseTsMoved = false;
+    QVector<int> tsChangedRows;
     for (const auto& m : items) {
         if (m.id.isEmpty()) continue;
         if (const auto idIt = byId.constFind(m.id); idIt != byId.cend()) {
@@ -358,6 +455,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 MessageItem& existing = at(idx);
                 if (existing.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
                     existing.extra.insert(QStringLiteral("animatedUrl"), incomingAnim);
+                    existing.invalidateDerived();
                     if (isActive && idx < baseSize) {
                         emit dataChanged(index(idx), index(idx), {ExtraRole, MediaRunRole});
                         refreshRunsAround(idx);
@@ -481,6 +579,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 || merged.mentions != existing.mentions
                 || merged.extra.value(QStringLiteral("styles")) != existing.extra.value(QStringLiteral("styles"));
             existing = std::move(merged);
+            existing.invalidateDerived();
             if (isActive) resetRunStarts(existingIdx);
             if (isActive && existingIdx < baseSize) {
                 m_activeRowById.remove(oldId);
@@ -490,12 +589,16 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                     m_activeRowByCliId.insert(existing.cliMsgId, existingIdx);
                 }
             }
-            if (richInputChanged) invalidateRichText();
+            if (richInputChanged) {
+                invalidateRichText(oldId);
+                invalidateRichText(existing.id);
+            }
+            if (existing.ts != oldTs && existingIdx < baseSize) tsChangedRows.append(existingIdx);
             if (existing.ts != oldTs) {
                 if ((existingIdx > 0 && existing.ts < at(existingIdx - 1).ts)
                     || (existingIdx + 1 < baseSize && existing.ts > at(existingIdx + 1).ts)) {
                     needSort = true;
-                    baseTsMoved = true;
+                    if (existingIdx < baseSize) baseTsMoved = true;
                 }
             }
             if (isActive && existingIdx < baseSize) {
@@ -511,6 +614,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         const MessageItem* last = !appended.isEmpty() ? &appended.last() : (baseSize > 0 ? &std::as_const(base).last() : nullptr);
         if (last && m.ts < last->ts) needSort = true;
         appended.append(m);
+        appended.last().invalidateDerived();
     }
     if (appended.isEmpty() && !needSort) return;
 
@@ -520,6 +624,22 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             std::stable_sort(base.begin(), base.end(), [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; });
         }
         return;
+    }
+    if (baseTsMoved && moveRowsIntoOrder(tsChangedRows)) {
+        baseTsMoved = false;
+        needSort = false;
+        const MessageItem* prev = m_items.isEmpty() ? nullptr : &std::as_const(m_items).last();
+        for (const MessageItem& m : std::as_const(appended)) {
+            if (prev && m.ts < prev->ts) {
+                needSort = true;
+                break;
+            }
+            prev = &m;
+        }
+        if (appended.isEmpty()) {
+            if (m_pendingUnread > 0) placeUnreadMarker();
+            return;
+        }
     }
     const auto byTs = [](const MessageItem& a, const MessageItem& b) { return a.ts < b.ts; };
     if (needSort) std::stable_sort(appended.begin(), appended.end(), byTs);
@@ -681,11 +801,16 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
     if (row >= 0 && row < m_items.size()) {
         const bool wasUnreadMarker = !m_unreadMarkerId.isEmpty() && msgId == m_unreadMarkerId;
         const bool wasMine = m_items[row].isMine;
+        const QString removedId = m_items.at(row).id;
+        const QString removedCli = m_items.at(row).cliMsgId;
         beginRemoveRows(QModelIndex(), row, row);
         m_items.removeAt(row);
         resetRunStarts(row);
         if (wasMine || row < m_lastMineRow) recomputeLastMineRow();
-        rebuildActiveIndex();
+        if (m_activeRowById.value(removedId, -1) == row) m_activeRowById.remove(removedId);
+        if (!removedCli.isEmpty() && m_activeRowByCliId.value(removedCli, -1) == row) m_activeRowByCliId.remove(removedCli);
+        m_richTextLru.remove(removedId);
+        reindexActiveRows(row, int(m_items.size()) - 1);
         endRemoveRows();
         if (wasUnreadMarker) {
             m_unreadMarkerId.clear();
@@ -715,7 +840,7 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
         for (auto& m : *it) {
             if (m.id == msgId) {
                 fn(m);
-                m.jumboCache = -1;
+                m.invalidateDerived();
                 break;
             }
         }
@@ -724,11 +849,11 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
     const int row = activeRowById.value(msgId, -1);
     if (row >= 0 && row < visible.size()) {
         fn(visible[row]);
-        visible[row].jumboCache = -1;
+        visible[row].invalidateDerived();
         if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
             || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::HrefRole)
             || roles.contains(MessageModel::IsRecalledRole) || roles.contains(MessageModel::ExtraRole))
-            model->invalidateRichText();
+            model->invalidateRichText(visible.at(row).id);
         model->resetRunStarts(row);
         emit model->dataChanged(model->index(row), model->index(row), roles);
         if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
@@ -752,7 +877,7 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
         m.mediaUrl.clear();
         m.reaction.clear();
     }, this, {IsRecalledRole, TextRole, RichTextRole, JumboEmojiSizeRole, MessageTypeRole, MediaUrlRole, ReactionRole,
-              CanReactRole, CanReplyRole, CanForwardRole, CanCopyRole, HasMenuRole});
+              CanReactRole, CanReplyRole, CanForwardRole, HasMenuRole});
 }
 
 void MessageModel::setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl) {
@@ -943,12 +1068,36 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
         }
         return;
     }
-    beginResetModel();
-    resetRunStarts(0);
-    m_items.erase(std::remove_if(m_items.begin(), m_items.end(), older), m_items.end());
-    recomputeLastMineRow();
-    rebuildActiveIndex();
-    endResetModel();
+    int prefix = 0;
+    while (prefix < m_items.size() && older(m_items.at(prefix))) ++prefix;
+    const bool restOlder = std::any_of(m_items.cbegin() + prefix, m_items.cend(), older);
+    if (prefix == 0 && !restOlder) return;
+    const bool markerRemoved = !m_unreadMarkerId.isEmpty()
+        && std::any_of(m_items.cbegin(), m_items.cend(),
+                       [&](const MessageItem& m) { return m.id == m_unreadMarkerId && older(m); });
+    if (!restOlder) {
+        beginRemoveRows(QModelIndex(), 0, prefix - 1);
+        m_items.erase(m_items.begin(), m_items.begin() + prefix);
+        resetRunStarts(0);
+        recomputeLastMineRow();
+        rebuildActiveIndex();
+        endRemoveRows();
+        if (!m_items.isEmpty()) {
+            emit dataChanged(index(0), index(0), {FirstInGroupRole, DateSeparatorRole});
+            refreshRunsAround(0);
+        }
+    } else {
+        beginResetModel();
+        resetRunStarts(0);
+        m_items.erase(std::remove_if(m_items.begin(), m_items.end(), older), m_items.end());
+        recomputeLastMineRow();
+        rebuildActiveIndex();
+        endResetModel();
+    }
+    if (markerRemoved) {
+        m_unreadMarkerId.clear();
+        emit unreadMarkerChanged(-1);
+    }
 }
 
 void MessageModel::clearThread(const QString& convId) {
@@ -983,6 +1132,7 @@ void MessageModel::clearAll() {
     m_unreadMarkerId.clear();
     m_pendingUnread = 0;
     m_lastMineRow = -1;
+    m_sharedOrigins.clear();
     invalidateRichText();
     endResetModel();
 }
@@ -1776,7 +1926,8 @@ void MessageModel::setPollData(qint64 pollId, const QVariantMap& data, const QSt
         item.pollData = data;
         if (!data.value("question").toString().isEmpty()) {
             item.text = data.value("question").toString();
-            invalidateRichText();
+            item.invalidateDerived();
+            invalidateRichText(item.id);
         }
     };
     if (convId.isEmpty() || convId == m_currentConvId) {

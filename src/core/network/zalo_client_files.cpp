@@ -382,7 +382,10 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
 
 Zalos::Core::Views::FileStateView* ZaloClient::fileStateView(const QString& url) {
     const auto found = m_fileStateViews.constFind(url);
-    if (found != m_fileStateViews.constEnd()) return found.value();
+    if (found != m_fileStateViews.constEnd()) {
+        if (m_staleFileStates.remove(url)) applyFileState(found.value(), true);
+        return found.value();
+    }
     auto* view = new Views::FileStateView(url, downloadIndexKeyOf(url), this);
     m_fileStateViews.insert(url, view);
     applyFileState(view, true);
@@ -406,12 +409,18 @@ void ZaloClient::applyFileState(Views::FileStateView* view, bool recheckPath) {
 
 void ZaloClient::refreshFileState(const QString& url, bool recheckPath) {
     const auto found = m_fileStateViews.constFind(url);
-    if (found != m_fileStateViews.constEnd()) applyFileState(found.value(), recheckPath);
+    if (found == m_fileStateViews.constEnd()) return;
+    const bool stale = m_staleFileStates.remove(url);
+    applyFileState(found.value(), recheckPath || stale);
 }
 
-void ZaloClient::refreshAllFileStates(bool recheckPath) {
-    const QList<Views::FileStateView*> views = m_fileStateViews.values();
-    for (Views::FileStateView* view : views) applyFileState(view, recheckPath);
+void ZaloClient::resetFileStates() {
+    m_staleFileStates.clear();
+    m_staleFileStates.reserve(m_fileStateViews.size());
+    for (auto it = m_fileStateViews.cbegin(); it != m_fileStateViews.cend(); ++it) {
+        it.value()->apply(false, 0.0, QString(), 0);
+        m_staleFileStates.insert(it.key());
+    }
 }
 
 void ZaloClient::ensureDownloadIndex() const {

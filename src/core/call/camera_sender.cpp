@@ -1,6 +1,7 @@
 #include "camera_sender.h"
 #include "portal_screen_cast.h"
 #include "platform/multimedia_support.h"
+#include "platform/storage_manager.h"
 #include "core/fs/file_utils.h"
 #include "core/media/media_utils.h"
 
@@ -310,9 +311,7 @@ void CameraSender::startWaylandGrab() {
         args << QStringLiteral("-t") << QStringLiteral("ppm") << QStringLiteral("-");
     } else {
         if (m_grabTempFile.isEmpty()) {
-            const QString rt = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-            const QString base = rt.isEmpty() ? QDir::tempPath() : rt;
-            m_grabTempFile = base + QStringLiteral("/zalos_screen_%1.png").arg(qint64(QCoreApplication::applicationPid()));
+            m_grabTempFile = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_screen_%1.png").arg(qint64(QCoreApplication::applicationPid()));
         }
         outFile = m_grabTempFile;
         QFile::remove(outFile);
@@ -323,8 +322,12 @@ void CameraSender::startWaylandGrab() {
         }
     }
 
+    if (!m_grabEnvReady) {
+        m_grabEnv = Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment());
+        m_grabEnvReady = true;
+    }
     auto* proc = new QProcess(this);
-    proc->setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
+    proc->setProcessEnvironment(m_grabEnv);
     m_grabProcess = proc;
     const QPointer<CameraSender> self(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
@@ -462,8 +465,8 @@ size_t CameraSender::sampledImageSignature(const QImage& img) {
 }
 
 void CameraSender::captureScreenFrame() {
-    const bool encodeBlocked = !m_encodingEnabled.load() || m_encodeBusy.load();
-    if (encodeBlocked && (m_previewBusy.load() || !m_preview)) return;
+    if (m_encodeBusy.load()) return;
+    if (!m_encodingEnabled.load() && (m_previewBusy.load() || !m_preview)) return;
     QImage img = grabDesktopOrWindow();
     if (img.isNull() && screenCaptureExhausted()) {
         stop();
@@ -536,6 +539,10 @@ bool CameraSender::startPortalScreen(QString* error) {
     }
 
     auto* cast = new PortalScreenCast(this);
+    {
+        QMutexLocker lock(&m_stateMutex);
+        cast->setMaxFrameSize(m_screenMaxSide, m_screenMaxShort);
+    }
     m_portalCast = cast;
     m_portalPending = true;
     m_portalStreaming = false;
@@ -716,6 +723,7 @@ void CameraSender::setScreenProfile(int maxSide, int maxShort, int fps, int bitr
     m_screenMaxShort = maxShort;
     m_screenFps = fps;
     m_screenBitrate = bitrate;
+    if (m_portalCast) m_portalCast->setMaxFrameSize(maxSide, maxShort);
     if (m_screenContent) {
         if (sameBounds) m_retune = true;
         else m_reopen = true;

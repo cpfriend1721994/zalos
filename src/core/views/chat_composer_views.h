@@ -70,7 +70,6 @@ public:
     Q_INVOKABLE bool hasDigitRun(const QString& text, int count) const;
     Q_INVOKABLE bool isPrintableToken(const QString& text) const;
     Q_INVOKABLE bool hasWhitespace(const QString& text) const;
-    Q_INVOKABLE bool containsText(const QString& text, const QString& needle) const;
 
 signals:
     void clientChanged();

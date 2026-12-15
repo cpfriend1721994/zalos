@@ -300,14 +300,12 @@ void ZaloClient::applyStrangerRank(const QString& id, const QJsonObject& data) {
     const QString lang = m_appLanguage == QLatin1String("en") ? QStringLiteral("en") : QStringLiteral("vi");
     r.title = render.value("title").toObject().value(lang).toString();
     r.text = render.value("desc").toObject().value(lang).toString();
-    if (!m_strangerRanks.contains(id)) dropOldestIfFull(m_strangerRanks);
     m_strangerRanks.insert(id, r);
     if (id == m_currentConvId) emit composerStateChanged();
 }
 
 void ZaloClient::refreshStrangerRank(const QString& convId) {
     if (!m_isLoggedIn || m_strangerRanks.contains(convId) || !m_conversationModel->isStranger(convId)) return;
-    if (!m_strangerRanks.contains(convId)) dropOldestIfFull(m_strangerRanks);
     m_strangerRanks.insert(convId, StrangerRank{});
     QPointer<ZaloClient> guard(this);
     m_apiClient->session()->fetchProfileRank(convId, [guard, convId](bool ok, const QJsonValue& data, const QString&, int) {

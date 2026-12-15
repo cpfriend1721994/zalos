@@ -87,6 +87,10 @@ void PulseOut::close() {
     }
 }
 
+namespace {
+constexpr int kPlayerDrainMs = 1500;
+}
+
 std::unique_ptr<PipeSink> PipeSink::start(const std::vector<std::string>& cmd, std::string* error) {
     std::string joined;
     for (const auto& a : cmd) joined += (joined.empty() ? "" : " ") + a;
@@ -133,7 +137,10 @@ bool PipeSink::replace(const std::vector<std::string>& cmd, std::string* error) 
     }
     if (old) {
         old->closeStdin();
-        old->wait(-1);
+        if (!old->wait(kPlayerDrainMs)) {
+            old->kill();
+            old->wait(-1);
+        }
     }
     return true;
 }
@@ -147,7 +154,10 @@ void PipeSink::close() {
     }
     if (old) {
         old->closeStdin();
-        old->wait(-1);
+        if (!old->wait(kPlayerDrainMs)) {
+            old->kill();
+            old->wait(-1);
+        }
     }
 }
 

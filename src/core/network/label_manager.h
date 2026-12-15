@@ -68,7 +68,6 @@ public:
     static QString encodeConvId(const QString& convId, bool isGroup) { return isGroup ? "g" + convId : convId; }
     static QString decodeConvId(const QString& raw);
     static QJsonArray parseLabelData(const QJsonValue& raw);
-    QJsonArray dataForTesting() const { return m_data; }
     qint64 versionForTesting() const { return m_version; }
     QJsonArray assignedForTesting(const QString& convId, int labelId) const { return withAssignment(convId, labelId); }
     QJsonArray lastSubmittedForTesting() const { return m_lastSubmitted; }

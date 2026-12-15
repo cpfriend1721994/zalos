@@ -39,6 +39,20 @@ class ZaloSession;
 
 namespace Zalos::Core::Call {
 
+struct FrameChunks {
+    struct Pending {
+        QList<QByteArray> parts;
+        QList<bool> have;
+        int received{0};
+    };
+    QHash<QByteArray, Pending> pending;
+    QList<QByteArray> order;
+    void clear() {
+        pending.clear();
+        order.clear();
+    }
+};
+
 class PeerVideoDecoder;
 
 class CallBridge : public QObject {
@@ -248,7 +262,7 @@ public:
 
     static bool peerSignalRequest(int command, const QJsonObject& d, const QString& imei, QString& path, QJsonObject& params);
     static QByteArray encodeFrame(const QJsonObject& frame, const QByteArray& key);
-    static QList<QJsonObject> decodeFrames(QByteArray& buffer, const QByteArray& key, QHash<QString, QStringList>* chunks);
+    static QList<QJsonObject> decodeFrames(QByteArray& buffer, const QByteArray& key, FrameChunks* chunks);
 
 signals:
     void availabilityChanged();
@@ -373,7 +387,7 @@ private:
     std::function<void()> m_queuedStart;
     bool m_peerVideoActive{false};
     qint64 m_lastKeyRequestMs{0};
-    QHash<QString, QStringList> m_chunks;
+    FrameChunks m_chunks;
     bool m_engineReady{false};
     QList<QJsonObject> m_pending;
     quint64 m_engineGen{0};

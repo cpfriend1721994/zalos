@@ -643,11 +643,6 @@ private slots:
         QVariantMap binNetParsed = client.parseBinNetPayload(binNetBytes);
         QCOMPARE(binNetParsed["text"].toString(), QString("Kiem thu BinNet"));
 
-        QVariantMap srtpKeys = client.deriveSrtpKeys("012345678901234567890123456789");
-        QVERIFY(srtpKeys.contains("encKey"));
-        QVERIFY(srtpKeys.contains("authKey"));
-        QVERIFY(srtpKeys.contains("saltKey"));
-
         client.syncOfflineData();
     }
 

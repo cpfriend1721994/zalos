@@ -84,16 +84,12 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), now, false);
 
-    m_pendingAttachments++;
-    emit attachmentStateChanged();
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     if (!album.isEmpty()) m_apiClient->session()->setPhotoSendExtras(cliMsgId, album);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
         [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
-            m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
-            emit attachmentStateChanged();
             if (!ok) {
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 QString reason = friendlyError(error, code);

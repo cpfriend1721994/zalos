@@ -1,0 +1,160 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Templates as T
+import QtQuick.Layouts
+import Zalos
+
+Rectangle {
+    id: menu
+    objectName: "callDeviceMenu"
+    readonly property string systemDeviceLabel: I18n.t("Mặc định hệ thống", "System default")
+    readonly property string autoCameraLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
+    readonly property list<string> systemDeviceOnly: [menu.systemDeviceLabel]
+    readonly property list<string> autoCameraOnly: [menu.autoCameraLabel]
+    readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
+    implicitHeight: devCol.implicitHeight + Theme.dp(24)
+    radius: Theme.dp(8)
+    color: ThemeManager.surfaceColor
+    border.color: ThemeManager.borderColor
+    border.width: 1
+    clip: true
+
+    component DeviceSection: RowLayout {
+        id: devSection
+        property string iconName: ""
+        property string labelText: ""
+        Layout.fillWidth: true
+        Layout.topMargin: Theme.dp(6)
+        spacing: Theme.dp(6)
+        ZIcon { name: devSection.iconName; size: 15; color: ThemeManager.secondaryTextColor }
+        ZText {
+            Layout.fillWidth: true
+            text: devSection.labelText
+            color: ThemeManager.secondaryTextColor
+            font.pixelSize: Theme.fontSmall
+            font.weight: Font.DemiBold
+        }
+    }
+
+    Flickable {
+        id: devFlick
+        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+        anchors.fill: menu
+        anchors.margins: Theme.dp(12)
+        contentHeight: devCol.implicitHeight
+        clip: true
+
+        ColumnLayout {
+            id: devCol
+            width: devFlick.width
+            spacing: Theme.dp(6)
+
+            DeviceSection {
+                iconName: "mic"
+                labelText: I18n.t("Micro", "Microphone")
+            }
+
+            ZComboBox {
+                objectName: "callMicSelect"
+                Layout.fillWidth: true
+                measureLabels: false
+                model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("mic", menu.systemDeviceLabel) : menu.systemDeviceOnly
+                currentIndex: ZaloClient.calls.deviceIndexOf("mic", ZaloClient.calls.selectedMicId)
+                onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("mic", ZaloClient.calls.deviceIdAt("mic", index)); }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.dp(4)
+                spacing: Theme.dp(8)
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Tự động điều chỉnh", "Automatic gain")
+                    font.pixelSize: Theme.fontSmall
+                }
+                ZSwitch {
+                    objectName: "callMicModeToggle"
+                    checked: ZaloClient.calls.micAutoGain
+                    onToggled: function(value: bool) { ZaloClient.calls.setMicAutoGain(value); }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.dp(4)
+                spacing: Theme.dp(8)
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Âm lượng micro", "Microphone volume")
+                    color: ThemeManager.secondaryTextColor
+                    font.pixelSize: Theme.fontCaption
+                }
+                ZText {
+                    text: TextUtils.numberText(ZaloClient.calls.micVolume) + "%"
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            ZSlider {
+                id: micVolumeSlider
+                objectName: "callMicVolumeSlider"
+                Layout.fillWidth: true
+                from: 0
+                to: 1
+                stepSize: 0.01
+                value: ZaloClient.calls.micVolume / 100.0
+                onMoved: { ZaloClient.calls.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
+            }
+
+            Rectangle {
+                id: micMeterTrack
+                Layout.fillWidth: true
+                height: Theme.dp(4)
+                radius: height / 2
+                color: ThemeManager.controlBorderColor
+                clip: true
+
+                Rectangle {
+                    id: micMeterFill
+                    objectName: "callMicMeterFill"
+                    height: micMeterTrack.height
+                    readonly property int dbov: Math.max(0, Math.min(60, ZaloClient.calls.micLevel))
+                    width: Math.max(0, Math.min(1, (60 - micMeterFill.dbov) / 60.0)) * micMeterTrack.width
+                    radius: height / 2
+                    color: micMeterFill.dbov <= 9 ? ThemeManager.badgeColor : ThemeManager.successColor
+                }
+            }
+
+            DeviceSection {
+                iconName: "volume"
+                labelText: I18n.t("Loa", "Speaker")
+            }
+
+            ZComboBox {
+                objectName: "callSpeakerSelect"
+                Layout.fillWidth: true
+                measureLabels: false
+                model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("speaker", menu.systemDeviceLabel) : menu.systemDeviceOnly
+                currentIndex: ZaloClient.calls.deviceIndexOf("speaker", ZaloClient.calls.selectedSpeakerId)
+                onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("speaker", ZaloClient.calls.deviceIdAt("speaker", index)); }
+            }
+
+            DeviceSection {
+                visible: menu.cameraShown
+                iconName: "camera"
+                labelText: I18n.t("Camera", "Camera")
+            }
+
+            ZComboBox {
+                objectName: "callCameraSelect"
+                visible: menu.cameraShown
+                Layout.fillWidth: true
+                measureLabels: false
+                model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("camera", menu.autoCameraLabel) : menu.autoCameraOnly
+                currentIndex: ZaloClient.calls.deviceIndexOf("camera", ZaloClient.calls.selectedCameraId)
+                onActivated: function(index: int) { ZaloClient.calls.selectCameraDevice(ZaloClient.calls.deviceIdAt("camera", index)); }
+            }
+        }
+    }
+}

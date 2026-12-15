@@ -129,6 +129,7 @@ private:
     Views::PooledList<Views::BusinessProductView> m_products;
     Views::PooledList<Views::BusinessAutoReplyView> m_autoReplies;
     quint64 m_catalogLoadGen{0};
+    quint64 m_generation{0};
 };
 
 }

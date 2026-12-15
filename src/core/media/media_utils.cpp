@@ -107,15 +107,6 @@ QString MediaUtils::saveVideoThumbCache(const QString& key, const QByteArray& pn
     return target;
 }
 
-QString MediaUtils::generateCachedThumbnailFs(const QString& inputPath, const QString& cacheKey, int width, int height) {
-    const QString existing = cachedVideoThumbPath(cacheKey);
-    if (!existing.isEmpty()) return existing;
-    const QString target = videoThumbFilePath(cacheKey);
-    if (target.isEmpty()) return {};
-    if (!generateThumbnailFs(inputPath, target, width, height, 90)) return {};
-    return target;
-}
-
 bool MediaUtils::isJxlSupported() {
     return QImageReader::supportedImageFormats().contains("jxl");
 }

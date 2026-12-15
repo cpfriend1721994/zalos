@@ -167,7 +167,6 @@ public:
     QString metaValue(const QString& key) const;
     void setMetaValue(const QString& key, const QString& value);
     using StoredReparseFn = std::function<bool(const QJsonObject& raw, bool isGroup, Models::MessageItem* out)>;
-    QSet<QString> reparseStored(const StoredReparseFn& fn, const ArchivedFn& archived = {});
     bool reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched,
                             const ArchivedFn& archived = {});
     bool deleteMessagesUpTo(const QString& convId, const QString& lastMsgId);
@@ -188,7 +187,6 @@ public:
     int correctMessageSenders(const QHash<QString, QString>& senders);
     QHash<QString, qint64> syncCheckpoints();
     QSet<QString> existingMessageIds(const QStringList& ids);
-    QString serverCopyOf(const QString& convId, const QString& cliMsgId, const QString& senderId, bool mine);
     struct ServerCopyCandidate {
         QString id;
         bool mine{false};
@@ -254,6 +252,9 @@ private:
     int m_batchDepth{0};
     std::unique_ptr<OfflineBackfillThread> m_backfill;
     void resetCachedQueries();
+    bool claimMerge(MergeResult& result);
+    bool beginMerge(MergeResult& result);
+    void commitMerge(MergeResult& result);
     void closeDatabase();
     bool beginWriteTransaction();
     void startBackfill();

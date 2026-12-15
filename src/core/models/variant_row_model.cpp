@@ -39,13 +39,12 @@ int VariantRowModel::rowCount(const QModelIndex& parent) const {
 
 QVariant VariantRowModel::data(const QModelIndex& index, int role) const {
     const int slot = role - kFirstRole;
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size()) return {};
-    if (slot < 0 || slot >= m_names.size()) return {};
-    const QByteArray& name = m_names.at(slot);
-    const QVariantMap row = m_rows.at(index.row()).toMap();
-    const QVariant value = row.value(QString::fromLatin1(name));
-    if (value.isValid() && !value.isNull()) return value;
-    return m_defaults.value(name);
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_maps.size()) return {};
+    if (slot < 0 || slot >= m_keys.size()) return {};
+    const QVariantMap& row = m_maps.at(index.row());
+    const auto it = row.constFind(m_keys.at(slot));
+    if (it != row.cend() && it->isValid() && !it->isNull()) return *it;
+    return m_defaults.at(slot);
 }
 
 QHash<int, QByteArray> VariantRowModel::roleNames() const {
@@ -63,18 +62,25 @@ void VariantRowModel::setRows(const QVariantList& rows) {
 }
 
 void VariantRowModel::rebuildRoles() {
+    m_maps.clear();
     m_names.clear();
+    m_keys.clear();
     m_defaults.clear();
+    m_maps.reserve(m_rows.size());
+    QHash<QString, int> slotOf;
     for (const QVariant& rowValue : std::as_const(m_rows)) {
-        const QVariantMap row = rowValue.toMap();
+        m_maps.append(rowValue.toMap());
+        const QVariantMap& row = m_maps.constLast();
         for (auto it = row.cbegin(); it != row.cend(); ++it) {
-            const QByteArray name = it.key().toLatin1();
-            if (!m_defaults.contains(name)) {
-                m_names.append(name);
-                m_defaults.insert(name, QVariant());
+            auto slot = slotOf.constFind(it.key());
+            if (slot == slotOf.cend()) {
+                slot = slotOf.insert(it.key(), int(m_keys.size()));
+                m_keys.append(it.key());
+                m_names.append(it.key().toLatin1());
+                m_defaults.append(QVariant());
             }
-            if (!it.value().isNull() && !m_defaults.value(name).isValid())
-                m_defaults.insert(name, emptyLike(it.value()));
+            if (!it.value().isNull() && !m_defaults.at(*slot).isValid())
+                m_defaults[*slot] = emptyLike(it.value());
         }
     }
 }

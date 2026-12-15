@@ -481,17 +481,17 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     }
 
     if (cmd == 590 || cmd == 591 || cmd == 592) {
-        QString detail = QString::fromUtf8(QJsonDocument(parsed).toJson(QJsonDocument::Compact));
+        QByteArray detail;
+        bool decOk = false;
         if (parsed.value("data").isString()) {
-            bool decOk = false;
-            const QByteArray dec = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                               parsed.value("encrypt").toInt(-1), m_cipherKey, &decOk);
-            if (decOk) detail = QString::fromUtf8(dec);
+            detail = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
+                                                 parsed.value("encrypt").toInt(-1), m_cipherKey, &decOk);
         }
+        if (!decOk) detail = QJsonDocument(parsed).toJson(QJsonDocument::Compact);
+        const QJsonObject ack = cmd == 592 ? QJsonObject()
+                                : parsed.value("data").isObject() ? parsed.value("data").toObject()
+                                                                  : QJsonDocument::fromJson(detail).object();
         if (cmd == 590) {
-            const QJsonObject ack = parsed.value("data").isObject()
-                                        ? parsed.value("data").toObject()
-                                        : QJsonDocument::fromJson(detail.toUtf8()).object();
             QString reqId;
             int err = 0;
             if (syncV2AckOf(ack, &reqId, &err) && !m_syncV2ReqId.isEmpty() && reqId == m_syncV2ReqId) {
@@ -499,12 +499,10 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
                 emit syncV2RequestAcked(err);
             }
         }
-        ErrorCatalog::trace("phone-sync", QStringLiteral("ws cmd=%1 sub=%2 %3").arg(cmd).arg(subCmd).arg(jsonShapeForLog(detail.toUtf8())));
+        ErrorCatalog::trace("phone-sync", QStringLiteral("ws cmd=%1 sub=%2 %3").arg(cmd).arg(subCmd).arg(jsonShapeForLog(detail)));
         if (cmd == 591) {
             QString reqId;
             int err = 0;
-            const QJsonObject ack = parsed.value("data").isObject() ? parsed.value("data").toObject()
-                                                                    : QJsonDocument::fromJson(detail.toUtf8()).object();
             if (syncV2AckOf(ack, &reqId, &err)) emit syncV2ReleaseAcked(reqId);
         }
         return;
@@ -531,11 +529,15 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     if (cmd == 617) emit friendListChanged();
     if (cmd == 620) emit cloudPushReceived();
     if (!isKnownCommand()) {
-        bool decoded = false;
-        const QByteArray raw = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                           parsed.value("encrypt").toInt(-1), m_cipherKey, &decoded);
-        const QJsonArray points = decoded
-            ? readPointsOf(QJsonDocument::fromJson(raw).object().value("data").toObject()) : QJsonArray();
+        QJsonArray points;
+        if (entry.preDecoded && entry.key == m_cipherKey) {
+            if (entry.jsonOk) points = readPointsOf(entry.jsonData);
+        } else {
+            bool decoded = false;
+            const QByteArray raw = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
+                                                               parsed.value("encrypt").toInt(-1), m_cipherKey, &decoded);
+            if (decoded) points = readPointsOf(QJsonDocument::fromJson(raw).object().value("data").toObject());
+        }
         if (!points.isEmpty()) {
             emit readPointsReceived(points);
         }

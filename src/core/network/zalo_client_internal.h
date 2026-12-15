@@ -9,7 +9,6 @@
 #include "fs/file_utils.h"
 #include "platform/file_picker.h"
 #include "media/media_utils.h"
-#include "call/zcall_engine.h"
 #include "offline/offline_store.h"
 #include "models/text_fold.h"
 #include "network/zalo_api_client.h"
@@ -112,6 +111,9 @@ bool isImageUrlOrName(const QString& s);
 QString cleanQuoteText(const QString& raw);
 QString quoteCaption(const QString& raw);
 QString firstNonEmpty(std::initializer_list<QString> values);
+void applyRecalled(Models::MessageItem* item, const QString& text, const QString& kind, bool dropExtra = false);
+void mergeSeenUids(QStringList* into, const QJsonArray& from);
+void mergeSeenUids(QStringList* into, const QStringList& from);
 
 constexpr int kQrLifetimeSeconds = 120;
 

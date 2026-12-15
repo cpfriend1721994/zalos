@@ -43,13 +43,20 @@ struct MessageItem {
     QVector<MessageMention> mentions;
     QVariantMap extra;
     QStringList seenUids;
+    mutable QString layoutIdCache;
     mutable qint64 dayCache{-1};
     bool isMine{false};
     bool isE2EE{false};
     bool isForwarded{false};
     bool isRecalled{false};
     bool pollCard{true};
+    mutable bool layoutIdCached{false};
     mutable qint16 jumboCache{-1};
+    void invalidateDerived() const {
+        jumboCache = -1;
+        layoutIdCached = false;
+        layoutIdCache.clear();
+    }
 };
 
 class MessageModel : public QAbstractListModel {
@@ -63,7 +70,6 @@ public:
         TextRole,
         TimeRole,
         IsMineRole,
-        IsE2EERole,
         ReactionRole,
         MessageTypeRole,
         MediaUrlRole,
@@ -93,7 +99,6 @@ public:
         CanReactRole,
         CanReplyRole,
         CanForwardRole,
-        CanCopyRole,
         HasMenuRole
     };
     enum Action {
@@ -115,6 +120,8 @@ public:
     void refreshRunsAround(int row);
     void resetRunStarts(int fromRow);
     void invalidateRichText();
+    void invalidateRichText(const QString& msgId);
+    static constexpr int kMaxRowMoves = 32;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
@@ -200,6 +207,8 @@ private:
     QVector<MessageItem>& threadFor(const QString& convId);
     void recomputeLastMineRow();
     void rebuildActiveIndex();
+    void reindexActiveRows(int from, int to);
+    bool moveRowsIntoOrder(const QVector<int>& changedRows);
     int activeRowOf(const QString& msgId) const;
     void markOwnUpTo(const QString& convId, const QString& msgId, const QString& status);
     void placeUnreadMarker();
@@ -221,8 +230,12 @@ private:
     int m_pendingUnread{0};
     int m_lastMineRow{-1};
     qreal m_uiScale{1.0};
-    quint64 m_richTextRev{0};
-    mutable QCache<QString, QString> m_richTextLru{256};
+    struct RichTextEntry {
+        QString html;
+        int textSize{0};
+        int jumboPx{0};
+    };
+    mutable QCache<QString, RichTextEntry> m_richTextLru{256};
 };
 
 }

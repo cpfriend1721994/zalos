@@ -288,7 +288,7 @@ private:
         int frames{0};
         bool draining{false};
         QByteArray init;
-        QVector<QByteArray> queue;
+        std::deque<QByteArray> queue;
     };
     std::unique_ptr<SharePeer> m_share;
     QUdpSocket* m_shareSocket{nullptr};
@@ -330,7 +330,7 @@ private:
     EngineClock m_clock{systemClock()};
     QHash<uint32_t, double> m_pliAt;
     double m_lastPliAt{0};
-    QVector<Queued> m_vOut;
+    std::deque<Queued> m_vOut;
     bool m_vDraining{false};
 
     QPointer<QTimer> m_ringPingTimer;

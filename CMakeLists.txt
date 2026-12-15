@@ -86,8 +86,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
     src/core/media/media_utils.cpp
-    src/core/call/zcall_engine.h
-    src/core/call/zcall_engine.cpp
     src/core/call/camera_sender.h
     src/core/call/camera_sender.cpp
     src/core/call/h264_codec.h
@@ -307,6 +305,7 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
+    src/core/network/zalo_client_message_parser.cpp
     src/core/network/zalo_client_files.cpp
     src/core/network/zalo_client_message_helpers.cpp
     src/core/network/zalo_client_threads.cpp
@@ -320,6 +319,10 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client_polls.cpp
     src/core/platform/theme_manager.h
     src/core/platform/theme_manager.cpp
+    src/core/platform/theme_manager_p.h
+    src/core/platform/theme_palette.cpp
+    src/core/platform/theme_fonts.cpp
+    src/core/platform/theme_system.cpp
     src/core/platform/text_utils.cpp
     src/core/platform/popup_placement.cpp
     src/core/platform/variant_roles.cpp
@@ -360,6 +363,10 @@ qt_add_qml_module(zalos_app
         src/qml/Main.qml
         src/qml/sidebar/NavigationRail.qml
         src/qml/sidebar/Sidebar.qml
+        src/qml/sidebar/ConversationContextMenus.qml
+        src/qml/sidebar/SidebarFilterMenus.qml
+        src/qml/sidebar/SidebarSearchHitDelegate.qml
+        src/qml/sidebar/SidebarSearchResults.qml
         src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
@@ -381,6 +388,36 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatContactCard.qml
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml
+        src/qml/chat/ChatBlockedBanner.qml
+        src/qml/chat/ChatComposerLockBar.qml
+        src/qml/chat/ChatDraftAttachmentsBar.qml
+        src/qml/chat/ChatEcardCard.qml
+        src/qml/chat/ChatEmptyState.qml
+        src/qml/chat/ChatFileCard.qml
+        src/qml/chat/ChatGifSuggestPopup.qml
+        src/qml/chat/ChatHeaderMoreMenu.qml
+        src/qml/chat/ChatMapPickerMenu.qml
+        src/qml/chat/ChatMediaRunGrid.qml
+        src/qml/chat/ChatMessageStatusRow.qml
+        src/qml/chat/ChatPhotoBubble.qml
+        src/qml/chat/ChatPinBar.qml
+        src/qml/chat/ChatQuickReactButton.qml
+        src/qml/chat/ChatReplyBar.qml
+        src/qml/chat/ChatScheduledStrip.qml
+        src/qml/chat/ChatSelectionBar.qml
+        src/qml/chat/ChatTypingPill.qml
+        src/qml/chat/ComposerBankChips.qml
+        src/qml/chat/ComposerFontSizePopup.qml
+        src/qml/chat/ComposerFormatToolbar.qml
+        src/qml/chat/ComposerRecordingBar.qml
+        src/qml/chat/ComposerTextColorPopup.qml
+        src/qml/chat/ComposerUrgencyChip.qml
+        src/qml/chat/ConversationInfoEditDialog.qml
+        src/qml/chat/InfoMembersSection.qml
+        src/qml/chat/InfoSectionHeader.qml
+        src/qml/chat/InfoSharedPreviews.qml
+        src/qml/chat/ReactionDetailsPopup.qml
+        src/qml/chat/SeenByPopup.qml
         src/qml/chat/ChatLocationCard.qml
         src/qml/chat/ChatVoiceCard.qml
         src/qml/chat/ChatCallCard.qml
@@ -427,6 +464,11 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZQrCode.qml
         src/qml/common/ZAvatar.qml
         src/qml/call/CallOverlay.qml
+        src/qml/call/CallControlBar.qml
+        src/qml/call/CallDeviceMenu.qml
+        src/qml/call/CallGroupGrid.qml
+        src/qml/call/CallParticipantStrip.qml
+        src/qml/call/CallScreenPicker.qml
         src/qml/common/ZMaskEffect.qml
         src/qml/common/ZBlurEffect.qml
         src/qml/chat/ChatJumpDownButton.qml
@@ -437,6 +479,7 @@ qt_add_qml_module(zalos_app
         src/qml/auth/LockScreen.qml
         src/qml/common/ZButton.qml
         src/qml/common/ZIconButton.qml
+        src/qml/common/ZLazyTip.qml
         src/qml/sidebar/SearchHitRow.qml
         src/qml/common/ZModalScrim.qml
         src/qml/common/ZEmptyState.qml

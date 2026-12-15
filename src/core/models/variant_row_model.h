@@ -8,6 +8,7 @@
 #include <QList>
 #include <QVariant>
 #include <QVariantList>
+#include <QVariantMap>
 
 namespace Zalos::Core::Models {
 
@@ -34,8 +35,10 @@ private:
     void rebuildRoles();
 
     QVariantList m_rows;
+    QList<QVariantMap> m_maps;
     QList<QByteArray> m_names;
-    QHash<QByteArray, QVariant> m_defaults;
+    QList<QString> m_keys;
+    QList<QVariant> m_defaults;
 };
 
 }

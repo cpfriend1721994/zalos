@@ -48,37 +48,6 @@ private slots:
         QCOMPARE(callSpy.count(), 2);
     }
 
-    void testCallEngineLifecycleAndCrypto() {
-        ZCallEngine engine;
-        QCOMPARE(engine.callState(), CallState::Idle);
-
-        QByteArray zrtpSecret = "MY-ZRTP-SECRET";
-        QByteArray salt = "SALT-16BYTES1234";
-        QByteArray srtpKey = ZCallEngine::deriveSrtpMasterKey(zrtpSecret, salt);
-        QCOMPARE(srtpKey.size(), 16);
-
-        engine.startCall("peer-uid-1", "Võ Thị Sáu", false);
-        QCOMPARE(engine.callState(), CallState::CallingOutgoing);
-        QCOMPARE(engine.currentCaller(), QString("Võ Thị Sáu"));
-
-        engine.setMutedMic(true);
-        QCOMPARE(engine.isMutedMic(), true);
-        engine.setMutedSpeaker(true);
-        QCOMPARE(engine.isMutedSpeaker(), true);
-        engine.startScreenShare();
-        QCOMPARE(engine.isScreenSharing(), true);
-        engine.stopScreenShare();
-        QCOMPARE(engine.isScreenSharing(), false);
-
-        engine.endCall();
-        QCOMPARE(engine.callState(), CallState::Ended);
-
-        QVector<AudioDevice> inputs = engine.getAudioDevices(true);
-        QVERIFY(!inputs.isEmpty());
-        QVector<AudioDevice> outputs = engine.getAudioDevices(false);
-        QVERIFY(!outputs.isEmpty());
-    }
-
     void testVulkanCrashOrAbsenceFallsBackToSoftware() {
         namespace RG = Zalos::Core::Platform::RenderGuard;
         using RP = Zalos::Core::Platform::RenderProfile;
@@ -212,7 +181,7 @@ private slots:
             "d9e6546bc743083349e9f8ad291c38$";
         QJsonObject frame{{"type", "update"}, {"command", "native-ready"}, {"data", QJsonObject()}};
         QByteArray jsFrame = expected;
-        QHash<QString, QStringList> none;
+        Zalos::Core::Call::FrameChunks none;
         const QList<QJsonObject> fromJs = CallBridge::decodeFrames(jsFrame, key, &none);
         QCOMPARE(fromJs.size(), 1);
         QCOMPARE(fromJs.first(), frame);
@@ -221,7 +190,7 @@ private slots:
 
         QJsonObject big{{"type", "control"}, {"data", QJsonObject{{"blob", QString(6000, QChar('x'))}}}};
         QByteArray buffer = CallBridge::encodeFrame(big, key) + expected.left(20);
-        QHash<QString, QStringList> chunks;
+        Zalos::Core::Call::FrameChunks chunks;
         QList<QJsonObject> frames = CallBridge::decodeFrames(buffer, key, &chunks);
         QCOMPARE(frames.size(), 1);
         QCOMPARE(frames.first().value("data").toObject().value("blob").toString().size(), 6000);

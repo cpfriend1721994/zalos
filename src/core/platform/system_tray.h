@@ -191,7 +191,6 @@ public:
     void seedAvailabilitySync();
 
     void setUnreadCount(int count, bool hasMentions = false, bool mutedOnly = false);
-    void setHasMentions(bool hasMentions);
     void setOffline(bool offline);
     bool offline() const { return m_offline; }
     static QStringList launcherDesktopFiles();
@@ -284,6 +283,7 @@ private:
     bool m_registered{false};
     bool m_hostAvailable{false};
     quint64 m_probeGen{0};
+    QStringList m_launcherDesktopFiles;
     QImage m_badgeImage;
     QImage m_overlayImage;
     QString m_symbolicThemeDir;

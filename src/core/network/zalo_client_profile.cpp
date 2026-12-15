@@ -480,6 +480,7 @@ void ZaloClient::updateMyStatus(const QString& status) {
     saveSession();
     if (!m_isLoggedIn || !m_apiClient->session()) return;
     m_apiClient->session()->updateProfileBio(clean, [this, previous](bool ok, const QJsonValue&, const QString& err, int) {
+        if (!m_isLoggedIn) return;
         if (ok) {
             emit notice(L("Đã cập nhật trạng thái", "Status updated"));
             return;
@@ -498,11 +499,12 @@ void ZaloClient::blockUser(const QString& userId) {
     m_blockedIds.insert(userId);
     emit currentProfileChanged();
     emit composerStateChanged();
-    emit notice(L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person"));
 
     if (m_isLoggedIn && m_apiClient->session()) {
         m_apiClient->session()->blockUser(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int) {
+            if (!m_isLoggedIn) return;
             if (ok) {
+                emit notice(L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person"));
                 refreshBlockedUsers();
                 return;
             }
@@ -521,11 +523,12 @@ void ZaloClient::unblockUser(const QString& userId) {
     m_blockedIds.remove(userId);
     emit currentProfileChanged();
     emit composerStateChanged();
-    emit notice(L("Đã bỏ chặn người dùng này", "User unblocked"));
 
     if (m_isLoggedIn && m_apiClient->session()) {
         m_apiClient->session()->unblockUser(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int) {
+            if (!m_isLoggedIn) return;
             if (ok) {
+                emit notice(L("Đã bỏ chặn người dùng này", "User unblocked"));
                 refreshBlockedUsers();
                 return;
             }
@@ -2047,19 +2050,6 @@ QVariantMap ZaloClient::parseBinNetPayload(const QByteArray& payload) {
         mentionList.append(men);
     }
     res["mentions"] = mentionList;
-    return res;
-}
-
-QVariantMap ZaloClient::deriveSrtpKeys(const QString& sessId) {
-    QVariantMap res;
-    QByteArray master30 = sessId.toUtf8();
-    if (master30.size() < 30) {
-        master30 = master30.leftJustified(30, '0');
-    }
-    auto keys = Call::ZCallEngine::deriveSrtpSessionKeys(master30);
-    res["encKey"] = keys.encKey.toHex();
-    res["authKey"] = keys.authKey.toHex();
-    res["saltKey"] = keys.saltKey.toHex();
     return res;
 }
 

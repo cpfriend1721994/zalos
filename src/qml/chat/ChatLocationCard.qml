@@ -150,7 +150,7 @@ ColumnLayout {
             width: osmAttrText.implicitWidth + 8
             height: osmAttrText.implicitHeight + 4
             radius: 4
-            color: Qt.rgba(0, 0, 0, 0.55)
+            color: "#8C000000"
             ZText {
                 id: osmAttrText
                 anchors.centerIn: parent

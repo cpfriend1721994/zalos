@@ -1,4 +1,5 @@
 #include "models/cloud_items_model.h"
+#include "models/text_fold.h"
 
 #include <QDateTime>
 
@@ -110,7 +111,7 @@ void CloudItemsModel::refresh() {
     m_tabCounts = counts;
     emit countsChanged();
 
-    m_source = m_activeTab == 0 ? all : toMaps(m_provider(kTabKeys.at(m_activeTab)));
+    setSource(m_activeTab == 0 ? all : toMaps(m_provider(kTabKeys.at(m_activeTab))));
 
     QStringList kept;
     for (const QVariantMap& m : std::as_const(m_source)) {
@@ -156,39 +157,58 @@ QVariantMap CloudItemsModel::rowAt(int row) const {
     };
 }
 
+void CloudItemsModel::setSource(QVector<QVariantMap> source) {
+    m_source = std::move(source);
+    m_titleRank.clear();
+    m_keys.clear();
+    m_keys.reserve(m_source.size());
+    for (const QVariantMap& m : std::as_const(m_source)) {
+        m_keys.append({foldForSearch(m.value(QStringLiteral("title")).toString()),
+                       foldForSearch(m.value(QStringLiteral("url")).toString()),
+                       m.value(QStringLiteral("ts")).toDouble(), m.value(QStringLiteral("fileSize")).toDouble()});
+    }
+}
+
+const QVector<int>& CloudItemsModel::titleRanks() {
+    if (m_titleRank.size() == m_source.size()) return m_titleRank;
+    QVector<QString> titles;
+    titles.reserve(m_source.size());
+    for (const QVariantMap& m : std::as_const(m_source)) titles.append(m.value(QStringLiteral("title")).toString());
+    QVector<int> order(m_source.size());
+    for (int i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&titles](int a, int b) { return QString::localeAwareCompare(titles.at(a), titles.at(b)) < 0; });
+    m_titleRank.resize(m_source.size());
+    for (int pos = 0; pos < order.size(); ++pos) m_titleRank[order.at(pos)] = pos;
+    return m_titleRank;
+}
+
 void CloudItemsModel::rebuildView() {
-    const QString needle = m_searchText.trimmed().toLower();
+    const QString needle = foldForSearch(m_searchText.trimmed());
     QVector<int> next;
     next.reserve(m_source.size());
-    for (int i = 0; i < m_source.size(); ++i) {
-        const QVariantMap& m = m_source.at(i);
-        if (!needle.isEmpty()
-            && !m.value(QStringLiteral("title")).toString().toLower().contains(needle)
-            && !m.value(QStringLiteral("url")).toString().toLower().contains(needle)) continue;
+    for (int i = 0; i < m_keys.size(); ++i) {
+        const SourceKeys& k = m_keys.at(i);
+        if (!needle.isEmpty() && !k.foldedTitle.contains(needle) && !k.foldedUrl.contains(needle)) continue;
         next.append(i);
     }
 
-    auto num = [this](int i, const char* key) {
-        return m_source.at(i).value(QString::fromLatin1(key)).toDouble();
-    };
-    auto text = [this](int i, const char* key) {
-        return m_source.at(i).value(QString::fromLatin1(key)).toString();
-    };
-
+    const QVector<SourceKeys>& keys = m_keys;
     switch (m_sortMode) {
     case 0:
-        std::stable_sort(next.begin(), next.end(), [&](int a, int b) { return num(a, "ts") > num(b, "ts"); });
+        std::stable_sort(next.begin(), next.end(), [&keys](int a, int b) { return keys.at(a).ts > keys.at(b).ts; });
         break;
     case 1:
-        std::stable_sort(next.begin(), next.end(), [&](int a, int b) { return num(a, "ts") < num(b, "ts"); });
+        std::stable_sort(next.begin(), next.end(), [&keys](int a, int b) { return keys.at(a).ts < keys.at(b).ts; });
         break;
-    case 2:
-        std::stable_sort(next.begin(), next.end(), [&](int a, int b) {
-            return QString::localeAwareCompare(text(a, "title"), text(b, "title")) < 0;
-        });
+    case 2: {
+        const QVector<int>& rank = titleRanks();
+        std::sort(next.begin(), next.end(), [&rank](int a, int b) { return rank.at(a) < rank.at(b); });
         break;
+    }
     default:
-        std::stable_sort(next.begin(), next.end(), [&](int a, int b) { return num(a, "fileSize") > num(b, "fileSize"); });
+        std::stable_sort(next.begin(), next.end(),
+                         [&keys](int a, int b) { return keys.at(a).fileSize > keys.at(b).fileSize; });
         break;
     }
 

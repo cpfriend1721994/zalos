@@ -12,13 +12,6 @@ Item {
     property int mapCount: 0
     property int bankCount: 0
     property real fileBytes: 0
-    readonly property list<var> overviewRows: [
-        { label: I18n.t("Ảnh & video", "Photos & videos"), value: root.mediaCount },
-        { label: I18n.t("File", "Files"), value: root.fileCount },
-        { label: I18n.t("Liên kết", "Links"), value: root.linkCount },
-        { label: I18n.t("Bản đồ", "Map"), value: root.mapCount },
-        { label: I18n.t("Ngân hàng", "Bank"), value: root.bankCount }
-    ]
 
     component OverviewRow: RowLayout {
         id: overviewRow

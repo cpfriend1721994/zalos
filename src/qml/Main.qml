@@ -16,7 +16,6 @@ T.ApplicationWindow {
     font.family: Theme.fontFamily
 
     readonly property bool isCompactMode: width < Theme.dp(720)
-    readonly property bool isShortMode: height < Theme.dp(600)
     readonly property bool isChatFocused: isCompactMode && ZaloClient.currentNavigationTab === "messages"
                                           && ZaloClient.currentConversationId !== ""
     property bool shortcutsHelpOpen: false

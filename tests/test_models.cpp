@@ -740,15 +740,93 @@ private slots:
         QVERIFY(!isEncryptedPayload(QString()));
     }
 
-    void testE2EEFlagRole() {
+    void testDeadRolesStayUnexposed() {
+        MessageModel model;
+        const QList<QByteArray> names = model.roleNames().values();
+        QVERIFY(!names.contains("isE2EE"));
+        QVERIFY(!names.contains("canCopy"));
+        model.loadConversation("t");
+        MessageItem m; m.id = "1"; m.text = "fixture"; m.ts = 1;
+        model.mergeMessages("t", {m});
+        QCOMPARE(model.getMessageById("1").value("canCopy").toBool(), true);
+    }
+
+    void testTsMoveUsesRowMovesNotReset() {
         MessageModel model;
         model.loadConversation("t");
-        MessageItem m;
-        m.id = "f1";
-        m.text = "test";
-        m.isE2EE = true;
-        model.mergeMessages("t", {m});
-        QCOMPARE(model.data(model.index(0), MessageModel::IsE2EERole).toBool(), true);
+        QVector<MessageItem> seed;
+        const QStringList ids{"10", "local-1", "30", "40", "50"};
+        for (int i = 0; i < ids.size(); ++i) {
+            MessageItem m; m.id = ids.at(i); m.senderId = "u-me"; m.isMine = true; m.text = "x"; m.ts = (i + 1) * 100;
+            if (m.id == "local-1") m.cliMsgId = "cli-1";
+            seed.append(m);
+        }
+        model.mergeMessages("t", seed);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+        MessageItem server; server.id = "60"; server.cliMsgId = "cli-1"; server.senderId = "u-me"; server.isMine = true;
+        server.text = "x"; server.ts = 600;
+        model.mergeMessages("t", {server});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 1);
+        QCOMPARE(model.messageIdAt(4), QStringLiteral("60"));
+        QCOMPARE(model.rowOfMessage("60"), 4);
+        QCOMPARE(model.rowOfMessage("cli-1"), 4);
+        QCOMPARE(model.rowOfMessage("30"), 1);
+        QCOMPARE(model.rowOfMessage("50"), 3);
+        QVERIFY(model.data(model.index(4), MessageModel::ShowStatusRole).toBool());
+        QVERIFY(!model.data(model.index(3), MessageModel::ShowStatusRole).toBool());
+
+        MessageItem early; early.id = "70"; early.cliMsgId = "cli-7"; early.senderId = "u-me"; early.isMine = true;
+        early.text = "y"; early.ts = 700;
+        model.mergeMessages("t", {early});
+        MessageItem earlyServer = early; earlyServer.id = "71"; earlyServer.ts = 50;
+        model.mergeMessages("t", {earlyServer});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 2);
+        QCOMPARE(model.messageIdAt(0), QStringLiteral("71"));
+        for (int row = 1; row < model.rowCount(); ++row) {
+            QVERIFY(model.data(model.index(row - 1), MessageModel::TimestampRole).toLongLong()
+                    <= model.data(model.index(row), MessageModel::TimestampRole).toLongLong());
+            QCOMPARE(model.rowOfMessage(model.messageIdAt(row)), row);
+        }
+    }
+
+    void testRemoveMessagesUpToRemovesPrefixWithoutReset() {
+        MessageModel model;
+        model.loadConversation("t");
+        QVector<MessageItem> seed;
+        for (const QString& id : {QStringLiteral("10"), QStringLiteral("20"), QStringLiteral("30")}) {
+            MessageItem m; m.id = id; m.text = id; m.ts = id.toLongLong();
+            seed.append(m);
+        }
+        model.mergeMessages("t", seed);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+        model.removeMessagesUpTo("t", "20");
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(removed.count(), 1);
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.rowOfMessage("30"), 0);
+        model.removeMessagesUpTo("t", "5");
+        QCOMPARE(removed.count(), 1);
+        QCOMPARE(resets.count(), 0);
+    }
+
+    void testRichTextEditKeepsOtherRowsCached() {
+        MessageModel model;
+        model.loadConversation("t");
+        MessageItem a; a.id = "1"; a.text = "alpha"; a.ts = 1;
+        MessageItem b; b.id = "2"; b.text = "beta"; b.ts = 2;
+        model.mergeMessages("t", {a, b});
+        QVERIFY(model.data(model.index(0), MessageModel::RichTextRole).toString().contains("alpha"));
+        QVERIFY(model.data(model.index(1), MessageModel::RichTextRole).toString().contains("beta"));
+        model.setMessageExtra("t", "2", QStringLiteral("gamma"), {});
+        QVERIFY(model.data(model.index(1), MessageModel::RichTextRole).toString().contains("gamma"));
+        QVERIFY(model.data(model.index(0), MessageModel::RichTextRole).toString().contains("alpha"));
+        model.markRecalled("t", "1", QStringLiteral("gone"));
+        QVERIFY(model.data(model.index(0), MessageModel::RichTextRole).toString().contains("gone"));
+        QVERIFY(model.data(model.index(1), MessageModel::RichTextRole).toString().contains("gamma"));
     }
 
     void testPresentationRoles() {
@@ -1353,7 +1431,7 @@ private slots:
     }
 
     void testMessageItemPackingAndStringInterning() {
-        const size_t expectedSize = 15 * sizeof(QString) + 4 * sizeof(qint64) + 2 * sizeof(QVariantMap)
+        const size_t expectedSize = 16 * sizeof(QString) + 4 * sizeof(qint64) + 2 * sizeof(QVariantMap)
                                   + sizeof(QVector<MessageMention>) + sizeof(QStringList) + 8;
         QCOMPARE(sizeof(MessageItem), expectedSize);
         const QString t1 = MessageModel::internMessageType(QStringLiteral("image"));
@@ -1867,6 +1945,8 @@ private slots:
         QCOMPARE(rowIds(), QStringLiteral("m3"));
         model.setSearchText(QStringLiteral("files.test"));
         QCOMPARE(rowIds(), QStringLiteral("m4,m2"));
+        model.setSearchText(QStringLiteral("PHÓTO"));
+        QCOMPARE(rowIds(), QStringLiteral("m1"));
         model.setSearchText(QString());
 
         model.setSortMode(1);

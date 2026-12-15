@@ -245,13 +245,12 @@ ColumnLayout {
             }
 
             Repeater {
-                model: root.loaded ? root.poll.options : null
+                model: root.loaded ? Math.min(3, root.optionCount) : 0
                 delegate: Rectangle {
                     id: optRow
                     required property int index
-                    required property PollOptionView modelData
-                    visible: optRow.index < 3
-                    readonly property bool picked: root.isPicked(optRow.modelData.optionId)
+                    readonly property PollOptionView option: root.poll.options[optRow.index]
+                    readonly property bool picked: root.isPicked(optRow.option.optionId)
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
                     radius: Theme.dp(8)
@@ -262,7 +261,7 @@ ColumnLayout {
 
                     Rectangle {
                         visible: !root.hideResults
-                        width: optRow.width * optRow.modelData.weight
+                        width: optRow.width * optRow.option.weight
                         height: optRow.height
                         radius: Theme.dp(8)
                         color: Theme.zaloBlueLight
@@ -276,7 +275,7 @@ ColumnLayout {
 
                         ZText {
                             Layout.fillWidth: true
-                            text: optRow.modelData.content
+                            text: optRow.option.content
                             elide: Text.ElideRight
                         }
                         ZIcon {
@@ -289,7 +288,7 @@ ColumnLayout {
                             visible: !root.hideResults && !root.anonymous
                             spacing: -6
                             Repeater {
-                                model: optRow.modelData.preview
+                                model: optRow.option.preview
                                 delegate: ZAvatar {
                                     required property PollVoterView modelData
                                     size: 20
@@ -300,7 +299,7 @@ ColumnLayout {
                         }
                         ZText {
                             visible: !root.hideResults
-                            text: optRow.modelData.votes
+                            text: optRow.option.votes
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -311,7 +310,7 @@ ColumnLayout {
                         enabled: root.canPick
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.pick(optRow.modelData.optionId)
+                        onClicked: root.pick(optRow.option.optionId)
                     }
                 }
             }

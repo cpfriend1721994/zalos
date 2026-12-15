@@ -80,7 +80,6 @@ public:
     static bool closePartFile(QFile& out, bool writesOk);
 
     QString accountHash() const { return m_accountHash; }
-    QString currentUid() const { return m_uid; }
     QString accountDirectory() const { return m_accountDir; }
     QString indexDatabasePath() const;
 

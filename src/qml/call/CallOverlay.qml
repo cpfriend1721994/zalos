@@ -22,7 +22,6 @@ Item {
     readonly property bool weakNetwork: !!(ZaloClient.calls.weakNetwork)
     readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
     readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
-    readonly property list<var> emptyMemberAvatars: []
 
     function firstScreenSourceId(): string {
         const list = ZaloClient.calls.screenSources;
@@ -158,11 +157,11 @@ Item {
     }
 
     function phaseText(): string {
-        var isVid = !!(ZaloClient.calls.isVideo);
-        var isGrp = !!(ZaloClient.calls.isGroup);
+        const isVid = ZaloClient.calls.isVideo;
+        const isGrp = ZaloClient.calls.isGroup;
         if (root.phase === "connected" && !isGrp) return "";
-        var label = ZaloClient.calls.statusCode !== "" ? statusLabel(ZaloClient.calls.statusCode, false) : "";
-        if (label.length > 0) return label;
+        const label = ZaloClient.calls.statusCode !== "" ? root.statusLabel(ZaloClient.calls.statusCode, false) : "";
+        if (label !== "") return label;
         switch (root.phase) {
         case "outgoing":
             if (isGrp) return isVid ? I18n.t("Đang gọi video nhóm...", "Calling group video...") : I18n.t("Đang gọi nhóm...", "Calling group...");
@@ -197,50 +196,6 @@ Item {
         running: root.phase === "ended"
         onTriggered: {
             ZaloClient.calls.hangup();
-        }
-    }
-
-    component PillButton: Item {
-        id: pbRoot
-        property real pillWidth: Math.min(76, Math.max(44, Math.floor((root.width - 72) / 7)))
-        width: pillWidth
-        height: Theme.dp(56)
-        property alias tip: pb.tip
-        property alias icon: pb.icon
-        property alias on: pb.on
-        signal clicked()
-
-        Rectangle {
-            id: pb
-            anchors.centerIn: parent
-            opacity: enabled ? 1.0 : 0.4
-            property string icon: ""
-            property string tip: ""
-            property bool on: false
-            width: pbRoot.pillWidth
-            height: Theme.dp(40)
-            radius: height / 2
-            color: pbMouse.containsMouse ? "#42FFFFFF" : "#29FFFFFF"
-            border.color: "#2EFFFFFF"
-            border.width: 1
-            ZIcon {
-                anchors.centerIn: parent
-                name: pb.icon
-                size: 22
-                color: pb.on ? "#E5383B" : "#FFFFFF"
-            }
-            MouseArea {
-                id: pbMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: pbRoot.clicked()
-            }
-            ZTip {
-                shown: pbMouse.containsMouse && pbRoot.tip !== ""
-                openDelay: 400
-                text: pbRoot.tip
-            }
         }
     }
 
@@ -321,59 +276,6 @@ Item {
                     font: oab.font
                 }
             }
-        }
-    }
-
-    readonly property string systemDeviceLabel: I18n.t("Mặc định hệ thống", "System default")
-    readonly property string autoCameraLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
-    readonly property list<string> systemDeviceOnly: [root.systemDeviceLabel]
-    readonly property list<string> autoCameraOnly: [root.autoCameraLabel]
-
-    component DeviceSection: RowLayout {
-        id: devSection
-        property string iconName: ""
-        property string labelText: ""
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.dp(6)
-        spacing: Theme.dp(6)
-        ZIcon { name: devSection.iconName; size: 15; color: ThemeManager.secondaryTextColor }
-        ZText {
-            Layout.fillWidth: true
-            text: devSection.labelText
-            color: ThemeManager.secondaryTextColor
-            font.pixelSize: Theme.fontSmall
-            font.weight: Font.DemiBold
-        }
-    }
-
-    component CircleButton: Rectangle {
-        id: rb
-        property string icon: ""
-        property string tip: ""
-        property color tint: "#E5383B"
-        signal clicked()
-        readonly property color hoverTint: Qt.lighter(rb.tint, 1.15)
-        width: Theme.dp(56)
-        height: Theme.dp(56)
-        radius: width / 2
-        color: rbMouse.containsMouse ? rb.hoverTint : rb.tint
-        ZIcon {
-            anchors.centerIn: parent
-            name: rb.icon
-            size: 28
-            color: "#FFFFFF"
-        }
-        MouseArea {
-            id: rbMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: rb.clicked()
-        }
-        ZTip {
-            shown: rbMouse.containsMouse && rb.tip !== ""
-            openDelay: 400
-            text: rb.tip
         }
     }
 
@@ -483,245 +385,11 @@ Item {
                 }
             }
 
-            Item {
+            CallGroupGrid {
                 id: groupVideoGrid
-                objectName: "groupVideoGrid"
-                anchors.fill: parent
-                visible: !root.minimized && root.phase !== "ended" && groupTiles.count > 0
-                readonly property real spacing: Theme.dp(8)
-                readonly property int columns: Math.max(1, Math.ceil(Math.sqrt(groupTiles.count)))
-                readonly property int rowsCount: Math.max(1, Math.ceil(groupTiles.count / groupVideoGrid.columns))
-                readonly property int focusSid: viewMode === "spotlight" ? pinnedSid : (viewMode === "auto" ? presenterSid : 0)
-                readonly property bool spotlight: focusSid !== 0
-                readonly property real mainWidth: spotlight ? Math.round((width - spacing) * 0.74) : width
-                readonly property real stripWidth: spotlight ? width - mainWidth - spacing : 0
-                readonly property real cellWidth: (width - spacing * (columns - 1)) / columns
-                readonly property real cellHeight: (height - spacing * (rowsCount - 1)) / rowsCount
-                readonly property int stripCount: Math.max(1, groupTiles.count - 1)
-                readonly property real stripCellHeight: (height - spacing * (stripCount - 1)) / stripCount
-                property string viewMode: "auto"
-                property int pinnedSid: 0
-                property int presenterSid: 0
-                property string lastSids: ""
-                property int featuredIndex: 0
-                property int featuredSid: 0
-                property bool featuredHasVideo: false
-
-                function pinTile(sid: int): void {
-                    groupVideoGrid.pinnedSid = sid;
-                    groupVideoGrid.viewMode = "spotlight";
-                    groupVideoGrid.rebuildTiles();
-                }
-
-                function showAll(): void {
-                    groupVideoGrid.viewMode = "grid";
-                    groupVideoGrid.pinnedSid = 0;
-                    groupVideoGrid.rebuildTiles();
-                }
-
-                function computeFeaturedIndex(): int {
-                    if (groupVideoGrid.spotlight) {
-                        for (let i = 0; i < groupTiles.count; ++i) {
-                            if (groupTiles.get(i).sid === groupVideoGrid.focusSid) return i;
-                        }
-                    }
-                    for (let i = 0; i < groupTiles.count; ++i) {
-                        if (groupTiles.get(i).shared) return i;
-                    }
-                    for (let i = 0; i < groupTiles.count; ++i) {
-                        if (groupTiles.get(i).hasVideo) return i;
-                    }
-                    return 0;
-                }
-
-                ListModel {
-                    id: groupTiles
-                }
-
-                function putTile(index: int, sid: int, name: string, avatar: string, hasVideo: bool, camOff: bool, shared: bool, memberState: string, muted: bool, stripIndex: int, sameLayout: bool): void {
-                    const row = { sid: sid, name: name, avatar: avatar, hasVideo: hasVideo, camOff: camOff, shared: shared, memberState: memberState, muted: muted, stripIndex: stripIndex };
-                    if (sameLayout) groupTiles.set(index, row);
-                    else groupTiles.append(row);
-                }
-
-                function rebuildTiles(): void {
-                    const rows = ZaloClient.calls.groupTileRows();
-                    const sids = ZaloClient.calls.groupTileKey();
-                    const sameLayout = groupVideoGrid.lastSids === sids && groupTiles.count === rows.length;
-                    groupVideoGrid.lastSids = sids;
-                    if (!sameLayout) groupTiles.clear();
-                    let presenter = 0;
-                    let pinnedFound = false;
-                    for (let i = 0; i < rows.length; ++i) {
-                        if (rows[i].shared && presenter === 0) presenter = rows[i].sid;
-                        if (rows[i].sid === groupVideoGrid.pinnedSid) pinnedFound = true;
-                    }
-                    if (presenter !== 0 && presenter !== groupVideoGrid.presenterSid) {
-                        groupVideoGrid.pinnedSid = 0;
-                        groupVideoGrid.viewMode = "auto";
-                    }
-                    groupVideoGrid.presenterSid = presenter;
-                    if (!pinnedFound && groupVideoGrid.pinnedSid !== 0) {
-                        groupVideoGrid.pinnedSid = 0;
-                        groupVideoGrid.viewMode = "auto";
-                    }
-                    let stripCounter = 0;
-                    for (let i = 0; i < rows.length; ++i) {
-                        const row = rows[i];
-                        const isStrip = groupVideoGrid.spotlight && row.sid !== groupVideoGrid.focusSid;
-                        const stripIndex = isStrip ? stripCounter : 0;
-                        if (isStrip) stripCounter += 1;
-                        groupVideoGrid.putTile(i, row.sid, row.name, row.avatar, row.hasVideo, row.camOff, row.shared, row.memberState, row.muted, stripIndex, sameLayout);
-                    }
-                    groupVideoGrid.featuredIndex = groupVideoGrid.computeFeaturedIndex();
-                    const fi = groupVideoGrid.featuredIndex;
-                    groupVideoGrid.featuredSid = groupTiles.count > 0 ? groupTiles.get(fi).sid : 0;
-                    groupVideoGrid.featuredHasVideo = groupTiles.count > 0 && groupTiles.get(fi).hasVideo;
-                }
-
-                Connections {
-                    target: ZaloClient.calls
-                    function onStateChanged(): void { groupVideoGrid.rebuildTiles(); }
-                    function onGroupVideoChanged(): void { groupVideoGrid.rebuildTiles(); }
-                    function onCameraStateChanged(): void { groupVideoGrid.rebuildTiles(); }
-                }
-                Component.onCompleted: rebuildTiles()
-
-                Repeater {
-                    model: groupTiles
-                    delegate: Item {
-                        id: memberTile
-                        required property int index
-                        required property int sid
-                        required property string name
-                        required property string avatar
-                        required property bool hasVideo
-                        required property bool camOff
-                        required property bool shared
-                        required property string memberState
-                        required property bool muted
-                        required property int stripIndex
-                        readonly property bool isPinned: groupVideoGrid.spotlight && memberTile.sid === groupVideoGrid.focusSid
-                        readonly property int src: memberTile.sid
-                        function bindVideoSink(): void {
-                            if (!memberTile.memberVideoView) return;
-                            if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(memberTile.memberVideoView.videoSink);
-                            else ZaloClient.calls.setMemberVideoSink(memberTile.src, memberTile.memberVideoView.videoSink);
-                        }
-                        function unbindVideoSink(): void {
-                            if (memberTile.sid === -1) ZaloClient.calls.setLocalVideoSink(null);
-                            else ZaloClient.calls.setMemberVideoSink(memberTile.src, null);
-                        }
-                        readonly property ZVideoView memberVideoView: memberVideo.item as ZVideoView
-                        width: groupVideoGrid.spotlight ? (memberTile.isPinned ? groupVideoGrid.mainWidth : groupVideoGrid.stripWidth) : groupVideoGrid.cellWidth
-                        height: groupVideoGrid.spotlight ? (memberTile.isPinned ? groupVideoGrid.height : groupVideoGrid.stripCellHeight) : groupVideoGrid.cellHeight
-                        x: groupVideoGrid.spotlight ? (memberTile.isPinned ? 0 : groupVideoGrid.mainWidth + groupVideoGrid.spacing) : (memberTile.index % groupVideoGrid.columns) * (groupVideoGrid.cellWidth + groupVideoGrid.spacing)
-                        y: groupVideoGrid.spotlight ? (memberTile.isPinned ? 0 : memberTile.stripIndex * (groupVideoGrid.stripCellHeight + groupVideoGrid.spacing)) : Math.floor(memberTile.index / groupVideoGrid.columns) * (groupVideoGrid.cellHeight + groupVideoGrid.spacing)
-
-                        Rectangle {
-                            id: memberFill
-                            anchors.fill: parent
-                            radius: Theme.dp(8)
-                            color: "#3C4043"
-                            visible: !memberTile.hasVideo
-
-                            ZAvatar {
-                                anchors.centerIn: parent
-                                size: Math.min(memberFill.width, memberFill.height) * 0.4
-                                avatarUrl: memberTile.avatar
-                                name: memberTile.name
-                            }
-                        }
-
-                        Timer {
-                            id: bindTileSinkTimer
-                            interval: 0
-                            onTriggered: memberTile.bindVideoSink()
-                        }
-                        Loader {
-                            id: memberVideo
-                            anchors.fill: parent
-                            active: memberTile.hasVideo && !root.minimized
-                            source: "../common/ZVideoView.qml"
-                            onLoaded: bindTileSinkTimer.restart()
-                            onActiveChanged: if (!active) memberTile.unbindVideoSink()
-                        }
-                        Connections {
-                            target: memberVideo.item
-                            function onVideoSinkChanged(): void {
-                                memberTile.bindVideoSink();
-                            }
-                        }
-                        Component.onDestruction: memberTile.unbindVideoSink()
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.dp(8)
-                            color: "#00000000"
-                            border.width: memberTile.isPinned ? Theme.dp(2) : 0
-                            border.color: Theme.zaloBlue
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: groupVideoGrid.pinTile(memberTile.sid)
-                        }
-
-                        ZText {
-                            visible: memberTile.memberState !== "incall"
-                            text: I18n.t("Chưa vào cuộc gọi", "Not joined yet")
-                            color: "#FFFFFF"
-                            x: (memberTile.width - width) / 2
-                            y: memberTile.height / 2 + Math.min(memberTile.width, memberTile.height) * 0.3
-                        }
-
-                        Rectangle {
-                            anchors.left: memberTile.left
-                            anchors.bottom: memberTile.bottom
-                            anchors.margins: Theme.dp(8)
-                            width: badgeRow.implicitWidth + Theme.dp(14)
-                            height: badgeRow.implicitHeight + Theme.dp(6)
-                            radius: height / 2
-                            color: "#99000000"
-                            Row {
-                                id: badgeRow
-                                anchors.centerIn: parent
-                                spacing: Theme.dp(6)
-                                ZIcon {
-                                    visible: memberTile.shared
-                                    name: "screen_share"
-                                    size: 14
-                                    color: "#FFFFFF"
-                                    anchors.verticalCenter: badgeRow.verticalCenter
-                                }
-                                ZIcon {
-                                    visible: memberTile.muted
-                                    name: "mic_off"
-                                    size: 14
-                                    color: "#FFFFFF"
-                                    anchors.verticalCenter: badgeRow.verticalCenter
-                                }
-                                ZIcon {
-                                    visible: memberTile.camOff
-                                    name: "camera_off"
-                                    size: 14
-                                    color: "#FFFFFF"
-                                    anchors.verticalCenter: badgeRow.verticalCenter
-                                }
-                                ZText {
-                                    id: memberNameText
-                                    text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : (memberTile.sid === -1 ? I18n.t("Bạn", "You") : memberTile.name)
-                                    elide: Text.ElideRight
-                                    width: Math.min(implicitWidth, Theme.dp(160))
-                                    font.pixelSize: Theme.fontSmall
-                                    color: "#FFFFFF"
-                                    anchors.verticalCenter: badgeRow.verticalCenter
-                                }
-                            }
-                        }
-                    }
-                }
+                anchors.fill: stage
+                minimized: root.minimized
+                phase: root.phase
             }
 
             Rectangle {
@@ -1047,78 +715,9 @@ Item {
                 }
             }
 
-            Row {
+            CallParticipantStrip {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: peerInfoColumn.width
-                clip: true
-                spacing: 12
-                visible: !!(ZaloClient.calls.isGroup && ZaloClient.calls.groupMembers.length > 0)
-
-                Repeater {
-                    model: ZaloClient.calls.groupMembers
-                    delegate: Column {
-                        id: partCol
-                        required property int index
-                        required property CallMemberView modelData
-                        visible: partCol.index < 6
-                        spacing: Theme.dp(4)
-                        Item {
-                            id: memberAvatarBox
-                            width: Theme.dp(48)
-                            height: Theme.dp(48)
-                            anchors.horizontalCenter: partCol.horizontalCenter
-                            ZAvatar {
-                                anchors.fill: parent
-                                size: 48
-                                avatarUrl: partCol.modelData.avatar
-                                name: partCol.modelData.name
-                            }
-                            Rectangle {
-                                visible: partCol.modelData.muted
-                                width: Theme.dp(16)
-                                height: Theme.dp(16)
-                                radius: Theme.dp(8)
-                                anchors.top: memberAvatarBox.top
-                                anchors.right: memberAvatarBox.right
-                                color: "#99000000"
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: "mic_off"
-                                    size: 11
-                                    color: "#FFFFFF"
-                                }
-                            }
-                            Rectangle {
-                                width: Theme.dp(14)
-                                height: Theme.dp(14)
-                                radius: Theme.dp(7)
-                                anchors.bottom: memberAvatarBox.bottom
-                                anchors.right: memberAvatarBox.right
-                                color: partCol.modelData.state === "incall" ? "#34C759" : (partCol.modelData.state === "calling" || partCol.modelData.state === "ringing" ? "#FF9500" : "#8E8E93")
-                                border.width: 2
-                                border.color: "#000000"
-                            }
-                        }
-                        ZText {
-                            anchors.horizontalCenter: partCol.horizontalCenter
-                            text: partCol.modelData.lastWord
-                            font.pixelSize: Theme.fontCaption
-                            color: "#FFFFFF"
-                            elide: Text.ElideRight
-                            width: 56
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-                        ZText {
-                            visible: partCol.modelData.state !== "incall"
-                            anchors.horizontalCenter: partCol.horizontalCenter
-                            text: I18n.t("Chưa vào", "Not joined")
-                            font.pixelSize: Theme.fontSmall
-                            color: "#FF9500"
-                            width: 56
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-                    }
-                }
             }
         }
 
@@ -1269,129 +868,18 @@ Item {
     }
     }
 
-    Rectangle {
+    CallControlBar {
         id: bar
         z: 7
         visible: !root.minimized
         anchors.left: callCard.left
         anchors.right: callCard.right
         anchors.bottom: callCard.bottom
-        height: 120
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#00000000" }
-            GradientStop { position: 1.0; color: "#73000000" }
-        }
-
-        Rectangle {
-            visible: controlRow.visible
-            anchors.horizontalCenter: bar.horizontalCenter
-            anchors.bottom: bar.bottom
-            anchors.bottomMargin: 18
-            width: controlRow.width + Theme.dp(28)
-            height: Theme.dp(72)
-            radius: height / 2
-            color: "#E6202124"
-        }
-
-        Row {
-            id: controlRow
-            anchors.horizontalCenter: bar.horizontalCenter
-            anchors.bottom: bar.bottom
-            anchors.bottomMargin: 28
-            spacing: root.width < 560 ? 8 : 16
-            baselineOffset: 0
-
-            CircleButton {
-                visible: root.phase === "incoming"
-                icon: "call_end"
-                tip: I18n.t("Từ chối", "Decline")
-                onClicked: ZaloClient.calls.reject()
-            }
-            CircleButton {
-                visible: root.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
-                icon: "phone"
-                tint: "#0068FF"
-                tip: I18n.t("Trả lời không camera", "Answer without camera")
-                onClicked: ZaloClient.calls.accept(true)
-            }
-            CircleButton {
-                visible: root.phase === "incoming" && ZaloClient.calls.canAnswer
-                icon: ZaloClient.calls.isVideo ? "camera" : "phone"
-                tint: "#2BB673"
-                tip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
-                onClicked: ZaloClient.calls.accept(false)
-            }
-            PillButton {
-                visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: ZaloClient.calls.muted ? "mic_off" : "mic"
-                on: !!(ZaloClient.calls.muted)
-                tip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
-                onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
-            }
-            PillButton {
-                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                icon: "record"
-                on: !!(ZaloClient.calls.recording)
-                tip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
-                onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
-            }
-            PillButton {
-                visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: ZaloClient.calls.speakerOff ? "volume_off" : "volume"
-                on: !!(ZaloClient.calls.speakerOff)
-                tip: ZaloClient.calls.speakerOff ? I18n.t("Bật loa", "Speaker on") : I18n.t("Tắt loa", "Speaker off")
-                onClicked: ZaloClient.calls.setSpeakerOff(!ZaloClient.calls.speakerOff)
-            }
-            PillButton {
-                visible: root.phase === "connected" && !ZaloClient.calls.isGroup
-                icon: "pause"
-                on: !!(ZaloClient.calls.held)
-                tip: ZaloClient.calls.held ? I18n.t("Tiếp tục cuộc gọi", "Resume call") : I18n.t("Giữ máy", "Hold call")
-                onClicked: ZaloClient.calls.setHold(!ZaloClient.calls.held)
-            }
-            PillButton {
-                visible: root.phase === "connected" && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
-                icon: "camera"
-                tip: I18n.t("Chuyển sang video", "Switch to video")
-                onClicked: ZaloClient.calls.requestVideoUpgrade()
-            }
-            PillButton {
-                visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
-                icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
-                on: !(ZaloClient.calls.cameraOn)
-                tip: ZaloClient.calls.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
-                onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
-            }
-            PillButton {
-                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
-                enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
-                icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
-                on: root.screenShareOn || root.screenSharePending
-                tip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
-                onClicked: ZaloClient.calls.requestScreenShare()
-            }
-            PillButton {
-                objectName: "callSettingsBtn"
-                visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                icon: "settings"
-                on: root.deviceMenuOpen
-                tip: I18n.t("Thiết bị & âm lượng", "Devices & volume")
-                onClicked: root.deviceMenuOpen = !root.deviceMenuOpen
-            }
-            Item {
-                visible: root.phase !== "incoming" && root.phase !== "ended"
-                width: Theme.dp(16)
-                height: 1
-            }
-            CircleButton {
-                visible: root.phase !== "incoming"
-                tint: "#EA4335"
-                icon: root.phase === "ended" ? "close" : "call_end"
-                tip: root.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
-                onClicked: ZaloClient.calls.hangup()
-            }
-        }
+        phase: root.phase
+        deviceMenuOpen: root.deviceMenuOpen
+        screenShareOn: root.screenShareOn
+        screenSharePending: root.screenSharePending
+        onDeviceMenuToggleRequested: root.deviceMenuOpen = !root.deviceMenuOpen
     }
 
     MouseArea {
@@ -1402,144 +890,15 @@ Item {
         onClicked: root.deviceMenuOpen = false
     }
 
-    Rectangle {
+    CallDeviceMenu {
         id: deviceMenuCard
-        objectName: "callDeviceMenu"
         z: 7
         visible: !root.minimized && root.deviceMenuOpen && root.phase !== "ended" && root.phase !== "incoming"
         anchors.horizontalCenter: callCard.horizontalCenter
         anchors.bottom: bar.top
         anchors.bottomMargin: 8
         width: Math.min(340, callCard.width - 32)
-        height: Math.min(440, Math.max(120, root.height - bar.height - 28), devCol.implicitHeight + Theme.dp(24))
-        radius: Theme.dp(8)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
-        clip: true
-
-        Flickable {
-            id: devFlick
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-            anchors.fill: parent
-            anchors.margins: Theme.dp(12)
-            contentHeight: devCol.implicitHeight
-            clip: true
-
-            ColumnLayout {
-                id: devCol
-                width: devFlick.width
-                spacing: Theme.dp(6)
-
-                DeviceSection {
-                    iconName: "mic"
-                    labelText: I18n.t("Micro", "Microphone")
-                }
-
-                ZComboBox {
-                    objectName: "callMicSelect"
-                    Layout.fillWidth: true
-                    measureLabels: false
-                    model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("mic", root.systemDeviceLabel) : root.systemDeviceOnly
-                    currentIndex: ZaloClient.calls.deviceIndexOf("mic", ZaloClient.calls.selectedMicId)
-                    onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("mic", ZaloClient.calls.deviceIdAt("mic", index)); }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.dp(4)
-                    spacing: Theme.dp(8)
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Tự động điều chỉnh", "Automatic gain")
-                        font.pixelSize: Theme.fontSmall
-                    }
-                    ZSwitch {
-                        objectName: "callMicModeToggle"
-                        checked: ZaloClient.calls.micAutoGain
-                        onToggled: function(value: bool) { ZaloClient.calls.setMicAutoGain(value); }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.dp(4)
-                    spacing: Theme.dp(8)
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Âm lượng micro", "Microphone volume")
-                        color: ThemeManager.secondaryTextColor
-                        font.pixelSize: Theme.fontCaption
-                    }
-                    ZText {
-                        text: TextUtils.numberText(ZaloClient.calls.micVolume) + "%"
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                ZSlider {
-                    id: micVolumeSlider
-                    objectName: "callMicVolumeSlider"
-                    Layout.fillWidth: true
-                    from: 0
-                    to: 1
-                    stepSize: 0.01
-                    value: ZaloClient.calls.micVolume / 100.0
-                    onMoved: { ZaloClient.calls.setMicVolume(Math.round(micVolumeSlider.value * 100)); }
-                }
-
-                Rectangle {
-                    id: micMeterTrack
-                    Layout.fillWidth: true
-                    height: Theme.dp(4)
-                    radius: height / 2
-                    color: ThemeManager.controlBorderColor
-                    clip: true
-
-                    Rectangle {
-                        id: micMeterFill
-                        objectName: "callMicMeterFill"
-                        height: micMeterTrack.height
-                        readonly property int dbov: Math.max(0, Math.min(60, ZaloClient.calls.micLevel))
-                        width: Math.max(0, Math.min(1, (60 - micMeterFill.dbov) / 60.0)) * micMeterTrack.width
-                        radius: height / 2
-                        color: micMeterFill.dbov <= 9 ? ThemeManager.badgeColor : ThemeManager.successColor
-                    }
-                }
-
-
-                DeviceSection {
-                    iconName: "volume"
-                    labelText: I18n.t("Loa", "Speaker")
-                }
-
-                ZComboBox {
-                    objectName: "callSpeakerSelect"
-                    Layout.fillWidth: true
-                    measureLabels: false
-                    model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("speaker", root.systemDeviceLabel) : root.systemDeviceOnly
-                    currentIndex: ZaloClient.calls.deviceIndexOf("speaker", ZaloClient.calls.selectedSpeakerId)
-                    onActivated: function(index: int) { ZaloClient.calls.selectAudioDevice("speaker", ZaloClient.calls.deviceIdAt("speaker", index)); }
-                }
-
-                DeviceSection {
-                    visible: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
-                    iconName: "camera"
-                    labelText: I18n.t("Camera", "Camera")
-                }
-
-                ZComboBox {
-                    objectName: "callCameraSelect"
-                    visible: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
-                    Layout.fillWidth: true
-                    measureLabels: false
-                    model: ZaloClient.calls.deviceRevision >= 0 ? ZaloClient.calls.deviceLabels("camera", root.autoCameraLabel) : root.autoCameraOnly
-                    currentIndex: ZaloClient.calls.deviceIndexOf("camera", ZaloClient.calls.selectedCameraId)
-                    onActivated: function(index: int) { ZaloClient.calls.selectCameraDevice(ZaloClient.calls.deviceIdAt("camera", index)); }
-                }
-            }
-        }
+        height: Math.min(440, Math.max(120, root.height - bar.height - 28), deviceMenuCard.implicitHeight)
     }
 
     Rectangle {
@@ -1647,209 +1006,15 @@ Item {
         }
     }
 
-    Rectangle {
+    CallScreenPicker {
         id: screenPickerCard
-        objectName: "callScreenPicker"
         z: 9
         visible: root.screenPickerOpen && root.phase === "connected"
-        anchors.centerIn: parent
+        anchors.centerIn: root
         width: Math.min(640, root.width - 32)
-        height: Math.min(root.height - 40, Math.max(240, pickerHeader.implicitHeight + pickerGrid.implicitHeight + pickerFooter.implicitHeight + 68))
-        radius: 14
-        color: "#F2151A22"
-        border.color: "#45FFFFFF"
-        border.width: 1
-        clip: true
-
-        MouseArea {
-            anchors.fill: parent
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 18
-            spacing: 14
-
-            RowLayout {
-                id: pickerHeader
-                Layout.fillWidth: true
-                spacing: 8
-
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Chọn màn hình để chia sẻ", "Choose a screen to share")
-                    color: "#FFFFFF"
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                Rectangle {
-                    width: Theme.dp(30)
-                    height: Theme.dp(30)
-                    radius: width / 2
-                    color: pickerCloseMouse.containsMouse ? "#28FFFFFF" : "#14FFFFFF"
-                    ZIcon {
-                        anchors.centerIn: parent
-                        name: "close"
-                        size: 16
-                        color: "#FFFFFF"
-                    }
-                    MouseArea {
-                        id: pickerCloseMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.calls.closeScreenPicker()
-                    }
-                }
-            }
-
-            Flickable {
-                id: pickerFlick
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                contentWidth: width
-                contentHeight: pickerGrid.implicitHeight
-                clip: true
-
-                Grid {
-                    id: pickerGrid
-                    width: pickerFlick.width
-                    columns: screenPickerCard.width >= 480 ? 2 : 1
-                    spacing: 12
-
-                    Repeater {
-                        model: root.screenPickerOpen ? ZaloClient.calls.screenSources : 0
-                        delegate: Rectangle {
-                            id: srcCard
-                            required property CallScreenSourceView modelData
-                            readonly property string sourceId: srcCard.modelData.sourceId
-                            readonly property bool isSelected: root.selectedScreenId === sourceId
-                            readonly property string previewUrl: srcCard.modelData.preview
-                            readonly property bool isAll: srcCard.modelData.isAll
-                            readonly property int screenIdx: srcCard.modelData.index + 1
-                            readonly property int screenCount: srcCard.modelData.screenCount
-                            readonly property int w: srcCard.modelData.width
-                            readonly property int h: srcCard.modelData.height
-                            readonly property string monName: srcCard.modelData.name
-                            objectName: "screenSourceCard_" + sourceId
-                            width: pickerGrid.columns > 1 ? Math.floor((pickerGrid.width - pickerGrid.spacing) / pickerGrid.columns) : pickerGrid.width
-                            height: Math.round(width * 0.56) + 54
-                            radius: 10
-                            color: srcMouse.containsMouse ? "#24FFFFFF" : "#14FFFFFF"
-                            border.width: isSelected ? 2 : 1
-                            border.color: isSelected ? "#0068FF" : "#30FFFFFF"
-
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 6
-
-                                Rectangle {
-                                    id: srcThumb
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    radius: 6
-                                    color: "#0C0F14"
-                                    clip: true
-
-                                    Image {
-                                        anchors.fill: parent
-                                        source: srcCard.previewUrl
-                                        fillMode: Image.PreserveAspectFit
-                                        cache: false
-                                        asynchronous: true
-                                        sourceSize.width: 480
-                                        visible: srcCard.previewUrl !== ""
-                                    }
-
-                                    ZIcon {
-                                        anchors.centerIn: parent
-                                        name: "screen_share"
-                                        size: 32
-                                        color: "#8EA4C2"
-                                        visible: srcCard.previewUrl === ""
-                                    }
-
-                                    Rectangle {
-                                        visible: srcCard.isSelected
-                                        anchors.top: srcThumb.top
-                                        anchors.right: srcThumb.right
-                                        anchors.margins: Theme.dp(6)
-                                        width: Theme.dp(22)
-                                        height: Theme.dp(22)
-                                        radius: width / 2
-                                        color: "#0068FF"
-                                        ZIcon {
-                                            anchors.centerIn: parent
-                                            name: "check"
-                                            size: 14
-                                            color: "#FFFFFF"
-                                        }
-                                    }
-                                }
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: srcCard.isAll
-                                          ? I18n.t("Tất cả màn hình", "All monitors")
-                                          : (srcCard.modelData.isPrimary
-                                             ? I18n.t("Màn hình %1 (Chính)", "Monitor %1 (Primary)").arg(srcCard.screenIdx)
-                                             : I18n.t("Màn hình %1", "Monitor %1").arg(srcCard.screenIdx))
-                                    color: "#FFFFFF"
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: srcCard.isAll
-                                          ? I18n.t("%1×%2 · %3 màn hình", "%1×%2 · %3 monitors").arg(srcCard.w).arg(srcCard.h).arg(srcCard.screenCount)
-                                          : (srcCard.monName !== ""
-                                             ? (srcCard.monName + " · " + srcCard.w + "×" + srcCard.h)
-                                             : (srcCard.w + "×" + srcCard.h))
-                                    color: "#9DB2CE"
-                                    font.pixelSize: Theme.fontCaption
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            MouseArea {
-                                id: srcMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.selectedScreenId = srcCard.sourceId
-                                onDoubleClicked: ZaloClient.calls.startScreenShareTarget(srcCard.sourceId)
-                            }
-                        }
-                    }
-                }
-            }
-
-            RowLayout {
-                id: pickerFooter
-                Layout.fillWidth: true
-                spacing: 10
-
-                Item { Layout.fillWidth: true }
-
-                ZButton {
-                    variant: "secondary"
-                    text: I18n.t("Hủy", "Cancel")
-                    onClicked: ZaloClient.calls.closeScreenPicker()
-                }
-
-                ZButton {
-                    objectName: "callScreenPickerShareBtn"
-                    variant: "primary"
-                    enabled: root.selectedScreenId !== ""
-                    text: I18n.t("Chia sẻ", "Share")
-                    onClicked: if (root.selectedScreenId !== "") ZaloClient.calls.startScreenShareTarget(root.selectedScreenId)
-                }
-            }
-        }
+        height: Math.min(root.height - 40, Math.max(240, screenPickerCard.implicitHeight))
+        open: root.screenPickerOpen
+        selectedScreenId: root.selectedScreenId
+        onScreenSelected: function(sourceId: string): void { root.selectedScreenId = sourceId; }
     }
 }

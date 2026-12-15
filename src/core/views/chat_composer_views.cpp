@@ -216,8 +216,4 @@ bool ChatComposerView::hasWhitespace(const QString& text) const {
     return false;
 }
 
-bool ChatComposerView::containsText(const QString& text, const QString& needle) const {
-    return text.contains(needle);
-}
-
 }
