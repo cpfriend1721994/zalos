@@ -414,6 +414,7 @@ qt_add_qml_module(zalos_app
         src/qml/modals/GroupCallPickerModal.qml
         src/qml/modals/ScreenshotPreviewModal.qml
         src/qml/chat/ConversationInfoPanel.qml
+        src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactActionButton.qml
         src/qml/sidebar/ContactsView.qml

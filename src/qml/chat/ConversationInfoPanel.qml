@@ -294,9 +294,9 @@ Rectangle {
     property list<var> members
     readonly property int membersCount: root.members.length
     property string myRole: ""
-    property bool showAllMembers: false
+    property string detailSection: ""
     property string trackedConvId: ""
-    readonly property int memberLimit: 5
+    readonly property int memberLimit: 4
     property list<var> memberPreview
     property list<var> sharedMedia
     readonly property int sharedMediaCount: root.sharedMedia.length
@@ -337,9 +337,9 @@ Rectangle {
     function refreshShared(): void {
         if (!root.visible) return;
         const cid = ZaloClient.currentConversationId;
-        root.sharedMedia = ZaloClient.sharedItemsForConversation(cid, "media", 60);
-        root.sharedFiles = ZaloClient.sharedItemsForConversation(cid, "file", 30);
-        root.sharedLinks = ZaloClient.sharedItemsForConversation(cid, "link", 30);
+        root.sharedMedia = ZaloClient.sharedItemsForConversation(cid, "media", 200);
+        root.sharedFiles = ZaloClient.sharedItemsForConversation(cid, "file", 100);
+        root.sharedLinks = ZaloClient.sharedItemsForConversation(cid, "link", 100);
     }
 
     function requestServerShared(): void {
@@ -381,7 +381,12 @@ Rectangle {
     }
 
     Component.onCompleted: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); root.refreshTtl(); root.refreshHide(); root.refreshGroupDesc(); }
-    onVisibleChanged: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
+    onVisibleChanged: {
+        if (!root.visible) root.detailSection = "";
+        root.refreshMembers();
+        root.refreshShared();
+        root.requestServerShared();
+    }
     Connections {
         target: ZaloClient
         function onCurrentConversationChanged(): void {
@@ -389,7 +394,7 @@ Rectangle {
             const switched = cid !== root.trackedConvId;
             root.trackedConvId = cid;
             if (switched) {
-                root.showAllMembers = false;
+                root.detailSection = "";
             }
             root.refreshMembers();
             root.refreshShared();
@@ -706,6 +711,7 @@ Rectangle {
             id: bodyScroll
             objectName: "infoScroll"
             T.ScrollBar.vertical.objectName: "infoScrollBar"
+            visible: root.detailSection === ""
             Layout.fillWidth: true
             Layout.fillHeight: true
             leftPadding: Theme.dp(8)
@@ -1019,37 +1025,54 @@ Rectangle {
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(6)
 
-                    RowLayout {
+                    Rectangle {
+                        objectName: "infoSectionReminders"
                         Layout.fillWidth: true
-                        spacing: Theme.dp(8)
-                        ZIcon { name: "reminder"; size: 16; color: Theme.zaloBlue }
-                        ZText {
-                            Layout.fillWidth: true
-                            text: I18n.t("Nhắc hẹn", "Reminders") + " (" + ZaloClient.reminders.length + ")"
-                            font.weight: Font.DemiBold
+                        implicitHeight: Theme.dp(32)
+                        radius: Theme.radiusSmall
+                        color: remHdrMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        MouseArea {
+                            id: remHdrMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.detailSection = "reminders"
                         }
-                        Rectangle {
-                            Layout.preferredWidth: Theme.dp(26)
-                            Layout.preferredHeight: Theme.dp(26)
-                            radius: width / 2
-                            color: addReminderMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            ZIcon { anchors.centerIn: parent; name: "plus"; size: 15; color: Theme.zaloBlue }
-                            MouseArea {
-                                id: addReminderMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: reminderDialog.open()
-                                ZTip {
-                                    shown: addReminderMouse.containsMouse
-                                    text: I18n.t("Thêm nhắc hẹn", "Add reminder")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(4)
+                            anchors.rightMargin: Theme.dp(4)
+                            spacing: Theme.dp(8)
+                            ZIcon { name: "reminder"; size: 16; color: Theme.zaloBlue }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: I18n.t("Nhắc hẹn", "Reminders") + " (" + ZaloClient.reminders.length + ")"
+                                font.weight: Font.DemiBold
+                            }
+                            Rectangle {
+                                Layout.preferredWidth: Theme.dp(26)
+                                Layout.preferredHeight: Theme.dp(26)
+                                radius: width / 2
+                                color: addReminderMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverClearColor
+                                ZIcon { anchors.centerIn: parent; name: "plus"; size: 15; color: Theme.zaloBlue }
+                                MouseArea {
+                                    id: addReminderMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: reminderDialog.open()
+                                    ZTip {
+                                        shown: addReminderMouse.containsMouse
+                                        text: I18n.t("Thêm nhắc hẹn", "Add reminder")
+                                    }
                                 }
                             }
+                            ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
                         }
                     }
 
                     Repeater {
-                        model: VariantRowModel { rows: ZaloClient.reminders }
+                        model: VariantRowModel { rows: TextUtils.sliceList(ZaloClient.reminders, 0, 3) }
                         delegate: Rectangle {
                             id: remRow
                             required property string emoji
@@ -1137,25 +1160,31 @@ Rectangle {
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(4)
 
-                    RowLayout {
+                    Rectangle {
+                        objectName: "infoSectionMembers"
                         Layout.fillWidth: true
-                        spacing: Theme.dp(8)
-                        ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
-                        ZText {
-                            Layout.fillWidth: true
-                            text: I18n.t("Thành viên", "Members") + " (" + Math.max(ZaloClient.currentConversationMemberCount, root.membersCount) + ")"
-                            font.weight: Font.DemiBold
+                        implicitHeight: Theme.dp(32)
+                        radius: Theme.radiusSmall
+                        color: memHdrMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        MouseArea {
+                            id: memHdrMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.detailSection = "members"
                         }
-                        ZText {
-                            visible: root.membersCount > root.memberLimit
-                            text: root.showAllMembers ? I18n.t("Thu gọn", "Collapse") : I18n.t("Xem tất cả", "Show all")
-                            font.pixelSize: Theme.fontSmall
-                            color: Theme.zaloBlue
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.showAllMembers = !root.showAllMembers
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(4)
+                            anchors.rightMargin: Theme.dp(4)
+                            spacing: Theme.dp(8)
+                            ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: I18n.t("Thành viên", "Members") + " (" + Math.max(ZaloClient.currentConversationMemberCount, root.membersCount) + ")"
+                                font.weight: Font.DemiBold
                             }
+                            ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
                         }
                     }
 
@@ -1184,14 +1213,13 @@ Rectangle {
                     ListView {
                         id: membersList
                         Layout.fillWidth: true
-                        Layout.preferredHeight: root.showAllMembers ? Math.min(contentHeight, Theme.dp(360)) : contentHeight
+                        Layout.preferredHeight: contentHeight
                         clip: true
-                        interactive: root.showAllMembers && contentHeight > height
+                        interactive: false
                         boundsBehavior: Flickable.StopAtBounds
                         cacheBuffer: 160
                         reuseItems: true
-                        model: root.showAllMembers ? root.members : root.memberPreview
-                        T.ScrollBar.vertical: ZScrollBar { policy: root.showAllMembers && membersList.contentHeight > membersList.height ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff }
+                        model: root.memberPreview
                         delegate: Rectangle {
                             id: memberRow
                             MemberView {
@@ -1346,12 +1374,31 @@ Rectangle {
                     Layout.rightMargin: 16
                     spacing: 8
 
-                    RowLayout {
-                        spacing: 8
-                        ZIcon { name: "image"; size: 16; color: Theme.zaloBlue }
-                        ZText {
-                            text: I18n.t("Ảnh/Video", "Photos/Videos") + " (" + root.sharedMediaCount + ")"
-                            font.weight: Font.DemiBold
+                    Rectangle {
+                        objectName: "infoSectionMedia"
+                        Layout.fillWidth: true
+                        implicitHeight: Theme.dp(32)
+                        radius: Theme.radiusSmall
+                        color: mediaHdrMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        MouseArea {
+                            id: mediaHdrMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.detailSection = "media"
+                        }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(4)
+                            anchors.rightMargin: Theme.dp(4)
+                            spacing: Theme.dp(8)
+                            ZIcon { name: "image"; size: 16; color: Theme.zaloBlue }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: I18n.t("Ảnh/Video", "Photos/Videos") + " (" + root.sharedMediaCount + ")"
+                                font.weight: Font.DemiBold
+                            }
+                            ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
                         }
                     }
                     GridLayout {
@@ -1361,7 +1408,7 @@ Rectangle {
                         columnSpacing: 4
                         rowSpacing: 4
                         Repeater {
-                            model: Math.min(12, root.sharedMediaCount)
+                            model: Math.min(8, root.sharedMediaCount)
                             delegate: Item {
                                 id: mediaCell
                                 required property int index
@@ -1418,16 +1465,35 @@ Rectangle {
                         color: ThemeManager.borderColor
                     }
 
-                    RowLayout {
-                        spacing: 8
-                        ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
-                        ZText {
-                            text: I18n.t("File", "Files") + " (" + root.sharedFilesCount + ")"
-                            font.weight: Font.DemiBold
+                    Rectangle {
+                        objectName: "infoSectionFiles"
+                        Layout.fillWidth: true
+                        implicitHeight: Theme.dp(32)
+                        radius: Theme.radiusSmall
+                        color: filesHdrMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        MouseArea {
+                            id: filesHdrMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.detailSection = "files"
+                        }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(4)
+                            anchors.rightMargin: Theme.dp(4)
+                            spacing: Theme.dp(8)
+                            ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: I18n.t("File", "Files") + " (" + root.sharedFilesCount + ")"
+                                font.weight: Font.DemiBold
+                            }
+                            ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
                         }
                     }
                     Repeater {
-                        model: Math.min(5, root.sharedFilesCount)
+                        model: Math.min(3, root.sharedFilesCount)
                         delegate: ZText {
                             id: fileLine
                             required property int index
@@ -1455,16 +1521,35 @@ Rectangle {
                         color: ThemeManager.borderColor
                     }
 
-                    RowLayout {
-                        spacing: 8
-                        ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
-                        ZText {
-                            text: I18n.t("Link", "Links") + " (" + root.sharedLinksCount + ")"
-                            font.weight: Font.DemiBold
+                    Rectangle {
+                        objectName: "infoSectionLinks"
+                        Layout.fillWidth: true
+                        implicitHeight: Theme.dp(32)
+                        radius: Theme.radiusSmall
+                        color: linksHdrMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        MouseArea {
+                            id: linksHdrMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.detailSection = "links"
+                        }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(4)
+                            anchors.rightMargin: Theme.dp(4)
+                            spacing: Theme.dp(8)
+                            ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: I18n.t("Link", "Links") + " (" + root.sharedLinksCount + ")"
+                                font.weight: Font.DemiBold
+                            }
+                            ZIcon { name: "chevron_right"; size: 16; color: ThemeManager.secondaryTextColor }
                         }
                     }
                     Repeater {
-                        model: Math.min(5, root.sharedLinksCount)
+                        model: Math.min(3, root.sharedLinksCount)
                         delegate: ZText {
                             id: linkLine
                             required property int index
@@ -1487,6 +1572,43 @@ Rectangle {
                 }
 
                 Item { Layout.preferredHeight: 12 }
+            }
+        }
+
+        Loader {
+            id: detailLoader
+            objectName: "infoDetailLoader"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            active: root.detailSection !== ""
+            visible: active
+            sourceComponent: ConversationInfoDetailView {
+                section: root.detailSection
+                reminders: ZaloClient.reminders
+                members: root.members
+                totalMemberCount: ZaloClient.currentConversationMemberCount
+                myRole: root.myRole
+                sharedMedia: root.sharedMedia
+                sharedFiles: root.sharedFiles
+                sharedLinks: root.sharedLinks
+                onBackRequested: root.detailSection = ""
+                onAddReminderRequested: reminderDialog.open()
+                onDeleteReminderRequested: function(id: string): void {
+                    removeReminderConfirm.pendingId = id;
+                    removeReminderConfirm.open();
+                }
+                onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
+                onMemberMenuRequested: function(anchor: Item, id: string, name: string, role: string): void {
+                    const menuWidth = memberMenu.width;
+                    memberMenu.targetMemberId = id;
+                    memberMenu.targetMemberName = name;
+                    memberMenu.targetMemberRole = role;
+                    const px = PopupPlacement.mapX(anchor, T.Overlay.overlay, anchor.width, anchor.height);
+                    const py = PopupPlacement.mapY(anchor, T.Overlay.overlay, anchor.width, anchor.height);
+                    memberMenu.x = px - menuWidth;
+                    memberMenu.y = py + Theme.dp(4);
+                    memberMenu.open();
+                }
             }
         }
     }

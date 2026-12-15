@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Midnight Blue Dark Theme:** a deep navy dark variant joins Standard, Pitch Black and High Contrast in Appearance settings.
 - **Accent Colour:** choose from ten accent colours in Light and Dark modes while keeping text and links readable.
 - **Community Badge & Settings:** Community groups show a Community indicator in Conversation info and Group management, hide the Upgrade to Community button once upgraded, and show the member-list privacy lock only for Communities.
+- **Conversation Info Detail View:** Reminders, Members, Photos/Videos, Files and Links show compact previews in Conversation info; clicking any section header opens its full list inside the panel with a Back button and search bar.
 
 ### Changed
 

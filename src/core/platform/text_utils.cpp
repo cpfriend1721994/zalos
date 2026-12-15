@@ -146,6 +146,50 @@ QVariantList TextUtils::sliceList(const QVariantList& list, int from, int to) co
     return out;
 }
 
+namespace {
+QString foldVietnameseSearch(const QString& input) {
+    QString out;
+    const QString decomposed = input.normalized(QString::NormalizationForm_KD);
+    out.reserve(decomposed.size());
+    for (const QChar ch : decomposed) {
+        if (ch.category() == QChar::Mark_NonSpacing) continue;
+        if (ch == QChar(0x0111) || ch == QChar(0x0110)) out.append(QLatin1Char('d'));
+        else out.append(ch.toLower());
+    }
+    return out;
+}
+}
+
+QVariantList TextUtils::filterInfoItems(const QVariantList& list, const QString& kind, const QString& query) const {
+    const QString trimmed = query.trimmed();
+    if (trimmed.isEmpty()) return list;
+    const QString needle = foldVietnameseSearch(trimmed);
+    if (needle.isEmpty()) return list;
+    QVariantList out;
+    for (const QVariant& entry : list) {
+        const QVariantMap map = entry.toMap();
+        bool matched = false;
+        if (kind == QLatin1String("reminders")) {
+            matched = foldVietnameseSearch(map.value(QStringLiteral("title")).toString()).contains(needle);
+        } else if (kind == QLatin1String("members")) {
+            matched = foldVietnameseSearch(map.value(QStringLiteral("name")).toString()).contains(needle)
+                   || foldVietnameseSearch(map.value(QStringLiteral("id")).toString()).contains(needle);
+        } else if (kind == QLatin1String("files") || kind == QLatin1String("links")) {
+            matched = foldVietnameseSearch(map.value(QStringLiteral("title")).toString()).contains(needle)
+                   || foldVietnameseSearch(map.value(QStringLiteral("url")).toString()).contains(needle);
+        } else if (kind == QLatin1String("media")) {
+            const bool isVideo = map.value(QStringLiteral("isVideo")).toBool();
+            matched = foldVietnameseSearch(map.value(QStringLiteral("title")).toString()).contains(needle)
+                   || foldVietnameseSearch(map.value(QStringLiteral("url")).toString()).contains(needle)
+                   || foldVietnameseSearch(map.value(QStringLiteral("thumb")).toString()).contains(needle)
+                   || (isVideo && (needle == QLatin1String("video") || needle == QLatin1String("clip")))
+                   || (!isVideo && (needle == QLatin1String("anh") || needle == QLatin1String("photo") || needle == QLatin1String("image")));
+        }
+        if (matched) out.append(entry);
+    }
+    return out;
+}
+
 QVariantMap TextUtils::toggledKey(const QVariantMap& map, const QString& key) const {
     QVariantMap next;
     for (auto it = map.cbegin(); it != map.cend(); ++it) {

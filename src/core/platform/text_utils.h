@@ -36,6 +36,7 @@ public:
     Q_INVOKABLE QString urlEncode(const QString& text) const;
     Q_INVOKABLE QString urlText(const QVariant& url) const;
     Q_INVOKABLE QVariantList sliceList(const QVariantList& list, int from, int to) const;
+    Q_INVOKABLE QVariantList filterInfoItems(const QVariantList& list, const QString& kind, const QString& query) const;
     Q_INVOKABLE QVariantMap toggledKey(const QVariantMap& map, const QString& key) const;
     Q_INVOKABLE int keyCount(const QVariantMap& map) const;
     Q_INVOKABLE double reminderMs(const QString& dateText, const QString& timeText) const;
