@@ -13,6 +13,8 @@ Rectangle {
 
     readonly property string currentTab: ZaloClient.currentNavigationTab
     readonly property bool compact: width < Theme.railWidth
+    property bool portraitWindow: false
+    readonly property bool clickOnlyMenus: root.compact || root.portraitWindow
     readonly property int buttonSize: compact ? Theme.dp(40) : Theme.dp(48)
     readonly property int iconSize: compact ? 22 : 24
     readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labelRows.count > 0
@@ -271,9 +273,11 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
                 onClicked: {
-                    if (!accountMenu.opened) accountMenu.open();
+                    if (root.clickOnlyMenus) accountMenu.toggle();
+                    else if (!accountMenu.opened) accountMenu.open();
                 }
                 onContainsMouseChanged: {
+                    if (root.clickOnlyMenus) return;
                     if (containsMouse) {
                         if (!accountMenu.opened) accountMenu.open();
                     } else {
@@ -329,6 +333,7 @@ Rectangle {
             tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
             active: snipMenu.opened
             onHoveredChanged: {
+                if (root.clickOnlyMenus) return;
                 if (hovered) {
                     if (!snipMenu.opened) snipMenu.open();
                 } else {
@@ -336,7 +341,8 @@ Rectangle {
                 }
             }
             onClicked: {
-                if (!snipMenu.opened) snipMenu.open();
+                if (root.clickOnlyMenus) snipMenu.toggle();
+                else if (!snipMenu.opened) snipMenu.open();
             }
         }
 
@@ -401,6 +407,7 @@ Rectangle {
             tip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: bizMenu.opened
             onHoveredChanged: {
+                if (root.clickOnlyMenus) return;
                 if (hovered) {
                     if (!bizMenu.opened) bizMenu.open();
                 } else {
@@ -408,7 +415,8 @@ Rectangle {
                 }
             }
             onClicked: {
-                if (!bizMenu.opened) bizMenu.open();
+                if (root.clickOnlyMenus) bizMenu.toggle();
+                else if (!bizMenu.opened) bizMenu.open();
             }
         }
     }
@@ -527,7 +535,7 @@ Rectangle {
             spacing: Theme.dp(2)
             HoverHandler {
                 id: accountMenuHover
-                onHoveredChanged: if (!hovered) accountLeaveTimer.restart()
+                onHoveredChanged: if (!hovered && !root.clickOnlyMenus) accountLeaveTimer.restart()
             }
 
                 Rectangle {
@@ -644,7 +652,7 @@ Rectangle {
             spacing: Theme.dp(2)
             HoverHandler {
                 id: snipMenuHover
-                onHoveredChanged: if (!hovered) snipLeaveTimer.restart()
+                onHoveredChanged: if (!hovered && !root.clickOnlyMenus) snipLeaveTimer.restart()
             }
 
                 ZMenuHeader {
@@ -714,7 +722,7 @@ Rectangle {
             spacing: Theme.dp(2)
             HoverHandler {
                 id: bizMenuHover
-                onHoveredChanged: if (!hovered) bizLeaveTimer.restart()
+                onHoveredChanged: if (!hovered && !root.clickOnlyMenus) bizLeaveTimer.restart()
             }
 
                 ZMenuHeader {

@@ -26,6 +26,8 @@ class GroupAdmin : public QObject {
     Q_PROPERTY(bool isOwner READ isOwner NOTIFY manageChanged FINAL)
     Q_PROPERTY(QVariantMap link READ link NOTIFY linkChanged FINAL)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool isCommunity READ isCommunity NOTIFY groupMetaChanged FINAL)
+    Q_PROPERTY(int maxMember READ maxMember NOTIFY groupMetaChanged FINAL)
     Q_PROPERTY(QVariantList pending READ pending NOTIFY pendingChanged FINAL)
     Q_PROPERTY(bool pendingLoaded READ pendingLoaded NOTIFY pendingChanged FINAL)
     Q_PROPERTY(QVariantList blocked READ blocked NOTIFY blockedChanged FINAL)
@@ -58,6 +60,10 @@ public:
     Q_INVOKABLE QVariantMap settingsFor(const QString& groupId) const;
     Q_INVOKABLE bool canEditInfo(const QString& groupId) const;
     Q_INVOKABLE bool canAddMembers(const QString& groupId) const;
+    Q_INVOKABLE bool isCommunityFor(const QString& groupId) const;
+    Q_INVOKABLE int maxMemberFor(const QString& groupId) const;
+    bool isCommunity() const;
+    int maxMember() const;
     Q_INVOKABLE void copyLinkFor(const QString& groupId);
     QVariantList pending() const { return m_pending; }
     bool pendingLoaded() const { return m_pendingLoaded; }
@@ -67,6 +73,7 @@ public:
     QVariantMap preview() const { return m_preview; }
 
     void rememberSettings(const QString& groupId, const QJsonObject& setting);
+    void rememberGroupMeta(const QString& groupId, int type, int subType, int maxMember);
     QJsonObject settingsOf(const QString& groupId) const { return m_settings.value(groupId); }
     void reset();
 
@@ -101,6 +108,7 @@ signals:
     void manageChanged();
     void linkChanged();
     void settingsChanged();
+    void groupMetaChanged();
     void pendingChanged();
     void blockedChanged();
     void joinChanged();
@@ -121,8 +129,18 @@ private:
     void applyPreview(const QString& link, const QJsonObject& data);
     static QStringList invitedGroups(const QJsonObject& data, QStringList* failed);
 
+    struct GroupMeta {
+        int type{0};
+        int subType{0};
+        int maxMember{0};
+        bool operator==(const GroupMeta&) const = default;
+    };
+
     Hooks m_hooks;
     QHash<QString, QJsonObject> m_settings;
+    QHash<QString, QJsonObject> m_confirmedSettings;
+    QHash<QString, quint64> m_settingGen;
+    QHash<QString, GroupMeta> m_groupMeta;
     int m_settingsRevision{0};
 
     QString m_groupId;

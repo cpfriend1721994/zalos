@@ -13,7 +13,6 @@ QtObject {
     readonly property color badgeRed: ThemeManager.badgeColor
     readonly property color goldStar: "#F5A623"
 
-    readonly property bool _dark: ThemeManager.isDarkMode
     readonly property color accent: ThemeManager.uiAccentColor
     readonly property color activeness: ThemeManager.activenessColor
     readonly property color inactiveSubtle: ThemeManager.inactiveSubtleColor
@@ -27,7 +26,7 @@ QtObject {
     readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColorHex() + ";text-decoration:none}</style>"
     readonly property color mediaPlaceholder: ThemeManager.mediaPlaceholderColor
     readonly property color mediaHover: "#33000000"
-    readonly property color timestampPill: _dark ? "#0DFFFFFF" : "#80000000"
+    readonly property color timestampPill: ThemeManager.timestampColor
     readonly property color reactionBackground: ThemeManager.reactionSurfaceColor
     readonly property color dropOverlay: ThemeManager.dropOverlayColor
     readonly property color downloadedGreen: "#2B974F"

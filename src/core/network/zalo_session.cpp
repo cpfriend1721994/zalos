@@ -103,7 +103,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
     connect(&m_wsReconnectTimer, &QTimer::timeout, this, &ZaloSession::connectRealtime);
 
     m_queueCursorSaveTimer.setSingleShot(true);
-    m_queueCursorSaveTimer.setInterval(1500);
+    m_queueCursorSaveTimer.setInterval(15000);
     connect(&m_queueCursorSaveTimer, &QTimer::timeout, this, &ZaloSession::saveQueueCursors);
 }
 

@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.6] - 2026-12-15
+
+### Added
+
+- **Midnight Blue Dark Theme:** a deep navy dark variant joins Standard, Pitch Black and High Contrast in Appearance settings.
+- **Accent Colour:** choose from ten accent colours in Light and Dark modes while keeping text and links readable.
+- **Community Badge & Settings:** Community groups show a Community indicator in Conversation info and Group management, hide the Upgrade to Community button once upgraded, and show the member-list privacy lock only for Communities.
+
+### Changed
+
+- **Light & Dark Surface Contrast:** refined surface and card layering across Light and Dark modes so panels, cards, inputs and menus separate cleanly.
+- **Zalo Dark Style Row:** all four Zalo Dark style options sit on a single row in wide settings windows.
+- **Group Management & Actions:** Group management sizes to fit its options without scrolling on standard windows; the chat header removes the duplicate Add member button, and Add to groups uses its own icon distinct from Create group.
+- **Compact Navigation Menus:** in narrow or portrait windows, navigation rail menus open and close on click instead of opening on hover.
+- **Profile & Panel Polish:** My Documents profile shows its cloud icon with a fixed blue fallback, Official Accounts use the same tonal badge colour as other profiles and show Share contact card in the chat header, Reminders use a flat monochrome icon, and Group management separates Group mode with a divider.
+
+### Fixed
+
+- **Group Settings Toggles:** toggling several group settings in quick succession no longer reverts an earlier toggle, and group setting changes from other devices update the composer lock immediately.
+- **Community Upgrade:** community upgrade requests now follow the app language and show a clear message when the owned-community limit is reached.
+- **Seen Status in Backups:** `.zbak` backup restore now merges seen-by lists into existing messages instead of skipping them, stays compatible with older `.zbak` files, and preserves direct-chat seen status across restarts.
+- **Chat Text Overflow:** long messages, photo captions, reply quotes, recalled notices, call cards, polls and indented text no longer overflow outside chat bubbles or narrow chat panes.
+
+### Optimized
+
+- **Eliminated Periodic UI Stutter:** scoped the 60-second relative timestamp ticker to recent conversations, coalesced online presence updates into range changes, debounced background queue cursor and media archive stats flushes, silenced the 15-minute background profile refresh when conversations are already loaded, and paused animated image layers and spinners while hidden.
+
 ## [1.5.5] - 2026-12-14
 
 ### Added

@@ -2640,7 +2640,7 @@ Rectangle {
                 }
                 ZMenuRow {
                     visible: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup
-                    icon: "group_add"
+                    icon: "add_to_group"
                     label: I18n.t("Thêm vào nhóm", "Add to groups")
                     onTriggered: {
                         headerMoreMenu.close();

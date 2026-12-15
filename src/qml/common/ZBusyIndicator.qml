@@ -28,7 +28,7 @@ T.BusyIndicator {
             to: 360
             duration: 900
             loops: Animation.Infinite
-            running: control.running && control.visible
+            running: control.running && control.visible && UiWindow.showing
         }
         Connections {
             target: ThemeManager

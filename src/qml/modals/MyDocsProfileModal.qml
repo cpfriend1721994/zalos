@@ -125,6 +125,7 @@ Item {
                     ZAvatar {
                         Layout.alignment: Qt.AlignHCenter
                         size: 84
+                        avatarUrl: ZaloClient.myCloudAvatar !== "" ? ZaloClient.myCloudAvatar : ZaloClient.currentConversationAvatar
                         name: "My Documents"
                     }
 

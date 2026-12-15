@@ -46,7 +46,7 @@ Item {
 
     component SectionTitle: ZText {
         Layout.fillWidth: true
-        Layout.topMargin: 6
+        Layout.topMargin: Theme.dp(2)
         font.pixelSize: Theme.fontBodyLarge
         font.weight: Font.DemiBold
     }
@@ -57,6 +57,7 @@ Item {
         required property string sVi
         required property string sEn
         required property bool sInverted
+        visible: settingRow.sKey !== "lockViewMember" || ZaloClient.groupAdmin.isCommunity
         Layout.fillWidth: true
         spacing: 12
         readonly property bool serverValue: ZaloClient.social.groupSettings.flag(settingRow.sKey)
@@ -103,8 +104,8 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - Theme.dp(32), Theme.dp(520))
-        height: Math.min(root.height - Theme.dp(40), Theme.dp(680))
+        width: Math.min(root.width - Theme.dp(32), Theme.dp(560))
+        height: Math.min(root.height - Theme.dp(24), manageHeader.implicitHeight + manageBody.implicitHeight + Theme.dp(44))
         radius: Theme.dp(12)
         color: ThemeManager.surfaceColor
         border.color: ThemeManager.borderColor
@@ -113,10 +114,11 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: Theme.dp(20)
-            spacing: Theme.dp(12)
+            anchors.margins: Theme.dp(16)
+            spacing: Theme.dp(8)
 
             RowLayout {
+                id: manageHeader
                 Layout.fillWidth: true
                 spacing: 8
                 ZIcon { name: "settings"; size: 20; color: Theme.zaloBlue }
@@ -164,8 +166,9 @@ Item {
                 contentWidth: availableWidth
 
                 ColumnLayout {
+                    id: manageBody
                     width: scroll.availableWidth
-                    spacing: 10
+                    spacing: Theme.dp(6)
 
                     SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
                     RowLayout {
@@ -264,6 +267,7 @@ Item {
                     }
                     Repeater { model: root.settingsKnown ? memberRightsModel : 0; delegate: SettingRow {} }
 
+                    Rectangle { visible: root.settingsKnown; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
                     SectionTitle { visible: root.settingsKnown; text: I18n.t("Chế độ nhóm", "Group mode") }
                     Repeater { model: root.settingsKnown ? groupModesModel : 0; delegate: SettingRow {} }
 
@@ -344,8 +348,39 @@ Item {
                     }
                     Item { Layout.preferredHeight: 4 }
 
+                    Rectangle {
+                        visible: ZaloClient.groupAdmin.isCommunity
+                        Layout.fillWidth: true
+                        implicitHeight: communityStatusRow.implicitHeight + Theme.dp(16)
+                        radius: Theme.radiusSmall
+                        color: ThemeManager.inputFillColor
+                        border.color: ThemeManager.borderColor
+                        border.width: 1
+
+                        RowLayout {
+                            id: communityStatusRow
+                            anchors.fill: parent
+                            anchors.margins: Theme.dp(8)
+                            spacing: Theme.dp(8)
+                            ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
+                            ZText {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                font.pixelSize: Theme.fontSmall
+                                color: ThemeManager.secondaryTextColor
+                                text: ZaloClient.groupAdmin.maxMember > 0
+                                      ? I18n.t("Nhóm này đang hoạt động ở chế độ Cộng đồng (tối đa ",
+                                               "This group is a Community (up to ")
+                                        + ZaloClient.groupAdmin.maxMember
+                                        + I18n.t(" thành viên).", " members).")
+                                      : I18n.t("Nhóm này đang hoạt động ở chế độ Cộng đồng.",
+                                               "This group is a Community.")
+                            }
+                        }
+                    }
+
                     ZButton {
-                        visible: ZaloClient.groupAdmin.isOwner
+                        visible: ZaloClient.groupAdmin.isOwner && !ZaloClient.groupAdmin.isCommunity
                         Layout.fillWidth: true
                         variant: "secondary"
                         iconName: "group_add"

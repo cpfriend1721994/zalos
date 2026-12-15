@@ -155,7 +155,7 @@ Item {
     readonly property bool bubbleless: (isPhoto && text === "" && quoteText === "") || isSticker
     readonly property bool contactBubbleless: isContactCard && !isRecalled
     readonly property bool isJumboEmoji: jumboEmojiSize > 0 && !hasCard && !isRecalled && quoteMsgId === "" && quoteText === ""
-    readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
+    readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(Theme.dp(120), msgRow.listWidth - Theme.dp(72)), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
     function menuInfo(): var {
         return { id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
@@ -957,15 +957,11 @@ Item {
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     radius: Theme.dp(8)
+                    topLeftRadius: msgRow.isPhoto ? 0 : Theme.dp(8)
+                    topRightRadius: msgRow.isPhoto ? 0 : Theme.dp(8)
                     color: (msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
                     border.color: msgRow.isSearchHit ? Theme.zaloBlue : ((msgRow.mine || msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : ThemeManager.borderColor)
                     border.width: msgRow.isSearchHit ? 2 : ((msgRow.isJumboEmoji || msgRow.contactBubbleless) ? 0 : 1)
-                    Rectangle {
-                        visible: msgRow.isPhoto
-                        width: bubbleRect.width
-                        height: Theme.dp(8)
-                        color: bubbleRect.color
-                    }
 
                     MouseArea {
                         anchors.fill: parent
@@ -986,7 +982,8 @@ Item {
                             active: msgRow.quoteMsgId !== "" || msgRow.quoteText !== ""
                             visible: active
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 160
+                            Layout.minimumWidth: Math.min(160, msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax)
+                            Layout.maximumWidth: bubbleRect.innerMax
                             sourceComponent: Rectangle {
                                 id: quoteCard
                                 implicitHeight: quoteCol.implicitHeight + 10
@@ -1300,6 +1297,7 @@ Item {
                         Loader {
                             active: msgRow.isCall
                             visible: active
+                            Layout.maximumWidth: bubbleRect.innerMax
                             sourceComponent: ChatCallCard {
                                 extra: extraView
                                 isCall: msgRow.isCall
@@ -1311,13 +1309,15 @@ Item {
                         TextEdit {
                             id: msgText
                             visible: !msgRow.hasCard && msgRow.text !== "" && !msgRow.isRecalled
-                            Layout.preferredWidth: Math.min(implicitWidth, bubbleRect.innerMax)
+                            Layout.preferredWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : Math.min(implicitWidth, bubbleRect.innerMax)
+                            Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax
                             Layout.fillWidth: msgRow.isPhoto
                             readOnly: true
                             selectByMouse: true
                             persistentSelection: false
                             textFormat: TextEdit.RichText
-                            wrapMode: TextEdit.Wrap
+                            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                            clip: true
                             text: msgText.visible ? Theme.linkStyle + msgRow.richText : ""
                             font.family: Theme.fontFamily
                             font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
@@ -1336,6 +1336,8 @@ Item {
                         }
                         ZText {
                             visible: msgRow.isRecalled
+                            Layout.maximumWidth: bubbleRect.innerMax
+                            wrapMode: Text.Wrap
                             text: extraView.recall === "delete"
                                   ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
                                   : (extraView.recall === "undo"
@@ -1593,9 +1595,9 @@ Item {
                                     Rectangle {
                                         visible: groupSeenRow.uidCount > 4
                                         z: 20
-                                        width: 16
-                                        height: 16
-                                        radius: 8
+                                        width: Theme.dp(16)
+                                        height: Theme.dp(16)
+                                        radius: width / 2
                                         color: ThemeManager.hoverColor
                                         border.color: ThemeManager.surfaceColor
                                         border.width: 1

@@ -2,8 +2,13 @@
 #include <QGuiApplication>
 #include <QFont>
 #include <QSignalSpy>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QUuid>
 
 #include "core/network/zalo_client.h"
+#include "core/offline/offline_store.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
@@ -41,13 +46,13 @@ private slots:
         QCOMPARE(theme.themeMode(), 0);
         QCOMPARE(theme.isDarkMode(), false);
         QCOMPARE(theme.railBackgroundColor(), QColor("#005AE0"));
-        QCOMPARE(theme.backgroundColor(), QColor("#FFFFFF"));
+        QCOMPARE(theme.backgroundColor(), QColor("#F8F9FB"));
 
         theme.setThemeMode(1);
         QCOMPARE(theme.themeMode(), 1);
         QCOMPARE(theme.isDarkMode(), true);
-        QCOMPARE(theme.railBackgroundColor(), QColor("#121416"));
-        QCOMPARE(theme.backgroundColor(), QColor("#22262B"));
+        QCOMPARE(theme.railBackgroundColor(), QColor("#111317"));
+        QCOMPARE(theme.backgroundColor(), QColor("#1C2026"));
         QCOMPARE(theme.chatBubbleMine(), QColor("#1F344D"));
 
         theme.toggleTheme();
@@ -103,8 +108,8 @@ private slots:
             theme.toggleTheme();
             QCOMPARE(theme.chatBackgroundColor(), QColor("#000000"));
 
-            QCOMPARE(theme.previewColor(ThemeManager::ZaloLight, ThemeManager::LightStandard, "surface"), QColor("#FFFFFF"));
-            QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkStandard, "chat"), QColor("#16191D"));
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloLight, ThemeManager::LightStandard, "surface"), QColor("#F8F9FB"));
+            QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkStandard, "chat"), QColor("#15181C"));
             QCOMPARE(theme.previewColor(ThemeManager::ZaloDark, ThemeManager::DarkBlack, "rail"), QColor("#000000"));
             QVERIFY(!theme.previewColor(ThemeManager::SystemTheme, 0, "chat").isValid());
             QVERIFY(!theme.previewColor(ThemeManager::ZaloDark, 0, "unknown").isValid());
@@ -314,6 +319,147 @@ private slots:
         tray.setUnreadCount(100);
         tray.setUnreadCount(150, true);
         tray.setUnreadCount(0);
+    }
+
+    void testMergeLegacySnapshotWithoutSeenUidsOrExpireOn() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString legacyPath = tmp.filePath("legacy.db");
+        const QString connName = QStringLiteral("legacy_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", connName);
+            db.setDatabaseName(legacyPath);
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("CREATE TABLE conversations (id TEXT PRIMARY KEY, name TEXT, last_message TEXT, "
+                           "timestamp_str TEXT, unread_count INTEGER DEFAULT 0, is_online INTEGER DEFAULT 0, "
+                           "is_pinned INTEGER DEFAULT 0, avatar_url TEXT, category TEXT DEFAULT 'all', "
+                           "sender_prefix TEXT DEFAULT '', last_ts INTEGER DEFAULT 0, is_group INTEGER DEFAULT 0, "
+                           "is_muted INTEGER DEFAULT 0, member_count INTEGER DEFAULT 0);"));
+            QVERIFY(q.exec("CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT, avatar TEXT, "
+                           "is_group INTEGER DEFAULT 0, member_count INTEGER DEFAULT 0, is_friend INTEGER DEFAULT 0);"));
+            QVERIFY(q.exec("CREATE TABLE read_points (conv_id TEXT PRIMARY KEY, msg_id TEXT NOT NULL);"));
+            QVERIFY(q.exec("CREATE TABLE reactions (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
+                           "ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, uid));"));
+            QVERIFY(q.exec("CREATE TABLE reaction_events (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
+                           "event_id TEXT NOT NULL, ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, event_id));"));
+            QVERIFY(q.exec("CREATE TABLE unread_reactions (conv_id TEXT NOT NULL, msg_id TEXT NOT NULL, "
+                           "event_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, ts INTEGER DEFAULT 0, "
+                           "PRIMARY KEY (conv_id, msg_id, event_id));"));
+            QVERIFY(q.exec("CREATE TABLE messages (id TEXT PRIMARY KEY, conv_id TEXT, sender_name TEXT, text TEXT, "
+                           "time_str TEXT, is_mine INTEGER, is_e2ee INTEGER, reaction TEXT, message_type TEXT, "
+                           "media_url TEXT, ts INTEGER, sender_id TEXT DEFAULT '', sender_avatar TEXT DEFAULT '', "
+                           "status TEXT DEFAULT '', is_recalled INTEGER DEFAULT 0, cli_msg_id TEXT DEFAULT '', "
+                           "quote_msg_id TEXT DEFAULT '', quote_sender TEXT DEFAULT '', quote_text TEXT DEFAULT '', "
+                           "is_group INTEGER DEFAULT 0, raw BLOB, href TEXT DEFAULT '', file_size INTEGER DEFAULT 0);"));
+            QVERIFY(q.exec("INSERT INTO conversations (id, name, last_message, timestamp_str, last_ts) "
+                           "VALUES ('c-legacy', 'Legacy', 'hi', '10:00', 1000);"));
+            QVERIFY(q.exec("INSERT INTO profiles (id, name, avatar) VALUES ('c-legacy', 'Legacy', '');"));
+            QVERIFY(q.exec("INSERT INTO messages (id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, "
+                           "reaction, message_type, media_url, ts, sender_id, status) "
+                           "VALUES ('m-legacy-1', 'c-legacy', 'Legacy', 'hi', '10:00', 0, 0, '', 'text', '', 1000, 'c-legacy', '');"));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase(connName);
+
+        Zalos::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        const auto res = store.mergeFromSnapshot(legacyPath);
+        QVERIFY2(res.ok, qPrintable(res.error));
+        QCOMPARE(res.conversationsAdded, 1);
+        QCOMPARE(res.messagesAdded, 1);
+        const auto loaded = store.loadMessages("c-legacy");
+        QCOMPARE(loaded.size(), 1);
+        QCOMPARE(loaded.first().id, QString("m-legacy-1"));
+        QCOMPARE(loaded.first().text, QString("hi"));
+    }
+
+    void testMergeUnionsSeenUidsAndUpgradesStatus() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Zalos::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+
+        MessageItem m1;
+        m1.id = "m-seen-1";
+        m1.senderId = "me";
+        m1.text = "hello";
+        m1.isMine = true;
+        m1.ts = 1000;
+        m1.status = "delivered";
+        m1.seenUids = {"101", "102"};
+        QVERIFY(store.saveMessage("g-seen", m1, {}, true));
+
+        m1.seenUids = {"0", "102", "103"};
+        QVERIFY(store.saveMessage("g-seen", m1, {}, true));
+
+        MessageItem m2;
+        m2.id = "m-seen-2";
+        m2.senderId = "me";
+        m2.text = "second";
+        m2.isMine = true;
+        m2.ts = 2000;
+        m2.status = "sent";
+        QVERIFY(store.saveMessage("g-seen", m2, {}, true));
+
+        const QString snapPath = tmp.filePath("snap.db");
+        {
+            Zalos::Core::Offline::ZaloOfflineStore snap;
+            QVERIFY(snap.initializeDatabase(snapPath));
+            MessageItem sm1 = m1;
+            sm1.status = "sent";
+            sm1.seenUids = {"104", "101", "0"};
+            QVERIFY(snap.saveMessage("g-seen", sm1, {}, true));
+
+            MessageItem sm2 = m2;
+            sm2.status = "seen";
+            sm2.seenUids.clear();
+            QVERIFY(snap.saveMessage("g-seen", sm2, {}, true));
+        }
+
+        const auto res = store.mergeFromSnapshot(snapPath);
+        QVERIFY2(res.ok, qPrintable(res.error));
+
+        const auto loaded = store.loadMessages("g-seen");
+        QCOMPARE(loaded.size(), 2);
+        QCOMPARE(loaded[0].id, QString("m-seen-1"));
+        QCOMPARE(loaded[0].seenUids, QStringList({"101", "102", "103", "104"}));
+        QCOMPARE(loaded[0].status, QString("seen"));
+        QCOMPARE(loaded[1].id, QString("m-seen-2"));
+        QCOMPARE(loaded[1].status, QString("seen"));
+    }
+
+    void testMarkDirectSeenUpTo() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Zalos::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+
+        auto makeMsg = [](const QString& id, qint64 ts, bool mine, const QString& status) {
+            MessageItem m;
+            m.id = id;
+            m.ts = ts;
+            m.isMine = mine;
+            m.senderId = mine ? QString("me") : QString("peer");
+            m.text = id;
+            m.status = status;
+            return m;
+        };
+        QVERIFY(store.saveMessage("u-peer", makeMsg("d1", 1000, true, "sent"), {}, false));
+        QVERIFY(store.saveMessage("u-peer", makeMsg("d2", 2000, true, "delivered"), {}, false));
+        QVERIFY(store.saveMessage("u-peer", makeMsg("d3", 3000, true, "sent"), {}, false));
+        QVERIFY(store.saveMessage("u-peer", makeMsg("d4", 1500, false, "delivered"), {}, false));
+
+        QVERIFY(store.markDirectSeenUpTo("u-peer", "d2"));
+
+        const auto loaded = store.loadMessages("u-peer");
+        QCOMPARE(loaded.size(), 4);
+        QHash<QString, QString> statuses;
+        for (const auto& m : loaded) statuses.insert(m.id, m.status);
+        QCOMPARE(statuses.value("d1"), QString("seen"));
+        QCOMPARE(statuses.value("d2"), QString("seen"));
+        QCOMPARE(statuses.value("d3"), QString("sent"));
+        QCOMPARE(statuses.value("d4"), QString("delivered"));
     }
 };
 

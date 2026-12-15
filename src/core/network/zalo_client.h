@@ -148,6 +148,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool isLoadingHistory READ isLoadingHistory NOTIFY historyLoadingChanged FINAL)
     Q_PROPERTY(bool isSyncing READ isSyncing NOTIFY syncStateChanged FINAL)
     Q_PROPERTY(QString myCloudId READ myCloudId NOTIFY userProfileChanged FINAL)
+    Q_PROPERTY(QString myCloudAvatar READ myCloudAvatar NOTIFY userProfileChanged FINAL)
     Q_PROPERTY(QString currentConversationStatus READ currentConversationStatus NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationIsTyping READ currentConversationIsTyping NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
@@ -348,6 +349,7 @@ public:
     bool isLoadingHistory() const { return m_loadingHistory; }
     bool isSyncing() const { return m_syncing; }
     QString myCloudId() const;
+    QString myCloudAvatar() const;
     QString currentConversationStatus() const;
     bool currentConversationIsTyping() const;
     bool currentConversationHasPresence() const;
@@ -1168,7 +1170,7 @@ private:
     void onSessionLoginUnavailable(const QString& reason);
     void watchConnectivity();
     void scheduleReconnectProbe();
-    void loadAccountData();
+    void loadAccountData(bool silent = false);
     void preloadRecentThreads();
     void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data, bool replayed);
     void requestMuteSnapshot(int attempt = 0);

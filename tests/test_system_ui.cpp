@@ -518,11 +518,11 @@ private slots:
         themeMgr.setThemeMode(ThemeManager::ZaloDark);
         QTRY_VERIFY(section->isVisible());
         QCOMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkStandard));
-        QCOMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#22262B")));
+        QCOMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#1C2026")));
         click("themeVariantAlternate");
         QTRY_COMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkBlack));
         QCOMPARE(themeMgr.chatBackgroundColor(), QColor(QStringLiteral("#000000")));
-        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#0C0D0F")));
+        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#0B0D10")));
         QCOMPARE(settings.value("appearance/darkVariant").toInt(), int(ThemeManager::DarkBlack));
         QTest::qWait(150);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_dark.png"));
@@ -1918,11 +1918,11 @@ private slots:
         QCOMPARE(tm.pinnedColor().alpha(), 255);
 
         tm.setThemeMode(1);
-        QCOMPARE(tm.railBackgroundColor(), QColor(QStringLiteral("#121416")));
-        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#16191D")));
-        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#22262B")));
-        QCOMPARE(tm.chatBubbleTheir(), QColor(QStringLiteral("#282D33")));
-        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#1D2025")));
+        QCOMPARE(tm.railBackgroundColor(), QColor(QStringLiteral("#111317")));
+        QCOMPARE(tm.chatBackgroundColor(), QColor(QStringLiteral("#15181C")));
+        QCOMPARE(tm.surfaceColor(), QColor(QStringLiteral("#1C2026")));
+        QCOMPARE(tm.chatBubbleTheir(), QColor(QStringLiteral("#242931")));
+        QCOMPARE(tm.cardBackgroundColor(), QColor(QStringLiteral("#242931")));
 
         tm.setThemeMode(2);
         {

@@ -76,7 +76,7 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     connect(m_pumpTimer, &QTimer::timeout, this, &MediaArchive::pumpQueue);
     m_statsTimer = new QTimer(this);
     m_statsTimer->setSingleShot(true);
-    m_statsTimer->setInterval(300);
+    m_statsTimer->setInterval(3000);
     connect(m_statsTimer, &QTimer::timeout, this, &MediaArchive::refreshStatsNow);
 }
 

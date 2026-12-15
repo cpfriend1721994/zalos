@@ -267,6 +267,10 @@ Rectangle {
         root.refreshTtl();
     }
     readonly property bool isGroupAdmin: root.myRole === "owner" || root.myRole === "admin"
+    readonly property bool isCommunity: {
+        ZaloClient.groupAdmin.isCommunity;
+        return ZaloClient.currentConversationIsGroup && ZaloClient.groupAdmin.isCommunityFor(ZaloClient.currentConversationId);
+    }
     readonly property bool canEditGroupInfo: {
         ZaloClient.groupAdmin.settingsRevision;
         root.myRole;
@@ -841,6 +845,30 @@ Rectangle {
                         }
                     }
 
+                    Rectangle {
+                        visible: root.isCommunity
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: communityBadgeRow.implicitWidth + Theme.dp(16)
+                        implicitHeight: communityBadgeRow.implicitHeight + Theme.dp(6)
+                        radius: Theme.dp(10)
+                        color: ThemeManager.inputFillColor
+                        border.color: ThemeManager.borderColor
+                        border.width: 1
+
+                        RowLayout {
+                            id: communityBadgeRow
+                            anchors.centerIn: parent
+                            spacing: Theme.dp(4)
+                            ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
+                            ZText {
+                                font.pixelSize: Theme.fontCaption
+                                font.weight: Font.Medium
+                                color: ThemeManager.secondaryTextColor
+                                text: I18n.t("Cộng đồng", "Community")
+                            }
+                        }
+                    }
+
                     ZText {
                         id: groupDescText
                         visible: ZaloClient.currentConversationIsGroup && root.groupDesc !== ""
@@ -907,7 +935,7 @@ Rectangle {
                         Layout.preferredWidth: root.quickActionWidth
                         visible: root.showAdd
                         actionEnabled: root.hasConversation
-                        iconName: "group_add"
+                        iconName: "user_add"
                         caption: I18n.t("Thêm thành viên", "Add member")
                         onTriggered: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
                     }
@@ -1039,11 +1067,10 @@ Rectangle {
                                 anchors.leftMargin: Theme.dp(8)
                                 anchors.rightMargin: Theme.dp(4)
                                 spacing: Theme.dp(8)
-                                Text {
-                                    textFormat: Text.PlainText
-                                    font.family: Theme.fontFamily
-                                    text: remRow.emoji !== "" ? remRow.emoji : "⏰"
-                                    font.pixelSize: Theme.fontTitle
+                                ZIcon {
+                                    name: "reminder"
+                                    size: 16
+                                    color: ThemeManager.iconColor
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true

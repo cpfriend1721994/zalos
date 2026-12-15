@@ -120,6 +120,7 @@ public:
     };
     SaveStats saveStats() const { return m_saveStats; }
     bool recordGroupSeen(const QString& msgId, const QString& userId);
+    bool markDirectSeenUpTo(const QString& convId, const QString& msgId);
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
                                               int limit = 2000, qint64 beforeTs = 0);
     QHash<QString, Models::MessageItem> loadLatestMessages(const QStringList& convIds);

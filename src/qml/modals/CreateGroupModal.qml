@@ -174,7 +174,7 @@ Item {
 
                     ZIcon {
                         anchors.centerIn: parent
-                        name: "group_add"
+                        name: root.addMode ? "user_add" : "group_add"
                         size: 20
                         color: ThemeManager.secondaryTextColor
                     }

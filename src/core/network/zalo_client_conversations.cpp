@@ -39,6 +39,18 @@ QString ZaloClient::myCloudId() const {
     return m_apiClient->session()->send2meId();
 }
 
+QString ZaloClient::myCloudAvatar() const {
+    const QString id = myCloudId();
+    if (id.isEmpty()) return {};
+    const QString u = m_users.value(id).avatar;
+    if (!u.isEmpty()) return u;
+    if (m_conversationModel) {
+        const QString c = m_conversationModel->conversation(id).avatarUrl;
+        if (!c.isEmpty()) return c;
+    }
+    return currentConversationIsCloud() ? m_currentConvAvatar : QString();
+}
+
 void ZaloClient::openMyCloud() {
     const QString id = myCloudId();
     if (id.isEmpty()) {

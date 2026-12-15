@@ -251,6 +251,13 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         if (gid == m_currentConvId) emit composerStateChanged();
     } else if (act == "update_setting" || act == "force_sync" || act == "group_type" || act == "new_link"
                || act == "invite_multi" || act == "remove_multi") {
+        if (act == "update_setting") {
+            const QJsonObject groupSetting = data.value("groupSetting").toObject();
+            if (!groupSetting.isEmpty()) {
+                m_groupAdmin->rememberSettings(gid, groupSetting);
+                if (gid == m_currentConvId) emit composerStateChanged();
+            }
+        }
         loadGroupInfo({gid});
     }
 }

@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.5.6" date="2026-12-15">
+      <description>
+        <p>Group management and community improvements, seen-by backup preservation, theme upgrades, and chat performance and layout fixes.</p>
+      </description>
+    </release>
     <release version="1.5.5" date="2026-12-14">
       <description>
         <p>Zalos no longer quits while it downloads photos, voice messages, files or link previews from old or broken servers, and media that could not be saved before is tried once more. Group description changes made on another device show at once with a notice in the chat. New: a label menu on the rail, a Conversation bar settings tab, label icons in the chat list, group description editing, group actions by role, disappearing messages, a profile-style contact card, a profile cover, your QR code with Share, and Add to groups and Share contact card in the chat header. Photos sent together form one collage, group chats in the list show who is typing, and the font picker and the one-line message box hint are fixed. Lower memory at start-up, smoother chat list search, and notification sounds play through the system sound player.</p>

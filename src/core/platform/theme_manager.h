@@ -28,6 +28,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
     Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
+    Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
@@ -45,6 +46,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor chatBackgroundColor READ chatBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor elevatedSurfaceColor READ elevatedSurfaceColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor cardBackgroundColor READ cardBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor textColor READ textColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor secondaryTextColor READ secondaryTextColor NOTIFY themeColorsChanged FINAL)
@@ -84,6 +86,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor tonalButtonHoverColor READ tonalButtonHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor tonalButtonTextColor READ tonalButtonTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor linkColor READ linkColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor focusRingColor READ focusRingColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor badgeColor READ badgeColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor successColor READ successColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor errorBackgroundColor READ errorBackgroundColor NOTIFY themeColorsChanged FINAL)
@@ -130,7 +133,8 @@ public:
     enum DarkVariant {
         DarkStandard = 0,
         DarkBlack = 1,
-        DarkHighContrast = 2
+        DarkHighContrast = 2,
+        DarkMidnight = 3
     };
     Q_ENUM(DarkVariant)
 
@@ -146,7 +150,13 @@ public:
     int darkVariant() const { return m_darkVariant; }
     Q_INVOKABLE void setLightVariant(int variant);
     Q_INVOKABLE void setDarkVariant(int variant);
+    QString accentPreset() const { return m_accentPreset; }
+    Q_INVOKABLE void setAccentPreset(const QString& preset);
+    Q_INVOKABLE QColor accentPresetSwatch(const QString& preset) const;
+    static QString normalizeAccentPreset(const QString& preset);
     static int normalizeVariant(int variant);
+    static int normalizeLightVariant(int variant);
+    static int normalizeDarkVariant(int variant);
     Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
     QVariantMap systemPreview() const;
     Q_INVOKABLE QColor systemPreviewColor(const QString& role) const;
@@ -203,6 +213,7 @@ public:
     QColor chatBackgroundColor() const;
     QColor backgroundColor() const;
     QColor surfaceColor() const;
+    QColor elevatedSurfaceColor() const;
     QColor cardBackgroundColor() const;
     QColor textColor() const;
     QColor secondaryTextColor() const;
@@ -242,6 +253,7 @@ public:
     QColor accentTonalColor() const;
     QColor accentTonalTextColor() const;
     QColor linkColor() const;
+    QColor focusRingColor() const;
     QColor badgeColor() const;
     QColor successColor() const;
     QColor errorBackgroundColor() const;
@@ -302,6 +314,7 @@ signals:
     void darkModeChanged(bool isDark);
     void themeModeChanged(int mode);
     void themeVariantChanged();
+    void accentPresetChanged();
     void themeColorsChanged();
     void systemPreviewChanged();
     void systemFontFamilyChanged(const QString& family);
@@ -340,10 +353,12 @@ private:
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
+    bool hasCustomAccent() const;
 
     int m_themeMode{2};
     int m_lightVariant{LightStandard};
     int m_darkVariant{DarkStandard};
+    QString m_accentPreset{QStringLiteral("blue")};
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
     mutable QVariantMap m_systemPreview;

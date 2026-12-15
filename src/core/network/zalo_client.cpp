@@ -311,7 +311,7 @@ void ZaloClient::wireServices() {
     m_profileRefreshTimer->setInterval(15 * 60 * 1000);
     connect(m_profileRefreshTimer, &QTimer::timeout, this, [this]() {
         if (!m_isLoggedIn) return;
-        loadAccountData();
+        loadAccountData(true);
         loadAliases();
         scheduleReadPointSync();
     });
@@ -418,7 +418,10 @@ void ZaloClient::wireSocialServices() {
     connect(m_groupAdmin, &GroupAdmin::pendingChanged, this, [this] { m_social->setGroupPending(m_groupAdmin->pending()); });
     connect(m_groupAdmin, &GroupAdmin::blockedChanged, this, [this] { m_social->setGroupBlocked(m_groupAdmin->blocked()); });
     connect(m_groupAdmin, &GroupAdmin::joinChanged, this, [this] { m_social->setGroupPreview(m_groupAdmin->preview()); });
-    connect(m_groupAdmin, &GroupAdmin::settingsChanged, this, [this] { m_social->setGroupSettings(m_groupAdmin->settings()); });
+    connect(m_groupAdmin, &GroupAdmin::settingsChanged, this, [this] {
+        m_social->setGroupSettings(m_groupAdmin->settings());
+        if (!m_currentConvId.isEmpty()) emit composerStateChanged();
+    });
     }
     m_composer = new Models::RichComposer(this);
     {
@@ -1469,27 +1472,31 @@ void ZaloClient::logout(bool clearMedia) {
     emit connectionStateChanged(false);
 }
 
-void ZaloClient::loadAccountData() {
+void ZaloClient::loadAccountData(bool silent) {
     ZaloSession* session = m_apiClient->session();
     const quint64 gen = ++m_accountLoadGen;
     m_userLookupInFlight = false;
     m_compositeLookupInFlight = false;
-    setSyncing(true);
+    const bool showSync = !silent || m_conversationModel->rowCount() == 0;
+    if (showSync) setSyncing(true);
 
     if (m_conversationModel->rowCount() == 0) loadOfflineCache();
 
     auto pendingJobs = std::make_shared<int>(4);
-    auto finishJob = [this, pendingJobs, gen]() {
+    auto finishJob = [this, pendingJobs, gen, showSync]() {
         if (gen != m_accountLoadGen) return;
         if (--(*pendingJobs) <= 0) {
-            setSyncing(false);
+            if (showSync) setSyncing(false);
             maybeOfferMobileSync();
         }
     };
 
-    session->fetchAccountInfo([this, session, finishJob, gen](bool ok, const QJsonValue& data, const QString&, int) {
+    session->fetchAccountInfo([this, session, finishJob, gen, silent](bool ok, const QJsonValue& data, const QString&, int) {
         if (gen != m_accountLoadGen) return;
         if (ok) {
+            const QString prevName = m_userName;
+            const QString prevAvatar = m_userAvatar;
+            const QString prevPhone = m_userPhone;
             const QJsonObject profile = pickOwnProfileObject(data);
             const QString name = pickName(profile);
             if (!name.isEmpty()) m_userName = name;
@@ -1554,7 +1561,8 @@ void ZaloClient::loadAccountData() {
                 });
             }
 
-            saveSession();
+            const bool profileChanged = (m_userName != prevName || m_userAvatar != prevAvatar || m_userPhone != prevPhone);
+            if (!silent || profileChanged) saveSession();
             emit userProfileChanged();
             emit currentProfileChanged();
         }
@@ -1725,6 +1733,8 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         }
         m_groupIds.insert(it.key());
         m_groupAdmin->rememberSettings(it.key(), g.value("setting").toObject());
+        m_groupAdmin->rememberGroupMeta(it.key(), g.value("type").toInt(1), g.value("subType").toInt(0),
+                                        g.value("maxMember").toInt(0));
         if (m_conversationModel->contains(it.key())) applyProfileToConversation(it.key());
         persistProfile(it.key(), true);
 

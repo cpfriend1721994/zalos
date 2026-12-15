@@ -493,6 +493,7 @@ template <typename Fn>
 void patchRows(QVector<ConversationItem>& all, QVector<ConversationItem>& filtered, ConversationModel* model,
                const QList<int>& roles, Fn fn) {
     for (auto& item : all) fn(item);
+    int runStart = -1;
     for (int row = 0; row < filtered.size(); ++row) {
         ConversationItem& item = filtered[row];
         const QString tag = item.tag;
@@ -501,10 +502,17 @@ void patchRows(QVector<ConversationItem>& all, QVector<ConversationItem>& filter
         const bool online = item.isOnline;
         const bool typing = item.isTyping;
         fn(item);
-        if (tag != item.tag || tagColor != item.tagColor || labelId != item.labelId || online != item.isOnline
-            || typing != item.isTyping) {
-            emit model->dataChanged(model->index(row), model->index(row), roles);
+        const bool changed = (tag != item.tag || tagColor != item.tagColor || labelId != item.labelId
+                              || online != item.isOnline || typing != item.isTyping);
+        if (changed) {
+            if (runStart < 0) runStart = row;
+        } else if (runStart >= 0) {
+            emit model->dataChanged(model->index(runStart), model->index(row - 1), roles);
+            runStart = -1;
         }
+    }
+    if (runStart >= 0) {
+        emit model->dataChanged(model->index(runStart), model->index(filtered.size() - 1), roles);
     }
 }
 }

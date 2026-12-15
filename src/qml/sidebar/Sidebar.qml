@@ -1274,8 +1274,14 @@ Rectangle {
                 listWidth: convList.width
                 rowHeight: root.rowHeight
                 shortWindow: root.shortWindow
-                now: convList.now
+                now: convList.initialNow
                 initialNow: convList.initialNow
+                Binding {
+                    target: convRow
+                    property: "now"
+                    value: convList.now
+                    when: convRow.needsRelativeTick
+                }
                 onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
                     convList.forceActiveFocus();
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);

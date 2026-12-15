@@ -87,6 +87,22 @@ bool GroupAdmin::canAddMembers(const QString& groupId) const {
     return st.contains(QStringLiteral("addMemberOnly")) && !st.value(QStringLiteral("addMemberOnly")).toBool();
 }
 
+bool GroupAdmin::isCommunityFor(const QString& groupId) const {
+    return m_groupMeta.value(groupId).type == 2;
+}
+
+int GroupAdmin::maxMemberFor(const QString& groupId) const {
+    return m_groupMeta.value(groupId).maxMember;
+}
+
+bool GroupAdmin::isCommunity() const {
+    return isCommunityFor(m_groupId);
+}
+
+int GroupAdmin::maxMember() const {
+    return maxMemberFor(m_groupId);
+}
+
 void GroupAdmin::copyLinkFor(const QString& groupId) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) {
@@ -113,15 +129,29 @@ void GroupAdmin::copyLinkFor(const QString& groupId) {
 
 void GroupAdmin::rememberSettings(const QString& groupId, const QJsonObject& setting) {
     if (groupId.isEmpty() || setting.isEmpty()) return;
+    m_confirmedSettings.insert(groupId, setting);
+    m_settingGen[groupId] = m_settingGen.value(groupId) + 1;
     if (m_settings.value(groupId) == setting) return;
     m_settings.insert(groupId, setting);
     ++m_settingsRevision;
     emit settingsChanged();
 }
 
+void GroupAdmin::rememberGroupMeta(const QString& groupId, int type, int subType, int maxMember) {
+    if (groupId.isEmpty()) return;
+    const GroupMeta meta{type, subType, maxMember};
+    if (m_groupMeta.value(groupId) == meta) return;
+    m_groupMeta.insert(groupId, meta);
+    emit groupMetaChanged();
+}
+
 void GroupAdmin::reset() {
     m_settings.clear();
+    m_confirmedSettings.clear();
+    m_settingGen.clear();
+    m_groupMeta.clear();
     ++m_settingsRevision;
+    emit groupMetaChanged();
     closeManage();
     closeJoin();
 }
@@ -139,6 +169,7 @@ void GroupAdmin::openManage(const QString& groupId) {
     emit manageChanged();
     emit linkChanged();
     emit settingsChanged();
+    emit groupMetaChanged();
     emit pendingChanged();
     emit blockedChanged();
     reload();
@@ -150,6 +181,7 @@ void GroupAdmin::closeManage() {
     m_manageOpen = false;
     m_groupId.clear();
     emit manageChanged();
+    emit groupMetaChanged();
 }
 
 void GroupAdmin::reload() {
@@ -256,17 +288,30 @@ void GroupAdmin::setSetting(const QString& key, bool value) {
     QJsonObject next = *it;
     next.insert(key, value ? 1 : 0);
     const QString groupId = m_groupId;
+    const quint64 gen = m_settingGen.value(groupId) + 1;
+    m_settingGen.insert(groupId, gen);
+    m_settings.insert(groupId, next);
+    ++m_settingsRevision;
+    emit settingsChanged();
     QPointer<GroupAdmin> self(this);
-    s->updateGroupSettings(groupId, next, [self, groupId, next](bool ok, const QJsonValue&, const QString& e, int code) {
+    s->updateGroupSettings(groupId, next, [self, groupId, next, gen](bool ok, const QJsonValue&, const QString& e, int code) {
         if (!self) return;
         if (!ok) {
             self->notice(self->t("Không đổi được cài đặt nhóm: ", "Could not change the group setting: ") + self->err(e, code));
-            if (groupId == self->m_groupId) emit self->settingsChanged();
+            if (gen == self->m_settingGen.value(groupId)) {
+                if (self->m_confirmedSettings.contains(groupId))
+                    self->m_settings.insert(groupId, self->m_confirmedSettings.value(groupId));
+                ++self->m_settingsRevision;
+                emit self->settingsChanged();
+            }
             return;
         }
-        self->m_settings.insert(groupId, next);
-        ++self->m_settingsRevision;
-        emit self->settingsChanged();
+        self->m_confirmedSettings.insert(groupId, next);
+        if (gen == self->m_settingGen.value(groupId) && self->m_settings.value(groupId) != next) {
+            self->m_settings.insert(groupId, next);
+            ++self->m_settingsRevision;
+            emit self->settingsChanged();
+        }
     });
 }
 

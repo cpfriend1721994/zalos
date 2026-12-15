@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.5.5
+Version:        1.5.6
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -95,6 +95,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Tue Dec 15 2026 Zalos Team <dev@zalos.local> - 1.5.6-1
+- Group management and community improvements, seen-by backup preservation, theme upgrades, and chat performance and layout fixes.
+
 * Mon Dec 14 2026 Zalos Team <dev@zalos.local> - 1.5.5-1
 - No more crashes when downloading media or link previews from old or broken servers; failed media is retried once (#82).
 - Pictures, files and link previews download through libcurl; the package now requires it.

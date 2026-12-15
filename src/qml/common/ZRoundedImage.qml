@@ -170,7 +170,7 @@ Item {
         sourceItem: root.masked ? content : null
         hideSource: root.masked
         textureSize: root.layerTextureSize
-        live: root.animReady
+        live: root.animReady && root.animate && root.visible && UiWindow.showing
         visible: false
     }
     Item {

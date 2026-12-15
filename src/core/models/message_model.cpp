@@ -1682,7 +1682,7 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
                 const int n = ind.mid(4).toInt(&ok);
                 if (ok && n > 0) {
                     const int level = qBound(1, n >= 10 ? (n + 5) / 10 : n, 5);
-                    out += QString(level * 4, QChar(0x00A0));
+                    out += QString(qMin(level * 4, 8), QChar(0x00A0));
                 }
             }
             const QString list = active(from, QStringLiteral("lst_"));
@@ -1736,7 +1736,19 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
         }
         out += open + html + close;
     }
-    return out;
+    constexpr int kMaxConsecutiveNbsp = 8;
+    QString capped;
+    capped.reserve(out.size());
+    int nbspRun = 0;
+    for (const QChar ch : out) {
+        if (ch == QChar(0x00A0)) {
+            if (++nbspRun > kMaxConsecutiveNbsp) continue;
+        } else {
+            nbspRun = 0;
+        }
+        capped.append(ch);
+    }
+    return capped;
 }
 
 void MessageModel::refreshPollCards(const QString& convId) {

@@ -153,19 +153,10 @@ Rectangle {
             spacing: 4
 
             ZIconButton {
-                id: btnAddMember
-                visible: ZaloClient.currentConversationCanCreateGroup && bar.canAddMembers && !bar.headerOverflow
-                iconName: "user_add"
-                iconSize: 20
-                tooltip: I18n.t("Thêm thành viên vào nhóm", "Add member to group")
-                onClicked: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
-            }
-
-            ZIconButton {
                 id: btnAddToGroups
                 objectName: "headerAddToGroupsButton"
                 visible: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup && !bar.headerOverflow
-                iconName: "group_add"
+                iconName: "add_to_group"
                 iconSize: 20
                 tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
                 onClicked: bar.openAddToGroups()

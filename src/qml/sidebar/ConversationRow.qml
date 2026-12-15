@@ -34,6 +34,7 @@ Rectangle {
     required property bool shortWindow
     required property double now
     required property double initialNow
+    readonly property bool needsRelativeTick: (conversationRow.initialNow - conversationRow.lastTs) < 604800000
 
     signal openRequested(string convId, string convName, string convAvatar)
     signal contextMenuRequested(real x, real y)
@@ -311,7 +312,7 @@ Rectangle {
                 ZText {
                     visible: text !== ""
                     text: TextUtils.relativeTime(conversationRow.lastTs, conversationRow.timestamp,
-                                                 (conversationRow.initialNow - conversationRow.lastTs) < 604800000 ? conversationRow.now : conversationRow.initialNow,
+                                                 conversationRow.needsRelativeTick ? conversationRow.now : conversationRow.initialNow,
                                                  I18n.currentLanguage === "en")
                     font.pixelSize: Theme.fontCaption
                     color: conversationRow.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor

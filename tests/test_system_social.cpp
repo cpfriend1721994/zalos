@@ -833,14 +833,14 @@ private slots:
         ThemeManager theme;
         theme.setThemeMode(0);
         QCOMPARE(theme.isDarkMode(), false);
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#FFFFFF"));
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#EBECF0"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#F8F9FB"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#E1E6EC"));
         QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#081B3A"));
 
         theme.setThemeMode(1);
         QCOMPARE(theme.isDarkMode(), true);
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#22262B"));
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#16191D"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#1C2026"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#15181C"));
         QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#DFE2E7"));
     }
 

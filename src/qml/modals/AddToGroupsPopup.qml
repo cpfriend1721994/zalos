@@ -160,7 +160,7 @@ ZPopup {
                 anchors.centerIn: parent
                 width: groupList.contentItem.width - Theme.dp(24)
                 visible: groupList.count === 0
-                iconName: root.groupCount === 0 ? "group_add" : "search"
+                iconName: root.groupCount === 0 ? "add_to_group" : "search"
                 title: root.groupCount === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
                                                         : I18n.t("Không tìm thấy nhóm", "No matching groups")
             }

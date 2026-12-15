@@ -2328,9 +2328,9 @@ private slots:
             QCOMPARE(theme.uiAccentColor(), QColor("#0068FF"));
             QCOMPARE(theme.activenessColor(), QColor("#0068FF"));
             QCOMPARE(theme.uiLinkColor(), QColor("#0068FF"));
-            QCOMPARE(theme.cardBackgroundColor(), QColor("#EBECF0"));
+            QCOMPARE(theme.cardBackgroundColor(), QColor("#FFFFFF"));
             QCOMPARE(theme.reactionSurfaceColor(), QColor("#FFFFFF"));
-            QCOMPARE(theme.inactiveSubtleColor(), QColor("#8A929B"));
+            QCOMPARE(theme.inactiveSubtleColor(), QColor("#7D8690"));
             QCOMPARE(theme.inactiveDisabledColor(), QColor("#DBDBDB"));
             QCOMPARE(theme.activeDisabledColor(), QColor("#ADD1FF"));
             QCOMPARE(theme.dropOverlayColor(), QColor("#F0F7FF"));
@@ -2338,8 +2338,8 @@ private slots:
             theme.setThemeMode(ThemeManager::ZaloDark);
             QCOMPARE(theme.activenessColor(), QColor("#66A6FF"));
             QCOMPARE(theme.uiLinkColor(), QColor("#66A6FF"));
-            QCOMPARE(theme.cardBackgroundColor(), QColor("#1D2025"));
-            QCOMPARE(theme.reactionSurfaceColor(), QColor("#1D2025"));
+            QCOMPARE(theme.cardBackgroundColor(), QColor("#242931"));
+            QCOMPARE(theme.reactionSurfaceColor(), QColor("#242931"));
             QCOMPARE(theme.inactiveSubtleColor(), QColor("#6F7883"));
             QCOMPARE(theme.inactiveDisabledColor(), QColor("#333333"));
             QCOMPARE(theme.activeDisabledColor(), QColor("#00378A"));

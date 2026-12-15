@@ -1253,6 +1253,19 @@ private slots:
         QVERIFY(!xss.contains(QStringLiteral("\"'><")));
     }
 
+    void testStyledHtmlCapsConsecutiveNbsp() {
+        const QString indented = MessageModel::styledHtml(
+            QStringLiteral("hello"), {},
+            QVariantList{QVariantMap{{"start", 0}, {"len", 5}, {"st", "ind_5"}}});
+        QCOMPARE(indented, QString(8, QChar(0x00A0)) + QStringLiteral("hello"));
+        QVERIFY(!indented.contains(QString(9, QChar(0x00A0))));
+
+        const QString rawNbsp = MessageModel::styledHtml(
+            QString(12, QChar(0x00A0)) + QStringLiteral("hi"), {}, {});
+        QCOMPARE(rawNbsp, QString(8, QChar(0x00A0)) + QStringLiteral("hi"));
+        QVERIFY(!rawNbsp.contains(QString(9, QChar(0x00A0))));
+    }
+
     void testConversationModelMultiRowMoveNoResetAndOfficialCache() {
         ConversationModel model;
         ConversationItem c1; c1.id = "c1"; c1.name = QStringLiteral("Nguyễn Văn A"); c1.lastTs = 100;

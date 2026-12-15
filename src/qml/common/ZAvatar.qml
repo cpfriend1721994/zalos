@@ -50,7 +50,7 @@ Item {
         anchors.fill: parent
         radius: width / 2
         visible: (!root.hasImage || avatarImage.opacity < 1.0) && !root.composite
-        color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? Theme.zaloBlue : root.paletteColor(root.name || ""))
+        color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? "#0068FF" : root.paletteColor(root.name || ""))
 
         ZText {
             anchors.centerIn: parent

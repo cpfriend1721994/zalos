@@ -128,6 +128,31 @@ bool snapshotHasTable(QSqlDatabase& db, const QString& table) {
     return q.exec() && q.next() && q.value(0).toInt() > 0;
 }
 
+bool snapshotHasColumn(QSqlDatabase& db, const QString& table, const QString& column) {
+    QSqlQuery info(db);
+    if (!info.exec(QStringLiteral("PRAGMA imp.table_info(%1);").arg(table))) return false;
+    while (info.next()) {
+        if (info.value(1).toString() == column) return true;
+    }
+    return false;
+}
+
+QStringList mergeSeenUids(const QStringList& existing, const QStringList& incoming) {
+    QStringList merged;
+    QSet<QString> seen;
+    const auto appendUnique = [&](const QStringList& list) {
+        for (const QString& raw : list) {
+            const QString uid = raw.trimmed();
+            if (uid.isEmpty() || uid == QLatin1String("0") || seen.contains(uid)) continue;
+            seen.insert(uid);
+            merged.append(uid);
+        }
+    };
+    appendUnique(existing);
+    appendUnique(incoming);
+    return merged;
+}
+
 }
 
 bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
@@ -1047,19 +1072,22 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
 
     if (!m_messageExistsQuery) {
         m_messageExistsQuery = std::make_unique<QSqlQuery>(m_db);
-        m_messageExistsQuery->prepare("SELECT media_url, href, file_size, is_recalled, sender_id FROM messages WHERE id = :id;");
+        m_messageExistsQuery->prepare(
+            "SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids FROM messages WHERE id = :id;");
     }
     m_messageExistsQuery->bindValue(":id", item.id);
     const bool found = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
     Models::MessageItem stored;
     bool storedRecalled = false;
     QString storedSender;
+    QString storedSeenUids;
     if (found) {
         stored.mediaUrl = m_messageExistsQuery->value(0).toString();
         stored.href = m_messageExistsQuery->value(1).toString();
         stored.fileSize = m_messageExistsQuery->value(2).toLongLong();
         storedRecalled = m_messageExistsQuery->value(3).toBool();
         storedSender = m_messageExistsQuery->value(4).toString();
+        storedSeenUids = m_messageExistsQuery->value(5).toString();
     }
     m_messageExistsQuery->finish();
     const bool replacePlaceholder = storedRecalled && !item.isRecalled && !storedSender.isEmpty()
@@ -1145,7 +1173,13 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindValue(":href", out.href);
     q.bindValue(":file_size", out.fileSize);
     q.bindValue(":expire_on", expiryOf(raw, item.ts));
-    q.bindValue(":seen_uids", item.seenUids.join(QLatin1Char(',')));
+    QStringList seenUidsToSave;
+    if (existed && !item.seenUids.isEmpty()) {
+        seenUidsToSave = mergeSeenUids(storedSeenUids.split(QLatin1Char(','), Qt::SkipEmptyParts), item.seenUids);
+    } else if (!item.seenUids.isEmpty()) {
+        seenUidsToSave = mergeSeenUids({}, item.seenUids);
+    }
+    q.bindValue(":seen_uids", seenUidsToSave.join(QLatin1Char(',')));
     if (!q.exec()) {
         ++m_saveStats.failed;
         return false;
@@ -1195,6 +1229,19 @@ bool ZaloOfflineStore::recordGroupSeen(const QString& msgId, const QString& user
     q.bindValue(":seen", seen.join(QLatin1Char(',')));
     q.bindValue(":id", msgId);
     return q.exec() && q.numRowsAffected() > 0;
+}
+
+bool ZaloOfflineStore::markDirectSeenUpTo(const QString& convId, const QString& msgId) {
+    if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty()) return false;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral(
+        "UPDATE messages SET status = 'seen' "
+        "WHERE conv_id = :conv AND is_mine = 1 "
+        "AND ts <= (SELECT ts FROM messages WHERE id = :id AND conv_id = :conv) "
+        "AND status IN ('', 'sent', 'delivered');"));
+    q.bindValue(QStringLiteral(":conv"), convId);
+    q.bindValue(QStringLiteral(":id"), msgId);
+    return q.exec();
 }
 
 QJsonObject ZaloOfflineStore::rawMessage(const QString& msgId) const {
@@ -2003,6 +2050,10 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         return res;
     };
 
+    const bool hasIsOa = snapshotHasColumn(m_db, QStringLiteral("profiles"), QStringLiteral("is_oa"));
+    const bool hasSeenUids = snapshotHasColumn(m_db, QStringLiteral("messages"), QStringLiteral("seen_uids"));
+    const bool hasExpireOn = snapshotHasColumn(m_db, QStringLiteral("messages"), QStringLiteral("expire_on"));
+
     QSqlQuery q(m_db);
     if (!q.exec(QStringLiteral(
             "INSERT OR IGNORE INTO conversations "
@@ -2016,7 +2067,8 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
 
     if (!q.exec(QStringLiteral(
             "INSERT OR IGNORE INTO profiles (id, name, avatar, is_group, member_count, is_friend, is_oa) "
-            "SELECT id, name, avatar, is_group, member_count, is_friend, is_oa FROM imp.profiles;"))) {
+            "SELECT id, name, avatar, is_group, member_count, is_friend, %1 FROM imp.profiles;")
+                    .arg(hasIsOa ? QStringLiteral("is_oa") : QStringLiteral("0")))) {
         return abortMerge(q);
     }
 
@@ -2051,13 +2103,54 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
             "quote_text, is_group, raw, href, file_size, expire_on, seen_uids) "
             "SELECT id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, media_url, "
             "ts, sender_id, sender_avatar, status, CASE WHEN %1 THEN 1 ELSE is_recalled END, cli_msg_id, quote_msg_id, "
-            "quote_sender, quote_text, is_group, raw, href, file_size, expire_on, seen_uids FROM imp.messages "
-            "WHERE NOT %2;").arg(placeholderMatch, removedMatch))) {
+            "quote_sender, quote_text, is_group, raw, href, file_size, %3, %4 FROM imp.messages "
+            "WHERE NOT %2;")
+                    .arg(placeholderMatch, removedMatch,
+                         hasExpireOn ? QStringLiteral("expire_on") : QStringLiteral("0"),
+                         hasSeenUids ? QStringLiteral("seen_uids") : QStringLiteral("''")))) {
         res.error = q.lastError().text();
         m_db.rollback();
         return res;
     }
     res.messagesAdded = qMax(0, q.numRowsAffected());
+
+    if (hasSeenUids) {
+        QSqlQuery seenQ(m_db);
+        if (!seenQ.exec(QStringLiteral(
+                "SELECT m.id, coalesce(m.seen_uids, ''), i.seen_uids, m.is_mine, m.status "
+                "FROM messages m JOIN imp.messages i ON i.id = m.id "
+                "WHERE length(coalesce(i.seen_uids, '')) > 0 AND coalesce(m.seen_uids, '') <> i.seen_uids;"))) {
+            return abortMerge(seenQ);
+        }
+        QSqlQuery updSeen(m_db);
+        updSeen.prepare(QStringLiteral(
+            "UPDATE messages SET seen_uids = :seen, "
+            "status = CASE WHEN is_mine = 1 AND status IN ('', 'sent', 'delivered') THEN 'seen' ELSE status END "
+            "WHERE id = :id;"));
+        while (seenQ.next()) {
+            const QString id = seenQ.value(0).toString();
+            const QString localRaw = seenQ.value(1).toString();
+            const QStringList localUids = localRaw.split(QLatin1Char(','), Qt::SkipEmptyParts);
+            const QStringList impUids = seenQ.value(2).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+            const QString merged = mergeSeenUids(localUids, impUids).join(QLatin1Char(','));
+            if (merged.isEmpty()) continue;
+            const QString localStatus = seenQ.value(4).toString();
+            const bool upgradeStatus = seenQ.value(3).toInt() == 1
+                                       && (localStatus.isEmpty() || localStatus == QLatin1String("sent")
+                                           || localStatus == QLatin1String("delivered"));
+            if (merged == localRaw && !upgradeStatus) continue;
+            updSeen.bindValue(QStringLiteral(":seen"), merged);
+            updSeen.bindValue(QStringLiteral(":id"), id);
+            if (!updSeen.exec()) return abortMerge(updSeen);
+        }
+    }
+
+    if (!q.exec(QStringLiteral(
+            "UPDATE messages SET status = 'seen' "
+            "WHERE is_mine = 1 AND status IN ('', 'sent', 'delivered') "
+            "AND EXISTS (SELECT 1 FROM imp.messages i WHERE i.id = messages.id AND i.status = 'seen');"))) {
+        return abortMerge(q);
+    }
 
     if (res.messagesAdded > 0) {
         const QString localPlaceholder = QStringLiteral(

@@ -12,6 +12,22 @@ ColumnLayout {
     OptionListModel { id: fontOptions }
 
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
+    readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet"]
+
+    function accentLabel(preset: string): string {
+        switch (preset) {
+        case "sky": return I18n.t("Xanh da trời", "Sky");
+        case "indigo": return I18n.t("Chàm", "Indigo");
+        case "teal": return I18n.t("Xanh ngọc", "Teal");
+        case "emerald": return I18n.t("Lục bảo", "Emerald");
+        case "amber": return I18n.t("Hổ phách", "Amber");
+        case "orange": return I18n.t("Cam", "Orange");
+        case "rose": return I18n.t("Đỏ hoa hồng", "Rose");
+        case "pink": return I18n.t("Hồng", "Pink");
+        case "violet": return I18n.t("Tím", "Violet");
+        default: return I18n.t("Xanh Zalo", "Zalo Blue");
+        }
+    }
 
     function refreshFontOptions(): void {
         fontOptions.clear();
@@ -23,52 +39,7 @@ ColumnLayout {
     }
 
     function previewFor(mode: int, variant: int, role: string): color {
-        const p = mode * 3 + variant;
-        if (role === "surface") {
-            switch (p) {
-            case 0: return "#FFFFFF";
-            case 1: return "#FAF7F1";
-            case 2: return "#FFFFFF";
-            case 3: return "#22262B";
-            case 4: return "#0C0D0F";
-            case 5: return "#1A1D21";
-            default: return "transparent";
-            }
-        }
-        if (role === "rail") {
-            switch (p) {
-            case 0: return "#005AE0";
-            case 1: return "#1E5CC0";
-            case 2: return "#003C99";
-            case 3: return "#121416";
-            case 4: return "#000000";
-            case 5: return "#0A0B0D";
-            default: return "transparent";
-            }
-        }
-        if (role === "chat") {
-            switch (p) {
-            case 0: return "#EBECF0";
-            case 1: return "#EDE7DC";
-            case 2: return "#E2E5EA";
-            case 3: return "#16191D";
-            case 4: return "#000000";
-            case 5: return "#0E1013";
-            default: return "transparent";
-            }
-        }
-        if (role === "bubbleMine") {
-            switch (p) {
-            case 0: return "#E5F1FF";
-            case 1: return "#DDE8F6";
-            case 2: return "#D6E6FF";
-            case 3: return "#1F344D";
-            case 4: return "#10294A";
-            case 5: return "#173A66";
-            default: return "transparent";
-            }
-        }
-        return "transparent";
+        return ThemeManager.accentPreset !== "" ? ThemeManager.previewColor(mode, variant, role) : "transparent";
     }
 
     Component.onCompleted: appearanceTab.refreshFontOptions()
@@ -289,7 +260,7 @@ ColumnLayout {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: appearanceTab.compact ? 1 : 3
+                columns: appearanceTab.compact ? 1 : (variantSection.dark ? 4 : 3)
                 columnSpacing: Theme.dp(6)
                 rowSpacing: Theme.dp(6)
 
@@ -309,6 +280,14 @@ ColumnLayout {
                 }
 
                 SettingsSegmentedOption {
+                    objectName: "themeVariantMidnight"
+                    visible: variantSection.dark
+                    label: I18n.t("Xanh đêm", "Midnight Blue")
+                    selected: variantSection.current === 3
+                    onChosen: variantSection.choose(3)
+                }
+
+                SettingsSegmentedOption {
                     objectName: "themeVariantHighContrast"
                     label: I18n.t("Tương phản cao", "High contrast")
                     selected: variantSection.current === 2
@@ -318,18 +297,92 @@ ColumnLayout {
 
             SettingsSectionHint {
                 textFormat: Text.PlainText
-                text: variantSection.current === 2
-                      ? I18n.t("Chữ và đường viền đậm hơn để dễ đọc hơn.",
-                               "Bolder text and outlines for easier reading.")
-                      : (variantSection.current === 1
-                         ? (variantSection.dark
-                            ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm và tiết kiệm pin trên một số màn hình.",
-                                     "True black background, easy on the eyes at night and saves battery on some screens.")
-                            : I18n.t("Nền trắng ngà, tông màu ấm, đỡ chói khi dùng lâu.",
-                                     "Warm ivory background that is gentler on the eyes over long sessions."))
-                         : (variantSection.dark
-                            ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
-                            : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors.")))
+                text: variantSection.current === 3
+                      ? I18n.t("Nền xanh đêm dịu mắt, lấy cảm hứng từ giao diện ban đêm cổ điển.",
+                               "Deep midnight blue background, easy on the eyes at night.")
+                      : (variantSection.current === 2
+                         ? I18n.t("Chữ và đường viền đậm hơn để dễ đọc hơn.",
+                                  "Bolder text and outlines for easier reading.")
+                         : (variantSection.current === 1
+                            ? (variantSection.dark
+                               ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm và tiết kiệm pin trên một số màn hình.",
+                                        "True black background, easy on the eyes at night and saves battery on some screens.")
+                               : I18n.t("Nền trắng ngà, tông màu ấm, đỡ chói khi dùng lâu.",
+                                        "Warm ivory background that is gentler on the eyes over long sessions."))
+                            : (variantSection.dark
+                               ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
+                               : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors."))))
+            }
+        }
+
+        ColumnLayout {
+            id: accentSection
+            objectName: "accentPresetSection"
+            visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.dp(4)
+            spacing: Theme.dp(8)
+
+            ZText {
+                Layout.fillWidth: true
+                text: I18n.t("Màu nhấn", "Accent color")
+                font.weight: Font.DemiBold
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.dp(10)
+
+                Repeater {
+                    model: appearanceTab.accentPresets
+
+                    Item {
+                        id: accentSwatchItem
+                        required property string modelData
+                        readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
+                        readonly property color swatchColor: ThemeManager.accentPresetSwatch(accentSwatchItem.modelData)
+
+                        width: Theme.dp(34)
+                        height: Theme.dp(34)
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: appearanceTab.accentLabel(accentSwatchItem.modelData)
+                        Accessible.checkable: true
+                        Accessible.checked: accentSwatchItem.isSelected
+                        Accessible.onPressAction: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: ThemeManager.hoverClearColor
+                            border.width: accentSwatchItem.isSelected ? 2 : (swatchMouse.containsMouse ? 1 : 0)
+                            border.color: accentSwatchItem.isSelected ? ThemeManager.focusRingColor : ThemeManager.borderColor
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            radius: width / 2
+                            color: accentSwatchItem.swatchColor
+
+                            ZIcon {
+                                anchors.centerIn: parent
+                                visible: accentSwatchItem.isSelected
+                                name: "check"
+                                size: 15
+                                color: Theme.textOnColor
+                            }
+                        }
+
+                        MouseArea {
+                            id: swatchMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ThemeManager.setAccentPreset(accentSwatchItem.modelData)
+                        }
+                    }
+                }
             }
         }
     }

@@ -391,6 +391,7 @@ T.ApplicationWindow {
         NavigationRail {
             id: navigationRail
             objectName: "navigationRail"
+            portraitWindow: mainWindow.height > mainWindow.width
             onShortcutsRequested: mainWindow.shortcutsHelpOpen = true
             onLogoutRequested: {
                 clearMediaOnLogoutCheck.checked = false;

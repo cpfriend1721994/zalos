@@ -1477,6 +1477,7 @@ void ZaloClient::handleSeen(const QString& threadId, const QString& msgId, const
         if (m_offlineStore) m_offlineStore->recordGroupSeen(msgId, userId);
     } else {
         m_messageModel->markSeenUpTo(threadId, msgId);
+        if (m_offlineStore) m_offlineStore->markDirectSeenUpTo(threadId, msgId);
     }
 }
 
@@ -1958,7 +1959,7 @@ bool ZaloClient::currentConversationCanCreateGroup() const {
 
 bool ZaloClient::currentConversationCanShareContact() const {
     if (m_currentConvId.isEmpty() || currentConversationIsGroup()) return false;
-    if (currentConversationIsCloud() || currentConversationIsOfficial()) return false;
+    if (currentConversationIsCloud()) return false;
     return true;
 }
 
@@ -2369,14 +2370,17 @@ void ZaloClient::reportAbuse(const QString& threadId, bool isGroup, int reason, 
 
 void ZaloClient::upgradeGroupToCommunity(const QString& groupId) {
     if (!m_isLoggedIn || !m_apiClient->session() || groupId.isEmpty()) return;
+    QPointer<ZaloClient> self(this);
     m_apiClient->session()->upgradeGroupToCommunity(groupId,
-        [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
+        [self, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self) return;
             if (!ok) {
-                emit notice(L("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ") + friendlyError(err, code));
+                emit self->notice(self->L("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ")
+                                  + self->friendlyError(err, code));
                 return;
             }
-            loadGroupInfo({groupId});
-            emit notice(L("Đã nâng cấp nhóm lên Cộng đồng", "Group upgraded to Community"));
+            self->loadGroupInfo({groupId});
+            emit self->notice(self->L("Đã nâng cấp nhóm lên Cộng đồng", "Group upgraded to Community"));
         });
 }
 

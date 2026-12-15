@@ -134,7 +134,7 @@ ColumnLayout {
         }
 
         ZText {
-            Layout.maximumWidth: root.availableWidth - 280
+            Layout.maximumWidth: Math.max(Theme.dp(80), root.availableWidth - Theme.dp(280))
             wrapMode: Text.Wrap
             text: root.actionText + (root.shortQuestion !== "" ? " “" + root.shortQuestion + "”" : "")
             font.pixelSize: Theme.fontSmall

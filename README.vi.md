@@ -78,7 +78,7 @@
 
 ## 📥 Cài đặt
 
-Phiên bản hiện tại: **v1.5.5**.
+Phiên bản hiện tại: **v1.5.6**.
 
 Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ.
 Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ trong container trên bản cũ nhất và mới nhất (kể cả cài tối giản không kèm gói tùy chọn). CI build và phát hành các gói.

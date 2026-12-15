@@ -25,14 +25,19 @@ RowLayout {
         }
     }
     ColumnLayout {
+        Layout.fillWidth: true
         spacing: 0
         ZText {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
             text: card.text
             font.pixelSize: Theme.fontBodyLarge
             font.weight: Font.DemiBold
             color: card.isCall && card.extra.callMissed ? Theme.badgeRed : ThemeManager.textColor
         }
         ZText {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
             visible: text !== ""
             text: card.isCall ? card.callMeta : ""
             font.pixelSize: Theme.fontSmall

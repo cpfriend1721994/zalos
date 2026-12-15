@@ -559,7 +559,7 @@ Item {
                             Layout.preferredHeight: 22
                             Layout.preferredWidth: badgeTxt.implicitWidth + 12
                             radius: 11
-                            color: ZaloClient.profileIsSelf || (!ZaloClient.profileIsInactive && !ZaloClient.profileIsOfficial)
+                            color: ZaloClient.profileIsSelf || !ZaloClient.profileIsInactive
                                    ? Theme.zaloBlueLight
                                    : ThemeManager.hoverColor
 
@@ -573,7 +573,7 @@ Item {
                                          : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
-                                color: ZaloClient.profileIsSelf || (!ZaloClient.profileIsInactive && !ZaloClient.profileIsOfficial)
+                                color: ZaloClient.profileIsSelf || !ZaloClient.profileIsInactive
                                        ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                             }
                         }
@@ -853,7 +853,7 @@ Item {
                         objectName: "profileAddToGroups"
                         visible: ZaloClient.isLoggedIn && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                        iconName: "group_add"
+                        iconName: "add_to_group"
                         tooltipText: I18n.t("Thêm vào nhóm", "Add to groups")
                         onClicked: groupPicker.openFor(ZaloClient.profileUserId, ZaloClient.profileDisplayName)
                     }

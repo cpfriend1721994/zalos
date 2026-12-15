@@ -124,6 +124,10 @@ void ZaloSession::connectRealtime() {
 }
 
 void ZaloSession::disconnectRealtime() {
+    if (m_queueCursorSaveTimer.isActive()) {
+        m_queueCursorSaveTimer.stop();
+        saveQueueCursors();
+    }
     m_wsReconnectTimer.stop();
     m_pingTimer.stop();
     m_pongWatchdog.stop();

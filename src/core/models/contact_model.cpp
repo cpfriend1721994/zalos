@@ -201,12 +201,19 @@ void ContactModel::setContacts(const QVector<ContactItem>& items) {
 
 void ContactModel::setOnlineIds(const QSet<QString>& ids) {
     for (auto& item : m_allItems) item.isOnline = ids.contains(item.id);
+    int runStart = -1;
     for (int row = 0; row < m_filteredItems.size(); ++row) {
         const bool online = ids.contains(m_filteredItems[row].id);
         if (m_filteredItems[row].isOnline != online) {
             m_filteredItems[row].isOnline = online;
-            emit dataChanged(index(row), index(row), {IsOnlineRole});
+            if (runStart < 0) runStart = row;
+        } else if (runStart >= 0) {
+            emit dataChanged(index(runStart), index(row - 1), {IsOnlineRole});
+            runStart = -1;
         }
+    }
+    if (runStart >= 0) {
+        emit dataChanged(index(runStart), index(m_filteredItems.size() - 1), {IsOnlineRole});
     }
 }
 
