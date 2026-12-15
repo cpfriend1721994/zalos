@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.6.0
+Version:        1.6.1
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -95,6 +95,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
 %changelog
+* Wed Dec 16 2026 Zalos Team <dev@zalos.local> - 1.6.1-1
+- Smoother chats: out-of-order confirms, deletions and edits update only the affected rows; search uses a time index.
+- Tooltips and message parts load only when needed; chat, call and conversation info screens split into lazy parts.
+- Fixed data from a previous account after signing out, early success notices, and screen-share temporary files.
+
 * Tue Dec 15 2026 Zalos Team <dev@zalos.local> - 1.6.0-1
 - Group management and community improvements, seen-by backup preservation, theme upgrades, and chat performance and layout fixes.
 

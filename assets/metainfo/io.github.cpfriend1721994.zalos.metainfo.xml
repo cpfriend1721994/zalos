@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.6.1" date="2026-12-16">
+      <description>
+        <p>Smoother chats and lighter memory use: messages confirmed out of order, deletions and edits update only the affected rows, search uses a time index, and tooltips and message parts load only when needed. Fixes data from a previous account showing up after signing out, success notices shown before Zalo confirmed, and screen sharing temporary files. My Documents search ignores accents.</p>
+      </description>
+    </release>
     <release version="1.6.0" date="2026-12-15">
       <description>
         <p>Group management and community improvements, seen-by backup preservation, theme upgrades, and chat performance and layout fixes.</p>

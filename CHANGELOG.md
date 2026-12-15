@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.1] - 2026-12-16
+
+### Changed
+
+- **My Documents Search:** searching My Documents ignores Vietnamese accents, like the chat list and message search.
+
+### Fixed
+
+- **Sign-out Leftovers:** replies to business tools, pins, sticker categories and polls that arrive after signing out no longer write the previous account's data into the next session, and a reconnect no longer clears the syncing state of a newer sync.
+- **Block & Status Notices:** blocking, unblocking and status changes report success only after Zalo confirms them.
+- **Scheduled Messages:** sent and cancelled scheduled messages are removed instead of kept for the whole session.
+- **Message Reparse:** a cache upgrade step that could not start a write no longer skips those messages; it retries with a short pause.
+- **Screen Sharing:** the temporary screenshot file lives in the private Zalos folder, the screen-share queue is capped, and call helpers start with the system environment instead of the bundled libraries.
+- **Nix Builds:** the Nix source set includes `third_party`, so source builds find the embedded allocator.
+
+### Optimized
+
+- **Smoother Chats:** a message confirmed out of order moves its row instead of reloading the whole conversation, deleting messages removes only those rows, editing one message keeps the formatting cache of the others, and the unread badge is counted in one pass.
+- **Faster Search & Lists:** global message search uses a new time index (built in the background), My Documents and label pickers filter after a short typing pause, and the group call strip and poll previews create only the rows they show.
+- **Lighter Message Rows:** tooltips are created on hover only, and message cards, the chat area, call screen, chat list and conversation info are split into smaller lazily loaded parts.
+- **Calls & Screen Share:** call messages between Zalos and its call engine are reassembled in linear time, and screen frames are downscaled while copied instead of after.
+- **Less Startup Work:** unused translations and call code were removed, the input method check waits at most 300 ms, and the desktop theme settings file is read once.
+
 ## [1.6.0] - 2026-12-15
 
 ### Added
