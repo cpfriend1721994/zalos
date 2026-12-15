@@ -329,6 +329,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.margins: 16
                 clip: true
+                reuseItems: true
                 spacing: 16
                 model: kikiChatModel
 

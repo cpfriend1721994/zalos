@@ -583,6 +583,7 @@ Rectangle {
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
                         clip: true
+                        reuseItems: true
                         spacing: 4
                         model: ZaloClient.social.sentRequests
                         boundsBehavior: Flickable.StopAtBounds
@@ -881,6 +882,7 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                         anchors.fill: parent
                         clip: true
+                        reuseItems: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "group_invites"
                         model: ZaloClient.social.groupInvites
                         delegate: Item {
@@ -941,6 +943,7 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                         anchors.fill: parent
                         clip: true
+                        reuseItems: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "recommended"
                         model: ZaloClient.social.friendRecommendations
                         delegate: Item {

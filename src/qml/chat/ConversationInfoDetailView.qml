@@ -188,6 +188,7 @@ Item {
                 spacing: Theme.dp(4)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: VariantRowModel { rows: detail.section === "reminders" ? detail.filteredItems : detail.emptyItems }
                 delegate: Rectangle {
@@ -347,6 +348,7 @@ Item {
                 cellHeight: cellWidth
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "media" ? detail.filteredItems : detail.emptyItems
                 delegate: Item {
@@ -402,6 +404,7 @@ Item {
                 spacing: Theme.dp(4)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "files" ? detail.filteredItems : detail.emptyItems
                 delegate: Rectangle {
@@ -446,6 +449,7 @@ Item {
                 spacing: Theme.dp(4)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 model: detail.section === "links" ? detail.filteredItems : detail.emptyItems
                 delegate: Rectangle {

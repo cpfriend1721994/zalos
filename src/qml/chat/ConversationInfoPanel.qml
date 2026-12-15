@@ -491,6 +491,7 @@ Rectangle {
                         anchors.fill: parent
                         anchors.margins: Theme.dp(4)
                         clip: true
+                        reuseItems: true
                         spacing: Theme.dp(2)
                         model: leaveOwnerRoster.shown
                         T.ScrollBar.vertical: ZScrollBar {}

@@ -235,6 +235,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: searchResultsPopup.visible ? bar.hitDetails.length : 0
                 delegate: Rectangle {

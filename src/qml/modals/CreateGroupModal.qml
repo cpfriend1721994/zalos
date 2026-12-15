@@ -299,6 +299,7 @@ Item {
                     id: memberListView
                     anchors.fill: parent
                     clip: true
+                    reuseItems: true
                     spacing: 2
                     model: friendRoster.shown
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }

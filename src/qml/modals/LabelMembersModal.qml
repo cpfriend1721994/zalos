@@ -79,6 +79,7 @@ ZDialog {
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.dp(340)
         clip: true
+        reuseItems: true
         spacing: 2
         model: memberModel
         delegate: Rectangle {

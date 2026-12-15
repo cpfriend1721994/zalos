@@ -2,6 +2,7 @@
 #include "zalo_client_internal.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
+#include "core/platform/memory_tuning.h"
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
 
@@ -488,9 +489,7 @@ void ZaloClient::rememberMessageId(const QString& msgId) {
 namespace {
 
 void returnFreedHeap() {
-#ifdef __GLIBC__
-    malloc_trim(0);
-#endif
+    Zalos::Core::Platform::trimProcessHeap();
 }
 
 }

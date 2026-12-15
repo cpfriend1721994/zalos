@@ -9,6 +9,11 @@
 #include "platform/variant_roles.h"
 #include "views/settings_views.h"
 #include "platform/input_activity.h"
+#include "platform/memory_tuning.h"
+#include "platform/shortcut_map.h"
+#include "views/bank_views.h"
+#include "views/media_views.h"
+#include <QJSEngine>
 #include <QSignalSpy>
 #include <QWindow>
 #include <QTest>
@@ -1919,6 +1924,58 @@ private slots:
             QTest::qWait(200);
             modalWin.grabWindow().save(outDir + QStringLiteral("/ui_screenshot_preview_dark.png"));
         }
+    }
+
+    void memoryTuningAndViewOwnership() {
+        Zalos::Core::Platform::configureAllocator();
+
+        const bool hadVar = qEnvironmentVariableIsSet("QV4_GC_MAX_HEAP_SIZE");
+        const QByteArray prevVal = qgetenv("QV4_GC_MAX_HEAP_SIZE");
+
+        qunsetenv("QV4_GC_MAX_HEAP_SIZE");
+        Zalos::Core::Platform::configureJsHeapLimit();
+        QCOMPARE(qgetenv("QV4_GC_MAX_HEAP_SIZE"), QByteArrayLiteral("32"));
+
+        qputenv("QV4_GC_MAX_HEAP_SIZE", QByteArrayLiteral("64"));
+        Zalos::Core::Platform::configureJsHeapLimit();
+        QCOMPARE(qgetenv("QV4_GC_MAX_HEAP_SIZE"), QByteArrayLiteral("64"));
+
+        if (hadVar) {
+            qputenv("QV4_GC_MAX_HEAP_SIZE", prevVal);
+        } else {
+            qunsetenv("QV4_GC_MAX_HEAP_SIZE");
+        }
+
+        Zalos::Core::Platform::decayProcessHeap();
+        Zalos::Core::Platform::trimProcessHeap();
+
+        Zalos::Core::Views::ImageViewerEntries entries;
+        entries.assignDrawing(QStringLiteral("file:///tmp/a.png"));
+        auto* entry = entries.at(0);
+        QVERIFY(entry != nullptr);
+        QCOMPARE(entry->parent(), &entries);
+        QCOMPARE(QJSEngine::objectOwnership(entry), QJSEngine::CppOwnership);
+
+        Zalos::Core::Views::AnnotationStrokes strokes;
+        auto* stroke = strokes.startStroke(QStringLiteral("pen"), QStringLiteral("#000000"), 1.0, 2.0);
+        QVERIFY(stroke != nullptr);
+        QCOMPARE(stroke->parent(), &strokes);
+        QCOMPARE(QJSEngine::objectOwnership(stroke), QJSEngine::CppOwnership);
+
+        Zalos::Core::Platform::ShortcutMap shortcutMap;
+        Zalos::Core::Views::ShortcutLayout shortcutLayout;
+        shortcutLayout.setShortcuts(&shortcutMap);
+        auto* group = shortcutLayout.groupAt(0);
+        QVERIFY(group != nullptr);
+        QCOMPARE(group->parent(), &shortcutLayout);
+        QCOMPARE(QJSEngine::objectOwnership(group), QJSEngine::CppOwnership);
+
+        Zalos::Core::Views::BankAccountListView bankAccounts;
+        bankAccounts.apply({QVariantMap{{QStringLiteral("accountId"), 1}}});
+        auto* acct = bankAccounts.at(0);
+        QVERIFY(acct != nullptr);
+        QCOMPARE(acct->parent(), &bankAccounts);
+        QCOMPARE(QJSEngine::objectOwnership(acct), QJSEngine::CppOwnership);
     }
 
 };

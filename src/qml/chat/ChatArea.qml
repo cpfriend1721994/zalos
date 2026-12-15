@@ -2309,6 +2309,7 @@ Rectangle {
                                 objectName: "gifSuggestGrid"
                                 anchors.fill: parent
                                 clip: true
+                                reuseItems: true
                                 boundsBehavior: Flickable.StopAtBounds
                                 cellWidth: Math.floor(width / 2)
                                 cellHeight: Math.floor(cellWidth * 0.75)
@@ -2838,6 +2839,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
+                        reuseItems: true
                         spacing: 2
                         model: root.reactionView.shownPeople
                         delegate: Rectangle {
@@ -2925,6 +2927,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
+                        reuseItems: true
                         spacing: Theme.dp(2)
                         model: root.seenDetailsUids
                         delegate: Rectangle {

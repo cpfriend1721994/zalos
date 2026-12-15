@@ -334,6 +334,7 @@ Rectangle {
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 clip: true
+                reuseItems: true
                 cacheBuffer: 200
                 cellWidth: Math.floor(width / 2)
                 cellHeight: Math.floor(cellWidth * 0.75)
@@ -436,6 +437,7 @@ Rectangle {
                     bottom: stickerPane.bottom
                 }
                 clip: true
+                reuseItems: true
                 cacheBuffer: 120
                 cellWidth: Math.floor(width / Math.max(3, Math.floor(width / 84)))
                 cellHeight: cellWidth
@@ -485,6 +487,7 @@ Rectangle {
             orientation: ListView.Horizontal
             spacing: Theme.dp(4)
             clip: true
+            reuseItems: true
             model: stickerCategories.categories
             delegate: Rectangle {
                 id: pack

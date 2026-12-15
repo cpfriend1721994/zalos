@@ -1,4 +1,5 @@
 #include <optional>
+#include <QAbstractEventDispatcher>
 #include <QGuiApplication>
 #include <QSettings>
 #include <QImageReader>
@@ -45,15 +46,13 @@
 #include "core/platform/input_activity.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
+#include "core/platform/memory_tuning.h"
 #include "core/platform/single_instance.h"
 #include "core/network/deep_link.h"
 #include "core/network/protocol_health_check.h"
 
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
-#ifdef __GLIBC__
-#include <malloc.h>
-#endif
 #ifdef __linux__
 #include <dirent.h>
 #include <fcntl.h>
@@ -404,11 +403,7 @@ int main(int argc, char* argv[]) {
     startupClock.start();
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
     ::umask(077);
-#ifdef __GLIBC__
-    mallopt(M_ARENA_MAX, 2);
-    mallopt(M_MMAP_THRESHOLD, 256 * 1024);
-    mallopt(M_TRIM_THRESHOLD, 512 * 1024);
-#endif
+    Zalos::Core::Platform::configureAllocator();
 #ifdef __linux__
     constexpr int kPrSetMemoryMerge = 67;
     ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
@@ -441,6 +436,7 @@ int main(int argc, char* argv[]) {
     if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
         qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
     }
+    Zalos::Core::Platform::configureJsHeapLimit();
     bool foregroundRun = qEnvironmentVariableIsSet("ZALOS_DEBUG");
     for (int i = 1; i < argc && !foregroundRun; ++i) {
         const QByteArray a(argv[i]);
@@ -772,11 +768,22 @@ int main(int argc, char* argv[]) {
             engine.trimComponentCache();
             engine.collectGarbage();
             window->releaseResources();
-#ifdef __GLIBC__
-            malloc_trim(0);
-#endif
+            Zalos::Core::Platform::trimProcessHeap();
             markColdAnonymousMappings();
         });
+        if (auto* dispatcher = QCoreApplication::eventDispatcher()) {
+            auto idleClock = std::make_shared<QElapsedTimer>();
+            idleClock->start();
+            QObject::connect(dispatcher, &QAbstractEventDispatcher::aboutToBlock, window, [idleClock, zaloClient]() {
+                if (idleClock->elapsed() < 10000) return;
+                if (zaloClient->calls() && !zaloClient->calls()->phase().isEmpty()
+                    && zaloClient->calls()->phase() != QLatin1String("ended")) {
+                    return;
+                }
+                idleClock->restart();
+                Zalos::Core::Platform::decayProcessHeap();
+            });
+        }
         zaloClient->setWindowVisible(window->isVisible());
         QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
                          [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {

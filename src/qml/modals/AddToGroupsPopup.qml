@@ -89,6 +89,7 @@ ZPopup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            reuseItems: true
             spacing: 2
             model: root.matchingGroups(groupSearch.text)
             delegate: Rectangle {

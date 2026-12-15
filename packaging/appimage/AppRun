@@ -39,9 +39,15 @@ export QML_IMPORT_PATH="${APPDIR}/usr/lib/qt6-fallback/qml"
 
 export XDG_DATA_DIRS="${APPDIR}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
-if [ -z "${GLIBC_TUNABLES:-}" ]; then
-    export GLIBC_TUNABLES="glibc.malloc.arena_max=2:glibc.malloc.tcache_max=64:glibc.malloc.trim_threshold=131072:glibc.malloc.mmap_threshold=131072"
-fi
+export MIMALLOC_ARENA_EAGER_COMMIT="${MIMALLOC_ARENA_EAGER_COMMIT:-0}"
+export MIMALLOC_ALLOW_LARGE_OS_PAGES="${MIMALLOC_ALLOW_LARGE_OS_PAGES:-0}"
+export MIMALLOC_PURGE_DELAY="${MIMALLOC_PURGE_DELAY:-0}"
+export MIMALLOC_PURGE_DECOMMITS="${MIMALLOC_PURGE_DECOMMITS:-1}"
+export MIMALLOC_ARENA_PURGE_MULT="${MIMALLOC_ARENA_PURGE_MULT:-1}"
+export MIMALLOC_ARENA_RESERVE="${MIMALLOC_ARENA_RESERVE:-32768}"
+export MIMALLOC_PAGE_FULL_RETAIN="${MIMALLOC_PAGE_FULL_RETAIN:-0}"
+export MIMALLOC_PAGE_COMMIT_ON_DEMAND="${MIMALLOC_PAGE_COMMIT_ON_DEMAND:-1}"
+export MIMALLOC_ALLOW_THP="${MIMALLOC_ALLOW_THP:-0}"
 
 _detach=0
 if [ -n "${APPIMAGE:-}" ] && [ -z "${ZALOS_NO_DETACH:-}" ] && [ -z "${ZALOS_DEBUG:-}" ] && [ -z "${ZALOS_FOREGROUND:-}" ] \

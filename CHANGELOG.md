@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Optimized
 
+- **Lower Memory Footprint & Smoother List Scrolling:** embedded `mimalloc` statically with a low-RSS desktop profile, added 10-second idle heap decay and background collection, set a default 32 MB QML JS heap cap alongside verified `CppOwnership` for C++ view pointers, and enabled item pooling (`reuseItems: true`) across 20 additional long list and grid views.
 - **Eliminated Periodic UI Stutter:** scoped the 60-second relative timestamp ticker to recent conversations, coalesced online presence updates into range changes, debounced background queue cursor and media archive stats flushes, silenced the 15-minute background profile refresh when conversations are already loaded, and paused animated image layers and spinners while hidden.
 
 ## [1.5.5] - 2026-12-14

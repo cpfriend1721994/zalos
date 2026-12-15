@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.6.0 LANGUAGES CXX)
+project(zalos VERSION 1.6.0 LANGUAGES C CXX)
 option(BUILD_TESTING "Build unit tests" ON)
+option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
 if(ZALOS_SANITIZE)
@@ -97,6 +98,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/call/portal_screen_cast.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
+    src/core/platform/memory_tuning.h
+    src/core/platform/memory_tuning.cpp
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
     src/core/media/voice_recorder.h
@@ -527,6 +530,21 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 target_link_libraries(zalos PRIVATE zalos_app zalos_appplugin)
+if(ZALOS_USE_MIMALLOC AND NOT ZALOS_SANITIZE)
+    find_package(Threads REQUIRED)
+    add_library(zalos_mimalloc OBJECT third_party/mimalloc/src/static.c)
+    set_target_properties(zalos_mimalloc PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        INTERPROCEDURAL_OPTIMIZATION OFF
+    )
+    target_include_directories(zalos_mimalloc PRIVATE third_party/mimalloc/include)
+    target_compile_definitions(zalos_mimalloc PRIVATE MI_MALLOC_OVERRIDE=1 MI_STATIC_LIB=1 MI_DEBUG=0 NDEBUG)
+    target_compile_options(zalos_mimalloc PRIVATE -O2 -fno-builtin-malloc -Wno-unused-function -Wno-unused-parameter)
+    target_sources(zalos PRIVATE $<TARGET_OBJECTS:zalos_mimalloc>)
+    target_compile_definitions(zalos PRIVATE ZALOS_HAS_MIMALLOC=1)
+    target_link_libraries(zalos PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+    message(STATUS "Allocator: embedded mimalloc (static override)")
+endif()
 if(DISCARD_QML_CONTENTS IN_LIST ZALOS_QML_MODULE_OPTIONS)
     target_compile_definitions(zalos PRIVATE ZALOS_QML_SOURCES_DISCARDED)
 endif()

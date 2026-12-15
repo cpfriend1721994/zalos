@@ -24,6 +24,7 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 | Zalos call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/zalos/zalos-call`, `zalos-call-audio` | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
 | Noto Sans (variable font) | 2.015 | OFL-1.1 | `usr/share/zalos/fonts/NotoSans-VF.ttf` | Copyright 2022 The Noto Project Authors |
 | Zalos Color Emoji (CBDT subset derived from Noto Color Emoji) | build from `scripts/build-emoji-font.py` | OFL-1.1 | `usr/share/zalos/fonts/ZalosEmoji-CBDT.ttf` | Copyright Google LLC (Noto Color Emoji) |
+| mimalloc | 3.7.2 | MIT | `usr/bin/zalos` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
 
 Qt also bundles further third-party code inside its own libraries. Their licenses are listed in Qt's `qt_attribution.json` files, in `src/3rdparty/` of the Qt 6.12.1 source (https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz).
 
