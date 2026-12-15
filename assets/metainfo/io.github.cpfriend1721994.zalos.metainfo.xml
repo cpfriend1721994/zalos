@@ -41,7 +41,7 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.5.6" date="2026-12-15">
+    <release version="1.6.0" date="2026-12-15">
       <description>
         <p>Group management and community improvements, seen-by backup preservation, theme upgrades, and chat performance and layout fixes.</p>
       </description>
