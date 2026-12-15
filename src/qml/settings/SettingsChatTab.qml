@@ -11,8 +11,8 @@ ColumnLayout {
         spacing: Theme.dp(4)
         SettingsSectionTitle { text: I18n.t("Ô soạn tin", "Message box") }
         SettingsSectionHint {
-            text: I18n.t("Chọn kiểu hiển thị ô nhập tin nhắn ở cuối khung trò chuyện",
-                         "Choose how the message box appears at the bottom of a chat")
+            text: I18n.t("Kiểu hiển thị ô nhập tin nhắn",
+                         "Message input bar layout")
         }
     }
 
@@ -253,8 +253,8 @@ ColumnLayout {
     }
 
     SettingsSectionHint {
-        text: I18n.t("Dùng cho nút gửi nhanh cạnh ô nhập và nút thả nhanh trên mỗi tin nhắn",
-                     "Used for the composer quick-send button and quick-react button on each message")
+        text: I18n.t("Dùng cho nút gửi nhanh và thả cảm xúc nhanh",
+                     "Used for quick-send and quick-react")
     }
 
     Flow {
@@ -335,13 +335,13 @@ ColumnLayout {
 
     SettingsSectionHint {
         text: ZaloClient.chatBackgroundMode === "custom"
-            ? I18n.t("Ảnh bạn chọn được làm mờ phía sau tin nhắn ở mọi cuộc trò chuyện.",
-                     "Your chosen image is dimmed behind the messages in every conversation.")
+            ? I18n.t("Ảnh tùy chọn được làm mờ phía sau tin nhắn.",
+                     "Custom image dimmed behind messages.")
             : (ZaloClient.chatBackgroundMode === "avatar"
                ? I18n.t("Ảnh đại diện được làm mờ phía sau tin nhắn.",
                         "The avatar is dimmed behind the messages.")
-               : I18n.t("Khung chat dùng màu nền mặc định của giao diện.",
-                        "The chat area uses the theme's default colour."))
+               : I18n.t("Dùng màu nền mặc định của giao diện.",
+                        "Uses the theme's default background."))
     }
 
     ColumnLayout {
@@ -505,8 +505,8 @@ ColumnLayout {
 
     SettingsRow {
         title: I18n.t("Bản đồ mặc định", "Default map")
-        subtitle: I18n.t("Chọn dịch vụ bản đồ mở khi nhấn vào tin nhắn chia sẻ vị trí",
-                         "Choose which map service opens when clicking a shared location message")
+        subtitle: I18n.t("Dịch vụ mở khi nhấn vào tin nhắn vị trí",
+                         "Service opened when clicking a shared location")
 
         ZComboBox {
             id: mapProviderCombo

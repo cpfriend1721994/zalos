@@ -230,8 +230,8 @@ ColumnLayout {
         ZText {
             Layout.fillWidth: true
             visible: ThemeManager.themeMode === 2
-            text: I18n.t("Đang áp dụng giao diện hệ thống (kế thừa màu sắc cửa sổ, accent color và chế độ sáng/tối từ Linux Desktop).",
-                         "Applying system theme (inheriting window colors, accent color, and dark/light preference from Linux Desktop).")
+            text: I18n.t("Tự đồng bộ màu sắc và chế độ sáng/tối theo hệ thống.",
+                         "Follows your system colors and light/dark mode.")
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
             wrapMode: Text.WordWrap
@@ -298,17 +298,17 @@ ColumnLayout {
             SettingsSectionHint {
                 textFormat: Text.PlainText
                 text: variantSection.current === 3
-                      ? I18n.t("Nền xanh đêm dịu mắt, lấy cảm hứng từ giao diện ban đêm cổ điển.",
-                               "Deep midnight blue background, easy on the eyes at night.")
+                      ? I18n.t("Nền xanh đêm dịu mắt khi dùng ban đêm.",
+                               "Deep midnight blue, easy on the eyes at night.")
                       : (variantSection.current === 2
-                         ? I18n.t("Chữ và đường viền đậm hơn để dễ đọc hơn.",
-                                  "Bolder text and outlines for easier reading.")
+                         ? I18n.t("Chữ và đường viền đậm hơn, dễ đọc hơn.",
+                                  "Bolder text and borders for readability.")
                          : (variantSection.current === 1
                             ? (variantSection.dark
-                               ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm và tiết kiệm pin trên một số màn hình.",
-                                        "True black background, easy on the eyes at night and saves battery on some screens.")
-                               : I18n.t("Nền trắng ngà, tông màu ấm, đỡ chói khi dùng lâu.",
-                                        "Warm ivory background that is gentler on the eyes over long sessions."))
+                               ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm.",
+                                        "True black background for night use.")
+                               : I18n.t("Nền trắng ngà ấm áp, đỡ chói mắt.",
+                                        "Warm ivory background, gentler on the eyes."))
                             : (variantSection.dark
                                ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
                                : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors."))))
@@ -395,8 +395,8 @@ ColumnLayout {
         SettingsToggleRow {
             objectName: "customWindowFrameRow"
             title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
-            subtitle: I18n.t("Zalos tự vẽ thanh tiêu đề và các nút thu nhỏ, phóng to, đóng. Bật nếu cửa sổ không có thanh tiêu đề.",
-                             "Zalos draws its own title bar with minimize, maximize and close buttons. Turn on if the window has no title bar.")
+            subtitle: I18n.t("Tự vẽ thanh tiêu đề và nút điều khiển cửa sổ. Bật nếu thiếu thanh tiêu đề.",
+                             "Draw Zalos's own title bar and window controls. Enable if the window lacks one.")
             checked: ZaloClient.customWindowFrame
             onToggled: function(value: bool): void { ZaloClient.customWindowFrame = value; }
         }
@@ -697,8 +697,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: I18n.t(
-                    "Phóng to hoặc thu nhỏ toàn bộ chữ, biểu tượng và khung giao diện Zalos.",
-                    "Adjust the size of text, icons, and layout across Zalos."
+                    "Phóng to hoặc thu nhỏ chữ, biểu tượng và giao diện.",
+                    "Scale text, icons, and layout."
                 )
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
@@ -716,8 +716,8 @@ ColumnLayout {
         id: fontChoiceRow
         objectName: "fontChoiceRow"
         title: I18n.t("Phông chữ", "Font")
-        subtitle: I18n.t("Mặc định dùng phông có sẵn trong Zalos. Danh sách chỉ gồm các phông trên máy hiển thị được tiếng Việt có dấu.",
-                         "Zalos uses its built-in font by default. The list only shows fonts on this computer that can display Vietnamese.")
+        subtitle: I18n.t("Chỉ hiển thị các phông trên máy hỗ trợ tiếng Việt có dấu.",
+                         "Only lists installed fonts that support Vietnamese.")
 
         ZComboBox {
             id: fontChoiceBox

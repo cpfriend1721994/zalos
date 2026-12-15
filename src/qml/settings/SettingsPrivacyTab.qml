@@ -36,16 +36,16 @@ ColumnLayout {
     SettingsToggleRow {
         title: I18n.t("Chống nhìn lén", "Anti-peeking")
         readonly property string hideShortcut: ZaloClient.shortcuts.primaryText("privacy.antiPeeking") || "Ctrl+Shift+H"
-        subtitle: I18n.t("Làm mờ tin nhắn cho tới khi rê chuột vào, ẩn nội dung trong thông báo. Bật/tắt nhanh: %1 hoặc menu biểu tượng ở khay hệ thống",
-                         "Dims messages until hovered and hides notification content. Quick switch: %1 or the tray icon menu").arg(hideShortcut)
+        subtitle: I18n.t("Làm mờ tin nhắn đến khi rê chuột, ẩn nội dung thông báo. Bật/tắt: %1 hoặc khay hệ thống",
+                         "Blur messages until hovered and hide notification previews. Toggle: %1 or tray menu").arg(hideShortcut)
         checked: ZaloClient.antiPeeking
         onToggled: function(value: bool): void { ZaloClient.setAntiPeeking(value); }
     }
 
     SettingsSectionTitle { text: I18n.t("Quyền riêng tư (đồng bộ máy chủ)", "Privacy (synced with server)") }
     SettingsSectionHint {
-        text: I18n.t("Các thiết lập này được lưu trên máy chủ Zalo và áp dụng cho mọi thiết bị của bạn.",
-                     "These are stored on Zalo's servers and apply across all your devices.")
+        text: I18n.t("Đồng bộ trên máy chủ Zalo và áp dụng cho mọi thiết bị.",
+                     "Synced on Zalo and applied across all devices.")
     }
 
     SettingsToggleRow {

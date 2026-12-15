@@ -180,8 +180,8 @@ ColumnLayout {
     SettingsToggleRow {
         objectName: "notifyFriendRequestsToggle"
         title: I18n.t("Lời mời kết bạn mới", "New friend requests")
-        subtitle: I18n.t("Thông báo khi có người gửi lời mời kết bạn",
-                         "Notify when someone sends you a friend request")
+        subtitle: I18n.t("Báo khi có lời mời kết bạn mới",
+                         "Notify on new friend requests")
         checked: ZaloClient.notifyFriendRequests
         onToggled: function(value: bool): void { ZaloClient.notifyFriendRequests = value; }
     }
@@ -209,8 +209,8 @@ ColumnLayout {
 
         SettingsSoundPicker {
             title: I18n.t("Âm báo tin nhắn", "Message sound")
-            subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
-                             "Sound played when a new message arrives")
+            subtitle: I18n.t("Phát khi có tin nhắn mới",
+                             "Played on new messages")
             iconName: "bell"
             soundType: "noti"
             selectedKey: ZaloClient.selectedNotiSound
@@ -220,8 +220,8 @@ ColumnLayout {
 
         SettingsSoundPicker {
             title: I18n.t("Nhạc chuông cuộc gọi đến", "Incoming call ringtone")
-            subtitle: I18n.t("Giai điệu phát khi có người gọi tới",
-                             "Tune played when someone calls you")
+            subtitle: I18n.t("Phát khi có cuộc gọi đến",
+                             "Played on incoming calls")
             iconName: "call_received"
             soundType: "ringtone"
             selectedKey: ZaloClient.selectedRingtone
@@ -232,8 +232,8 @@ ColumnLayout {
         SettingsSoundPicker {
             objectName: "outgoingRingbackPicker"
             title: I18n.t("Nhạc chờ cuộc gọi đi", "Outgoing call ringback")
-            subtitle: I18n.t("Âm thanh phát trong lúc chờ người nhận bắt máy",
-                             "Tone played while waiting for the other person to answer")
+            subtitle: I18n.t("Phát khi chờ người nhận bắt máy",
+                             "Played while waiting for answer")
             iconName: "call_made"
             soundType: "ringback"
             selectedKey: ZaloClient.selectedRingback

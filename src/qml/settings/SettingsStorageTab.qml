@@ -43,13 +43,13 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
     SettingsSectionHint {
-        text: I18n.t("Quản lý dung lượng Zalos sử dụng trên máy tính này.",
-                     "Manage the space Zalos uses on this computer.")
+        text: I18n.t("Quản lý dung lượng Zalos trên máy này.",
+                     "Manage Zalos storage on this computer.")
     }
 
     SettingsSectionHint {
-        text: I18n.t("Ảnh, video, tệp và tin nhắn thoại lưu lâu dài để không mất khi hết hạn. Không bị xóa khi dọn bộ nhớ tạm.",
-                     "Photos, videos, files and voice messages kept long-term so expired links stay viewable. Not affected when clearing temporary cache.")
+        text: I18n.t("Lưu ảnh, video, tệp và tin thoại lâu dài; không bị xóa khi dọn bộ nhớ tạm.",
+                     "Keeps media long-term; untouched when clearing temporary cache.")
     }
 
     Rectangle {
@@ -95,8 +95,8 @@ ColumnLayout {
         }
     }
     SettingsSectionHint {
-        text: I18n.t("Tệp bạn đã tải về được giữ trong thư mục này. Dọn bộ nhớ không xóa các tệp này.",
-                     "Files you downloaded stay in this folder. Clearing storage never deletes them.")
+        text: I18n.t("Tệp đã tải về nằm tại đây và không bị xóa khi dọn bộ nhớ.",
+                     "Downloaded files stay here and are never cleared.")
     }
 
     Rectangle {
@@ -141,13 +141,9 @@ ColumnLayout {
         }
     }
 
-    SettingsSectionHint {
-        text: I18n.t("Ghi âm cuộc gọi được lưu trong thư mục riêng. Mở thư mục để nghe lại hoặc tự xóa.",
-                     "Call recordings are saved in their own folder. Open it to listen again or delete them.")
-    }
     SettingsRow {
         title: I18n.t("Ghi âm cuộc gọi", "Call recordings")
-        subtitle: I18n.t("Bản ghi âm được lưu trên máy này, không gửi cho ai.", "Recordings stay on this computer and are not sent to anyone.")
+        subtitle: I18n.t("Lưu cục bộ trên máy này; mở thư mục để nghe lại hoặc xóa.", "Saved locally on this computer; open folder to listen or delete.")
         ZButton {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             variant: "secondary"
@@ -159,8 +155,8 @@ ColumnLayout {
         }
     }
     SettingsSectionHint {
-        text: I18n.t("Dữ liệu tạm giúp mở ảnh, video nhanh hơn và tự dọn định kỳ. Xóa bộ nhớ tạm không xóa tin nhắn hay kho media đã lưu.",
-                     "Temporary files speed up loading and are pruned automatically. Clearing them never deletes messages or your saved media archive.")
+        text: I18n.t("Giúp tải ảnh, video nhanh hơn và tự dọn định kỳ; xóa không ảnh hưởng tin nhắn hay kho media.",
+                     "Speeds up loading and auto-prunes; clearing won't affect messages or saved media.")
     }
 
     Rectangle {
@@ -292,8 +288,8 @@ ColumnLayout {
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Thao tác này chỉ xóa các tệp trong kho tự lưu, không xóa tin nhắn hoặc tệp bạn đã chủ động tải về thư mục Tải xuống.",
-                         "This clears only auto-saved files in the archive. Messages and files you downloaded to your Downloads folder are untouched.")
+            text: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
+                         "Clears auto-saved files only; messages and Downloads are untouched.")
         }
         onAccepted: ZaloClient.mediaArchive.clearArchive()
     }

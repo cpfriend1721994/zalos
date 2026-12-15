@@ -18,8 +18,8 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Đồng bộ từ điện thoại", "Sync from phone") }
     SettingsSectionHint {
-        text: I18n.t("Chuyển lịch sử tin nhắn cũ từ Zalo trên điện thoại sang máy tính để xem lại cả khi mất mạng. Điện thoại sẽ hỏi xác nhận trước khi gửi.",
-                     "Transfer older chat history from Zalo on your phone to this computer so it stays readable offline. Your phone asks for confirmation before sending.")
+        text: I18n.t("Chuyển lịch sử tin nhắn cũ từ điện thoại sang máy để xem ngoại tuyến (cần xác nhận trên điện thoại).",
+                     "Transfer older chat history from your phone for offline viewing (requires confirmation on phone).")
     }
 
     Rectangle {
@@ -144,8 +144,8 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Tự lưu media về máy", "Auto-save media locally") }
     SettingsSectionHint {
-        text: I18n.t("Tự tải ngầm ảnh, tin nhắn thoại, video và tệp vào kho riêng trên máy để xem lại ngay cả khi liên kết cũ đã hết hạn.",
-                     "Automatically save photos, voice messages, videos and files into a local archive so they stay viewable even after links expire.")
+        text: I18n.t("Tự tải ngầm media về máy để vẫn xem được khi liên kết hết hạn.",
+                     "Auto-save media locally so it stays viewable after links expire.")
     }
 
     Rectangle {
@@ -211,8 +211,8 @@ ColumnLayout {
         text: I18n.t("Sao lưu & chuyển máy", "Backup & transfer")
     }
     SettingsSectionHint {
-        text: I18n.t("Xuất tin nhắn và media đã lưu thành một tệp dự phòng để chuyển sang máy khác, hoặc nhập lại vào đúng tài khoản này mà không ghi đè dữ liệu hiện có.",
-                     "Export saved messages and media into a single backup file to move to another computer, or merge it back into this account without overwriting existing data.")
+        text: I18n.t("Xuất tin nhắn và media ra tệp dự phòng, hoặc nhập gộp vào tài khoản này.",
+                     "Export messages and media to a backup file, or merge back into this account.")
     }
 
     Rectangle {
@@ -284,8 +284,8 @@ ColumnLayout {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.t("Tệp .zbak chỉ Zalos mở được và không được bảo vệ, hãy cất giữ cẩn thận. Tệp .zl.zip mở được bằng Zalo PC và cần đang đăng nhập. Trò chuyện ẩn không được xuất.",
-                             ".zbak opens only in Zalos and is not protected, so keep it somewhere safe. .zl.zip opens in Zalo PC and needs you to be signed in. Hidden chats are not exported.")
+                text: I18n.t(".zbak chỉ mở trên Zalos (không mã hóa, hãy giữ cẩn thận). .zl.zip dùng được với Zalo PC. Không xuất trò chuyện ẩn.",
+                             ".zbak is Zalos-only (unencrypted, keep safe). .zl.zip works with Zalo PC. Hidden chats are excluded.")
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }
@@ -367,8 +367,8 @@ ColumnLayout {
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Để mở hoặc tạo tệp .zl.zip, Zalos cần lấy mã khóa sao lưu từ Zalo như Zalo PC. Zalo có thể ghi nhận đây là một lần đăng nhập Zalo PC trên tài khoản của bạn.",
-                         "To open or create a .zl.zip file, Zalos needs to get your backup key from Zalo the way Zalo PC does. Zalo may record this as a Zalo PC sign-in on your account.")
+            text: I18n.t("Zalos cần lấy khóa sao lưu từ Zalo để xử lý tệp .zl.zip; tài khoản có thể ghi nhận đây là một lần đăng nhập Zalo PC.",
+                         "Zalos needs your backup key from Zalo for .zl.zip; Zalo may log this as a Zalo PC sign-in.")
         }
         onAccepted: {
             const nextAction = pcKeyDialog.action

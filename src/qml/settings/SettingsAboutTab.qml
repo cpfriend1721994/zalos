@@ -152,8 +152,8 @@ ColumnLayout {
         objectName: "autoInstallRow"
         visible: ZaloClient.updates.inAppUpdateSupported
         title: I18n.t("Tự động tải và cài bản mới", "Download and install updates automatically")
-        subtitle: I18n.t("Khi tìm thấy bản mới, Zalos tự tải, kiểm tra và cài đặt; cần khởi động lại để dùng bản mới",
-                         "When a new version is found, Zalos downloads, verifies and installs it; restart to use it")
+        subtitle: I18n.t("Tự tải, kiểm tra và cài đặt khi có bản mới",
+                         "Automatically download, verify, and install new releases")
         checked: ZaloClient.updates.autoInstallUpdates
         onToggled: function(value: bool): void { ZaloClient.updates.setAutoInstallUpdates(value); }
     }
@@ -231,8 +231,8 @@ ColumnLayout {
             visible: ZaloClient.updates.updateManagedByStore
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: I18n.t("Zalos cài từ Snap Store hoặc Flathub được cửa hàng tự cập nhật.",
-                         "Zalos installed from Snap Store or Flathub is updated by the store.")
+            text: I18n.t("Bản cài từ Snap Store hoặc Flathub sẽ tự cập nhật qua cửa hàng.",
+                         "Snap Store and Flathub builds update via the store.")
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }
@@ -241,8 +241,8 @@ ColumnLayout {
             visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: I18n.t("Bản Nix chạy từ /nix/store chỉ đọc — hãy cập nhật bằng nix flake update.",
-                         "Nix runs from read-only /nix/store — update with nix flake update.")
+            text: I18n.t("Cập nhật bản Nix bằng nix flake update.",
+                         "Update Nix builds with nix flake update.")
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

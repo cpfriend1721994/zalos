@@ -183,8 +183,8 @@ ColumnLayout {
             objectName: "showBusinessButtonRow"
             Layout.fillWidth: true
             title: I18n.t("Công cụ zBusiness", "zBusiness tools")
-            subtitle: I18n.t("Hiển thị lối tắt tới danh mục sản phẩm và trả lời tự động trên thanh điều hướng.",
-                             "Show the shortcut for product catalog and auto-reply on the navigation bar.")
+            subtitle: I18n.t("Lối tắt danh mục sản phẩm và trả lời tự động.",
+                             "Shortcut to product catalog and auto-reply.")
             checked: ZaloClient.showBusinessButton
             onToggled: function(value: bool): void { ZaloClient.showBusinessButton = value; }
         }
@@ -193,8 +193,8 @@ ColumnLayout {
             objectName: "showKikiButtonRow"
             Layout.fillWidth: true
             title: I18n.t("Trợ lý Kiki", "Kiki assistant")
-            subtitle: I18n.t("Hiển thị nút mở nhanh Trợ lý Kiki ở cuối thanh điều hướng.",
-                             "Show the quick-access button for Kiki Assistant at the bottom of the navigation bar.")
+            subtitle: I18n.t("Nút mở nhanh Trợ lý Kiki ở cuối thanh điều hướng.",
+                             "Quick-access button at the bottom of the navigation bar.")
             checked: ZaloClient.showKikiButton
             onToggled: function(value: bool): void { ZaloClient.showKikiButton = value; }
         }
@@ -212,8 +212,8 @@ ColumnLayout {
 
         SettingsSectionTitle { text: I18n.t("Thẻ phân loại", "Labels") }
         SettingsSectionHint {
-            text: I18n.t("Ghim các thẻ phân loại lên thanh điều hướng bên trái để lọc nhanh cuộc trò chuyện.",
-                         "Pin labels to the left navigation bar to filter conversations quickly.")
+            text: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại.",
+                         "Pin labels to the navigation bar to filter chats quickly.")
         }
     }
 
@@ -221,8 +221,6 @@ ColumnLayout {
         objectName: "showLabelFoldersRow"
         Layout.fillWidth: true
         title: I18n.t("Hiển thị thẻ phân loại", "Show labels on navigation bar")
-        subtitle: I18n.t("Bật để hiển thị các thẻ phân loại ở cạnh trái.",
-                         "Turn on to display your labels on the left rail.")
         checked: ZaloClient.showLabelFolders
         onToggled: function(value: bool): void { ZaloClient.showLabelFolders = value; }
     }
@@ -254,8 +252,8 @@ ColumnLayout {
                 }
 
                 SettingsSectionHint {
-                    text: I18n.t("Tự động điều chỉnh tương phản theo giao diện Sáng, Tối, Tương phản cao và Hệ thống.",
-                                 "Automatically adapts contrast to Light, Dark, High contrast, and System themes.")
+                    text: I18n.t("Tự cân chỉnh tương phản theo giao diện hiện tại.",
+                                 "Adapts contrast automatically to the current theme.")
                 }
             }
 

@@ -102,8 +102,8 @@ ColumnLayout {
                         ZText {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            text: I18n.t("Tự khóa khi mở app, khi nhấn %1 hoặc khi không dùng; ẩn nội dung thông báo lúc khóa. Chỉ khóa giao diện trên máy này, tin nhắn lưu cục bộ không mã hóa thêm.",
-                                         "Locks on launch, on %1, or when idle, and hides notification content. Only locks the window on this computer; saved messages are not encrypted further.")
+                            text: I18n.t("Tự khóa khi mở app, nhấn %1 hoặc lúc rảnh; ẩn nội dung thông báo. Chỉ khóa giao diện, không mã hóa thêm dữ liệu cục bộ.",
+                                         "Locks on launch, %1, or idle and hides notification previews. Locks the UI only; local data is not encrypted further.")
                                   .arg(lockCard.lockShortcut)
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
@@ -234,10 +234,10 @@ ColumnLayout {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                               text: ZaloClient.hiddenChats.hasHiddenPin
-                                  ? I18n.t("Giấu trò chuyện riêng tư khỏi danh sách chính. Chuột phải vào hội thoại và chọn Ẩn trò chuyện. Để mở lại, nhập mã PIN hoặc tên trò chuyện vào ô tìm kiếm.",
-                                  "Hide private chats from the main list. Right-click a chat and choose Hide conversation. To reopen, type the PIN or chat name in Search. Your PIN syncs with Zalo on your phone.")
-                                  : I18n.t("Giấu trò chuyện riêng tư khỏi danh sách chính, chỉ mở lại được bằng mã PIN. Đặt mã PIN trước, rồi chuột phải vào hội thoại và chọn Ẩn trò chuyện để giấu nó.",
-                                  "Hide private chats from the main list, reopen them only with your PIN. Set a PIN first, then right-click any chat and choose Hide conversation to tuck it out of sight.")
+                                  ? I18n.t("Chuột phải vào hội thoại → Ẩn trò chuyện. Mở lại bằng cách nhập mã PIN hoặc tên vào ô tìm kiếm.",
+                                           "Right-click a chat → Hide conversation. Reopen by typing your PIN or chat name in Search.")
+                                  : I18n.t("Đặt mã PIN rồi chuột phải vào hội thoại → Ẩn trò chuyện. Mở lại bằng mã PIN trong ô tìm kiếm.",
+                                           "Set a PIN, then right-click a chat → Hide conversation. Reopen with your PIN in Search.")
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
                         }
@@ -427,7 +427,7 @@ ColumnLayout {
                 visible: devicesRepeater.count === 0 && !ZaloClient.linkedDevicesLoading
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: I18n.t("Chưa có dữ liệu thiết bị khác từ máy chủ.", "No other linked device data returned.")
+                text: I18n.t("Chưa có thiết bị liên kết nào khác.", "No other linked devices.")
                 font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
             }

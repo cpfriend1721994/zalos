@@ -18,7 +18,7 @@ ColumnLayout {
     SettingsRow {
         objectName: "languageRow"
         title: I18n.t("Ngôn ngữ", "Language")
-        subtitle: I18n.t("Chọn ngôn ngữ hiển thị cho ứng dụng", "Choose the display language for the app")
+        subtitle: I18n.t("Ngôn ngữ hiển thị của ứng dụng", "App display language")
 
         Row {
             objectName: "languageOptions"
@@ -44,8 +44,8 @@ ColumnLayout {
 
     SettingsToggleRow {
         title: I18n.t("Khởi động cùng hệ thống", "Start with the system")
-        subtitle: I18n.t("Tự mở Zalos khi bạn đăng nhập vào máy tính",
-                         "Open Zalos automatically when you sign in to the computer")
+        subtitle: I18n.t("Tự mở Zalos khi đăng nhập máy tính",
+                         "Open Zalos automatically at sign-in")
         checked: ZaloClient.startWithSystem
         onToggled: function(value: bool): void { ZaloClient.startWithSystem = value; }
     }
@@ -53,8 +53,8 @@ ColumnLayout {
     SettingsToggleRow {
         visible: ZaloClient.trayAvailable
         title: I18n.t("Khởi động thu nhỏ vào khay hệ thống", "Start minimized to the system tray")
-        subtitle: I18n.t("Khi khởi động cùng hệ thống, Zalos chạy nền ở khay hệ thống, không hiện cửa sổ",
-                         "When started with the system, Zalos runs in the tray without showing its window")
+        subtitle: I18n.t("Chạy nền ở khay hệ thống, không hiện cửa sổ khi tự khởi động",
+                         "Run in the tray without showing the window on auto-start")
         checked: ZaloClient.startHiddenInTray
         onToggled: function(value: bool): void { ZaloClient.startHiddenInTray = value; }
     }
@@ -62,8 +62,8 @@ ColumnLayout {
     SettingsToggleRow {
         visible: ZaloClient.trayAvailable
         title: I18n.t("Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray")
-        subtitle: I18n.t("Nút đóng chỉ ẩn cửa sổ, Zalos vẫn nhận tin nhắn; thoát hẳn bằng " + generalTab.quitShortcut + " hoặc menu khay hệ thống",
-                         "The close button only hides the window and Zalos keeps receiving messages; quit with " + generalTab.quitShortcut + " or the tray menu")
+        subtitle: I18n.t("Ẩn cửa sổ thay vì thoát; thoát hẳn bằng " + generalTab.quitShortcut + " hoặc khay hệ thống",
+                         "Hide window instead of quitting; quit via " + generalTab.quitShortcut + " or tray menu")
         checked: ZaloClient.closeToTray
         onToggled: function(value: bool): void { ZaloClient.closeToTray = value; }
     }
@@ -71,8 +71,8 @@ ColumnLayout {
     SettingsToggleRow {
         visible: ZaloClient.trayAvailable
         title: I18n.t("Biểu tượng khay đơn sắc", "Monochrome tray icon")
-        subtitle: I18n.t("Vẽ biểu tượng khay hệ thống một màu theo thanh trạng thái: trắng khi giao diện tối, đen khi giao diện sáng",
-                         "Draws the system tray icon in one colour that matches the panel: white in dark mode, black in light mode")
+        subtitle: I18n.t("Biểu tượng khay một màu theo thanh trạng thái (trắng/đen)",
+                         "Single-color tray icon matching the panel (white/black)")
         checked: ZaloClient.trayMonochrome
         onToggled: function(value: bool): void { ZaloClient.trayMonochrome = value; }
     }
@@ -97,8 +97,8 @@ ColumnLayout {
 
     SettingsToggleRow {
         title: I18n.t("Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)")
-        subtitle: I18n.t("Mặc định tắt để chạy ổn định trên mọi máy. Nếu bật mà card đồ họa gặp lỗi, Zalos sẽ tự chuyển về chế độ thường (cần khởi động lại Zalos)",
-                         "Off by default so Zalos runs reliably on every machine. If the graphics card fails after you turn it on, Zalos switches back automatically (requires restarting Zalos)")
+        subtitle: I18n.t("Tự quay về chế độ thường nếu card đồ họa gặp lỗi",
+                         "Falls back to normal mode automatically if graphics fail")
         checked: ZaloClient.hardwareAcceleration
         onToggled: function(value: bool): void { ZaloClient.hardwareAcceleration = value; }
     }
@@ -110,8 +110,8 @@ ColumnLayout {
         Component.onCompleted: if (wantProbe) ZaloClient.probeVulkanSupport()
         visible: ZaloClient.hardwareAcceleration && ZaloClient.vulkanSupport === 1
         title: I18n.t("Cách vẽ giao diện", "Rendering method")
-        subtitle: I18n.t("Tự động là lựa chọn ổn định nhất. Vulkan có thể mượt hơn trên một số card đồ họa; nếu Zalos gặp sự cố khi vẽ bằng Vulkan, lần mở sau sẽ tự quay về OpenGL (cần khởi động lại Zalos)",
-                         "Automatic is the most stable choice. Vulkan can be smoother on some graphics cards; if Zalos runs into a problem drawing with Vulkan, it switches back to OpenGL next time (requires restarting Zalos)")
+        subtitle: I18n.t("Nên để Tự động; nếu Vulkan gặp lỗi sẽ tự quay về OpenGL",
+                         "Automatic is recommended; falls back to OpenGL if Vulkan fails")
         ZComboBox {
             id: renderBackendBox
             objectName: "renderBackendBox"
@@ -138,8 +138,8 @@ ColumnLayout {
             anchors.verticalCenter: gpuFailedCard.verticalCenter
             anchors.margins: 12
             wrapMode: Text.WordWrap
-            text: I18n.t("Tăng tốc phần cứng không chạy được trên máy này ở lần mở trước nên Zalos đã tự tắt và chuyển về chế độ thường. Bạn có thể bật lại để thử.",
-                         "Hardware acceleration did not work on this machine last time, so Zalos turned it off and switched back to normal mode. You can turn it on again to retry.")
+            text: I18n.t("Tăng tốc phần cứng gặp lỗi ở lần mở trước nên đã tự tắt. Bạn có thể bật lại để thử.",
+                         "Hardware acceleration failed last launch and was turned off. You can re-enable it to retry.")
             font.pixelSize: Theme.fontSmall
         }
     }
@@ -182,8 +182,8 @@ ColumnLayout {
         visible: !ZaloClient.trayAvailable
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: I18n.t("Môi trường desktop này không có khay hệ thống nên không thể thu nhỏ Zalos vào khay.",
-                     "This desktop has no system tray, so Zalos can't be minimized to it.")
+        text: I18n.t("Hệ thống không có khay hệ thống nên không thể thu nhỏ vào khay.",
+                     "No system tray available on this desktop.")
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

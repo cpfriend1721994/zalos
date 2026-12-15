@@ -11,7 +11,7 @@ ColumnLayout {
     SettingsRow {
         objectName: "convLabelStyleRow"
         title: I18n.t("Hiển thị thẻ phân loại", "Show label tags")
-        subtitle: I18n.t("Chọn cách hiển thị thẻ phân loại trong danh sách hội thoại", "Choose how labels appear in the chat list")
+        subtitle: I18n.t("Cách hiển thị thẻ phân loại trong danh sách hội thoại", "How labels appear in the chat list")
 
         Row {
             spacing: Theme.dp(6)
@@ -38,8 +38,8 @@ ColumnLayout {
         objectName: "splitPriorityInboxToggle"
         visible: ZaloClient.isLoggedIn
         title: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
-        subtitle: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
-                         "Syncs with your phone to separate lower-priority chats into Other")
+        subtitle: I18n.t("Tách hội thoại ít quan trọng sang mục Khác (đồng bộ với điện thoại)",
+                         "Separate lower-priority chats into Other (synced with phone)")
 
         ZSwitch {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -51,8 +51,8 @@ ColumnLayout {
     SettingsToggleRow {
         objectName: "hideStrangersToggle"
         title: I18n.t("Ẩn người lạ khỏi danh sách chính", "Hide strangers from the main list")
-        subtitle: I18n.t("Trò chuyện với người chưa kết bạn không hiện trong danh sách chính. Vẫn tìm thấy khi tìm kiếm và trong bộ lọc Người lạ",
-                         "Chats with people you haven't added stay out of the main list. They still appear in search and the Strangers filter")
+        subtitle: I18n.t("Ẩn người chưa kết bạn khỏi danh sách chính; vẫn thấy khi tìm kiếm hoặc lọc Người lạ",
+                         "Keep non-friends out of the main list; still visible in search and Strangers filter")
         checked: ZaloClient.hideStrangers
         onToggled: function(value: bool): void { ZaloClient.setHideStrangers(value); }
     }
