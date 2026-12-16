@@ -788,7 +788,8 @@ Rectangle {
                                                 ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl);
                                             }
                                         }
-                                        ZTip {
+                                        ZLazyTip {
+                                            host: mouseAreaTip1
                                             shown: mouseAreaTip1.containsMouse && !contactRow.isGroup
                                             text: I18n.t("Xem thông tin", "View profile")
                                         }
@@ -824,18 +825,21 @@ Rectangle {
                                     }
                                 }
 
-                                Row {
-                                    visible: contactRow.isInvite
-                                    spacing: Theme.dp(6)
-                                    ZButton {
-                                        variant: "secondary"
-                                        text: I18n.t("Từ chối", "Decline")
-                                        onClicked: ZaloClient.rejectFriendRequest(contactRow.id)
-                                    }
-                                    ZButton {
-                                        variant: "primary"
-                                        text: I18n.t("Chấp nhận", "Accept")
-                                        onClicked: ZaloClient.acceptFriendRequest(contactRow.id)
+                                Loader {
+                                    active: contactRow.isInvite
+                                    visible: active
+                                    sourceComponent: Row {
+                                        spacing: Theme.dp(6)
+                                        ZButton {
+                                            variant: "secondary"
+                                            text: I18n.t("Từ chối", "Decline")
+                                            onClicked: ZaloClient.rejectFriendRequest(contactRow.id)
+                                        }
+                                        ZButton {
+                                            variant: "primary"
+                                            text: I18n.t("Chấp nhận", "Accept")
+                                            onClicked: ZaloClient.acceptFriendRequest(contactRow.id)
+                                        }
                                     }
                                 }
 

@@ -7,15 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
-
-### Fixed
-
-- **Deleting a Conversation:** messages that arrive while a conversation is being deleted are kept, and a notice tells you when the local history couldn't be cleared.
-- **Reconnect Delays:** a connection that drops right after signing in no longer resets the reconnect delay, so repeated drops back off instead of retrying every few seconds.
-
----
-
 ## [1.6.1] - 2026-12-16
 
 ### Added
@@ -31,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Business Tools:** products can be deleted in bulk, and auto-reply can run all day or within a chosen time of day, including overnight.
 
 ### Changed
-- **Contact Card & Profile Covers:** cover photos show without a fading overlay, and the name and phone on a contact card over a cover are outlined so they read on any photo; on the light theme the card's text is white.
+- **Contact Card & Profile Covers:** cover photos show without a fading overlay, and the name, phone and copy icon on a contact card over a cover, and the name on a profile over its cover, use a shade from white through grey to black, chosen so they stay readable against the photo behind that text; on the light theme the card's text is white.
 - **Loading & Sending Motion:** conversation and contact lists show placeholder rows while they load, a new message rises into place as it is sent, a new reaction pops in, and the composer shakes when a message is over the character limit.
 - **Kiki Assistant:** the Kiki button in the sidebar shows when it is turned on in Settings and opens the real Kiki page in the browser; the built-in sample replies were removed.
 - **Mentions:** @mentions in messages are no longer shown in bold.
@@ -57,9 +48,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Auto-reply Audience:** auto-reply rules aimed at audiences Zalos cannot edit are shown read-only and keep their recipients instead of being cleared on save.
 - **Product Catalog on Personal Accounts:** opening Product Catalog no longer fails with an error on accounts that haven't used it yet; Zalos turns the catalog on like Zalo PC does, explains when Zalo hasn't made it available, and loads every product instead of only the first 100.
 - **Business Benefits:** the business account benefits list no longer shows made-up numbers.
+- **Deleting a Conversation:** messages that arrive while a conversation is being deleted are kept, and a notice tells you when the local history couldn't be cleared.
+- **Reconnect Delays:** a connection that drops right after signing in no longer resets the reconnect delay, so repeated drops back off instead of retrying every few seconds.
 
 ### Optimized
 
+- **Smoother Screen Sharing & Calls:** screen share frames are scaled to the size they are sent while they are captured, so sharing several monitors no longer builds a full-resolution picture each frame; incoming call video is copied fewer times, and group call tiles that are hidden skip decoding until they are shown.
+- **Faster Message Updates:** a late or out-of-order message is inserted into the open conversation in place, instead of reloading the whole thread, so the scroll position holds.
+- **Lighter Photos & Contacts:** rounded photos no longer reload on every small resize step, contact rows create their tooltip and invite buttons only when needed, and copying a photo or reading a local file no longer blocks the interface.
+- **Faster Unread Counts & Recalls:** unread counts for conversations that aren't loaded no longer scan every message, and a batch of incoming messages looks up recalls and deletions once per conversation.
 - **Smaller Offline Database & Faster Backups:** compressed offline message payloads with Zstandard (keeping full compatibility with existing zlib rows), switched bulk backup and manifest JSON parsing to `yyjson`, and replaced large model lookup maps with flat `unordered_dense` tables.
 - **Native UI Offloads & Faster Networking:** replaced QML `Canvas` spinners (`BusyArcItem`) and image-annotation canvases (`AnnotationCanvasItem` with worker-thread export), flattened chat media-run grids and group-call tiles into typed C++ models, moved combo-box width measurement, message/modal selection (`SelectionSet`), shared conversation items (`ConversationSharedModel`), and modal/emoji lists to C++, precomputed `ThemeManager` color tokens for near-100% QML AOT compilation, and enabled `curl_multi` + HTTP/2 multiplexing for media downloads.
 - **Updated Bundled Libraries & Packaging:** upgraded bundled SQLite to `3.55.0` and Flatpak OpenH264 to `2.7.0`, added `zstd` build dependencies to Nix and RPM specs, and added `fcitx5-qt` licensing notices.
@@ -113,7 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Description:** the group description shows under the group name in Conversation info. Owners and deputies can edit it with the pencil button. Changes made on another device appear without a restart and post "updated the group description" in the chat.
 - **Group Actions by Role:** group actions in Conversation info are round buttons, laid out in balanced rows of up to four, with Leave group always last. Owners and deputies see Manage group and Add member, the owner also sees Disband, and everyone sees Copy link. Members can add members and change the group name and photo only when the group settings allow it.
 - **Disappearing Messages:** a horizontal row with a dropdown for Off, 1, 7 or 14 days, below the action buttons.
-- **Contact Card:** a shared contact card has the profile look: a cover header that fades down to the buttons, a white-or-theme name, a copy icon next to the phone number, and softer Message and View profile buttons. It has no bubble or border.
+- **Contact Card:** a shared contact card has the profile look: a cover header that fades down to the buttons, an avatar with a ring so it stands out on the cover, a name in a shade from white to black (or the theme colour) so it stays readable over the photo, a copy icon next to the phone number, and softer Message and View profile buttons. It has no bubble or border.
 - **Profile Cover:** the cover photo extends down behind the name and the action buttons, and fades gradually into the theme colour. A copy icon sits next to the phone number.
 - **My QR Code:** your profile has a View QR button that opens your QR code with Share, Copy and Save buttons, and a separate Share QR button that shares it directly.
 - **Chat Header:** direct chats have Add to groups and Share contact card buttons in place of Create group. The overflow menu lists the same actions.

@@ -16,6 +16,9 @@ SoftwareVideoItem::SoftwareVideoItem(QQuickItem* parent) : QQuickItem(parent) {
         m_sink = new QVideoSink(this);
         connect(m_sink, &QVideoSink::videoFrameChanged, this, &SoftwareVideoItem::onVideoFrameChanged);
     }
+    connect(this, &QQuickItem::visibleChanged, this, [this]() {
+        if (isVisible()) convertPendingFrame();
+    });
 }
 
 int SoftwareVideoItem::fillMode() const {
@@ -47,6 +50,8 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
             QMutexLocker lock(&m_mutex);
             m_image = QImage();
             m_dirty = true;
+            m_pendingFrame = QVideoFrame();
+            m_hasPendingFrame = false;
         }
         const bool hadFrame = m_hasFrame;
         const bool hadSize = !m_frameSize.isEmpty();
@@ -58,6 +63,32 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
         return;
     }
 
+    {
+        QMutexLocker lock(&m_mutex);
+        m_pendingFrame = frame;
+        m_hasPendingFrame = true;
+    }
+    const bool hadFrame = m_hasFrame;
+    const QSize prevSize = m_frameSize;
+    m_hasFrame = true;
+    m_frameSize = frame.size();
+    if (!hadFrame) emit hasFrameChanged();
+    if (prevSize != m_frameSize) emit frameSizeChanged();
+    if (isVisible()) {
+        convertPendingFrame();
+    } else {
+        update();
+    }
+}
+
+void SoftwareVideoItem::convertPendingFrame() {
+    QVideoFrame frame;
+    {
+        QMutexLocker lock(&m_mutex);
+        if (!m_hasPendingFrame) return;
+        frame = m_pendingFrame;
+        m_hasPendingFrame = false;
+    }
     const QImage img = frame.toImage();
     if (img.isNull()) return;
     {
@@ -65,12 +96,10 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
         m_image = img;
         m_dirty = true;
     }
-    const bool hadFrame = m_hasFrame;
-    const QSize prevSize = m_frameSize;
-    m_hasFrame = true;
-    m_frameSize = img.size();
-    if (!hadFrame) emit hasFrameChanged();
-    if (prevSize != m_frameSize) emit frameSizeChanged();
+    if (m_frameSize != img.size()) {
+        m_frameSize = img.size();
+        emit frameSizeChanged();
+    }
     update();
 }
 

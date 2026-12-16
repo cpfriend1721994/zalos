@@ -4,10 +4,9 @@
 #include <QMutex>
 #include <QQuickItem>
 #include <QSize>
+#include <QVideoFrame>
 #include <QVideoSink>
 #include <QtQml/qqmlregistration.h>
-
-class QVideoFrame;
 
 namespace Zalos::Core::Media {
 
@@ -45,9 +44,13 @@ private slots:
     void onVideoFrameChanged(const QVideoFrame& frame);
 
 private:
+    void convertPendingFrame();
+
     QVideoSink* m_sink{nullptr};
     mutable QMutex m_mutex;
     QImage m_image;
+    QVideoFrame m_pendingFrame;
+    bool m_hasPendingFrame{false};
     int m_fillMode{Qt::KeepAspectRatio};
     bool m_dirty{false};
     bool m_hasFrame{false};

@@ -710,7 +710,10 @@ bool CallBridge::ensureEngine() {
                     } else if (role == 0) {
                         m_recvBuffer += sock->readAll();
                     } else if (role == 2) {
-                        m_uiBuffer += sock->readAll();
+                        const qint64 incoming = sock->bytesAvailable();
+                        const qsizetype old = m_uiBuffer.size();
+                        m_uiBuffer.resize(old + incoming);
+                        m_uiBuffer.resize(old + sock->read(m_uiBuffer.data() + old, incoming));
                     } else {
                         sock->readAll();
                     }
@@ -1786,8 +1789,14 @@ void CallBridge::drainUiBuffer() {
         }
         if (m_uiSkipBytes > 0) {
             if (available < m_uiSkipBytes) break;
-            const QByteArray payload = m_uiBuffer.mid(pos, m_uiSkipBytes);
-            pos += m_uiSkipBytes;
+            QByteArray payload;
+            if (pos == 0 && available == m_uiSkipBytes) {
+                payload = std::move(m_uiBuffer);
+                m_uiBuffer.clear();
+            } else {
+                payload = m_uiBuffer.mid(pos, m_uiSkipBytes);
+                pos += m_uiSkipBytes;
+            }
             m_uiSkipBytes = 0;
             const bool groupFrame = m_lastVideoSrc != 0 && isGroup();
             if (groupFrame) noteGroupVideo(m_lastVideoSrc);

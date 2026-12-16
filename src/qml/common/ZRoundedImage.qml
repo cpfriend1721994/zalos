@@ -31,8 +31,8 @@ Item {
     readonly property real screenDpr: Screen.devicePixelRatio || 1
     readonly property int roundedRadius: Math.max(0, Math.round(root.radius))
     readonly property bool cropMode: img.fillMode === Image.PreserveAspectCrop
-    readonly property int roundedBoxW: Math.max(0, Math.round(root.width))
-    readonly property int roundedBoxH: Math.max(0, Math.round(root.height))
+    readonly property int roundedBoxW: Math.max(0, Math.ceil(root.width / 16) * 16)
+    readonly property int roundedBoxH: Math.max(0, Math.ceil(root.height / 16) * 16)
     readonly property string resolvedSource: MediaSource.toRoundedSource(
         root.source, root.roundedRadius, root.topOnly, root.cropMode, root.roundedBoxW, root.roundedBoxH)
 

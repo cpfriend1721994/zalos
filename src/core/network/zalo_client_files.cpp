@@ -38,32 +38,54 @@ void copyLocalFileTo(const QString& source, const QString& path, const std::func
         [done](bool copied) { done(copied ? QString() : QStringLiteral("local_file_error")); });
 }
 
+void readLocalFileOffThread(const QPointer<ZaloClient>& guard, const QString& path, qint64 maxBytes,
+                            std::function<void(const QByteArray&, const QString&)> done) {
+    QThreadPool::globalInstance()->start([guard, path, maxBytes, done = std::move(done)]() {
+        QByteArray bytes;
+        QString error;
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) {
+            error = QStringLiteral("local_file_error");
+        } else if (f.size() > maxBytes) {
+            error = QStringLiteral("file_too_large");
+        } else {
+            bytes = f.readAll();
+        }
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [guard, done, bytes, error]() {
+            if (guard) done(bytes, error);
+        }, Qt::QueuedConnection);
+    });
+}
+
 }
 
 void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
     constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
     const QUrl u(url);
+    const QPointer<ZaloClient> guard(this);
     if (u.isLocalFile()) {
-        QFile f(u.toLocalFile());
-        if (!f.open(QIODevice::ReadOnly)) {
-            done({}, QStringLiteral("local_file_error"));
-            return;
-        }
-        if (f.size() > kMaxFetchBytes) {
-            done({}, QStringLiteral("file_too_large"));
-            return;
-        }
-        done(f.readAll(), QString());
+        readLocalFileOffThread(guard, u.toLocalFile(), kMaxFetchBytes, std::move(done));
         return;
     }
     const QString archivedLocal = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
     if (!archivedLocal.isEmpty()) {
-        QFile f(archivedLocal);
-        if (f.open(QIODevice::ReadOnly) && f.size() <= kMaxFetchBytes) {
-            done(f.readAll(), QString());
-            return;
-        }
+        readLocalFileOffThread(guard, archivedLocal, kMaxFetchBytes,
+            [guard, u, done](const QByteArray& bytes, const QString& error) {
+                if (error.isEmpty()) {
+                    done(bytes, QString());
+                } else if (guard) {
+                    guard->fetchRemoteBytes(u, done);
+                }
+            });
+        return;
     }
+    fetchRemoteBytes(u, std::move(done));
+}
+
+void ZaloClient::fetchRemoteBytes(const QUrl& u, std::function<void(const QByteArray&, const QString&)> done) {
+    constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
     if (!UrlPolicy::isWebUrl(u)) {
         done({}, QStringLiteral("unsupported_url"));
         return;
@@ -207,15 +229,27 @@ void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileU
 }
 
 void ZaloClient::copyImage(const QString& url) {
-    fetchBytes(url, [this](const QByteArray& data, const QString& error) {
-        QImage image;
-        if (error.isEmpty() && Media::MediaUtils::isAllowedImageBytes(data)) image.loadFromData(data);
-        if (image.isNull()) {
-            emit notice(L("Không sao chép được ảnh.", "Couldn't copy the picture."));
+    const QPointer<ZaloClient> guard(this);
+    fetchBytes(url, [guard](const QByteArray& data, const QString& error) {
+        if (!error.isEmpty() || !Media::MediaUtils::isAllowedImageBytes(data)) {
+            if (guard) emit guard->notice(guard->L("Không sao chép được ảnh.", "Couldn't copy the picture."));
             return;
         }
-        QGuiApplication::clipboard()->setImage(image);
-        emit notice(L("Đã sao chép ảnh.", "Picture copied."));
+        QThreadPool::globalInstance()->start([guard, data]() {
+            QImage image;
+            image.loadFromData(data);
+            QObject* app = QCoreApplication::instance();
+            if (!app) return;
+            QMetaObject::invokeMethod(app, [guard, image]() {
+                if (!guard) return;
+                if (image.isNull()) {
+                    emit guard->notice(guard->L("Không sao chép được ảnh.", "Couldn't copy the picture."));
+                    return;
+                }
+                QGuiApplication::clipboard()->setImage(image);
+                emit guard->notice(guard->L("Đã sao chép ảnh.", "Picture copied."));
+            }, Qt::QueuedConnection);
+        });
     });
 }
 

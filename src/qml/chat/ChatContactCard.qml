@@ -13,12 +13,24 @@ Rectangle {
     readonly property bool isSelf: contactCard.uid !== "" && contactCard.uid === ZaloClient.myUid
     property string coverUrl: ""
     readonly property bool hasCover: contactCard.coverUrl !== ""
-    readonly property bool lightText: contactCard.hasCover || (!ThemeManager.isDarkMode)
-    readonly property color nameColor: contactCard.lightText ? Theme.textOnColor : ThemeManager.textColor
-    readonly property color subColor: contactCard.lightText ? Qt.alpha(Theme.textOnColor, 0.85) : ThemeManager.secondaryTextColor
+    property string coverInkHex: ""
+    readonly property bool lightText: !ThemeManager.isDarkMode
+    readonly property color coverInk: contactCard.coverInkHex !== "" ? contactCard.coverInkHex : "#FFFFFF"
+    readonly property color nameColor: contactCard.hasCover ? contactCard.coverInk
+                                       : (contactCard.lightText ? Theme.textOnColor : ThemeManager.textColor)
+    readonly property color subColor: contactCard.hasCover ? Qt.alpha(contactCard.coverInk, 0.85)
+                                      : (contactCard.lightText ? Qt.alpha(Theme.textOnColor, 0.85) : ThemeManager.secondaryTextColor)
+
+    function refreshTone(): void {
+        contactCard.coverInkHex = contactCard.hasCover
+            ? ZaloClient.coverInkFor(contactCard.coverUrl, Math.round(contactCard.width), Math.round(contactCard.height),
+                                     0, 0, Math.round(contactCard.width), Math.round(Theme.dp(72)))
+            : "";
+    }
 
     function refreshCover(): void {
         contactCard.coverUrl = ZaloClient.userCover(contactCard.uid);
+        contactCard.refreshTone();
     }
 
     Component.onCompleted: {
@@ -31,7 +43,13 @@ Rectangle {
         function onUserCoverChanged(userId: string): void {
             if (userId === contactCard.uid) contactCard.refreshCover();
         }
+        function onCoverThumbReady(url: string): void {
+            if (url === contactCard.coverUrl) contactCard.refreshTone();
+        }
     }
+
+    onWidthChanged: contactCard.refreshTone()
+    onHeightChanged: contactCard.refreshTone()
 
     implicitWidth: Theme.dp(280)
     implicitHeight: Theme.dp(72) + buttonRow.implicitHeight + Theme.dp(26)
@@ -82,6 +100,14 @@ Rectangle {
             onClicked: ZaloClient.viewProfile(contactCard.uid)
         }
 
+        Rectangle {
+            anchors.centerIn: cardAvatar
+            width: cardAvatar.width + Theme.dp(6)
+            height: cardAvatar.height + Theme.dp(6)
+            radius: width / 2
+            color: ThemeManager.surfaceColor
+        }
+
         ZAvatar {
             id: cardAvatar
             size: 48
@@ -106,8 +132,6 @@ Rectangle {
             font.pixelSize: Theme.fontSubtitle
             font.weight: Font.DemiBold
             color: contactCard.nameColor
-            style: contactCard.hasCover ? Text.Outline : Text.Normal
-            styleColor: "#B3000000"
         }
 
         ZText {
@@ -124,8 +148,6 @@ Rectangle {
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSmall
             color: contactCard.subColor
-            style: contactCard.hasCover ? Text.Outline : Text.Normal
-            styleColor: "#B3000000"
         }
 
         ZIcon {

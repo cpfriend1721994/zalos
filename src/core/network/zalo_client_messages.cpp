@@ -59,6 +59,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     if (m_offlineStore) m_offlineStore->beginBatch();
     if (m_mediaArchive) m_mediaArchive->beginBatch();
     QVector<bool> undoAt(messages.size(), false);
+    QHash<QString, QHash<QString, Offline::ZaloOfflineStore::Tombstone>> tombstonesByThread;
     for (qsizetype i = 0; i < messages.size(); ++i) {
         const QJsonObject msg = messages.at(i).toObject();
         const QString target = undoTargetOf(msg);
@@ -98,7 +99,13 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             continue;
         }
         if (cacheUsable() && m_offlineStore) {
-            const auto tomb = m_offlineStore->tombstoneFor(threadId, item.id, item.senderId);
+            if (!tombstonesByThread.contains(threadId)) {
+                tombstonesByThread.insert(threadId, m_offlineStore->tombstonesForConversation(threadId));
+            }
+            const auto convTombs = tombstonesByThread.value(threadId);
+            const auto found = convTombs.constFind(item.id);
+            Offline::ZaloOfflineStore::Tombstone tomb;
+            if (found != convTombs.constEnd() && found->actor == item.senderId) tomb = *found;
             if (tomb.kind == QLatin1String("remove")) {
                 ++m_ingestDrops[QStringLiteral("tombstone")];
                 continue;

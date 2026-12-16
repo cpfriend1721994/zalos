@@ -36,6 +36,40 @@
 namespace Zalos::Core::Call {
 
 namespace {
+
+QSize screenEncodeSize(const QSize& source, int maxSide, int maxShort) {
+    double scale = 1.0;
+    const int maxDim = qMax(source.width(), source.height());
+    const int minDim = qMin(source.width(), source.height());
+    if (maxSide > 0 && maxDim > maxSide) scale = qMin(scale, double(maxSide) / maxDim);
+    if (maxShort > 0 && minDim > maxShort) scale = qMin(scale, double(maxShort) / minDim);
+    return QSize(qMax(16, int(std::lround(source.width() * scale)) & ~1),
+                 qMax(16, int(std::lround(source.height() * scale)) & ~1));
+}
+
+QImage composeScreenCapture(const QList<QPair<QRect, QImage>>& parts, int maxSide, int maxShort) {
+    QRect bounds;
+    for (const auto& part : parts) {
+        if (!part.first.isEmpty() && !part.second.isNull()) bounds = bounds.united(part.first);
+    }
+    if (bounds.isEmpty()) return {};
+
+    const QSize target = screenEncodeSize(bounds.size(), maxSide, maxShort);
+    QImage canvas(target, QImage::Format_RGB32);
+    canvas.fill(Qt::black);
+    const qreal sx = qreal(target.width()) / bounds.width();
+    const qreal sy = qreal(target.height()) / bounds.height();
+    QPainter painter(&canvas);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    for (const auto& part : parts) {
+        if (part.first.isEmpty() || part.second.isNull()) continue;
+        const QRectF dst((part.first.left() - bounds.left()) * sx, (part.first.top() - bounds.top()) * sy,
+                         part.first.width() * sx, part.first.height() * sy);
+        painter.drawImage(dst, part.second);
+    }
+    return canvas;
+}
+
 QVideoFrame previewFrameFor(const QImage& img) {
     if (img.isNull()) return {};
     constexpr int kPreviewMaxSide = 640;
@@ -378,6 +412,13 @@ QImage CameraSender::grabDesktopOrWindow() {
     QScreen* scr = QGuiApplication::primaryScreen();
     const bool isWayland = QGuiApplication::platformName().contains(QLatin1String("wayland"));
     if (scr && !isWayland) {
+        int maxSide = 0;
+        int maxShort = 0;
+        {
+            QMutexLocker lock(&m_stateMutex);
+            maxSide = m_screenMaxSide;
+            maxShort = m_screenMaxShort;
+        }
         if (m_screenTarget == QLatin1String("all")) {
             QList<QPair<QRect, QImage>> parts;
             for (QScreen* s : QGuiApplication::screens()) {
@@ -385,8 +426,8 @@ QImage CameraSender::grabDesktopOrWindow() {
                 const QPixmap pix = s->grabWindow(0);
                 if (!pix.isNull()) parts.append(qMakePair(s->geometry(), pix.toImage()));
             }
-            const QImage stitched = stitchScreenCaptures(parts);
-            if (!stitched.isNull()) return stitched;
+            const QImage composed = composeScreenCapture(parts, maxSide, maxShort);
+            if (!composed.isNull()) return composed;
         } else if (m_screenTarget.startsWith(QLatin1String("screen:"))) {
             bool okIdx = false;
             const int idx = m_screenTarget.mid(7).toInt(&okIdx);
@@ -395,15 +436,15 @@ QImage CameraSender::grabDesktopOrWindow() {
             if (target) {
                 const QPixmap pix = target->grabWindow(0);
                 if (!pix.isNull()) {
-                    const QImage img = pix.toImage();
-                    if (!img.isNull()) return img;
+                    const QImage composed = composeScreenCapture({qMakePair(target->geometry(), pix.toImage())}, maxSide, maxShort);
+                    if (!composed.isNull()) return composed;
                 }
             }
         }
         const QPixmap pix = scr->grabWindow(0);
         if (!pix.isNull()) {
-            const QImage img = pix.toImage();
-            if (!img.isNull()) return img;
+            const QImage composed = composeScreenCapture({qMakePair(scr->geometry(), pix.toImage())}, maxSide, maxShort);
+            if (!composed.isNull()) return composed;
         }
     }
     if (isWayland || m_lastCapturedDesktop.isNull()) {
@@ -850,13 +891,7 @@ void CameraSender::encodeImage(const QImage& image, qint64 now) {
         maxShort = m_screenMaxShort;
         fps = m_screenFps;
         bitrate = m_screenBitrate;
-        double scale = 1.0;
-        const int maxDim = qMax(image.width(), image.height());
-        const int minDim = qMin(image.width(), image.height());
-        if (maxSide > 0 && maxDim > maxSide) scale = qMin(scale, double(maxSide) / maxDim);
-        if (maxShort > 0 && minDim > maxShort) scale = qMin(scale, double(maxShort) / minDim);
-        targetSize = QSize(qMax(16, int(std::lround(image.width() * scale)) & ~1),
-                           qMax(16, int(std::lround(image.height() * scale)) & ~1));
+        targetSize = screenEncodeSize(image.size(), maxSide, maxShort);
         needReopen = m_reopen || targetSize != m_screenEncodedSize || !m_screenContent;
         needRetune = m_retune;
         m_screenContent = true;

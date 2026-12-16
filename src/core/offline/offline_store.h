@@ -158,6 +158,7 @@ public:
         QString text;
     };
     Tombstone tombstoneFor(const QString& convId, const QString& msgId, const QString& senderId) const;
+    QHash<QString, Tombstone> tombstonesForConversation(const QString& convId) const;
     bool recordRecall(const QString& convId, const QString& msgId, const QString& kind, const QString& actor,
                       const QString& placeholder, qint64 ts);
     static qint64 expiryOf(const QJsonObject& raw, qint64 ts);

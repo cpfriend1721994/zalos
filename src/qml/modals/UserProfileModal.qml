@@ -88,6 +88,29 @@ Item {
     property bool friendRequestPending: false
     property string friendRequestTarget: ""
     property string friendRequestSentTo: ""
+    property string nameInkHex: ""
+    readonly property color profileNameInk: root.nameInkHex !== "" ? root.nameInkHex : ThemeManager.textColor
+
+    function refreshNameTone(): void {
+        if (ZaloClient.profileCover === "" || !profileNameField.visible) {
+            root.nameInkHex = "";
+            return;
+        }
+        const pos = profileNameField.mapToItem(coverBackdrop, 0, 0);
+        root.nameInkHex = ZaloClient.coverInkFor(ZaloClient.profileCover, Math.round(coverBackdrop.width),
+                                                 Math.round(coverBackdrop.height), Math.round(pos.x), Math.round(pos.y),
+                                                 Math.round(profileNameField.width), Math.round(profileNameField.height));
+    }
+
+    Connections {
+        target: ZaloClient
+        function onCoverThumbReady(url: string): void {
+            if (url === ZaloClient.profileCover) root.refreshNameTone();
+        }
+        function onCurrentProfileChanged(): void {
+            root.refreshNameTone();
+        }
+    }
 
     Connections {
         target: ZaloClient
@@ -276,6 +299,8 @@ Item {
             anchors.left: card.left
             anchors.right: card.right
             property real actionsBottom: 0
+            onWidthChanged: root.refreshNameTone()
+            onHeightChanged: root.refreshNameTone()
             height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp(20))
             clip: true
 
@@ -503,17 +528,19 @@ Item {
                         spacing: 8
 
                         TextEdit {
+                            id: profileNameField
                             textFormat: TextEdit.PlainText
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
+                            onYChanged: root.refreshNameTone()
                             text: ZaloClient.profileDisplayName !== ""
                                   ? ZaloClient.profileDisplayName
                                   : I18n.t("Người dùng Zalo", "Zalo User")
                             font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontTitleLarge
-                            color: ThemeManager.textColor
+                            color: root.profileNameInk
                             selectionColor: Theme.zaloBlueLight
                             wrapMode: TextEdit.Wrap
                         }

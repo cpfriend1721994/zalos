@@ -1553,6 +1553,23 @@ ZaloOfflineStore::Tombstone ZaloOfflineStore::tombstoneFor(const QString& convId
     return out;
 }
 
+QHash<QString, ZaloOfflineStore::Tombstone> ZaloOfflineStore::tombstonesForConversation(const QString& convId) const {
+    QHash<QString, Tombstone> out;
+    if (!m_db.isOpen() || convId.isEmpty()) return out;
+    QSqlQuery q(m_db);
+    q.prepare("SELECT msg_id, kind, actor, text FROM message_tombstones WHERE conv_id = :c;");
+    q.bindValue(":c", convId);
+    if (!q.exec()) return out;
+    while (q.next()) {
+        Tombstone t;
+        t.kind = q.value(1).toString();
+        t.actor = q.value(2).toString();
+        t.text = q.value(3).toString();
+        out.insert(q.value(0).toString(), t);
+    }
+    return out;
+}
+
 void ZaloOfflineStore::upsertTombstone(const QString& convId, const QString& msgId, const QString& kind,
                                        const QString& actor, const QString& text, qint64 ts) {
     QSqlQuery q(m_db);
@@ -1650,15 +1667,21 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
 
 int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readPoint) const {
     if (!m_db.isOpen() || convId.isEmpty()) return -1;
+    QSqlQuery exists(m_db);
+    exists.prepare("SELECT 1 FROM messages WHERE conv_id = :conv LIMIT 1;");
+    exists.bindValue(":conv", convId);
+    if (!exists.exec() || !exists.next()) return -1;
     QSqlQuery q(m_db);
-    q.prepare("SELECT COUNT(*), SUM(CASE WHEN is_mine = 0 AND is_recalled = 0 AND id NOT GLOB '*[^0-9]*' "
-              "AND length(id) > 0 AND CAST(id AS INTEGER) > :point THEN 1 ELSE 0 END) "
-              "FROM messages WHERE conv_id = :conv;");
+    q.prepare("SELECT COALESCE(SUM(CASE WHEN is_mine = 0 AND is_recalled = 0 AND id NOT GLOB '*[^0-9]*' "
+              "AND length(id) > 0 AND CAST(id AS INTEGER) > :point THEN 1 ELSE 0 END), 0) "
+              "FROM messages WHERE conv_id = :conv "
+              "AND ts >= COALESCE((SELECT ts FROM messages WHERE conv_id = :conv2 AND id = :pid), 0);");
     q.bindValue(":conv", convId);
+    q.bindValue(":conv2", convId);
     q.bindValue(":point", static_cast<qint64>(readPoint));
+    q.bindValue(":pid", QString::number(readPoint));
     if (!q.exec() || !q.next()) return -1;
-    if (q.value(0).toInt() <= 0) return -1;
-    return q.value(1).toInt();
+    return q.value(0).toInt();
 }
 
 bool ZaloOfflineStore::saveProfile(const CachedProfile& p) {

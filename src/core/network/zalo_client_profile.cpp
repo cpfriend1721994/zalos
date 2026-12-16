@@ -10,18 +10,94 @@
 
 #include <QClipboard>
 #include <QCollator>
+#include <QColor>
+#include <QCoreApplication>
 #include <QGuiApplication>
+#include <QImage>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QSysInfo>
+#include <QThreadPool>
 #include <QTimeZone>
 #include <algorithm>
+#include <cmath>
+#include <vector>
 
 namespace Zalos::Core::Network {
 
 using namespace Detail;
+
+namespace {
+
+double relativeLuminance(QRgb px) {
+    const auto linear = [](int channel) {
+        const double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(qRed(px)) + 0.7152 * linear(qGreen(px)) + 0.0722 * linear(qBlue(px));
+}
+
+double srgbFromLinear(double c) {
+    return c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
+}
+
+double linearFromSrgb(double c) {
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+
+QString readableInkFor(const QImage& cover, const QSize& box, const QRect& band) {
+    constexpr double kTargetContrast = 4.5;
+    constexpr int kInkMinLevel = 30;
+    constexpr int kInkMaxLevel = 225;
+    const QImage scaled = cover.scaled(box, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    const QImage cropped = scaled.copy((scaled.width() - box.width()) / 2, (scaled.height() - box.height()) / 2,
+                                       box.width(), box.height())
+                               .convertToFormat(QImage::Format_RGB32);
+    const QRect area = band.intersected(QRect(QPoint(0, 0), box));
+    std::vector<double> luminance;
+    for (int y = area.top(); y <= area.bottom(); y += 2) {
+        for (int x = area.left(); x <= area.right(); x += 2) {
+            luminance.push_back(relativeLuminance(cropped.pixel(x, y)));
+        }
+    }
+    if (luminance.empty()) return {};
+    std::sort(luminance.begin(), luminance.end());
+    const auto quantile = [&luminance](double q) { return luminance[static_cast<size_t>(q * (luminance.size() - 1))]; };
+    const double dark = quantile(0.10);
+    const double median = quantile(0.50);
+    const double bright = quantile(0.90);
+    const double inkMin = linearFromSrgb(kInkMinLevel / 255.0);
+    const double inkMax = linearFromSrgb(kInkMaxLevel / 255.0);
+    const double lightRaw = kTargetContrast * (bright + 0.05) - 0.05;
+    const double darkRaw = (dark + 0.05) / kTargetContrast - 0.05;
+    const bool lightFits = lightRaw <= inkMax;
+    const bool darkFits = darkRaw >= inkMin;
+    double ink = inkMin;
+    if (lightFits && darkFits) {
+        const double lightCandidate = std::max(lightRaw, inkMin);
+        const double darkCandidate = std::min(darkRaw, inkMax);
+        const double lightMargin = (lightCandidate + 0.05) / (median + 0.05);
+        const double darkMargin = (median + 0.05) / (darkCandidate + 0.05);
+        ink = lightMargin >= darkMargin ? lightCandidate : darkCandidate;
+    } else if (lightFits) {
+        ink = std::max(lightRaw, inkMin);
+    } else if (darkFits) {
+        ink = std::min(darkRaw, inkMax);
+    } else {
+        const double lightContrast = (inkMax + 0.05) / (median + 0.05);
+        const double darkContrast = (median + 0.05) / (inkMin + 0.05);
+        ink = lightContrast >= darkContrast ? inkMax : inkMin;
+    }
+    const int level = static_cast<int>(std::lround(std::clamp(srgbFromLinear(ink), 0.0, 1.0) * 255.0));
+    return QColor(level, level, level).name();
+}
+
+constexpr int kCoverThumbWidth = 320;
+
+}
 
 void ZaloClient::openSettings(const QString& initialTab) {
     loadServerSettings();
@@ -103,8 +179,48 @@ void ZaloClient::requestUserCover(const QString& userId) {
         if (p.isEmpty()) p = changed.value(userId + "_0").toObject();
         const QString cover = backgroundOf(p);
         m_userCovers.insert(userId, cover);
+        ensureCoverThumb(cover);
         emit userCoverChanged(userId);
     });
+}
+
+void ZaloClient::ensureCoverThumb(const QString& url) {
+    if (url.isEmpty() || m_coverThumbs.contains(url) || m_coverThumbPending.contains(url)) return;
+    m_coverThumbPending.insert(url);
+    const quint64 gen = m_logoutGen;
+    const QPointer<ZaloClient> guard(this);
+    fetchBytes(url, [guard, url, gen](const QByteArray& bytes, const QString& error) {
+        QThreadPool::globalInstance()->start([guard, url, gen, bytes, error]() {
+            QImage thumb;
+            if (error.isEmpty()) {
+                thumb = QImage::fromData(bytes);
+                if (!thumb.isNull() && thumb.width() > kCoverThumbWidth) {
+                    thumb = thumb.scaledToWidth(kCoverThumbWidth, Qt::SmoothTransformation);
+                }
+            }
+            QObject* app = QCoreApplication::instance();
+            if (!app) return;
+            QMetaObject::invokeMethod(app, [guard, url, gen, thumb]() {
+                if (!guard || gen != guard->m_logoutGen) return;
+                guard->m_coverThumbPending.remove(url);
+                if (thumb.isNull()) return;
+                guard->m_coverThumbs.insert(url, thumb);
+                emit guard->coverThumbReady(url);
+            }, Qt::QueuedConnection);
+        });
+    });
+}
+
+QString ZaloClient::coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY,
+                                int bandWidth, int bandHeight) {
+    if (url.isEmpty()) return {};
+    const auto thumb = m_coverThumbs.constFind(url);
+    if (thumb == m_coverThumbs.cend()) {
+        ensureCoverThumb(url);
+        return {};
+    }
+    if (boxWidth <= 0 || boxHeight <= 0 || bandWidth <= 0 || bandHeight <= 0) return {};
+    return readableInkFor(*thumb, QSize(boxWidth, boxHeight), QRect(bandX, bandY, bandWidth, bandHeight));
 }
 
 void ZaloClient::viewProfile(const QString& userId) {
@@ -170,6 +286,7 @@ void ZaloClient::viewProfile(const QString& userId) {
             m_activeProfile.zaloName = p.value("zaloName").toString(m_activeProfile.displayName);
             m_activeProfile.avatar = p.value("avatar").toString(m_activeProfile.avatar);
             m_activeProfile.cover = backgroundOf(p);
+            ensureCoverThumb(m_activeProfile.cover);
             m_activeProfile.gender = p.value("gender").toInt(0);
             m_activeProfile.dob = p.value("dob").toVariant().toLongLong();
             m_activeProfile.sdob = p.value("sdob").toString();

@@ -736,12 +736,30 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         }
         if (incoming > 0) emit incomingAppended(incoming);
     } else {
-        beginResetModel();
-        resetRunStarts(0);
-        m_items = std::move(sorted);
-        recomputeLastMineRow();
-        rebuildActiveIndex();
-        endResetModel();
+        const qsizetype inserted = sorted.size() - m_items.size();
+        qsizetype head = 0;
+        while (head < m_items.size() && head < sorted.size() && m_items.at(head).id == sorted.at(head).id) ++head;
+        qsizetype tail = 0;
+        while (head + tail < m_items.size() && tail < sorted.size()
+               && m_items.at(m_items.size() - 1 - tail).id == sorted.at(sorted.size() - 1 - tail).id) {
+            ++tail;
+        }
+        if (inserted > 0 && head + tail == m_items.size()) {
+            beginInsertRows(QModelIndex(), int(head), int(head + inserted - 1));
+            resetRunStarts(0);
+            m_items = std::move(sorted);
+            recomputeLastMineRow();
+            rebuildActiveIndex();
+            endInsertRows();
+            emit dataChanged(index(0), index(int(m_items.size()) - 1));
+        } else {
+            beginResetModel();
+            resetRunStarts(0);
+            m_items = std::move(sorted);
+            recomputeLastMineRow();
+            rebuildActiveIndex();
+            endResetModel();
+        }
     }
     if (m_pendingUnread > 0) placeUnreadMarker();
 }

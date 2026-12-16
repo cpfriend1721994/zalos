@@ -776,6 +776,8 @@ public:
     Q_INVOKABLE void openUserProfile();
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE QString userCover(const QString& userId) const { return m_userCovers.value(userId); }
+    Q_INVOKABLE QString coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY,
+                                    int bandWidth, int bandHeight);
     Q_INVOKABLE void requestUserCover(const QString& userId);
     Q_INVOKABLE void closeUserProfile();
     Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
@@ -1098,6 +1100,7 @@ signals:
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();
     void userCoverChanged(const QString& userId);
+    void coverThumbReady(const QString& url);
     void groupDescriptionChanged(const QString& groupId);
     void chatBackgroundImageChanged();
     void replyTargetChanged();
@@ -1228,6 +1231,8 @@ private:
     void refreshPhoneImportedThreads();
     void startIdleMemoryTrim();
     void fetchBytes(const QString& url, std::function<void(const QByteArray& data, const QString& error)> done);
+    void ensureCoverThumb(const QString& url);
+    void fetchRemoteBytes(const QUrl& url, std::function<void(const QByteArray& data, const QString& error)> done);
     void applyStrangerRank(const QString& id, const QJsonObject& data);
     void persistProfile(const QString& id, bool isGroup);
     QSet<QString> ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options,
@@ -1384,6 +1389,8 @@ private:
 
     QHash<QString, Profile> m_users;
     QHash<QString, QString> m_userCovers;
+    QHash<QString, QImage> m_coverThumbs;
+    QSet<QString> m_coverThumbPending;
     QHash<QString, QString> m_groupDescs;
     QHash<QString, QString> m_pendingDescActors;
     QSet<QString> m_userCoverPending;
