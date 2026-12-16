@@ -370,16 +370,21 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
 
 void ZaloClient::fetchInitialConversationHistory(const QString& id) {
     if (id.isEmpty() || !m_isLoggedIn || m_historyLoaded.contains(id)) return;
-    m_historyLoaded.insert(id);
     const bool isGroup = isGroupThread(id) || m_conversationModel->conversation(id).isGroup;
     const bool isMyCloud = (id == myCloudId());
     if (isGroup || isMyCloud) {
+        m_historyLoaded.insert(id);
         m_loadingHistory = true;
         emit historyLoadingChanged();
         fetchCloudHistoryPage(id, isGroup, isMyCloud, QString(), false, true, true);
     } else {
+        if (!m_isConnected) {
+            if (m_messageModel->threadSize(id) < 20) loadOlderFromCache(id);
+            return;
+        }
+        m_historyLoaded.insert(id);
         if (m_messageModel->threadSize(id) < 20) loadOlderMessages();
-        if (m_apiClient->session()->isRealtimeConnected()) m_apiClient->session()->requestOldMessages(false);
+        m_apiClient->session()->requestOldMessages(false);
     }
 }
 
@@ -401,11 +406,16 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
             if (!ok) {
                 if (errorCode == -69) {
                     m_historyExhausted.insert(convId);
-                    if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
+                    m_loadingHistory = false;
+                    emit historyLoadingChanged();
                     return;
                 }
-                if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
-                if (initialOpen) return;
+                m_loadingHistory = false;
+                emit historyLoadingChanged();
+                if (initialOpen) {
+                    m_historyLoaded.remove(convId);
+                    return;
+                }
                 m_cloudPageState[convId].cloudFailed = true;
                 if (!current || loadOlderFromCache(convId)) return;
                 if (session->isRealtimeConnected()) {
@@ -451,7 +461,8 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 return;
             }
 
-            if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
+            m_loadingHistory = false;
+            emit historyLoadingChanged();
         },
         useOld);
 }

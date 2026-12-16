@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **My Documents Search:** searching My Documents ignores Vietnamese accents, like the chat list and message search.
 
 ### Fixed
+- **Messages Missing After Switching Chats:** a chat opened while the connection was weak or down now loads its history once the connection is back, and a failed history load is retried on the next open instead of staying empty.
 - **Link Cards from Official Accounts:** link cards from official accounts and Zalo show their thumbnail and description when the message provides them, including single-line template messages that previously showed only the title.
 - **Call Window Sharing:** sharing the screen in a 1-1 call no longer shrinks the call window to the corner, matching group calls; the small call window's bottom controls blend into its border.
 - **Rail Menus in Portrait:** right-click menus from the navigation rail (label folders, account, screenshot, zBusiness) stay beside the rail and no longer stretch across a narrow portrait window.

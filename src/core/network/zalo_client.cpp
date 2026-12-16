@@ -828,6 +828,9 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
             session->requestOldMessages(true);
             session->requestOldReactions(false);
             session->requestOldReactions(true);
+            if (!m_currentConvId.isEmpty() && !m_historyLoaded.contains(m_currentConvId)) {
+                fetchInitialConversationHistory(m_currentConvId);
+            }
             const quint64 epoch = ++m_syncSettleEpoch;
             QTimer::singleShot(8000, this, [this, epoch]() { if (epoch == m_syncSettleEpoch) setSyncing(false); });
         }

@@ -703,6 +703,7 @@ public:
         return loadOfflineCache();
     }
     qulonglong readPointForTesting(const QString& convId) { return readPointOf(convId); }
+    bool historyRequestedForTesting(const QString& convId) const { return m_historyLoaded.contains(convId); }
     void ingestPreloadForTesting(const QJsonObject& response) { ingestPreloadedThreads(response); }
     void setLoggedInForTesting(bool loggedIn) {
         m_isLoggedIn = loggedIn;

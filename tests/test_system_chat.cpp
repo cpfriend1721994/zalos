@@ -3675,6 +3675,18 @@ private slots:
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_qr_view.png");
     }
 
+    void testHistoryRetriedAfterReconnect() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        const QString convId = QStringLiteral("u-history-fixture");
+        client.selectConversation(convId, QStringLiteral("Fixture"), QString());
+        QVERIFY(!client.historyRequestedForTesting(convId));
+        ZaloSession* session = client.apiClient()->session();
+        QVERIFY(session != nullptr);
+        emit session->realtimeStateChanged(true);
+        QVERIFY(client.historyRequestedForTesting(convId));
+    }
+
     void testGroupAOptimizationsLockIn() {
         AvatarImageProvider::clearMemCache();
         QImage avatarImg(48, 48, QImage::Format_ARGB32);
