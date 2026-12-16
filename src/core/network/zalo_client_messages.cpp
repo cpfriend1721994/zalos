@@ -530,6 +530,7 @@ bool ZaloClient::textFitsOneMessage(const QString& text, const QVariantList& sty
 }
 
 void ZaloClient::noticeTextTooLong() {
+    emit textTooLong();
     if (m_tooLongNotice.isValid() && m_tooLongNotice.elapsed() < 1500) return;
     m_tooLongNotice.start();
     emit notice(L("Bạn đã nhập quá số kí tự cho phép.", "You've entered more characters than allowed."));

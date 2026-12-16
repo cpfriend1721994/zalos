@@ -318,7 +318,7 @@ QString ZaloSession::normalizePhoneForSearch(const QString& phone) {
 void ZaloSession::findUserByPhone(const QString& phone, Callback cb) {
     const QString normalized = normalizePhoneForSearch(phone);
     apiGet("friend", "/api/friend/profile/get",
-           {{"phone", normalized}, {"avatar_size", 240}, {"language", m_language}, {"imei", m_imei}, {"reqSrc", 40}},
+           {{"phone", normalized}, {"avatar_size", 120}, {"language", m_language}, {"imei", m_imei}, {"reqSrc", 40}},
            cb);
 }
 
@@ -574,7 +574,7 @@ void ZaloSession::undoFriendRequest(const QString& userId, Callback cb) {
 }
 
 void ZaloSession::findUserByUsername(const QString& username, Callback cb) {
-    apiGet("friend", "/api/friend/search/by-user-name", {{"user_name", username}, {"avatar_size", 240}}, cb);
+    apiGet("friend", "/api/friend/search/by-user-name", {{"user_name", username}, {"avatar_size", 120}}, cb);
 }
 
 void ZaloSession::fetchAvatarList(Callback cb) {

@@ -1093,6 +1093,7 @@ signals:
     void groupCreateFinished(bool ok, const QString& message);
     void groupMembersAddFinished(bool ok, const QString& message);
     void notice(const QString& message);
+    void textTooLong();
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();
     void userCoverChanged(const QString& userId);

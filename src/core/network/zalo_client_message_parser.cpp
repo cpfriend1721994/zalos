@@ -5,6 +5,7 @@
 #include "../models/encrypted_payload.h"
 
 #include <QDateTime>
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSet>
@@ -394,7 +395,10 @@ bool MessageParser::handlePhoto() {
     item.messageType = QStringLiteral("image");
     item.mediaUrl = pickString(obj, {"thumb", "thumbUrl", "hd"});
     item.href = pickString(obj, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
-    if (item.mediaUrl.isEmpty()) item.mediaUrl = item.href;
+    if (item.mediaUrl.isEmpty()) {
+        item.mediaUrl = item.href;
+        qDebug() << "photo without thumb, full image used" << item.id;
+    }
     if (item.href.isEmpty()) item.href = item.mediaUrl;
     item.text = captionOf(obj);
     storeDeclaredMediaSize(&item, objParams, "width", "height");

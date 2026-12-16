@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Loading & Sending Motion:** conversation and contact lists show placeholder rows while they load, a new message rises into place as it is sent, a new reaction pops in, and the composer shakes when a message is over the character limit.
 - **Kiki Assistant:** the Kiki button appears only when Zalo enables Kiki for the account and opens the real Kiki page in the browser; the built-in sample replies were removed.
 - **Mentions:** @mentions in messages are no longer shown in bold.
 - **Smoother Avatars and Photos:** avatars and photos that are already loaded appear instantly without a grey flash or fade; the placeholder and fade only show when loading actually takes time, and more avatars stay in memory.
@@ -30,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Rail Menus in Portrait:** right-click menus from the navigation rail (label folders, account, screenshot, zBusiness) stay beside the rail and no longer stretch across a narrow portrait window.
 - **Avatars on a Weak Connection:** when an avatar fails to load because of a network hiccup, Zalos keeps a neutral circle and retries instead of falling back to initials or the default icon.
 - **Deleting in My Documents:** the message menu says "Xóa tệp" only for files; other items say "Xóa tin nhắn".
 - **Weak Connection Call Banner:** the "Weak connection" badge during a call now sits below the call timer instead of overlapping the elapsed time (#83).

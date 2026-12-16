@@ -2445,6 +2445,74 @@ private slots:
         QTest::qWait(50);
     }
 
+    void testRailMenuFitsBesideRailInPortrait() {
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+
+        const QByteArray qml =
+            "import QtQuick\n"
+            "import QtQuick.Templates as T\n"
+            "import Zalos\n"
+            "T.ApplicationWindow {\n"
+            "    id: win\n"
+            "    width: 390\n"
+            "    height: 800\n"
+            "    visible: true\n"
+            "    Item {\n"
+            "        id: rail\n"
+            "        width: 52\n"
+            "        height: win.height\n"
+            "        ZPopupMenu {\n"
+            "            id: railMenu\n"
+            "            objectName: 'railMenu'\n"
+            "            sideOffset: rail.width + Theme.dp(6)\n"
+            "            x: rail.width + Theme.dp(6)\n"
+            "            contentItem: Item { implicitWidth: 600; implicitHeight: 20 }\n"
+            "        }\n"
+            "        ZPopupMenu {\n"
+            "            id: plainMenu\n"
+            "            objectName: 'plainMenu'\n"
+            "            x: rail.width + Theme.dp(6)\n"
+            "            contentItem: Item { implicitWidth: 600; implicitHeight: 20 }\n"
+            "        }\n"
+            "    }\n"
+            "}\n";
+        QQmlComponent comp(&engine);
+        comp.setData(qml, QUrl(QStringLiteral("qrc:/Zalos/TestRailMenu.qml")));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY(root != nullptr);
+
+        QObject* railMenu = root->findChild<QObject*>(QStringLiteral("railMenu"));
+        QObject* plainMenu = root->findChild<QObject*>(QStringLiteral("plainMenu"));
+        QVERIFY(railMenu && plainMenu);
+        QTRY_COMPARE(root->property("width").toDouble(), 390.0);
+        QTest::qWait(150);
+        QVERIFY(QMetaObject::invokeMethod(railMenu, "open"));
+        QVERIFY(QMetaObject::invokeMethod(plainMenu, "open"));
+        QTRY_VERIFY(railMenu->property("width").toDouble() > 0);
+        const double railX = railMenu->property("x").toDouble();
+        const QString state = QStringLiteral("win=%1 x=%2 w=%3 plain=%4")
+                                  .arg(root->property("width").toDouble())
+                                  .arg(railX)
+                                  .arg(railMenu->property("width").toDouble())
+                                  .arg(plainMenu->property("width").toDouble());
+        QVERIFY2(qFuzzyCompare(railX, 58.0), qPrintable(state));
+        QVERIFY2(qFuzzyCompare(railMenu->property("width").toDouble(), qMin(360.0, 390.0 - railX - 8.0)), qPrintable(state));
+        QVERIFY2(qFuzzyCompare(plainMenu->property("width").toDouble(), 360.0), qPrintable(state));
+    }
+
+    void testTextTooLongSignalDrivesComposerShake() {
+        ZaloClient client;
+        client.selectConversation(QStringLiteral("c-fixture"), QStringLiteral("Fixture"), QString());
+        QSignalSpy tooLong(&client, &ZaloClient::textTooLong);
+        client.sendMessage(QString(150001, QLatin1Char('a')));
+        QCOMPARE(tooLong.count(), 1);
+    }
+
     void testScaleCrispRenderingAndDialogClamp() {
         ZaloClient client;
         ThemeManager themeMgr;

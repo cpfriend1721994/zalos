@@ -538,6 +538,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZScrollBar.qml
         src/qml/common/ZScrollView.qml
         src/qml/common/ZBusyIndicator.qml
+        src/qml/common/ZSkeletonRows.qml
         src/qml/common/ZSlider.qml
         src/qml/common/ZProgressBar.qml
         src/qml/common/ZTextArea.qml

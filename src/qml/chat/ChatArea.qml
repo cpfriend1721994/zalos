@@ -363,6 +363,11 @@ Rectangle {
         }
     }
     Connections {
+        target: ZaloClient
+        function onTextTooLong(): void { composerShake.restart(); }
+    }
+
+    Connections {
         target: messageList
         function onMovementEnded(): void { scrollAnchorTimer.restart(); }
         function onViewportYChanged(): void {
@@ -1455,6 +1460,14 @@ Rectangle {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.dp(12)
                             anchors.rightMargin: Theme.dp(12)
+                            transform: Translate { id: composerShift }
+                            SequentialAnimation {
+                                id: composerShake
+                                NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(6); duration: 40 }
+                                NumberAnimation { target: composerShift; property: "x"; to: Theme.dp(6); duration: 80 }
+                                NumberAnimation { target: composerShift; property: "x"; to: -Theme.dp(4); duration: 70 }
+                                NumberAnimation { target: composerShift; property: "x"; to: 0; duration: 60 }
+                            }
                             anchors.topMargin: root.composerCompact ? Math.max(0, (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(6)
                             anchors.bottomMargin: root.composerCompact ? Math.max(0, (composerLayer.height - msgInput.contentHeight) / 2) : Theme.dp(4)
                             contentWidth: width

@@ -438,6 +438,7 @@ Rectangle {
         id: labelMenu
         objectName: "labelFolderMenu"
         x: root.width + Theme.dp(6)
+        sideOffset: root.width + Theme.dp(6)
         y: Theme.dp(12)
 
         contentItem: ColumnLayout {
@@ -520,6 +521,7 @@ Rectangle {
         id: accountMenu
         objectName: "accountMenu"
         x: root.width + Theme.dp(6)
+        sideOffset: root.width + Theme.dp(6)
         y: Theme.dp(12)
 
         Timer {
@@ -637,6 +639,7 @@ Rectangle {
         id: snipMenu
         objectName: "snipMenu"
         x: root.width + Theme.dp(6)
+        sideOffset: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
 
         Timer {
@@ -707,6 +710,7 @@ Rectangle {
         id: bizMenu
         objectName: "bizMenu"
         x: root.width + Theme.dp(6)
+        sideOffset: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
 
         Timer {

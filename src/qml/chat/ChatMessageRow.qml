@@ -28,6 +28,8 @@ Item {
 
     id: msgRow
     objectName: "messageRow"
+    property bool sendEntering: false
+    Component.onCompleted: msgRow.sendEntering = msgRow.status === "sending"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
     readonly property real rowGap: Theme.dp(14)
@@ -423,12 +425,33 @@ Item {
             visible: !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll
             Layout.fillWidth: true
             spacing: 8
-            transform: Translate {
-                x: msgRow.swipeOffset
-                Behavior on x {
-                    enabled: !swipeReplyHandler.active && !msgRow.reusing
-                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-                }
+            transform: [
+                Translate {
+                    x: msgRow.swipeOffset
+                    Behavior on x {
+                        enabled: !swipeReplyHandler.active && !msgRow.reusing
+                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                    }
+                },
+                Translate { id: sendRise }
+            ]
+            NumberAnimation {
+                target: sendRise
+                property: "y"
+                from: Theme.dp(12)
+                to: 0
+                duration: 220
+                easing.type: Easing.OutCubic
+                running: msgRow.sendEntering
+            }
+            NumberAnimation {
+                target: bubbleRow
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: 200
+                easing.type: Easing.OutQuad
+                running: msgRow.sendEntering
             }
 
             Item { visible: msgRow.bubbleRight; Layout.fillWidth: true }
@@ -939,6 +962,15 @@ Item {
                                 color: Theme.reactionBackground
                                 border.color: ThemeManager.borderColor
                                 border.width: 1
+                                property bool popping: false
+                                Component.onCompleted: reactionPill.popping = !msgRow.reusing
+                                NumberAnimation on scale {
+                                    running: reactionPill.popping
+                                    from: 0.6
+                                    to: 1
+                                    duration: 260
+                                    easing.type: Easing.OutBack
+                                }
                                 ZText {
                                     id: reactionText
                                     anchors.centerIn: parent

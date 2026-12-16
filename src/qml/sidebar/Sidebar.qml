@@ -1152,10 +1152,17 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            ZSkeletonRows {
+                objectName: "conversationsSkeleton"
+                anchors.fill: parent
+                visible: ZaloClient.isSyncing
+            }
+
             ColumnLayout {
                 anchors.centerIn: parent
                 width: Math.min(conversationEmptyArea.width - Theme.dp(32), Theme.dp(270))
                 spacing: Theme.dp(10)
+                visible: !ZaloClient.isSyncing
 
                 ZEmptyState {
                     objectName: "conversationsEmptyState"

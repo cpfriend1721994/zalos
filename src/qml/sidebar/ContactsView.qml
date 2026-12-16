@@ -575,6 +575,12 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
+                    ZSkeletonRows {
+                        objectName: "contactsSkeleton"
+                        anchors.fill: parent
+                        visible: ZaloClient.isSyncing && contactsList.count === 0 && !root.showingSentRequests
+                    }
+
                     ListView {
                         id: sentList
                         visible: root.showingSentRequests
@@ -1003,8 +1009,7 @@ Rectangle {
                         objectName: "contactsEmptyState"
                         anchors.centerIn: parent
                         width: Math.min(contactsArea.width - 48, 360)
-                        visible: !root.showingSentRequests && contactsList.count === 0 && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
-                        busy: ZaloClient.isSyncing
+                        visible: !root.showingSentRequests && contactsList.count === 0 && !ZaloClient.isSyncing && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
                         iconName: ZaloClient.contactModel.searchQuery !== "" ? "search"
                                   : root.activeCategory === "groups" ? "group_add"
                                   : root.activeCategory === "invites" ? "user_add"
