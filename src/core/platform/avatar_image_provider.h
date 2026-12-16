@@ -25,6 +25,8 @@ public:
     static QString cacheDirectory();
     static bool isTooLarge(const QString& url);
     static void markTooLarge(const QString& url);
+    static void markTransientFailure(const QString& url, bool transient);
+    static bool isTransientFailure(const QString& url);
 
     static bool lookupMemCache(const QString& key, QImage* out);
     static void insertMemCache(const QString& key, const QImage& image);

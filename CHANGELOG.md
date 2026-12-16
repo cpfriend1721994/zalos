@@ -25,10 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Kiki Assistant:** the Kiki button appears only when Zalo enables Kiki for the account and opens the real Kiki page in the browser; the built-in sample replies were removed.
 - **Mentions:** @mentions in messages are no longer shown in bold.
+- **Smoother Avatars and Photos:** avatars and photos that are already loaded appear instantly without a grey flash or fade; the placeholder and fade only show when loading actually takes time, and more avatars stay in memory.
 - **My Documents Search:** searching My Documents ignores Vietnamese accents, like the chat list and message search.
 
 ### Fixed
 
+- **Avatars on a Weak Connection:** when an avatar fails to load because of a network hiccup, Zalos keeps a neutral circle and retries instead of falling back to initials or the default icon.
+- **Deleting in My Documents:** the message menu says "Xóa tệp" only for files; other items say "Xóa tin nhắn".
 - **Weak Connection Call Banner:** the "Weak connection" badge during a call now sits below the call timer instead of overlapping the elapsed time (#83).
 - **Sign-out Leftovers:** replies to business tools, pins, sticker categories and polls that arrive after signing out no longer write the previous account's data into the next session, and a reconnect no longer clears the syncing state of a newer sync.
 - **Block & Status Notices:** blocking, unblocking and status changes report success only after Zalo confirms them.

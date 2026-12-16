@@ -2503,6 +2503,9 @@ private slots:
         auto* avItem = root->findChild<QQuickItem*>(QStringLiteral("testAvatar"));
         auto* riItem = root->findChild<QQuickItem*>(QStringLiteral("testRounded"));
         QVERIFY(iconItem && avItem && riItem);
+        QCOMPARE(avItem->property("loadSlow").toBool(), false);
+        QCOMPARE(avItem->property("showFallback").toBool(), false);
+        QCOMPARE(riItem->property("loadSlow").toBool(), false);
 
         auto findImageBySource = [](QQuickItem* rootItem, const QString& needle) -> QQuickItem* {
             std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* node) -> QQuickItem* {

@@ -1552,6 +1552,20 @@ private slots:
             QVERIFY(AvatarImageProvider::isTooLarge(QStringLiteral("https://cdn.example/huge.jpg")));
             AvatarImageProvider::clearMemCache();
             QVERIFY(!AvatarImageProvider::isTooLarge(QStringLiteral("https://cdn.example/huge.jpg")));
+            const QString flaky = QStringLiteral("https://cdn.example/flaky.jpg");
+            QVERIFY(!AvatarImageProvider::isTransientFailure(flaky));
+            AvatarImageProvider::markTransientFailure(flaky, true);
+            QVERIFY(AvatarImageProvider::isTransientFailure(flaky));
+            {
+                ZaloClient probe;
+                QVERIFY(probe.isImageFailureTransient(flaky));
+                QVERIFY(!probe.isImageFailureTransient(QString()));
+            }
+            AvatarImageProvider::markTransientFailure(flaky, false);
+            QVERIFY(!AvatarImageProvider::isTransientFailure(flaky));
+            AvatarImageProvider::markTransientFailure(flaky, true);
+            AvatarImageProvider::clearMemCache();
+            QVERIFY(!AvatarImageProvider::isTransientFailure(flaky));
         }
 
         {

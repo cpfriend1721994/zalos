@@ -347,7 +347,10 @@ ZPopupMenu {
             visible: messageMenu.isServerMessage
             icon: "trash"
             danger: true
-            label: messageMenu.inMyDocs ? I18n.t("Xóa tệp", "Delete file") : I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
+            objectName: "deleteForMeRow"
+            label: !messageMenu.inMyDocs ? I18n.t("Xóa chỉ ở phía tôi", "Delete for me")
+                   : (messageMenu.messageType === "file" ? I18n.t("Xóa tệp", "Delete file")
+                                                         : I18n.t("Xóa tin nhắn", "Delete message"))
             onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
         }
     }

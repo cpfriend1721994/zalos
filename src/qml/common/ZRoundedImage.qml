@@ -24,6 +24,7 @@ Item {
     property bool autoRetryRecent: false
     property int retryCount: 0
     property int autoRetryAttempt: 0
+    property bool loadSlow: false
 
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && TextUtils.urlText(img.source) !== "") || root.animReady
@@ -54,6 +55,16 @@ Item {
     onSourceChanged: {
         autoRetryTimer.stop();
         root.autoRetryAttempt = 0;
+        root.loadSlow = false;
+        slowTimer.restart();
+    }
+
+    Timer {
+        id: slowTimer
+        interval: 120
+        onTriggered: {
+            if (!root.ready) root.loadSlow = true;
+        }
     }
 
     Timer {
@@ -75,12 +86,12 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: Theme.mediaPlaceholder
-        visible: !root.ready
+        visible: !root.ready ? (root.loadSlow || img.status !== Image.Loading) : img.opacity < 1.0
         Loader {
             anchors.centerIn: parent
             width: Theme.dp(20)
             height: Theme.dp(20)
-            active: img.status === Image.Loading
+            active: img.status === Image.Loading && root.loadSlow
                     && !root.animReady && root.width >= 48 && root.height >= 48
                     && root.visible && UiWindow.showing && !root.pooled
             source: active ? Qt.resolvedUrl("ZBusyIndicator.qml") : ""
@@ -107,8 +118,16 @@ Item {
         sourceSize.width: root.decodeEdge(root.width)
         sourceSize.height: root.decodeEdge(root.height)
         visible: !root.animReady
+        opacity: img.status === Image.Ready ? 1.0 : 0.0
+        Behavior on opacity {
+            enabled: root.loadSlow
+            NumberAnimation { duration: 150 }
+        }
         onStatusChanged: {
-            if (status === Image.Ready) {
+            if (img.status === Image.Loading) {
+                if (!root.loadSlow && !slowTimer.running) slowTimer.restart();
+            } else if (img.status === Image.Ready) {
+                slowTimer.stop();
                 autoRetryTimer.stop();
                 root.autoRetryAttempt = 0;
             } else if (status === Image.Error && !root.animReady) {

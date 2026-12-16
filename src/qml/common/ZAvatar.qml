@@ -24,12 +24,29 @@ Item {
         id: compositeMembers
     }
 
+    property bool loadSlow: false
+    property bool retrying: false
+    property bool reloading: false
+    property int retryAttempt: 0
+
     onMemberAvatarsChanged: compositeMembers.assign(root.memberAvatars, root.memberCount)
     onMemberCountChanged: compositeMembers.assign(root.memberAvatars, root.memberCount)
-    Component.onCompleted: compositeMembers.assign(root.memberAvatars, root.memberCount)
+    onAvatarUrlChanged: {
+        retryTimer.stop();
+        root.retrying = false;
+        root.retryAttempt = 0;
+        root.loadSlow = false;
+        if (root.avatarUrl !== "") slowTimer.restart();
+        else slowTimer.stop();
+    }
+    Component.onCompleted: {
+        compositeMembers.assign(root.memberAvatars, root.memberCount);
+        if (root.imagePending) slowTimer.restart();
+    }
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
-    readonly property bool imagePending: root.avatarUrl !== "" && (avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
+    readonly property bool imagePending: root.avatarUrl !== "" && (root.retrying || avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
+    readonly property bool showFallback: !root.imagePending && !root.hasImage
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: ThemeManager.cardBackgroundColor
@@ -55,15 +72,34 @@ Item {
         return TextUtils.avatarInitials(text);
     }
 
+    Timer {
+        id: slowTimer
+        interval: 120
+        onTriggered: {
+            if (root.imagePending) root.loadSlow = true;
+        }
+    }
+
+    Timer {
+        id: retryTimer
+        onTriggered: {
+            if (root.avatarUrl === "" || avatarImage.status !== Image.Error) return;
+            root.retryAttempt = root.retryAttempt + 1;
+            root.reloading = true;
+            root.reloading = false;
+        }
+    }
+
     Rectangle {
+        id: fallbackDisc
         anchors.fill: parent
         radius: width / 2
-        visible: (!root.hasImage || avatarImage.opacity < 1.0) && !root.composite
-        color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? "#0068FF" : root.paletteColor(root.name))
+        visible: !root.composite && (root.imagePending ? root.loadSlow : (!root.hasImage || avatarImage.opacity < 1.0))
+        color: root.showFallback ? (root.isMyDocs ? "#0068FF" : root.paletteColor(root.name)) : root.placeholderColor
 
         ZText {
             anchors.centerIn: parent
-            visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text !== ""
+            visible: root.showFallback && !root.isGroup && !root.isMyDocs && text !== ""
             text: root.initials(root.name)
             font.weight: Font.DemiBold
             font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
@@ -72,7 +108,7 @@ Item {
 
         ZIcon {
             anchors.centerIn: parent
-            visible: !root.imagePending && (root.isGroup || root.isMyDocs || root.initials(root.name) === "")
+            visible: root.showFallback && (root.isGroup || root.isMyDocs || root.initials(root.name) === "")
             name: root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user")
             scaleWithUi: false
             size: Math.max(12, Math.floor(root.scaledSize * 0.5))
@@ -90,10 +126,36 @@ Item {
         fillMode: Image.PreserveAspectFit
         sourceSize.width: root.scaledSize
         sourceSize.height: root.scaledSize
-        source: root.avatarUrl !== "" ? "image://avatar/" + TextUtils.urlEncode(root.avatarUrl) : ""
+        source: root.avatarUrl !== "" && !root.reloading ? "image://avatar/" + TextUtils.urlEncode(root.avatarUrl) : ""
         visible: root.hasImage
         opacity: root.hasImage ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 150 } }
+        Behavior on opacity {
+            enabled: root.loadSlow
+            NumberAnimation { duration: 150 }
+        }
+        onStatusChanged: {
+            if (avatarImage.status === Image.Ready) {
+                slowTimer.stop();
+                retryTimer.stop();
+                root.retrying = false;
+                root.retryAttempt = 0;
+            } else if (avatarImage.status === Image.Loading) {
+                if (!root.loadSlow && !slowTimer.running) slowTimer.restart();
+            } else if (avatarImage.status === Image.Error) {
+                slowTimer.stop();
+                const transient = root.avatarUrl !== "" && ZaloClient.isImageFailureTransient(root.avatarUrl);
+                root.retrying = transient;
+                if (transient) {
+                    root.loadSlow = true;
+                    if (root.retryAttempt < 5) {
+                        retryTimer.interval = root.retryAttempt === 0 ? 2000
+                                              : (root.retryAttempt === 1 ? 5000
+                                                 : (root.retryAttempt === 2 ? 15000 : 30000));
+                        retryTimer.restart();
+                    }
+                }
+            }
+        }
     }
 
     Image {

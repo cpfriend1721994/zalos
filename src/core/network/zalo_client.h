@@ -872,6 +872,7 @@ public:
     Q_INVOKABLE void markMediaBroken(const QString& url);
     Q_INVOKABLE bool isMediaBroken(const QString& url) const { return !url.isEmpty() && m_brokenMedia.contains(url); }
     Q_INVOKABLE bool isMediaTooLarge(const QString& url) const;
+    Q_INVOKABLE bool isImageFailureTransient(const QString& url) const;
     Q_INVOKABLE void retryMedia(const QString& url);
     int brokenMediaRevision() const { return m_brokenMediaRevision; }
     Q_INVOKABLE QVariantMap reactionDetails(const QString& msgId) const;

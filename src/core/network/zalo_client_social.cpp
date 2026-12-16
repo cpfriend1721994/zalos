@@ -607,6 +607,10 @@ bool ZaloClient::isMediaTooLarge(const QString& url) const {
     return !url.isEmpty() && Platform::AvatarImageProvider::isTooLarge(url);
 }
 
+bool ZaloClient::isImageFailureTransient(const QString& url) const {
+    return !url.isEmpty() && Platform::AvatarImageProvider::isTransientFailure(url);
+}
+
 QVariantList ZaloClient::reactionList() const {
     QVariantList out;
     for (const auto& r : kReactions)
