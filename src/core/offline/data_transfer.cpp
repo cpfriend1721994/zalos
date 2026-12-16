@@ -18,7 +18,9 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSet>
+#include "yyjson.h"
 #include <QStorageInfo>
 #include <QTemporaryDir>
 #include <algorithm>
@@ -928,23 +930,50 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                         manifestFile.seek(0);
                         const QByteArray manifestRaw = manifestFile.readAll();
                         manifestFile.close();
-                        const QJsonDocument mDoc = QJsonDocument::fromJson(manifestRaw);
-                        const QJsonObject mObj = mDoc.object();
-                        if (!mr.ok || mr.path != QLatin1String("manifest.json") || !mDoc.isObject()
-                            || mObj.value(QStringLiteral("formatVersion")).toInt() != int(kFormatVersion)) {
+                        yyjson_doc* mDoc = yyjson_read(manifestRaw.constData(), size_t(manifestRaw.size()), 0);
+                        const auto mDocGuard = qScopeGuard([&] { yyjson_doc_free(mDoc); });
+                        yyjson_val* mRoot = mDoc ? yyjson_doc_get_root(mDoc) : nullptr;
+                        yyjson_val* fvVal = yyjson_is_obj(mRoot) ? yyjson_obj_get(mRoot, "formatVersion") : nullptr;
+                        const int fmtVer = yyjson_is_int(fvVal) ? int(yyjson_get_sint(fvVal))
+                            : (yyjson_is_real(fvVal) ? int(yyjson_get_real(fvVal)) : 0);
+                        yyjson_val* accVal = yyjson_is_obj(mRoot) ? yyjson_obj_get(mRoot, "accountHash") : nullptr;
+                        const QString manifestAccHash = yyjson_is_str(accVal)
+                            ? QString::fromUtf8(yyjson_get_str(accVal), qsizetype(yyjson_get_len(accVal)))
+                            : QString();
+                        if (!mr.ok || mr.path != QLatin1String("manifest.json") || !yyjson_is_obj(mRoot)
+                            || fmtVer != int(kFormatVersion)) {
                             failMsg = trText("Tệp sao lưu bị hỏng (sai kiểm tra toàn vẹn).",
                                              "Backup verification failed.");
-                        } else if (mObj.value(QStringLiteral("accountHash")).toString() != accHash) {
+                        } else if (manifestAccHash != accHash) {
                             failMsg = trText("Bản sao lưu này thuộc tài khoản Zalo khác.",
                                              "This backup belongs to a different Zalo account.");
                         } else {
                             QHash<QString, std::pair<qint64, QByteArray>> expectedEntries;
-                            const QJsonArray arr = mObj.value(QStringLiteral("entries")).toArray();
-                            for (const QJsonValue& v : arr) {
-                                const QJsonObject eo = v.toObject();
-                                const QString p = eo.value(QStringLiteral("path")).toString();
-                                expectedEntries.insert(p, {eo.value(QStringLiteral("size")).toVariant().toLongLong(),
-                                                           QByteArray::fromHex(eo.value(QStringLiteral("sha256")).toString().toLatin1())});
+                            yyjson_val* arr = yyjson_obj_get(mRoot, "entries");
+                            if (yyjson_is_arr(arr)) {
+                                yyjson_arr_iter it = yyjson_arr_iter_with(arr);
+                                while (yyjson_val* eo = yyjson_arr_iter_next(&it)) {
+                                    if (!yyjson_is_obj(eo)) continue;
+                                    yyjson_val* pathVal = yyjson_obj_get(eo, "path");
+                                    yyjson_val* sizeVal = yyjson_obj_get(eo, "size");
+                                    yyjson_val* shaVal = yyjson_obj_get(eo, "sha256");
+                                    const QString p = yyjson_is_str(pathVal)
+                                        ? QString::fromUtf8(yyjson_get_str(pathVal), qsizetype(yyjson_get_len(pathVal)))
+                                        : QString();
+                                    qint64 sz = 0;
+                                    if (yyjson_is_sint(sizeVal)) sz = yyjson_get_sint(sizeVal);
+                                    else if (yyjson_is_uint(sizeVal)) sz = qint64(yyjson_get_uint(sizeVal));
+                                    else if (yyjson_is_real(sizeVal)) sz = qint64(yyjson_get_real(sizeVal));
+                                    else if (yyjson_is_str(sizeVal)) {
+                                        sz = QByteArray::fromRawData(yyjson_get_str(sizeVal),
+                                                                     qsizetype(yyjson_get_len(sizeVal))).toLongLong();
+                                    }
+                                    const QByteArray sha = yyjson_is_str(shaVal)
+                                        ? QByteArray::fromHex(QByteArray::fromRawData(yyjson_get_str(shaVal),
+                                                                                      qsizetype(yyjson_get_len(shaVal))))
+                                        : QByteArray();
+                                    expectedEntries.insert(p, {sz, sha});
+                                }
                             }
                             if (!in.seek(sizeof(kMagic))) {
                                 failMsg = trText("Không đọc lại được đầu tệp sao lưu.", "Couldn't rewind backup file.");

@@ -1769,10 +1769,6 @@ bool ZaloClient::multimediaAvailable() const {
     return Platform::MultimediaSupport::available();
 }
 
-bool ZaloClient::effectsAvailable() const {
-    return true;
-}
-
 QString ZaloClient::rendererBackend() const {
     switch (QQuickWindow::graphicsApi()) {
     case QSGRendererInterface::Vulkan:

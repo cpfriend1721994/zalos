@@ -18,12 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sign-out Leftovers:** replies to business tools, pins, sticker categories and polls that arrive after signing out no longer write the previous account's data into the next session, and a reconnect no longer clears the syncing state of a newer sync.
 - **Block & Status Notices:** blocking, unblocking and status changes report success only after Zalo confirms them.
 - **Scheduled Messages:** sent and cancelled scheduled messages are removed instead of kept for the whole session.
-- **Message Reparse:** a cache upgrade step that could not start a write no longer skips those messages; it retries with a short pause.
-- **Screen Sharing:** the temporary screenshot file lives in the private Zalos folder, the screen-share queue is capped, and call helpers start with the system environment instead of the bundled libraries.
-- **Nix Builds:** the Nix source set includes `third_party`, so source builds find the embedded allocator.
 
 ### Optimized
 
+- **Smaller Offline Database & Faster Backups:** compressed offline message payloads with Zstandard (keeping full compatibility with existing zlib rows), switched bulk backup and manifest JSON parsing to `yyjson`, and replaced large model lookup maps with flat `unordered_dense` tables.
+- **Leaner QML Runtime:** removed `QtQuick.Effects` (`ZBlurEffect` and `ZMaskEffect`) and redundant `QtQuick.Window` imports completely, moved `ZRoundedImage` rounded-corner shaping onto background worker threads in `AvatarImageProvider` (works identically on Vulkan, OpenGL and Software renderers), and added optional Profile-Guided Optimization (`ZALOS_PGO_MODE` / `ZALOS_ENABLE_PGO`).
+- **Smoother Chat Scrolling:** replaced per-row `TextEdit` message bodies with lightweight `Text` (activating selectable `TextEdit` only on demand), gated hover action toolbars while scrolling, enabled pixmap caching and display-sized decoding for chat photos, moved image disk existence checks off the GUI thread, and preloaded cached chat history asynchronously before reaching the top.
+- **Message Reparse:** a cache upgrade step that could not start a write no longer skips those messages; it retries with a short pause.
+- **Screen Sharing:** the temporary screenshot file lives in the private Zalos folder, the screen-share queue is capped, and call helpers start with the system environment instead of the bundled libraries.
+- **Nix Builds:** the Nix source set includes `third_party`, so source builds find the embedded allocator.
 - **Smoother Chats:** a message confirmed out of order moves its row instead of reloading the whole conversation, deleting messages removes only those rows, editing one message keeps the formatting cache of the others, and the unread badge is counted in one pass.
 - **Faster Search & Lists:** global message search uses a new time index (built in the background), My Documents and label pickers filter after a short typing pause, and the group call strip and poll previews create only the rows they show.
 - **Lighter Message Rows:** tooltips are created on hover only, and message cards, the chat area, call screen, chat list and conversation info are split into smaller lazily loaded parts.

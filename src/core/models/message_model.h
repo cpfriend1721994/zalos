@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "dense_hash.h"
 #include <QAbstractListModel>
 #include <QCache>
 #include <QPair>
@@ -90,6 +91,7 @@ public:
         DateSeparatorRole,
         ShowStatusRole,
         RichTextRole,
+        HasRichMarkupRole,
         ExtraRole,
         UnreadMarkerRole,
         MediaRunRole,
@@ -220,9 +222,9 @@ private:
 
     QVector<MessageItem> m_items;
     mutable QVector<int> m_runStarts;
-    QHash<QString, int> m_activeRowById;
+    StringMap<int> m_activeRowById;
     QHash<QString, QVariantMap> m_sharedOrigins;
-    QHash<QString, int> m_activeRowByCliId;
+    StringMap<int> m_activeRowByCliId;
     SenderResolver m_senderResolver;
     QHash<QString, QVector<MessageItem>> m_store;
     QString m_currentConvId;
@@ -234,8 +236,10 @@ private:
         QString html;
         int textSize{0};
         int jumboPx{0};
+        bool hasRichMarkup{false};
     };
-    mutable QCache<QString, RichTextEntry> m_richTextLru{256};
+    RichTextEntry buildRichTextEntry(const MessageItem& item) const;
+    mutable QCache<QString, RichTextEntry> m_richTextLru{1024};
 };
 
 }

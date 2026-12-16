@@ -6,6 +6,7 @@
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
+#include "models/dense_hash.h"
 #include "models/text_fold.h"
 #include "models/encrypted_payload.h"
 #include "models/emoji_catalog.h"
@@ -1978,6 +1979,48 @@ private slots:
         QCOMPARE(model.selectedIds(), (QStringList{QStringLiteral("m1")}));
         model.toggleSelected(QStringLiteral("m1"));
         QCOMPARE(model.selectedCount(), 0);
+    }
+
+    void testDenseHashMapAndSet() {
+        StringMap<int> map;
+        QCOMPARE(denseValue(map, QStringLiteral("missing"), -1), -1);
+        map.insert_or_assign(QStringLiteral("alpha"), 1);
+        map.insert_or_assign(QStringLiteral("beta"), 2);
+        QCOMPARE(denseValue(map, QStringLiteral("alpha"), -1), 1);
+        QCOMPARE(denseValue(map, QStringLiteral("beta"), -1), 2);
+        QVERIFY(map.contains(QStringView(QStringLiteral("alpha"))));
+        map.insert_or_assign(QStringLiteral("alpha"), 42);
+        QCOMPARE(denseValue(map, QStringLiteral("alpha"), -1), 42);
+        QCOMPARE(map.erase(QStringLiteral("alpha")), size_t(1));
+        QCOMPARE(denseValue(map, QStringLiteral("alpha"), -1), -1);
+
+        for (int i = 0; i < 500; ++i) {
+            map.insert_or_assign(QStringLiteral("k-%1").arg(i), i * 3);
+        }
+        map.rehash(1024);
+        QCOMPARE(denseValue(map, QStringLiteral("beta"), -1), 2);
+        for (int i = 0; i < 500; ++i) {
+            QCOMPARE(denseValue(map, QStringLiteral("k-%1").arg(i), -1), i * 3);
+        }
+
+        StringSet set;
+        for (int i = 0; i < 500; ++i) {
+            set.insert(QStringLiteral("s-%1").arg(i));
+        }
+        set.rehash(1024);
+        for (int i = 0; i < 500; ++i) {
+            const QString key = QStringLiteral("s-%1").arg(i);
+            QVERIFY(set.contains(key));
+            QVERIFY(set.contains(QStringView(key)));
+        }
+        for (int i = 0; i < 250; ++i) {
+            QCOMPARE(set.erase(QStringLiteral("s-%1").arg(i)), size_t(1));
+        }
+        QCOMPARE(int(set.size()), 250);
+        for (int i = 0; i < 250; ++i) {
+            QVERIFY(!set.contains(QStringLiteral("s-%1").arg(i)));
+            QVERIFY(set.contains(QStringLiteral("s-%1").arg(i + 250)));
+        }
     }
 };
 

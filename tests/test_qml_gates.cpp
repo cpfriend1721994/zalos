@@ -96,7 +96,7 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression bannedDialogRe(QStringLiteral(R"re(import\s+QtQuick\.Dialogs|\b(FileDialog|FolderDialog|MessageDialog)\b)re"));
     const QRegularExpression boundTriggerRe(QStringLiteral(R"re(\bdelegate:|^\s*component\s+|\bRepeater\s*\{)re"));
     const QRegularExpression r18BanRe(QStringLiteral(R"re(qsTr\(|qsTranslate\(|qsTrId\(|console\.(log|debug|info|warn|error)\(|Qt\.callLater\(|font\.pointSize:|\bToolTip\.|\bmodel\.[a-zA-Z_])re"));
-    const QRegularExpression sourceCompEffectRe(QStringLiteral(R"re(sourceComponent:.*\b(ZBlurEffect|ZMaskEffect|ZVideoView)\b)re"));
+    const QRegularExpression sourceCompEffectRe(QStringLiteral(R"re(sourceComponent:.*\bZVideoView\b)re"));
     const QRegularExpression sectionPropRe(QStringLiteral(R"re(^\s*section\.property\s*:\s*(.+)$)re"));
     const QRegularExpression staticStringLitRe(QStringLiteral(R"re(^"[^"]*"$)re"));
 
@@ -117,9 +117,8 @@ void TestQmlGates::qmlStyle() {
                 errors << QStringLiteral("%1: R16 versioned Qt import or banned QtQuick.Dialogs").arg(where);
             if (r18BanRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: R18 banned QML pattern").arg(where);
-            if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Effects"))
-                && name != QLatin1String("common/ZBlurEffect.qml") && name != QLatin1String("common/ZMaskEffect.qml"))
-                errors << QStringLiteral("%1: R19 QtQuick.Effects import outside ZBlurEffect/ZMaskEffect").arg(where);
+            if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Effects")))
+                errors << QStringLiteral("%1: R19 QtQuick.Effects import is banned").arg(where);
             if (line.trimmed().startsWith(QStringLiteral("import QtMultimedia"))
                 && name != QLatin1String("call/CallOverlay.qml")
                 && name != QLatin1String("chat/ImageViewer.qml")

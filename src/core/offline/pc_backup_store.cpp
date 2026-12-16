@@ -13,10 +13,12 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QUrl>
 #include <QUuid>
+#include "yyjson.h"
 
 namespace Zalos::Core::Offline::PcBackup {
 
@@ -45,6 +47,54 @@ bool lines(const QString& path, const Cancel& cancel, const std::function<bool(c
         if (line.trimmed().isEmpty()) continue;
         const auto doc = QJsonDocument::fromJson(line);
         if (!doc.isObject() || !valid(doc.object()) || !visit(doc.object())) return false;
+    }
+    return !cancel.load();
+}
+QString yyString(yyjson_val* v) {
+    if (!v || !yyjson_is_str(v)) return {};
+    return QString::fromUtf8(yyjson_get_str(v), qsizetype(yyjson_get_len(v)));
+}
+QString yyId(yyjson_val* obj, const char* field) {
+    yyjson_val* v = yyjson_obj_get(obj, field);
+    if (!v) return {};
+    if (yyjson_is_str(v)) return QString::fromUtf8(yyjson_get_str(v), qsizetype(yyjson_get_len(v)));
+    if (yyjson_is_sint(v)) return QString::number(yyjson_get_sint(v));
+    if (yyjson_is_uint(v)) return QString::number(yyjson_get_uint(v));
+    if (yyjson_is_real(v)) return QString::number(yyjson_get_real(v), 'g', 15);
+    return {};
+}
+bool yyBool(yyjson_val* v) {
+    if (!v) return false;
+    if (yyjson_is_bool(v)) return yyjson_get_bool(v);
+    if (yyjson_is_sint(v)) return yyjson_get_sint(v) != 0;
+    if (yyjson_is_uint(v)) return yyjson_get_uint(v) != 0;
+    if (yyjson_is_real(v)) return yyjson_get_real(v) != 0.0;
+    if (yyjson_is_str(v)) {
+        const QString s = yyString(v).toLower();
+        return s == QLatin1String("true") || s == QLatin1String("1");
+    }
+    return false;
+}
+QString yyFirst(yyjson_val* obj, std::initializer_list<const char*> keys) {
+    for (const char* key : keys) {
+        const QString v = yyString(yyjson_obj_get(obj, key));
+        if (!v.isEmpty()) return v;
+    }
+    return {};
+}
+bool yyLines(const QString& path, const Cancel& cancel, const std::function<bool(yyjson_val*)>& visit) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    int count = 0;
+    while (!file.atEnd()) {
+        if (cancel.load() || ++count > 5000000) return false;
+        const auto line = file.readLine((16 << 20) + 1);
+        if (line.size() > (16 << 20)) return false;
+        if (line.trimmed().isEmpty()) continue;
+        yyjson_doc* doc = yyjson_read(line.constData(), size_t(line.size()), 0);
+        const auto guard = qScopeGuard([&] { yyjson_doc_free(doc); });
+        yyjson_val* root = doc ? yyjson_doc_get_root(doc) : nullptr;
+        if (!yyjson_is_obj(root) || !visit(root)) return false;
     }
     return !cancel.load();
 }
@@ -109,6 +159,34 @@ bool writeLine(QFile& file, const QJsonObject& row) {
     const auto data = QJsonDocument(row).toJson(QJsonDocument::Compact) + '\n';
     return file.write(data) == data.size();
 }
+void collectUrlsFromYy(yyjson_val* val, QSet<QString>& urls, int depth = 0) {
+    if (depth > 8 || !val) return;
+    if (yyjson_is_obj(val)) {
+        yyjson_obj_iter it = yyjson_obj_iter_with(val);
+        while (yyjson_val* key = yyjson_obj_iter_next(&it)) {
+            collectUrlsFromYy(yyjson_obj_iter_get_val(key), urls, depth + 1);
+        }
+    } else if (yyjson_is_arr(val)) {
+        yyjson_arr_iter it = yyjson_arr_iter_with(val);
+        while (yyjson_val* item = yyjson_arr_iter_next(&it)) {
+            collectUrlsFromYy(item, urls, depth + 1);
+        }
+    } else if (yyjson_is_str(val)) {
+        const QString text = yyString(val);
+        const QUrl url(text);
+        if (url.scheme() == QLatin1String("https") || url.scheme() == QLatin1String("http")) {
+            urls.insert(text);
+        } else if (text.startsWith(QLatin1Char('{'))) {
+            const QByteArray utf8 = text.toUtf8();
+            if (yyjson_doc* doc = yyjson_read(utf8.constData(), size_t(utf8.size()), 0)) {
+                const auto guard = qScopeGuard([&] { yyjson_doc_free(doc); });
+                if (yyjson_is_obj(yyjson_doc_get_root(doc))) {
+                    collectUrlsFromYy(yyjson_doc_get_root(doc), urls, depth + 1);
+                }
+            }
+        }
+    }
+}
 void collectUrls(const QJsonValue& value, QSet<QString>& urls, int depth = 0) {
     if (depth > 8) return;
     if (value.isObject()) {
@@ -120,7 +198,15 @@ void collectUrls(const QJsonValue& value, QSet<QString>& urls, int depth = 0) {
         const auto text = value.toString();
         const QUrl url(text);
         if (url.scheme() == "https" || url.scheme() == "http") urls.insert(text);
-        else if (text.startsWith('{')) collectUrls(QJsonDocument::fromJson(text.toUtf8()).object(), urls, depth + 1);
+        else if (text.startsWith('{')) {
+            const QByteArray utf8 = text.toUtf8();
+            if (yyjson_doc* doc = yyjson_read(utf8.constData(), size_t(utf8.size()), 0)) {
+                const auto guard = qScopeGuard([&] { yyjson_doc_free(doc); });
+                if (yyjson_is_obj(yyjson_doc_get_root(doc))) {
+                    collectUrlsFromYy(yyjson_doc_get_root(doc), urls, depth + 1);
+                }
+            }
+        }
     }
 }
 }
@@ -132,16 +218,16 @@ bool stageImport(const QString& directory, const QString& uid, const Cancel& can
     staging.bindOwner(uid);
     if (staging.ownerUid() != uid) return fail(error, QStringLiteral("Cannot bind import account."));
     QHash<QString, Models::ConversationItem> conversations;
-    const auto validConversation = [](const QJsonObject& row) { return hasId(row, "userId"); };
-    if (!lines(extractedPath(directory, databasePath({}, uid, "zconversation")), cancel, validConversation, [&](const QJsonObject& row) {
+    if (!yyLines(extractedPath(directory, databasePath({}, uid, "zconversation")), cancel, [&](yyjson_val* row) {
         Models::ConversationItem c;
-        c.id = id(row.value("userId"));
-        c.isGroup = row.value("isGroup").toVariant().toBool() || c.id.startsWith('g');
+        c.id = yyId(row, "userId");
+        if (c.id.isEmpty()) return false;
+        c.isGroup = yyBool(yyjson_obj_get(row, "isGroup")) || c.id.startsWith('g');
         if (c.isGroup && c.id.startsWith('g')) c.id.remove(0, 1);
         if (c.id.isEmpty()) return false;
-        c.name = first(row, {"name", "dName", "displayName"});
+        c.name = yyFirst(row, {"name", "dName", "displayName"});
         if (c.name.isEmpty()) c.name = c.id;
-        c.isPinned = row.value("pinned").toVariant().toBool();
+        c.isPinned = yyBool(yyjson_obj_get(row, "pinned"));
         conversations.insert((c.isGroup ? "g" : "") + c.id, c);
         if (conversations.size() > 200000) return false;
         return true;

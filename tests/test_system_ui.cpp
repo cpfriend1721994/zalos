@@ -1575,6 +1575,32 @@ private slots:
         QQmlEngine engine;
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.addImageProvider(QStringLiteral("media"), new Zalos::Core::Platform::AvatarImageProvider(false));
+
+        {
+            QImage rectSrc(200, 100, QImage::Format_RGBA8888);
+            rectSrc.fill(QColor(0xE0, 0x30, 0x30));
+
+            const QImage allRounded = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                rectSrc, QSize(120, 120), 16, false, true, QSize(120, 120));
+            QCOMPARE(allRounded.size(), QSize(120, 120));
+            QCOMPARE(qAlpha(allRounded.pixel(0, 0)), 0);
+            QCOMPARE(qAlpha(allRounded.pixel(0, 119)), 0);
+            QVERIFY(qAlpha(allRounded.pixel(60, 60)) > 240);
+
+            const QImage topRounded = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                rectSrc, QSize(120, 120), 16, true, true, QSize(120, 120));
+            QCOMPARE(topRounded.size(), QSize(120, 120));
+            QCOMPARE(qAlpha(topRounded.pixel(0, 0)), 0);
+            QVERIFY(qAlpha(topRounded.pixel(0, 119)) > 240);
+            QVERIFY(qAlpha(topRounded.pixel(119, 119)) > 240);
+
+            const QImage fitRounded = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                rectSrc, QSize(120, 120), 12, true, false, QSize(120, 60));
+            QCOMPARE(fitRounded.size(), QSize(120, 60));
+            QCOMPARE(qAlpha(fitRounded.pixel(0, 0)), 0);
+            QVERIFY(qAlpha(fitRounded.pixel(0, 59)) > 240);
+        }
 
         QQmlComponent comp(&engine);
         comp.setData(
@@ -1606,20 +1632,15 @@ private slots:
         rounded->setProperty("source", QUrl::fromLocalFile(imgPath));
 
         QTRY_COMPARE_WITH_TIMEOUT(rounded->property("status").toInt(), 1, 2000);
-        QCOMPARE(rounded->property("maskArmed").toBool(), true);
-        const bool gpu = rounded->property("gpu").toBool();
-        if (gpu) {
-            QTRY_COMPARE_WITH_TIMEOUT(rounded->property("masked").toBool(), true, 2000);
-            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
-                const QImage frame = window->grabWindow();
-                if (frame.isNull()) return false;
-                const QPoint center = rounded->mapToScene(QPointF(60, 60)).toPoint();
-                const QPoint corner = rounded->mapToScene(QPointF(1, 1)).toPoint();
-                const QColor cCenter = frame.pixelColor(center);
-                const QColor cCorner = frame.pixelColor(corner);
-                return cCenter.red() > 180 && cCenter.green() < 80 && cCorner != cCenter;
-            }()), 2000);
-        }
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            const QImage frame = window->grabWindow();
+            if (frame.isNull()) return false;
+            const QPoint center = rounded->mapToScene(QPointF(60, 60)).toPoint();
+            const QPoint corner = rounded->mapToScene(QPointF(1, 1)).toPoint();
+            const QColor cCenter = frame.pixelColor(center);
+            const QColor cCorner = frame.pixelColor(corner);
+            return cCenter.red() > 180 && cCenter.green() < 80 && cCorner != cCenter;
+        }()), 2000);
 
         const QList<QQuickItem*> initialChildren = rounded->childItems();
         QList<QPointer<QQuickItem>> watchedChildren;
@@ -1635,10 +1656,6 @@ private slots:
         QEvent dprEvent(QEvent::DevicePixelRatioChange);
         QCoreApplication::sendEvent(window, &dprEvent);
 
-        QCOMPARE(rounded->property("maskArmed").toBool(), true);
-        if (gpu) {
-            QCOMPARE(rounded->property("masked").toBool(), true);
-        }
         QCOMPARE(rounded->childItems(), initialChildren);
         for (const QPointer<QQuickItem>& ptr : watchedChildren) {
             QVERIFY2(!ptr.isNull(), "A ZRoundedImage child item was destroyed during async reload / DPR update");
@@ -1648,8 +1665,6 @@ private slots:
         QCOMPARE(rounded->childItems(), initialChildren);
 
         rounded->setProperty("source", QUrl());
-        QCOMPARE(rounded->property("maskArmed").toBool(), false);
-        QCOMPARE(rounded->property("masked").toBool(), false);
         QCOMPARE(rounded->childItems(), initialChildren);
         for (const QPointer<QQuickItem>& ptr : watchedChildren) {
             QVERIFY(!ptr.isNull());
@@ -2366,7 +2381,7 @@ private slots:
         QVERIFY(iconImg && avImg && riImg);
         QCOMPARE(iconImg->property("mipmap").toBool(), true);
         QCOMPARE(avImg->property("mipmap").toBool(), true);
-        QCOMPARE(riImg->property("mipmap").toBool(), true);
+        QCOMPARE(riImg->property("mipmap").toBool(), riItem->property("gpu").toBool());
         QCOMPARE(iconImg->property("sourceSize").toSize(), QSize(20, 20));
         QCOMPARE(avImg->property("sourceSize").toSize(), QSize(40, 40));
         QCOMPARE(iconItem->width(), 20.0);

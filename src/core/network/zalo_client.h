@@ -246,7 +246,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString rendererBackend READ rendererBackend NOTIFY appLanguageChanged FINAL)
     Q_PROPERTY(bool softwareRenderer READ softwareRenderer CONSTANT FINAL)
     Q_PROPERTY(bool multimediaAvailable READ multimediaAvailable CONSTANT FINAL)
-    Q_PROPERTY(bool effectsAvailable READ effectsAvailable CONSTANT FINAL)
     Q_PROPERTY(QString platformName READ platformName CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::UpdateController* updates READ updates CONSTANT FINAL)
     Q_PROPERTY(bool startHiddenInTray READ startHiddenInTray WRITE setStartHiddenInTray NOTIFY settingsChanged FINAL)
@@ -602,7 +601,6 @@ public:
     QString rendererBackend() const;
     bool softwareRenderer() const;
     bool multimediaAvailable() const;
-    bool effectsAvailable() const;
     QString platformName() const;
 
     UpdateController* updates() const { return m_updates; }
@@ -1393,6 +1391,12 @@ private:
     QSet<QString> m_cacheMerged;
     QSet<QString> m_phoneImportedResident;
     QHash<QString, qint64> m_cacheFloor;
+    struct CachePagingKey {
+        quint64 logoutGen{0};
+        quint64 seq{0};
+    };
+    QHash<QString, CachePagingKey> m_cachePagingInFlight;
+    quint64 m_cachePagingSeq{0};
     QStringList m_residentThreads;
     QSet<QString> m_recentIds;
     QSet<QString> m_preloadPendingIds;

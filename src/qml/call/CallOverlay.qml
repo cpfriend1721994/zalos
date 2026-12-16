@@ -349,20 +349,10 @@ Item {
                             ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : ""
                     sourceSize.width: 256
                     sourceSize.height: 256
-                    visible: !ZaloClient.effectsAvailable || blurLoader.status !== Loader.Ready
                 }
-                Loader {
-                    id: blurLoader
-                    anchors.fill: bgAvatar
-                    active: ZaloClient.effectsAvailable && !root.minimized && !root.peerVideoShown
-                            && bgAvatar.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
-                    visible: active && status === Loader.Ready
-                    source: "../common/ZBlurEffect.qml"
-                    Binding {
-                        target: blurLoader.item
-                        property: "source"
-                        value: bgAvatar
-                    }
+                Rectangle {
+                    anchors.fill: parent
+                    color: "#99000000"
                 }
             }
 

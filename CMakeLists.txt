@@ -4,10 +4,18 @@ option(BUILD_TESTING "Build unit tests" ON)
 option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
+set(ZALOS_PGO_MODE "OFF" CACHE STRING "Profile-Guided Optimization mode: OFF, GENERATE, or USE")
+set(ZALOS_PGO_DIR "${CMAKE_BINARY_DIR}/pgo-data" CACHE PATH "Directory for PGO profile data")
 if(ZALOS_SANITIZE)
     string(REPLACE ";" "," ZALOS_SANITIZE_FLAG "${ZALOS_SANITIZE}")
     add_compile_options(-fsanitize=${ZALOS_SANITIZE_FLAG} -fno-omit-frame-pointer -g)
     add_link_options(-fsanitize=${ZALOS_SANITIZE_FLAG})
+elseif(ZALOS_PGO_MODE STREQUAL "GENERATE")
+    add_compile_options(-fprofile-generate=${ZALOS_PGO_DIR})
+    add_link_options(-fprofile-generate=${ZALOS_PGO_DIR})
+elseif(ZALOS_PGO_MODE STREQUAL "USE")
+    add_compile_options(-fprofile-use=${ZALOS_PGO_DIR} -fprofile-correction)
+    add_link_options(-fprofile-use=${ZALOS_PGO_DIR} -fprofile-correction)
 endif()
 if(ZALOS_COVERAGE)
     add_compile_options(--coverage -O0 -g)
@@ -228,7 +236,17 @@ set(ZALOS_COMMON_SOURCES
     src/core/offline/pc_backup.cpp
 )
 
-add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES})
+add_library(zalos_yyjson OBJECT third_party/yyjson/yyjson.c)
+set_target_properties(zalos_yyjson PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    INTERPROCEDURAL_OPTIMIZATION OFF
+)
+target_include_directories(zalos_yyjson PRIVATE third_party/yyjson)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(zalos_yyjson PRIVATE -O2 -Wno-unused-function -Wno-unused-parameter)
+endif()
+
+add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES} $<TARGET_OBJECTS:zalos_yyjson>)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_core_common PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
@@ -236,6 +254,8 @@ target_include_directories(zalos_core_common PUBLIC
     src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
     src
     src/core
+    third_party/yyjson
+    third_party/unordered_dense
     ${LZMA_INCLUDE_DIRS}
 )
 target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
@@ -469,8 +489,6 @@ qt_add_qml_module(zalos_app
         src/qml/call/CallGroupGrid.qml
         src/qml/call/CallParticipantStrip.qml
         src/qml/call/CallScreenPicker.qml
-        src/qml/common/ZMaskEffect.qml
-        src/qml/common/ZBlurEffect.qml
         src/qml/chat/ChatJumpDownButton.qml
         src/qml/chat/ChatReactionJumpButton.qml
         src/qml/chat/ChatUnreadBar.qml

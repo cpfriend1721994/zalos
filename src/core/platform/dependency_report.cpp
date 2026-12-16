@@ -40,7 +40,7 @@ bool pluginPresent(const QStringList& files) {
 QStringList missingQmlModules() {
     QQmlEngine engine;
     const QStringList required{"QtQuick/Layouts", "QtQuick/Templates", "QtQuick/Window",
-                               "QtQuick/Effects", "QtMultimedia"};
+                               "QtMultimedia"};
     QStringList missing;
     for (const QString& module : required) {
         bool found = false;

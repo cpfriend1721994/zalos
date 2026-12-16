@@ -868,9 +868,9 @@ Rectangle {
                     objectName: "autoDeleteSection"
                     visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(16)
+                    Layout.leftMargin: Theme.dp(20)
                     Layout.rightMargin: Theme.dp(16)
-                    spacing: 6
+                    spacing: Theme.dp(8)
 
                     ZIcon { name: "timer"; size: 16; color: ThemeManager.accentTonalTextColor }
                     ZText {
@@ -930,7 +930,7 @@ Rectangle {
                             RowLayout {
                                 id: remRowLayout
                                 anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(8)
+                                anchors.leftMargin: Theme.dp(4)
                                 anchors.rightMargin: Theme.dp(4)
                                 spacing: Theme.dp(8)
                                 ZIcon {
@@ -1020,8 +1020,8 @@ Rectangle {
                 InfoSharedPreviews {
                     visible: root.hasConversation
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
                     sharedMedia: root.sharedMedia
                     sharedFiles: root.sharedFiles
                     sharedLinks: root.sharedLinks

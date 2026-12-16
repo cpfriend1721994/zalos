@@ -1,4 +1,5 @@
 #include "contact_model.h"
+#include "dense_hash.h"
 #include "list_diff.h"
 #include "text_fold.h"
 #include <algorithm>
@@ -172,12 +173,12 @@ void ContactModel::applyFilter() {
 
 bool ContactModel::sameContacts(const QVector<ContactItem>& items) const {
     if (items.size() != m_allItems.size()) return false;
-    QHash<QString, const ContactItem*> byId;
+    StringMap<const ContactItem*> byId;
     byId.reserve(items.size());
-    for (const ContactItem& item : items) byId.insert(item.id, &item);
-    if (byId.size() != items.size()) return false;
+    for (const ContactItem& item : items) byId.insert_or_assign(item.id, &item);
+    if (int(byId.size()) != items.size()) return false;
     for (const ContactItem& mine : m_allItems) {
-        const ContactItem* theirs = byId.value(mine.id, nullptr);
+        const ContactItem* theirs = denseValue(byId, mine.id, static_cast<const ContactItem*>(nullptr));
         if (!theirs || theirs->name != mine.name || theirs->avatarUrl != mine.avatarUrl || theirs->isGroup != mine.isGroup
             || theirs->isOnline != mine.isOnline
             || theirs->memberCount != mine.memberCount || theirs->category != mine.category || theirs->subtitle != mine.subtitle)

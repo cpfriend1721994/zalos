@@ -49,7 +49,7 @@ Item {
     ZRoundedImage {
         id: mediaImg
         anchors.fill: parent
-        cache: false
+        cache: true
         pooled: mediaBox.reusing
         autoRetryRecent: mediaBox.ts > 0 && (TextUtils.nowMs() - mediaBox.ts) < 300000
         errorGlyph: false
@@ -57,8 +57,8 @@ Item {
         source: mediaBox.mediaUrl
         animatedSource: mediaBox.extra.animatedUrl
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: 640
-        sourceSize.height: 480
+        sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.implicitWidth * Screen.devicePixelRatio)))
+        sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.implicitHeight * Screen.devicePixelRatio)))
         topOnly: !mediaBox.bubbleless
         onStatusChanged: mediaBox.captureSize()
         Component.onCompleted: mediaBox.captureSize()

@@ -21,6 +21,7 @@ public:
         return decodeScaled(device, QSize(targetWidth, 0), circular, errorOut);
     }
     static QImage makeCircular(const QImage& source, int diameter);
+    static QImage makeRounded(const QImage& source, const QSize& targetSize, int radius, bool topOnly, bool crop, const QSize& boxSize);
     static QString cacheDirectory();
     static bool isTooLarge(const QString& url);
     static void markTooLarge(const QString& url);

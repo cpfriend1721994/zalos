@@ -89,6 +89,7 @@ Item {
     required property string quoteSender
     required property string reaction
     required property string richText
+    required property bool hasRichMarkup
     required property int jumboEmojiSize
     required property string senderAvatar
     required property string senderId
@@ -106,8 +107,13 @@ Item {
     required property bool canForward
     required property bool hasMenu
 
+    property bool scrolling: false
+    property bool selectingText: false
     property bool reusing: false
     property bool quickReactBarOpen: false
+    onScrollingChanged: {
+        if (msgRow.scrolling) msgRow.selectingText = false;
+    }
     property string touchActionMsgId: ""
     readonly property bool isLocal: TextUtils.startsWith(msgRow.msgId, "local-")
     readonly property bool actionsAllowed: msgRow.hasMenu && !msgRow.isSystem && (!msgRow.isLocal || msgRow.isCall)
@@ -119,11 +125,12 @@ Item {
     ListView.onPooled: {
         msgRow.reusing = true;
         msgRow.quickReactBarOpen = false;
+        msgRow.selectingText = false;
         msgRow.swipeOffset = 0;
     }
     ListView.onReused: {
         msgRow.reusing = false;
-        msgText.deselect();
+        msgRow.selectingText = false;
         flashRect.opacity = 0;
         if (flashRect.flashing) flashBlink.restart();
     }
@@ -819,24 +826,26 @@ Item {
                             }
                         }
 
-                        TextEdit {
+                        Text {
                             id: msgText
-                            visible: !msgRow.hasCard && msgRow.text !== "" && !msgRow.isRecalled
-                            Layout.preferredWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : Math.min(implicitWidth, bubbleRect.innerMax)
+                            visible: (!msgRow.hasCard && msgRow.text !== "") || msgRow.isRecalled
+                            opacity: (selectLoader.active && selectLoader.status === Loader.Ready) ? 0 : 1
                             Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax
                             Layout.fillWidth: msgRow.isPhoto
-                            readOnly: true
-                            selectByMouse: true
-                            persistentSelection: false
-                            textFormat: TextEdit.RichText
-                            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                            clip: true
-                            text: msgText.visible ? Theme.linkStyle + msgRow.richText : ""
+                            textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.RichText : Text.PlainText
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            text: !msgText.visible ? ""
+                                  : (msgRow.isRecalled
+                                     ? (extraView.recall === "delete"
+                                        ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
+                                        : (extraView.recall === "undo"
+                                           ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
+                                           : TextUtils.localizeNotice(msgRow.text, I18n.currentLanguage === "en")))
+                                     : (msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text))
                             font.family: Theme.fontFamily
-                            font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
-                            color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlueLight
-                            selectedTextColor: ThemeManager.textColor
+                            font.pixelSize: (!msgRow.isRecalled && msgRow.isJumboEmoji) ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
+                            font.italic: msgRow.isRecalled
+                            color: msgRow.isRecalled ? ThemeManager.secondaryTextColor : ThemeManager.textColor
                             onLinkActivated: function(link: string): void {
                                 if (TextUtils.startsWith(link, "zalos-mention:")) {
                                     const uid = TextUtils.substring(link, 14, link.length);
@@ -845,20 +854,55 @@ Item {
                                     ZaloClient.scanAndOpenUrl(link);
                                 }
                             }
-                            HoverHandler { cursorShape: msgText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                            HoverHandler { cursorShape: msgText.hoveredLink !== "" ? Qt.PointingHandCursor : (msgRow.isRecalled ? Qt.ArrowCursor : Qt.IBeamCursor) }
+                            TapHandler {
+                                acceptedButtons: Qt.LeftButton
+                                grabPermissions: PointerHandler.TakeOverForbidden
+                                onDoubleTapped: {
+                                    if (!msgRow.isRecalled && msgText.hoveredLink === "") msgRow.selectingText = true;
+                                }
+                                onLongPressed: {
+                                    if (!msgRow.isRecalled && msgText.hoveredLink === "") msgRow.selectingText = true;
+                                }
+                            }
                         }
-                        ZText {
-                            visible: msgRow.isRecalled
-                            Layout.maximumWidth: bubbleRect.innerMax
-                            wrapMode: Text.Wrap
-                            text: extraView.recall === "delete"
-                                  ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
-                                  : (extraView.recall === "undo"
-                                     ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
-                                     : TextUtils.localizeNotice(msgRow.text, I18n.currentLanguage === "en"))
-                            font.pixelSize: Theme.fontBodyLarge
-                            font.italic: true
-                            color: ThemeManager.secondaryTextColor
+                    }
+
+                    Loader {
+                        id: selectLoader
+                        active: msgRow.selectingText && msgText.visible && !msgRow.isRecalled
+                        visible: selectLoader.active
+                        x: bubbleInner.x + msgText.x
+                        y: bubbleInner.y + msgText.y
+                        width: msgText.width
+                        height: msgText.height
+                        sourceComponent: TextEdit {
+                            id: selectEdit
+                            readOnly: true
+                            selectByMouse: true
+                            persistentSelection: false
+                            focus: true
+                            textFormat: msgRow.hasRichMarkup ? TextEdit.RichText : TextEdit.PlainText
+                            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                            text: msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
+                            color: ThemeManager.textColor
+                            selectionColor: Theme.zaloBlueLight
+                            selectedTextColor: ThemeManager.textColor
+                            Component.onCompleted: selectEdit.forceActiveFocus()
+                            onActiveFocusChanged: {
+                                if (!selectEdit.activeFocus) msgRow.selectingText = false;
+                            }
+                            onLinkActivated: function(link: string): void {
+                                if (TextUtils.startsWith(link, "zalos-mention:")) {
+                                    const uid = TextUtils.substring(link, 14, link.length);
+                                    if (uid !== "-1") ZaloClient.viewProfile(uid);
+                                } else {
+                                    ZaloClient.scanAndOpenUrl(link);
+                                }
+                            }
+                            HoverHandler { cursorShape: selectEdit.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         }
                     }
                 }
@@ -917,7 +961,7 @@ Item {
                             }
                         }
                         Loader {
-                            active: reactionRow.canReact && (rowHover.hovered || msgRow.quickReactBarOpen)
+                            active: !msgRow.scrolling && reactionRow.canReact && (rowHover.hovered || msgRow.quickReactBarOpen)
                             visible: active
                             sourceComponent: ChatQuickReactButton {
                                 msgId: msgRow.msgId
@@ -956,7 +1000,7 @@ Item {
     }
 
     Loader {
-        active: (rowHover.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
+        active: !msgRow.scrolling && (rowHover.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
         visible: active
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,

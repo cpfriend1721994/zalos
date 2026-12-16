@@ -336,6 +336,23 @@ QString TextUtils::mediaSourceUrl(const QVariant& url) const {
     return s;
 }
 
+QString TextUtils::roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH) const {
+    const QString s = urlText(url);
+    if (s.isEmpty()) return {};
+    if (radiusPx <= 0) return mediaSourceUrl(url);
+    if (s.startsWith(QLatin1String("http://")) || s.startsWith(QLatin1String("https://"))
+        || s.startsWith(QLatin1String("file://")) || s.startsWith(QLatin1String("qrc:/"))) {
+        return QStringLiteral("image://media/rr:%1:%2:%3:%4x%5/")
+                   .arg(qBound(0, radiusPx, 256))
+                   .arg(topOnly ? 1 : 0)
+                   .arg(crop ? 1 : 0)
+                   .arg(qBound(0, boxW, 4096))
+                   .arg(qBound(0, boxH, 4096))
+               + urlEncode(s);
+    }
+    return s;
+}
+
 QString TextUtils::fileSize(double bytes, bool english) const {
     if (bytes <= 0) return english ? QStringLiteral("Attachment") : QStringLiteral("Tệp đính kèm");
     if (bytes < 1024) return QString::number(qint64(bytes)) + QStringLiteral(" B");

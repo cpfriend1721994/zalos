@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "dense_hash.h"
 #include <QAbstractListModel>
 #include <QString>
 #include <QSet>
@@ -131,10 +132,10 @@ public:
     void setOnlineIds(const QSet<QString>& ids);
     void setTyping(const QString& convId, bool typing, const QString& typingName = {});
     void setDraft(const QString& convId, const QString& text);
-    QString draft(const QString& convId) const { return m_drafts.value(convId); }
+    QString draft(const QString& convId) const { return denseValue(m_drafts, convId); }
     void clearDrafts();
     void setMemberAvatars(const QString& convId, const QVariantList& members);
-    QVariantList memberAvatars(const QString& convId) const { return m_memberAvatars.value(convId); }
+    QVariantList memberAvatars(const QString& convId) const { return denseValue(m_memberAvatars, convId); }
     void updateLastMessage(const QString& convId, const QString& message, const QString& timeStr,
                            const QString& senderPrefix = QString(), bool updatePrefix = false);
     void clearUnread(const QString& convId);
@@ -164,16 +165,16 @@ private:
     void emitUnreadChanged();
     int m_batchDepth{0};
     bool m_filterDirty{false};
-    QSet<QString> m_pendingFilterIds;
+    StringSet m_pendingFilterIds;
     bool m_resetPending{false};
-    QHash<QString, int> m_index;
-    QHash<QString, int> m_filteredRow;
-    mutable QHash<QString, QString> m_foldCache;
+    StringMap<int> m_index;
+    StringMap<int> m_filteredRow;
+    mutable StringMap<QString> m_foldCache;
     bool m_unreadDirty{false};
 
     QVector<ConversationItem> m_allItems;
-    QHash<QString, QString> m_drafts;
-    QHash<QString, QVariantList> m_memberAvatars;
+    StringMap<QString> m_drafts;
+    StringMap<QVariantList> m_memberAvatars;
     QVector<ConversationItem> m_filteredItems;
     QString m_activeCategory{"priority"};
     QString m_searchQuery;
@@ -181,14 +182,14 @@ private:
     int m_labelFilter{0};
     QString m_typeFilter{QStringLiteral("all")};
     QString m_viewMode{QStringLiteral("normal")};
-    QSet<QString> m_hiddenIds;
+    StringSet m_hiddenIds;
     bool m_hiddenPinReveal{false};
-    QSet<QString> m_archivedIds;
+    StringSet m_archivedIds;
     bool m_splitPriorityInbox{true};
     bool m_hideStrangers{false};
     bool m_friendsKnown{false};
-    QSet<QString> m_friendIds;
-    QSet<QString> m_officialIds;
+    StringSet m_friendIds;
+    StringSet m_officialIds;
     QString m_myUid;
     bool strangerId(const QString& convId, bool isGroup) const;
     bool isOfficialTitle(const ConversationItem& item, const QString& key) const;

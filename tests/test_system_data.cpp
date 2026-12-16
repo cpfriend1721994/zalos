@@ -1502,10 +1502,13 @@ private slots:
         client.selectConversation("u-mem-big", "Fixture", "");
         QCOMPARE(client.messageModel()->rowCount(), 200);
         client.loadOlderMessages();
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
         QCOMPARE(client.messageModel()->rowCount(), 400);
         client.loadOlderMessages();
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
         QCOMPARE(client.messageModel()->rowCount(), 500);
         client.loadOlderMessages();
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
 #ifdef __GLIBC__
         qInfo("heap for 500 resident cached messages: %zu kB (%zu B each)", (mallinfo2().uordblks - heapBefore) / 1024,
               (mallinfo2().uordblks - heapBefore) / 500);
@@ -1788,7 +1791,10 @@ private slots:
         for (int i = 0; i < 300; ++i) imported.append(msg(9100 + i, 1100 + i));
         emit client.historySyncForTesting()->messagesImported(imported, false);
         emit client.historySyncForTesting()->stateChanged(Zalos::Core::Sync::MobileHistorySync::Done, "ok", 100);
-        for (int i = 0; i < 5; ++i) client.loadOlderMessages();
+        for (int i = 0; i < 5; ++i) {
+            client.loadOlderMessages();
+            QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
+        }
         QCOMPARE(client.messageModel()->threadSize("u-gap-a"), 302);
     }
 
@@ -1842,12 +1848,18 @@ private slots:
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("u-tr-b", 7500, 500)}, false, false);
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("u-tr-c", 7600, 600)}, false, false);
         client.selectConversation("u-tr-a", "A", "");
-        for (int i = 0; i < 5; ++i) client.loadOlderMessages();
+        for (int i = 0; i < 5; ++i) {
+            client.loadOlderMessages();
+            QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
+        }
         QCOMPARE(client.messageModel()->threadSize("u-tr-a"), 300);
         client.selectConversation("u-tr-b", "B", "");
         client.selectConversation("u-tr-c", "C", "");
         client.selectConversation("u-tr-a", "A", "");
-        for (int i = 0; i < 5; ++i) client.loadOlderMessages();
+        for (int i = 0; i < 5; ++i) {
+            client.loadOlderMessages();
+            QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
+        }
         QCOMPARE(client.messageModel()->threadSize("u-tr-a"), 300);
     }
 
@@ -3632,6 +3644,60 @@ private slots:
         xfer->startImport(corruptPath);
         QTRY_COMPARE_WITH_TIMEOUT(impSpy.count(), 1, 10000);
         QCOMPARE(impSpy.first().at(0).toBool(), false);
+    }
+
+    void testRawJsonZstdAndLegacyZlib() {
+        ZaloOfflineStore store;
+        store.bindOwner(QStringLiteral("u-zstd-test"));
+        store.clearCache();
+        store.saveConversation({QStringLiteral("conv-zstd-1"), QStringLiteral("Fixture Zstd"),
+                                QStringLiteral("hi"), QStringLiteral("10:00"), 0, false, false,
+                                QString(), QStringLiteral("priority"), QString()});
+
+        Zalos::Core::Models::MessageItem item;
+        item.id = QStringLiteral("msg-zstd-1");
+        item.senderId = QStringLiteral("u-peer");
+        item.text = QStringLiteral("fixture zstd payload");
+        item.messageType = QStringLiteral("text");
+        const QJsonObject rawObj{
+            {QStringLiteral("msgId"), QStringLiteral("msg-zstd-1")},
+            {QStringLiteral("uidFrom"), QStringLiteral("u-peer")},
+            {QStringLiteral("content"), QStringLiteral("fixture zstd payload")},
+            {QStringLiteral("ts"), QStringLiteral("1700000000000")},
+        };
+        QVERIFY(store.saveMessage(QStringLiteral("conv-zstd-1"), item, rawObj));
+
+        QSqlDatabase db = QSqlDatabase::database(store.connectionNameForTesting());
+        QSqlQuery check(db);
+        QVERIFY(check.exec(QStringLiteral("SELECT raw FROM messages WHERE id = 'msg-zstd-1';")));
+        QVERIFY(check.next());
+        const QByteArray zstdBlob = check.value(0).toByteArray();
+        QVERIFY(zstdBlob.size() >= 4);
+        QCOMPARE(static_cast<unsigned char>(zstdBlob.at(0)), 0x28u);
+        QCOMPARE(static_cast<unsigned char>(zstdBlob.at(1)), 0xB5u);
+        QCOMPARE(static_cast<unsigned char>(zstdBlob.at(2)), 0x2Fu);
+        QCOMPARE(static_cast<unsigned char>(zstdBlob.at(3)), 0xFDu);
+        check.finish();
+
+        QCOMPARE(store.rawMessage(QStringLiteral("msg-zstd-1")), rawObj);
+
+        Zalos::Core::Models::MessageItem legacyItem = item;
+        legacyItem.id = QStringLiteral("msg-zlib-1");
+        QVERIFY(store.saveMessage(QStringLiteral("conv-zstd-1"), legacyItem));
+        const QJsonObject legacyRaw{
+            {QStringLiteral("msgId"), QStringLiteral("msg-zlib-1")},
+            {QStringLiteral("uidFrom"), QStringLiteral("u-legacy")},
+            {QStringLiteral("content"), QStringLiteral("fixture legacy zlib payload")},
+            {QStringLiteral("ts"), QStringLiteral("1700000000001")},
+        };
+        const QByteArray zlibBlob = qCompress(QJsonDocument(legacyRaw).toJson(QJsonDocument::Compact), 6);
+        QSqlQuery updateLegacy(db);
+        updateLegacy.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE id = 'msg-zlib-1';"));
+        updateLegacy.bindValue(QStringLiteral(":raw"), zlibBlob);
+        QVERIFY(updateLegacy.exec());
+        updateLegacy.finish();
+
+        QCOMPARE(store.rawMessage(QStringLiteral("msg-zlib-1")), legacyRaw);
     }
 
 };

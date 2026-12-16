@@ -54,6 +54,7 @@ public:
     Q_INVOKABLE QString avatarInitials(const QString& text) const;
     Q_INVOKABLE QColor avatarPaletteColor(const QString& key, const QColor& fallback) const;
     Q_INVOKABLE QString mediaSourceUrl(const QVariant& url) const;
+    Q_INVOKABLE QString roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH) const;
     Q_INVOKABLE int fileTypeIndex(const QString& ext) const;
     Q_INVOKABLE QString relativeTime(double ts, const QString& fallback, double nowMs, bool english) const;
     Q_INVOKABLE QString dayKeyLabel(const QString& key, bool english) const;

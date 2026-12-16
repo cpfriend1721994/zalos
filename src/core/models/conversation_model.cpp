@@ -41,8 +41,8 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case LastTsRole: return item.lastTs;
         case IsTypingRole: return item.isTyping;
         case TypingNameRole: return item.typingName;
-        case DraftRole: return m_drafts.value(item.id);
-        case MemberAvatarsRole: return m_memberAvatars.value(item.id);
+        case DraftRole: return denseValue(m_drafts, item.id);
+        case MemberAvatarsRole: return denseValue(m_memberAvatars, item.id);
         case HasUnreadMentionRole: return item.hasUnreadMention;
         case IsHiddenRole: return m_hiddenIds.contains(item.id);
         case IsOfficialRole: return isOfficialAccount(item);
@@ -105,8 +105,8 @@ void ConversationModel::endBatch() {
     if (m_batchDepth == 0 || --m_batchDepth > 0) return;
     if (m_filterDirty) {
         applyFilter();
-    } else if (!m_pendingFilterIds.isEmpty()) {
-        const QSet<QString> ids = std::move(m_pendingFilterIds);
+    } else if (!m_pendingFilterIds.empty()) {
+        const StringSet ids = std::move(m_pendingFilterIds);
         m_pendingFilterIds.clear();
         constexpr int kMaxIncrementalFilterIds = 16;
         if (ids.size() > kMaxIncrementalFilterIds) {
@@ -207,10 +207,10 @@ void ConversationModel::applyFilter() {
 }
 
 QString ConversationModel::folded(const QString& text) const {
-    auto it = m_foldCache.constFind(text);
-    if (it != m_foldCache.constEnd()) return it.value();
+    const auto it = m_foldCache.find(text);
+    if (it != m_foldCache.end()) return it->second;
     if (m_foldCache.size() > 8192) m_foldCache.clear();
-    return m_foldCache.insert(text, foldForSearch(text)).value();
+    return m_foldCache.insert_or_assign(text, foldForSearch(text)).first->second;
 }
 
 namespace {
@@ -253,7 +253,7 @@ void ConversationModel::publishFiltered(QVector<ConversationItem> next) {
     };
     ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
         beginRemoveRows(QModelIndex(), first, last);
-        for (int row = first; row <= last; ++row) m_filteredRow.remove(m_filteredItems[row].id);
+        for (int row = first; row <= last; ++row) m_filteredRow.erase(m_filteredItems[row].id);
         mutate();
         reindexFilteredRows(first, m_filteredItems.size() - 1);
         endRemoveRows();
@@ -294,7 +294,7 @@ void ConversationModel::applyFilterFor(const QString& convId) {
     if (!keep) {
         if (from < 0) return;
         beginRemoveRows(QModelIndex(), from, from);
-        m_filteredRow.remove(convId);
+        m_filteredRow.erase(convId);
         m_filteredItems.removeAt(from);
         reindexFilteredRows(from, m_filteredItems.size() - 1);
         endRemoveRows();
@@ -337,12 +337,12 @@ void ConversationModel::applyFilterFor(const QString& convId) {
 void ConversationModel::reindex() {
     m_index.clear();
     m_index.reserve(m_allItems.size());
-    for (int i = 0; i < m_allItems.size(); ++i) m_index.insert(m_allItems[i].id, i);
+    for (int i = 0; i < m_allItems.size(); ++i) m_index.insert_or_assign(m_allItems[i].id, i);
 }
 
 void ConversationModel::reindexFilteredRows(int first, int last) {
     last = qMin(last, m_filteredItems.size() - 1);
-    for (int row = qMax(first, 0); row <= last; ++row) m_filteredRow.insert(m_filteredItems[row].id, row);
+    for (int row = qMax(first, 0); row <= last; ++row) m_filteredRow.insert_or_assign(m_filteredItems[row].id, row);
 }
 
 void ConversationModel::resetFiltered(QVector<ConversationItem>&& value) {
@@ -353,11 +353,11 @@ void ConversationModel::resetFiltered(QVector<ConversationItem>&& value) {
 }
 
 int ConversationModel::indexOf(const QString& convId) const {
-    return m_index.value(convId, -1);
+    return denseValue(m_index, convId, -1);
 }
 
 int ConversationModel::filteredRow(const QString& convId) const {
-    return m_filteredRow.value(convId, -1);
+    return denseValue(m_filteredRow, convId, -1);
 }
 
 void ConversationModel::stampFolded(ConversationItem& item) {
@@ -374,7 +374,7 @@ void ConversationModel::stampLabel(ConversationItem& item) const {
 
 void ConversationModel::addConversation(const ConversationItem& item) {
     m_allItems.append(item);
-    m_index.insert(item.id, m_allItems.size() - 1);
+    m_index.insert_or_assign(item.id, m_allItems.size() - 1);
     stampLabel(m_allItems.last());
     stampFolded(m_allItems.last());
     applyFilterFor(item.id);
@@ -573,9 +573,24 @@ void ConversationModel::setViewMode(const QString& mode) {
     emit filterChanged();
 }
 
+static bool sameStringSet(const StringSet& a, const QSet<QString>& b) {
+    if (int(a.size()) != b.size()) return false;
+    for (const QString& s : b) {
+        if (!a.contains(s)) return false;
+    }
+    return true;
+}
+
+static StringSet toStringSet(const QSet<QString>& b) {
+    StringSet out;
+    out.reserve(b.size());
+    for (const QString& s : b) out.insert(s);
+    return out;
+}
+
 void ConversationModel::setHiddenThreads(const QSet<QString>& ids) {
-    if (ids == m_hiddenIds) return;
-    m_hiddenIds = ids;
+    if (sameStringSet(m_hiddenIds, ids)) return;
+    m_hiddenIds = toStringSet(ids);
     applyFilter();
     if (!m_filteredItems.isEmpty()) emit dataChanged(index(0), index(m_filteredItems.size() - 1), {IsHiddenRole});
     emitUnreadChanged();
@@ -589,8 +604,8 @@ void ConversationModel::setHiddenPinReveal(bool reveal) {
 }
 
 void ConversationModel::setArchivedThreads(const QSet<QString>& ids) {
-    if (ids == m_archivedIds) return;
-    m_archivedIds = ids;
+    if (sameStringSet(m_archivedIds, ids)) return;
+    m_archivedIds = toStringSet(ids);
     applyFilter();
     emitUnreadChanged();
     emit filterChanged();
@@ -616,9 +631,10 @@ void ConversationModel::setHideStrangers(bool on) {
 
 void ConversationModel::setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials,
                                          const QString& myUid, bool known) {
-    if (friends == m_friendIds && officials == m_officialIds && myUid == m_myUid && known == m_friendsKnown) return;
-    m_friendIds = friends;
-    m_officialIds = officials;
+    if (sameStringSet(m_friendIds, friends) && sameStringSet(m_officialIds, officials)
+        && myUid == m_myUid && known == m_friendsKnown) return;
+    m_friendIds = toStringSet(friends);
+    m_officialIds = toStringSet(officials);
     m_myUid = myUid;
     m_friendsKnown = known;
     if (m_hideStrangers || m_typeFilter == QLatin1String("stranger") || m_typeFilter == QLatin1String("friend")) {
@@ -737,23 +753,23 @@ QStringList ConversationModel::pinnedIds() const {
 
 void ConversationModel::setDraft(const QString& convId, const QString& text) {
     const QString clean = text.trimmed().isEmpty() ? QString() : text;
-    if (m_drafts.value(convId) == clean) return;
-    if (clean.isEmpty()) m_drafts.remove(convId);
-    else m_drafts.insert(convId, clean);
+    if (denseValue(m_drafts, convId) == clean) return;
+    if (clean.isEmpty()) m_drafts.erase(convId);
+    else m_drafts.insert_or_assign(convId, clean);
     const int row = filteredRow(convId);
     if (row >= 0) emit dataChanged(index(row), index(row), {DraftRole});
 }
 
 void ConversationModel::setMemberAvatars(const QString& convId, const QVariantList& members) {
-    if (m_memberAvatars.value(convId) == members) return;
-    if (members.isEmpty()) m_memberAvatars.remove(convId);
-    else m_memberAvatars.insert(convId, members);
+    if (denseValue(m_memberAvatars, convId) == members) return;
+    if (members.isEmpty()) m_memberAvatars.erase(convId);
+    else m_memberAvatars.insert_or_assign(convId, members);
     const int row = filteredRow(convId);
     if (row >= 0) emit dataChanged(index(row), index(row), {MemberAvatarsRole});
 }
 
 void ConversationModel::clearDrafts() {
-    if (m_drafts.isEmpty()) return;
+    if (m_drafts.empty()) return;
     m_drafts.clear();
     if (!m_filteredItems.isEmpty()) emit dataChanged(index(0), index(m_filteredItems.size() - 1), {DraftRole});
 }
@@ -839,8 +855,7 @@ bool ConversationModel::hasAnyUnreadMention() const {
 }
 
 void ConversationModel::trimMemory() {
-    m_foldCache.clear();
-    m_foldCache.squeeze();
+    StringMap<QString>{}.swap(m_foldCache);
 }
 
 void ConversationModel::clearAll() {

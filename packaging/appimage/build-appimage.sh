@@ -57,9 +57,19 @@ else
     if [ -n "${ZALOS_OPUS_PREBUILT_LIB:-}" ] && [ -f "${ZALOS_OPUS_PREBUILT_LIB}" ]; then
         CMAKE_ARGS+=(-DZALOS_OPUS_PREBUILT_LIB="${ZALOS_OPUS_PREBUILT_LIB}")
     fi
-    cmake "${CMAKE_ARGS[@]}"
-
-    cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
+    if [ "${ZALOS_ENABLE_PGO:-0}" = "1" ]; then
+        PGO_DIR="${CMAKE_BUILD_DIR}/pgo-data"
+        rm -rf "${PGO_DIR}"
+        mkdir -p "${PGO_DIR}"
+        cmake "${CMAKE_ARGS[@]}" -DZALOS_PGO_MODE=GENERATE -DZALOS_PGO_DIR="${PGO_DIR}"
+        cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
+        QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" "${CMAKE_BUILD_DIR}/zalos" --test-gui >/dev/null 2>&1 || true
+        cmake "${CMAKE_ARGS[@]}" -DZALOS_PGO_MODE=USE -DZALOS_PGO_DIR="${PGO_DIR}"
+        cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
+    else
+        cmake "${CMAKE_ARGS[@]}"
+        cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
+    fi
 fi
 rm -rf "${APP_DIR}"
 DESTDIR="${APP_DIR}" cmake --install "${CMAKE_BUILD_DIR}" --strip

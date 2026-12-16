@@ -364,7 +364,12 @@ Rectangle {
     }
     Connections {
         target: messageList
-        function onContentYChanged(): void { scrollAnchorTimer.restart(); }
+        function onMovementEnded(): void { scrollAnchorTimer.restart(); }
+        function onViewportYChanged(): void {
+            if (!messageList.moving && !messageList.flicking && !messageList.autoScrolling && !messageList.resetting) {
+                scrollAnchorTimer.restart();
+            }
+        }
     }
     property bool loadingDraft: false
     property int newBelow: 0
@@ -689,6 +694,9 @@ Rectangle {
             const anchorRow = anchorId !== "" ? ZaloClient.messageModel.rowOfMessage(anchorId) : -1;
             messageList.stickToBottom = markerRow < 0 && anchorRow < 0;
             messageList.endReached = false;
+            root.floatingDateTs = -1;
+            floatingDatePill.shown = false;
+            root.updateFloatingDate(messageList.distanceToEnd);
             const scrollRow = markerRow >= 0 ? markerRow : anchorRow;
             if (scrollRow >= 0) {
                 convScrollTimer.row = scrollRow;
@@ -1018,7 +1026,7 @@ Rectangle {
                 }
                 model: ZaloClient.messageModel
                 reuseItems: true
-                cacheBuffer: Math.round(Math.max(Theme.dp(600), height))
+                cacheBuffer: Math.round(Math.max(Theme.dp(1200), height * 1.5))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
                 topMargin: pinBar.visible ? Theme.dp(16) + Theme.dp(56) : Theme.dp(16)
@@ -1101,7 +1109,18 @@ Rectangle {
                     if (distance <= 2) endReached = true;
                     if (contentY < previous - 0.5 && distance > 2 && endReached) stickToBottom = false;
                     else if (distance <= 2 || (contentY > previous + 0.5 && distance < 48)) stickToBottom = true;
-                    root.updateFloatingDate(distance);
+                    if (contentY < previous - 0.5 && (contentY - originY) < height * 1.5
+                            && !stickToBottom && !ZaloClient.isLoadingHistory && !ZaloClient.historyExhausted) {
+                        ZaloClient.loadOlderMessages();
+                    }
+                }
+                onViewportYChanged: {
+                    if (autoScrolling || resetting || count === 0) return;
+                    root.updateFloatingDate(distanceToEnd);
+                }
+                onMovementEnded: {
+                    if (autoScrolling || resetting || count === 0) return;
+                    root.updateFloatingDate(distanceToEnd);
                 }
                 onAtYEndChanged: if (atYEnd) root.newBelow = 0
                 onCountChanged: {
@@ -1162,6 +1181,7 @@ Rectangle {
                     listWidth: messageList.width
                     viewportY: messageList.viewportY
                     viewportHeight: messageList.height
+                    scrolling: messageList.moving || messageList.flicking
                     selectionMode: selection.selectionMode
                     selected: selection.selectionMode && selection.contains(msgId)
                     onSelectionToggled: function(id: string): void { selection.toggle(id); }
