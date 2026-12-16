@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **Deleting a Conversation:** messages that arrive while a conversation is being deleted are kept, and a notice tells you when the local history couldn't be cleared.
+- **Reconnect Delays:** a connection that drops right after signing in no longer resets the reconnect delay, so repeated drops back off instead of retrying every few seconds.
+
+---
+
 ## [1.6.1] - 2026-12-16
 
 ### Added

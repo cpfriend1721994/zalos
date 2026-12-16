@@ -5,6 +5,7 @@
 
 #include <deque>
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -491,6 +492,7 @@ private:
     quint64 m_sessionGen{0};
     int m_wsUrlIndex{0};
     int m_wsReconnectAttempts{0};
+    QElapsedTimer m_wsAuthedAt;
     int m_wsRequestId{0};
     QString m_syncV2ReqId;
     QList<QPair<int, int>> m_serverQueues;

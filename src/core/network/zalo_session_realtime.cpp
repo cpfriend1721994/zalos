@@ -22,6 +22,8 @@ namespace {
 
 void ZaloSession::scheduleWsReconnect() {
     if (m_secretKey.isEmpty() || m_wsReconnectTimer.isActive()) return;
+    if (m_wsAuthedAt.isValid() && m_wsAuthedAt.elapsed() >= Timeouts::kWsHealthyResetMs) m_wsReconnectAttempts = 0;
+    m_wsAuthedAt.invalidate();
     const int shift = qMin(m_wsReconnectAttempts++, 3);
     const int delayMs = qMin(30000, 5000 * (1 << shift));
     m_wsReconnectTimer.start(delayMs);
@@ -535,7 +537,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         const int interval = m_serverSettings.value("features").toObject().value("socket").toObject()
                                  .value("ping_interval").toInt(60000);
         m_pingTimer.start(qMax(10000, interval));
-        m_wsReconnectAttempts = 0;
+        m_wsAuthedAt.start();
         m_realtimeReady = true;
         emit realtimeStateChanged(true);
         pullServerQueues();
