@@ -144,7 +144,7 @@ RUN aqt install-src linux 6.12.1 --archives qtbase -O /tmp/qt-src \
     && test -n "${SQLITE_PLUGIN}" \
     && aarch64-linux-gnu-readelf -h "${SQLITE_PLUGIN}" | grep -q 'AArch64' \
     && ! aarch64-linux-gnu-readelf -d "${SQLITE_PLUGIN}" | grep -q 'libsqlite3\.so' \
-    && strings "${SQLITE_PLUGIN}" | grep -qx '3\.54\.1' \
+    && strings "${SQLITE_PLUGIN}" | grep -qx '3\.55\.0' \
     && strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_FTS5' \
     && ! strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_RTREE' \
     && aarch64-linux-gnu-strip --strip-unneeded "${SQLITE_PLUGIN}" \

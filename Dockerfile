@@ -117,7 +117,7 @@ RUN aqt install-src linux 6.12.1 --archives qtbase -O /tmp/qt-src \
     && SQLITE_PLUGIN="$(find /tmp/qsql-build -name libqsqlite.so -type f | head -n 1)" \
     && test -n "${SQLITE_PLUGIN}" \
     && ! LD_LIBRARY_PATH=/opt/qt6/lib ldd "${SQLITE_PLUGIN}" | grep -q 'libsqlite3\.so' \
-    && strings "${SQLITE_PLUGIN}" | grep -qx '3\.54\.1' \
+    && strings "${SQLITE_PLUGIN}" | grep -qx '3\.55\.0' \
     && strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_FTS5' \
     && ! strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_RTREE' \
     && strip --strip-unneeded "${SQLITE_PLUGIN}" \
