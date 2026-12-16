@@ -858,11 +858,12 @@ private slots:
 
         if (Zalos::Core::Call::CameraSender::encoderAvailable() && Zalos::Core::Call::CameraSender::screenAvailable()) {
             calls->setScreenShare(true);
-            QTRY_VERIFY_WITH_TIMEOUT(overlay->property("minimized").toBool(), 1000);
+            QTRY_VERIFY_WITH_TIMEOUT(calls->screenShareOn(), 1000);
+            QTest::qWait(100);
+            QVERIFY(!overlay->property("minimized").toBool());
             calls->setScreenShare(false);
-            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              expandBtn->mapToScene(QPointF(expandBtn->width() / 2.0, expandBtn->height() / 2.0)).toPoint());
-            QTRY_VERIFY_WITH_TIMEOUT(!overlay->property("minimized").toBool(), 1000);
+            QTRY_VERIFY_WITH_TIMEOUT(!calls->screenShareOn(), 1000);
+            QVERIFY(!overlay->property("minimized").toBool());
         }
 
         calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"name":"Call Friend","since":1000,"micVolume":82})");

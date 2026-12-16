@@ -2213,6 +2213,22 @@ private slots:
             {"action", "action.open.logindevices"}, {"type", "l.a.header.only"}}, 0);
         QCOMPARE(oaList.messageType, QString("link"));
         QCOMPARE(oaList.extra.value("desc").toString(), QString("Fixture device line"));
+        const QJsonObject tmplParams{{"type", 2}, {"customMsg", QJsonObject{{"msg", QJsonObject{
+            {"vi", "Fixture headline"}, {"en", "Fixture headline"}}}}}};
+        const MessageItem tmpl = parseOne("chat.webcontent", QJsonObject{
+            {"title", ""}, {"description", "Fixture template summary"}, {"thumb", "https://example.invalid/tmpl.jpg"},
+            {"href", "https://example.invalid/tmpl"},
+            {"params", QString::fromUtf8(QJsonDocument(tmplParams).toJson(QJsonDocument::Compact))}}, 0);
+        QCOMPARE(tmpl.messageType, QString("link"));
+        QCOMPARE(tmpl.text, QString("Fixture headline"));
+        QCOMPARE(tmpl.extra.value("desc").toString(), QString("Fixture template summary"));
+        QCOMPARE(tmpl.mediaUrl, QString("https://example.invalid/tmpl.jpg"));
+        const MessageItem plainLink = parseOne("chat.webcontent", QJsonObject{
+            {"title", "Fixture article"}, {"description", "Fixture article summary"}, {"thumbUrl", "https://example.invalid/a.jpg"},
+            {"href", "https://example.invalid/article"}, {"params", "{}"}}, 0);
+        QCOMPARE(plainLink.messageType, QString("link"));
+        QCOMPARE(plainLink.mediaUrl, QString("https://example.invalid/a.jpg"));
+        QCOMPARE(plainLink.extra.value("desc").toString(), QString("Fixture article summary"));
         QCOMPARE(client.toMessageItemForTesting(QJsonObject{
             {"msgId", "7302"}, {"uidFrom", "u-oa-fixture"}, {"idTo", "g-fixture"}, {"msgType", "chat.list.action"},
             {"ts", "1700000000000"}, {"content", QJsonObject{{"title", "Fixture group line"}, {"href", ""}}}}, true).messageType,

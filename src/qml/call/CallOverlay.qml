@@ -60,8 +60,7 @@ Item {
         }
     }
     onScreenShareOnChanged: {
-        if (screenShareOn && !(ZaloClient.calls.isGroup)) root.minimized = true;
-        else if (!screenShareOn && !!(ZaloClient.calls.cameraError !== "")) root.minimized = false;
+        if (!screenShareOn && !!(ZaloClient.calls.cameraError !== "")) root.minimized = false;
     }
     onMinimizedChanged: if (minimized) root.deviceMenuOpen = false
 
@@ -892,7 +891,7 @@ Item {
         anchors.right: callCard.right
         anchors.bottom: callCard.bottom
         height: Theme.dp(44)
-        color: "#D912161E"
+        color: "transparent"
 
         Row {
             anchors.centerIn: parent

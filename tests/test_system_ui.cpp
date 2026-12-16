@@ -1406,7 +1406,7 @@ private slots:
         QCOMPARE(client.kikiAvailable(), false);
         QCOMPARE(sess->inAppLinkTimeoutMs(), 2000);
         emit client.kikiStateChanged();
-        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("kiki"));
 
         sess->setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
             {"inapp_payment", QJsonObject{{"action_timeout", 500}}}}}});

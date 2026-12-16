@@ -37,10 +37,6 @@ ZaloClient::ZaloClient(QObject* parent)
 
 void ZaloClient::wireUiAndLogin() {
     m_ui = new Platform::UiState(this);
-    connect(this, &ZaloClient::kikiStateChanged, this, [this]() {
-        if (!kikiAvailable() && m_currentNavigationTab == QLatin1String("kiki"))
-            setCurrentNavigationTab(QStringLiteral("messages"));
-    });
     m_screenshot = new Platform::ScreenshotService(this);
     connect(m_screenshot, &Platform::ScreenshotService::hideWindowRequested, this, &ZaloClient::requestHideForScreenshot);
     connect(m_screenshot, &Platform::ScreenshotService::restoreWindowRequested, this, &ZaloClient::requestRestoreAfterScreenshot);

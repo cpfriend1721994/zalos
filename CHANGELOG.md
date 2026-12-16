@@ -22,15 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Business Tools:** products can be deleted in bulk, and auto-reply can run all day or within a chosen time of day, including overnight.
 
 ### Changed
-
+- **Contact Card & Profile Covers:** cover photos show without a fading overlay, and the name and phone on a contact card over a cover are outlined so they read on any photo; on the light theme the card's text is white.
 - **Loading & Sending Motion:** conversation and contact lists show placeholder rows while they load, a new message rises into place as it is sent, a new reaction pops in, and the composer shakes when a message is over the character limit.
-- **Kiki Assistant:** the Kiki button appears only when Zalo enables Kiki for the account and opens the real Kiki page in the browser; the built-in sample replies were removed.
+- **Kiki Assistant:** the Kiki button in the sidebar shows when it is turned on in Settings and opens the real Kiki page in the browser; the built-in sample replies were removed.
 - **Mentions:** @mentions in messages are no longer shown in bold.
 - **Smoother Avatars and Photos:** avatars and photos that are already loaded appear instantly without a grey flash or fade; the placeholder and fade only show when loading actually takes time, and more avatars stay in memory.
 - **My Documents Search:** searching My Documents ignores Vietnamese accents, like the chat list and message search.
 
 ### Fixed
-
+- **Link Cards from Official Accounts:** link cards from official accounts and Zalo show their thumbnail and description when the message provides them, including single-line template messages that previously showed only the title.
+- **Call Window Sharing:** sharing the screen in a 1-1 call no longer shrinks the call window to the corner, matching group calls; the small call window's bottom controls blend into its border.
 - **Rail Menus in Portrait:** right-click menus from the navigation rail (label folders, account, screenshot, zBusiness) stay beside the rail and no longer stretch across a narrow portrait window.
 - **Avatars on a Weak Connection:** when an avatar fails to load because of a network hiccup, Zalos keeps a neutral circle and retries instead of falling back to initials or the default icon.
 - **Deleting in My Documents:** the message menu says "Xóa tệp" only for files; other items say "Xóa tin nhắn".

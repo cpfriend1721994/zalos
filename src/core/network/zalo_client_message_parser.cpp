@@ -206,6 +206,8 @@ private:
     bool handleRecommended();
     void recommendedCard();
     void recommendedLink();
+    QString linkThumb() const;
+    QString linkSummary(const QString& title) const;
     bool handlePoll();
     bool handleContact();
     void handleUnknown();
@@ -652,7 +654,9 @@ void MessageParser::webLinkTemplate(const WebContent& w) {
     const qsizetype cut = body.indexOf(QLatin1Char('\n'));
     item.messageType = QStringLiteral("link");
     item.text = cut > 0 ? body.left(cut).trimmed() : body;
-    item.mediaUrl = obj.value("thumb").toString();
+    item.mediaUrl = linkThumb();
+    const QString bodyDesc = cut > 0 ? body.mid(cut + 1).trimmed() : QString();
+    const QString desc = !bodyDesc.isEmpty() ? bodyDesc : linkSummary(item.text);
     QString buttonLabel = objParams.value("actionTitle").toString();
     QString buttonUrl = w.href;
     for (const QJsonValue& a : objParams.value("actions").toArray()) {
@@ -663,7 +667,7 @@ void MessageParser::webLinkTemplate(const WebContent& w) {
     }
     if (buttonUrl.isEmpty() && !w.href.isEmpty()) buttonUrl = w.href;
     item.href = buttonUrl;
-    item.extra = {{"desc", cut > 0 ? body.mid(cut + 1).trimmed() : QString()},
+    item.extra = {{"desc", desc},
                   {"domain", buttonUrl.isEmpty() ? QString() : QUrl(buttonUrl).host()},
                   {"actionLabel", buttonLabel},
                   {"template", true}};
@@ -689,14 +693,13 @@ void MessageParser::webFallback(const WebContent& w) {
     if (!w.href.isEmpty()) {
         item.messageType = QStringLiteral("link");
         item.href = w.href;
-        item.mediaUrl = obj.value("thumb").toString();
+        item.mediaUrl = linkThumb();
         item.text = title.isEmpty() ? L("Nội dung web của Zalo", "Zalo web content") : title;
-        const QString desc = obj.value("description").toString();
-        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(w.href).host()}, {"template", true}};
+        item.extra = {{"desc", linkSummary(title)}, {"domain", QUrl(w.href).host()}, {"template", true}};
         label = L("[Liên kết] ", "[Link] ") + item.text;
     } else if (!isGroup && webType != 6 && webType != 16 && webType != 19 && !isFriendSystemNoticeText(title)) {
         item.messageType = QStringLiteral("link");
-        item.mediaUrl = obj.value("thumb").toString();
+        item.mediaUrl = linkThumb();
         const QString desc = webType == 34 && !title.isEmpty() ? title : obj.value("description").toString();
         item.text = webType == 34 ? L("Zalo gửi thông báo về an toàn tài khoản của bạn", "Zalo sent an account safety notice")
                   : !title.isEmpty() ? title
@@ -774,15 +777,31 @@ void MessageParser::recommendedCard() {
     label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
 }
 
+QString MessageParser::linkThumb() const {
+    for (const char* key : {"thumb", "thumbUrl"}) {
+        const QString v = obj.value(QLatin1String(key)).toString();
+        if (!v.isEmpty()) return v;
+    }
+    for (const char* key : {"thumb", "thumbUrl"}) {
+        const QString v = objParams.value(QLatin1String(key)).toString();
+        if (!v.isEmpty()) return v;
+    }
+    return {};
+}
+
+QString MessageParser::linkSummary(const QString& title) const {
+    const QString v = obj.value(QLatin1String("description")).toString().trimmed();
+    return v == title ? QString() : v;
+}
+
 void MessageParser::recommendedLink() {
     const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
     const QString href = ZaloClient::linkHrefOf(obj, objParams);
     item.messageType = QStringLiteral("link");
     item.href = href;
-    item.mediaUrl = obj.value("thumb").toString();
+    item.mediaUrl = linkThumb();
     item.text = title.isEmpty() ? href : title;
-    const QString desc = obj.value("description").toString();
-    item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}};
+    item.extra = {{"desc", linkSummary(title)}, {"domain", QUrl(href).host()}};
     label = L("[Liên kết] ", "[Link] ") + item.text;
 }
 

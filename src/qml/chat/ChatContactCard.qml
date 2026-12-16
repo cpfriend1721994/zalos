@@ -12,6 +12,10 @@ Rectangle {
     readonly property string phone: contactCard.extra.contactPhone
     readonly property bool isSelf: contactCard.uid !== "" && contactCard.uid === ZaloClient.myUid
     property string coverUrl: ""
+    readonly property bool hasCover: contactCard.coverUrl !== ""
+    readonly property bool lightText: contactCard.hasCover || (!ThemeManager.isDarkMode)
+    readonly property color nameColor: contactCard.lightText ? Theme.textOnColor : ThemeManager.textColor
+    readonly property color subColor: contactCard.lightText ? Qt.alpha(Theme.textOnColor, 0.85) : ThemeManager.secondaryTextColor
 
     function refreshCover(): void {
         contactCard.coverUrl = ZaloClient.userCover(contactCard.uid);
@@ -59,17 +63,6 @@ Rectangle {
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: Theme.dp(600)
                 }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: contactCard.radius
-                    opacity: 0.6
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#00000000" }
-                        GradientStop { position: 0.42; color: ThemeManager.surfaceColor }
-                        GradientStop { position: 1.0; color: ThemeManager.surfaceColor }
-                    }
-                }
             }
         }
     }
@@ -112,7 +105,9 @@ Rectangle {
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSubtitle
             font.weight: Font.DemiBold
-            color: ThemeManager.textColor
+            color: contactCard.nameColor
+            style: contactCard.hasCover ? Text.Outline : Text.Normal
+            styleColor: "#B3000000"
         }
 
         ZText {
@@ -128,7 +123,9 @@ Rectangle {
                                                        : I18n.t("Danh thiếp Zalo", "Zalo contact card"))
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
+            color: contactCard.subColor
+            style: contactCard.hasCover ? Text.Outline : Text.Normal
+            styleColor: "#B3000000"
         }
 
         ZIcon {
@@ -140,7 +137,7 @@ Rectangle {
             anchors.bottomMargin: Theme.dp(12)
             name: "copy"
             size: 14
-            color: ThemeManager.secondaryTextColor
+            color: contactCard.subColor
 
             MouseArea {
                 anchors.fill: parent

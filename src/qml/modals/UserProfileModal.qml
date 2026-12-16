@@ -320,18 +320,6 @@ Item {
                 sourceSize.width: Math.max(1, Math.min(4096, Math.round(width * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
             }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: card.radius
-                visible: ZaloClient.profileCover !== ""
-                opacity: 0.6
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#00000000" }
-                    GradientStop { position: 0.5; color: ThemeManager.surfaceColor }
-                    GradientStop { position: 1.0; color: ThemeManager.surfaceColor }
-                }
-            }
         }
 
         Item {

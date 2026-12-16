@@ -10,10 +10,17 @@ Rectangle {
 
     readonly property bool available: ZaloClient.kikiAvailable
     readonly property string kikiState: ZaloClient.kikiState
-    readonly property bool loading: root.available && root.kikiState === "loading"
-    readonly property bool offline: root.available && root.kikiState === "offline"
-    readonly property bool failed: root.available && root.kikiState === "error"
+    readonly property bool loading: root.kikiState === "loading"
+    readonly property bool offline: root.kikiState === "offline"
+    readonly property bool failed: root.kikiState === "error"
     readonly property bool retryable: root.offline || root.failed
+    readonly property var previewRows: [
+        { mine: false, w: 0.56, h: 44 },
+        { mine: true, w: 0.38, h: 36 },
+        { mine: false, w: 0.7, h: 64 },
+        { mine: true, w: 0.46, h: 36 },
+        { mine: false, w: 0.42, h: 44 }
+    ]
 
     ColumnLayout {
         anchors.fill: root
@@ -64,41 +71,102 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ColumnLayout {
+            Rectangle {
+                id: previewFrame
+                objectName: "kikiPreview"
                 anchors.centerIn: body
-                width: Math.min(body.width - Theme.dp(40), Theme.dp(420))
-                spacing: Theme.spacingMedium
+                width: Math.min(body.width - Theme.dp(40), Theme.dp(640))
+                height: Math.min(body.height - Theme.dp(40), Theme.dp(460))
+                radius: Theme.dp(12)
+                color: ThemeManager.surfaceColor
+                border.color: ThemeManager.borderColor
+                border.width: 1
+                clip: true
 
-                ZEmptyState {
-                    objectName: "kikiStatus"
-                    Layout.fillWidth: true
-                    busy: root.loading
-                    iconName: root.offline ? "globe" : (root.failed ? "info" : "kiki")
-                    title: !root.available ? I18n.t("Trợ lý Kiki", "Kiki Assistant")
-                           : root.loading ? I18n.t("Đang khởi động Kiki Assistant...", "Kiki Assistant is starting up...")
-                           : root.offline ? I18n.t("Không có kết nối mạng", "No internet connection")
-                           : root.failed ? I18n.t("Không thể hiển thị Kiki Assistant", "Failed to load Kiki Assistant")
-                           : I18n.t("Trợ lý Kiki", "Kiki Assistant")
-                    subtitle: !root.available ? I18n.t("Zalo chưa bật Trợ lý Kiki cho tài khoản này.",
-                                                      "Zalo hasn't enabled Kiki Assistant for this account.")
-                              : root.loading ? ""
-                              : root.offline ? I18n.t("Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối của máy tính.",
-                                                      "Cannot connect to server. Please check your internet connection.")
-                              : root.failed ? I18n.t("Đã xảy ra lỗi. Vui lòng thử lại hoặc quay lại sau.",
-                                                     "Something went wrong. Please try again later.")
-                              : I18n.t("Trợ lý Kiki sẽ mở trong trình duyệt của bạn.",
-                                       "Kiki Assistant opens in your web browser.")
+                Column {
+                    id: previewBody
+                    anchors.left: previewFrame.left
+                    anchors.right: previewFrame.right
+                    anchors.top: previewFrame.top
+                    anchors.margins: Theme.dp(24)
+                    spacing: Theme.dp(14)
+                    opacity: 0.5
+
+                    Repeater {
+                        model: root.previewRows
+                        delegate: Rectangle {
+                            id: previewRow
+                            required property var modelData
+                            x: previewRow.modelData.mine ? previewBody.width - width : 0
+                            width: previewBody.width * previewRow.modelData.w
+                            height: Theme.dp(previewRow.modelData.h)
+                            radius: Theme.dp(12)
+                            color: previewRow.modelData.mine ? ThemeManager.accentTonalColor : ThemeManager.inputFillColor
+                        }
+                    }
                 }
 
-                ZButton {
-                    objectName: "kikiOpenButton"
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: root.available && !root.loading
-                    variant: "primary"
-                    iconName: root.retryable ? "refresh" : "open_external"
-                    text: root.retryable ? I18n.t("Thử lại", "Try again")
-                                         : I18n.t("Mở Trợ lý Kiki", "Open Kiki Assistant")
-                    onClicked: ZaloClient.openKiki()
+                Rectangle {
+                    id: previewInput
+                    anchors.left: previewFrame.left
+                    anchors.right: previewFrame.right
+                    anchors.bottom: previewFrame.bottom
+                    anchors.margins: Theme.dp(20)
+                    height: Theme.dp(44)
+                    radius: height / 2
+                    color: ThemeManager.inputFillColor
+                    opacity: 0.5
+                }
+
+                Rectangle {
+                    id: statusCard
+                    objectName: "kikiStatusCard"
+                    anchors.centerIn: previewFrame
+                    width: Math.min(previewFrame.width - Theme.dp(40), Theme.dp(380))
+                    height: statusColumn.implicitHeight + Theme.dp(40)
+                    radius: Theme.dp(12)
+                    color: Qt.alpha(ThemeManager.surfaceColor, 0.96)
+                    border.color: ThemeManager.borderColor
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: statusColumn
+                        anchors.left: statusCard.left
+                        anchors.right: statusCard.right
+                        anchors.top: statusCard.top
+                        anchors.margins: Theme.dp(20)
+                        spacing: Theme.spacingMedium
+
+                        ZEmptyState {
+                            objectName: "kikiStatus"
+                            Layout.fillWidth: true
+                            busy: root.loading
+                            iconName: root.offline ? "globe" : (root.failed ? "info" : "kiki")
+                            title: root.loading ? I18n.t("Đang khởi động Kiki Assistant...", "Kiki Assistant is starting up...")
+                                   : root.offline ? I18n.t("Không có kết nối mạng", "No internet connection")
+                                   : root.failed ? I18n.t("Không thể hiển thị Kiki Assistant", "Failed to load Kiki Assistant")
+                                   : I18n.t("Trợ lý Kiki", "Kiki Assistant")
+                            subtitle: root.loading ? ""
+                                      : root.offline ? I18n.t("Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối của máy tính.",
+                                                              "Cannot connect to server. Please check your internet connection.")
+                                      : root.failed ? I18n.t("Đã xảy ra lỗi. Vui lòng thử lại hoặc quay lại sau.",
+                                                             "Something went wrong. Please try again later.")
+                                      : I18n.t("Trợ lý Kiki sẽ mở trong trình duyệt của bạn.",
+                                               "Kiki Assistant opens in your web browser.")
+                        }
+
+                        ZButton {
+                            objectName: "kikiOpenButton"
+                            Layout.alignment: Qt.AlignHCenter
+                            visible: !root.loading
+                            enabled: root.available || root.retryable
+                            variant: "primary"
+                            iconName: root.retryable ? "refresh" : "open_external"
+                            text: root.retryable ? I18n.t("Thử lại", "Try again")
+                                                 : I18n.t("Mở Trợ lý Kiki", "Open Kiki Assistant")
+                            onClicked: ZaloClient.openKiki()
+                        }
+                    }
                 }
             }
         }

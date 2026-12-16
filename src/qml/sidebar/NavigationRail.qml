@@ -390,7 +390,7 @@ Rectangle {
         Item { visible: !root.foldersShown; Layout.fillHeight: true }
 
         RailButton {
-            visible: ZaloClient.showKikiButton && ZaloClient.kikiAvailable
+            visible: ZaloClient.showKikiButton
             icon: "kiki"
             tip: I18n.t("Trợ lý Kiki", "Kiki Assistant")
             active: root.currentTab === "kiki"
