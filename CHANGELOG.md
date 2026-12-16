@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.1] - 2026-12-16
 
+### Added
+
+- **Accent Colours:** added Brown and Gray accent colour options in Appearance settings, with Gray placed at the end of the palette.
+
 ### Changed
 
 - **My Documents Search:** searching My Documents ignores Vietnamese accents, like the chat list and message search.

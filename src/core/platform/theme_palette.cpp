@@ -122,6 +122,8 @@ QColor accentPresetBaseColor(const QString& preset) {
     if (preset == QLatin1String("rose")) return QColor(QStringLiteral("#E11D48"));
     if (preset == QLatin1String("pink")) return QColor(QStringLiteral("#DB2777"));
     if (preset == QLatin1String("violet")) return QColor(QStringLiteral("#7C3AED"));
+    if (preset == QLatin1String("brown")) return QColor(QStringLiteral("#8B5E3C"));
+    if (preset == QLatin1String("gray")) return QColor(QStringLiteral("#6B7280"));
     return QColor(QStringLiteral("#0068FF"));
 }
 

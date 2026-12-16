@@ -12,7 +12,7 @@ ColumnLayout {
     OptionListModel { id: fontOptions }
 
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
-    readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet"]
+    readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet", "brown", "gray"]
 
     function accentLabel(preset: string): string {
         switch (preset) {
@@ -25,6 +25,8 @@ ColumnLayout {
         case "rose": return I18n.t("Đỏ hoa hồng", "Rose");
         case "pink": return I18n.t("Hồng", "Pink");
         case "violet": return I18n.t("Tím", "Violet");
+        case "brown": return I18n.t("Nâu", "Brown");
+        case "gray": return I18n.t("Xám", "Gray");
         default: return I18n.t("Xanh Zalo", "Zalo Blue");
         }
     }

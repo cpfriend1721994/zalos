@@ -1984,6 +1984,23 @@ private slots:
                 QVERIFY(ThemeManager::contrastRatio(tm.selectionTextColor(), tm.accentColor()) >= 4.5);
             }
         }
+        for (const QString& preset : {QStringLiteral("brown"), QStringLiteral("gray")}) {
+            QCOMPARE(ThemeManager::normalizeAccentPreset(preset), preset);
+            tm.setAccentPreset(preset);
+            for (int mode : {0, 1}) {
+                tm.setThemeMode(mode);
+                const int variantCount = mode == 0 ? 3 : 4;
+                for (int variant = 0; variant < variantCount; ++variant) {
+                    if (mode == 0) tm.setLightVariant(variant);
+                    else tm.setDarkVariant(variant);
+                    QVERIFY(ThemeManager::contrastRatio(tm.buttonTextColor(), tm.buttonFillColor()) >= 4.5);
+                    QVERIFY(ThemeManager::contrastRatio(tm.linkColor(), tm.surfaceColor()) >= 4.5);
+                    QVERIFY(ThemeManager::contrastRatio(tm.uiLinkColor(), tm.surfaceColor()) >= 4.5);
+                    QVERIFY(ThemeManager::contrastRatio(tm.selectionTextColor(), tm.accentColor()) >= 4.5);
+                }
+            }
+        }
+        tm.setAccentPreset(QStringLiteral("blue"));
         tm.setLightVariant(0);
         tm.setDarkVariant(0);
         tm.setThemeMode(2);

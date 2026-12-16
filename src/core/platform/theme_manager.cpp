@@ -106,7 +106,8 @@ QString ThemeManager::normalizeAccentPreset(const QString& preset) {
     const QString p = preset.trimmed().toLower();
     if (p == QLatin1String("sky") || p == QLatin1String("indigo") || p == QLatin1String("teal")
         || p == QLatin1String("emerald") || p == QLatin1String("amber") || p == QLatin1String("orange")
-        || p == QLatin1String("rose") || p == QLatin1String("pink") || p == QLatin1String("violet")) {
+        || p == QLatin1String("rose") || p == QLatin1String("pink") || p == QLatin1String("violet")
+        || p == QLatin1String("brown") || p == QLatin1String("gray")) {
         return p;
     }
     return QStringLiteral("blue");
