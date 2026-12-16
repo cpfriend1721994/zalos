@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Accent Colours:** added Brown and Gray accent colour options in Appearance settings, with Gray placed at the end of the palette.
+- **Long Messages:** text longer than one Zalo message (3000 bytes) is split like Zalo PC — at line ends first, then between words — and sent in order; mentions and emoji are never cut, formatting carries over and a reply quote stays on the first part.
+- **Input Limit:** the composer, drafts and scheduled messages stop at 150,000 characters with a notice; an oversized draft is not saved.
 
 ### Changed
 
@@ -22,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sign-out Leftovers:** replies to business tools, pins, sticker categories and polls that arrive after signing out no longer write the previous account's data into the next session, and a reconnect no longer clears the syncing state of a newer sync.
 - **Block & Status Notices:** blocking, unblocking and status changes report success only after Zalo confirms them.
 - **Scheduled Messages:** sent and cancelled scheduled messages are removed instead of kept for the whole session.
+- **Resending Failed Messages:** "Gửi lại" keeps the mentions, formatting, reply quote and urgency of the failed message.
+- **Videos Shown as Folders:** videos sent from Zalos appear as files on Zalo PC instead of folder cards.
+- **Formatting from Zalo PC:** text with several styles at once (for example bold and red) keeps all of them instead of showing as plain text.
+- **Phone Sync Stopping Early:** a conversation with nothing new on the phone no longer ends the whole phone sync; other per-batch errors keep the sync going and that part is fetched again next time.
 
 ### Optimized
 

@@ -1054,6 +1054,29 @@ private slots:
         QCOMPARE(sync.state(), int(MHS::Failed));
     }
 
+    void testPhoneSyncV2MessageBatchErrorsKeepSessionAlive() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        MHS sync(&session);
+        sync.setLanguage("en");
+        sync.beginV2MessageSessionForTesting(6, 0, 0);
+        const auto control = [&sync](const QString& act, const QJsonObject& data) {
+            sync.handleControl({{"act_type", "transfer_sync2"}, {"act", act}, {"data", data}});
+        };
+        control("transfer_status", {{"status", 5}});
+        for (int i = 0; i < 3; ++i) {
+            control("transfer_error", {{"batchType", 1}, {"idx", 1}, {"isLast", false}, {"errorCode", 502}});
+        }
+        control("upload_batch", {{"batchType", 1}, {"idx", 2}, {"isLast", false}, {"err", 7}});
+        QVERIFY(sync.state() != int(MHS::Failed));
+        QCOMPARE(sync.pendingWaitForTesting(), MHS::Wait::BatchIdle);
+
+        control("transfer_error", {{"batchType", 2}, {"idx", 0}, {"isLast", true}, {"errorCode", 502}});
+        QCOMPARE(sync.state(), int(MHS::Failed));
+    }
+
     void testPhoneSyncV2PauseOutlastsMissingSessionInfo() {
         using MHS = Zalos::Core::Sync::MobileHistorySync;
         QNetworkAccessManager network;

@@ -2109,6 +2109,21 @@ private slots:
             QCOMPARE(st.value("len").toInt(), int(piece.text.size()));
         }
     }
+
+    void testStyledHtmlSplitsCommaJoinedStyles() {
+        const QString text = QStringLiteral("Xin chào\nmục một");
+        const QVariantList styles{
+            QVariantMap{{"start", 0}, {"len", 8}, {"st", "b,i,c_db342e,f_18"}},
+            QVariantMap{{"start", 9}, {"len", 7}, {"st", "lst_1,u"}},
+        };
+        const QString html = MessageModel::styledHtml(text, {}, styles);
+        QVERIFY(html.contains(QStringLiteral("<b>")));
+        QVERIFY(html.contains(QStringLiteral("<i>")));
+        QVERIFY(html.contains(QStringLiteral("color:#db342e")));
+        QVERIFY(html.contains(QStringLiteral("font-size:")));
+        QVERIFY(html.contains(QStringLiteral("<u>")));
+        QVERIFY(html.contains(QStringLiteral("• ")));
+    }
 };
 
 QTEST_MAIN(TestModels)
