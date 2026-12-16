@@ -2893,7 +2893,8 @@ private slots:
         QCOMPARE(ZaloClient::backgroundOf({{"avt", "https://x/avt.jpg"},
                                            {"fullAvt", "https://x/full.jpg"}}),
                  QString("https://x/full.jpg"));
-        QCOMPARE(ZaloClient::backgroundOf({{"avatar", "https://x/av.jpg"}}), QString());
+        QCOMPARE(ZaloClient::backgroundOf({{"avatar", "https://x/av.jpg"}}),
+                 QString("https://cover-talk.zadn.vn/default"));
 
         QSignalSpy bgSpy(&client, &ZaloClient::currentConversationBackgroundChanged);
         client.setGroupForTesting("grp-1", "Nh\u1ed3m th\u1eed", "https://x/group_av.jpg");

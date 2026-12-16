@@ -11,6 +11,11 @@
 #include <QClipboard>
 #include <QCollator>
 #include <QColor>
+#include <QCryptographicHash>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QUrl>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QImage>
@@ -96,6 +101,20 @@ QString readableInkFor(const QImage& cover, const QSize& box, const QRect& band)
 }
 
 constexpr int kCoverThumbWidth = 320;
+
+QString coverCachePath(const QString& url) {
+    const QUrl parsed(QUrl::fromPercentEncoding(url.toUtf8()));
+    return Platform::AvatarImageProvider::cacheDirectory() + QLatin1Char('/')
+           + QString::fromLatin1(QCryptographicHash::hash(parsed.toEncoded(), QCryptographicHash::Md5).toHex());
+}
+
+QImage decodeCoverThumb(const QByteArray& bytes) {
+    QImage thumb = QImage::fromData(bytes);
+    if (!thumb.isNull() && thumb.width() > kCoverThumbWidth) {
+        thumb = thumb.scaledToWidth(kCoverThumbWidth, Qt::SmoothTransformation);
+    }
+    return thumb;
+}
 
 }
 
@@ -189,24 +208,36 @@ void ZaloClient::ensureCoverThumb(const QString& url) {
     m_coverThumbPending.insert(url);
     const quint64 gen = m_logoutGen;
     const QPointer<ZaloClient> guard(this);
-    fetchBytes(url, [guard, url, gen](const QByteArray& bytes, const QString& error) {
-        QThreadPool::globalInstance()->start([guard, url, gen, bytes, error]() {
-            QImage thumb;
-            if (error.isEmpty()) {
-                thumb = QImage::fromData(bytes);
-                if (!thumb.isNull() && thumb.width() > kCoverThumbWidth) {
-                    thumb = thumb.scaledToWidth(kCoverThumbWidth, Qt::SmoothTransformation);
-                }
+    const QString cachePath = coverCachePath(url);
+    const auto publish = [guard, url, gen](const QImage& thumb) {
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [guard, url, gen, thumb]() {
+            if (!guard || gen != guard->m_logoutGen) return;
+            guard->m_coverThumbPending.remove(url);
+            if (thumb.isNull()) return;
+            guard->m_coverThumbs.insert(url, thumb);
+            emit guard->coverThumbReady(url);
+        }, Qt::QueuedConnection);
+    };
+    if (QFileInfo::exists(cachePath)) {
+        QThreadPool::globalInstance()->start([cachePath, publish]() {
+            QFile file(cachePath);
+            publish(file.open(QIODevice::ReadOnly) ? decodeCoverThumb(file.readAll()) : QImage());
+        });
+        return;
+    }
+    fetchBytes(url, [cachePath, publish](const QByteArray& bytes, const QString& error) {
+        if (!error.isEmpty()) {
+            publish(QImage());
+            return;
+        }
+        QThreadPool::globalInstance()->start([bytes, cachePath, publish]() {
+            if (Media::MediaUtils::isAllowedImageBytes(bytes)) {
+                QSaveFile out(cachePath);
+                if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size()) out.commit();
             }
-            QObject* app = QCoreApplication::instance();
-            if (!app) return;
-            QMetaObject::invokeMethod(app, [guard, url, gen, thumb]() {
-                if (!guard || gen != guard->m_logoutGen) return;
-                guard->m_coverThumbPending.remove(url);
-                if (thumb.isNull()) return;
-                guard->m_coverThumbs.insert(url, thumb);
-                emit guard->coverThumbReady(url);
-            }, Qt::QueuedConnection);
+            publish(decodeCoverThumb(bytes));
         });
     });
 }

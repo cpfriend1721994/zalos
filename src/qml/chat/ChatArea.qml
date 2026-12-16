@@ -1039,7 +1039,7 @@ Rectangle {
                     onTapped: messageList.forceActiveFocus()
                 }
                 model: ZaloClient.messageModel
-                reuseItems: true
+                reuseItems: false
                 cacheBuffer: Math.round(Math.max(Theme.dp(1200), height * 1.5))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0

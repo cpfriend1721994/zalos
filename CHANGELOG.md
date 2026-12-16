@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Default Cover Photo:** profiles and contact cards without their own cover photo show Zalo's default cover picture instead of a plain background. It is downloaded once and kept in the local picture cache, and the text on it adapts to the picture.
 - **Accent Colours:** added Brown and Gray accent colour options in Appearance settings, with Gray placed at the end of the palette.
 - **Long Messages:** text longer than one Zalo message (3000 bytes) is split like Zalo PC — at line ends first, then between words — and sent in order; mentions and emoji are never cut, formatting carries over and a reply quote stays on the first part.
 - **Input Limit:** the composer, drafts and scheduled messages stop at 150,000 characters with a notice; an oversized draft is not saved.
@@ -48,13 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Auto-reply Audience:** auto-reply rules aimed at audiences Zalos cannot edit are shown read-only and keep their recipients instead of being cleared on save.
 - **Product Catalog on Personal Accounts:** opening Product Catalog no longer fails with an error on accounts that haven't used it yet; Zalos turns the catalog on like Zalo PC does, explains when Zalo hasn't made it available, and loads every product instead of only the first 100.
 - **Business Benefits:** the business account benefits list no longer shows made-up numbers.
+- **Blank Gaps in Chats:** switching between conversations no longer leaves empty gaps between messages or a blank space under the last message that hid newer messages.
 - **Deleting a Conversation:** messages that arrive while a conversation is being deleted are kept, and a notice tells you when the local history couldn't be cleared.
 - **Reconnect Delays:** a connection that drops right after signing in no longer resets the reconnect delay, so repeated drops back off instead of retrying every few seconds.
 
 ### Optimized
 
 - **Smoother Screen Sharing & Calls:** screen share frames are scaled to the size they are sent while they are captured, so sharing several monitors no longer builds a full-resolution picture each frame; incoming call video is copied fewer times, and group call tiles that are hidden skip decoding until they are shown.
-- **Faster Message Updates:** a late or out-of-order message is inserted into the open conversation in place, instead of reloading the whole thread, so the scroll position holds.
 - **Lighter Photos & Contacts:** rounded photos no longer reload on every small resize step, contact rows create their tooltip and invite buttons only when needed, and copying a photo or reading a local file no longer blocks the interface.
 - **Faster Unread Counts & Recalls:** unread counts for conversations that aren't loaded no longer scan every message, and a batch of incoming messages looks up recalls and deletions once per conversation.
 - **Smaller Offline Database & Faster Backups:** compressed offline message payloads with Zstandard (keeping full compatibility with existing zlib rows), switched bulk backup and manifest JSON parsing to `yyjson`, and replaced large model lookup maps with flat `unordered_dense` tables.
