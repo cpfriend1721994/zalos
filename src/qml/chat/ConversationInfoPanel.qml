@@ -895,7 +895,7 @@ Rectangle {
                         Layout.fillWidth: true
                         text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
                         font.weight: Font.DemiBold
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.Wrap
                         Layout.minimumWidth: Theme.dp(90)
                     }
                     ZComboBox {

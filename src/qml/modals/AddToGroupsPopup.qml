@@ -6,7 +6,6 @@ import Zalos
 
 ZPopup {
     id: root
-    property string appliedQuery: ""
     objectName: "addToGroupsPopup"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
@@ -17,26 +16,19 @@ ZPopup {
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     property string userId: ""
     property string displayName: ""
-    property list<var> groups: []
-    property int groupCount: 0
-    property var picked: ({})
-    property int pickedCount: 0
-    function matchingGroups(query: string): var {
-        const q = TextUtils.lower(TextUtils.trimmed(query));
-        if (q === "") return root.groups;
-        return TextUtils.rowsWithNameContaining(root.groups, q);
-    }
+    readonly property SelectionSet pickedSet: SelectionSet {}
+    readonly property GroupInviteModel groupModel: GroupInviteModel {}
     function openFor(uid: string, name: string): void {
         root.userId = uid;
         root.displayName = name;
         root.open();
     }
     onAboutToShow: {
-        groups = ZaloClient.groupsForInvite(root.userId);
-        groupCount = groups.length;
-        picked = ({});
-        pickedCount = 0;
+        queryDebounce.stop();
+        root.groupModel.setRows(ZaloClient.groupsForInvite(root.userId));
+        root.pickedSet.clear();
         groupSearch.text = "";
+        root.groupModel.filtered.query = "";
     }
     background: Rectangle {
         color: ThemeManager.surfaceColor
@@ -58,7 +50,7 @@ ZPopup {
             onTextChanged: {
                 if (groupSearch.text === "") {
                     queryDebounce.stop();
-                    root.appliedQuery = "";
+                    root.groupModel.filtered.query = "";
                 } else {
                     queryDebounce.restart();
                 }
@@ -100,19 +92,15 @@ ZPopup {
             clip: true
             reuseItems: true
             spacing: 2
-            model: root.matchingGroups(root.appliedQuery)
+            model: root.groupModel.filtered
             delegate: Rectangle {
                 id: groupRow
-                GroupRowView {
-                    id: groupView
-                    source: groupRow.modelData
-                }
-                required property var modelData
-                readonly property string groupId: groupView.groupId
-                readonly property string groupName: groupView.name
-                readonly property string groupAvatar: groupView.avatar
-                readonly property bool groupIsMember: groupView.isMember
-                readonly property bool chosen: TextUtils.flagIn(root.picked, groupRow.groupId)
+                required property string groupId
+                required property string groupName
+                required property string groupAvatar
+                required property int groupMemberCount
+                required property bool groupIsMember
+                readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(groupRow.groupId)
                 width: groupList.width
                 height: Theme.dp(44)
                 radius: Theme.dp(6)
@@ -120,11 +108,7 @@ ZPopup {
                 opacity: groupRow.groupIsMember ? 0.6 : 1.0
                 function flip(): void {
                     if (groupRow.groupIsMember) return;
-                    const current = root.picked;
-                    const groupKey = groupRow.groupId;
-                    const next = TextUtils.toggledKey(current, groupKey);
-                    root.picked = next;
-                    root.pickedCount = TextUtils.keyCount(next);
+                    root.pickedSet.toggle(groupRow.groupId);
                 }
                 MouseArea {
                     id: groupRowMouse
@@ -149,8 +133,8 @@ ZPopup {
                         avatarUrl: groupRow.groupAvatar
                         name: groupRow.groupName
                         isGroup: true
-                        memberCount: groupView.memberCount
-                        memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupView.memberCount)
+                        memberCount: groupRow.groupMemberCount
+                        memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupRow.groupMemberCount)
                         showStatusDot: false
                     }
                     ZText {
@@ -170,9 +154,9 @@ ZPopup {
                 anchors.centerIn: parent
                 width: groupList.contentItem.width - Theme.dp(24)
                 visible: groupList.count === 0
-                iconName: root.groupCount === 0 ? "add_to_group" : "search"
-                title: root.groupCount === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
-                                                        : I18n.t("Không tìm thấy nhóm", "No matching groups")
+                iconName: root.groupModel.count === 0 ? "add_to_group" : "search"
+                title: root.groupModel.count === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
+                                                  : I18n.t("Không tìm thấy nhóm", "No matching groups")
             }
         }
         RowLayout {
@@ -185,11 +169,11 @@ ZPopup {
                 onClicked: root.close()
             }
             ZButton {
-                enabled: root.pickedCount > 0
-                text: root.pickedCount > 0 ? I18n.t("Thêm (%1)", "Add (%1)").arg(root.pickedCount)
-                                                  : I18n.t("Thêm", "Add")
+                enabled: root.pickedSet.count > 0
+                text: root.pickedSet.count > 0 ? I18n.t("Thêm (%1)", "Add (%1)").arg(root.pickedSet.count)
+                                               : I18n.t("Thêm", "Add")
                 onClicked: {
-                    ZaloClient.groupAdmin.inviteToGroups(root.userId, TextUtils.keysOf(root.picked));
+                    ZaloClient.groupAdmin.inviteToGroups(root.userId, root.pickedSet.ids());
                     root.close();
                 }
             }
@@ -199,6 +183,6 @@ ZPopup {
     Timer {
         id: queryDebounce
         interval: 150
-        onTriggered: root.appliedQuery = groupSearch.text
+        onTriggered: root.groupModel.filtered.query = groupSearch.text
     }
 }

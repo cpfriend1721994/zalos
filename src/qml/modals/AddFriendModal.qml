@@ -31,7 +31,7 @@ Item {
         ListElement { key: "username"; vi: "Tên người dùng"; en: "Username" }
     }
 
-    ListModel {
+    LocalPeopleModel {
         id: localMatchesModel
     }
 
@@ -43,23 +43,17 @@ Item {
     }
 
     function refreshLocalMatches(): void {
-        localMatchesModel.clear();
         const q = TextUtils.trimmed(searchInput.text);
-        if (q === "" || root.searchMode === "phone") return;
-        if (root.searchMode === "auto" && (ZaloClient.social.looksLikePhone(q) || TextUtils.startsWith(q, "@"))) return;
-        const hits = ZaloClient.searchLocalPeople(q);
-        for (let i = 0; i < hits.length; ++i) {
-            localMatchesModel.append({
-                uid: VariantRoles.roleText(hits[i], "uid"),
-                name: VariantRoles.roleText(hits[i], "name"),
-                avatar: VariantRoles.roleText(hits[i], "avatar"),
-                isFriend: VariantRoles.roleBool(hits[i], "isFriend"),
-                subtitle: VariantRoles.roleText(hits[i], "subtitle")
-            });
+        if (q === "" || root.searchMode === "phone"
+                || (root.searchMode === "auto" && (ZaloClient.social.looksLikePhone(q) || TextUtils.startsWith(q, "@")))) {
+            localMatchesModel.clear();
+            return;
         }
+        localMatchesModel.setRows(ZaloClient.searchLocalPeople(q));
     }
 
     function resetState(): void {
+        localMatchesDebounce.stop();
         root.searching = false;
         root.hasResult = false;
         root.foundProfile.clear();
@@ -165,7 +159,7 @@ Item {
                 greetingInput.text = root.defaultGreeting();
             } else {
                 root.hasResult = false;
-                root.searchError = (message && message.length > 0)
+                root.searchError = message !== ""
                         ? message
                         : I18n.t("Không tìm thấy người dùng phù hợp.", "No matching user found.");
             }
@@ -175,7 +169,7 @@ Item {
                 return;
             root.requestPending = false;
             root.requestOk = ok;
-            root.requestMessage = (message && message.length > 0)
+            root.requestMessage = message !== ""
                     ? message
                     : (ok ? I18n.t("Đã gửi lời mời kết bạn.", "Friend request sent.")
                           : I18n.t("Không thể gửi lời mời kết bạn.", "Could not send friend request."));
@@ -343,7 +337,12 @@ Item {
                                                 : I18n.t("Tên, số điện thoại hoặc @username", "Name, phone number, or @username"))
                             onTextChanged: {
                                 root.searchError = "";
-                                localMatchesDebounce.restart();
+                                if (searchInput.text === "") {
+                                    localMatchesDebounce.stop();
+                                    localMatchesModel.clear();
+                                } else {
+                                    localMatchesDebounce.restart();
+                                }
                             }
                             Keys.onReturnPressed: root.triggerSearch()
                             Keys.onEnterPressed: root.triggerSearch()
@@ -380,7 +379,7 @@ Item {
 
                     Rectangle {
                         id: searchErrorCard
-                        visible: root.searchError.length > 0 && !root.searching
+                        visible: root.searchError !== "" && !root.searching
                         Layout.fillWidth: true
                         implicitHeight: errorText.implicitHeight + Theme.dp(16)
                         radius: Theme.radiusSmall
@@ -564,7 +563,7 @@ Item {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (root.foundUid.length > 0)
+                                        if (root.foundUid !== "")
                                             ZaloClient.viewProfile(root.foundUid);
                                     }
                                 }
@@ -578,7 +577,7 @@ Item {
                             }
 
                             ZText {
-                                visible: root.requestMessage.length > 0
+                                visible: root.requestMessage !== ""
                                 Layout.fillWidth: true
                                 text: root.requestMessage
                                 font.pixelSize: Theme.fontSmall

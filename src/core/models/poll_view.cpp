@@ -173,7 +173,12 @@ void PollVoteDraft::setPoll(PollView* view) {
     if (m_poll.data() == view) return;
     if (m_poll.data()) QObject::disconnect(m_pollConnection);
     m_poll = view;
-    if (view) m_pollConnection = connect(view, &PollView::changed, this, &PollVoteDraft::notifyChanged);
+    m_dirty = false;
+    m_selected.clear();
+    m_selectedSet.clear();
+    m_addedTexts.clear();
+    m_addedVotes.clear();
+    if (view) m_pollConnection = connect(view, &PollView::changed, this, &PollVoteDraft::onPollChanged);
     syncFromPoll();
     notifyChanged();
 }
@@ -183,7 +188,7 @@ bool PollVoteDraft::hasChange() const {
 }
 
 bool PollVoteDraft::isSelected(qint64 optionId) const {
-    return m_selected.contains(optionId);
+    return m_selectedSet.contains(optionId);
 }
 
 bool PollVoteDraft::isAddedVoted(int index) const {
@@ -191,17 +196,22 @@ bool PollVoteDraft::isAddedVoted(int index) const {
 }
 
 void PollVoteDraft::toggle(qint64 optionId) {
-    if (!canVote()) return;
+    if (optionId <= 0 || !canVote()) return;
     if (multiChoice()) {
-        if (m_selected.contains(optionId)) {
+        if (m_selectedSet.remove(optionId)) {
             m_selected.removeAll(optionId);
         } else {
+            m_selectedSet.insert(optionId);
             m_selected.append(optionId);
         }
     } else {
-        const bool wasSelected = m_selected.contains(optionId);
+        const bool wasSelected = m_selectedSet.contains(optionId);
         m_selected.clear();
-        if (!wasSelected) m_selected.append(optionId);
+        m_selectedSet.clear();
+        if (!wasSelected) {
+            m_selected.append(optionId);
+            m_selectedSet.insert(optionId);
+        }
         clearAddedVotes();
     }
     m_dirty = true;
@@ -214,7 +224,10 @@ void PollVoteDraft::toggleAdded(int index) {
     for (qsizetype i = 0; i < m_addedVotes.size(); ++i) {
         m_addedVotes[i] = i == index ? !m_addedVotes.at(i) : (multi && m_addedVotes.at(i));
     }
-    if (!multi && m_addedVotes.at(index)) m_selected.clear();
+    if (!multi && m_addedVotes.at(index)) {
+        m_selected.clear();
+        m_selectedSet.clear();
+    }
     m_dirty = true;
     notifyChanged();
 }
@@ -286,22 +299,31 @@ bool PollVoteDraft::sameAsSaved() const {
         for (const PollOptionView* option : m_poll->optionList()) {
             if (!option->voted()) continue;
             ++savedCount;
-            if (!isSelected(option->optionId())) return false;
+            if (!m_selectedSet.contains(option->optionId())) return false;
         }
     }
-    return savedCount == m_selected.size();
+    return savedCount == m_selectedSet.size();
 }
 
 void PollVoteDraft::syncFromPoll() {
     if (m_dirty || !m_poll.data() || !m_poll->loaded()) return;
     m_selected.clear();
+    m_selectedSet.clear();
     for (const PollOptionView* option : m_poll->optionList()) {
-        if (option->voted()) m_selected.append(option->optionId());
+        if (option->voted() && option->optionId() > 0 && !m_selectedSet.contains(option->optionId())) {
+            m_selectedSet.insert(option->optionId());
+            m_selected.append(option->optionId());
+        }
     }
 }
 
 void PollVoteDraft::clearAddedVotes() {
     m_addedVotes.fill(false);
+}
+
+void PollVoteDraft::onPollChanged() {
+    syncFromPoll();
+    notifyChanged();
 }
 
 void PollVoteDraft::notifyChanged() {

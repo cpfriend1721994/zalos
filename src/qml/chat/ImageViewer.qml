@@ -29,51 +29,28 @@ Rectangle {
     readonly property int strokeCount: root.strokes.count
     property AnnotationStroke currentStroke: null
 
-    property string pendingSaveUrl: ""
     readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
-    function grabForCopy(result: var): void {
-        const tempPath = ZaloClient.annotatedImageTempPath()
-        if (result.saveToFile(tempPath)) ZaloClient.copyImage("file://" + tempPath)
-    }
-    function grabForPrint(result: var): void {
-        const tempPath = ZaloClient.annotatedImageTempPath()
-        if (result.saveToFile(tempPath)) ZaloClient.printMedia("file://" + tempPath)
-    }
-    function grabForSave(result: var): void {
-        const tempPath = ZaloClient.annotatedImageTempPath()
-        if (result.saveToFile(tempPath)) ZaloClient.saveMediaTo("file://" + tempPath, root.pendingSaveUrl)
-        else ZaloClient.saveMediaTo(root.currentUrl, root.pendingSaveUrl)
-    }
     function copyCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
-            photo.grabToImage(root.grabForCopy)
+            annotationCanvas.exportAnnotatedImage("copy", root.currentUrl, ZaloClient.annotatedImageTempPath(), "", root.angle);
         } else {
-            ZaloClient.copyImage(root.currentUrl)
+            ZaloClient.copyImage(root.currentUrl);
         }
     }
     function printCurrentImage(): void {
         if (root.strokeCount > 0 && !root.isVideo) {
-            photo.grabToImage(root.grabForPrint)
+            annotationCanvas.exportAnnotatedImage("print", root.currentUrl, ZaloClient.annotatedImageTempPath(), "", root.angle);
         } else {
-            ZaloClient.printMedia(root.currentUrl)
-        }
-    }
-    function grabForCompose(result: var): void {
-        const tempPath = ZaloClient.doodleTempPath()
-        if (result.saveToFile(tempPath)) {
-            ImageViewerState.drawingReady(tempPath)
-            ImageViewerState.close()
-        } else {
-            ZaloClient.showNotice(I18n.t("Không lưu được hình vẽ. Hãy thử lại.", "Couldn't save the drawing. Try again."))
+            ZaloClient.printMedia(root.currentUrl);
         }
     }
     function finishComposing(): void {
         if (root.strokeCount === 0) {
-            ZaloClient.showNotice(I18n.t("Hãy vẽ gì đó trước khi thêm vào tin nhắn.", "Draw something before adding it to the message."))
-            return
+            ZaloClient.showNotice(I18n.t("Hãy vẽ gì đó trước khi thêm vào tin nhắn.", "Draw something before adding it to the message."));
+            return;
         }
-        photo.grabToImage(root.grabForCompose)
+        annotationCanvas.exportAnnotatedImage("compose", root.currentUrl, ZaloClient.doodleTempPath(), "", root.angle);
     }
     property bool backgroundPopupOpen: false
     Loader {
@@ -131,12 +108,6 @@ Rectangle {
     readonly property real videoDuration: videoPlayer ? videoPlayer.duration : 0
     readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
 
-    function requestCanvasRepaint(): void {
-        if (drawCanvas.visible) {
-            drawCanvas.requestPaint();
-        }
-    }
-
     function fitView(): void {
         zoom = 1.0;
         angle = 0;
@@ -144,10 +115,11 @@ Rectangle {
         photo.y = 0;
     }
     function resetView(): void {
+        annotationCanvas.cancelPendingExports();
         fitView();
-        strokes.clear();
+        root.currentStroke = null;
+        root.strokes.clear();
         annotating = false;
-        requestCanvasRepaint();
     }
     function go(delta: int): void {
         if (count < 2) return;
@@ -226,6 +198,7 @@ Rectangle {
     }
 
     onCurrentUrlChanged: {
+        annotationCanvas.cancelPendingExports();
         root.stopVideo();
         root.fullResDecode = false;
         if (root.isVideo && root.currentUrl !== "") {
@@ -257,7 +230,6 @@ Rectangle {
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
             if (root.strokeCount > 0) {
                 root.strokes.removeLast();
-                root.requestCanvasRepaint();
             }
             event.accepted = true;
         }
@@ -359,110 +331,76 @@ Rectangle {
                 target: photo
             }
 
-            Canvas {
-                id: drawCanvas
-                anchors.centerIn: parent
+            AnnotationCanvasItem {
+                id: annotationCanvas
+                objectName: "imageViewerAnnotationCanvas"
+                anchors.centerIn: photo
                 width: photo.paintedWidth
                 height: photo.paintedHeight
-                visible: root.annotating && !root.isVideo && photo.status === Image.Ready
+                visible: (root.annotating || root.strokeCount > 0) && !root.isVideo && photo.status === Image.Ready
                 z: 2
-                onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.clearRect(0, 0, width, height)
-                        for (var i = 0; i < root.strokeCount; i++) {
-                            var s = root.strokes.at(i) as AnnotationStroke
-                            ctx.strokeStyle = s.color
-                            ctx.fillStyle = s.color
-                            ctx.lineWidth = 3
-                            ctx.lineCap = "round"
-                            ctx.lineJoin = "round"
-                            if (s.type === "pen" && s.pointCount > 1) {
-                                ctx.beginPath()
-                                ctx.moveTo(s.pointX(0), s.pointY(0))
-                                for (var j = 1; j < s.pointCount; j++) ctx.lineTo(s.pointX(j), s.pointY(j))
-                                ctx.stroke()
-                            } else if (s.type === "rect") {
-                                ctx.strokeRect(s.x, s.y, s.w, s.h)
-                            } else if (s.type === "arrow") {
-                                ctx.beginPath()
-                                ctx.moveTo(s.x1, s.y1)
-                                ctx.lineTo(s.x2, s.y2)
-                                ctx.stroke()
-                                var angle = Math.atan2(s.y2 - s.y1, s.x2 - s.x1)
-                                ctx.beginPath()
-                                ctx.moveTo(s.x2, s.y2)
-                                ctx.lineTo(s.x2 - 14 * Math.cos(angle - Math.PI / 6), s.y2 - 14 * Math.sin(angle - Math.PI / 6))
-                                ctx.lineTo(s.x2 - 14 * Math.cos(angle + Math.PI / 6), s.y2 - 14 * Math.sin(angle + Math.PI / 6))
-                                ctx.closePath()
-                                ctx.fill()
-                            } else if (s.type === "text") {
-                                ctx.font = "bold 16px sans-serif"
-                                ctx.fillText(s.text, s.x, s.y)
-                            }
-                        }
-                        if (root.currentStroke) {
-                            var cs = root.currentStroke
-                            ctx.strokeStyle = cs.color
-                            ctx.fillStyle = cs.color
-                            ctx.lineWidth = 3
-                            ctx.lineCap = "round"
-                            ctx.lineJoin = "round"
-                            if (cs.type === "pen" && cs.pointCount > 1) {
-                                ctx.beginPath()
-                                ctx.moveTo(cs.pointX(0), cs.pointY(0))
-                                for (var k = 1; k < cs.pointCount; k++) ctx.lineTo(cs.pointX(k), cs.pointY(k))
-                                ctx.stroke()
-                            } else if (cs.type === "rect") {
-                                ctx.strokeRect(cs.x, cs.y, cs.w, cs.h)
-                            } else if (cs.type === "arrow") {
-                                ctx.beginPath()
-                                ctx.moveTo(cs.x1, cs.y1)
-                                ctx.lineTo(cs.x2, cs.y2)
-                                ctx.stroke()
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: drawMouse
-                        anchors.fill: parent
-                        enabled: root.annotating && !root.isVideo
-                        cursorShape: Qt.CrossCursor
-                        preventStealing: true
-                        onPressed: function(mouse: MouseEvent): void {
-                            if (root.currentDrawTool === "pen") {
-                                root.currentStroke = root.strokes.startStroke("pen", root.drawHex, mouse.x, mouse.y)
-                            } else if (root.currentDrawTool === "rect") {
-                                root.currentStroke = root.strokes.startStroke("rect", root.drawHex, mouse.x, mouse.y)
-                            } else if (root.currentDrawTool === "arrow") {
-                                root.currentStroke = root.strokes.startStroke("arrow", root.drawHex, mouse.x, mouse.y)
-                            } else if (root.currentDrawTool === "text") {
-                                textInputDialog.targetX = mouse.x;
-                                textInputDialog.targetY = mouse.y;
-                                textInputDialog.open();
-                            }
-                        }
-                        onPositionChanged: function(mouse: MouseEvent): void {
-                            if (!root.currentStroke) return
-                            if (root.currentDrawTool === "pen") {
-                                root.currentStroke.addPoint(mouse.x, mouse.y)
-                            } else if (root.currentDrawTool === "rect") {
-                                root.currentStroke.dragRect(mouse.x, mouse.y)
-                            } else if (root.currentDrawTool === "arrow") {
-                                root.currentStroke.dragArrow(mouse.x, mouse.y)
-                            }
-                            drawCanvas.requestPaint()
-                        }
-                        onReleased: function(mouse: MouseEvent): void {
-                            if (root.currentStroke) {
-                                root.strokes.append(root.currentStroke)
-                                root.currentStroke = null
-                                drawCanvas.requestPaint()
-                            }
+                strokes: root.strokes
+                activeStroke: root.currentStroke
+                onExportFinished: function(action: string, filePath: string, destinationUrl: string, ok: bool): void {
+                    if (action === "copy") {
+                        if (ok) ZaloClient.copyImage("file://" + filePath);
+                        else ZaloClient.showNotice(I18n.t("Không sao chép được ảnh.", "Couldn't copy the picture."));
+                    } else if (action === "print") {
+                        if (ok) ZaloClient.printMedia("file://" + filePath);
+                        else ZaloClient.showNotice(I18n.t("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
+                    } else if (action === "save") {
+                        if (ok) ZaloClient.saveMediaTo("file://" + filePath, destinationUrl);
+                        else ZaloClient.saveMediaTo(root.currentUrl, destinationUrl);
+                    } else if (action === "compose") {
+                        if (ok) {
+                            ImageViewerState.drawingReady(filePath);
+                            ImageViewerState.close();
+                        } else {
+                            ZaloClient.showNotice(I18n.t("Không lưu được hình vẽ. Hãy thử lại.", "Couldn't save the drawing. Try again."));
                         }
                     }
                 }
+
+                MouseArea {
+                    id: drawMouse
+                    anchors.fill: annotationCanvas
+                    enabled: root.annotating && !root.isVideo
+                    cursorShape: Qt.CrossCursor
+                    preventStealing: true
+                    onPressed: function(mouse: MouseEvent): void {
+                        if (root.currentDrawTool === "pen") {
+                            root.currentStroke = root.strokes.startStroke("pen", root.drawHex, mouse.x, mouse.y);
+                        } else if (root.currentDrawTool === "rect") {
+                            root.currentStroke = root.strokes.startStroke("rect", root.drawHex, mouse.x, mouse.y);
+                            if (root.currentStroke) root.currentStroke.dragRect(mouse.x, mouse.y);
+                        } else if (root.currentDrawTool === "arrow") {
+                            root.currentStroke = root.strokes.startStroke("arrow", root.drawHex, mouse.x, mouse.y);
+                        } else if (root.currentDrawTool === "text") {
+                            textInputDialog.targetX = mouse.x;
+                            textInputDialog.targetY = mouse.y;
+                            textInputDialog.open();
+                        }
+                    }
+                    onPositionChanged: function(mouse: MouseEvent): void {
+                        if (!root.currentStroke) return;
+                        if (root.currentDrawTool === "pen") {
+                            root.currentStroke.addPoint(mouse.x, mouse.y);
+                        } else if (root.currentDrawTool === "rect") {
+                            root.currentStroke.dragRect(mouse.x, mouse.y);
+                        } else if (root.currentDrawTool === "arrow") {
+                            root.currentStroke.dragArrow(mouse.x, mouse.y);
+                        }
+                    }
+                    onReleased: function(mouse: MouseEvent): void {
+                        if (root.currentStroke) {
+                            root.strokes.append(root.currentStroke);
+                            root.currentStroke = null;
+                        }
+                    }
+                    onCanceled: root.currentStroke = null
+                }
             }
+        }
 
         Loader {
             id: videoOut
@@ -992,11 +930,11 @@ Rectangle {
             : [I18n.t("Hình ảnh (*.jpg *.jpeg *.png *.webp *.gif)", "Images (*.jpg *.jpeg *.png *.webp *.gif)"),
                I18n.t("Tất cả tệp (*)", "All files (*)")]
         onAccepted: {
+            const destUrl = TextUtils.urlText(saveDialog.selectedFile);
             if (root.strokeCount > 0 && !root.isVideo) {
-                root.pendingSaveUrl = TextUtils.urlText(selectedFile);
-                photo.grabToImage(root.grabForSave);
+                annotationCanvas.exportAnnotatedImage("save", root.currentUrl, ZaloClient.annotatedImageTempPath(), destUrl, root.angle);
             } else {
-                ZaloClient.saveMediaTo(root.currentUrl, TextUtils.urlText(selectedFile))
+                ZaloClient.saveMediaTo(root.currentUrl, destUrl);
             }
         }
     }
@@ -1112,10 +1050,7 @@ Rectangle {
                         hoverEnabled: true
                         enabled: root.strokeCount > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            root.strokes.removeLast()
-                            root.requestCanvasRepaint()
-                        }
+                        onClicked: root.strokes.removeLast()
                         ZTip {
                             shown: undoMouse.containsMouse
                             openDelay: 300
@@ -1138,8 +1073,8 @@ Rectangle {
                         enabled: root.strokeCount > 0
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
-                            root.strokes.clear()
-                            root.requestCanvasRepaint()
+                            root.currentStroke = null;
+                            root.strokes.clear();
                         }
                         ZTip {
                             shown: clearMouse.containsMouse
@@ -1171,8 +1106,7 @@ Rectangle {
             if (!TextUtils.isBlank(note)) {
                 const posX = textInputDialog.targetX;
                 const posY = textInputDialog.targetY;
-                root.strokes.appendText(root.drawHex, note, posX, posY)
-                root.requestCanvasRepaint()
+                root.strokes.appendText(root.drawHex, note, posX, posY);
             }
             annotationField.text = ""
         }

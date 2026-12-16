@@ -19,8 +19,8 @@ RowLayout {
     signal seenDetailsRequested(var uids)
 
     function fullTimestamp(ts: real, fallback: string): string {
-        if (ts && ts >= 946684800000) return TextUtils.formatLocalTime(ts, "HH:mm:ss dd/MM/yyyy");
-        return fallback || "";
+        if (ts >= 946684800000) return TextUtils.formatLocalTime(ts, "HH:mm:ss dd/MM/yyyy");
+        return fallback;
     }
 
     function statusLabel(status: string): string {
@@ -66,20 +66,8 @@ RowLayout {
                 implicitWidth: groupSeenRow.implicitWidth
                 implicitHeight: Theme.dp(16)
                 function uidAt(index: int): string {
+                    if (index < 0 || index >= root.seenUids.length) return "";
                     return root.seenUids[root.seenUids.length - 1 - index];
-                }
-                function reversedSeenUids(): var {
-                    return TextUtils.reversedTail(root.seenUids, groupSeenBox.uidCount);
-                }
-                function seenTooltipText(): string {
-                    if (groupSeenBox.uidCount === 0) return "";
-                    let text = I18n.t("Đã xem: ", "Seen by: ");
-                    for (let i = 0; i < groupSeenBox.uidCount; ++i) {
-                        const uid = groupSeenBox.uidAt(i);
-                        const name = ZaloClient.displayNameOf(uid);
-                        text += (i > 0 ? ", " : "") + (name ? name : uid);
-                    }
-                    return text;
                 }
 
                 Row {
@@ -91,7 +79,7 @@ RowLayout {
                         model: Math.min(4, groupSeenBox.uidCount)
                         delegate: Rectangle {
                             id: seenAvatarItem
-                            readonly property string uid: groupSeenBox.uidAt(seenAvatarItem.index) || ""
+                            readonly property string uid: groupSeenBox.uidAt(seenAvatarItem.index)
                             required property int index
                             readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
                             z: 10 - index
@@ -145,21 +133,23 @@ RowLayout {
                 }
 
                 TapHandler {
-                    onTapped: root.seenDetailsRequested(groupSeenBox.reversedSeenUids())
+                    onTapped: root.seenDetailsRequested(TextUtils.reversedTail(root.seenUids, groupSeenBox.uidCount))
                 }
 
                 ZLazyTip {
                     host: groupSeenBox
                     shown: groupSeenHover.hovered
                     openDelay: 200
-                    text: groupSeenHover.hovered ? groupSeenBox.seenTooltipText() : ""
+                    text: groupSeenHover.hovered && groupSeenBox.uidCount > 0
+                          ? I18n.t("Đã xem: ", "Seen by: ") + ZaloClient.seenNamesText(root.seenUids)
+                          : ""
                 }
             }
         }
     }
     Text {
         textFormat: Text.StyledText
-        visible: root.showStatus && (!ZaloClient.currentConversationIsGroup || !root.seenUids || root.seenUids.length === 0)
+        visible: root.showStatus && (!ZaloClient.currentConversationIsGroup || root.seenUids.length === 0)
         text: root.status === "failed" && root.mine && root.messageType === "text" && root.text !== ""
               ? root.statusLabel(root.status) + "  <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
               : root.statusLabel(root.status)

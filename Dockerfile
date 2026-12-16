@@ -101,8 +101,8 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz -o /tmp/ffmpeg.ta
     && rm -rf /tmp/ffmpeg.tar.xz /tmp/ff-src /tmp/ff-out
 
 RUN aqt install-src linux 6.12.1 --archives qtbase -O /tmp/qt-src \
-    && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip -o /tmp/sqlite-amalgamation.zip \
-    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3540100/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.12.1/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3540100/sqlite3.h'))" \
+    && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip -o /tmp/sqlite-amalgamation.zip \
+    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3550000/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='0ec0baba5c3f7d2a1b50193495f90d4336bf218d7d10ee29af0c7dedf16d3156', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.12.1/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3550000/sqlite3.h'))" \
     && sed -i -e '/SQLITE_OMIT_COMPLETE/d' -e '/SQLITE_ENABLE_FTS3/d' -e '/SQLITE_ENABLE_FTS4/d' \
         -e '/SQLITE_ENABLE_GEOPOLY/d' -e '/SQLITE_ENABLE_RTREE/d' \
         /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \

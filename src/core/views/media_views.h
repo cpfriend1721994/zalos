@@ -2,11 +2,15 @@
 
 #include "views/view_list_pool.h"
 
+#include <QAbstractListModel>
+#include <QByteArray>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QPointF>
 #include <QQmlListProperty>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -78,6 +82,7 @@ public:
     Q_INVOKABLE bool isHeaderAt(int row) const;
     Q_INVOKABLE int cellCountAt(int row) const;
     Q_INVOKABLE QString insertTextAt(int row, int col) const;
+    Q_INVOKABLE int nextContentRow(int start, int step) const;
 
 signals:
     void changed();
@@ -290,6 +295,189 @@ signals:
 
 private:
     PooledList<AnnotationStroke> m_strokes;
+};
+
+class GifGridModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY sourceChanged FINAL)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    enum Role {
+        GifIdRole = Qt::UserRole + 1,
+        PreviewRole,
+        UrlRole,
+        GifWidthRole,
+        GifHeightRole,
+    };
+
+    explicit GifGridModel(QObject* parent = nullptr);
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    QVariantList source() const { return m_source; }
+    void setSource(const QVariantList& value);
+    bool active() const { return m_active; }
+    void setActive(bool active);
+    int count() const { return m_active ? static_cast<int>(m_items.size()) : 0; }
+
+signals:
+    void sourceChanged();
+    void activeChanged();
+    void countChanged();
+
+private:
+    struct Entry {
+        QString gifId;
+        QString preview;
+        QString url;
+        int width{0};
+        int height{0};
+    };
+
+    QVariantList m_source;
+    QList<Entry> m_items;
+    bool m_active{true};
+};
+
+class StickerGridModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList source READ source WRITE setSource NOTIFY sourceChanged FINAL)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    enum Role {
+        StickerIdRole = Qt::UserRole + 1,
+        CateIdRole,
+        StickerTypeRole,
+        UrlRole,
+        AnimatedUrlRole,
+        SpriteUrlRole,
+        FramesRole,
+        DurationRole,
+        StickerTextRole,
+        StickerDataRole,
+    };
+
+    explicit StickerGridModel(QObject* parent = nullptr);
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    QVariantList source() const { return m_source; }
+    void setSource(const QVariantList& value);
+    bool active() const { return m_active; }
+    void setActive(bool active);
+    int count() const { return m_active ? static_cast<int>(m_items.size()) : 0; }
+    Q_INVOKABLE QVariantMap rawAt(int index) const;
+
+signals:
+    void sourceChanged();
+    void activeChanged();
+    void countChanged();
+
+private:
+    struct Entry {
+        QString stickerId;
+        int cateId{0};
+        int stickerType{0};
+        QString url;
+        QString animatedUrl;
+        QString spriteUrl;
+        int frames{1};
+        int duration{100};
+        QString stickerText;
+        QVariantMap raw;
+    };
+
+    QVariantList m_source;
+    QList<Entry> m_items;
+    bool m_active{true};
+};
+
+class KikiChatModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    enum Role {
+        IsUserRole = Qt::UserRole + 1,
+        TextRole,
+        IsNoticeRole,
+        TemplateTitleRole,
+    };
+
+    explicit KikiChatModel(QObject* parent = nullptr);
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    int count() const { return static_cast<int>(m_entries.size()); }
+    Q_INVOKABLE void appendMessage(bool isUser, const QString& text, bool isNotice = false,
+                                   const QString& templateTitle = QString());
+    Q_INVOKABLE void clear();
+
+signals:
+    void countChanged();
+
+private:
+    struct Entry {
+        bool isUser{false};
+        QString text;
+        bool isNotice{false};
+        QString templateTitle;
+    };
+
+    QList<Entry> m_entries;
+};
+
+class ChatSearchHitModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(QStringList msgIds READ msgIds NOTIFY hitsChanged FINAL)
+
+public:
+    enum Role {
+        MsgIdRole = Qt::UserRole + 1,
+        AvatarRole,
+        SenderNameRole,
+        TextRole,
+        TsRole,
+    };
+
+    explicit ChatSearchHitModel(QObject* parent = nullptr);
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    bool active() const { return m_active; }
+    void setActive(bool active);
+    int count() const { return m_active ? static_cast<int>(m_hits.size()) : 0; }
+    QStringList msgIds() const { return m_msgIds; }
+    Q_INVOKABLE void setHitsReversed(const QVariantList& hits);
+    Q_INVOKABLE void clear();
+
+signals:
+    void activeChanged();
+    void countChanged();
+    void hitsChanged();
+
+private:
+    struct Entry {
+        QString msgId;
+        QString avatar;
+        QString senderName;
+        QString text;
+        qreal ts{0.0};
+    };
+
+    QList<Entry> m_hits;
+    QStringList m_msgIds;
+    bool m_active{false};
 };
 
 }

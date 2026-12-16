@@ -382,6 +382,78 @@ void ZaloSession::sendWs(int cmd, int subCmd, QJsonObject data, const QString& r
     if (cmd == 590) emit syncV2RequestSent();
 }
 
+QJsonObject ZaloSession::inAppLinkPayload(const QString& domain) {
+    return QJsonObject{{QStringLiteral("data"), QJsonObject{{QStringLiteral("domain"), domain}}}};
+}
+
+bool ZaloSession::inAppLinkReplyOf(const QJsonObject& body, QString* reqId, int* err, QString* url) {
+    const QJsonObject inner = body.value(QStringLiteral("data")).toObject();
+    const QString id = inner.value(QStringLiteral("reqId")).toVariant().toString();
+    if (id.isEmpty()) return false;
+    const QJsonValue nested = inner.value(QStringLiteral("data"));
+    const QJsonObject result = nested.isObject() ? nested.toObject() : inner;
+    int code = result.value(QStringLiteral("err")).toVariant().toInt();
+    if (code == 0) code = body.value(QStringLiteral("error_code")).toVariant().toInt();
+    if (reqId) *reqId = id;
+    if (err) *err = code;
+    if (url) *url = code == 0 ? result.value(QStringLiteral("domain")).toString() : QString();
+    return true;
+}
+
+int ZaloSession::inAppLinkTimeoutMs() const {
+    const int configured = m_serverSettings.value(QStringLiteral("features")).toObject()
+                               .value(QStringLiteral("inapp_payment")).toObject()
+                               .value(QStringLiteral("action_timeout")).toVariant().toInt();
+    return configured >= 1000 ? qMin(configured, 30000) : 2000;
+}
+
+QString ZaloSession::addInAppLinkWaiter(InAppLinkCallback cb, int timeoutMs) {
+    const QString reqId = QStringLiteral("req_%1").arg(m_wsRequestId++);
+    m_inAppLinkWaiters.insert(reqId, std::move(cb));
+    QTimer::singleShot(timeoutMs, this, [this, reqId]() {
+        const auto it = m_inAppLinkWaiters.find(reqId);
+        if (it == m_inAppLinkWaiters.end()) return;
+        const InAppLinkCallback waiter = it.value();
+        m_inAppLinkWaiters.erase(it);
+        ErrorCatalog::trace(QStringLiteral("kiki"), QStringLiteral("ws cmd=701 timed out"));
+        if (waiter) waiter(InAppLinkResult::TimedOut, 0, QString());
+    });
+    return reqId;
+}
+
+bool ZaloSession::requestInAppLink(const QString& domain, InAppLinkCallback cb) {
+    if (domain.isEmpty() || !m_ws || m_ws->state() != QAbstractSocket::ConnectedState || !m_realtimeReady) return false;
+    QJsonObject data = inAppLinkPayload(domain);
+    data.insert(QStringLiteral("reqId"), addInAppLinkWaiter(std::move(cb), inAppLinkTimeoutMs()));
+    sendWs(kInAppLinkCmd, 0, std::move(data), QString());
+    return true;
+}
+
+void ZaloSession::handleInAppLinkFrame(const QJsonObject& parsed) {
+    const QJsonValue raw = parsed.value(QStringLiteral("data"));
+    QJsonObject body = parsed;
+    if (raw.isString()) {
+        bool ok = false;
+        const QByteArray json = ZaloCrypto::decodeEventData(raw.toString(), parsed.value(QStringLiteral("encrypt")).toInt(-1),
+                                                            m_cipherKey, &ok);
+        body = ok ? QJsonDocument::fromJson(json).object() : QJsonObject();
+        if (body.isEmpty()) body = QJsonDocument::fromJson(raw.toString().toUtf8()).object();
+    }
+    if (!body.contains(QStringLiteral("error_code")) && parsed.contains(QStringLiteral("error_code")))
+        body.insert(QStringLiteral("error_code"), parsed.value(QStringLiteral("error_code")));
+    QString reqId;
+    QString url;
+    int err = 0;
+    if (!inAppLinkReplyOf(body, &reqId, &err, &url)) return;
+    const auto it = m_inAppLinkWaiters.find(reqId);
+    if (it == m_inAppLinkWaiters.end()) return;
+    const InAppLinkCallback waiter = it.value();
+    m_inAppLinkWaiters.erase(it);
+    const bool ok = err == 0 && !url.isEmpty();
+    ErrorCatalog::trace(QStringLiteral("kiki"), QStringLiteral("ws cmd=701 err=%1 link=%2").arg(err).arg(ok ? QStringLiteral("yes") : QStringLiteral("no")));
+    if (waiter) waiter(ok ? InAppLinkResult::Ok : InAppLinkResult::Failed, err, url);
+}
+
 void ZaloSession::resetWsInbox() {
     m_wsInbox.clear();
     ++m_wsInboxGen;
@@ -480,6 +552,11 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         return;
     }
 
+    if (cmd == kInAppLinkCmd) {
+        handleInAppLinkFrame(parsed);
+        return;
+    }
+
     if (cmd == 590 || cmd == 591 || cmd == 592) {
         QByteArray detail;
         bool decOk = false;
@@ -529,6 +606,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     if (cmd == 617) emit friendListChanged();
     if (cmd == 620) emit cloudPushReceived();
     if (!isKnownCommand()) {
+        if (!m_inAppLinkWaiters.isEmpty()) handleInAppLinkFrame(parsed);
         QJsonArray points;
         if (entry.preDecoded && entry.key == m_cipherKey) {
             if (entry.jsonOk) points = readPointsOf(entry.jsonData);

@@ -3,9 +3,12 @@
 #include "platform/ui_state.h"
 #include "zalo_client_internal.h"
 
+#include <QFileInfo>
 #include <QPointer>
 #include <QSet>
+#include <QUrl>
 
+#include <memory>
 #include <utility>
 
 namespace Zalos::Core::Network {
@@ -106,11 +109,247 @@ void BusinessTools::clearProductSelection() {
     if (changed) emit selectionChanged();
 }
 
-void BusinessTools::setPackage(bool has, const QString& name) {
+void BusinessTools::setPackage(bool has, const QString& name, int pkgId) {
+    const bool pkgChanged = m_pkgId != pkgId;
+    m_pkgId = pkgId;
+    if (pkgChanged) emit dataChanged();
     if (m_hasPackage == has && m_packageName == name) return;
     m_hasPackage = has;
     m_packageName = name;
     emit packageChanged();
+}
+
+int BusinessTools::currentPkgId() const {
+    const int fromProfile = m_profileView->pkgId();
+    return fromProfile > 0 ? fromProfile : m_pkgId;
+}
+
+int BusinessTools::catalogLimit(const QString& key, int fallback, bool packageOverride) const {
+    ZaloSession* s = session();
+    if (!s) return fallback;
+    if (packageOverride) {
+        const QJsonObject pkgConfig = s->businessPackageConfig(QStringLiteral("catalog"));
+        const QString pkg = QString::number(currentPkgId());
+        if (pkgConfig.value(QLatin1String("enable")).toObject().value(pkg).toVariant().toBool()) {
+            const QJsonValue v = pkgConfig.value(QLatin1String("config")).toObject().value(key).toObject().value(pkg);
+            if (v.isDouble() || v.isString()) return v.toVariant().toInt();
+        }
+    }
+    const QJsonValue v = s->productCatalogConfig().value(key);
+    return v.isDouble() || v.isString() ? v.toVariant().toInt() : fallback;
+}
+
+int BusinessTools::limitProductName() const { return catalogLimit(QStringLiteral("limit_length_name_prod"), 120, false); }
+
+int BusinessTools::limitDescription() const { return catalogLimit(QStringLiteral("limit_length_des"), 3000, false); }
+
+int BusinessTools::limitCatalogName() const { return catalogLimit(QStringLiteral("limit_length_name_catalog"), 36, false); }
+
+int BusinessTools::limitPriceDigits() const { return catalogLimit(QStringLiteral("limit_price_num"), 9, false); }
+
+int BusinessTools::priceMaxLength() const {
+    const int digits = limitPriceDigits();
+    return digits + qMax(0, digits / 3 - 1);
+}
+
+int BusinessTools::limitPhotosPerProduct() const {
+    const int fallback = catalogLimit(QStringLiteral("limit_num_photo_per_product"), 1, false);
+    return qMax(0, catalogLimit(QStringLiteral("limit_photo_per_product"), fallback, true));
+}
+
+int BusinessTools::limitProductsPerCatalog() const {
+    return catalogLimit(QStringLiteral("limit_num_product_per_catalog"), 100, false);
+}
+
+int BusinessTools::limitTotalProducts() const { return catalogLimit(QStringLiteral("limit_total_product_create"), 10, true); }
+
+int BusinessTools::limitTotalCatalogs() const { return catalogLimit(QStringLiteral("limit_total_catalog_create"), 1, true); }
+
+qint64 BusinessTools::limitPhotoSize() const {
+    ZaloSession* s = session();
+    const QJsonValue v = s ? s->productCatalogConfig().value(QLatin1String("limit_size_photo")) : QJsonValue();
+    return v.isDouble() || v.isString() ? v.toVariant().toLongLong() : qint64(10485760);
+}
+
+int BusinessTools::totalProductCount() const {
+    int total = 0;
+    for (const Views::BusinessCatalogView* c : m_catalogs.active) total += c->totalProduct();
+    return total;
+}
+
+bool BusinessTools::checkCanCreateCatalog() {
+    const int limit = limitTotalCatalogs();
+    if (catalogCount() < limit) return true;
+    emit limitReached(tr("Không thể tạo danh mục", "Unable to create new catalog"),
+                      tr("Đã đạt giới hạn %1 danh mục. Vui lòng xóa danh mục không sử dụng và thử lại.",
+                         "Exceed the limit of %1 catalogs. Please remove the unnecessary ones, then try again.").arg(limit));
+    return false;
+}
+
+bool BusinessTools::checkCanDeleteCatalog() {
+    if (catalogCount() > 1) return true;
+    notice(tr("Không thể xóa. Vui lòng giữ lại ít nhất 1 danh mục.", "Unable to delete. Please keep at least 1 catalog."));
+    return false;
+}
+
+bool BusinessTools::checkCanCreateProduct(const QString& catalogId) {
+    const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
+    const int total = totalProductCount();
+    const int totalLimit = limitTotalProducts();
+    if (total > 0 && total >= totalLimit) {
+        emit limitReached(tr("Không thể thêm sản phẩm", "Unable to add new product"),
+                          tr("Đã đạt giới hạn %1 sản phẩm. Vui lòng xóa sản phẩm không sử dụng và thử lại.",
+                             "Exceed the limit of %1 products. Please remove the unnecessary ones, then try again.").arg(totalLimit));
+        return false;
+    }
+    int inCatalog = 0;
+    if (cid == m_selectedCatalogId) {
+        inCatalog = productCount();
+    } else {
+        for (const Views::BusinessCatalogView* c : m_catalogs.active) {
+            if (c->catalogId() == cid) inCatalog = c->totalProduct();
+        }
+    }
+    const int perCatalog = limitProductsPerCatalog();
+    if (inCatalog >= perCatalog) {
+        emit limitReached(tr("Không thể thêm sản phẩm", "Unable to add new product"),
+                          tr("Đã đạt giới hạn %1 sản phẩm mỗi danh mục. Vui lòng xóa sản phẩm không sử dụng và thử lại.",
+                             "Exceed the limit of %1 products per catalog. Please remove the unnecessary ones, then try again.").arg(perCatalog));
+        return false;
+    }
+    return true;
+}
+
+bool BusinessTools::productFieldsValid(const QString& name, const QString& price, const QString& description) const {
+    int digits = 0;
+    for (const QChar ch : price) {
+        if (ch.isDigit()) ++digits;
+    }
+    if (name.size() > limitProductName() || description.size() > limitDescription() || digits > limitPriceDigits()) {
+        notice(tr("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
+        return false;
+    }
+    return true;
+}
+
+void BusinessTools::beginProductForm(const QString& productId) {
+    m_formOpen = true;
+    m_formProductId = productId;
+    m_formPhotos.clear();
+    if (!productId.isEmpty()) {
+        for (const Views::BusinessProductView* item : m_products.active) {
+            if (item->productId() == productId) {
+                m_formPhotos = item->photos();
+                break;
+            }
+        }
+    }
+    emit productFormChanged();
+}
+
+void BusinessTools::clearProductForm() {
+    m_formOpen = false;
+    m_formProductId.clear();
+    m_formPhotos.clear();
+    emit productFormChanged();
+}
+
+void BusinessTools::setSavingProduct(bool saving) {
+    if (m_savingProduct == saving) return;
+    m_savingProduct = saving;
+    emit productFormChanged();
+}
+
+bool BusinessTools::addProductPhoto(const QString& fileUrl) {
+    const QUrl url(fileUrl);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrl;
+    const QFileInfo info(path);
+    static const QStringList kExts{QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("gif")};
+    if (path.isEmpty() || !info.isFile() || !kExts.contains(info.suffix().toLower())) {
+        notice(tr("Vui lòng chọn ảnh PNG, JPG hoặc GIF.", "Please choose a PNG, JPG or GIF photo."));
+        return false;
+    }
+    const qint64 limit = limitPhotoSize();
+    if (info.size() <= 0 || info.size() > limit) {
+        notice(tr("Ảnh vượt quá dung lượng cho phép (%1mb).", "Photo size exceeds the uploading limit (%1mb).")
+                   .arg(qMax<qint64>(1, limit / (1024 * 1024))));
+        return false;
+    }
+    if (!canAddProductPhoto()) return false;
+    m_formPhotos.append(QUrl::fromLocalFile(info.absoluteFilePath()).toString());
+    emit productFormChanged();
+    return true;
+}
+
+void BusinessTools::removeProductPhoto(int index) {
+    if (index < 0 || index >= m_formPhotos.size()) return;
+    m_formPhotos.removeAt(index);
+    emit productFormChanged();
+}
+
+void BusinessTools::resolveProductPhotos(const QStringList& photos,
+                                         std::function<void(bool, const QStringList&, const QString&, int)> done) {
+    auto resolved = std::make_shared<QStringList>();
+    auto step = std::make_shared<std::function<void(int)>>();
+    QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
+    const std::weak_ptr<std::function<void(int)>> weakStep = step;
+    *step = [self, sessionGen, photos, resolved, weakStep, done](int index) {
+        if (!self || self->m_generation != sessionGen) return;
+        const auto keep = weakStep.lock();
+        if (!keep) return;
+        if (index >= photos.size()) {
+            done(true, *resolved, {}, 0);
+            return;
+        }
+        const QUrl url(photos.at(index));
+        if (!url.isLocalFile()) {
+            resolved->append(photos.at(index));
+            (*keep)(index + 1);
+            return;
+        }
+        ZaloSession* s = self->session();
+        if (!s) {
+            done(false, {}, QStringLiteral("not_logged_in"), -1);
+            return;
+        }
+        s->uploadProductPhoto(url.toLocalFile(), [keep, resolved, index, done](bool ok, const QJsonValue& data, const QString& err, int code) {
+            if (!ok) {
+                done(false, {}, err, code);
+                return;
+            }
+            const QJsonObject res = data.toObject();
+            const QString normal = res.value(QLatin1String("normalUrl")).toString();
+            resolved->append(normal.isEmpty() ? res.value(QLatin1String("hdUrl")).toString() : normal);
+            (*keep)(index + 1);
+        });
+    };
+    (*step)(0);
+}
+
+QString BusinessTools::catalogShareLink(const QString& catalogId) const {
+    QString path;
+    for (const Views::BusinessCatalogView* c : m_catalogs.active) {
+        if (c->catalogId() == catalogId) {
+            path = c->path();
+            break;
+        }
+    }
+    if (path.isEmpty()) return {};
+    ZaloSession* s = session();
+    const QString configured = s ? s->productCatalogConfig().value(QLatin1String("domain_link_h5_catalog")).toString() : QString();
+    const QString domain = configured.isEmpty() ? QStringLiteral("https://catalog.zalo.me") : configured;
+    return domain + QLatin1Char('/') + path;
+}
+
+void BusinessTools::copyCatalogLink(const QString& catalogId) {
+    const QString link = catalogShareLink(catalogId);
+    if (link.isEmpty()) {
+        notice(tr("Danh mục này chưa có liên kết chia sẻ.", "This catalog has no share link yet."));
+        return;
+    }
+    if (m_hooks.copyText) m_hooks.copyText(link);
+    notice(tr("Đã sao chép", "Copied"));
 }
 
 void BusinessTools::loadForTab(const QString& tab) {
@@ -157,6 +396,9 @@ void BusinessTools::reset() {
     m_autoReplies.clear();
     m_hasPackage = false;
     m_packageName.clear();
+    m_pkgId = 0;
+    m_savingProduct = false;
+    clearProductForm();
 }
 
 void BusinessTools::loadProfile() {
@@ -335,8 +577,6 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
     }
     m_loading = true;
     emit dataChanged();
-    QPointer<BusinessTools> self(this);
-    const quint64 sessionGen = m_generation;
     fetchProductPage(catalogId, 0, QString(), {});
 }
 
@@ -400,6 +640,11 @@ void BusinessTools::fetchProductPage(const QString& catalogId, int page, const Q
 void BusinessTools::createCatalog(const QString& name) {
     const QString trimmed = name.trimmed();
     if (trimmed.isEmpty() || !session()) return;
+    if (!checkCanCreateCatalog()) return;
+    if (trimmed.size() > limitCatalogName()) {
+        notice(tr("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
+        return;
+    }
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
     session()->createCatalog(trimmed, [self, sessionGen](bool ok, const QJsonValue& data, const QString& err, int code) {
@@ -418,6 +663,10 @@ void BusinessTools::createCatalog(const QString& name) {
 void BusinessTools::updateCatalog(const QString& catalogId, const QString& name) {
     const QString trimmed = name.trimmed();
     if (catalogId.isEmpty() || trimmed.isEmpty() || !session()) return;
+    if (trimmed.size() > limitCatalogName()) {
+        notice(tr("Bạn đã nhập quá số kí tự cho phép", "Exceed character limit"));
+        return;
+    }
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
     session()->updateCatalog(catalogId, trimmed, [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
@@ -433,6 +682,7 @@ void BusinessTools::updateCatalog(const QString& catalogId, const QString& name)
 
 void BusinessTools::deleteCatalog(const QString& catalogId) {
     if (catalogId.isEmpty() || !session()) return;
+    if (!checkCanDeleteCatalog()) return;
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
     session()->deleteCatalog(catalogId, [self, sessionGen, catalogId](bool ok, const QJsonValue&, const QString& err, int code) {
@@ -447,51 +697,89 @@ void BusinessTools::deleteCatalog(const QString& catalogId) {
     });
 }
 
-void BusinessTools::createProduct(const QString& catalogId, const QString& name,
-                                         const QString& price, const QString& description) {
+bool BusinessTools::createProduct(const QString& catalogId, const QString& name,
+                                  const QString& price, const QString& description) {
     const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
-    if (cid.isEmpty() || name.trimmed().isEmpty() || !session()) return;
+    if (cid.isEmpty() || name.trimmed().isEmpty() || !session() || m_savingProduct) return false;
+    if (!checkCanCreateProduct(cid)) return false;
+    const QString n = name.trimmed();
+    const QString p = price.trimmed();
+    const QString d = description.trimmed();
+    if (!productFieldsValid(n, p, d)) return false;
+    const QStringList photos = m_formOpen && m_formProductId.isEmpty() ? m_formPhotos : QStringList();
+    clearProductForm();
+    setSavingProduct(true);
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
-    session()->createProductCatalog(
-        cid, name.trimmed(), price.trimmed(), description.trimmed(), {},
-        [self, sessionGen, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self || self->m_generation != sessionGen) return;
-            if (!ok) {
-                self->notice(self->m_hooks.friendlyError(err, code));
-                return;
-            }
-            self->notice(self->tr("Đã thêm sản phẩm vào danh mục", "Product added to catalog"));
-            self->selectCatalog(cid);
-        });
+    resolveProductPhotos(photos, [self, sessionGen, cid, n, p, d](bool ok, const QStringList& urls, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
+        if (!ok || !self->session()) {
+            self->setSavingProduct(false);
+            self->notice(self->m_hooks.friendlyError(err, code));
+            return;
+        }
+        self->session()->createProductCatalog(
+            cid, n, p, d, urls,
+            [self, sessionGen, cid](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
+                if (!self || self->m_generation != sessionGen) return;
+                self->setSavingProduct(false);
+                if (!saved) {
+                    self->notice(self->m_hooks.friendlyError(saveErr, saveCode));
+                    return;
+                }
+                self->notice(self->tr("Đã thêm sản phẩm vào danh mục", "Product added to catalog"));
+                self->selectCatalog(cid);
+            });
+    });
+    return true;
 }
 
-void BusinessTools::updateProduct(const QString& catalogId, const QString& productId,
-                                         const QString& name, const QString& price,
-                                         const QString& description, qint64 createTime) {
+bool BusinessTools::updateProduct(const QString& catalogId, const QString& productId,
+                                  const QString& name, const QString& price,
+                                  const QString& description, qint64 createTime) {
     const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
-    if (cid.isEmpty() || productId.isEmpty() || name.trimmed().isEmpty()
-        || !session()) return;
+    if (cid.isEmpty() || productId.isEmpty() || name.trimmed().isEmpty() || !session() || m_savingProduct) return false;
+    const QString n = name.trimmed();
+    const QString p = price.trimmed();
+    const QString d = description.trimmed();
+    if (!productFieldsValid(n, p, d)) return false;
     QStringList photos;
-    for (const Views::BusinessProductView* item : m_products.active) {
-        if (item->productId() == productId) {
-            photos = item->photos();
-            break;
+    if (m_formOpen && m_formProductId == productId) {
+        photos = m_formPhotos;
+    } else {
+        for (const Views::BusinessProductView* item : m_products.active) {
+            if (item->productId() == productId) {
+                photos = item->photos();
+                break;
+            }
         }
     }
+    clearProductForm();
+    setSavingProduct(true);
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
-    session()->updateProductCatalog(
-        cid, productId, name.trimmed(), price.trimmed(), description.trimmed(), photos, createTime,
-        [self, sessionGen, cid](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!self || self->m_generation != sessionGen) return;
-            if (!ok) {
-                self->notice(self->m_hooks.friendlyError(err, code));
-                return;
-            }
-            self->notice(self->tr("Đã cập nhật sản phẩm", "Product updated"));
-            self->selectCatalog(cid);
-        });
+    resolveProductPhotos(photos, [self, sessionGen, cid, productId, n, p, d, createTime](
+                                     bool ok, const QStringList& urls, const QString& err, int code) {
+        if (!self || self->m_generation != sessionGen) return;
+        if (!ok || !self->session()) {
+            self->setSavingProduct(false);
+            self->notice(self->m_hooks.friendlyError(err, code));
+            return;
+        }
+        self->session()->updateProductCatalog(
+            cid, productId, n, p, d, urls, createTime,
+            [self, sessionGen, cid](bool saved, const QJsonValue&, const QString& saveErr, int saveCode) {
+                if (!self || self->m_generation != sessionGen) return;
+                self->setSavingProduct(false);
+                if (!saved) {
+                    self->notice(self->m_hooks.friendlyError(saveErr, saveCode));
+                    return;
+                }
+                self->notice(self->tr("Đã cập nhật sản phẩm", "Product updated"));
+                self->selectCatalog(cid);
+            });
+    });
+    return true;
 }
 
 void BusinessTools::deleteProduct(const QString& catalogId, const QString& productId) {

@@ -9,12 +9,16 @@ Rectangle {
     objectName: "inChatSearchBar"
     property real availableHeight: 0
     property list<string> hits: []
-    property list<var> hitDetails: []
     property int cursor: -1
     readonly property string focusId: bar.cursor >= 0 && bar.cursor < bar.hits.length ? bar.hits[bar.cursor] : ""
     readonly property bool resultsOpen: searchResultsPopup.visible
     signal hitRequested()
     signal closeRequested()
+
+    ChatSearchHitModel {
+        id: hitResultsModel
+        active: searchResultsPopup.visible
+    }
 
     function focusInput(): void {
         inChatSearchInput.forceActiveFocus();
@@ -24,7 +28,7 @@ Rectangle {
     function reset(): void {
         searchResultsPopup.close();
         inChatSearchInput.text = "";
-        bar.hitDetails = [];
+        hitResultsModel.clear();
         bar.hits = [];
         bar.cursor = -1;
     }
@@ -37,11 +41,10 @@ Rectangle {
         const pre = inChatSearchInput.preeditText;
         const pos = Math.max(0, Math.min(inChatSearchInput.cursorPosition, inChatSearchInput.length));
         const q = (pre !== "")
-                  ? inChatSearchInput.text.substring(0, pos) + pre + inChatSearchInput.text.substring(pos)
+                  ? TextUtils.substring(inChatSearchInput.text, 0, pos) + pre + TextUtils.substring(inChatSearchInput.text, pos, inChatSearchInput.length)
                   : inChatSearchInput.text;
-        const details = ZaloClient.searchConversationHits(q);
-        bar.hitDetails = details;
-        bar.hits = ZaloClient.hitMsgIds(details);
+        hitResultsModel.setHitsReversed(ZaloClient.searchConversationHits(q));
+        bar.hits = hitResultsModel.msgIds;
         bar.cursor = bar.hits.length > 0 ? bar.hits.length - 1 : -1;
         if (bar.hits.length === 0) searchResultsPopup.close();
         bar.hitRequested();
@@ -118,7 +121,7 @@ Rectangle {
                 text: I18n.t("Tìm tin nhắn trong cuộc trò chuyện (không cần dấu)...",
                              "Search messages in this conversation...")
                 color: ThemeManager.secondaryTextColor
-                visible: !inChatSearchInput.text && !inChatSearchInput.preeditText && !inChatSearchInput.activeFocus
+                visible: inChatSearchInput.length === 0 && inChatSearchInput.preeditText === "" && !inChatSearchInput.activeFocus
                 anchors.verticalCenter: inChatSearchInput.verticalCenter
             }
         }
@@ -237,16 +240,16 @@ Rectangle {
                 clip: true
                 reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: searchResultsPopup.visible ? bar.hitDetails.length : 0
+                model: hitResultsModel
                 delegate: Rectangle {
                     id: resultRow
                     required property int index
-                    SearchHitView {
-                        id: hitView
-                        source: bar.hitDetails[bar.hitDetails.length - 1 - resultRow.index] || ({})
-                    }
+                    required property string avatar
+                    required property string senderName
+                    required property string text
+                    required property real ts
                     readonly property bool current: bar.hits.length - 1 - bar.cursor === resultRow.index
-                    width: ListView.view.width
+                    width: searchResultsList.width
                     height: Theme.dp(60)
                     color: resultRow.current ? ThemeManager.selectedColor
                            : (resultHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
@@ -254,10 +257,10 @@ Rectangle {
                     TapHandler { onTapped: bar.openSearchHitAt(resultRow.index) }
                     SearchHitRow {
                         anchors.fill: parent
-                        avatarUrl: hitView.avatar
-                        title: hitView.senderName
-                        subtitle: hitView.text
-                        dateText: TextUtils.searchDate(hitView.ts)
+                        avatarUrl: resultRow.avatar
+                        title: resultRow.senderName
+                        subtitle: resultRow.text
+                        dateText: TextUtils.searchDate(resultRow.ts)
                     }
                 }
             }

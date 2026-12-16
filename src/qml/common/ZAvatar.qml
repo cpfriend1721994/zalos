@@ -39,7 +39,16 @@ Item {
     readonly property bool countCell: root.memberCount > 4
 
     function paletteColor(key: string): color {
-        return TextUtils.avatarPaletteColor(key, ThemeManager.inputFillHoverColor);
+        if (key === "") return ThemeManager.inputFillHoverColor;
+        switch (TextUtils.paletteIndex(key)) {
+        case 0: return "#0284C7";
+        case 1: return "#059669";
+        case 2: return "#EA580C";
+        case 3: return "#DC2626";
+        case 4: return "#7C3AED";
+        case 5: return "#2563EB";
+        default: return "#0D9488";
+        }
     }
 
     function initials(text: string): string {
@@ -50,7 +59,7 @@ Item {
         anchors.fill: parent
         radius: width / 2
         visible: (!root.hasImage || avatarImage.opacity < 1.0) && !root.composite
-        color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? "#0068FF" : root.paletteColor(root.name || ""))
+        color: root.imagePending ? root.placeholderColor : (root.isMyDocs ? "#0068FF" : root.paletteColor(root.name))
 
         ZText {
             anchors.centerIn: parent

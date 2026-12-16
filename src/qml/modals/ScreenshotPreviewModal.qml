@@ -266,7 +266,7 @@ Item {
                     y: previewImage.y + root.selY
                     width: root.selW
                     height: root.selH
-                    color: root.mode === "crop" ? "transparent" : Qt.alpha(Theme.warningColor, 0.2)
+                    color: root.mode === "crop" ? "transparent" : ThemeManager.warningTintColor
                     border.color: root.mode === "crop" ? Theme.zaloBlue : Theme.warningColor
                     border.width: 2
                     radius: Theme.dp(2)

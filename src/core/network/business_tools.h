@@ -48,11 +48,26 @@ class BusinessTools : public QObject {
     Q_PROPERTY(QStringList autoReplyTimeLabels READ autoReplyTimeLabels CONSTANT FINAL)
     Q_PROPERTY(int autoReplyTimeStep READ autoReplyTimeStep CONSTANT FINAL)
     Q_PROPERTY(int selectedProductCount READ selectedProductCount NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(int limitProductName READ limitProductName NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitDescription READ limitDescription NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitCatalogName READ limitCatalogName NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitPriceDigits READ limitPriceDigits NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int priceMaxLength READ priceMaxLength NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitPhotosPerProduct READ limitPhotosPerProduct NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitProductsPerCatalog READ limitProductsPerCatalog NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitTotalProducts READ limitTotalProducts NOTIFY dataChanged FINAL)
+    Q_PROPERTY(int limitTotalCatalogs READ limitTotalCatalogs NOTIFY dataChanged FINAL)
+    Q_PROPERTY(qint64 limitPhotoSize READ limitPhotoSize NOTIFY dataChanged FINAL)
+    Q_PROPERTY(QStringList productFormPhotos READ productFormPhotos NOTIFY productFormChanged FINAL)
+    Q_PROPERTY(int productFormPhotoCount READ productFormPhotoCount NOTIFY productFormChanged FINAL)
+    Q_PROPERTY(bool canAddProductPhoto READ canAddProductPhoto NOTIFY productFormChanged FINAL)
+    Q_PROPERTY(bool savingProduct READ savingProduct NOTIFY productFormChanged FINAL)
 
 public:
     struct Hooks : ServiceHooks {
         std::function<QString()> myUid;
         std::function<QString()> language;
+        std::function<void(const QString&)> copyText;
     };
 
     BusinessTools(Hooks hooks, Platform::UiState* ui, QObject* parent = nullptr);
@@ -64,7 +79,7 @@ public:
     bool packageActive() const;
     QString packageTitle() const;
     QString packageSubtitle() const;
-    void setPackage(bool has, const QString& name);
+    void setPackage(bool has, const QString& name, int pkgId = 0);
     bool loading() const { return m_loading; }
     Views::BusinessProfileView* profileView() const { return m_profileView; }
     QQmlListProperty<Views::BusinessCatalogView> catalogs() { return m_catalogs.qmlProperty(this); }
@@ -79,6 +94,20 @@ public:
     QStringList autoReplyTimeLabels() const;
     int autoReplyTimeStep() const { return kAutoReplyTimeStep; }
     int selectedProductCount() const;
+    int limitProductName() const;
+    int limitDescription() const;
+    int limitCatalogName() const;
+    int limitPriceDigits() const;
+    int priceMaxLength() const;
+    int limitPhotosPerProduct() const;
+    int limitProductsPerCatalog() const;
+    int limitTotalProducts() const;
+    int limitTotalCatalogs() const;
+    qint64 limitPhotoSize() const;
+    QStringList productFormPhotos() const { return m_formPhotos; }
+    int productFormPhotoCount() const { return static_cast<int>(m_formPhotos.size()); }
+    bool canAddProductPhoto() const { return m_formPhotos.size() < limitPhotosPerProduct(); }
+    bool savingProduct() const { return m_savingProduct; }
     static QPair<qint64, qint64> autoReplyWindow(bool allDay, int startMinute, int endMinute, const QDateTime& now);
 
     Q_INVOKABLE void open();
@@ -91,11 +120,19 @@ public:
     Q_INVOKABLE void createCatalog(const QString& name);
     Q_INVOKABLE void updateCatalog(const QString& catalogId, const QString& name);
     Q_INVOKABLE void deleteCatalog(const QString& catalogId);
-    Q_INVOKABLE void createProduct(const QString& catalogId, const QString& name,
+    Q_INVOKABLE bool createProduct(const QString& catalogId, const QString& name,
                                    const QString& price, const QString& description);
-    Q_INVOKABLE void updateProduct(const QString& catalogId, const QString& productId,
+    Q_INVOKABLE bool updateProduct(const QString& catalogId, const QString& productId,
                                    const QString& name, const QString& price,
                                    const QString& description, qint64 createTime);
+    Q_INVOKABLE bool checkCanCreateCatalog();
+    Q_INVOKABLE bool checkCanDeleteCatalog();
+    Q_INVOKABLE bool checkCanCreateProduct(const QString& catalogId);
+    Q_INVOKABLE void beginProductForm(const QString& productId);
+    Q_INVOKABLE bool addProductPhoto(const QString& fileUrl);
+    Q_INVOKABLE void removeProductPhoto(int index);
+    Q_INVOKABLE QString catalogShareLink(const QString& catalogId) const;
+    Q_INVOKABLE void copyCatalogLink(const QString& catalogId);
     Q_INVOKABLE void deleteProduct(const QString& catalogId, const QString& productId);
     Q_INVOKABLE void deleteProducts(const QString& catalogId, const QStringList& productIds);
     Q_INVOKABLE void setProductSelected(const QString& productId, bool selected);
@@ -115,6 +152,8 @@ signals:
     void packageChanged();
     void dataChanged();
     void selectionChanged();
+    void productFormChanged();
+    void limitReached(const QString& title, const QString& message);
 
 private:
     ZaloSession* session() const;
@@ -133,6 +172,13 @@ private:
     void applyProducts(const QVariantList& items, const QString& catalogId);
     void applyAutoReplies(const QVariantList& rules);
     bool autoReplyRangeValid(bool allDay, int startMinute, int endMinute) const;
+    int currentPkgId() const;
+    int catalogLimit(const QString& key, int fallback, bool packageOverride) const;
+    int totalProductCount() const;
+    bool productFieldsValid(const QString& name, const QString& price, const QString& description) const;
+    void clearProductForm();
+    void setSavingProduct(bool saving);
+    void resolveProductPhotos(const QStringList& photos, std::function<void(bool, const QStringList&, const QString&, int)> done);
 
     static constexpr int kCatalogPageLimit = 20;
     static constexpr int kMaxCatalogPages = 25;
@@ -159,6 +205,11 @@ private:
     bool m_catalogRegisterTried{false};
     bool m_catalogBusyRetried{false};
     quint64 m_generation{0};
+    int m_pkgId{0};
+    QStringList m_formPhotos;
+    QString m_formProductId;
+    bool m_formOpen{false};
+    bool m_savingProduct{false};
 };
 
 }

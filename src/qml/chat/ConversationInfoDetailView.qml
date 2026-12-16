@@ -18,7 +18,6 @@ Item {
 
     property bool searchOpen: false
     property string searchQuery: ""
-    readonly property list<var> emptyItems: []
 
     signal backRequested()
     signal addReminderRequested()
@@ -26,22 +25,34 @@ Item {
     signal openViewerRequested(string msgId)
     signal memberMenuRequested(Item anchor, string id, string name, string role)
 
-    readonly property list<var> sourceItems: {
-        switch (detail.section) {
-        case "reminders": return detail.reminders;
-        case "members": return detail.members;
-        case "media": return detail.sharedMedia;
-        case "files": return detail.sharedFiles;
-        case "links": return detail.sharedLinks;
-        default: return detail.emptyItems;
-        }
+    readonly property ConversationSharedModel sharedStore: ConversationSharedModel {
+        id: sharedStore
+        english: I18n.currentLanguage === "en"
     }
 
-    readonly property list<var> filteredItems: TextUtils.filterInfoItems(detail.sourceItems, detail.section, detail.searchQuery)
+    readonly property ConversationSharedFilterModel filteredModel: ConversationSharedFilterModel {
+        id: filteredModel
+        source: detail.sharedStore
+        category: detail.section
+        searchQuery: detail.searchQuery
+    }
+
+    onRemindersChanged: detail.sharedStore.setCategoryItems("reminders", detail.reminders)
+    onMembersChanged: detail.sharedStore.setCategoryItems("members", detail.members)
+    onSharedMediaChanged: detail.sharedStore.setCategoryItems("media", detail.sharedMedia)
+    onSharedFilesChanged: detail.sharedStore.setCategoryItems("files", detail.sharedFiles)
+    onSharedLinksChanged: detail.sharedStore.setCategoryItems("links", detail.sharedLinks)
+    Component.onCompleted: {
+        detail.sharedStore.setCategoryItems("reminders", detail.reminders);
+        detail.sharedStore.setCategoryItems("members", detail.members);
+        detail.sharedStore.setCategoryItems("media", detail.sharedMedia);
+        detail.sharedStore.setCategoryItems("files", detail.sharedFiles);
+        detail.sharedStore.setCategoryItems("links", detail.sharedLinks);
+    }
 
     readonly property int displayCount: detail.section === "members"
         ? Math.max(detail.totalMemberCount, detail.members.length)
-        : detail.sourceItems.length
+        : detail.filteredModel.sourceCount
 
     readonly property string sectionTitle: {
         switch (detail.section) {
@@ -185,7 +196,7 @@ Item {
             ZEmptyState {
                 anchors.centerIn: detailBody
                 width: Math.min(detailBody.width - Theme.dp(32), Theme.dp(260))
-                visible: detail.filteredItems.length === 0
+                visible: detail.filteredModel.count === 0
                 iconName: detail.searchQuery !== "" ? "search" : detail.emptyIcon
                 title: detail.searchQuery !== ""
                        ? I18n.t("Không tìm thấy kết quả", "No matching results")
@@ -197,7 +208,7 @@ Item {
 
             ListView {
                 id: remindersList
-                visible: detail.section === "reminders" && detail.filteredItems.length > 0
+                visible: detail.section === "reminders" && detail.filteredModel.count > 0
                 anchors.fill: parent
                 anchors.margins: Theme.dp(10)
                 spacing: Theme.dp(4)
@@ -205,7 +216,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                model: VariantRowModel { rows: detail.section === "reminders" ? detail.filteredItems : detail.emptyItems }
+                model: detail.section === "reminders" ? detail.filteredModel : null
                 delegate: Rectangle {
                     id: remItem
                     required property string title
@@ -267,7 +278,7 @@ Item {
 
             ListView {
                 id: membersList
-                visible: detail.section === "members" && detail.filteredItems.length > 0
+                visible: detail.section === "members" && detail.filteredModel.count > 0
                 anchors.fill: parent
                 anchors.margins: Theme.dp(10)
                 spacing: Theme.dp(2)
@@ -275,19 +286,19 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                model: detail.section === "members" ? detail.filteredItems : detail.emptyItems
+                model: detail.section === "members" ? detail.filteredModel : null
                 delegate: Rectangle {
                     id: memberItem
-                    required property var modelData
-                    MemberView {
-                        id: memberView
-                        source: memberItem.modelData
-                    }
-                    readonly property string memberId: memberView.memberId
-                    readonly property string memberName: memberView.memberName
-                    readonly property string memberAvatar: memberView.memberAvatar
-                    readonly property string memberRole: memberView.memberRole || "member"
-                    readonly property bool memberIsMe: memberView.memberIsMe
+                    required property string id
+                    required property string name
+                    required property string avatar
+                    required property string role
+                    required property bool isMe
+                    readonly property string memberId: memberItem.id
+                    readonly property string memberName: memberItem.name
+                    readonly property string memberAvatar: memberItem.avatar
+                    readonly property string memberRole: memberItem.role !== "" ? memberItem.role : "member"
+                    readonly property bool memberIsMe: memberItem.isMe
                     readonly property bool canManage: !memberItem.memberIsMe
                         && (detail.myRole === "owner" || (detail.myRole === "admin" && memberItem.memberRole === "member"))
                     width: membersList.width
@@ -354,7 +365,7 @@ Item {
 
             GridView {
                 id: mediaGrid
-                visible: detail.section === "media" && detail.filteredItems.length > 0
+                visible: detail.section === "media" && detail.filteredModel.count > 0
                 anchors.fill: parent
                 anchors.margins: Theme.dp(12)
                 readonly property int cols: 4
@@ -365,14 +376,12 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                model: detail.section === "media" ? detail.filteredItems : detail.emptyItems
+                model: detail.section === "media" ? detail.filteredModel : null
                 delegate: Item {
                     id: mediaCell
-                    required property var modelData
-                    SharedMediaView {
-                        id: mediaView
-                        source: mediaCell.modelData
-                    }
+                    required property string msgId
+                    required property string thumb
+                    required property bool isVideo
                     width: mediaGrid.cellWidth - mediaGrid.gap
                     height: mediaGrid.cellHeight - mediaGrid.gap
                     Rectangle {
@@ -381,7 +390,7 @@ Item {
                         color: Theme.mediaPlaceholder
                         ZIcon {
                             anchors.centerIn: parent
-                            visible: mediaThumb.status !== Image.Ready && !mediaView.isVideo
+                            visible: mediaThumb.status !== Image.Ready && !mediaCell.isVideo
                             name: "image"
                             size: 20
                             color: ThemeManager.secondaryTextColor
@@ -390,14 +399,14 @@ Item {
                     Image {
                         id: mediaThumb
                         anchors.fill: parent
-                        source: mediaView.thumb !== "" ? MediaSource.toSource(mediaView.thumb) : ""
+                        source: mediaCell.thumb !== "" ? MediaSource.toSource(mediaCell.thumb) : ""
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 180
                         clip: true
                     }
                     ZIcon {
-                        visible: mediaView.isVideo
+                        visible: mediaCell.isVideo
                         anchors.centerIn: parent
                         name: "play"
                         size: 20
@@ -406,14 +415,14 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: detail.openViewerRequested(mediaView.msgId)
+                        onClicked: detail.openViewerRequested(mediaCell.msgId)
                     }
                 }
             }
 
             ListView {
                 id: filesList
-                visible: detail.section === "files" && detail.filteredItems.length > 0
+                visible: detail.section === "files" && detail.filteredModel.count > 0
                 anchors.fill: parent
                 anchors.margins: Theme.dp(10)
                 spacing: Theme.dp(4)
@@ -421,14 +430,11 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                model: detail.section === "files" ? detail.filteredItems : detail.emptyItems
+                model: detail.section === "files" ? detail.filteredModel : null
                 delegate: Rectangle {
                     id: fileItem
-                    required property var modelData
-                    SharedLinkView {
-                        id: fileView
-                        source: fileItem.modelData
-                    }
+                    required property string title
+                    required property string url
                     width: filesList.width
                     height: Theme.dp(44)
                     radius: Theme.dp(6)
@@ -441,7 +447,7 @@ Item {
                         ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
                         ZText {
                             Layout.fillWidth: true
-                            text: fileView.title
+                            text: fileItem.title
                             elide: Text.ElideMiddle
                             font.pixelSize: Theme.fontBody
                         }
@@ -451,14 +457,14 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.openFileMessage(fileView.url, fileView.title)
+                        onClicked: ZaloClient.openFileMessage(fileItem.url, fileItem.title)
                     }
                 }
             }
 
             ListView {
                 id: linksList
-                visible: detail.section === "links" && detail.filteredItems.length > 0
+                visible: detail.section === "links" && detail.filteredModel.count > 0
                 anchors.fill: parent
                 anchors.margins: Theme.dp(10)
                 spacing: Theme.dp(4)
@@ -466,14 +472,11 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-                model: detail.section === "links" ? detail.filteredItems : detail.emptyItems
+                model: detail.section === "links" ? detail.filteredModel : null
                 delegate: Rectangle {
                     id: linkItem
-                    required property var modelData
-                    SharedLinkView {
-                        id: linkView
-                        source: linkItem.modelData
-                    }
+                    required property string title
+                    required property string url
                     width: linksList.width
                     height: Math.max(Theme.dp(46), linkCol.implicitHeight + Theme.dp(10))
                     radius: Theme.dp(6)
@@ -490,15 +493,15 @@ Item {
                             spacing: 1
                             ZText {
                                 Layout.fillWidth: true
-                                text: linkView.title
+                                text: linkItem.title
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontBody
                                 color: Theme.linkColor
                             }
                             ZText {
                                 Layout.fillWidth: true
-                                visible: linkView.url !== "" && linkView.url !== linkView.title
-                                text: linkView.url
+                                visible: linkItem.url !== "" && linkItem.url !== linkItem.title
+                                text: linkItem.url
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.fontCaption
                                 color: ThemeManager.secondaryTextColor
@@ -510,7 +513,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.openLink(linkView.url)
+                        onClicked: ZaloClient.openLink(linkItem.url)
                     }
                 }
             }

@@ -38,14 +38,17 @@ ColumnLayout {
     readonly property string actionText: I18n.t(root.pollTextVi, root.pollTextEn)
     readonly property string shortQuestion: root.question.length > 50 ? TextUtils.substring(root.question, 0, 50) + "…" : root.question
     readonly property real cardWidth: Math.min(Theme.dp(360), root.availableWidth - Theme.dp(48))
-    readonly property bool canPick: root.loaded && ZaloClient.pollRevision >= 0 && ZaloClient.pollCanPick(root.pollId)
-    readonly property bool multiChoice: ZaloClient.pollRevision >= 0 && ZaloClient.pollMultiChoice(root.pollId)
-    readonly property bool joined: ZaloClient.pollRevision >= 0 && ZaloClient.pollJoined(root.pollId)
-    property list<var> pickedIds
+    readonly property bool canPick: root.loaded && root.poll.canVote
+    readonly property bool multiChoice: root.poll.allowMultiChoices
+    readonly property bool joined: root.poll.joined
     readonly property list<string> noOptions: []
     readonly property list<var> noVoted: []
-    property bool pickDirty: false
-    readonly property bool hasChange: !root.sameAsSaved()
+    readonly property bool hasChange: draft.hasChange
+
+    PollVoteDraft {
+        id: draft
+        poll: root.poll
+    }
 
     spacing: 8
 
@@ -60,54 +63,20 @@ ColumnLayout {
         if (root.action === "view") return I18n.t("Xem lựa chọn", "View options");
         return I18n.t("Bình chọn", "Vote");
     }
-    function syncPicked(): void {
-        if (root.pickDirty || !root.loaded) return;
-        root.pickedIds = TextUtils.votedOptionIds(root.poll.options);
-    }
-    function sameAsSaved(): bool {
-        const opts = root.poll.options;
-        let savedCount = 0;
-        for (let i = 0; i < opts.length; ++i) {
-            if (!opts[i].voted) continue;
-            savedCount++;
-            if (!root.isPicked(opts[i].optionId)) return false;
-        }
-        return savedCount === root.pickedIds.length;
-    }
-    function isPicked(id: int): bool {
-        for (let i = 0; i < root.pickedIds.length; ++i) {
-            if (root.pickedIds[i] === id) return true;
-        }
-        return false;
-    }
-    function pick(id: int): void {
-        if (!root.canPick || id <= 0) return;
-        if (root.multiChoice) root.pickedIds = TextUtils.toggledInt(root.pickedIds, id);
-        else root.pickedIds = TextUtils.exclusiveInt(root.pickedIds, id);
-        root.pickDirty = true;
-    }
     function submitPicked(): void {
         if (!root.canPick) {
             root.openDialog(false);
             return;
         }
-        if (root.pickedIds.length === 0 && !root.joined) return;
-        ZaloClient.submitPollChoices(root.pollId, root.pickedIds, root.noOptions, root.noVoted);
-        root.pickDirty = false;
+        if (!draft.canSubmit()) return;
+        const ids = draft.selectedIds();
+        ZaloClient.submitPollChoices(root.pollId, ids, root.noOptions, root.noVoted);
+        draft.markClean();
     }
 
     Component.onCompleted: root.refresh()
-    onPollIdChanged: {
-        root.pickDirty = false;
-        root.pickedIds = [];
-        root.syncPicked();
-        root.refresh();
-    }
+    onPollIdChanged: root.refresh()
     onShowCardChanged: root.refresh()
-    Connections {
-        target: root.poll
-        function onChanged(): void { root.syncPicked(); }
-    }
 
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
@@ -250,7 +219,7 @@ ColumnLayout {
                     id: optRow
                     required property int index
                     readonly property PollOptionView option: root.poll.options[optRow.index]
-                    readonly property bool picked: root.isPicked(optRow.option.optionId)
+                    readonly property bool picked: draft.revision >= 0 && draft.isSelected(optRow.option.optionId)
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
                     radius: Theme.dp(8)
@@ -310,7 +279,7 @@ ColumnLayout {
                         enabled: root.canPick
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.pick(optRow.option.optionId)
+                        onClicked: draft.toggle(optRow.option.optionId)
                     }
                 }
             }

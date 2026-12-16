@@ -275,6 +275,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool kikiAvailable READ kikiAvailable NOTIFY kikiStateChanged FINAL)
     Q_PROPERTY(QString kikiUrl READ kikiUrl NOTIFY kikiStateChanged FINAL)
+    Q_PROPERTY(QString kikiState READ kikiState NOTIFY kikiStateChanged FINAL)
     Q_PROPERTY(bool displayOnRecommendFriend READ displayOnRecommendFriend NOTIFY serverSettingsChanged FINAL)
 
     Q_PROPERTY(QVariantList groupInvites READ groupInvites NOTIFY groupInvitesChanged FINAL)
@@ -749,6 +750,8 @@ public:
     int viewBirthday() const { return m_serverSettings.value("view_birthday", 1); }
     bool kikiAvailable() const;
     QString kikiUrl() const;
+    QString kikiState() const { return m_kikiState; }
+    Q_INVOKABLE void openKiki();
     Q_INVOKABLE void loadServerSettings();
     Q_INVOKABLE void setServerSetting(const QString& type, int value);
 
@@ -1645,6 +1648,8 @@ private:
     QString m_mapProvider{QStringLiteral("google")};
     bool m_showBusinessButton{true};
     bool m_showKikiButton{true};
+    QString m_kikiState{QStringLiteral("idle")};
+    void setKikiState(const QString& state);
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};
     bool m_hardwareAccelerationFailed{false};

@@ -3,6 +3,7 @@
 #include "views/view_list_pool.h"
 
 #include <QList>
+#include <QMetaType>
 #include <QObject>
 #include <QString>
 #include <QVariant>
@@ -92,10 +93,41 @@ private:
     QVariant m_stickerInfo;
 };
 
+struct MediaRunCell {
+    Q_GADGET
+    Q_PROPERTY(qreal x MEMBER x CONSTANT)
+    Q_PROPERTY(qreal y MEMBER y CONSTANT)
+    Q_PROPERTY(qreal width MEMBER width CONSTANT)
+    Q_PROPERTY(qreal height MEMBER height CONSTANT)
+    Q_PROPERTY(Zalos::Core::Views::MediaTileView* tile MEMBER tile CONSTANT)
+
+public:
+    qreal x{0.0};
+    qreal y{0.0};
+    qreal width{0.0};
+    qreal height{0.0};
+    MediaTileView* tile{nullptr};
+    friend bool operator==(const MediaRunCell&, const MediaRunCell&) = default;
+};
+
+struct MediaRunLayout {
+    Q_GADGET
+    Q_PROPERTY(qreal width MEMBER width CONSTANT)
+    Q_PROPERTY(qreal height MEMBER height CONSTANT)
+    Q_PROPERTY(QList<Zalos::Core::Views::MediaRunCell> cells MEMBER cells CONSTANT)
+
+public:
+    qreal width{0.0};
+    qreal height{0.0};
+    QList<MediaRunCell> cells;
+    friend bool operator==(const MediaRunLayout&, const MediaRunLayout&) = default;
+};
+
 class MediaRunView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
     Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList tiles READ tiles NOTIFY changed FINAL)
 
 public:
@@ -103,14 +135,18 @@ public:
     QVariant source() const { return m_source; }
     void setSource(const QVariant& value);
     int count() const { return static_cast<int>(m_tiles.size()); }
+    int revision() const { return m_revision; }
     QVariantList tiles() const;
     Q_INVOKABLE QVariantMap layoutRun(qreal availableWidth, qreal maxHeight) const;
+    Q_INVOKABLE Zalos::Core::Views::MediaRunLayout flatLayoutRun(qreal availableWidth, qreal maxHeight,
+                                                                 bool bubbleRight = false, int revision = 0) const;
 
 signals:
     void changed();
 
 private:
     QVariant m_source;
+    int m_revision{0};
     PooledList<MediaTileView> m_tiles;
 };
 
@@ -254,3 +290,6 @@ private:
 };
 
 }
+
+Q_DECLARE_METATYPE(Zalos::Core::Views::MediaRunCell)
+Q_DECLARE_METATYPE(Zalos::Core::Views::MediaRunLayout)

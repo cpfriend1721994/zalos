@@ -122,6 +122,15 @@ QString EmojiRowList::insertTextAt(int row, int col) const {
     return m_rows.at(row)->insertTextAt(col);
 }
 
+int EmojiRowList::nextContentRow(int start, int step) const {
+    if (step == 0) return -1;
+    for (int row = start; row >= 0 && row < m_rows.size(); row += step) {
+        const EmojiRowView* entry = m_rows.at(row);
+        if (!entry->isHeader() && entry->cellCount() > 0) return row;
+    }
+    return -1;
+}
+
 StickerCategoryView::StickerCategoryView(QObject* parent) : QObject(parent) {}
 
 void StickerCategoryView::apply(const QVariantMap& map) {
@@ -297,6 +306,254 @@ void AnnotationStrokes::removeLast() {
 void AnnotationStrokes::clear() {
     m_strokes.clear();
     emit changed();
+}
+
+GifGridModel::GifGridModel(QObject* parent) : QAbstractListModel(parent) {}
+
+int GifGridModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() || !m_active ? 0 : static_cast<int>(m_items.size());
+}
+
+QVariant GifGridModel::data(const QModelIndex& index, int role) const {
+    if (!m_active || !index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
+    const Entry& entry = m_items.at(index.row());
+    switch (role) {
+    case GifIdRole: return entry.gifId;
+    case PreviewRole: return entry.preview;
+    case UrlRole: return entry.url;
+    case GifWidthRole: return entry.width;
+    case GifHeightRole: return entry.height;
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> GifGridModel::roleNames() const {
+    return {{GifIdRole, QByteArrayLiteral("gifId")},
+            {PreviewRole, QByteArrayLiteral("preview")},
+            {UrlRole, QByteArrayLiteral("url")},
+            {GifWidthRole, QByteArrayLiteral("gifWidth")},
+            {GifHeightRole, QByteArrayLiteral("gifHeight")}};
+}
+
+void GifGridModel::setSource(const QVariantList& value) {
+    if (m_source == value) return;
+    if (m_active) beginResetModel();
+    m_source = value;
+    m_items.clear();
+    m_items.reserve(value.size());
+    for (const QVariant& item : value) {
+        const QVariantMap map = item.toMap();
+        m_items.append(Entry{
+            textOf(map, QStringLiteral("id")),
+            textOf(map, QStringLiteral("preview")),
+            textOf(map, QStringLiteral("url")),
+            intOr(map, QStringLiteral("width"), 0),
+            intOr(map, QStringLiteral("height"), 0),
+        });
+    }
+    if (m_active) endResetModel();
+    emit sourceChanged();
+    if (m_active) emit countChanged();
+}
+
+void GifGridModel::setActive(bool active) {
+    if (m_active == active) return;
+    const int prevCount = count();
+    if (!m_items.isEmpty()) beginResetModel();
+    m_active = active;
+    if (!m_items.isEmpty()) endResetModel();
+    emit activeChanged();
+    if (prevCount != count()) emit countChanged();
+}
+
+StickerGridModel::StickerGridModel(QObject* parent) : QAbstractListModel(parent) {}
+
+int StickerGridModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() || !m_active ? 0 : static_cast<int>(m_items.size());
+}
+
+QVariant StickerGridModel::data(const QModelIndex& index, int role) const {
+    if (!m_active || !index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
+    const Entry& entry = m_items.at(index.row());
+    switch (role) {
+    case StickerIdRole: return entry.stickerId;
+    case CateIdRole: return entry.cateId;
+    case StickerTypeRole: return entry.stickerType;
+    case UrlRole: return entry.url;
+    case AnimatedUrlRole: return entry.animatedUrl;
+    case SpriteUrlRole: return entry.spriteUrl;
+    case FramesRole: return entry.frames;
+    case DurationRole: return entry.duration;
+    case StickerTextRole: return entry.stickerText;
+    case StickerDataRole: return QVariant::fromValue(entry.raw);
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> StickerGridModel::roleNames() const {
+    return {{StickerIdRole, QByteArrayLiteral("stickerId")},
+            {CateIdRole, QByteArrayLiteral("cateId")},
+            {StickerTypeRole, QByteArrayLiteral("stickerType")},
+            {UrlRole, QByteArrayLiteral("url")},
+            {AnimatedUrlRole, QByteArrayLiteral("animatedUrl")},
+            {SpriteUrlRole, QByteArrayLiteral("spriteUrl")},
+            {FramesRole, QByteArrayLiteral("frames")},
+            {DurationRole, QByteArrayLiteral("duration")},
+            {StickerTextRole, QByteArrayLiteral("stickerText")},
+            {StickerDataRole, QByteArrayLiteral("stickerData")}};
+}
+
+void StickerGridModel::setSource(const QVariantList& value) {
+    if (m_source == value) return;
+    if (m_active) beginResetModel();
+    m_source = value;
+    m_items.clear();
+    m_items.reserve(value.size());
+    for (const QVariant& item : value) {
+        const QVariantMap map = item.toMap();
+        m_items.append(Entry{
+            textOf(map, QStringLiteral("id")),
+            intOr(map, QStringLiteral("cateId"), 0),
+            intOr(map, QStringLiteral("type"), 0),
+            textOf(map, QStringLiteral("url")),
+            textOf(map, QStringLiteral("animatedUrl")),
+            textOf(map, QStringLiteral("spriteUrl")),
+            intOr(map, QStringLiteral("frames"), 1),
+            intOr(map, QStringLiteral("duration"), 100),
+            textOf(map, QStringLiteral("text")),
+            map,
+        });
+    }
+    if (m_active) endResetModel();
+    emit sourceChanged();
+    if (m_active) emit countChanged();
+}
+
+void StickerGridModel::setActive(bool active) {
+    if (m_active == active) return;
+    const int prevCount = count();
+    if (!m_items.isEmpty()) beginResetModel();
+    m_active = active;
+    if (!m_items.isEmpty()) endResetModel();
+    emit activeChanged();
+    if (prevCount != count()) emit countChanged();
+}
+
+QVariantMap StickerGridModel::rawAt(int index) const {
+    if (index < 0 || index >= m_items.size()) return {};
+    return m_items.at(index).raw;
+}
+
+KikiChatModel::KikiChatModel(QObject* parent) : QAbstractListModel(parent) {}
+
+int KikiChatModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() ? 0 : static_cast<int>(m_entries.size());
+}
+
+QVariant KikiChatModel::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_entries.size()) return {};
+    const Entry& entry = m_entries.at(index.row());
+    switch (role) {
+    case IsUserRole: return entry.isUser;
+    case TextRole: return entry.text;
+    case IsNoticeRole: return entry.isNotice;
+    case TemplateTitleRole: return entry.templateTitle;
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> KikiChatModel::roleNames() const {
+    return {{IsUserRole, QByteArrayLiteral("isUser")},
+            {TextRole, QByteArrayLiteral("text")},
+            {IsNoticeRole, QByteArrayLiteral("isNotice")},
+            {TemplateTitleRole, QByteArrayLiteral("templateTitle")}};
+}
+
+void KikiChatModel::appendMessage(bool isUser, const QString& text, bool isNotice, const QString& templateTitle) {
+    const int row = static_cast<int>(m_entries.size());
+    beginInsertRows(QModelIndex(), row, row);
+    m_entries.append(Entry{isUser, text, isNotice, templateTitle});
+    endInsertRows();
+    emit countChanged();
+}
+
+void KikiChatModel::clear() {
+    if (m_entries.isEmpty()) return;
+    beginResetModel();
+    m_entries.clear();
+    endResetModel();
+    emit countChanged();
+}
+
+ChatSearchHitModel::ChatSearchHitModel(QObject* parent) : QAbstractListModel(parent) {}
+
+int ChatSearchHitModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() || !m_active ? 0 : static_cast<int>(m_hits.size());
+}
+
+QVariant ChatSearchHitModel::data(const QModelIndex& index, int role) const {
+    if (!m_active || !index.isValid() || index.row() < 0 || index.row() >= m_hits.size()) return {};
+    const Entry& entry = m_hits.at(index.row());
+    switch (role) {
+    case MsgIdRole: return entry.msgId;
+    case AvatarRole: return entry.avatar;
+    case SenderNameRole: return entry.senderName;
+    case TextRole: return entry.text;
+    case TsRole: return entry.ts;
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> ChatSearchHitModel::roleNames() const {
+    return {{MsgIdRole, QByteArrayLiteral("msgId")},
+            {AvatarRole, QByteArrayLiteral("avatar")},
+            {SenderNameRole, QByteArrayLiteral("senderName")},
+            {TextRole, QByteArrayLiteral("text")},
+            {TsRole, QByteArrayLiteral("ts")}};
+}
+
+void ChatSearchHitModel::setActive(bool active) {
+    if (m_active == active) return;
+    const int prevCount = count();
+    if (!m_hits.isEmpty()) beginResetModel();
+    m_active = active;
+    if (!m_hits.isEmpty()) endResetModel();
+    emit activeChanged();
+    if (prevCount != count()) emit countChanged();
+}
+
+void ChatSearchHitModel::setHitsReversed(const QVariantList& hits) {
+    if (m_active) beginResetModel();
+    m_hits.clear();
+    m_msgIds.clear();
+    m_hits.reserve(hits.size());
+    m_msgIds.reserve(hits.size());
+    for (qsizetype i = 0; i < hits.size(); ++i) {
+        m_msgIds.append(textOf(hits.at(i).toMap(), QStringLiteral("msgId")));
+    }
+    for (qsizetype i = hits.size() - 1; i >= 0; --i) {
+        const QVariantMap map = hits.at(i).toMap();
+        m_hits.append(Entry{
+            textOf(map, QStringLiteral("msgId")),
+            textOf(map, QStringLiteral("avatar")),
+            textOf(map, QStringLiteral("senderName")),
+            textOf(map, QStringLiteral("text")),
+            numberOf(map, QStringLiteral("ts")),
+        });
+    }
+    if (m_active) endResetModel();
+    emit hitsChanged();
+    if (m_active) emit countChanged();
+}
+
+void ChatSearchHitModel::clear() {
+    if (m_hits.isEmpty() && m_msgIds.isEmpty()) return;
+    if (m_active) beginResetModel();
+    m_hits.clear();
+    m_msgIds.clear();
+    if (m_active) endResetModel();
+    emit hitsChanged();
+    if (m_active) emit countChanged();
 }
 
 }

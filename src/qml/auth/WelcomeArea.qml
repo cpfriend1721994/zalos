@@ -15,6 +15,18 @@ Rectangle {
     readonly property bool showChevrons: width >= 480
     readonly property int sideMargin: showChevrons ? 80 : 16
 
+    ShortcutLayout {
+        id: shortcutLayout
+    }
+    readonly property list<string> emptyKeyParts: []
+    readonly property int discoverCount: (root.slideButtonText(0) !== "" ? 1 : 0)
+                                       + (root.slideButtonText(1) !== "" ? 1 : 0)
+                                       + (root.slideButtonText(2) !== "" ? 1 : 0)
+    readonly property int discoverCols: root.computeDiscoverCols()
+    readonly property int discoverRowCount: root.discoverCount > 0
+                                          ? Math.ceil(root.discoverCount / Math.max(1, root.discoverCols))
+                                          : 0
+
     function shortcutText(command: string): string {
         return ZaloClient.shortcuts.primaryText(command);
     }
@@ -24,36 +36,24 @@ Rectangle {
         return keys !== "" ? keys : "—";
     }
 
-    function keyParts(command: string): var {
+    function keyParts(command: string): list<string> {
         const keys = root.shortcutText(command);
-        return keys !== "" ? keys.split("+") : [];
+        if (keys === "") return root.emptyKeyParts;
+        return shortcutLayout.chipsFor(keys);
     }
 
-    function discoverRows(): var {
-        const slots = [];
-        const widths = [];
-        for (let i = 0; i < 3; ++i) {
-            if (root.slideButtonText(i).length === 0) continue;
-            slots.push(i);
-            widths.push(i === 0 ? measure0.implicitWidth : (i === 1 ? measure1.implicitWidth : measure2.implicitWidth));
-        }
-        const count = slots.length;
+    function computeDiscoverCols(): int {
+        const count = root.discoverCount;
+        if (count <= 1) return count;
         const spacing = Theme.dp(8);
-        let cols = Math.max(1, count);
-        for (; cols > 1; --cols) {
-            const colMax = [];
-            for (let c = 0; c < cols; ++c) colMax.push(0);
-            for (let i = 0; i < count; ++i) {
-                const c = i % cols;
-                if (widths[i] > colMax[c]) colMax[c] = widths[i];
-            }
-            let total = (cols - 1) * spacing;
-            for (let c = 0; c < cols; ++c) total += colMax[c];
-            if (total <= mainCol.width) break;
-        }
-        const rows = [];
-        for (let start = 0; start < count; start += cols) rows.push(slots.slice(start, start + cols));
-        return rows;
+        const maxW = mainCol.width;
+        const w0 = measure0.implicitWidth;
+        const w1 = measure1.implicitWidth;
+        const w2 = measure2.implicitWidth;
+        if (count === 2) return (w0 + spacing + w1 <= maxW) ? 2 : 1;
+        if (w0 + w1 + w2 + 2 * spacing <= maxW) return 3;
+        if (Math.max(w0, w2) + w1 + spacing <= maxW) return 2;
+        return 1;
     }
     function slideButtonText(slot: int): string {
         switch (root.currentSlide) {
@@ -1094,22 +1094,27 @@ Rectangle {
                 spacing: Theme.dp(8)
 
                 Repeater {
-                    model: root.discoverRows()
+                    model: root.discoverRowCount
                     delegate: RowLayout {
                         id: discoverRow
-                        required property var modelData
+                        required property int index
+                        readonly property int cols: Math.max(1, root.discoverCols)
+                        readonly property int startSlot: discoverRow.index * discoverRow.cols
+                        readonly property int itemCount: Math.max(0, Math.min(discoverRow.cols, root.discoverCount - discoverRow.startSlot))
                         Layout.alignment: Qt.AlignHCenter
                         spacing: Theme.dp(8)
 
                         Repeater {
-                            model: discoverRow.modelData
+                            model: discoverRow.itemCount
                             delegate: ZButton {
-                                required property int modelData
-                                objectName: "welcomeSlideButton" + modelData
+                                id: discoverBtn
+                                required property int index
+                                readonly property int slot: discoverRow.startSlot + discoverBtn.index
+                                objectName: "welcomeSlideButton" + discoverBtn.slot
                                 variant: "tonal"
-                                iconName: root.slideButtonIcon(modelData)
-                                text: root.slideButtonText(modelData)
-                                onClicked: root.runSlideButton(modelData)
+                                iconName: root.slideButtonIcon(discoverBtn.slot)
+                                text: root.slideButtonText(discoverBtn.slot)
+                                onClicked: root.runSlideButton(discoverBtn.slot)
                             }
                         }
                     }

@@ -12,10 +12,11 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 | libva, libva-drm | 2.20.0 | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (c) the libva project authors |
 | libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
 | GLib gthread (`libgthread-2.0`) | 2.80.0 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (C) the GLib team and contributors |
-| SQLite (inside `libqsqlite.so`, amalgamation pinned in `Dockerfile.ubuntu`) | 3.54.1 | Public domain | `usr/lib/zalos/qt6/plugins/sqldrivers/` | https://www.sqlite.org/copyright.html |
+| SQLite (inside `libqsqlite.so`, amalgamation pinned in `Dockerfile.ubuntu`) | 3.55.0 | Public domain | `usr/lib/zalos/qt6/plugins/sqldrivers/` | https://www.sqlite.org/copyright.html |
 | PCRE2 (inside Qt Core, Qt-bundled) | 10.49 | BSD-3-Clause with PCRE2 exception; BSD-2-Clause (JIT) | `usr/lib/zalos/qt6/lib/libQt6Core.so.6` | Copyright (c) 1997-2024 University of Cambridge and contributors |
 | libwebp (inside `libqwebp.so`, Qt-bundled) | Qt 6.12.1 build | BSD-3-Clause | `usr/lib/zalos/qt6/plugins/imageformats/` | Copyright (c) Google Inc. |
 | KDE kimageformats JPEG XL plugin (`kimg_jxl.so`, decode only) | 6.24.0 | BSD-2-Clause | `usr/lib/zalos/qt6/plugins/imageformats/` | Copyright (c) KDE contributors. Source: https://invent.kde.org/frameworks/kimageformats |
+| fcitx5-qt (`libfcitx5platforminputcontextplugin.so`, Qt input-method plugin) | 5.1.17 | BSD-3-Clause | `usr/lib/zalos/qt6/plugins/platforminputcontexts/` | Copyright (c) the fcitx5-qt authors. Source: https://github.com/fcitx/fcitx5-qt |
 | libjxl (JPEG XL, static in `kimg_jxl.so`) | 0.13.0 | BSD-3-Clause | `kimg_jxl.so` | Copyright (c) the JPEG XL Project Authors |
 | Highway (static in `kimg_jxl.so`) | 1.4.0 | Apache-2.0 | `kimg_jxl.so` | Copyright (c) the Highway Project Authors |
 | Brotli (static in `kimg_jxl.so`) | 1.2.1 | MIT | `kimg_jxl.so` | Copyright (c) the Brotli Authors |

@@ -17,10 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Member List:** clicking the member count under a group's name opens the detailed member list in conversation info.
 - **Join Requests:** group admins see a banner with the number of people waiting for approval, and "Xem" jumps to the pending list in group management; the count updates when new requests arrive.
 - **My Documents:** items can be deleted one at a time or several at once, and new Video and Voice filters sit next to the existing tabs.
+- **Product Photos:** products can have a photo picked from the computer, with Zalo's size and count limits.
+- **Catalog Limits & Sharing:** product and catalog names, descriptions and prices follow Zalo's length limits, the catalog and product count limits show a clear message, the last catalog can't be deleted, and each catalog has a copy-link button.
 - **Business Tools:** products can be deleted in bulk, and auto-reply can run all day or within a chosen time of day, including overnight.
 
 ### Changed
 
+- **Kiki Assistant:** the Kiki button appears only when Zalo enables Kiki for the account and opens the real Kiki page in the browser; the built-in sample replies were removed.
+- **Mentions:** @mentions in messages are no longer shown in bold.
 - **My Documents Search:** searching My Documents ignores Vietnamese accents, like the chat list and message search.
 
 ### Fixed
@@ -41,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Optimized
 
 - **Smaller Offline Database & Faster Backups:** compressed offline message payloads with Zstandard (keeping full compatibility with existing zlib rows), switched bulk backup and manifest JSON parsing to `yyjson`, and replaced large model lookup maps with flat `unordered_dense` tables.
+- **Native UI Offloads & Faster Networking:** replaced QML `Canvas` spinners (`BusyArcItem`) and image-annotation canvases (`AnnotationCanvasItem` with worker-thread export), flattened chat media-run grids and group-call tiles into typed C++ models, moved combo-box width measurement, message/modal selection (`SelectionSet`), shared conversation items (`ConversationSharedModel`), and modal/emoji lists to C++, precomputed `ThemeManager` color tokens for near-100% QML AOT compilation, and enabled `curl_multi` + HTTP/2 multiplexing for media downloads.
+- **Updated Bundled Libraries & Packaging:** upgraded bundled SQLite to `3.55.0` and Flatpak OpenH264 to `2.7.0`, added `zstd` build dependencies to Nix and RPM specs, and added `fcitx5-qt` licensing notices.
 - **Leaner QML Runtime:** removed `QtQuick.Effects` (`ZBlurEffect` and `ZMaskEffect`) and redundant `QtQuick.Window` imports completely, moved `ZRoundedImage` rounded-corner shaping onto background worker threads in `AvatarImageProvider` (works identically on Vulkan, OpenGL and Software renderers), and added optional Profile-Guided Optimization (`ZALOS_PGO_MODE` / `ZALOS_ENABLE_PGO`).
 - **Smoother Chat Scrolling:** replaced per-row `TextEdit` message bodies with lightweight `Text` (activating selectable `TextEdit` only on demand), gated hover action toolbars while scrolling, enabled pixmap caching and display-sized decoding for chat photos, moved image disk existence checks off the GUI thread, and preloaded cached chat history asynchronously before reaching the top.
 - **Message Reparse:** a cache upgrade step that could not start a write no longer skips those messages; it retries with a short pause.

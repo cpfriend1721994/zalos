@@ -20,42 +20,23 @@ ZDialog {
         return ZaloClient.labelRows.labelById(root.labelId);
     }
     readonly property string labelName: root.currentLabel !== null ? root.currentLabel.text : ""
-    property list<var> candidates: []
-    property var picked: ({})
-    property int pickedCount: 0
-    property string query: ""
-
-    ListModel { id: memberModel }
+    readonly property SelectionSet pickedSet: SelectionSet {}
+    readonly property LabelCandidateModel candidateModel: LabelCandidateModel {}
 
     Timer {
         id: queryDebounce
         interval: 150
-        onTriggered: root.rebuildRows()
-    }
-
-    function rebuildRows(): void {
-        const q = TextUtils.lower(TextUtils.trimmed(root.query));
-        const rows = q === "" ? root.candidates : TextUtils.rowsWithNameContaining(root.candidates, q);
-        memberModel.clear();
-        for (const row of rows) {
-            memberModel.append({ convId: row.id, convName: row.name, convAvatar: row.avatar, convIsGroup: row.isGroup });
-        }
+        onTriggered: root.candidateModel.filtered.query = searchField.text
     }
 
     function save(): void {
-        ZaloClient.labels.setMembers(root.labelId, TextUtils.keysOf(root.picked));
+        ZaloClient.labels.setMembers(root.labelId, root.pickedSet.ids());
         ZaloClient.ui.closeLabelMembers();
     }
 
     Component.onCompleted: {
-        root.candidates = ZaloClient.labelMemberCandidates();
-        const initial = ({});
-        for (const row of root.candidates) {
-            if (row.labelId === root.labelId) initial[row.id] = true;
-        }
-        root.picked = initial;
-        root.pickedCount = TextUtils.keyCount(initial);
-        root.rebuildRows();
+        root.candidateModel.setRows(ZaloClient.labelMemberCandidates());
+        root.pickedSet.replace(root.candidateModel.idsForLabel(root.labelId));
         root.open();
     }
 
@@ -65,10 +46,9 @@ ZDialog {
         Layout.fillWidth: true
         placeholderText: I18n.t("Tìm hội thoại", "Search chats")
         onTextChanged: {
-            root.query = searchField.text;
             if (searchField.text === "") {
                 queryDebounce.stop();
-                root.rebuildRows();
+                root.candidateModel.filtered.query = "";
             } else {
                 queryDebounce.restart();
             }
@@ -80,7 +60,7 @@ ZDialog {
         Layout.fillWidth: true
         font.pixelSize: Theme.fontCaption
         color: ThemeManager.secondaryTextColor
-        text: I18n.t("Đã chọn %1 hội thoại", "%1 chats selected").arg(root.pickedCount)
+        text: I18n.t("Đã chọn %1 hội thoại", "%1 chats selected").arg(root.pickedSet.count)
     }
 
     ListView {
@@ -92,23 +72,21 @@ ZDialog {
         clip: true
         reuseItems: true
         spacing: 2
-        model: memberModel
+        model: root.candidateModel.filtered
         delegate: Rectangle {
             id: memberRow
             required property string convId
             required property string convName
             required property string convAvatar
             required property bool convIsGroup
-            readonly property bool chosen: TextUtils.flagIn(root.picked, memberRow.convId)
+            readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(memberRow.convId)
             width: memberList.width
             height: Theme.dp(44)
             radius: Theme.dp(6)
             color: memberMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
             function flip(): void {
-                const next = TextUtils.toggledKey(root.picked, memberRow.convId);
-                root.picked = next;
-                root.pickedCount = TextUtils.keyCount(next);
+                root.pickedSet.toggle(memberRow.convId);
             }
 
             MouseArea {

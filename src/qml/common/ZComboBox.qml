@@ -9,31 +9,14 @@ T.ComboBox {
     property bool measureLabels: true
     property string fontFamilyRole: ""
     property string iconRole: ""
-    Item {
-        visible: false
-        Repeater {
-            id: labelRepeater
-            model: control.measureLabels ? control.model : 0
-            Text {
-                required property int index
-                textFormat: Text.PlainText
-                font: control.font
-                color: ThemeManager.textColor
-                text: control.textAt(index)
-            }
-        }
-    }
-    readonly property real longestLabelWidth: {
-        let widest = 0;
-        for (let i = 0; i < labelRepeater.count; ++i)
-            widest = Math.max(widest, labelRepeater.itemAt(i).implicitWidth);
-        return widest;
-    }
+    readonly property real longestLabelWidth: control.measureLabels && control.count > 0
+        ? TextUtils.maxModelTextWidth(control.model, control.textRole, control.font)
+        : 0
     implicitHeight: Theme.dp(34)
     property real chromeMinimumWidth: Theme.dp(160)
-    implicitWidth: Math.max(chromeMinimumWidth,
-                            Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole !== "" ? Theme.dp(24) : 0))
-    Layout.minimumWidth: implicitWidth
+    implicitWidth: Math.max(control.chromeMinimumWidth,
+                            Math.ceil(control.longestLabelWidth) + Theme.dp(10 + 26 + 8) + (control.iconRole !== "" ? Theme.dp(24) : 0))
+    Layout.minimumWidth: control.implicitWidth
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
 
@@ -46,7 +29,8 @@ T.ComboBox {
     contentItem: RowLayout {
         spacing: Theme.dp(8)
         ZIcon {
-            visible: control.iconRole !== "" && name !== ""
+            id: comboIcon
+            visible: control.iconRole !== "" && comboIcon.name !== ""
             Layout.leftMargin: Theme.dp(10)
             Layout.alignment: Qt.AlignVCenter
             name: VariantRoles.indexedRoleText(control.model, control.currentIndex, control.iconRole)
@@ -79,9 +63,10 @@ T.ComboBox {
         minMenuWidth: control.width
         maxMenuWidth: Math.max(control.width, Theme.dp(360))
         contentItem: ListView {
+            id: popupList
             clip: true
             implicitWidth: Math.ceil(control.longestLabelWidth) + Theme.dp(20) + (control.iconRole !== "" ? Theme.dp(24) : 0)
-            implicitHeight: Math.min(Theme.dp(240), contentHeight)
+            implicitHeight: Math.min(Theme.dp(240), popupList.contentHeight)
             spacing: Theme.dp(2)
             model: control.popup.visible ? control.delegateModel : null
             currentIndex: control.highlightedIndex
@@ -91,13 +76,14 @@ T.ComboBox {
     delegate: T.ItemDelegate {
         id: row
         required property int index
-        width: ListView.view ? ListView.view.width : control.width
+        width: row.ListView.view ? row.ListView.view.width : control.width
         height: Theme.dp(34)
         highlighted: control.highlightedIndex === row.index
         contentItem: RowLayout {
             spacing: Theme.dp(8)
             ZIcon {
-                visible: control.iconRole !== "" && name !== ""
+                id: delegateIcon
+                visible: control.iconRole !== "" && delegateIcon.name !== ""
                 Layout.alignment: Qt.AlignVCenter
                 name: VariantRoles.indexedRoleText(control.model, row.index, control.iconRole)
                 size: 16

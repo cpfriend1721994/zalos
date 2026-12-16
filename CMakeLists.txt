@@ -173,6 +173,10 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/cloud_items_model.cpp
     src/core/models/variant_row_model.h
     src/core/models/variant_row_model.cpp
+    src/core/models/selection_set.h
+    src/core/models/selection_set.cpp
+    src/core/models/conversation_shared_model.h
+    src/core/models/conversation_shared_model.cpp
     src/core/models/emoji_catalog.h
     src/core/models/emoji_catalog.cpp
     src/core/models/rich_composer.h
@@ -355,6 +359,10 @@ set(ZALOS_APP_SOURCES
     src/core/platform/dependency_report.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
+    src/core/platform/busy_arc_item.h
+    src/core/platform/busy_arc_item.cpp
+    src/core/platform/annotation_canvas_item.h
+    src/core/platform/annotation_canvas_item.cpp
     src/core/platform/qml_singletons.h
 )
 

@@ -40,8 +40,21 @@ ColumnLayout {
         fontOptions.appendFontFamilies(ThemeManager.availableFontFamilies(), ThemeManager.fontChoice);
     }
 
-    function previewFor(mode: int, variant: int, role: string): color {
-        return ThemeManager.accentPreset !== "" ? ThemeManager.previewColor(mode, variant, role) : "transparent";
+    function accentSwatch(preset: string): color {
+        switch (preset) {
+        case "sky": return "#0284C7";
+        case "indigo": return "#4F46E5";
+        case "teal": return "#0D9488";
+        case "emerald": return "#059669";
+        case "amber": return "#D97706";
+        case "orange": return "#EA580C";
+        case "rose": return "#E11D48";
+        case "pink": return "#DB2777";
+        case "violet": return "#7C3AED";
+        case "brown": return "#8B5E3C";
+        case "gray": return "#6B7280";
+        default: return "#0068FF";
+        }
     }
 
     Component.onCompleted: appearanceTab.refreshFontOptions()
@@ -73,7 +86,7 @@ ColumnLayout {
                 label: I18n.t("Zalo Sáng", "Zalo Light")
                 selected: ThemeManager.themeMode === 0
                 objectName: "lightThemeOption"
-                readonly property color lightFrameColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "surface")
+                readonly property color lightFrameColor: ThemeManager.lightPreviewSurfaceColor
                 previewColor: lightFrameColor
                 onChosen: ThemeManager.setThemeMode(0)
 
@@ -87,12 +100,12 @@ ColumnLayout {
                         width: 22
                         height: lightPreview.height - 8
                         radius: Theme.radiusSmall
-                        readonly property color lightRailColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "rail")
+                        readonly property color lightRailColor: ThemeManager.lightPreviewRailColor
                         color: lightRailColor
 
                         Rectangle {
                             width: 10; height: 10; radius: width / 2
-                            color: appearanceTab.previewFor(0, ThemeManager.lightVariant, "surface")
+                            color: ThemeManager.lightPreviewSurfaceColor
                             anchors.top: lightRail.top
                             anchors.topMargin: 4
                             anchors.horizontalCenter: lightRail.horizontalCenter
@@ -105,12 +118,12 @@ ColumnLayout {
                         width: lightPreview.width - 34
                         height: lightPreview.height - 8
                         radius: Theme.radiusSmall
-                        readonly property color lightChatColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "chat")
+                        readonly property color lightChatColor: ThemeManager.lightPreviewChatColor
                         color: lightChatColor
 
                         Rectangle {
                             width: Math.min(44, lightChat.width - 16); height: 18; radius: Theme.radiusSmall
-                            readonly property color lightBubbleColor: appearanceTab.previewFor(0, ThemeManager.lightVariant, "bubbleMine")
+                            readonly property color lightBubbleColor: ThemeManager.lightPreviewBubbleMineColor
                             color: lightBubbleColor
                             anchors.bottom: lightChat.bottom
                             anchors.bottomMargin: 8
@@ -125,7 +138,7 @@ ColumnLayout {
                 label: I18n.t("Zalo Tối", "Zalo Dark")
                 selected: ThemeManager.themeMode === 1
                 objectName: "darkThemeOption"
-                readonly property color darkFrameColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "surface")
+                readonly property color darkFrameColor: ThemeManager.darkPreviewSurfaceColor
                 previewColor: darkFrameColor
                 onChosen: ThemeManager.setThemeMode(1)
 
@@ -139,12 +152,12 @@ ColumnLayout {
                         width: 22
                         height: darkPreview.height - 8
                         radius: Theme.radiusSmall
-                        readonly property color darkRailColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "rail")
+                        readonly property color darkRailColor: ThemeManager.darkPreviewRailColor
                         color: darkRailColor
 
                         Rectangle {
                             width: 10; height: 10; radius: width / 2
-                            color: appearanceTab.previewFor(1, ThemeManager.darkVariant, "surface")
+                            color: ThemeManager.darkPreviewSurfaceColor
                             anchors.top: darkRail.top
                             anchors.topMargin: 4
                             anchors.horizontalCenter: darkRail.horizontalCenter
@@ -157,12 +170,12 @@ ColumnLayout {
                         width: darkPreview.width - 34
                         height: darkPreview.height - 8
                         radius: Theme.radiusSmall
-                        readonly property color darkChatColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "chat")
+                        readonly property color darkChatColor: ThemeManager.darkPreviewChatColor
                         color: darkChatColor
 
                         Rectangle {
                             width: Math.min(44, darkChat.width - 16); height: 18; radius: Theme.radiusSmall
-                            readonly property color darkBubbleColor: appearanceTab.previewFor(1, ThemeManager.darkVariant, "bubbleMine")
+                            readonly property color darkBubbleColor: ThemeManager.darkPreviewBubbleMineColor
                             color: darkBubbleColor
                             anchors.bottom: darkChat.bottom
                             anchors.bottomMargin: 8
@@ -178,7 +191,7 @@ ColumnLayout {
                 label: I18n.t("Theo hệ thống", "System Theme")
                 selected: ThemeManager.themeMode === 2
                 objectName: "systemThemeOption"
-                readonly property color systemFrameColor: ThemeManager.systemPreviewColor("surface")
+                readonly property color systemFrameColor: ThemeManager.systemPreviewSurfaceColor
                 previewColor: systemFrameColor
                 onChosen: ThemeManager.setThemeMode(2)
 
@@ -192,7 +205,7 @@ ColumnLayout {
                         width: 22
                         height: systemPreview.height - 8
                         radius: Theme.radiusSmall
-                        readonly property color systemRailColor: ThemeManager.systemPreviewColor("rail")
+                        readonly property color systemRailColor: ThemeManager.systemPreviewRailColor
                         color: systemRailColor
 
                         Rectangle {
@@ -210,12 +223,12 @@ ColumnLayout {
                         width: systemPreview.width - 34
                         height: systemPreview.height - 8
                         radius: Theme.radiusSmall
-                        readonly property color systemChatColor: ThemeManager.systemPreviewColor("chat")
+                        readonly property color systemChatColor: ThemeManager.systemPreviewChatColor
                         color: systemChatColor
 
                         Rectangle {
                             width: Math.min(44, systemChat.width - 16); height: 18; radius: Theme.radiusSmall
-                            readonly property color systemBubbleColor: ThemeManager.systemPreviewColor("bubbleMine")
+                            readonly property color systemBubbleColor: ThemeManager.systemPreviewBubbleMineColor
                             color: systemBubbleColor
                             anchors.bottom: systemChat.bottom
                             anchors.bottomMargin: 8
@@ -342,7 +355,7 @@ ColumnLayout {
                         id: accentSwatchItem
                         required property string modelData
                         readonly property bool isSelected: ThemeManager.accentPreset === accentSwatchItem.modelData
-                        readonly property color swatchColor: ThemeManager.accentPresetSwatch(accentSwatchItem.modelData)
+                        readonly property color swatchColor: appearanceTab.accentSwatch(accentSwatchItem.modelData)
 
                         width: Theme.dp(34)
                         height: Theme.dp(34)

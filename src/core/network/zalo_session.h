@@ -133,6 +133,7 @@ public:
     void sendSticker(const QString& threadId, bool isGroup, qint64 stickerId, qint64 cateId, int type, Callback cb,
                      const QString& cliMsgId = QString(), qint64 ttl = 0);
     void uploadProfileAvatar(const QString& imagePath, Callback cb);
+    void uploadProductPhoto(const QString& filePath, Callback cb);
     void uploadGroupAvatar(const QString& groupId, const QString& imagePath, Callback cb);
     void searchStickers(const QString& keyword, Callback cb);
     void fetchStickerDetail(qint64 stickerId, Callback cb);
@@ -361,9 +362,25 @@ public:
     QJsonObject productCatalogConfig() const {
         return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("product_catalog")).toObject();
     }
+    QJsonObject businessPackageConfig(const QString& feature) const {
+        return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("ba_config")).toObject()
+            .value(QStringLiteral("ba_pkg_config")).toObject().value(feature).toObject();
+    }
     QJsonObject kikiAssistantConfig() const {
         return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("kiki_assistant")).toObject();
     }
+    enum class InAppLinkResult { Ok, Failed, TimedOut };
+    using InAppLinkCallback = std::function<void(InAppLinkResult result, int err, const QString& url)>;
+    static constexpr int kInAppLinkCmd = 701;
+    static QJsonObject inAppLinkPayload(const QString& domain);
+    static bool inAppLinkReplyOf(const QJsonObject& body, QString* reqId, int* err, QString* url);
+    int inAppLinkTimeoutMs() const;
+    bool requestInAppLink(const QString& domain, InAppLinkCallback cb);
+    QString addInAppLinkWaiterForTesting(InAppLinkCallback cb, int timeoutMs) {
+        return addInAppLinkWaiter(std::move(cb), timeoutMs);
+    }
+    int inAppLinkWaiterCountForTesting() const { return m_inAppLinkWaiters.size(); }
+    void setServerSettingsForTesting(const QJsonObject& settings) { m_serverSettings = settings; }
     QStringList serviceUrls(const QString& service) const;
     void setLoginInfoForTesting(const QJsonObject& info) {
         m_loginInfo = info;
@@ -408,6 +425,9 @@ private:
         QString key;
     };
     void handleWsFrame(const WsInboxEntry& entry);
+    QString addInAppLinkWaiter(InAppLinkCallback cb, int timeoutMs);
+    void handleInAppLinkFrame(const QJsonObject& parsed);
+    QHash<QString, InAppLinkCallback> m_inAppLinkWaiters;
     void drainWsInbox();
     void resetWsInbox();
     std::deque<std::shared_ptr<WsInboxEntry>> m_wsInbox;
@@ -425,7 +445,6 @@ public:
                                          const QString& reqIdKey = QStringLiteral("req_id")) {
         enqueuePendingWsFrame(cmd, subCmd, std::move(data), reqIdKey);
     }
-    void setServerSettingsForTesting(const QJsonObject& settings) { m_serverSettings = settings; }
     void setApiPostObserverForTesting(std::function<void(const QString&, const QJsonObject&)> observer) {
         m_apiPostObserver = std::move(observer);
     }
@@ -437,7 +456,7 @@ private:
         QJsonObject data;
         QString reqIdKey;
     };
-    enum class UploadKind { Photo, File, Voice, Video };
+    enum class UploadKind { Photo, File, Voice, Video, ProductPhoto };
     void uploadChunks(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                       UploadKind kind, int width, int height, const QString& caption, Callback cb,
                       const QString& sendClientId = QString(), qint64 ttl = 0);

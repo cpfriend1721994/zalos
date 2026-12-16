@@ -115,6 +115,7 @@ void ZaloSession::reset() {
     m_pendingWsFrames.clear();
     m_photoSendExtras.clear();
     m_uploadWaiters.clear();
+    m_inAppLinkWaiters.clear();
     m_earlyFileDone.clear();
     m_pullPages.clear();
     m_pullRequested.clear();
@@ -972,7 +973,8 @@ void ZaloSession::sendVoice(const QString& threadId, bool isGroup, const QString
 void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QString& filePath,
                                const QString& fileName, UploadKind kind, int width, int height, const QString& caption,
                                Callback cb, const QString& sendClientId, qint64 ttl) {
-    const bool isImage = kind == UploadKind::Photo;
+    const bool isProduct = kind == UploadKind::ProductPhoto;
+    const bool isImage = kind == UploadKind::Photo || isProduct;
     auto source = std::make_shared<QFile>(filePath);
     if (!source->open(QIODevice::ReadOnly) || source->size() <= 0) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
@@ -987,9 +989,10 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
         cb(false, {}, QStringLiteral("not_logged_in"), -1);
         return;
     }
-    const QString uploadUrl = base + "/api/" + (isGroup ? "group" : "message") + "/"
-                              + (isImage ? "photo_original/upload"
-                                         : kind == UploadKind::Voice ? "voice/upload" : "asyncfile/upload");
+    const QString uploadUrl = isProduct ? base + QStringLiteral("/api/product/upload/photo")
+                                        : base + "/api/" + (isGroup ? "group" : "message") + "/"
+                                              + (isImage ? "photo_original/upload"
+                                                         : kind == UploadKind::Voice ? "voice/upload" : "asyncfile/upload");
 
     QJsonObject baseParams{
         {"totalChunk", totalChunk},
@@ -998,9 +1001,17 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
         {"totalSize", totalSize},
         {"imei", m_imei},
         {"isE2EE", 0},
-        {"jxl", 0},
     };
-    baseParams[isGroup ? "grid" : "toid"] = threadId;
+    if (isProduct) {
+        const bool forceNormal = m_serverSettings.value("features").toObject().value("e2ee").toObject()
+                                     .value("force_upload_normal").toVariant().toBool();
+        baseParams["isE2EE"] = 1;
+        baseParams["eeType"] = forceNormal ? QStringLiteral("normal") : QStringLiteral("HD");
+        baseParams["featureId"] = 2;
+    } else {
+        baseParams["jxl"] = 0;
+        baseParams[isGroup ? "grid" : "toid"] = threadId;
+    }
     if (kind == UploadKind::Voice) baseParams["fileType"] = fileName.endsWith(".amr") ? "amr" : "aac";
 
     const quint64 gen = m_sessionGen;
@@ -1018,8 +1029,10 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
         QJsonObject params = baseParams;
         params["chunkId"] = index + 1;
         const QString encrypted = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
-        QNetworkRequest req(makeUrl(uploadUrl, {qMakePair(QStringLiteral("type"), QString(isGroup ? "11" : "2")),
-                                                qMakePair(QStringLiteral("params"), encrypted)}));
+        QList<QPair<QString, QString>> query;
+        if (!isProduct) query.append(qMakePair(QStringLiteral("type"), QString(isGroup ? "11" : "2")));
+        query.append(qMakePair(QStringLiteral("params"), encrypted));
+        QNetworkRequest req(makeUrl(uploadUrl, query));
         applyHeaders(req, false);
         req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
 
@@ -1065,6 +1078,15 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                     return;
                 }
                 const QJsonObject res = data.toObject();
+                if (isProduct) {
+                    source->close();
+                    if (res.value("normalUrl").toString().isEmpty() && res.value("hdUrl").toString().isEmpty()) {
+                        cb(false, {}, QStringLiteral("upload_rejected"), -1);
+                        return;
+                    }
+                    cb(true, res, {}, 0);
+                    return;
+                }
                 if (isImage) {
                     QJsonObject send{
                         {"photoId", res.value("photoId")},
@@ -1229,6 +1251,16 @@ QString ZaloSession::avatarUploadBase(bool jpegOk, const Callback& cb) {
         return {};
     }
     return base;
+}
+
+void ZaloSession::uploadProductPhoto(const QString& filePath, Callback cb) {
+    if (serviceUrl("file").isEmpty() || m_secretKey.isEmpty()) {
+        cb(false, {}, QStringLiteral("not_logged_in"), -1);
+        return;
+    }
+    const QString clientId = QString::number(QDateTime::currentMSecsSinceEpoch());
+    uploadChunks(QString(), false, filePath, QFileInfo(filePath).fileName(), UploadKind::ProductPhoto, 0, 0, {},
+                 std::move(cb), clientId);
 }
 
 void ZaloSession::uploadProfileAvatar(const QString& imagePath, Callback cb) {

@@ -2,9 +2,11 @@
 
 #include "views/view_list_pool.h"
 
+#include <QAbstractListModel>
 #include <QList>
 #include <QObject>
 #include <QQmlListProperty>
+#include <QSortFilterProxyModel>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -283,6 +285,7 @@ public:
     Q_INVOKABLE QString phoneDigits(const QString& text) const;
     Q_INVOKABLE int phoneDigitCount(const QString& text) const;
     Q_INVOKABLE bool looksLikePhone(const QString& text) const;
+    Q_INVOKABLE QString formatPhone(const QString& raw) const;
     Q_INVOKABLE QString normalizeUsernameQuery(const QString& text) const;
     void setSentRequests(const QVariantList& rows);
     void setGroupInvites(const QVariantList& rows);
@@ -310,6 +313,279 @@ private:
     PooledList<ForwardTargetView> m_forwardTargets;
     GroupPreviewView* m_groupPreview{nullptr};
     GroupSettingsView* m_groupSettings{nullptr};
+};
+
+class NameFilterProxyModel : public QSortFilterProxyModel {
+    Q_OBJECT
+    Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    explicit NameFilterProxyModel(QObject* parent = nullptr);
+
+    QString query() const { return m_query; }
+    void setQuery(const QString& query);
+    int count() const { return rowCount(); }
+
+signals:
+    void queryChanged();
+    void countChanged();
+
+protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
+
+private:
+    void refreshRoleIds();
+    void syncCount();
+
+    QString m_query;
+    QString m_foldedQuery;
+    int m_foldedNameRole{-1};
+    int m_nameRole{Qt::DisplayRole};
+    int m_count{0};
+};
+
+class RowLimitProxyModel : public QSortFilterProxyModel {
+    Q_OBJECT
+    Q_PROPERTY(int maxRows READ maxRows WRITE setMaxRows NOTIFY maxRowsChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    explicit RowLimitProxyModel(QObject* parent = nullptr);
+
+    int maxRows() const { return m_maxRows; }
+    void setMaxRows(int maxRows);
+    int count() const { return rowCount(); }
+    void refilter();
+
+signals:
+    void maxRowsChanged();
+    void countChanged();
+
+protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
+
+private:
+    void syncCount();
+
+    int m_maxRows{0};
+    int m_count{0};
+};
+
+class LabelCandidateModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
+
+public:
+    enum Role {
+        ConvIdRole = Qt::UserRole + 1,
+        ConvNameRole,
+        ConvAvatarRole,
+        ConvIsGroupRole,
+        LabelIdRole,
+        FoldedNameRole,
+    };
+
+    explicit LabelCandidateModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    int count() const { return static_cast<int>(m_rows.size()); }
+    NameFilterProxyModel* filtered() const { return m_filtered; }
+
+    Q_INVOKABLE void setRows(const QVariantList& rows);
+    Q_INVOKABLE void clear();
+    Q_INVOKABLE QStringList idsForLabel(int labelId) const;
+
+signals:
+    void countChanged();
+
+private:
+    struct Entry {
+        QString id;
+        QString name;
+        QString avatar;
+        bool isGroup{false};
+        int labelId{0};
+        QString foldedName;
+    };
+
+    friend struct ModelDiff;
+    QList<Entry> m_rows;
+    NameFilterProxyModel* m_filtered{nullptr};
+};
+
+class GroupInviteModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::NameFilterProxyModel* filtered READ filtered CONSTANT FINAL)
+
+public:
+    enum Role {
+        GroupIdRole = Qt::UserRole + 1,
+        GroupNameRole,
+        GroupAvatarRole,
+        GroupMemberCountRole,
+        GroupIsMemberRole,
+        FoldedNameRole,
+    };
+
+    explicit GroupInviteModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    int count() const { return static_cast<int>(m_rows.size()); }
+    NameFilterProxyModel* filtered() const { return m_filtered; }
+
+    Q_INVOKABLE void setRows(const QVariantList& rows);
+    Q_INVOKABLE void clear();
+
+signals:
+    void countChanged();
+
+private:
+    struct Entry {
+        QString id;
+        QString name;
+        QString avatar;
+        int memberCount{0};
+        bool isMember{false};
+        QString foldedName;
+    };
+
+    friend struct ModelDiff;
+    QList<Entry> m_rows;
+    NameFilterProxyModel* m_filtered{nullptr};
+};
+
+class LocalPeopleModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    enum Role {
+        UidRole = Qt::UserRole + 1,
+        NameRole,
+        AvatarRole,
+        IsFriendRole,
+        SubtitleRole,
+    };
+
+    explicit LocalPeopleModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    int count() const { return static_cast<int>(m_rows.size()); }
+
+    Q_INVOKABLE void setRows(const QVariantList& rows);
+    Q_INVOKABLE void clear();
+
+signals:
+    void countChanged();
+
+private:
+    struct Entry {
+        QString id;
+        QString name;
+        QString avatar;
+        bool isFriend{false};
+        QString subtitle;
+    };
+
+    friend struct ModelDiff;
+    QList<Entry> m_rows;
+};
+
+class ProfileGroupModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList rows READ rows WRITE setRows NOTIFY rowsChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(int maxRows READ maxRows WRITE setMaxRows NOTIFY maxRowsChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::RowLimitProxyModel* limited READ limited CONSTANT FINAL)
+
+public:
+    enum Role {
+        GroupIdRole = Qt::UserRole + 1,
+        GroupNameRole,
+        GroupAvatarRole,
+        GroupMemberCountRole,
+    };
+
+    explicit ProfileGroupModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    QVariantList rows() const { return m_rawRows; }
+    void setRows(const QVariantList& rows);
+    int count() const { return static_cast<int>(m_rows.size()); }
+    int maxRows() const;
+    void setMaxRows(int maxRows);
+    RowLimitProxyModel* limited() const { return m_limited; }
+
+signals:
+    void rowsChanged();
+    void countChanged();
+    void maxRowsChanged();
+
+private:
+    struct Entry {
+        QString id;
+        QString name;
+        QString avatar;
+        int memberCount{0};
+    };
+
+    friend struct ModelDiff;
+    QVariantList m_rawRows;
+    QList<Entry> m_rows;
+    RowLimitProxyModel* m_limited{nullptr};
+};
+
+class AvatarHistoryModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList rows READ rows WRITE setRows NOTIFY rowsChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    enum Role {
+        PhotoIdRole = Qt::UserRole + 1,
+        ThumbRole,
+        UrlRole,
+    };
+
+    explicit AvatarHistoryModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    QVariantList rows() const { return m_rawRows; }
+    void setRows(const QVariantList& rows);
+    int count() const { return static_cast<int>(m_rows.size()); }
+
+signals:
+    void rowsChanged();
+    void countChanged();
+
+private:
+    struct Entry {
+        QString id;
+        QString thumb;
+        QString url;
+    };
+
+    friend struct ModelDiff;
+    QVariantList m_rawRows;
+    QList<Entry> m_rows;
 };
 
 }

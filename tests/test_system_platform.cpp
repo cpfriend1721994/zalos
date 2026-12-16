@@ -35,7 +35,10 @@
 
 #include <QHash>
 
+#include <atomic>
 #include <functional>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -859,6 +862,203 @@ private slots:
         QCOMPARE(CurlReply::errorForCurl(Curl::OperationTimedOut), QNetworkReply::TimeoutError);
         QCOMPARE(CurlReply::errorForHttp(410), QNetworkReply::ContentGoneError);
         QCOMPARE(CurlReply::errorForHttp(502), QNetworkReply::UnknownServerError);
+    }
+
+    void testCurlMultiConcurrentGetsAndCancellation() {
+        using Zalos::Core::Network::CurlReply;
+        using Zalos::Core::Network::SafeNetworkAccessManager;
+        namespace Curl = Zalos::Core::Network::Curl;
+        QVERIFY2(Curl::available(), qPrintable(Curl::unavailableReason()));
+
+        struct PendingSocket {
+            QTcpSocket* socket{nullptr};
+            QByteArray body;
+        };
+
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        const quint16 port = server.serverPort();
+
+        QHash<QTcpSocket*, QByteArray> buffers;
+        QList<PendingSocket> heldBatch;
+        bool releasedBatch = false;
+        bool sawFourConcurrent = false;
+
+        connect(&server, &QTcpServer::newConnection, &server, [&]() {
+            while (QTcpSocket* socket = server.nextPendingConnection()) {
+                socket->setParent(&server);
+                connect(socket, &QTcpSocket::readyRead, socket, [&, socket]() {
+                    QByteArray& buffer = buffers[socket];
+                    buffer += socket->readAll();
+                    const qsizetype end = buffer.indexOf("\r\n\r\n");
+                    if (end < 0) return;
+                    const QByteArray head = buffer.left(end);
+                    buffers.remove(socket);
+                    const qsizetype lineEnd = head.indexOf("\r\n");
+                    const QList<QByteArray> first = (lineEnd < 0 ? head : head.left(lineEnd)).split(' ');
+                    const QByteArray path = first.value(1);
+
+                    if (path == "/stream") {
+                        socket->write("HTTP/1.1 200 OK\r\nContent-Length: 4096\r\nConnection: close\r\n\r\nfirst-part");
+                        socket->flush();
+                        return;
+                    }
+                    if (path.startsWith("/batch/")) {
+                        const QByteArray body = "payload-" + path.mid(7);
+                        if (!releasedBatch) {
+                            heldBatch.append({socket, body});
+                            if (heldBatch.size() == 4) {
+                                sawFourConcurrent = true;
+                                releasedBatch = true;
+                                for (const PendingSocket& pending : std::as_const(heldBatch)) {
+                                    pending.socket->write(httpResponse(200, "OK", pending.body));
+                                    pending.socket->disconnectFromHost();
+                                }
+                                heldBatch.clear();
+                            }
+                            return;
+                        }
+                        socket->write(httpResponse(200, "OK", body));
+                        socket->disconnectFromHost();
+                        return;
+                    }
+                    if (path.startsWith("/direct/")) {
+                        const QByteArray body = "direct-" + path.mid(8);
+                        socket->write(httpResponse(200, "OK", body));
+                        socket->disconnectFromHost();
+                    }
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, [&, socket]() {
+                    buffers.remove(socket);
+                    for (qsizetype i = 0; i < heldBatch.size(); ++i) {
+                        if (heldBatch[i].socket == socket) {
+                            heldBatch.removeAt(i);
+                            break;
+                        }
+                    }
+                    socket->deleteLater();
+                });
+            }
+        });
+
+        SafeNetworkAccessManager nam;
+        QList<QNetworkReply*> replies;
+        QNetworkReply* streamReply = nullptr;
+        auto cleanupServer = qScopeGuard([&]() {
+            for (QNetworkReply* r : std::as_const(replies)) {
+                if (r) {
+                    if (!r->isFinished()) r->abort();
+                    r->deleteLater();
+                }
+            }
+            if (streamReply) {
+                if (!streamReply->isFinished()) streamReply->abort();
+                streamReply->deleteLater();
+            }
+            heldBatch.clear();
+            for (QTcpSocket* s : server.findChildren<QTcpSocket*>()) {
+                s->disconnect();
+                s->close();
+            }
+        });
+
+        constexpr int kConcurrent = 8;
+        int finishedCount = 0;
+        for (int i = 0; i < kConcurrent; ++i) {
+            const QUrl url(QStringLiteral("http://127.0.0.1:%1/batch/%2").arg(port).arg(i));
+            QNetworkReply* reply = nam.get(QNetworkRequest(url));
+            replies.append(reply);
+            QVERIFY(dynamic_cast<CurlReply*>(reply) != nullptr);
+            connect(reply, &QNetworkReply::finished, &server, [&finishedCount]() { ++finishedCount; });
+        }
+
+        QTRY_VERIFY_WITH_TIMEOUT(sawFourConcurrent, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(finishedCount, kConcurrent, 10000);
+        for (int i = 0; i < kConcurrent; ++i) {
+            QCOMPARE(replies[i]->error(), QNetworkReply::NoError);
+            QCOMPARE(replies[i]->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
+            QCOMPARE(replies[i]->readAll(), QByteArray("payload-" + QByteArray::number(i)));
+            replies[i]->deleteLater();
+        }
+        replies.clear();
+
+        constexpr int kDirectCount = 4;
+        std::vector<Curl::Result> directResults(kDirectCount);
+        std::vector<QByteArray> directBodies(kDirectCount);
+        std::atomic<int> directDone{0};
+        std::atomic<bool> cancelDirectBatch{false};
+        std::vector<std::thread> directThreads;
+        auto joinDirect = qScopeGuard([&]() {
+            cancelDirectBatch.store(true);
+            for (std::thread& t : directThreads) {
+                if (t.joinable()) t.join();
+            }
+        });
+        for (int i = 0; i < kDirectCount; ++i) {
+            directThreads.emplace_back([&, i]() {
+                Curl::Transfer transfer;
+                transfer.url = QStringLiteral("http://127.0.0.1:%1/direct/%2").arg(port).arg(i).toUtf8();
+                Curl::Callbacks callbacks;
+                callbacks.data = [&directBodies, i](const char* data, qsizetype size) {
+                    directBodies[i].append(data, size);
+                    return true;
+                };
+                callbacks.cancelled = [&cancelDirectBatch]() { return cancelDirectBatch.load(); };
+                directResults[i] = Curl::perform(transfer, callbacks);
+                directDone.fetch_add(1);
+            });
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(directDone.load(), kDirectCount, 10000);
+        for (std::thread& t : directThreads) t.join();
+        for (int i = 0; i < kDirectCount; ++i) {
+            QCOMPARE(directResults[i].code, int(Curl::Ok));
+            QCOMPARE(directResults[i].httpStatus, 200);
+            QCOMPARE(directBodies[i], QByteArray("direct-" + QByteArray::number(i)));
+        }
+
+        streamReply = nam.get(QNetworkRequest(QUrl(QStringLiteral("http://127.0.0.1:%1/stream").arg(port))));
+        QVERIFY(dynamic_cast<CurlReply*>(streamReply) != nullptr);
+        QSignalSpy streamFinished(streamReply, &QNetworkReply::finished);
+        QTRY_VERIFY_WITH_TIMEOUT(streamReply->bytesAvailable() >= 10, 5000);
+        QCOMPARE(streamReply->readAll(), QByteArrayLiteral("first-part"));
+        streamReply->abort();
+        QCOMPARE(streamFinished.count(), 1);
+        QCOMPARE(streamReply->error(), QNetworkReply::OperationCanceledError);
+        QTest::qWait(150);
+        QCOMPARE(streamFinished.count(), 1);
+        streamReply->deleteLater();
+        streamReply = nullptr;
+
+        std::atomic<bool> gotChunk{false};
+        std::atomic<bool> cancelDirect{false};
+        std::atomic<bool> directCancelledDone{false};
+        QByteArray partialBody;
+        Curl::Result cancelledResult;
+        std::thread cancelThread;
+        auto joinCancel = qScopeGuard([&]() {
+            cancelDirect.store(true);
+            if (cancelThread.joinable()) cancelThread.join();
+        });
+        cancelThread = std::thread([&]() {
+            Curl::Transfer transfer;
+            transfer.url = QStringLiteral("http://127.0.0.1:%1/stream").arg(port).toUtf8();
+            Curl::Callbacks callbacks;
+            callbacks.data = [&partialBody, &gotChunk](const char* data, qsizetype size) {
+                partialBody.append(data, size);
+                if (partialBody.size() >= 10) gotChunk.store(true);
+                return true;
+            };
+            callbacks.cancelled = [&cancelDirect]() { return cancelDirect.load(); };
+            cancelledResult = Curl::perform(transfer, callbacks);
+            directCancelledDone.store(true);
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(gotChunk.load(), 5000);
+        cancelDirect.store(true);
+        QTRY_VERIFY_WITH_TIMEOUT(directCancelledDone.load(), 5000);
+        cancelThread.join();
+        QCOMPARE(cancelledResult.code, int(Curl::AbortedByCallback));
+        QCOMPARE(cancelledResult.httpStatus, 200);
+        QCOMPARE(partialBody, QByteArrayLiteral("first-part"));
     }
 
     void testRemoteReferencesNeverPointAtLocalFiles() {
@@ -1896,6 +2096,195 @@ private slots:
         QVERIFY(business->catalogUnavailable());
         QCOMPARE(business->catalogCount(), 0);
         QCOMPARE(posts.size(), 0);
+    }
+
+    void testBusinessCatalogLimitsPhotoAndShare() {
+        using Zalos::Core::Network::BusinessTools;
+        bool singleCatalog = false;
+        QStringList uploadTargets;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/product/upload/photo"))) {
+                uploadTargets << r.target;
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"photoId", 7},
+                    {"normalUrl", "https://photo.example.test/uploaded-normal.jpg"},
+                    {"hdUrl", "https://photo.example.test/uploaded-hd.jpg"}});
+            }
+            if (r.target.contains(QStringLiteral("/api/prodcatalog/catalog/list"))) {
+                QJsonArray items{QJsonObject{{"id", "c-1"}, {"name", "Fixture A"}, {"isDefault", true},
+                                             {"totalProduct", 2}, {"path", "fixture-path"}}};
+                if (!singleCatalog) {
+                    items.append(QJsonObject{{"id", "c-2"}, {"name", "Fixture B"}, {"totalProduct", 0}});
+                }
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"has_more", 0}, {"items", items}});
+            }
+            if (r.target.contains(QStringLiteral("/api/prodcatalog/product/list"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"has_more", 0},
+                    {"items", QJsonArray{
+                        QJsonObject{{"product_id", "p-1"}, {"product_name", "A"},
+                                    {"product_photos", QJsonArray{"https://photo.example.test/existing.jpg"}}},
+                        QJsonObject{{"product_id", "p-2"}, {"product_name", "B"}}}}});
+            }
+            return TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession& session = *client.apiClient()->session();
+        session.setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QList<QPair<QString, QJsonObject>> posts;
+        session.setApiPostObserverForTesting([&](const QString& path, const QJsonObject& params) {
+            posts.append({path, params});
+        });
+        const auto pathsOf = [&]() {
+            QStringList out;
+            for (const auto& p : std::as_const(posts)) out << p.first;
+            return out;
+        };
+        const auto applySettings = [&](const QJsonObject& productCatalog, const QJsonObject& pkgCatalog) {
+            session.setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
+                {"product_catalog", productCatalog},
+                {"ba_config", QJsonObject{{"ba_pkg_config", QJsonObject{{"catalog", pkgCatalog}}}}}}}});
+        };
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        BusinessTools* business = client.business();
+        QSignalSpy limits(business, &BusinessTools::limitReached);
+
+        QCOMPARE(business->limitProductName(), 120);
+        QCOMPARE(business->limitDescription(), 3000);
+        QCOMPARE(business->limitCatalogName(), 36);
+        QCOMPARE(business->limitPriceDigits(), 9);
+        QCOMPARE(business->priceMaxLength(), 11);
+        QCOMPARE(business->limitPhotosPerProduct(), 1);
+        QCOMPARE(business->limitProductsPerCatalog(), 100);
+        QCOMPARE(business->limitTotalProducts(), 10);
+        QCOMPARE(business->limitTotalCatalogs(), 1);
+        QCOMPARE(business->limitPhotoSize(), qint64(10485760));
+
+        const QJsonObject pkgCatalog{
+            {"enable", QJsonObject{{"3", 1}}},
+            {"config", QJsonObject{{"limit_total_catalog_create", QJsonObject{{"3", 5}}},
+                                   {"limit_photo_per_product", QJsonObject{{"3", 2}}}}}};
+        applySettings(QJsonObject{{"limit_length_name_prod", 50}, {"limit_price_num", 6},
+                                  {"limit_num_product_per_catalog", 2}, {"limit_total_product_create", 50},
+                                  {"domain_link_h5_catalog", "https://catalog.example.test"}},
+                      pkgCatalog);
+        QCOMPARE(business->limitProductName(), 50);
+        QCOMPARE(business->priceMaxLength(), 7);
+        QCOMPARE(business->limitTotalProducts(), 50);
+        QCOMPARE(business->limitTotalCatalogs(), 1);
+        QCOMPARE(business->limitPhotosPerProduct(), 1);
+        business->setPackage(true, QStringLiteral("Fixture package"), 3);
+        QCOMPARE(business->limitTotalCatalogs(), 5);
+        QCOMPARE(business->limitPhotosPerProduct(), 2);
+        business->setPackage(false, QString(), 0);
+
+        business->loadCatalogs();
+        QTRY_COMPARE_WITH_TIMEOUT(business->productCount(), 2, 4000);
+        QTRY_VERIFY_WITH_TIMEOUT(!business->loading(), 4000);
+        QCOMPARE(business->catalogCount(), 2);
+
+        QCOMPARE(business->catalogShareLink(QStringLiteral("c-1")), QStringLiteral("https://catalog.example.test/fixture-path"));
+        QVERIFY(business->catalogShareLink(QStringLiteral("c-2")).isEmpty());
+
+        posts.clear();
+        QVERIFY(!business->createProduct(QStringLiteral("c-1"), QStringLiteral("New"), QStringLiteral("1000"), QString()));
+        QCOMPARE(limits.count(), 1);
+        QCOMPARE(limits.at(0).value(0).toString(), QStringLiteral("Không thể thêm sản phẩm"));
+        QVERIFY(limits.at(0).value(1).toString().contains(QStringLiteral("2 sản phẩm mỗi danh mục")));
+
+        business->createCatalog(QStringLiteral("Fixture C"));
+        QCOMPARE(limits.count(), 2);
+        QCOMPARE(limits.at(1).value(0).toString(), QStringLiteral("Không thể tạo danh mục"));
+        QVERIFY(limits.at(1).value(1).toString().contains(QStringLiteral("1 danh mục")));
+
+        QVERIFY(!business->createProduct(QStringLiteral("c-2"), QStringLiteral("New"), QStringLiteral("1234567"), QString()));
+        QCOMPARE(posts.size(), 0);
+
+        applySettings(QJsonObject{{"limit_total_product_create", 2}}, QJsonObject{});
+        QVERIFY(!business->checkCanCreateProduct(QStringLiteral("c-2")));
+        QCOMPARE(limits.count(), 3);
+        QVERIFY(limits.at(2).value(1).toString().contains(QStringLiteral("Đã đạt giới hạn 2 sản phẩm.")));
+        QCOMPARE(posts.size(), 0);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photoPath = dir.filePath(QStringLiteral("fixture.png"));
+        {
+            QFile f(photoPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(QByteArray(256, 'x'));
+        }
+        const QString photoUrl = QUrl::fromLocalFile(photoPath).toString();
+        applySettings(QJsonObject{{"limit_size_photo", 100}}, QJsonObject{});
+        business->beginProductForm(QString());
+        notices.clear();
+        QVERIFY(!business->addProductPhoto(photoUrl));
+        QCOMPARE(business->productFormPhotoCount(), 0);
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(notices.at(0).value(0).toString(), QStringLiteral("Ảnh vượt quá dung lượng cho phép (1mb)."));
+
+        applySettings(QJsonObject{}, QJsonObject{});
+        QVERIFY(business->addProductPhoto(photoUrl));
+        QCOMPARE(business->productFormPhotoCount(), 1);
+        QVERIFY(!business->canAddProductPhoto());
+        posts.clear();
+        QVERIFY(business->createProduct(QStringLiteral("c-2"), QStringLiteral("New"), QStringLiteral("1000"), QStringLiteral("D")));
+        QCOMPARE(business->productFormPhotoCount(), 0);
+        QTRY_VERIFY_WITH_TIMEOUT(pathsOf().contains(QStringLiteral("/api/prodcatalog/product/create")), 4000);
+        QCOMPARE(uploadTargets.size(), 1);
+        const QUrlQuery uploadQuery(QUrl(api.baseUrl() + uploadTargets.first()));
+        QVERIFY(uploadTargets.first().startsWith(QStringLiteral("/api/product/upload/photo?")));
+        QVERIFY(!uploadQuery.hasQueryItem(QStringLiteral("type")));
+        bool decoded = false;
+        const QByteArray plain = ZaloCrypto::decodeAES(api.loginInfo(QStringLiteral("u-me")).value("zpw_enk").toString(),
+                                                       uploadQuery.queryItemValue(QStringLiteral("params"), QUrl::FullyDecoded),
+                                                       &decoded);
+        QVERIFY(decoded);
+        const QJsonObject uploadParams = QJsonDocument::fromJson(plain).object();
+        QCOMPARE(uploadParams.value("isE2EE").toInt(), 1);
+        QCOMPARE(uploadParams.value("eeType").toString(), QStringLiteral("HD"));
+        QCOMPARE(uploadParams.value("featureId").toInt(), 2);
+        QCOMPARE(uploadParams.value("chunkId").toInt(), 1);
+        QCOMPARE(uploadParams.value("totalChunk").toInt(), 1);
+        QCOMPARE(uploadParams.value("totalSize").toInt(), 256);
+        QCOMPARE(uploadParams.value("fileName").toString(), QStringLiteral("fixture.png"));
+        QVERIFY(!uploadParams.contains("toid"));
+        QVERIFY(!uploadParams.contains("grid"));
+        QJsonObject created;
+        for (const auto& p : std::as_const(posts)) {
+            if (p.first == QStringLiteral("/api/prodcatalog/product/create")) created = p.second;
+        }
+        QCOMPARE(created.value("catalog_id").toString(), QStringLiteral("c-2"));
+        QCOMPARE(created.value("product_photos").toArray(), (QJsonArray{"https://photo.example.test/uploaded-normal.jpg"}));
+        QTRY_VERIFY_WITH_TIMEOUT(!business->savingProduct(), 4000);
+        QTRY_VERIFY_WITH_TIMEOUT(!business->loading(), 4000);
+
+        business->selectCatalog(QStringLiteral("c-1"));
+        QTRY_VERIFY_WITH_TIMEOUT(!business->loading(), 4000);
+        business->beginProductForm(QStringLiteral("p-1"));
+        QCOMPARE(business->productFormPhotos(), (QStringList{"https://photo.example.test/existing.jpg"}));
+        posts.clear();
+        QVERIFY(business->updateProduct(QStringLiteral("c-1"), QStringLiteral("p-1"), QStringLiteral("A2"),
+                                        QStringLiteral("2000"), QString(), 0));
+        QTRY_VERIFY_WITH_TIMEOUT(pathsOf().contains(QStringLiteral("/api/prodcatalog/product/update")), 4000);
+        QCOMPARE(posts.first().second.value("product_photos").toArray(),
+                 (QJsonArray{"https://photo.example.test/existing.jpg"}));
+        QCOMPARE(uploadTargets.size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(!business->savingProduct(), 4000);
+
+        singleCatalog = true;
+        business->loadCatalogs();
+        QTRY_COMPARE_WITH_TIMEOUT(business->catalogCount(), 1, 4000);
+        QTRY_VERIFY_WITH_TIMEOUT(!business->loading(), 4000);
+        posts.clear();
+        notices.clear();
+        business->deleteCatalog(QStringLiteral("c-1"));
+        QCOMPARE(posts.size(), 0);
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(notices.at(0).value(0).toString(), QStringLiteral("Không thể xóa. Vui lòng giữ lại ít nhất 1 danh mục."));
     }
 
     void testScreenshotServiceModes() {

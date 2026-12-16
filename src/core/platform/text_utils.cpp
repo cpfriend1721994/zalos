@@ -2,10 +2,14 @@
 
 #include "../models/text_fold.h"
 
+#include <QAbstractItemModel>
 #include <QDate>
+#include <QFontMetricsF>
 #include <QHash>
+#include <QJSValue>
 #include <QDateTime>
 #include <QRegularExpression>
+#include <QSequentialIterable>
 #include <QUrl>
 #include <QtMath>
 #include <algorithm>
@@ -464,6 +468,62 @@ QStringList TextUtils::reversedTail(const QStringList& list, int count) const {
     const int n = qBound(0, count, int(list.size()));
     for (int i = 0; i < n; ++i) out.append(list.at(list.size() - 1 - i));
     return out;
+}
+
+qreal TextUtils::maxModelTextWidth(const QVariant& model, const QString& textRole, const QFont& font) const {
+    if (!model.isValid() || model.isNull()) return 0.0;
+    QVariant unwrapped = model;
+    if (unwrapped.typeId() == qMetaTypeId<QJSValue>()) {
+        unwrapped = unwrapped.value<QJSValue>().toVariant();
+    }
+    const QFontMetricsF fm(font);
+    qreal widest = 0.0;
+    auto measureText = [&fm, &widest](const QString& text) {
+        if (!text.isEmpty()) widest = qMax(widest, fm.horizontalAdvance(text));
+    };
+    if (const auto* itemModel = qobject_cast<const QAbstractItemModel*>(unwrapped.value<QObject*>())) {
+        int roleId = textRole.isEmpty() ? Qt::DisplayRole : itemModel->roleNames().key(textRole.toUtf8(), -1);
+        if (roleId < 0 && textRole == QLatin1String("display")) roleId = Qt::DisplayRole;
+        if (roleId < 0) return 0.0;
+        const int rows = itemModel->rowCount();
+        for (int i = 0; i < rows; ++i) {
+            measureText(itemModel->data(itemModel->index(i, 0), roleId).toString());
+        }
+        return widest;
+    }
+    if (unwrapped.typeId() == QMetaType::QStringList) {
+        for (const QString& text : unwrapped.toStringList()) measureText(text);
+        return widest;
+    }
+    const QByteArray roleBytes = textRole.toUtf8();
+    auto measureItem = [&](const QVariant& rawItem) {
+        QVariant entry = rawItem;
+        if (entry.typeId() == qMetaTypeId<QJSValue>()) {
+            entry = entry.value<QJSValue>().toVariant();
+        }
+        if (textRole.isEmpty()) {
+            measureText(entry.toString());
+        } else if (entry.typeId() == QMetaType::QVariantMap) {
+            measureText(entry.toMap().value(textRole).toString());
+        } else if (const QObject* obj = entry.value<QObject*>()) {
+            measureText(obj->property(roleBytes.constData()).toString());
+        } else if (entry.canConvert<QVariantMap>()) {
+            measureText(entry.toMap().value(textRole).toString());
+        } else {
+            measureText(entry.toString());
+        }
+    };
+    if (unwrapped.canConvert<QVariantList>()) {
+        const QVariantList items = unwrapped.toList();
+        for (const QVariant& item : items) measureItem(item);
+        return widest;
+    }
+    if (unwrapped.canConvert<QSequentialIterable>()) {
+        const QSequentialIterable seq = unwrapped.value<QSequentialIterable>();
+        for (const QVariant& item : seq) measureItem(item);
+        return widest;
+    }
+    return 0.0;
 }
 
 }

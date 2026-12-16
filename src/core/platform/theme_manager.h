@@ -106,6 +106,23 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor inactiveDisabledColor READ inactiveDisabledColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor activeDisabledColor READ activeDisabledColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor dropOverlayColor READ dropOverlayColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor dangerHoverColor READ dangerHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor successTintColor READ successTintColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor dangerTintColor READ dangerTintColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railActiveButtonColor READ railActiveButtonColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor warningTintColor READ warningTintColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor systemPreviewSurfaceColor READ systemPreviewSurfaceColor NOTIFY systemPreviewChanged FINAL)
+    Q_PROPERTY(QColor systemPreviewRailColor READ systemPreviewRailColor NOTIFY systemPreviewChanged FINAL)
+    Q_PROPERTY(QColor systemPreviewChatColor READ systemPreviewChatColor NOTIFY systemPreviewChanged FINAL)
+    Q_PROPERTY(QColor systemPreviewBubbleMineColor READ systemPreviewBubbleMineColor NOTIFY systemPreviewChanged FINAL)
+    Q_PROPERTY(QColor lightPreviewSurfaceColor READ lightPreviewSurfaceColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor lightPreviewRailColor READ lightPreviewRailColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor lightPreviewChatColor READ lightPreviewChatColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor lightPreviewBubbleMineColor READ lightPreviewBubbleMineColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor darkPreviewSurfaceColor READ darkPreviewSurfaceColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor darkPreviewRailColor READ darkPreviewRailColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor darkPreviewChatColor READ darkPreviewChatColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor darkPreviewBubbleMineColor READ darkPreviewBubbleMineColor NOTIFY previewColorsChanged FINAL)
     Q_PROPERTY(qreal uiScale READ uiScale NOTIFY uiScaleChanged FINAL)
     Q_PROPERTY(int effectiveInterfaceScale READ effectiveInterfaceScale NOTIFY uiScaleChanged FINAL)
     Q_PROPERTY(QStringList titleBarLeftButtons READ titleBarLeftButtons NOTIFY windowButtonLayoutChanged FINAL)
@@ -272,6 +289,23 @@ public:
     QColor inactiveDisabledColor() const;
     QColor activeDisabledColor() const;
     QColor dropOverlayColor() const;
+    QColor dangerHoverColor() const { return m_dangerHoverColor; }
+    QColor successTintColor() const { return m_successTintColor; }
+    QColor dangerTintColor() const { return m_dangerTintColor; }
+    QColor railActiveButtonColor() const { return m_railActiveButtonColor; }
+    QColor warningTintColor() const { return m_warningTintColor; }
+    QColor systemPreviewSurfaceColor() const;
+    QColor systemPreviewRailColor() const;
+    QColor systemPreviewChatColor() const;
+    QColor systemPreviewBubbleMineColor() const;
+    QColor lightPreviewSurfaceColor() const { return m_lightPreviewSurfaceColor; }
+    QColor lightPreviewRailColor() const { return m_lightPreviewRailColor; }
+    QColor lightPreviewChatColor() const { return m_lightPreviewChatColor; }
+    QColor lightPreviewBubbleMineColor() const { return m_lightPreviewBubbleMineColor; }
+    QColor darkPreviewSurfaceColor() const { return m_darkPreviewSurfaceColor; }
+    QColor darkPreviewRailColor() const { return m_darkPreviewRailColor; }
+    QColor darkPreviewChatColor() const { return m_darkPreviewChatColor; }
+    QColor darkPreviewBubbleMineColor() const { return m_darkPreviewBubbleMineColor; }
 
     Q_INVOKABLE void toggleTheme();
 
@@ -317,6 +351,7 @@ signals:
     void accentPresetChanged();
     void themeColorsChanged();
     void systemPreviewChanged();
+    void previewColorsChanged();
     void systemFontFamilyChanged(const QString& family);
     void fontChoiceChanged();
     void desktopFontFamilyChanged();
@@ -351,6 +386,8 @@ private:
     void syncApplicationPalette();
     QVariantMap computeSystemPreview() const;
     void refreshSystemPreview();
+    void refreshThemeTokens();
+    void refreshPreviewColors();
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
@@ -363,6 +400,19 @@ private:
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
     mutable QVariantMap m_systemPreview;
+    QColor m_dangerHoverColor;
+    QColor m_successTintColor;
+    QColor m_dangerTintColor;
+    QColor m_railActiveButtonColor;
+    QColor m_warningTintColor{0xF5, 0x9E, 0x0B, 51};
+    QColor m_lightPreviewSurfaceColor;
+    QColor m_lightPreviewRailColor;
+    QColor m_lightPreviewChatColor;
+    QColor m_lightPreviewBubbleMineColor;
+    QColor m_darkPreviewSurfaceColor;
+    QColor m_darkPreviewRailColor;
+    QColor m_darkPreviewChatColor;
+    QColor m_darkPreviewBubbleMineColor;
     bool m_isGtkEnv{false};
     bool m_hasExplicitSystemPalette{false};
     QColor m_systemAccentColor;

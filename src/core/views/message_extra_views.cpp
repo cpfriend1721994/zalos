@@ -191,19 +191,20 @@ QVariantMap runCell(MediaTileView* tile, double width, double height) {
                        {QStringLiteral("height"), height}};
 }
 
-}
+struct ComputedRunRow {
+    qreal y{0.0};
+    qreal width{0.0};
+    qreal height{0.0};
+    QList<MediaRunCell> cells;
+};
 
-MediaRunView::MediaRunView(QObject* parent) : QObject(parent) {}
+struct ComputedRunLayout {
+    qreal width{0.0};
+    qreal height{0.0};
+    QList<ComputedRunRow> rows;
+};
 
-void MediaRunView::setSource(const QVariant& value) {
-    m_source = value;
-    const QVariantList entries = value.toList();
-    m_tiles.resize(this, entries.size());
-    for (qsizetype i = 0; i < entries.size(); ++i) m_tiles[i]->setSource(entries.at(i));
-    emit changed();
-}
-
-static double photoAspect(const MediaTileView* tile) {
+double photoAspect(const MediaTileView* tile) {
     const QVariantMap map = tile->source().toMap();
     const double w = map.value(QStringLiteral("mediaW")).toDouble();
     const double h = map.value(QStringLiteral("mediaH")).toDouble();
@@ -211,10 +212,10 @@ static double photoAspect(const MediaTileView* tile) {
     return std::min(std::max(w / h, 0.5), 2.0);
 }
 
-QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const {
+ComputedRunLayout computeRunLayout(const QList<MediaTileView*>& activeTiles, qreal availableWidth, qreal maxHeight) {
     std::vector<MediaTileView*> photos;
     std::vector<MediaTileView*> stickers;
-    for (MediaTileView* tile : m_tiles.active) (tile->isSticker() ? stickers : photos).push_back(tile);
+    for (MediaTileView* tile : activeTiles) (tile->isSticker() ? stickers : photos).push_back(tile);
 
     const auto stickersPerRow = std::max<std::size_t>(
         1, static_cast<std::size_t>(std::floor((availableWidth + kRunGap) / (kStickerSide + kRunGap))));
@@ -223,16 +224,18 @@ QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const
         ? 0.0
         : static_cast<double>(stickerRowCount) * kStickerSide + static_cast<double>(stickerRowCount - 1) * kRunGap;
 
-    QVariantList rows;
-    double width = 0.0;
-    double height = 0.0;
-    auto addRow = [&rows, &width, &height](const QVariantList& cells, double rowWidth, double rowHeight) {
-        if (!rows.isEmpty()) height += kRunGap;
-        rows.append(QVariantMap{{QStringLiteral("cells"), cells},
-                                {QStringLiteral("width"), rowWidth},
-                                {QStringLiteral("height"), rowHeight}});
-        width = std::max(width, rowWidth);
-        height += rowHeight;
+    ComputedRunLayout out;
+    auto addRow = [&out](QList<MediaRunCell> cells, double rowWidth, double rowHeight) {
+        const qreal rowY = out.rows.isEmpty() ? 0.0 : out.height + kRunGap;
+        qreal xCursor = 0.0;
+        for (MediaRunCell& cell : cells) {
+            cell.x = xCursor;
+            cell.y = rowY;
+            xCursor += cell.width + kRunGap;
+        }
+        out.rows.append(ComputedRunRow{rowY, rowWidth, rowHeight, std::move(cells)});
+        out.width = std::max(out.width, rowWidth);
+        out.height = rowY + rowHeight;
     };
 
     if (!photos.empty()) {
@@ -245,14 +248,15 @@ QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const
             for (std::size_t r = 0; r < block->counts.size(); ++r) {
                 const std::size_t count = block->counts[r];
                 const double rowHeight = block->heights[r];
-                QVariantList cells;
+                QList<MediaRunCell> cells;
+                cells.reserve(static_cast<qsizetype>(count));
                 double rowWidth = kRunGap * static_cast<double>(count - 1);
                 for (std::size_t i = start; i < start + count; ++i) {
                     const double cellWidth = aspects[i] * rowHeight;
-                    cells.append(runCell(photos[i], cellWidth, rowHeight));
+                    cells.append(MediaRunCell{0.0, 0.0, cellWidth, rowHeight, photos[i]});
                     rowWidth += cellWidth;
                 }
-                addRow(cells, rowWidth, rowHeight);
+                addRow(std::move(cells), rowWidth, rowHeight);
                 start += count;
             }
         }
@@ -260,13 +264,64 @@ QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const
 
     for (std::size_t start = 0; start < stickers.size(); start += stickersPerRow) {
         const std::size_t end = std::min(stickers.size(), start + stickersPerRow);
-        QVariantList cells;
-        for (std::size_t i = start; i < end; ++i) cells.append(runCell(stickers[i], kStickerSide, kStickerSide));
+        QList<MediaRunCell> cells;
+        cells.reserve(static_cast<qsizetype>(end - start));
+        for (std::size_t i = start; i < end; ++i) {
+            cells.append(MediaRunCell{0.0, 0.0, kStickerSide, kStickerSide, stickers[i]});
+        }
         const double rowWidth = static_cast<double>(end - start) * kStickerSide + static_cast<double>(end - start - 1) * kRunGap;
-        addRow(cells, rowWidth, kStickerSide);
+        addRow(std::move(cells), rowWidth, kStickerSide);
     }
 
-    return QVariantMap{{QStringLiteral("width"), width}, {QStringLiteral("height"), height}, {QStringLiteral("rows"), rows}};
+    return out;
+}
+
+}
+
+MediaRunView::MediaRunView(QObject* parent) : QObject(parent) {}
+
+void MediaRunView::setSource(const QVariant& value) {
+    m_source = value;
+    const QVariantList entries = value.toList();
+    m_tiles.resize(this, entries.size());
+    for (qsizetype i = 0; i < entries.size(); ++i) m_tiles[i]->setSource(entries.at(i));
+    ++m_revision;
+    emit changed();
+}
+
+QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const {
+    const ComputedRunLayout layout = computeRunLayout(m_tiles.active, availableWidth, maxHeight);
+    QVariantList rows;
+    rows.reserve(layout.rows.size());
+    for (const ComputedRunRow& row : layout.rows) {
+        QVariantList cells;
+        cells.reserve(row.cells.size());
+        for (const MediaRunCell& cell : row.cells) cells.append(runCell(cell.tile, cell.width, cell.height));
+        rows.append(QVariantMap{{QStringLiteral("cells"), cells},
+                                {QStringLiteral("width"), row.width},
+                                {QStringLiteral("height"), row.height}});
+    }
+    return QVariantMap{{QStringLiteral("width"), layout.width},
+                       {QStringLiteral("height"), layout.height},
+                       {QStringLiteral("rows"), rows}};
+}
+
+MediaRunLayout MediaRunView::flatLayoutRun(qreal availableWidth, qreal maxHeight, bool bubbleRight, int revision) const {
+    Q_UNUSED(revision);
+    const ComputedRunLayout layout = computeRunLayout(m_tiles.active, availableWidth, maxHeight);
+    MediaRunLayout out;
+    out.width = layout.width;
+    out.height = layout.height;
+    qsizetype totalCells = 0;
+    for (const ComputedRunRow& row : layout.rows) totalCells += row.cells.size();
+    out.cells.reserve(totalCells);
+    for (const ComputedRunRow& row : layout.rows) {
+        for (MediaRunCell cell : row.cells) {
+            if (bubbleRight) cell.x = std::max<qreal>(0.0, out.width - cell.x - cell.width);
+            out.cells.append(cell);
+        }
+    }
+    return out;
 }
 
 QVariantList MediaRunView::tiles() const {

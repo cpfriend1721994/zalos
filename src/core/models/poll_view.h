@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QQmlListProperty>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -233,12 +234,14 @@ private:
     bool sameAsSaved() const;
     void syncFromPoll();
     void clearAddedVotes();
+    void onPollChanged();
     void notifyChanged();
 
     QPointer<PollView> m_poll;
     QMetaObject::Connection m_pollConnection;
     PollVoterRowModel* m_voters{nullptr};
     QList<qint64> m_selected;
+    QSet<qint64> m_selectedSet;
     QStringList m_addedTexts;
     QList<bool> m_addedVotes;
     bool m_dirty{false};

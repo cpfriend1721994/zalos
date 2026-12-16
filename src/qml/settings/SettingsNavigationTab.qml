@@ -12,9 +12,11 @@ ColumnLayout {
         id: pItem
         property string styleMode: "classic"
         property color dotColor: "#E5484D"
+        property color darkDotColor: "#FF6F74"
         property string initials: "CV"
         property int badgeCount: 0
         property bool active: false
+        readonly property color outlineColor: ThemeManager.railIsLight ? pItem.dotColor : pItem.darkDotColor
 
         width: Theme.dp(24)
         height: Theme.dp(24)
@@ -48,7 +50,7 @@ ColumnLayout {
             border.width: pItem.styleMode === "outline" ? Theme.dp(2) : (pItem.active ? 1.5 : 1)
             border.color: {
                 if (pItem.styleMode === "outline")
-                    return ThemeManager.railIsLight ? pItem.dotColor : Qt.lighter(pItem.dotColor, 1.25);
+                    return pItem.outlineColor;
                 if (pItem.styleMode === "glass")
                     return pItem.active ? ThemeManager.railForegroundColor : ThemeManager.railSurfaceActiveTint;
                 return pItem.active ? ThemeManager.railForegroundColor : "#40FFFFFF";
@@ -72,7 +74,7 @@ ColumnLayout {
                 color: (pItem.styleMode === "classic" || (pItem.styleMode === "squircle" && pItem.active))
                        ? "#FFFFFF"
                        : (pItem.styleMode === "outline"
-                          ? (ThemeManager.railIsLight ? pItem.dotColor : Qt.lighter(pItem.dotColor, 1.25))
+                          ? pItem.outlineColor
                           : ThemeManager.railForegroundColor)
             }
         }
@@ -134,8 +136,8 @@ ColumnLayout {
                 anchors.centerIn: parent
                 spacing: Theme.dp(10)
 
-                PreviewLabelDot { styleMode: tile.styleMode; dotColor: "#E5484D"; initials: "CV"; badgeCount: 3; active: true }
-                PreviewLabelDot { styleMode: tile.styleMode; dotColor: "#2B974F"; initials: "KH"; badgeCount: 2; active: false }
+                PreviewLabelDot { styleMode: tile.styleMode; dotColor: "#E5484D"; darkDotColor: "#FF6F74"; initials: "CV"; badgeCount: 3; active: true }
+                PreviewLabelDot { styleMode: tile.styleMode; dotColor: "#2B974F"; darkDotColor: "#36BC63"; initials: "KH"; badgeCount: 2; active: false }
             }
 
             Rectangle {
@@ -193,8 +195,8 @@ ColumnLayout {
             objectName: "showKikiButtonRow"
             Layout.fillWidth: true
             title: I18n.t("Trợ lý Kiki", "Kiki assistant")
-            subtitle: I18n.t("Nút mở nhanh Trợ lý Kiki ở cuối thanh điều hướng.",
-                             "Quick-access button at the bottom of the navigation bar.")
+            subtitle: I18n.t("Hiện ở cuối thanh điều hướng khi Zalo bật Kiki cho tài khoản.",
+                             "Shown at the bottom of the navigation bar when Zalo enables Kiki.")
             checked: ZaloClient.showKikiButton
             onToggled: function(value: bool): void { ZaloClient.showKikiButton = value; }
         }

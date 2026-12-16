@@ -52,6 +52,9 @@ copy_plugin tls libqopensslbackend.so
 for p in libqjpeg.so libqgif.so libqwebp.so libqsvg.so libqico.so kimg_jxl.so; do
     copy_plugin imageformats "$p"
 done
+if [ -f "${QT_PLUG_SRC}/imageformats/kimg_avif.so" ]; then
+    copy_plugin imageformats kimg_avif.so
+fi
 copy_plugin iconengines libqsvgicon.so
 if [ -f "${QT_PLUG_SRC}/multimedia/libffmpegmediaplugin.so" ]; then
     copy_plugin multimedia libffmpegmediaplugin.so

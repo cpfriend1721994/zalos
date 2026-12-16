@@ -101,6 +101,10 @@ Item {
         }
     }
 
+    readonly property AvatarHistoryModel avatarHistoryModel: AvatarHistoryModel {
+        rows: ZaloClient.myAvatarHistory
+    }
+
     property list<var> profileImageItems: []
     function showProfileImage(url: string, senderName: string): void {
         root.profileImageItems = [{
@@ -110,35 +114,6 @@ Item {
             isVideo: false
         }];
         ImageViewerState.show(root.profileImageItems, 0);
-    }
-
-    function formatPhone(raw: string): string {
-        let digits = "";
-        const rawLen = raw.length;
-        for (let i = 0; i < rawLen; i++) {
-            const c = TextUtils.substring(raw, i, i + 1);
-            if (c >= "0" && c <= "9") digits += c;
-        }
-        const digitsLen = digits.length;
-        if (digitsLen === 0) return raw;
-        const head = TextUtils.substring(digits, 0, 2);
-        const firstDigit = TextUtils.substring(digits, 0, 1);
-        let national = digits;
-        let prefix = "";
-        if (head === "84") {
-            prefix = "+84 ";
-            national = TextUtils.substring(digits, 2, digitsLen);
-        } else if (firstDigit === "0") {
-            national = TextUtils.substring(digits, 1, digitsLen);
-            prefix = "0";
-        }
-        const nationalLen = national.length;
-        let grouped = "";
-        for (let j = 0; j < nationalLen; j++) {
-            if (j > 0 && (nationalLen - j) % 3 === 0) grouped += " ";
-            grouped += TextUtils.substring(national, j, j + 1);
-        }
-        return prefix + grouped;
     }
 
     Component.onCompleted: visibleChanged()
@@ -205,13 +180,13 @@ Item {
         }
 
         ZTip {
-            shown: iconBtnMouse.containsMouse && iconBtn.tooltipText.length > 0
+            shown: iconBtnMouse.containsMouse && iconBtn.tooltipText !== ""
             openDelay: 400
             text: iconBtn.tooltipText
         }
 
         ZTip {
-            shown: iconBtnMouse.containsMouse && iconBtn.tooltipText.length > 0
+            shown: iconBtnMouse.containsMouse && iconBtn.tooltipText !== ""
             openDelay: 300
             text: iconBtn.tooltipText
         }
@@ -236,7 +211,7 @@ Item {
         color: footerBtnMouse.containsMouse ? footerBtn.hoverBg : ThemeManager.inputFillColor
         Behavior on color { ColorAnimation { duration: 100 } }
         Accessible.role: Accessible.Button
-        Accessible.name: footerBtn.tooltipText.length > 0 ? footerBtn.tooltipText : footerBtn.label
+        Accessible.name: footerBtn.tooltipText !== "" ? footerBtn.tooltipText : footerBtn.label
         Accessible.onPressAction: footerBtn.clicked()
 
         Row {
@@ -270,7 +245,7 @@ Item {
         }
 
         ZTip {
-            shown: footerBtnMouse.containsMouse && footerBtn.tooltipText.length > 0
+            shown: footerBtnMouse.containsMouse && footerBtn.tooltipText !== ""
             openDelay: 400
             text: footerBtn.tooltipText
         }
@@ -471,7 +446,7 @@ Item {
                 cursorShape: ZaloClient.profileAvatar !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: {
                     if (ZaloClient.profileAvatar !== "") {
-                        root.showProfileImage(ZaloClient.profileFullAvatar || ZaloClient.profileAvatar, ZaloClient.profileDisplayName);
+                        root.showProfileImage(ZaloClient.profileFullAvatar !== "" ? ZaloClient.profileFullAvatar : ZaloClient.profileAvatar, ZaloClient.profileDisplayName);
                     }
                 }
                 ZTip {
@@ -636,7 +611,7 @@ Item {
                                       : I18n.t("Thêm trạng thái để bạn bè biết bạn đang thế nào…",
                                                "Add a status so friends know how you're doing…")
                                 onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
-                                HoverHandler { cursorShape: profileBioText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                                HoverHandler { cursorShape: profileBioText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody
                                 font.italic: !statusCard.hasStatus
@@ -937,7 +912,7 @@ Item {
                             readOnly: true
                             selectByMouse: true
                             text: ZaloClient.profilePhone !== ""
-                                  ? root.formatPhone(ZaloClient.profilePhone)
+                                  ? ZaloClient.social.formatPhone(ZaloClient.profilePhone)
                                   : I18n.t("Không công khai", "Private")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
@@ -1038,12 +1013,12 @@ Item {
                     Item { Layout.preferredHeight: Theme.dp(8) }
 
                     ColumnLayout {
-                        visible: ZaloClient.profileIsSelf && ZaloClient.myAvatarHistory.length > 0
+                        visible: ZaloClient.profileIsSelf && root.avatarHistoryModel.count > 0
                         Layout.fillWidth: true
                         spacing: Theme.dp(8)
 
                         ZText {
-                            visible: ZaloClient.myAvatarHistory.length > 0
+                            visible: root.avatarHistoryModel.count > 0
                             text: I18n.t("Ảnh đại diện trước đây", "Previous avatars")
                             font.pixelSize: Theme.fontSmall
                             color: ThemeManager.secondaryTextColor
@@ -1051,13 +1026,13 @@ Item {
                         }
 
                         ListView {
-                            visible: ZaloClient.myAvatarHistory.length > 0
+                            visible: root.avatarHistoryModel.count > 0
                             Layout.fillWidth: true
                             Layout.preferredHeight: Theme.dp(64)
                             orientation: ListView.Horizontal
                             spacing: Theme.dp(8)
                             clip: true
-                            model: VariantRowModel { rows: ZaloClient.myAvatarHistory }
+                            model: root.avatarHistoryModel
                             delegate: Item {
                                 id: avatarCell
                                 required property string thumb
@@ -1068,7 +1043,7 @@ Item {
                                 ZRoundedImage {
                                     anchors.fill: parent
                                     radius: Theme.dp(8)
-                                    source: avatarCell.thumb.length > 0 ? avatarCell.thumb : avatarCell.url
+                                    source: avatarCell.thumb !== "" ? avatarCell.thumb : avatarCell.url
                                 }
                                 MouseArea {
                                     id: mouseAreaTip6
@@ -1110,18 +1085,19 @@ Item {
                         ColumnLayout {
                             id: mutualGroupsBox
                             objectName: "mutualGroupsBox"
-                            visible: ZaloClient.profileRelatedGroups.length > 0 && !ZaloClient.profileIsSelf
+                            visible: mutualGroupsBox.groupModel.count > 0 && !ZaloClient.profileIsSelf
                             Layout.fillWidth: true
                             spacing: 6
                             property bool mutualExpanded: false
-                            readonly property int totalCount: ZaloClient.profileRelatedGroups.length
+                            readonly property int totalCount: mutualGroupsBox.groupModel.count
                             readonly property int collapsedRows: 3
                             readonly property int expandedRows: 5
                             readonly property int rowHeight: Theme.dp(36)
                             readonly property int rowGap: Theme.dp(4)
-                            readonly property var shownGroups: (mutualExpanded || totalCount <= collapsedRows)
-                                                               ? ZaloClient.profileRelatedGroups
-                                                               : ZaloClient.profileRelatedGroups.slice(0, collapsedRows)
+                            readonly property ProfileGroupModel groupModel: ProfileGroupModel {
+                                rows: ZaloClient.profileRelatedGroups
+                                maxRows: mutualGroupsBox.mutualExpanded ? 0 : mutualGroupsBox.collapsedRows
+                            }
                             onVisibleChanged: if (!visible) mutualExpanded = false
                             Connections {
                                 target: ZaloClient
@@ -1168,19 +1144,18 @@ Item {
                                 spacing: mutualGroupsBox.rowGap
                                 boundsBehavior: Flickable.StopAtBounds
                                 interactive: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
-                                model: mutualGroupsBox.shownGroups
+                                model: mutualGroupsBox.groupModel.limited
                                 T.ScrollBar.vertical: ZScrollBar {
                                     policy: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
                                             ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff
                                 }
                                 delegate: Rectangle {
                                     id: mutGrpRow
-                                    GroupRowView {
-                                        id: mutGrpView
-                                        source: mutGrpRow.modelData
-                                    }
                                     objectName: "mutualGroupRow"
-                                    required property var modelData
+                                    required property string groupId
+                                    required property string groupName
+                                    required property string groupAvatar
+                                    required property int groupMemberCount
                                     width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp(8) : 0)
                                     height: Theme.dp(36)
                                     radius: Theme.dp(6)
@@ -1193,15 +1168,15 @@ Item {
                                         spacing: Theme.dp(8)
                                         ZAvatar {
                                             size: 24
-                                            avatarUrl: mutGrpView.avatar
-                                            name: mutGrpView.name
+                                            avatarUrl: mutGrpRow.groupAvatar
+                                            name: mutGrpRow.groupName
                                             isGroup: true
-                                            memberCount: mutGrpView.memberCount
-                                            memberAvatars: ZaloClient.groupComposite(mutGrpView.groupId, mutGrpView.memberCount)
+                                            memberCount: mutGrpRow.groupMemberCount
+                                            memberAvatars: ZaloClient.groupComposite(mutGrpRow.groupId, mutGrpRow.groupMemberCount)
                                         }
                                         ZText {
                                             Layout.fillWidth: true
-                                            text: mutGrpView.name || mutGrpView.groupId
+                                            text: mutGrpRow.groupName !== "" ? mutGrpRow.groupName : mutGrpRow.groupId
                                             elide: Text.ElideRight
                                             font.pixelSize: Theme.fontSmall
                                         }
@@ -1214,7 +1189,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             ZaloClient.closeUserProfile();
-                                            ZaloClient.selectConversation(mutGrpView.groupId, mutGrpView.name, mutGrpView.avatar);
+                                            ZaloClient.selectConversation(mutGrpRow.groupId, mutGrpRow.groupName, mutGrpRow.groupAvatar);
                                         }
                                     }
                                 }

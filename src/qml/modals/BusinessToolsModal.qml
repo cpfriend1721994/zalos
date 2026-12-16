@@ -6,6 +6,33 @@ import Zalos
 
 Item {
     ZConfirmDialog {
+        id: catalogLimitDialog
+        property string message: ""
+        maxWidth: Theme.dp(360)
+        showCancel: false
+        okText: I18n.t("Đóng", "Close")
+        ZText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: catalogLimitDialog.message
+        }
+    }
+    Connections {
+        target: ZaloClient.business
+        function onLimitReached(title: string, message: string): void {
+            catalogLimitDialog.title = title;
+            catalogLimitDialog.message = message;
+            catalogLimitDialog.open();
+        }
+    }
+    ZFilePicker {
+        id: productPhotoPicker
+        title: I18n.t("Chọn ảnh sản phẩm", "Choose product photo")
+        fileMode: ZFilePicker.OpenFile
+        nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif)", "Images (*.png *.jpg *.jpeg *.gif)")]
+        onAccepted: ZaloClient.business.addProductPhoto(TextUtils.urlText(selectedFile))
+    }
+    ZConfirmDialog {
         id: deleteCatalogConfirm
         property string targetId: ""
         property string catId: ""
@@ -409,6 +436,8 @@ Item {
                     property bool productFormOpen: false
 
                     function startCreateProduct(): void {
+                        if (!ZaloClient.business.checkCanCreateProduct(ZaloClient.business.selectedCatalogId)) return;
+                        ZaloClient.business.beginProductForm("");
                         catalogTab.editingProductId = "";
                         catalogTab.editingCreateTime = 0;
                         prodName.text = "";
@@ -418,6 +447,7 @@ Item {
                     }
 
                     function startEditProduct(p: BusinessProductView): void {
+                        ZaloClient.business.beginProductForm(p.productId);
                         catalogTab.editingProductId = p.productId;
                         catalogTab.editingCreateTime = p.createTime;
                         prodName.text = p.name;
@@ -448,11 +478,16 @@ Item {
                             }
                             ZButton {
                                 variant: "secondary"
+                                visible: ZaloClient.business.limitTotalCatalogs > 1
                                 text: "+ " + I18n.t("Danh mục", "Catalog")
                                 enabled: !ZaloClient.business.catalogUnavailable
                                 onClicked: {
                                     catalogNameField.text = "";
-                                    catalogTab.catalogFormOpen = !catalogTab.catalogFormOpen;
+                                    if (catalogTab.catalogFormOpen) {
+                                        catalogTab.catalogFormOpen = false;
+                                    } else if (ZaloClient.business.checkCanCreateCatalog()) {
+                                        catalogTab.catalogFormOpen = true;
+                                    }
                                 }
                             }
                             ZButton {
@@ -492,6 +527,7 @@ Item {
                                         readonly property string cname: catChip.modelData.name
                                         readonly property bool active: cid === ZaloClient.business.selectedCatalogId
                                         readonly property bool isDefault: catChip.modelData.isDefault
+                                        readonly property bool shareable: catChip.modelData.path !== ""
                                         height: Math.max(Theme.dp(28), catChipRow.implicitHeight + Theme.dp(10))
                                         width: catChipRow.implicitWidth + Theme.dp(20)
                                         radius: height / 2
@@ -506,6 +542,33 @@ Item {
                                                 font.pixelSize: Theme.fontSmall
                                                 font.weight: catChip.active ? Font.DemiBold : Font.Normal
                                                 color: catChip.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
+                                            }
+                                            Rectangle {
+                                                id: catShareButton
+                                                visible: catChip.shareable
+                                                width: Theme.dp(14)
+                                                height: Theme.dp(14)
+                                                radius: catShareButton.width / 2
+                                                color: catShareMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                                ZIcon {
+                                                    anchors.centerIn: catShareButton
+                                                    name: "link"
+                                                    size: 10
+                                                    color: catShareMouse.containsMouse ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                                                }
+                                                MouseArea {
+                                                    id: catShareMouse
+                                                    anchors.fill: catShareButton
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: ZaloClient.business.copyCatalogLink(catChip.cid)
+                                                }
+                                                ZLazyTip {
+                                                    host: catShareMouse
+                                                    shown: catShareMouse.containsMouse
+                                                    openDelay: 400
+                                                    text: I18n.t("Chia sẻ danh mục: sao chép liên kết", "Share catalog: copy link")
+                                                }
                                             }
                                             Rectangle {
                                                 visible: !catChip.isDefault
@@ -524,7 +587,9 @@ Item {
                                                     anchors.fill: parent
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: deleteCatalogConfirm.confirmFor(catChip.cid)
+                                                    onClicked: {
+                                                        if (ZaloClient.business.checkCanDeleteCatalog()) deleteCatalogConfirm.confirmFor(catChip.cid);
+                                                    }
                                                 }
                                             }
                                         }
@@ -554,6 +619,7 @@ Item {
                                 ZTextField {
                                     id: catalogNameField
                                     Layout.fillWidth: true
+                                    maximumLength: ZaloClient.business.limitCatalogName
                                     placeholderText: I18n.t("Tên danh mục mới...", "New catalog name...")
                                 }
                                 ZButton {
@@ -588,18 +654,105 @@ Item {
                                     ZTextField {
                                         id: prodName
                                         Layout.fillWidth: true
+                                        maximumLength: ZaloClient.business.limitProductName
                                         placeholderText: I18n.t("Tên sản phẩm *", "Product Name *")
                                     }
                                     ZTextField {
                                         id: prodPrice
-                                        Layout.preferredWidth: 150
+                                        Layout.preferredWidth: Theme.dp(150)
+                                        maximumLength: ZaloClient.business.priceMaxLength
                                         placeholderText: I18n.t("Giá (VNĐ) *", "Price (VND) *")
                                     }
                                 }
                                 ZTextField {
                                     id: prodDesc
                                     Layout.fillWidth: true
+                                    maximumLength: ZaloClient.business.limitDescription
                                     placeholderText: I18n.t("Mô tả sản phẩm, khuyến mãi...", "Description, discount...")
+                                }
+                                ZText {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Ảnh sản phẩm (%1/%2)", "Product photo (%1/%2)")
+                                          .arg(ZaloClient.business.productFormPhotoCount)
+                                          .arg(ZaloClient.business.limitPhotosPerProduct)
+                                    font.pixelSize: Theme.fontSmall
+                                    color: ThemeManager.secondaryTextColor
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.dp(8)
+                                    Repeater {
+                                        model: ZaloClient.business.productFormPhotos
+                                        Rectangle {
+                                            id: photoThumb
+                                            required property string modelData
+                                            required property int index
+                                            width: Theme.dp(64)
+                                            height: Theme.dp(64)
+                                            radius: Theme.dp(6)
+                                            color: ThemeManager.surfaceColor
+                                            border.color: ThemeManager.borderColor
+                                            ZRoundedImage {
+                                                anchors.fill: photoThumb
+                                                radius: Theme.dp(6)
+                                                source: photoThumb.modelData
+                                            }
+                                            Rectangle {
+                                                id: photoRemoveButton
+                                                anchors.top: photoThumb.top
+                                                anchors.right: photoThumb.right
+                                                anchors.margins: Theme.dp(3)
+                                                width: Theme.dp(18)
+                                                height: Theme.dp(18)
+                                                radius: photoRemoveButton.width / 2
+                                                color: photoRemoveMouse.containsMouse ? Theme.badgeRed : ThemeManager.surfaceColor
+                                                border.color: ThemeManager.borderColor
+                                                ZIcon {
+                                                    anchors.centerIn: photoRemoveButton
+                                                    name: "close"
+                                                    size: 10
+                                                    color: photoRemoveMouse.containsMouse ? Theme.textOnColor : ThemeManager.secondaryTextColor
+                                                }
+                                                MouseArea {
+                                                    id: photoRemoveMouse
+                                                    anchors.fill: photoRemoveButton
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    enabled: !ZaloClient.business.savingProduct
+                                                    onClicked: ZaloClient.business.removeProductPhoto(photoThumb.index)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        id: addPhotoTile
+                                        visible: ZaloClient.business.canAddProductPhoto
+                                        width: Theme.dp(64)
+                                        height: Theme.dp(64)
+                                        radius: Theme.dp(6)
+                                        color: addPhotoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
+                                        border.color: ThemeManager.borderColor
+                                        ZIcon {
+                                            anchors.centerIn: addPhotoTile
+                                            name: "image"
+                                            size: 22
+                                            color: Theme.zaloBlue
+                                        }
+                                        MouseArea {
+                                            id: addPhotoMouse
+                                            anchors.fill: addPhotoTile
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            enabled: !ZaloClient.business.savingProduct
+                                            onClicked: productPhotoPicker.open()
+                                        }
+                                        ZLazyTip {
+                                            host: addPhotoMouse
+                                            shown: addPhotoMouse.containsMouse
+                                            openDelay: 400
+                                            text: I18n.t("Thêm ảnh sản phẩm", "Add product photo")
+                                        }
+                                    }
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -610,13 +763,15 @@ Item {
                                         onClicked: catalogTab.productFormOpen = false
                                     }
                                     ZButton {
-                                        text: catalogTab.editingProductId.length > 0
+                                        text: catalogTab.editingProductId !== ""
                                               ? I18n.t("Cập nhật", "Update")
                                               : I18n.t("Lưu sản phẩm", "Save Product")
                                         enabled: !TextUtils.isBlank(prodName.text) && !TextUtils.isBlank(prodPrice.text)
+                                                 && !ZaloClient.business.savingProduct
                                         onClicked: {
-                                            if (catalogTab.editingProductId.length > 0) {
-                                                ZaloClient.business.updateProduct(
+                                            let started = false;
+                                            if (catalogTab.editingProductId !== "") {
+                                                started = ZaloClient.business.updateProduct(
                                                     ZaloClient.business.selectedCatalogId,
                                                     catalogTab.editingProductId,
                                                     prodName.text,
@@ -624,13 +779,13 @@ Item {
                                                     prodDesc.text,
                                                     catalogTab.editingCreateTime);
                                             } else {
-                                                ZaloClient.business.createProduct(
+                                                started = ZaloClient.business.createProduct(
                                                     ZaloClient.business.selectedCatalogId,
                                                     prodName.text,
                                                     prodPrice.text,
                                                     prodDesc.text);
                                             }
-                                            catalogTab.productFormOpen = false;
+                                            if (started) catalogTab.productFormOpen = false;
                                         }
                                     }
                                 }

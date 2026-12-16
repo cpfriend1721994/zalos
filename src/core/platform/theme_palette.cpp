@@ -259,6 +259,22 @@ QColor ThemeManager::systemPreviewColor(const QString& role) const {
     return v.canConvert<QColor>() ? v.value<QColor>() : QColor();
 }
 
+QColor ThemeManager::systemPreviewSurfaceColor() const {
+    return systemPreviewColor(QStringLiteral("surface"));
+}
+
+QColor ThemeManager::systemPreviewRailColor() const {
+    return systemPreviewColor(QStringLiteral("rail"));
+}
+
+QColor ThemeManager::systemPreviewChatColor() const {
+    return systemPreviewColor(QStringLiteral("chat"));
+}
+
+QColor ThemeManager::systemPreviewBubbleMineColor() const {
+    return systemPreviewColor(QStringLiteral("bubbleMine"));
+}
+
 bool ThemeManager::systemPreviewDark() const {
     return systemPreview().value(QStringLiteral("dark")).toBool();
 }
@@ -277,6 +293,52 @@ void ThemeManager::refreshSystemPreview() {
     if (next == m_systemPreview) return;
     m_systemPreview = std::move(next);
     emit systemPreviewChanged();
+}
+
+void ThemeManager::refreshThemeTokens() {
+    m_dangerHoverColor = badgeColor().darker(110);
+    m_successTintColor = successColor();
+    m_successTintColor.setAlphaF(0.16f);
+    m_dangerTintColor = badgeColor();
+    m_dangerTintColor.setAlphaF(0.16f);
+    if (m_isDarkMode) {
+        m_railActiveButtonColor = accentColor();
+        m_railActiveButtonColor.setAlphaF(0.26f);
+    } else {
+        m_railActiveButtonColor = QColor(255, 255, 255, 0xF2);
+    }
+    QColor warning(0xF5, 0x9E, 0x0B);
+    warning.setAlphaF(0.2f);
+    m_warningTintColor = warning;
+}
+
+void ThemeManager::refreshPreviewColors() {
+    const QColor ls = previewColor(ZaloLight, m_lightVariant, QStringLiteral("surface"));
+    const QColor lr = previewColor(ZaloLight, m_lightVariant, QStringLiteral("rail"));
+    const QColor lc = previewColor(ZaloLight, m_lightVariant, QStringLiteral("chat"));
+    const QColor lb = previewColor(ZaloLight, m_lightVariant, QStringLiteral("bubbleMine"));
+    const QColor ds = previewColor(ZaloDark, m_darkVariant, QStringLiteral("surface"));
+    const QColor dr = previewColor(ZaloDark, m_darkVariant, QStringLiteral("rail"));
+    const QColor dc = previewColor(ZaloDark, m_darkVariant, QStringLiteral("chat"));
+    const QColor db = previewColor(ZaloDark, m_darkVariant, QStringLiteral("bubbleMine"));
+    const bool changed = ls != m_lightPreviewSurfaceColor
+                      || lr != m_lightPreviewRailColor
+                      || lc != m_lightPreviewChatColor
+                      || lb != m_lightPreviewBubbleMineColor
+                      || ds != m_darkPreviewSurfaceColor
+                      || dr != m_darkPreviewRailColor
+                      || dc != m_darkPreviewChatColor
+                      || db != m_darkPreviewBubbleMineColor;
+    if (!changed) return;
+    m_lightPreviewSurfaceColor = ls;
+    m_lightPreviewRailColor = lr;
+    m_lightPreviewChatColor = lc;
+    m_lightPreviewBubbleMineColor = lb;
+    m_darkPreviewSurfaceColor = ds;
+    m_darkPreviewRailColor = dr;
+    m_darkPreviewChatColor = dc;
+    m_darkPreviewBubbleMineColor = db;
+    emit previewColorsChanged();
 }
 
 bool ThemeManager::hasSystemButtonColor() const {

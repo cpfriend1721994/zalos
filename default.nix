@@ -44,6 +44,7 @@ pkgs.stdenv.mkDerivation rec {
     zlib
     openssl
     xz
+    zstd
     openh264
     libopus
   ];

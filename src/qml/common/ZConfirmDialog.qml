@@ -10,6 +10,7 @@ ZPopup {
     property string cancelText: I18n.t("Hủy", "Cancel")
     property bool danger: false
     property bool okEnabled: true
+    property bool showCancel: true
     property real maxWidth: 360
     default property alias content: body.data
     signal accepted()
@@ -76,6 +77,7 @@ ZPopup {
             spacing: Theme.dp(10)
             Item { Layout.fillWidth: true }
             ZButton {
+                visible: root.showCancel
                 variant: "secondary"
                 text: root.cancelText
                 onClicked: root.reject()

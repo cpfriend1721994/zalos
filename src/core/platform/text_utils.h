@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QFont>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -65,6 +66,7 @@ public:
     Q_INVOKABLE QList<int> toggledIndex(const QList<int>& list, int value) const;
     Q_INVOKABLE QVariantList votedOptionIds(const QVariantList& options) const;
     Q_INVOKABLE QStringList reversedTail(const QStringList& list, int count) const;
+    Q_INVOKABLE qreal maxModelTextWidth(const QVariant& model, const QString& textRole, const QFont& font) const;
 };
 
 }

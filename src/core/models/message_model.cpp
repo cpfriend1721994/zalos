@@ -1797,7 +1797,7 @@ QString MessageModel::linkify(const QString& text, const QVector<MessageMention>
     for (const MessageMention& m : sorted) {
         if (m.pos < last || m.len <= 0 || m.pos + m.len > text.size()) continue;
         out += linkify(text.mid(last, m.pos - last), uiScale);
-        out += QStringLiteral("<a href=\"zalos-mention:%1\"><b>%2</b></a>")
+        out += QStringLiteral("<a href=\"zalos-mention:%1\">%2</a>")
                    .arg(m.uid.toHtmlEscaped(), text.mid(m.pos, m.len).toHtmlEscaped());
         last = m.pos + m.len;
     }
@@ -1886,7 +1886,7 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             if (from >= m.pos && to <= m.pos + m.len) { mention = &m; break; }
         }
         if (mention) {
-            html = QStringLiteral("<a href=\"zalos-mention:%1\"><b>%2</b></a>")
+            html = QStringLiteral("<a href=\"zalos-mention:%1\">%2</a>")
                        .arg(mention->uid.toHtmlEscaped(), piece.toHtmlEscaped());
         } else {
             const LinkSpan* link = nullptr;

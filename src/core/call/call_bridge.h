@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
 #include <QJsonArray>
@@ -15,6 +16,7 @@
 #include <QString>
 #include <QTemporaryFile>
 #include <QVariantMap>
+#include <QVector>
 #include <QVideoSink>
 #include <QPointer>
 #include <QStringList>
@@ -54,6 +56,84 @@ struct FrameChunks {
 };
 
 class PeerVideoDecoder;
+
+struct GroupCallTileItem {
+    QString id;
+    int sid{0};
+    QString name;
+    QString avatar;
+    bool hasVideo{false};
+    bool camOff{false};
+    bool shared{false};
+    QString memberState;
+    bool muted{false};
+    int stripIndex{0};
+};
+
+class GroupCallTileModel : public QAbstractListModel {
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    Q_PROPERTY(int featuredIndex READ featuredIndex NOTIFY featuredChanged FINAL)
+    Q_PROPERTY(int featuredSid READ featuredSid NOTIFY featuredChanged FINAL)
+    Q_PROPERTY(bool featuredHasVideo READ featuredHasVideo NOTIFY featuredChanged FINAL)
+    Q_PROPERTY(QString viewMode READ viewMode NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(int pinnedSid READ pinnedSid NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(int presenterSid READ presenterSid NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(int focusSid READ focusSid NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(bool spotlight READ spotlight NOTIFY layoutChanged FINAL)
+
+public:
+    enum Roles {
+        SidRole = Qt::UserRole + 1,
+        NameRole,
+        AvatarRole,
+        HasVideoRole,
+        CamOffRole,
+        SharedRole,
+        MemberStateRole,
+        MutedRole,
+        StripIndexRole
+    };
+
+    explicit GroupCallTileModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    int count() const { return static_cast<int>(m_items.size()); }
+    int featuredIndex() const { return m_featuredIndex; }
+    int featuredSid() const { return m_featuredSid; }
+    bool featuredHasVideo() const { return m_featuredHasVideo; }
+    QString viewMode() const { return m_viewMode; }
+    int pinnedSid() const { return m_pinnedSid; }
+    int presenterSid() const { return m_presenterSid; }
+    int focusSid() const;
+    bool spotlight() const { return focusSid() != 0; }
+
+    Q_INVOKABLE void pinTile(int sid);
+    Q_INVOKABLE void showAll();
+
+    void setTiles(QVector<GroupCallTileItem> next);
+
+signals:
+    void countChanged();
+    void featuredChanged();
+    void layoutChanged();
+
+private:
+    void updateFeatured();
+    void applyStripAndLayout();
+
+    QVector<GroupCallTileItem> m_items;
+    QString m_viewMode{QStringLiteral("auto")};
+    int m_pinnedSid{0};
+    int m_presenterSid{0};
+    int m_featuredIndex{0};
+    int m_featuredSid{0};
+    bool m_featuredHasVideo{false};
+};
 
 class CallBridge : public QObject {
     Q_OBJECT
@@ -105,6 +185,7 @@ class CallBridge : public QObject {
     Q_PROPERTY(bool peerVideoActive READ peerVideoActive NOTIFY peerVideoChanged FINAL)
     Q_PROPERTY(bool recording READ recording NOTIFY stateChanged FINAL)
     Q_PROPERTY(QQmlListProperty<Zalos::Core::Call::CallVideoSourceView> groupVideoSources READ groupVideoSources NOTIFY groupVideoChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Call::GroupCallTileModel* groupTiles READ groupTiles CONSTANT FINAL)
     Q_PROPERTY(int micVolume READ micVolume NOTIFY micStateChanged FINAL)
     Q_PROPERTY(bool micAutoGain READ micAutoGain NOTIFY micStateChanged FINAL)
     Q_PROPERTY(int micLevel READ micLevel NOTIFY micStateChanged FINAL)
@@ -197,6 +278,7 @@ public:
     Q_INVOKABLE void setPeerVideoSink(QVideoSink* sink);
     Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
     QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
+    GroupCallTileModel* groupTiles() const { return m_groupTileModel; }
     Q_INVOKABLE QVariantList groupTileRows() const;
     Q_INVOKABLE QString groupTileKey() const;
 
@@ -351,6 +433,7 @@ private:
     QList<CallDeviceView*> m_audioInputViews;
     QList<CallDeviceView*> m_audioOutputViews;
     QList<CallDeviceView*> m_cameraViews;
+    GroupCallTileModel* m_groupTileModel{nullptr};
     bool m_cameraOffAnnounced{false};
     int m_deviceRevision{0};
     QString m_cameraError;
@@ -368,6 +451,8 @@ private:
     QList<CallDeviceView*> deviceViews(const QString& kind);
     void syncStateViews();
     void syncGroupVideoViews();
+    void syncGroupTiles();
+    QVector<GroupCallTileItem> buildGroupTiles() const;
     void syncScreenSourceViews();
     void syncDeviceViews();
     QJsonValue paramValue(const char* group, const char* key) const { return m_ui.value(group).toObject().value(key); }

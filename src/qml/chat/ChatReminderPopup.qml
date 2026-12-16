@@ -24,13 +24,6 @@ ZPopup {
         radius: Theme.radiusMedium
     }
 
-    function nextAt(hour: int): real {
-        var d = new Date();
-        d.setHours(hour, 0, 0, 0);
-        if (d.getTime() <= TextUtils.nowMs() + 60000) d.setDate(d.getDate() + 1);
-        return d.getTime();
-    }
-
     function schedule(atMs: real): void {
         if (ZaloClient.scheduleMessage(scheduleContentInput.text, atMs)) {
             if (scheduleContentInput.text === reminderPopup.input.text) reminderPopup.input.text = "";
@@ -120,7 +113,7 @@ ZPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? reminderPopup.nextAt(schedPresetRow.hour)
+                        onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? TextUtils.nextHourMs(schedPresetRow.hour)
                                                                               : TextUtils.nowMs() + schedPresetRow.offset)
                     }
                 }

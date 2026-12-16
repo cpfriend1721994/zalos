@@ -11,6 +11,8 @@
 #include "network/hidden_chats.h"
 #include "models/poll_view.h"
 #include "models/variant_row_model.h"
+#include "models/selection_set.h"
+#include "models/conversation_shared_model.h"
 #include "views/map_views.h"
 #include "views/label_views.h"
 #include "views/bank_views.h"
@@ -711,6 +713,102 @@ struct StorageManagerForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Platform::StorageManager)
     QML_ANONYMOUS
+};
+
+struct MediaRunCellForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MediaRunCell)
+    QML_VALUE_TYPE(mediaRunCell)
+};
+
+struct MediaRunLayoutForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MediaRunLayout)
+    QML_VALUE_TYPE(mediaRunLayout)
+};
+
+struct SelectionSetForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::SelectionSet)
+    QML_NAMED_ELEMENT(SelectionSet)
+};
+
+struct ConversationSharedModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::ConversationSharedModel)
+    QML_NAMED_ELEMENT(ConversationSharedModel)
+};
+
+struct ConversationSharedFilterModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::ConversationSharedFilterModel)
+    QML_NAMED_ELEMENT(ConversationSharedFilterModel)
+};
+
+struct NameFilterProxyModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::NameFilterProxyModel)
+    QML_NAMED_ELEMENT(NameFilterProxyModel)
+};
+
+struct RowLimitProxyModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::RowLimitProxyModel)
+    QML_NAMED_ELEMENT(RowLimitProxyModel)
+};
+
+struct LabelCandidateModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::LabelCandidateModel)
+    QML_NAMED_ELEMENT(LabelCandidateModel)
+};
+
+struct GroupInviteModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GroupInviteModel)
+    QML_NAMED_ELEMENT(GroupInviteModel)
+};
+
+struct LocalPeopleModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::LocalPeopleModel)
+    QML_NAMED_ELEMENT(LocalPeopleModel)
+};
+
+struct ProfileGroupModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ProfileGroupModel)
+    QML_NAMED_ELEMENT(ProfileGroupModel)
+};
+
+struct AvatarHistoryModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::AvatarHistoryModel)
+    QML_NAMED_ELEMENT(AvatarHistoryModel)
+};
+
+struct GifGridModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::GifGridModel)
+    QML_NAMED_ELEMENT(GifGridModel)
+};
+
+struct StickerGridModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::StickerGridModel)
+    QML_NAMED_ELEMENT(StickerGridModel)
+};
+
+struct KikiChatModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::KikiChatModel)
+    QML_NAMED_ELEMENT(KikiChatModel)
+};
+
+struct ChatSearchHitModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ChatSearchHitModel)
+    QML_NAMED_ELEMENT(ChatSearchHitModel)
 };
 
 }

@@ -1379,6 +1379,133 @@ private slots:
         client.setShowKikiButton(true);
     }
 
+    void testKikiAvailabilityAndInAppLink() {
+        const QJsonObject kikiOn{{"features", QJsonObject{
+            {"kiki_assistant", QJsonObject{{"enable", 1}, {"h5_url", QStringLiteral("https://example.invalid/kiki")}}},
+            {"inapp_payment", QJsonObject{{"action_timeout", 5000}}}}}};
+
+        ZaloClient client;
+        ZaloSession* sess = client.apiClient()->session();
+        QCOMPARE(client.kikiAvailable(), false);
+        QCOMPARE(client.kikiState(), QStringLiteral("idle"));
+        client.openKiki();
+        QCOMPARE(client.kikiState(), QStringLiteral("error"));
+
+        sess->setServerSettingsForTesting(kikiOn);
+        QCOMPARE(client.kikiAvailable(), true);
+        QCOMPARE(client.kikiUrl(), QStringLiteral("https://example.invalid/kiki"));
+        QCOMPARE(sess->inAppLinkTimeoutMs(), 5000);
+        client.openKiki();
+        QCOMPARE(client.kikiState(), QStringLiteral("offline"));
+        QCOMPARE(sess->inAppLinkWaiterCountForTesting(), 0);
+        QVERIFY(!sess->requestInAppLink(QStringLiteral("https://example.invalid/kiki"), nullptr));
+
+        client.setCurrentNavigationTab(QStringLiteral("kiki"));
+        sess->setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
+            {"kiki_assistant", QJsonObject{{"enable", 0}, {"h5_url", QStringLiteral("https://example.invalid/kiki")}}}}}});
+        QCOMPARE(client.kikiAvailable(), false);
+        QCOMPARE(sess->inAppLinkTimeoutMs(), 2000);
+        emit client.kikiStateChanged();
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
+
+        sess->setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
+            {"inapp_payment", QJsonObject{{"action_timeout", 500}}}}}});
+        QCOMPARE(sess->inAppLinkTimeoutMs(), 2000);
+
+        const QJsonObject payload = ZaloSession::inAppLinkPayload(QStringLiteral("https://example.invalid/kiki"));
+        QCOMPARE(payload.value("data").toObject().value("domain").toString(), QStringLiteral("https://example.invalid/kiki"));
+        QCOMPARE(payload.keys(), QStringList{QStringLiteral("data")});
+        QCOMPARE(ZaloSession::kInAppLinkCmd, 701);
+
+        QString reqId;
+        QString url;
+        int err = -1;
+        QVERIFY(ZaloSession::inAppLinkReplyOf(QJsonObject{{"data", QJsonObject{{"reqId", "req_7"},
+            {"data", QJsonObject{{"err", 0}, {"domain", QStringLiteral("https://example.invalid/signed")}}}}}}, &reqId, &err, &url));
+        QCOMPARE(reqId, QStringLiteral("req_7"));
+        QCOMPARE(err, 0);
+        QCOMPARE(url, QStringLiteral("https://example.invalid/signed"));
+        QVERIFY(ZaloSession::inAppLinkReplyOf(QJsonObject{{"data", QJsonObject{{"reqId", "req_8"},
+            {"data", QJsonObject{{"err", -12}, {"domain", QStringLiteral("https://example.invalid/signed")}}}}}}, &reqId, &err, &url));
+        QCOMPARE(err, -12);
+        QVERIFY(url.isEmpty());
+        QVERIFY(ZaloSession::inAppLinkReplyOf(QJsonObject{{"error_code", 114}, {"data", QJsonObject{{"reqId", "req_9"}}}},
+                                              &reqId, &err, &url));
+        QCOMPARE(err, 114);
+        QVERIFY(!ZaloSession::inAppLinkReplyOf(QJsonObject{{"data", QJsonObject{{"err", 0}}}}, &reqId, &err, &url));
+
+        auto makeFrame = [](int cmd, const QJsonObject& body) {
+            QByteArray hdr(4, '\0');
+            hdr[0] = 1;
+            hdr[1] = static_cast<char>(cmd & 0xFF);
+            hdr[2] = static_cast<char>((cmd >> 8) & 0xFF);
+            hdr[3] = 0;
+            const QByteArray inner = QJsonDocument(body).toJson(QJsonDocument::Compact);
+            return hdr + QJsonDocument(QJsonObject{{"encrypt", 0}, {"data", QString::fromUtf8(inner)}}).toJson(QJsonDocument::Compact);
+        };
+        struct Outcome {
+            int calls{0};
+            ZaloSession::InAppLinkResult result{ZaloSession::InAppLinkResult::Failed};
+            int err{0};
+            QString url;
+        };
+        auto waiter = [](Outcome* out) {
+            return [out](ZaloSession::InAppLinkResult result, int code, const QString& link) {
+                ++out->calls;
+                out->result = result;
+                out->err = code;
+                out->url = link;
+            };
+        };
+
+        Outcome okOut;
+        const QString okId = sess->addInAppLinkWaiterForTesting(waiter(&okOut), 60000);
+        sess->injectWsBinaryForTesting(makeFrame(701, QJsonObject{{"data", QJsonObject{{"reqId", QStringLiteral("req_unknown")},
+            {"data", QJsonObject{{"err", 0}, {"domain", QStringLiteral("https://example.invalid/other")}}}}}}));
+        QCOMPARE(okOut.calls, 0);
+        sess->injectWsBinaryForTesting(makeFrame(701, QJsonObject{{"data", QJsonObject{{"reqId", okId},
+            {"data", QJsonObject{{"err", 0}, {"domain", QStringLiteral("https://example.invalid/signed")}}}}}}));
+        QCOMPARE(okOut.calls, 1);
+        QVERIFY(okOut.result == ZaloSession::InAppLinkResult::Ok);
+        QCOMPARE(okOut.url, QStringLiteral("https://example.invalid/signed"));
+        QCOMPARE(sess->inAppLinkWaiterCountForTesting(), 0);
+        sess->injectWsBinaryForTesting(makeFrame(701, QJsonObject{{"data", QJsonObject{{"reqId", okId},
+            {"data", QJsonObject{{"err", 0}, {"domain", QStringLiteral("https://example.invalid/signed")}}}}}}));
+        QCOMPARE(okOut.calls, 1);
+
+        Outcome errOut;
+        const QString errId = sess->addInAppLinkWaiterForTesting(waiter(&errOut), 60000);
+        QVERIFY(errId != okId);
+        sess->injectWsBinaryForTesting(makeFrame(701, QJsonObject{{"data", QJsonObject{{"reqId", errId},
+            {"data", QJsonObject{{"err", -3}}}}}}));
+        QCOMPARE(errOut.calls, 1);
+        QVERIFY(errOut.result == ZaloSession::InAppLinkResult::Failed);
+        QCOMPARE(errOut.err, -3);
+        QVERIFY(errOut.url.isEmpty());
+
+        Outcome emptyOut;
+        const QString emptyId = sess->addInAppLinkWaiterForTesting(waiter(&emptyOut), 60000);
+        sess->injectWsBinaryForTesting(makeFrame(9001, QJsonObject{{"data", QJsonObject{{"reqId", emptyId},
+            {"data", QJsonObject{{"err", 0}}}}}}));
+        QCOMPARE(emptyOut.calls, 1);
+        QVERIFY(emptyOut.result == ZaloSession::InAppLinkResult::Failed);
+
+        Outcome lateOut;
+        sess->addInAppLinkWaiterForTesting(waiter(&lateOut), 10);
+        QTRY_COMPARE(lateOut.calls, 1);
+        QVERIFY(lateOut.result == ZaloSession::InAppLinkResult::TimedOut);
+        QCOMPARE(sess->inAppLinkWaiterCountForTesting(), 0);
+
+        Outcome droppedOut;
+        sess->addInAppLinkWaiterForTesting(waiter(&droppedOut), 10);
+        client.logout();
+        QCOMPARE(sess->inAppLinkWaiterCountForTesting(), 0);
+        QTest::qWait(30);
+        QCOMPARE(droppedOut.calls, 0);
+        QCOMPARE(client.kikiState(), QStringLiteral("idle"));
+        QCOMPARE(client.kikiAvailable(), false);
+    }
+
     void testSettingsRoundTripAndUrlPolicy() {
         QSettings settings;
         settings.remove(QStringLiteral("settings/showBusinessButton"));

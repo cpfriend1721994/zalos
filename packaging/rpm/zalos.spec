@@ -24,6 +24,7 @@ BuildRequires:  openh264-devel
 BuildRequires:  zlib-devel
 BuildRequires:  openssl-devel
 BuildRequires:  xz-devel
+BuildRequires:  libzstd-devel
 BuildRequires:  desktop-file-utils
 
 Requires:       mesa-libGL

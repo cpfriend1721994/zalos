@@ -66,8 +66,13 @@ ThemeManager::ThemeManager(QObject* parent)
         setDarkMode(m_systemIsDark);
     }
     syncApplicationPalette();
+    refreshThemeTokens();
+    refreshPreviewColors();
+    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshThemeTokens);
     connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshSystemPreview);
     connect(this, &ThemeManager::systemAccentColorChanged, this, &ThemeManager::refreshSystemPreview);
+    connect(this, &ThemeManager::themeVariantChanged, this, &ThemeManager::refreshPreviewColors);
+    connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::refreshPreviewColors);
 }
 
 void ThemeManager::setThemeMode(int mode) {

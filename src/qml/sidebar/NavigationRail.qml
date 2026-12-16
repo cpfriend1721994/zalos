@@ -56,7 +56,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: btn.radius
-            color: ThemeManager.isDarkMode ? Qt.alpha(Theme.zaloBlue, 0.26) : "#F2FFFFFF"
+            color: ThemeManager.railActiveButtonColor
             opacity: btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -390,7 +390,7 @@ Rectangle {
         Item { visible: !root.foldersShown; Layout.fillHeight: true }
 
         RailButton {
-            visible: ZaloClient.showKikiButton
+            visible: ZaloClient.showKikiButton && ZaloClient.kikiAvailable
             icon: "kiki"
             tip: I18n.t("Trợ lý Kiki", "Kiki Assistant")
             active: root.currentTab === "kiki"

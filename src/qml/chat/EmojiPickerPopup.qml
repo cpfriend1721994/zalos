@@ -163,18 +163,10 @@ Rectangle {
                     emojiSectionList.keyRow = -1;
                     emojiSectionList.keyCol = 0;
                 }
-                function contentRowFrom(start: int, step: int): int {
-                    let row = start;
-                    while (row >= 0 && row < emojiSectionList.count) {
-                        if (!emojiRows.isHeaderAt(row) && emojiRows.cellCountAt(row) > 0) return row;
-                        row += step;
-                    }
-                    return -1;
-                }
                 function moveKey(rowStep: int, colStep: int): void {
                     if (emojiSectionList.count <= 0) return;
                     if (emojiSectionList.keyRow < 0) {
-                        const first = emojiSectionList.contentRowFrom(0, 1);
+                        const first = emojiRows.nextContentRow(0, 1);
                         if (first < 0) return;
                         emojiSectionList.keyRow = first;
                         emojiSectionList.keyCol = 0;
@@ -182,12 +174,12 @@ Rectangle {
                         let row = emojiSectionList.keyRow;
                         let col = emojiSectionList.keyCol + colStep;
                         if (col < 0) {
-                            const prev = emojiSectionList.contentRowFrom(row - 1, -1);
+                            const prev = emojiRows.nextContentRow(row - 1, -1);
                             if (prev < 0) return;
                             row = prev;
                             col = emojiRows.cellCountAt(prev) - 1;
                         } else if (col >= emojiRows.cellCountAt(row)) {
-                            const next = emojiSectionList.contentRowFrom(row + 1, 1);
+                            const next = emojiRows.nextContentRow(row + 1, 1);
                             if (next < 0) return;
                             row = next;
                             col = 0;
@@ -195,7 +187,7 @@ Rectangle {
                         emojiSectionList.keyRow = row;
                         emojiSectionList.keyCol = col;
                     } else {
-                        const target = emojiSectionList.contentRowFrom(emojiSectionList.keyRow + rowStep, rowStep);
+                        const target = emojiRows.nextContentRow(emojiSectionList.keyRow + rowStep, rowStep);
                         if (target < 0) return;
                         emojiSectionList.keyRow = target;
                         emojiSectionList.keyCol = Math.min(emojiSectionList.keyCol, emojiRows.cellCountAt(target) - 1);
@@ -328,6 +320,12 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            GifGridModel {
+                id: gifModel
+                active: root.tab === 2
+                source: ZaloClient.gifResults
+            }
+
             GridView {
                 id: gifGrid
                 objectName: "gifGrid"
@@ -338,16 +336,13 @@ Rectangle {
                 cacheBuffer: 200
                 cellWidth: Math.floor(width / 2)
                 cellHeight: Math.floor(cellWidth * 0.75)
-                model: root.tab === 2 ? ZaloClient.gifResults : 0
+                model: gifModel
                 delegate: Rectangle {
                     id: gifCell
-                    ChatItemView {
-                        id: gifView
-                        source: gifCell.modelData
-                    }
-                    required property var modelData
-                    width: GridView.view.cellWidth
-                    height: GridView.view.cellHeight
+                    required property string preview
+                    required property string url
+                    width: gifGrid.cellWidth
+                    height: gifGrid.cellHeight
                     radius: 8
                     color: gifMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     readonly property bool inView: gifCell.y + gifCell.height > gifGrid.contentY
@@ -355,7 +350,7 @@ Rectangle {
                     AnimatedImage {
                         anchors.fill: parent
                         anchors.margins: 4
-                        source: gifView.preview
+                        source: gifCell.preview
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: false
@@ -366,7 +361,7 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.gifSelected(gifView.url)
+                        onClicked: root.gifSelected(gifCell.url)
                     }
                 }
             }
@@ -426,6 +421,12 @@ Rectangle {
                 elide: Text.ElideRight
             }
 
+            StickerGridModel {
+                id: stickerModel
+                active: root.tab === 1
+                source: ZaloClient.stickers.stickers
+            }
+
             GridView {
                 id: stickerGrid
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
@@ -441,18 +442,18 @@ Rectangle {
                 cacheBuffer: 120
                 cellWidth: Math.floor(width / Math.max(3, Math.floor(width / 84)))
                 cellHeight: cellWidth
-                model: ZaloClient.stickers.stickers
+                model: stickerModel
                 delegate: Rectangle {
                     id: cell
-                    required property var modelData
-                    width: GridView.view.cellWidth
-                    height: GridView.view.cellHeight
+                    required property var stickerData
+                    width: stickerGrid.cellWidth
+                    height: stickerGrid.cellHeight
                     radius: 8
                     color: stickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZSticker {
                         anchors.fill: parent
                         anchors.margins: 6
-                        info: cell.modelData
+                        info: cell.stickerData
                         playing: stickerMouse.containsMouse
                     }
                     MouseArea {
@@ -460,7 +461,7 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.stickerSelected(cell.modelData)
+                        onClicked: root.stickerSelected(cell.stickerData)
                     }
                 }
             }

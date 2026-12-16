@@ -40,6 +40,7 @@
 #include <QVideoSink>
 
 #include "fs/file_utils.h"
+#include "models/list_diff.h"
 #include "platform/app_settings.h"
 
 #include <algorithm>
@@ -100,10 +101,229 @@ QProcessEnvironment CallBridge::engineEnvironment(QProcessEnvironment base, cons
     return base;
 }
 
+namespace {
+
+QVector<int> diffGroupTileRoles(const GroupCallTileItem& a, const GroupCallTileItem& b) {
+    QVector<int> roles;
+    if (a.sid != b.sid) roles << GroupCallTileModel::SidRole;
+    if (a.name != b.name) roles << GroupCallTileModel::NameRole;
+    if (a.avatar != b.avatar) roles << GroupCallTileModel::AvatarRole;
+    if (a.hasVideo != b.hasVideo) roles << GroupCallTileModel::HasVideoRole;
+    if (a.camOff != b.camOff) roles << GroupCallTileModel::CamOffRole;
+    if (a.shared != b.shared) roles << GroupCallTileModel::SharedRole;
+    if (a.memberState != b.memberState) roles << GroupCallTileModel::MemberStateRole;
+    if (a.muted != b.muted) roles << GroupCallTileModel::MutedRole;
+    if (a.stripIndex != b.stripIndex) roles << GroupCallTileModel::StripIndexRole;
+    return roles;
+}
+
+}
+
+GroupCallTileModel::GroupCallTileModel(QObject* parent) : QAbstractListModel(parent) {}
+
+int GroupCallTileModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() ? 0 : static_cast<int>(m_items.size());
+}
+
+QVariant GroupCallTileModel::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_items.size()) return {};
+    const GroupCallTileItem& item = m_items.at(index.row());
+    switch (role) {
+    case SidRole: return item.sid;
+    case NameRole: return item.name;
+    case AvatarRole: return item.avatar;
+    case HasVideoRole: return item.hasVideo;
+    case CamOffRole: return item.camOff;
+    case SharedRole: return item.shared;
+    case MemberStateRole: return item.memberState;
+    case MutedRole: return item.muted;
+    case StripIndexRole: return item.stripIndex;
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> GroupCallTileModel::roleNames() const {
+    static const QHash<int, QByteArray> kRoles{
+        {SidRole, "sid"},
+        {NameRole, "name"},
+        {AvatarRole, "avatar"},
+        {HasVideoRole, "hasVideo"},
+        {CamOffRole, "camOff"},
+        {SharedRole, "shared"},
+        {MemberStateRole, "memberState"},
+        {MutedRole, "muted"},
+        {StripIndexRole, "stripIndex"}
+    };
+    return kRoles;
+}
+
+int GroupCallTileModel::focusSid() const {
+    if (m_viewMode == QLatin1String("spotlight")) return m_pinnedSid;
+    if (m_viewMode == QLatin1String("auto")) return m_presenterSid;
+    return 0;
+}
+
+void GroupCallTileModel::pinTile(int sid) {
+    if (sid == 0) return;
+    bool found = false;
+    for (const GroupCallTileItem& item : std::as_const(m_items)) {
+        if (item.sid == sid) {
+            found = true;
+            break;
+        }
+    }
+    if (!found) return;
+    if (m_viewMode == QLatin1String("spotlight") && m_pinnedSid == sid) return;
+    m_pinnedSid = sid;
+    m_viewMode = QStringLiteral("spotlight");
+    applyStripAndLayout();
+}
+
+void GroupCallTileModel::showAll() {
+    if (m_viewMode == QLatin1String("grid") && m_pinnedSid == 0) return;
+    m_viewMode = QStringLiteral("grid");
+    m_pinnedSid = 0;
+    applyStripAndLayout();
+}
+
+void GroupCallTileModel::applyStripAndLayout() {
+    const int curFocusSid = focusSid();
+    const bool curSpotlight = (curFocusSid != 0);
+    int stripCounter = 0;
+    for (int row = 0; row < m_items.size(); ++row) {
+        const bool isStrip = curSpotlight && m_items.at(row).sid != curFocusSid;
+        const int nextStrip = isStrip ? stripCounter++ : 0;
+        if (m_items.at(row).stripIndex != nextStrip) {
+            m_items[row].stripIndex = nextStrip;
+            emit dataChanged(index(row), index(row), {StripIndexRole});
+        }
+    }
+    emit layoutChanged();
+    updateFeatured();
+}
+
+void GroupCallTileModel::updateFeatured() {
+    int nextIndex = 0;
+    int nextSid = 0;
+    bool nextHasVideo = false;
+    if (!m_items.isEmpty()) {
+        const int curFocusSid = focusSid();
+        int picked = -1;
+        if (curFocusSid != 0) {
+            for (int i = 0; i < m_items.size(); ++i) {
+                if (m_items.at(i).sid == curFocusSid) {
+                    picked = i;
+                    break;
+                }
+            }
+        }
+        if (picked < 0) {
+            for (int i = 0; i < m_items.size(); ++i) {
+                if (m_items.at(i).shared) {
+                    picked = i;
+                    break;
+                }
+            }
+        }
+        if (picked < 0) {
+            for (int i = 0; i < m_items.size(); ++i) {
+                if (m_items.at(i).hasVideo) {
+                    picked = i;
+                    break;
+                }
+            }
+        }
+        if (picked < 0) picked = 0;
+        nextIndex = picked;
+        nextSid = m_items.at(picked).sid;
+        nextHasVideo = m_items.at(picked).hasVideo;
+    }
+    if (m_featuredIndex == nextIndex && m_featuredSid == nextSid && m_featuredHasVideo == nextHasVideo) return;
+    m_featuredIndex = nextIndex;
+    m_featuredSid = nextSid;
+    m_featuredHasVideo = nextHasVideo;
+    emit featuredChanged();
+}
+
+void GroupCallTileModel::setTiles(QVector<GroupCallTileItem> next) {
+    const int prevCount = static_cast<int>(m_items.size());
+    const QString prevViewMode = m_viewMode;
+    const int prevPinnedSid = m_pinnedSid;
+    const int prevPresenterSid = m_presenterSid;
+    const int prevFocusSid = focusSid();
+
+    int presenter = 0;
+    bool pinnedFound = false;
+    for (const GroupCallTileItem& item : std::as_const(next)) {
+        if (item.shared && presenter == 0) presenter = item.sid;
+        if (item.sid == m_pinnedSid) pinnedFound = true;
+    }
+
+    if (next.isEmpty()) {
+        m_pinnedSid = 0;
+        m_viewMode = QStringLiteral("auto");
+        m_presenterSid = 0;
+    } else {
+        if (presenter != 0 && presenter != m_presenterSid) {
+            m_pinnedSid = 0;
+            m_viewMode = QStringLiteral("auto");
+        }
+        m_presenterSid = presenter;
+        if (!pinnedFound && m_pinnedSid != 0) {
+            m_pinnedSid = 0;
+            m_viewMode = QStringLiteral("auto");
+        }
+    }
+
+    const int curFocusSid = focusSid();
+    const bool curSpotlight = (curFocusSid != 0);
+    int stripCounter = 0;
+    for (GroupCallTileItem& item : next) {
+        const bool isStrip = curSpotlight && item.sid != curFocusSid;
+        item.stripIndex = isStrip ? stripCounter++ : 0;
+    }
+
+    if (!m_items.isEmpty() || !next.isEmpty()) {
+        Models::ListDiffOps<GroupCallTileItem> ops;
+        ops.reset = [this](QVector<GroupCallTileItem>&& value) {
+            beginResetModel();
+            m_items = std::move(value);
+            endResetModel();
+        };
+        ops.removeRows = [this](int first, int last, const std::function<void()>& mutate) {
+            beginRemoveRows(QModelIndex(), first, last);
+            mutate();
+            endRemoveRows();
+        };
+        ops.moveRow = [this](int from, int to, const std::function<void()>& mutate) {
+            beginMoveRows(QModelIndex(), from, from, QModelIndex(), to);
+            mutate();
+            endMoveRows();
+        };
+        ops.insertRows = [this](int first, int last, const std::function<void()>& mutate) {
+            beginInsertRows(QModelIndex(), first, last);
+            mutate();
+            endInsertRows();
+        };
+        ops.changed = [this](int row, const QVector<int>& roles) {
+            emit dataChanged(index(row), index(row), roles);
+        };
+        Models::applyKeyedListDiff(m_items, std::move(next), diffGroupTileRoles, ops);
+    }
+
+    if (prevCount != static_cast<int>(m_items.size())) emit countChanged();
+    if (prevViewMode != m_viewMode || prevPinnedSid != m_pinnedSid
+        || prevPresenterSid != m_presenterSid || prevFocusSid != curFocusSid) {
+        emit layoutChanged();
+    }
+    updateFeatured();
+}
+
 CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
-    : QObject(parent), m_session(session) {
+    : QObject(parent), m_session(session), m_groupTileModel(new GroupCallTileModel(this)) {
     connect(this, &CallBridge::stateChanged, this, &CallBridge::syncStateViews);
     connect(this, &CallBridge::groupVideoChanged, this, &CallBridge::syncGroupVideoViews);
+    connect(this, &CallBridge::cameraStateChanged, this, &CallBridge::syncGroupTiles);
     connect(this, &CallBridge::screenSourcesChanged, this, &CallBridge::syncScreenSourceViews);
     connect(this, &CallBridge::devicesChanged, this, &CallBridge::syncDeviceViews);
     QSettings settings;
@@ -207,6 +427,7 @@ void CallBridge::setMemberVideoSink(int src, QVideoSink* sink) {
 void CallBridge::syncStateViews() {
     const QJsonArray members = m_ui.value(QStringLiteral("members")).toArray();
     syncViews(m_memberViews, this, members.toVariantList());
+    syncGroupTiles();
 }
 
 void CallBridge::syncGroupVideoViews() {
@@ -215,6 +436,11 @@ void CallBridge::syncGroupVideoViews() {
         rows.append(QVariantMap{{QStringLiteral("src"), it.key()}});
     }
     syncViews(m_groupVideoViews, this, rows);
+    syncGroupTiles();
+}
+
+void CallBridge::syncGroupTiles() {
+    if (m_groupTileModel) m_groupTileModel->setTiles(buildGroupTiles());
 }
 
 void CallBridge::syncScreenSourceViews() {
@@ -408,6 +634,7 @@ QList<QJsonObject> CallBridge::decodeFrames(QByteArray& buffer, const QByteArray
 void CallBridge::setLocalUser(const QString& uid, const QString& name, const QString& avatar) {
     m_local = QJsonObject{{"id", uid}, {"name", name}, {"avatar", avatar}};
     if (m_engineReady) sendToEngine({{"type", "update"}, {"command", "updateLocal"}, {"data", QJsonObject{{"local", m_local}}}});
+    syncGroupTiles();
 }
 
 void CallBridge::setProfileResolver(std::function<QPair<QString, QString>(const QString&)> resolver) {
@@ -1983,43 +2210,91 @@ int CallBridge::peerMemberCount() const {
     return m_groupMemberCount;
 }
 
-QVariantList CallBridge::groupTileRows() const {
-    if (!isGroup() || phase().isEmpty() || phase() == QLatin1String("ended") || phase() == QLatin1String("incoming")) return {};
+QVector<GroupCallTileItem> CallBridge::buildGroupTiles() const {
+    if (!isGroup() || phase().isEmpty() || phase() == QLatin1String("ended") || phase() == QLatin1String("incoming")) {
+        return {};
+    }
     QSet<int> live;
     for (const CallVideoSourceView* video : m_groupVideoViews) live.insert(video->src());
     QSet<int> seen;
-    QVariantList rows;
-    if (isGroup()) {
-        rows.append(QVariantMap{{QStringLiteral("sid"), -1},
-                                {QStringLiteral("name"), QString()},
-                                {QStringLiteral("avatar"), m_local.value(QStringLiteral("avatar")).toString()},
-                                {QStringLiteral("hasVideo"), m_cameraOn || m_screenShareOn},
-                                {QStringLiteral("camOff"), !m_cameraOn && !m_screenShareOn},
-                                {QStringLiteral("shared"), m_screenShareOn},
-                                {QStringLiteral("memberState"), QStringLiteral("incall")},
-                                {QStringLiteral("muted"), muted()}});
+    QSet<QString> usedIds;
+    QVector<GroupCallTileItem> items;
+    items.reserve(1 + m_memberViews.size() + m_groupVideoViews.size());
+
+    auto uniqueKey = [&usedIds](int sid, const QString& name, int seq) -> QString {
+        if (sid != 0) {
+            const QString k = QStringLiteral("s:") + QString::number(sid);
+            if (!usedIds.contains(k)) {
+                usedIds.insert(k);
+                return k;
+            }
+        }
+        const QString base = QStringLiteral("z:") + name;
+        const QString k = !usedIds.contains(base) ? base : base + QLatin1Char('#') + QString::number(seq);
+        usedIds.insert(k);
+        return k;
+    };
+
+    int seq = 0;
+    {
+        GroupCallTileItem self;
+        self.id = QStringLiteral("self");
+        usedIds.insert(self.id);
+        self.sid = -1;
+        self.avatar = m_local.value(QStringLiteral("avatar")).toString();
+        self.hasVideo = m_cameraOn || m_screenShareOn;
+        self.camOff = !m_cameraOn && !m_screenShareOn;
+        self.shared = m_screenShareOn;
+        self.memberState = QStringLiteral("incall");
+        self.muted = muted();
+        items.append(std::move(self));
     }
     for (const CallMemberView* member : m_memberViews) {
-        seen.insert(member->src());
-        rows.append(QVariantMap{{QStringLiteral("sid"), member->src()},
-                                {QStringLiteral("name"), member->name()},
-                                {QStringLiteral("avatar"), member->avatar()},
-                                {QStringLiteral("hasVideo"), live.contains(member->src()) && !member->camOff()},
-                                {QStringLiteral("camOff"), member->camOff()},
-                                {QStringLiteral("shared"), false},
-                                {QStringLiteral("memberState"), member->state()},
-                                {QStringLiteral("muted"), member->muted()}});
+        const int sid = member->src();
+        seen.insert(sid);
+        GroupCallTileItem item;
+        item.id = uniqueKey(sid, member->name(), seq++);
+        item.sid = sid;
+        item.name = member->name();
+        item.avatar = member->avatar();
+        item.hasVideo = live.contains(sid) && !member->camOff();
+        item.camOff = member->camOff();
+        item.shared = false;
+        item.memberState = member->state();
+        item.muted = member->muted();
+        items.append(std::move(item));
     }
     for (const CallVideoSourceView* video : m_groupVideoViews) {
-        if (seen.contains(video->src())) continue;
-        rows.append(QVariantMap{{QStringLiteral("sid"), video->src()},
-                                {QStringLiteral("name"), QString()},
-                                {QStringLiteral("avatar"), QString()},
-                                {QStringLiteral("hasVideo"), true},
-                                {QStringLiteral("camOff"), false},
-                                {QStringLiteral("shared"), true},
-                                {QStringLiteral("memberState"), QStringLiteral("incall")},
-                                {QStringLiteral("muted"), false}});
+        const int sid = video->src();
+        if (seen.contains(sid)) continue;
+        GroupCallTileItem item;
+        item.id = uniqueKey(sid, QString(), seq++);
+        item.sid = sid;
+        item.hasVideo = true;
+        item.camOff = false;
+        item.shared = true;
+        item.memberState = QStringLiteral("incall");
+        item.muted = false;
+        items.append(std::move(item));
+    }
+    return items;
+}
+
+QVariantList CallBridge::groupTileRows() const {
+    const QVector<GroupCallTileItem> tiles = buildGroupTiles();
+    QVariantList rows;
+    rows.reserve(tiles.size());
+    for (const GroupCallTileItem& tile : tiles) {
+        rows.append(QVariantMap{
+            {QStringLiteral("sid"), tile.sid},
+            {QStringLiteral("name"), tile.name},
+            {QStringLiteral("avatar"), tile.avatar},
+            {QStringLiteral("hasVideo"), tile.hasVideo},
+            {QStringLiteral("camOff"), tile.camOff},
+            {QStringLiteral("shared"), tile.shared},
+            {QStringLiteral("memberState"), tile.memberState},
+            {QStringLiteral("muted"), tile.muted}
+        });
     }
     return rows;
 }

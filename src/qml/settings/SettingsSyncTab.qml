@@ -47,8 +47,8 @@ ColumnLayout {
                     width: syncHead.iconWidth
                     height: Theme.dp(44)
                     radius: Theme.dp(22)
-                    color: ZaloClient.mobileSyncState === 4 ? Qt.alpha(Theme.onlineGreen, 0.16)
-                           : (ZaloClient.mobileSyncState === 5 ? Qt.alpha(Theme.badgeRed, 0.16) : Theme.zaloBlueLight)
+                    color: ZaloClient.mobileSyncState === 4 ? ThemeManager.successTintColor
+                           : (ZaloClient.mobileSyncState === 5 ? ThemeManager.dangerTintColor : Theme.zaloBlueLight)
 
                     ZIcon {
                         anchors.centerIn: parent
@@ -344,10 +344,13 @@ ColumnLayout {
         fileMode: ZFilePicker.OpenFile
         title: I18n.t("Chọn bản sao lưu Zalos hoặc Zalo PC", "Choose Zalos or Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu (*.zbak *.zl.zip)", "Backups (*.zbak *.zl.zip)")]
+        property string pickedFile: ""
         onAccepted: {
-            const file = TextUtils.urlText(selectedFile)
-            if (backupFileCheck.isPcBackupArchive(file)) pcKeyDialog.ask("import", file)
-            else ZaloClient.dataTransfer.startImport(file)
+            importBackupPicker.pickedFile = TextUtils.urlText(importBackupPicker.selectedFile)
+            if (backupFileCheck.isPcBackupArchive(importBackupPicker.pickedFile))
+                pcKeyDialog.ask("import", importBackupPicker.pickedFile)
+            else
+                ZaloClient.dataTransfer.startImport(importBackupPicker.pickedFile)
         }
     }
 

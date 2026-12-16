@@ -37,6 +37,10 @@ ZaloClient::ZaloClient(QObject* parent)
 
 void ZaloClient::wireUiAndLogin() {
     m_ui = new Platform::UiState(this);
+    connect(this, &ZaloClient::kikiStateChanged, this, [this]() {
+        if (!kikiAvailable() && m_currentNavigationTab == QLatin1String("kiki"))
+            setCurrentNavigationTab(QStringLiteral("messages"));
+    });
     m_screenshot = new Platform::ScreenshotService(this);
     connect(m_screenshot, &Platform::ScreenshotService::hideWindowRequested, this, &ZaloClient::requestHideForScreenshot);
     connect(m_screenshot, &Platform::ScreenshotService::restoreWindowRequested, this, &ZaloClient::requestRestoreAfterScreenshot);
@@ -448,6 +452,7 @@ void ZaloClient::wireSocialServices() {
         BusinessTools::Hooks hooks{baseHooks()};
         hooks.myUid = [this]() { return m_myUid; };
         hooks.language = [this]() { return m_appLanguage; };
+        hooks.copyText = [this](const QString& text) { copyText(text); };
         m_business = new BusinessTools(std::move(hooks), m_ui, this);
     }
     {
@@ -1472,10 +1477,12 @@ void ZaloClient::logout(bool clearMedia) {
     m_contactModel->clearAll();
     saveSession();
     refreshQrCode();
+    m_kikiState = QStringLiteral("idle");
     emit loginStateChanged();
     emit userProfileChanged();
     emit currentConversationChanged();
     emit connectionStateChanged(false);
+    emit kikiStateChanged();
 }
 
 void ZaloClient::loadAccountData(bool silent) {
@@ -1536,7 +1543,7 @@ void ZaloClient::loadAccountData(bool silent) {
             if (bizVal.isObject()) {
                 const QJsonObject bizObj = bizVal.toObject();
                 const int pkgId = bizObj.value("pkgId").toVariant().toInt();
-                m_business->setPackage(pkgId > 0, bizObj.value("label").toString(bizObj.value("name").toString()));
+                m_business->setPackage(pkgId > 0, bizObj.value("label").toString(bizObj.value("name").toString()), pkgId);
             } else {
                 m_business->setPackage(false, QString());
             }
@@ -2543,6 +2550,34 @@ QString ZaloClient::kikiUrl() const {
     return (m_apiClient && m_apiClient->session())
         ? m_apiClient->session()->kikiAssistantConfig().value(QStringLiteral("h5_url")).toString()
         : QString();
+}
+
+void ZaloClient::setKikiState(const QString& state) {
+    if (m_kikiState == state) return;
+    m_kikiState = state;
+    emit kikiStateChanged();
+}
+
+void ZaloClient::openKiki() {
+    if (m_kikiState == QLatin1String("loading")) return;
+    ZaloSession* session = m_apiClient ? m_apiClient->session() : nullptr;
+    const QString domain = kikiUrl().trimmed();
+    if (!session || !kikiAvailable() || domain.isEmpty()) {
+        setKikiState(QStringLiteral("error"));
+        return;
+    }
+    QPointer<ZaloClient> self(this);
+    const quint64 gen = m_logoutGen;
+    const bool sent = session->requestInAppLink(domain, [self, gen](ZaloSession::InAppLinkResult result, int, const QString& url) {
+        if (!self || gen != self->m_logoutGen) return;
+        if (result == ZaloSession::InAppLinkResult::Ok && self->openExternalUrl(url)) {
+            self->setKikiState(QStringLiteral("idle"));
+            return;
+        }
+        const bool offline = result == ZaloSession::InAppLinkResult::TimedOut && !self->m_isConnected;
+        self->setKikiState(offline ? QStringLiteral("offline") : QStringLiteral("error"));
+    });
+    setKikiState(sent ? QStringLiteral("loading") : QStringLiteral("offline"));
 }
 
 void ZaloClient::loadReminders() {

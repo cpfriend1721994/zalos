@@ -94,6 +94,7 @@ T.ApplicationWindow {
     property int preHideVisibility: Window.AutomaticVisibility
     property int preScreenshotVisibility: Window.AutomaticVisibility
     property int lastShownVisibility: Window.Windowed
+    property var startupGeometry: null
 
     flags: ZaloClient.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
@@ -124,14 +125,18 @@ T.ApplicationWindow {
         UiWindow.window = mainWindow
         ZaloClient.screenshot.registerWindow(mainWindow)
         I18n.setLanguage(ZaloClient.appLanguage)
-        var geom = ZaloClient.windowGeometry()
-        if (geom.width && geom.width >= minimumWidth) mainWindow.width = geom.width
-        if (geom.height && geom.height >= minimumHeight) mainWindow.height = geom.height
-        if (geom.hasPosition) {
-            mainWindow.x = geom.x
-            mainWindow.y = geom.y
+        mainWindow.startupGeometry = ZaloClient.windowGeometry()
+        if (VariantRoles.roleNumber(mainWindow.startupGeometry, "width") >= mainWindow.minimumWidth)
+            mainWindow.width = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "width"))
+        if (VariantRoles.roleNumber(mainWindow.startupGeometry, "height") >= mainWindow.minimumHeight)
+            mainWindow.height = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "height"))
+        if (VariantRoles.roleBool(mainWindow.startupGeometry, "hasPosition")) {
+            mainWindow.x = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "x"))
+            mainWindow.y = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "y"))
         }
-        if (geom.maximized) mainWindow.visibility = Window.Maximized
+        if (VariantRoles.roleBool(mainWindow.startupGeometry, "maximized"))
+            mainWindow.visibility = Window.Maximized
+        mainWindow.startupGeometry = null
         ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
         mainWindow.ensureLoginWindowHeight()
     }
