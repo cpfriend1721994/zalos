@@ -489,22 +489,23 @@ void ZaloClient::sendMessageWithMentions(const QString& text, const QVariantList
     sendComposedMessage(text, mentionList, {});
 }
 
-void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& mentionList, const QVariantList& styleList) {
+bool ZaloClient::sendComposedMessage(const QString& text, const QVariantList& mentionList, const QVariantList& styleList) {
     const QString cleanText = text.trimmed();
-    if (cleanText.isEmpty() || m_currentConvId.isEmpty()) return;
+    if (cleanText.isEmpty() || m_currentConvId.isEmpty()) return false;
+    if (cleanText.size() > Models::MessageSplitter::kMaxComposerChars) {
+        noticeTextTooLong();
+        return false;
+    }
     int lead = 0;
     while (lead < text.size() && text.at(lead).isSpace()) ++lead;
     QJsonArray mentions;
-    QVector<Models::MessageMention> localMentions;
     for (const QVariant& v : mentionList) {
         const QVariantMap m = v.toMap();
-        Models::MessageMention mention;
-        mention.uid = m.value("uid").toString();
-        mention.pos = m.value("pos").toInt() - lead;
-        mention.len = m.value("len").toInt();
-        if (mention.uid.isEmpty() || mention.pos < 0 || mention.len <= 0 || mention.pos + mention.len > cleanText.size()) continue;
-        localMentions.append(mention);
-        mentions.append(QJsonObject{{"uid", mention.uid}, {"pos", mention.pos}, {"len", mention.len}});
+        const QString uid = m.value("uid").toString();
+        const int pos = m.value("pos").toInt() - lead;
+        const int len = m.value("len").toInt();
+        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > cleanText.size()) continue;
+        mentions.append(QJsonObject{{"uid", uid}, {"pos", pos}, {"len", len}});
     }
 
     QJsonArray styles;
@@ -521,15 +522,48 @@ void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
     revalidateReplyTarget();
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
-    sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, localMentions, mentions, quoted, styles);
+    return sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, mentions, quoted, styles);
+}
+
+bool ZaloClient::textFitsOneMessage(const QString& text, const QVariantList& styles) const {
+    return Models::MessageSplitter::fitsOneMessage(text.trimmed(), QJsonArray::fromVariantList(styles));
+}
+
+void ZaloClient::noticeTextTooLong() {
+    if (m_tooLongNotice.isValid() && m_tooLongNotice.elapsed() < 1500) return;
+    m_tooLongNotice.start();
+    emit notice(L("Bạn đã nhập quá số kí tự cho phép.", "You've entered more characters than allowed."));
 }
 
 void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
-    const QString cleanText = text.trimmed();
-    if (cleanText.isEmpty() || localId.isEmpty() || m_currentConvId.isEmpty()) return;
+    if (localId.isEmpty() || m_currentConvId.isEmpty()) return;
     const QString convId = m_currentConvId;
+    const Models::MessageItem item = m_messageModel->message(convId, localId);
+    const bool known = !item.id.isEmpty();
+    const QString cleanText = known ? item.text : text.trimmed();
+    if (cleanText.trimmed().isEmpty()) return;
+    QJsonArray mentions;
+    QJsonArray styles;
+    QJsonObject quoted;
+    QVariantMap quoteView;
+    int urgency = 0;
+    if (known) {
+        for (const Models::MessageMention& m : item.mentions) {
+            mentions.append(QJsonObject{{"uid", m.uid}, {"pos", m.pos}, {"len", m.len}});
+        }
+        styles = QJsonArray::fromVariantList(item.extra.value(QStringLiteral("styles")).toList());
+        urgency = item.extra.value(QStringLiteral("urgency")).toInt();
+        if (!item.quoteMsgId.isEmpty()) {
+            quoted = rawMessage(item.quoteMsgId);
+            if (!quoted.isEmpty()) {
+                quoteView = {{QStringLiteral("id"), item.quoteMsgId},
+                             {QStringLiteral("senderName"), item.quoteSender},
+                             {QStringLiteral("text"), item.quoteText}};
+            }
+        }
+    }
     m_messageModel->removeMessage(convId, localId);
-    sendTextTo(convId, currentConversationIsGroup(), cleanText, {}, {}, {}, {});
+    sendTextTo(convId, isGroupThread(convId), cleanText, mentions, quoted, styles, quoteView, urgency);
 }
 
 Models::MessageItem ZaloClient::newLocalOutgoingItem(qint64 now) {
@@ -546,48 +580,110 @@ Models::MessageItem ZaloClient::newLocalOutgoingItem(qint64 now) {
     return local;
 }
 
-void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
-                            const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
-                            const QJsonObject& quoted, const QJsonArray& styles) {
+bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText, const QJsonArray& mentions,
+                            const QJsonObject& quoted, const QJsonArray& styles, const QVariantMap& quoteView,
+                            int urgency) {
+    if (cleanText.size() > Models::MessageSplitter::kMaxComposerChars) {
+        noticeTextTooLong();
+        return false;
+    }
+    const QVector<Models::MessagePiece> pieces =
+        Models::MessageSplitter::split(cleanText, isGroup ? mentions : QJsonArray(), styles);
+    if (pieces.isEmpty()) return false;
+    const bool fromComposer = quoteView.isEmpty();
+    const QVariantMap quoteInfo = quoted.isEmpty() ? QVariantMap() : (fromComposer ? m_replyTarget : quoteView);
+    if (urgency < 0) {
+        urgency = m_composerUrgency;
+        if (m_composerUrgency > 0) setComposerUrgency(0);
+    }
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
-    local.text = cleanText;
-    local.senderAvatar = m_userAvatar;
-    if (isGroup) local.mentions = localMentions;
-    if (!styles.isEmpty()) local.extra.insert("styles", styles.toVariantList());
-    if (m_composerUrgency > 0) {
-        local.extra.insert(QStringLiteral("urgency"), m_composerUrgency);
-        m_pendingUrgency.insert(local.cliMsgId, m_composerUrgency);
-        setComposerUrgency(0);
+    QVector<Models::MessageItem> locals;
+    QVector<PendingText> queue;
+    for (int i = 0; i < pieces.size(); ++i) {
+        const Models::MessagePiece& piece = pieces.at(i);
+        const bool first = i == 0;
+        Models::MessageItem local = newLocalOutgoingItem(now + i);
+        local.text = piece.text;
+        local.senderAvatar = m_userAvatar;
+        if (isGroup) {
+            for (const QJsonValue& v : piece.mentions) {
+                const QJsonObject o = v.toObject();
+                local.mentions.append({o.value("uid").toString(), o.value("pos").toInt(), o.value("len").toInt()});
+            }
+        }
+        if (!piece.styles.isEmpty()) local.extra.insert("styles", piece.styles.toVariantList());
+        if (first && urgency > 0) {
+            local.extra.insert(QStringLiteral("urgency"), urgency);
+            m_pendingUrgency.insert(local.cliMsgId, urgency);
+        }
+        if (first && !quoted.isEmpty()) {
+            local.quoteMsgId = quoteInfo.value("id").toString();
+            local.quoteSender = quoteInfo.value("senderName").toString();
+            local.quoteText = quoteInfo.value("text").toString();
+        }
+        queue.append({local.id, local.cliMsgId, piece.text, isGroup ? piece.mentions : QJsonArray(), piece.styles,
+                      first ? quoted : QJsonObject()});
+        locals.append(std::move(local));
     }
-    if (!quoted.isEmpty()) {
-        local.quoteMsgId = m_replyTarget.value("id").toString();
-        local.quoteSender = m_replyTarget.value("senderName").toString();
-        local.quoteText = m_replyTarget.value("text").toString();
-    }
-    m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, cleanText, L("Bạn: ", "You: "), now, false);
+    m_messageModel->mergeMessages(convId, locals);
+    m_conversationModel->recordMessage(convId, pieces.constLast().text, L("Bạn: ", "You: "), locals.constLast().ts, false);
     if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     setDraft(convId, QString());
     if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
-    if (!quoted.isEmpty()) clearReplyTarget();
+    if (!quoted.isEmpty() && fromComposer) clearReplyTarget();
     emit messageSent(cleanText);
 
     if (!m_isLoggedIn) {
-        m_messageModel->setStatus(convId, local.id, QStringLiteral("failed"));
+        for (const PendingText& p : std::as_const(queue)) m_messageModel->setStatus(convId, p.localId, QStringLiteral("failed"));
         if (m_isOfflineMode) {
             emit notice(L("Đang ngoại tuyến nên chưa gửi được tin nhắn. Hãy gửi lại khi đã kết nối.",
                           "You're offline, so the message wasn't sent. Send it again once connected."));
         }
+        return true;
+    }
+    sendTextChain(convId, isGroup, std::move(queue));
+    return true;
+}
+
+void ZaloClient::sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue) {
+    if (queue.isEmpty()) return;
+    const PendingText head = queue.takeFirst();
+    if (!m_isLoggedIn) {
+        m_messageModel->setStatus(convId, head.localId, QStringLiteral("failed"));
+        sendTextChain(convId, isGroup, std::move(queue));
         return;
     }
-    sendTextNow(convId, isGroup, cleanText, isGroup ? mentions : QJsonArray(), quoted, local.id, local.cliMsgId, styles);
+    QPointer<ZaloClient> self(this);
+    sendTextNow(convId, isGroup, head.text, head.mentions, head.quoted, head.localId, head.cliMsgId, head.styles,
+                [self, convId, isGroup, queue]() {
+                    if (self) self->sendTextChain(convId, isGroup, queue);
+                });
+}
+
+void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+                                std::function<void(bool, const QString&)> done) {
+    if (parts.isEmpty()) {
+        if (done) done(true, QString());
+        return;
+    }
+    const QString head = parts.takeFirst();
+    m_lastClientId = qMax(QDateTime::currentMSecsSinceEpoch(), m_lastClientId + 1);
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->sendText(convId, isGroup, head,
+        [self, convId, isGroup, parts, done](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!self) return;
+            if (!ok) {
+                if (done) done(false, self->friendlyError(error, code));
+                return;
+            }
+            self->sendPlainChain(convId, isGroup, parts, done);
+        }, QString::number(m_lastClientId));
 }
 
 void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                              const QJsonObject& quoted, const QString& localId, const QString& cliMsgId,
-                             const QJsonArray& styles) {
-    auto done = [this, convId, localId, text](bool ok, const QJsonValue& data, const QString& error, int code) {
+                             const QJsonArray& styles, std::function<void()> next) {
+    auto done = [this, convId, localId, text, next](bool ok, const QJsonValue& data, const QString& error, int code) {
         if (ok) {
             const QString serverId = idOf(data.toObject().value("msgId"));
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
@@ -596,11 +692,12 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
             m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
             if (code == 164 && isGroupThread(convId)) {
                 markThreadReadOnly(convId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
-                return;
+            } else {
+                emit notice(L("Không gửi được tin nhắn (%1): ", "Message not sent (%1): ").arg(friendlyError(error, code))
+                            + text.left(40));
             }
-            emit notice(L("Không gửi được tin nhắn (%1): ", "Message not sent (%1): ").arg(friendlyError(error, code))
-                        + text.left(40));
         }
+        if (next) next();
     };
     ZaloSession* session = m_apiClient->session();
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);

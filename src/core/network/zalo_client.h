@@ -44,6 +44,7 @@ class QNetworkAccessManager;
 #include "network/pin_board.h"
 #include "network/in_flight_keys.h"
 #include "models/rich_composer.h"
+#include "models/message_splitter.h"
 #include "models/message_search_model.h"
 #include "models/cloud_items_model.h"
 #include "models/emoji_catalog.h"
@@ -724,7 +725,8 @@ public:
     Q_INVOKABLE bool pollJoined(qint64 pollId) const;
     Q_INVOKABLE bool pollMultiChoice(qint64 pollId) const;
     Q_INVOKABLE void sendMessageWithMentions(const QString& text, const QVariantList& mentions);
-    Q_INVOKABLE void sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
+    Q_INVOKABLE bool sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
+    Q_INVOKABLE bool textFitsOneMessage(const QString& text, const QVariantList& styles) const;
     QVariantList quickMessages() const { return m_quickMessages; }
     Q_INVOKABLE void loadQuickMessages();
     Q_INVOKABLE void createQuickMessage(const QString& keyword, const QString& title);
@@ -1245,12 +1247,25 @@ private:
     void loadDrafts();
     void sendSeenFor(const QString& convId, bool isGroup);
     Models::MessageItem newLocalOutgoingItem(qint64 now);
-    void sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
-                    const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
-                    const QJsonObject& quoted, const QJsonArray& styles = QJsonArray());
+    struct PendingText {
+        QString localId;
+        QString cliMsgId;
+        QString text;
+        QJsonArray mentions;
+        QJsonArray styles;
+        QJsonObject quoted;
+    };
+    bool sendTextTo(const QString& convId, bool isGroup, const QString& cleanText, const QJsonArray& mentions,
+                    const QJsonObject& quoted, const QJsonArray& styles = QJsonArray(),
+                    const QVariantMap& quoteView = QVariantMap(), int urgency = -1);
+    void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue);
+    void sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+                        std::function<void(bool, const QString&)> done);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,
-                     const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray());
+                     const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray(),
+                     std::function<void()> next = {});
+    void noticeTextTooLong();
     void loadGroupInfo(const QStringList& groupIds);
     void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
                      std::function<void(bool ok)> done = {}, bool share = false);
@@ -1452,6 +1467,7 @@ private:
     QTimer* m_readPointSyncTimer{nullptr};
     bool m_readPointSyncPending{false};
     QElapsedTimer m_readPointSyncFirstAsk;
+    QElapsedTimer m_tooLongNotice;
     QTimer* m_memoryTrimTimer{nullptr};
     QHash<QString, qulonglong> m_readPoints;
     bool m_readPointsLoaded{false};

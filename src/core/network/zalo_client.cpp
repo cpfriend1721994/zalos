@@ -320,11 +320,9 @@ void ZaloClient::wireServices() {
     m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
     m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text,
                                   std::function<void(bool, const QString&)> done) {
-        m_lastClientId = qMax(QDateTime::currentMSecsSinceEpoch(), m_lastClientId + 1);
-        m_apiClient->session()->sendText(convId, isGroup, text,
-            [this, done](bool ok, const QJsonValue&, const QString& error, int code) {
-                done(ok, ok ? QString() : friendlyError(error, code));
-            }, QString::number(m_lastClientId));
+        QStringList parts;
+        for (const Models::MessagePiece& piece : Models::MessageSplitter::split(text.trimmed(), {}, {})) parts << piece.text;
+        sendPlainChain(convId, isGroup, parts, std::move(done));
     });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {
@@ -424,6 +422,7 @@ void ZaloClient::wireSocialServices() {
     });
     }
     m_composer = new Models::RichComposer(this);
+    connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
     {
         LabelManager::Hooks hooks{baseHooks()};
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
@@ -596,7 +595,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         const QString convId = key.mid(7);
         const QString clean = text.trimmed();
         if (clean.isEmpty()) return;
-        sendTextTo(convId, isGroupThread(convId), clean, {}, {}, {});
+        sendTextTo(convId, isGroupThread(convId), clean, {}, {}, {}, {}, 0);
         markThreadRead(convId);
     });
 

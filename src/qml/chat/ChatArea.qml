@@ -562,13 +562,14 @@ Rectangle {
 
         if (attCount > 0) {
             const hasText = trimmed !== "";
-            if (attCount === 1 && hasText && draftAttachments.rows.isImageAt(0)) {
+            if (attCount === 1 && hasText && draftAttachments.rows.isImageAt(0)
+                    && ZaloClient.textFitsOneMessage(trimmed, styles)) {
                 const firstUrl = draftAttachments.rows.urlAt(0);
                 ZaloClient.sendFile(firstUrl, trimmed);
             } else {
                 if (hasText) {
                     const mentions = ZaloClient.currentConversationIsGroup ? root.suggestSource.collectMentions(text) : [];
-                    ZaloClient.sendComposedMessage(text, mentions, styles);
+                    if (!ZaloClient.sendComposedMessage(text, mentions, styles)) return;
                 }
                 const urls = [];
                 for (let i = 0; i < attCount; ++i) urls.push(draftAttachments.rows.urlAt(i));
@@ -577,7 +578,7 @@ Rectangle {
             draftAttachments.clear();
         } else {
             const mentions = ZaloClient.currentConversationIsGroup ? root.suggestSource.collectMentions(text) : [];
-            ZaloClient.sendComposedMessage(text, mentions, styles);
+            if (!ZaloClient.sendComposedMessage(text, mentions, styles)) return;
         }
         ZaloClient.composer.resetPreedit();
         msgInput.text = "";

@@ -177,6 +177,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/emoji_catalog.cpp
     src/core/models/rich_composer.h
     src/core/models/rich_composer.cpp
+    src/core/models/message_splitter.h
+    src/core/models/message_splitter.cpp
     src/core/sync/v2/sync_v2_crypto.cpp
     src/core/sync/v2/sync_v2_frames.cpp
     src/core/network/zalo_crypto.h

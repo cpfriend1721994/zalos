@@ -47,9 +47,11 @@ public:
 signals:
     void activeChanged();
     void submitRequested();
+    void limitExceeded();
 
 private:
     QTextDocument* document() const { return m_document.data(); }
+    void onContentsChange(int position, int removed, int added);
 
     QPointer<QTextDocument> m_document;
     QPointer<QObject> m_item;

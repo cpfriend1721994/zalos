@@ -2,6 +2,8 @@
 #include <QDateTime>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <memory>
 #include "models/conversation_model.h"
 #include "models/message_model.h"
@@ -12,6 +14,7 @@
 #include "models/emoji_catalog.h"
 #include "models/cloud_items_model.h"
 #include "models/variant_row_model.h"
+#include "models/message_splitter.h"
 #include "views/chat_suggest_views.h"
 #include "views/message_extra_views.h"
 
@@ -2020,6 +2023,90 @@ private slots:
         for (int i = 0; i < 250; ++i) {
             QVERIFY(!set.contains(QStringLiteral("s-%1").arg(i)));
             QVERIFY(set.contains(QStringLiteral("s-%1").arg(i + 250)));
+        }
+    }
+
+    void testMessageSplitterMeasuresUtf8Bytes() {
+        QCOMPARE(MessageSplitter::utf8Length(u"a"), 1);
+        QCOMPARE(MessageSplitter::utf8Length(QStringLiteral("é")), 2);
+        QCOMPARE(MessageSplitter::utf8Length(QStringLiteral("ế")), 3);
+        QCOMPARE(MessageSplitter::utf8Length(QStringLiteral("😀")), 4);
+        const QJsonArray styles{QJsonObject{{"start", 0}, {"len", 1}, {"st", "b"}}};
+        QVERIFY(MessageSplitter::wireSize(QStringLiteral("a"), styles) > 1);
+        QVERIFY(MessageSplitter::fitsOneMessage(QString(3000, QLatin1Char('a')), {}));
+        QVERIFY(!MessageSplitter::fitsOneMessage(QString(3001, QLatin1Char('a')), {}));
+    }
+
+    void testMessageSplitterKeepsShortTextWhole() {
+        const QJsonArray mentions{QJsonObject{{"uid", "u1"}, {"pos", 0}, {"len", 3}}};
+        const QJsonArray styles{QJsonObject{{"start", 4}, {"len", 4}, {"st", "i"}}};
+        const auto pieces = MessageSplitter::split(QStringLiteral("@An chào bạn"), mentions, styles);
+        QCOMPARE(pieces.size(), 1);
+        QCOMPARE(pieces.at(0).text, QStringLiteral("@An chào bạn"));
+        QCOMPARE(pieces.at(0).mentions, mentions);
+        QCOMPARE(pieces.at(0).styles, styles);
+    }
+
+    void testMessageSplitterPrefersWholeLines() {
+        QStringList lines;
+        for (int i = 0; i < 120; ++i) lines << QStringLiteral("dòng %1 ").arg(i) + QString(40, QLatin1Char('x'));
+        const QString text = lines.join(QLatin1Char('\n'));
+        const auto pieces = MessageSplitter::split(text, {}, {});
+        QVERIFY(pieces.size() > 1);
+        QStringList rejoined;
+        for (const auto& piece : pieces) {
+            QVERIFY(MessageSplitter::utf8Length(piece.text) <= MessageSplitter::kMaxWireBytes);
+            QVERIFY(piece.text.startsWith(QStringLiteral("dòng ")));
+            QVERIFY(piece.text.endsWith(QString(40, QLatin1Char('x'))));
+            rejoined << piece.text;
+        }
+        QCOMPARE(rejoined.join(QLatin1Char('\n')), text);
+    }
+
+    void testMessageSplitterCutsLongLineBetweenWords() {
+        QStringList words;
+        for (int i = 0; i < 900; ++i) words << QStringLiteral("tiếng%1").arg(i % 10);
+        const QString text = words.join(QLatin1Char(' '));
+        const auto pieces = MessageSplitter::split(text, {}, {});
+        QVERIFY(pieces.size() > 1);
+        QStringList rejoined;
+        for (const auto& piece : pieces) {
+            QVERIFY(MessageSplitter::utf8Length(piece.text) <= MessageSplitter::kMaxWireBytes);
+            QVERIFY(piece.text.startsWith(QStringLiteral("tiếng")));
+            QVERIFY(piece.text.back().isDigit());
+            rejoined << piece.text;
+        }
+        QCOMPARE(rejoined.join(QLatin1Char(' ')), text);
+    }
+
+    void testMessageSplitterKeepsMentionsAndGraphemesWhole() {
+        const QString family = QStringLiteral("👨‍👩‍👧");
+        QString emojis;
+        for (int i = 0; i < 400; ++i) emojis += family;
+        const auto emojiPieces = MessageSplitter::split(emojis, {}, {});
+        QVERIFY(emojiPieces.size() > 1);
+        for (const auto& piece : emojiPieces) {
+            QCOMPARE(piece.text.size() % family.size(), 0);
+            QVERIFY(piece.text.startsWith(family));
+        }
+
+        const QString name = QStringLiteral("@Người Dùng");
+        const int pos = 2960;
+        const QString text = QString(pos, QLatin1Char('a')) + name + QString(200, QLatin1Char('b'));
+        const QJsonArray mentions{QJsonObject{{"uid", "u1"}, {"pos", pos}, {"len", int(name.size())}}};
+        const QJsonArray styles{QJsonObject{{"start", 0}, {"len", int(text.size())}, {"st", "b"}}};
+        const auto pieces = MessageSplitter::split(text, mentions, styles);
+        QCOMPARE(pieces.size(), 2);
+        QVERIFY(pieces.at(0).mentions.isEmpty());
+        QCOMPARE(pieces.at(1).mentions.size(), 1);
+        const QJsonObject moved = pieces.at(1).mentions.at(0).toObject();
+        QCOMPARE(pieces.at(1).text.mid(moved.value("pos").toInt(), moved.value("len").toInt()), name);
+        for (const auto& piece : pieces) {
+            QVERIFY(MessageSplitter::wireSize(piece.text, piece.styles) <= MessageSplitter::kMaxWireBytes);
+            QCOMPARE(piece.styles.size(), 1);
+            const QJsonObject st = piece.styles.at(0).toObject();
+            QCOMPARE(st.value("start").toInt(), 0);
+            QCOMPARE(st.value("len").toInt(), int(piece.text.size()));
         }
     }
 };

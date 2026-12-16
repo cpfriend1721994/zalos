@@ -314,6 +314,10 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
 
 void ZaloClient::setDraft(const QString& convId, const QString& text) {
     if (convId.isEmpty()) return;
+    if (text.size() > Models::MessageSplitter::kMaxComposerChars) {
+        noticeTextTooLong();
+        return;
+    }
     const QString clean = text.trimmed().isEmpty() ? QString() : text;
     if (m_conversationModel->draft(convId) == clean) return;
     m_conversationModel->setDraft(convId, clean);
@@ -332,7 +336,12 @@ void ZaloClient::loadDrafts() {
     if (m_myUid.isEmpty()) return;
     Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     for (const QString& convId : settings.childKeys()) {
-        m_conversationModel->setDraft(convId, settings.value(convId).toString());
+        const QString draft = settings.value(convId).toString();
+        if (draft.size() > Models::MessageSplitter::kMaxComposerChars) {
+            settings.remove(convId);
+            continue;
+        }
+        m_conversationModel->setDraft(convId, draft);
     }
 }
 
@@ -433,6 +442,10 @@ QVariantList ZaloClient::scheduledMessages() const {
 }
 
 bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
+    if (text.trimmed().size() > Models::MessageSplitter::kMaxComposerChars) {
+        noticeTextTooLong();
+        return false;
+    }
     QString error;
     if (!m_scheduler->schedule(m_currentConvId, currentConversationIsGroup(), text, sendAtMs, &error)) {
         if (error == QLatin1String("past")) emit notice(L("Hãy chọn thời điểm ở tương lai.", "Pick a time in the future."));

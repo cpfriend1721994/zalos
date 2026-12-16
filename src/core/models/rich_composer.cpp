@@ -1,5 +1,7 @@
 #include "rich_composer.h"
 
+#include "message_splitter.h"
+
 #include <QColor>
 #include <QCoreApplication>
 #include <QFont>
@@ -148,8 +150,28 @@ void RichComposer::attach(QQuickTextDocument* document, QObject* textEditItem) {
 }
 
 void RichComposer::attachDocument(QTextDocument* document) {
+    if (m_document) disconnect(m_document, nullptr, this, nullptr);
     m_document = document;
+    if (m_document) connect(m_document, &QTextDocument::contentsChange, this, &RichComposer::onContentsChange);
     refresh(0, 0);
+}
+
+void RichComposer::onContentsChange(int position, int removed, int added) {
+    QTextDocument* doc = document();
+    if (!doc || added <= removed || doc->characterCount() - 1 <= MessageSplitter::kMaxComposerChars) return;
+    const int revision = doc->revision();
+    QPointer<QTextDocument> guard(doc);
+    QMetaObject::invokeMethod(this, [this, guard, revision, position, added]() {
+        if (!guard || guard != m_document || guard->revision() != revision) return;
+        if (guard->characterCount() - 1 <= MessageSplitter::kMaxComposerChars) return;
+        const int end = qMin(position + added, guard->characterCount() - 1);
+        if (end <= position) return;
+        QTextCursor c(guard.data());
+        c.setPosition(position);
+        c.setPosition(end, QTextCursor::KeepAnchor);
+        c.removeSelectedText();
+        emit limitExceeded();
+    }, Qt::QueuedConnection);
 }
 
 void RichComposer::flushPreedit() {
