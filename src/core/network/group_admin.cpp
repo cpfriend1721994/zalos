@@ -45,10 +45,14 @@ QString GroupAdmin::normalizeGroupLink(const QString& url) {
 
 GroupAdmin::GroupAdmin(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {}
 
-bool GroupAdmin::canAdminister() const {
-    if (m_groupId.isEmpty() || !m_hooks.myRole) return false;
-    const QString role = m_hooks.myRole(m_groupId);
+bool GroupAdmin::isAdminOf(const QString& groupId) const {
+    if (groupId.isEmpty() || !m_hooks.myRole) return false;
+    const QString role = m_hooks.myRole(groupId);
     return role == QLatin1String("owner") || role == QLatin1String("admin");
+}
+
+bool GroupAdmin::canAdminister() const {
+    return isAdminOf(m_groupId);
 }
 
 bool GroupAdmin::isOwner() const {
@@ -145,8 +149,66 @@ void GroupAdmin::rememberGroupMeta(const QString& groupId, int type, int subType
     emit groupMetaChanged();
 }
 
+int GroupAdmin::pendingCountFor(const QString& groupId) const {
+    return isAdminOf(groupId) ? m_pendingCounts.value(groupId) : 0;
+}
+
+int GroupAdmin::pendingApproveCount(const QJsonValue& pendingApprove) {
+    if (pendingApprove.isDouble()) return qMax(0, pendingApprove.toInt());
+    if (pendingApprove.isArray()) return int(pendingApprove.toArray().size());
+    if (pendingApprove.isString()) return qMax(0, pendingApprove.toString().toInt());
+    if (!pendingApprove.isObject()) return 0;
+    const QJsonObject o = pendingApprove.toObject();
+    for (const char* key : {"total", "totalPending", "count"}) {
+        const QJsonValue v = o.value(QLatin1String(key));
+        if (v.isDouble()) return qMax(0, v.toInt());
+    }
+    return int(o.value("uids").toArray().size());
+}
+
+void GroupAdmin::rememberPendingApprove(const QString& groupId, const QJsonValue& pendingApprove) {
+    if (groupId.isEmpty() || pendingApprove.isUndefined()) return;
+    setPendingCount(groupId, pendingApproveCount(pendingApprove));
+}
+
+void GroupAdmin::setPendingCount(const QString& groupId, int count) {
+    if (groupId.isEmpty()) return;
+    count = qMax(0, count);
+    if (m_pendingCounts.value(groupId) == count) return;
+    if (count == 0) m_pendingCounts.remove(groupId);
+    else m_pendingCounts.insert(groupId, count);
+    emit pendingCountChanged(groupId);
+}
+
+void GroupAdmin::refreshPendingCount(const QString& groupId) {
+    ZaloSession* s = session();
+    if (!s || !isAdminOf(groupId)) return;
+    const auto inFlight = m_pendingCountFetches.find(groupId);
+    if (inFlight != m_pendingCountFetches.end()) {
+        inFlight.value() = true;
+        return;
+    }
+    m_pendingCountFetches.insert(groupId, false);
+    const quint64 epoch = m_pendingEpoch;
+    QPointer<GroupAdmin> self(this);
+    s->fetchPendingMembers(groupId, [self, groupId, epoch](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || epoch != self->m_pendingEpoch) return;
+        const bool again = self->m_pendingCountFetches.take(groupId);
+        if (ok) {
+            const QJsonObject o = data.toObject();
+            self->setPendingCount(groupId, int(o.value("users").toArray().size()));
+            if (self->m_manageOpen && groupId == self->m_groupId) self->applyPending(o);
+        }
+        if (again) self->refreshPendingCount(groupId);
+    });
+}
+
 void GroupAdmin::reset() {
     m_settings.clear();
+    m_pendingCounts.clear();
+    m_pendingCountFetches.clear();
+    ++m_pendingEpoch;
+    emit pendingCountChanged(QString());
     m_confirmedSettings.clear();
     m_settingGen.clear();
     m_groupMeta.clear();
@@ -156,11 +218,12 @@ void GroupAdmin::reset() {
     closeJoin();
 }
 
-void GroupAdmin::openManage(const QString& groupId) {
+void GroupAdmin::openManage(const QString& groupId, const QString& focus) {
     if (groupId.isEmpty()) return;
     ++m_generation;
     m_groupId = groupId;
     m_manageOpen = true;
+    m_manageFocus = focus;
     m_link = {};
     m_pending = {};
     m_pendingLoaded = false;
@@ -179,6 +242,7 @@ void GroupAdmin::closeManage() {
     if (!m_manageOpen && m_groupId.isEmpty()) return;
     ++m_generation;
     m_manageOpen = false;
+    m_manageFocus.clear();
     m_groupId.clear();
     emit manageChanged();
     emit groupMetaChanged();
@@ -320,9 +384,11 @@ void GroupAdmin::loadPending() {
     if (!s) return;
     const quint64 gen = m_generation;
     QPointer<GroupAdmin> self(this);
-    s->fetchPendingMembers(m_groupId, [self, gen](bool ok, const QJsonValue& data, const QString&, int) {
+    const QString groupId = m_groupId;
+    s->fetchPendingMembers(groupId, [self, gen, groupId](bool ok, const QJsonValue& data, const QString&, int) {
         if (!self || gen != self->m_generation) return;
         self->applyPending(ok ? data.toObject() : QJsonObject{});
+        if (ok) self->setPendingCount(groupId, int(self->m_pending.size()));
     });
 }
 
@@ -362,6 +428,7 @@ void GroupAdmin::reviewRequest(const QString& memberId, bool approve) {
             }
             self->m_pending = rest;
             emit self->pendingChanged();
+            self->setPendingCount(groupId, int(rest.size()));
             if (approve && self->m_hooks.groupChanged) self->m_hooks.groupChanged(groupId);
         });
 }

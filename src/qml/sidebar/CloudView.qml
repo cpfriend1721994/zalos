@@ -11,8 +11,10 @@ Rectangle {
     readonly property list<string> tabLabels: [
         I18n.t("Tất cả", "All"),
         I18n.t("Ảnh", "Photos"),
+        I18n.t("Video", "Videos"),
         I18n.t("File", "Files"),
         I18n.t("Link", "Links"),
+        I18n.t("Tin nhắn thoại", "Voice messages"),
         I18n.t("Bản đồ", "Map"),
         I18n.t("Ngân hàng", "Bank")
     ]
@@ -20,8 +22,10 @@ Rectangle {
         I18n.t("Mới nhất", "Newest"),
         I18n.t("Cũ nhất", "Oldest"),
         I18n.t("Tên (A–Z)", "Name (A–Z)"),
-        I18n.t("Dung lượng", "Size")
+        I18n.t("Dung lượng (lớn nhất)", "Size (largest)"),
+        I18n.t("Dung lượng (nhỏ nhất)", "Size (smallest)")
     ]
+    property list<string> pendingDeleteIds: []
 
     signal messageRequested()
 
@@ -41,6 +45,8 @@ Rectangle {
         if (kind === "link") return "link";
         if (kind === "map") return "map_google";
         if (kind === "bank") return "bank";
+        if (kind === "video") return "video";
+        if (kind === "voice") return "mic";
         return "image";
     }
 
@@ -66,7 +72,7 @@ Rectangle {
         cloudPick.source = ZaloClient.cloudItems.rowAt(index);
         const msgId = cloudPick.msgId;
         if (mouse.button === Qt.RightButton) root.showItemMenu(msgId, card, mouse.x, mouse.y);
-        else if (mouse.modifiers & Qt.ControlModifier) ZaloClient.cloudItems.toggleSelected(msgId);
+        else if ((mouse.modifiers & Qt.ControlModifier) !== 0 || ZaloClient.cloudItems.selectedCount > 0) ZaloClient.cloudItems.toggleSelected(msgId);
         else root.openCloudItem(index);
     }
 
@@ -86,6 +92,22 @@ Rectangle {
     function openItemMessage(msgId: string): void {
         root.messageRequested();
         if (msgId !== "") ZaloClient.openMessageFromSearch(ZaloClient.currentConversationId, msgId);
+    }
+
+    function requestDelete(ids: list<string>): void {
+        if (ids.length === 0 || ZaloClient.myCloudId === "") return;
+        root.pendingDeleteIds = ids;
+        deleteDialog.open();
+    }
+
+    function confirmDelete(): void {
+        ZaloClient.deleteCloudItems(root.pendingDeleteIds);
+        ZaloClient.cloudItems.clearSelection();
+        root.pendingDeleteIds = [];
+    }
+
+    function selectMenuTarget(): void {
+        if (ZaloClient.cloudItems.menuCount === 1) ZaloClient.cloudItems.toggleSelected(ZaloClient.cloudItems.menuTargets[0]);
     }
 
     function openMenuMessage(): void {
@@ -210,6 +232,39 @@ Rectangle {
 
         }
 
+        RowLayout {
+            objectName: "cloudSelectionBar"
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.dp(20)
+            Layout.rightMargin: Theme.dp(20)
+            Layout.topMargin: Theme.dp(8)
+            visible: ZaloClient.cloudItems.selectedCount > 0
+            spacing: Theme.dp(10)
+
+            ZText {
+                Layout.fillWidth: true
+                text: I18n.t("Đã chọn %1 mục", "%1 selected").arg(ZaloClient.cloudItems.selectedCount)
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            ZButton {
+                objectName: "cloudClearSelection"
+                variant: "secondary"
+                text: I18n.t("Bỏ chọn", "Clear selection")
+                onClicked: ZaloClient.cloudItems.clearSelection()
+            }
+
+            ZButton {
+                objectName: "cloudDeleteSelected"
+                variant: "danger"
+                iconName: "trash"
+                enabled: ZaloClient.myCloudId !== ""
+                text: I18n.t("Xóa %1 mục", "Delete %1 items").arg(ZaloClient.cloudItems.selectedCount)
+                onClicked: root.requestDelete(ZaloClient.cloudItems.selectedIds)
+            }
+        }
+
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -285,7 +340,7 @@ Rectangle {
                         spacing: Theme.dp(12)
 
                         Rectangle {
-                            width: (itemCard.itemType === "media" && cloudThumb.shown && cloudThumb.implicitWidth > cloudThumb.implicitHeight * 1.2)
+                            width: ((itemCard.itemType === "media" || itemCard.itemType === "video") && cloudThumb.shown && cloudThumb.implicitWidth > cloudThumb.implicitHeight * 1.2)
                                    ? Theme.dp(64) : (itemCard.itemType === "file" ? Theme.dp(40) : Theme.dp(42))
                             height: itemCard.itemType === "file" ? Theme.dp(48) : Theme.dp(42)
                             radius: Theme.dp(8)
@@ -298,7 +353,7 @@ Rectangle {
                                 readonly property string sourceText: TextUtils.urlText(source)
                                 readonly property bool shown: status === Image.Ready && sourceText !== ""
                                 visible: shown
-                                source: (itemCard.itemType === "media" || itemCard.itemType === "map") && itemCard.thumb !== ""
+                                source: (itemCard.itemType === "media" || itemCard.itemType === "video" || itemCard.itemType === "map") && itemCard.thumb !== ""
                                         ? MediaSource.toSource(itemCard.thumb) : ""
                                 sourceSize.width: 84
                                 sourceSize.height: 84
@@ -363,7 +418,7 @@ Rectangle {
                                 height: Theme.dp(22)
                                 radius: width / 2
                                 color: "#99000000"
-                                visible: itemCard.itemType === "media" && itemCard.isVideo
+                                visible: itemCard.itemType === "video"
 
                                 ZIcon {
                                     anchors.centerIn: parent
@@ -494,6 +549,44 @@ Rectangle {
                 label: I18n.t("Mở tin nhắn", "Open message")
                 onTriggered: { root.openMenuMessage(); itemMenu.close(); }
             }
+
+            ZMenuRow {
+                objectName: "cloudMenuSelect"
+                Layout.fillWidth: true
+                visible: ZaloClient.cloudItems.menuCount === 1 && ZaloClient.cloudItems.selectedCount === 0
+                icon: "check"
+                label: I18n.t("Chọn nhiều", "Select multiple")
+                onTriggered: { root.selectMenuTarget(); itemMenu.close(); }
+            }
+
+            ZMenuRow {
+                objectName: "cloudMenuDelete"
+                Layout.fillWidth: true
+                enabled: ZaloClient.myCloudId !== "" && ZaloClient.cloudItems.menuCount > 0
+                icon: "trash"
+                danger: true
+                label: ZaloClient.cloudItems.menuCount > 1
+                       ? I18n.t("Xóa %1 mục", "Delete %1 items").arg(ZaloClient.cloudItems.menuCount)
+                       : I18n.t("Xóa", "Delete")
+                onTriggered: { itemMenu.close(); root.requestDelete(ZaloClient.cloudItems.menuTargets); }
+            }
         }
+    }
+
+    ZConfirmDialog {
+        id: deleteDialog
+        objectName: "cloudDeleteDialog"
+        danger: true
+        title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
+        okText: I18n.t("Xóa", "Delete")
+
+        ZText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
+        }
+
+        onAccepted: root.confirmDelete()
+        onRejected: root.pendingDeleteIds = []
     }
 }

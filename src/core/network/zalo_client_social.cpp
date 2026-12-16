@@ -1052,6 +1052,7 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
                 return;
             }
             m_messageModel->removeMessage(convId, msgId);
+            if (m_cloudItems) m_cloudItems->dropItems({msgId});
             m_rawMessages.remove(msgId);
             m_messageThread.remove(msgId);
             if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
@@ -1063,6 +1064,16 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
 
 void ZaloClient::deleteMessagesForMe(const QStringList& msgIds) {
     for (const QString& id : msgIds) deleteMessageForMe(id);
+}
+
+void ZaloClient::deleteCloudItems(const QStringList& msgIds) {
+    const QString cloudId = myCloudId();
+    if (cloudId.isEmpty()) return;
+    for (const QString& id : msgIds) {
+        if (id.isEmpty()) continue;
+        if (!m_messageThread.contains(id)) m_messageThread.insert(id, cloudId);
+        deleteMessageForMe(id);
+    }
 }
 
 QString ZaloClient::copyMessages(const QStringList& msgIds) {
@@ -1220,6 +1231,7 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
     const QString convId = threadOfMessage(msgId);
     auto removeLocal = [this, convId, msgId]() {
         m_messageModel->removeMessage(convId, msgId);
+        if (m_cloudItems) m_cloudItems->dropItems({msgId});
         m_rawMessages.remove(msgId);
         m_messageThread.remove(msgId);
         m_reactions.remove(msgId);
@@ -1256,7 +1268,8 @@ int ZaloClient::msgIndexIn(const QVariantList& rows, const QString& msgId) const
 int ZaloClient::cloudSharedCount(const QString& kind) const {
     int n = 0;
     for (const QVariant& item : cloudSharedItems(QStringLiteral("all"))) {
-        if (item.toMap().value(QStringLiteral("itemType")).toString() == kind) ++n;
+        const QString type = item.toMap().value(QStringLiteral("itemType")).toString();
+        if (type == kind || (kind == QLatin1String("media") && type == QLatin1String("video"))) ++n;
     }
     return n;
 }

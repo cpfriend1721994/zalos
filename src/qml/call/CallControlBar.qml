@@ -53,7 +53,8 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: pbRoot.clicked()
             }
-            ZTip {
+            ZLazyTip {
+                host: pb
                 shown: pbMouse.containsMouse && pbRoot.tip !== ""
                 openDelay: 400
                 text: pbRoot.tip
@@ -85,7 +86,8 @@ Rectangle {
             cursorShape: Qt.PointingHandCursor
             onClicked: rb.clicked()
         }
-        ZTip {
+        ZLazyTip {
+            host: rb
             shown: rbMouse.containsMouse && rb.tip !== ""
             openDelay: 400
             text: rb.tip
@@ -120,14 +122,14 @@ Rectangle {
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
             icon: "phone"
-            tint: "#0068FF"
+            tint: Theme.zaloBlue
             tip: I18n.t("Trả lời không camera", "Answer without camera")
             onClicked: ZaloClient.calls.accept(true)
         }
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer
             icon: ZaloClient.calls.isVideo ? "camera" : "phone"
-            tint: "#2BB673"
+            tint: Theme.onlineGreen
             tip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
             onClicked: ZaloClient.calls.accept(false)
         }

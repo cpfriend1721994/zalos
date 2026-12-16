@@ -2073,12 +2073,14 @@ void ZaloClient::sendProductToCurrentChat(const QString& name, const QString& pr
         emit notice(L("Vui lòng mở một cuộc trò chuyện để gửi sản phẩm", "Please open a conversation to send product"));
         return;
     }
-    QString text = QStringLiteral("🛍️ %1\n💰 %2").arg(name, price);
+    QString text = QStringLiteral("🛍️ %1\n💰 %2").arg(name.trimmed(), price.trimmed());
     if (!description.trimmed().isEmpty()) text += QStringLiteral("\n📝 %1").arg(description.trimmed());
-    sendMessage(text);
-    if (!imageUrl.trimmed().isEmpty()) {
-        sendFile(imageUrl);
+    const QString image = imageUrl.trimmed();
+    if (image.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)
+        || image.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)) {
+        text += QStringLiteral("\n%1").arg(image);
     }
+    if (!sendTextTo(m_currentConvId, currentConversationIsGroup(), text.trimmed(), {}, {}, {}, {}, 0)) return;
     m_ui->closeBusinessTools();
     emit notice(L("Đã gửi thông tin sản phẩm vào hội thoại", "Product sent to conversation"));
 }

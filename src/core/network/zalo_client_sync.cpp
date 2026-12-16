@@ -199,12 +199,15 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
             }
         }
         loadGroupInfo({gid});
+        if (m_groupAdmin->pendingCountFor(gid) > 0) m_groupAdmin->refreshPendingCount(gid);
         const QVariantMap waveExtra = meAffected || waveIds.isEmpty()
                                           ? QVariantMap{}
                                           : QVariantMap{{"waveIds", waveIds}, {"waveNames", waveNames}};
         addSystemNotice(gid, true, actor.isEmpty() || names.contains(actorName)
                                        ? L("%1 đã tham gia nhóm", "%1 joined the group").arg(who)
                                        : L("%1 đã thêm %2 vào nhóm", "%1 added %2").arg(actorName, who), ts, waveExtra);
+    } else if (act == "join_request") {
+        m_groupAdmin->refreshPendingCount(gid);
     } else if (act == "leave" || act == "remove_member" || act == "block_member") {
         if (meAffected) {
             markThreadReadOnly(gid, QStringLiteral("removed"), ts);

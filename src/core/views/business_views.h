@@ -12,6 +12,8 @@ namespace Zalos::Core::Views {
 
 QString businessCategoryText(int code, bool english);
 QString businessAutoReplyScopeText(int scope, bool english);
+int businessMinuteOfDay(qint64 epochMs);
+QString businessMinuteLabel(int minuteOfDay);
 
 class BusinessProfileView : public QObject {
     Q_OBJECT
@@ -86,6 +88,7 @@ class BusinessProductView : public QObject {
     Q_PROPERTY(QString description READ description NOTIFY changed FINAL)
     Q_PROPERTY(QString image READ image NOTIFY changed FINAL)
     Q_PROPERTY(qint64 createTime READ createTime NOTIFY changed FINAL)
+    Q_PROPERTY(bool selected READ selected NOTIFY selectedChanged FINAL)
 
 public:
     explicit BusinessProductView(QObject* parent = nullptr);
@@ -100,9 +103,12 @@ public:
     QString image() const { return m_image; }
     qint64 createTime() const { return m_createTime; }
     QStringList photos() const { return m_photos; }
+    bool selected() const { return m_selected; }
+    void setSelected(bool selected);
 
 signals:
     void changed();
+    void selectedChanged();
 
 private:
     QString m_productId;
@@ -115,6 +121,7 @@ private:
     QString m_image;
     qint64 m_createTime{0};
     QStringList m_photos;
+    bool m_selected{false};
 };
 
 class BusinessAutoReplyView : public QObject {
@@ -127,6 +134,11 @@ class BusinessAutoReplyView : public QObject {
     Q_PROPERTY(QString scopeLabel READ scopeLabel NOTIFY changed FINAL)
     Q_PROPERTY(qint64 startTime READ startTime NOTIFY changed FINAL)
     Q_PROPERTY(qint64 endTime READ endTime NOTIFY changed FINAL)
+    Q_PROPERTY(bool scopeEditable READ scopeEditable NOTIFY changed FINAL)
+    Q_PROPERTY(bool allDay READ allDay NOTIFY changed FINAL)
+    Q_PROPERTY(int startMinute READ startMinute NOTIFY changed FINAL)
+    Q_PROPERTY(int endMinute READ endMinute NOTIFY changed FINAL)
+    Q_PROPERTY(QString timeRangeLabel READ timeRangeLabel NOTIFY changed FINAL)
 
 public:
     explicit BusinessAutoReplyView(QObject* parent = nullptr);
@@ -139,6 +151,11 @@ public:
     QString scopeLabel() const { return m_scopeLabel; }
     qint64 startTime() const { return m_startTime; }
     qint64 endTime() const { return m_endTime; }
+    bool scopeEditable() const { return m_scope == 0 || m_scope == 1; }
+    bool allDay() const { return m_startMinute == m_endMinute; }
+    int startMinute() const { return m_startMinute; }
+    int endMinute() const { return m_endMinute; }
+    QString timeRangeLabel() const { return m_timeRangeLabel; }
     QStringList uids() const { return m_uids; }
 
 signals:
@@ -153,6 +170,9 @@ private:
     QString m_scopeLabel;
     qint64 m_startTime{0};
     qint64 m_endTime{0};
+    int m_startMinute{0};
+    int m_endMinute{0};
+    QString m_timeRangeLabel;
     QStringList m_uids;
 };
 

@@ -45,8 +45,65 @@ QString BusinessTools::packageSubtitle() const {
 QStringList BusinessTools::autoReplyScopeLabels() const {
     const bool en = english();
     QStringList labels;
-    for (int scope = 0; scope <= 3; ++scope) labels.append(Views::businessAutoReplyScopeText(scope, en));
+    for (int scope = 0; scope <= 1; ++scope) labels.append(Views::businessAutoReplyScopeText(scope, en));
     return labels;
+}
+
+QStringList BusinessTools::autoReplyTimeLabels() const {
+    QStringList labels;
+    for (int minute = 0; minute < 24 * 60; minute += kAutoReplyTimeStep) labels.append(Views::businessMinuteLabel(minute));
+    return labels;
+}
+
+QPair<qint64, qint64> BusinessTools::autoReplyWindow(bool allDay, int startMinute, int endMinute, const QDateTime& now) {
+    constexpr qint64 kMinuteMs = 60 * 1000;
+    constexpr qint64 kDayMs = 24 * 60 * kMinuteMs;
+    const qint64 base = now.addMSecs(-kDayMs).toLocalTime().date().startOfDay().toMSecsSinceEpoch();
+    if (allDay) return {base, base + kDayMs};
+    const int startClamped = qBound(0, startMinute, 24 * 60 - 1);
+    const int endClamped = qBound(0, endMinute, 24 * 60 - 1);
+    const qint64 start = base + startClamped * kMinuteMs;
+    qint64 end = base + endClamped * kMinuteMs;
+    if (endClamped == startClamped) end = start + kDayMs;
+    else if (endClamped < startClamped) end += kDayMs;
+    return {start, end};
+}
+
+bool BusinessTools::autoReplyRangeValid(bool allDay, int startMinute, int endMinute) const {
+    if (allDay) return true;
+    if (startMinute < 0 || endMinute < 0 || startMinute >= 24 * 60 || endMinute >= 24 * 60 || startMinute == endMinute) {
+        notice(tr("Thời gian kết thúc phải khác thời gian bắt đầu.", "End time must be different from start time."));
+        return false;
+    }
+    return true;
+}
+
+int BusinessTools::selectedProductCount() const {
+    int count = 0;
+    for (const Views::BusinessProductView* item : m_products.active) {
+        if (item->selected()) ++count;
+    }
+    return count;
+}
+
+void BusinessTools::setProductSelected(const QString& productId, bool selected) {
+    for (Views::BusinessProductView* item : std::as_const(m_products.active)) {
+        if (item->productId() != productId) continue;
+        if (item->selected() == selected) return;
+        item->setSelected(selected);
+        emit selectionChanged();
+        return;
+    }
+}
+
+void BusinessTools::clearProductSelection() {
+    bool changed = false;
+    for (Views::BusinessProductView* item : std::as_const(m_products.active)) {
+        if (!item->selected()) continue;
+        item->setSelected(false);
+        changed = true;
+    }
+    if (changed) emit selectionChanged();
 }
 
 void BusinessTools::setPackage(bool has, const QString& name) {
@@ -90,7 +147,12 @@ void BusinessTools::reset() {
     m_loading = false;
     m_profileView->apply(QVariantMap{}, english());
     m_catalogs.clear();
+    m_catalogUnavailable = false;
+    m_catalogRegistered = false;
+    m_catalogRegisterTried = false;
+    m_catalogBusyRetried = false;
     m_selectedCatalogId.clear();
+    clearProductSelection();
     m_products.clear();
     m_autoReplies.clear();
     m_hasPackage = false;
@@ -132,9 +194,56 @@ void BusinessTools::loadProfile() {
 
 void BusinessTools::loadCatalogs() {
     if (!session()) return;
+    const quint64 gen = ++m_catalogLoadGen;
+    m_catalogRegisterTried = false;
+    m_catalogBusyRetried = false;
+    const QJsonObject config = session()->productCatalogConfig();
+    const QJsonValue enabled = config.value(QLatin1String("enable_feature"));
+    if (!enabled.isUndefined() && !enabled.toVariant().toBool()) {
+        m_catalogUnavailable = true;
+        m_loading = false;
+        m_catalogs.clear();
+        m_selectedCatalogId.clear();
+        m_products.clear();
+        emit dataChanged();
+        return;
+    }
+    m_catalogUnavailable = false;
     m_loading = true;
     emit dataChanged();
-    fetchCatalogPage(0, {}, ++m_catalogLoadGen);
+    const QJsonValue registered = config.value(QLatin1String("register_catalog"));
+    if (!m_catalogRegistered && !registered.isUndefined() && !registered.toVariant().toBool()) {
+        registerCatalogThenLoad(gen);
+        return;
+    }
+    fetchCatalogPage(0, {}, gen);
+}
+
+void BusinessTools::failCatalogLoad(const QString& message) {
+    m_loading = false;
+    notice(message);
+    emit dataChanged();
+}
+
+void BusinessTools::registerCatalogThenLoad(quint64 gen) {
+    if (!session()) return;
+    m_catalogRegisterTried = true;
+    QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
+    session()->registerCatalog(true, [self, sessionGen, gen](bool ok, const QJsonValue&, const QString& err, int code) {
+        if (!self || gen != self->m_catalogLoadGen || self->m_generation != sessionGen) return;
+        if (!ok) {
+            if (code == kCatalogRegisterUnavailableErr) {
+                self->failCatalogLoad(self->tr("Tính năng hiện đang không khả dụng, vui lòng thử lại sau.",
+                                               "This feature is not available right now, please retry later."));
+            } else {
+                self->failCatalogLoad(self->m_hooks.friendlyError(err, code));
+            }
+            return;
+        }
+        self->m_catalogRegistered = true;
+        self->fetchCatalogPage(0, {}, gen);
+    });
 }
 
 void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 gen) {
@@ -149,9 +258,16 @@ void BusinessTools::fetchCatalogPage(int page, QVariantList collected, quint64 g
                 self->applyCatalogs(collected);
                 return;
             }
-            self->m_loading = false;
-            self->notice(self->m_hooks.friendlyError(err, code));
-            emit self->dataChanged();
+            if (code == kCatalogNotRegisteredErr && !self->m_catalogRegisterTried) {
+                self->registerCatalogThenLoad(gen);
+                return;
+            }
+            if (code == kCatalogBusyErr && !self->m_catalogBusyRetried) {
+                self->m_catalogBusyRetried = true;
+                self->fetchCatalogPage(0, {}, gen);
+                return;
+            }
+            self->failCatalogLoad(self->m_hooks.friendlyError(err, code));
             return;
         }
         const QJsonObject obj = data.toObject();
@@ -205,9 +321,11 @@ void BusinessTools::applyCatalogs(const QVariantList& cats) {
 void BusinessTools::applyProducts(const QVariantList& items, const QString& catalogId) {
     m_products.resize(this, items.size());
     for (qsizetype i = 0; i < items.size(); ++i) m_products[i]->apply(items.at(i).toMap(), catalogId);
+    emit selectionChanged();
 }
 
 void BusinessTools::selectCatalog(const QString& catalogId) {
+    clearProductSelection();
     m_selectedCatalogId = catalogId;
     if (catalogId.isEmpty() || !session()) {
         m_products.clear();
@@ -219,20 +337,36 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
     emit dataChanged();
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
-    session()->fetchProductCatalogList(catalogId, 0, 100, [self, sessionGen, catalogId](bool ok, const QJsonValue& data, const QString& err, int code) {
+    fetchProductPage(catalogId, 0, QString(), {});
+}
+
+void BusinessTools::fetchProductPage(const QString& catalogId, int page, const QString& lastProductId,
+                                     QVariantList collected) {
+    if (!session()) return;
+    QPointer<BusinessTools> self(this);
+    const quint64 sessionGen = m_generation;
+    session()->fetchProductCatalogList(catalogId, page, kProductPageLimit, lastProductId,
+        [self, sessionGen, catalogId, page, collected](bool ok, const QJsonValue& data, const QString& err, int code) mutable {
         if (!self || self->m_generation != sessionGen || self->m_selectedCatalogId != catalogId) return;
-        self->m_loading = false;
         if (!ok) {
-            self->notice(self->m_hooks.friendlyError(err, code));
+            self->m_loading = false;
+            if (page > 0) self->applyProducts(collected, catalogId);
+            else self->notice(self->m_hooks.friendlyError(err, code));
             emit self->dataChanged();
             return;
         }
-        QVariantList prods;
-        const QJsonArray items = data.toObject().value(QLatin1String("items")).toArray();
+        const QJsonObject obj = data.toObject();
+        QSet<QString> seen;
+        for (const QVariant& p : std::as_const(collected)) seen.insert(p.toMap().value(QStringLiteral("productId")).toString());
+        const QJsonArray items = obj.value(QLatin1String("items")).toArray();
+        QString firstId;
         for (const QJsonValue& v : items) {
             const QJsonObject p = v.toObject();
             const QString pid = idOf(p.value(QLatin1String("product_id")));
             if (pid.isEmpty()) continue;
+            if (firstId.isEmpty()) firstId = pid;
+            if (seen.contains(pid)) continue;
+            seen.insert(pid);
             QStringList photos;
             for (const QJsonValue& ph : p.value(QLatin1String("product_photos")).toArray()) {
                 const QString u = ph.toString();
@@ -240,7 +374,7 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
             }
             const QString currency = p.value(QLatin1String("currency_unit")).toString(QStringLiteral("₫"));
             const QString price = p.value(QLatin1String("price")).toVariant().toString();
-            prods.append(QVariantMap{
+            collected.append(QVariantMap{
                 {"productId", pid},
                 {"catalogId", idOf(p.value(QLatin1String("catalog_id")))},
                 {"name", p.value(QLatin1String("product_name")).toString()},
@@ -252,7 +386,13 @@ void BusinessTools::selectCatalog(const QString& catalogId) {
                 {"createTime", p.value(QLatin1String("create_time")).toVariant().toLongLong()}
             });
         }
-        self->applyProducts(prods, catalogId);
+        const bool hasMore = obj.value(QLatin1String("has_more")).toVariant().toInt() != 0;
+        if (hasMore && !firstId.isEmpty() && page + 1 < kMaxCatalogPages) {
+            self->fetchProductPage(catalogId, page + 1, firstId, std::move(collected));
+            return;
+        }
+        self->m_loading = false;
+        self->applyProducts(collected, catalogId);
         emit self->dataChanged();
     });
 }
@@ -355,21 +495,39 @@ void BusinessTools::updateProduct(const QString& catalogId, const QString& produ
 }
 
 void BusinessTools::deleteProduct(const QString& catalogId, const QString& productId) {
+    deleteProducts(catalogId, {productId});
+}
+
+void BusinessTools::deleteProducts(const QString& catalogId, const QStringList& productIds) {
     const QString cid = catalogId.isEmpty() ? m_selectedCatalogId : catalogId;
-    if (cid.isEmpty() || productId.isEmpty() || !session()) return;
+    QStringList ids;
+    for (const QString& id : productIds) {
+        if (!id.isEmpty() && !ids.contains(id)) ids.append(id);
+    }
+    if (cid.isEmpty() || ids.isEmpty() || !session()) return;
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
+    const int count = int(ids.size());
     session()->deleteProductCatalog(
-        cid, {productId},
-        [self, sessionGen, cid](bool ok, const QJsonValue&, const QString& err, int code) {
+        cid, ids,
+        [self, sessionGen, cid, count](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
                 self->notice(self->m_hooks.friendlyError(err, code));
                 return;
             }
-            self->notice(self->tr("Đã xóa sản phẩm", "Product deleted"));
+            self->notice(count == 1 ? self->tr("Đã xóa sản phẩm", "Product deleted")
+                                    : self->tr("Đã xóa %1 sản phẩm", "Deleted %1 products").arg(count));
             self->selectCatalog(cid);
         });
+}
+
+void BusinessTools::deleteSelectedProducts() {
+    QStringList ids;
+    for (const Views::BusinessProductView* item : m_products.active) {
+        if (item->selected()) ids.append(item->productId());
+    }
+    deleteProducts(m_selectedCatalogId, ids);
 }
 
 void BusinessTools::loadAutoReplies() {
@@ -412,13 +570,16 @@ void BusinessTools::applyAutoReplies(const QVariantList& rules) {
 }
 
 void BusinessTools::createAutoReply(const QString& content, bool enable, int scope,
-                                           qint64 startTime, qint64 endTime) {
+                                    bool allDay, int startMinute, int endMinute) {
     const QString trimmed = content.trimmed();
-    if (trimmed.isEmpty() || !session()) return;
+    if (trimmed.isEmpty() || (scope != 0 && scope != 1) || !session()) return;
+    if (!autoReplyRangeValid(allDay, startMinute, endMinute)) return;
+    const QPair<qint64, qint64> window =
+        autoReplyWindow(allDay, startMinute, endMinute, QDateTime::currentDateTime());
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
     session()->createAutoReply(
-        language(), trimmed, enable, startTime, endTime, scope, {},
+        language(), trimmed, enable, window.first, window.second, scope, {},
         [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || self->m_generation != sessionGen) return;
             if (!ok) {
@@ -431,20 +592,26 @@ void BusinessTools::createAutoReply(const QString& content, bool enable, int sco
 }
 
 void BusinessTools::updateAutoReply(qint64 id, const QString& content, bool enable, int scope,
-                                           qint64 startTime, qint64 endTime) {
+                                    bool allDay, int startMinute, int endMinute) {
     const QString trimmed = content.trimmed();
     if (id <= 0 || trimmed.isEmpty() || !session()) return;
     QStringList uids;
+    int currentScope = -1;
     for (const Views::BusinessAutoReplyView* rule : m_autoReplies.active) {
         if (rule->ruleId() == id) {
             uids = rule->uids();
+            currentScope = rule->scope();
             break;
         }
     }
+    if (scope != 0 && scope != 1 && scope != currentScope) return;
+    if (!autoReplyRangeValid(allDay, startMinute, endMinute)) return;
+    const QPair<qint64, qint64> window =
+        autoReplyWindow(allDay, startMinute, endMinute, QDateTime::currentDateTime());
     QPointer<BusinessTools> self(this);
     const quint64 sessionGen = m_generation;
     session()->updateAutoReply(
-        language(), id, trimmed, enable, startTime, endTime, scope, uids,
+        language(), id, trimmed, enable, window.first, window.second, scope, uids,
         [self, sessionGen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || self->m_generation != sessionGen) return;
             if (!ok) {

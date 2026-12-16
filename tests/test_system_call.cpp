@@ -841,6 +841,21 @@ private slots:
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, expCenter);
         QTRY_VERIFY_WITH_TIMEOUT(!overlay->property("minimized").toBool(), 1000);
 
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"name":"Call Friend","since":1000,"network":{"weak":true}})");
+        for (const int scalePercent : {100, 150, 100}) {
+            themeMgr.setInterfaceScalePercent(scalePercent);
+            QTRY_VERIFY_WITH_TIMEOUT(window->findChild<QQuickItem*>(QStringLiteral("weakNetworkPill")) != nullptr
+                                         && window->findChild<QQuickItem*>(QStringLiteral("weakNetworkPill"))->isVisible(), 1000);
+            auto* timerPill = window->findChild<QQuickItem*>(QStringLiteral("callTimerPill"));
+            auto* weakPill = window->findChild<QQuickItem*>(QStringLiteral("weakNetworkPill"));
+            QVERIFY(timerPill && weakPill);
+            QVERIFY(timerPill->width() > 0 && timerPill->height() > 0);
+            QVERIFY(weakPill->width() > 0 && weakPill->height() > 0);
+            QTRY_VERIFY2_WITH_TIMEOUT(weakPill->mapToScene(QPointF(0, 0)).y()
+                                          >= timerPill->mapToScene(QPointF(0, timerPill->height())).y(),
+                                      "weak connection badge overlaps the call timer", 1000);
+        }
+
         if (Zalos::Core::Call::CameraSender::encoderAvailable() && Zalos::Core::Call::CameraSender::screenAvailable()) {
             calls->setScreenShare(true);
             QTRY_VERIFY_WITH_TIMEOUT(overlay->property("minimized").toBool(), 1000);

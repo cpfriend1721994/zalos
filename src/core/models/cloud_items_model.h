@@ -72,6 +72,8 @@ public:
     Q_INVOKABLE void toggleSelected(const QString& msgId);
     Q_INVOKABLE void prepareMenu(const QString& msgId);
     Q_INVOKABLE QVariantMap rowAt(int row) const;
+    Q_INVOKABLE void clearSelection();
+    void dropItems(const QStringList& msgIds);
 
 signals:
     void viewChanged();
@@ -96,7 +98,7 @@ private:
     QVector<SourceKeys> m_keys;
     QVector<int> m_titleRank;
     QVector<int> m_view;
-    QList<int> m_tabCounts{0, 0, 0, 0, 0, 0};
+    QList<int> m_tabCounts{0, 0, 0, 0, 0, 0, 0, 0};
     QStringList m_selected;
     QStringList m_menuTargets;
     int m_activeTab{0};

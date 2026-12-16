@@ -1609,7 +1609,7 @@ private slots:
             session.fetchBizAccount("u-me", bump);
             session.fetchCatalogList(0, 20, bump);
             session.createCatalog("Cat", bump);
-            session.fetchProductCatalogList("c1", 0, 50, bump);
+            session.fetchProductCatalogList("c1", 0, 50, QString(), bump);
             session.createProductCatalog("c1", "Prod", "1000", "Desc", {}, bump);
             session.deleteProductCatalog("c1", {"p1"}, bump);
             session.fetchAutoReplyList("vi", bump);
@@ -1717,6 +1717,185 @@ private slots:
             QTest::qWait(50);
             QVERIFY(client.calls()->audioInputDevices().size() >= 0);
         }
+    }
+
+    void testBusinessProductSendBuildsOneText() {
+        ZaloClient client;
+        client.selectConversation("u-shop", "Fixture Shop", "");
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        const int before = client.messageModel()->rowCount();
+        client.sendProductToCurrentChat("Fixture item", "1000 ₫", "Fixture description", "https://example.invalid/item.jpg");
+        QCOMPARE(client.messageModel()->rowCount(), before + 1);
+        const QString text = client.messageModel()
+                                 ->data(client.messageModel()->index(client.messageModel()->rowCount() - 1),
+                                        MessageModel::TextRole)
+                                 .toString();
+        QVERIFY(text.contains("Fixture item"));
+        QVERIFY(text.contains("1000 ₫"));
+        QVERIFY(text.contains("Fixture description"));
+        QVERIFY(text.contains("https://example.invalid/item.jpg"));
+        for (const QList<QVariant>& args : std::as_const(notices)) {
+            const QString n = args.value(0).toString();
+            QVERIFY2(!n.contains("Không đọc được") && !n.contains("Couldn't read"), qPrintable(n));
+        }
+
+        client.sendProductToCurrentChat("Fixture plain", "2000 ₫", "", "");
+        QCOMPARE(client.messageModel()->rowCount(), before + 2);
+    }
+
+    void testBusinessToolsPayloads() {
+        using Zalos::Core::Network::BusinessTools;
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        ZaloSession& session = *client.apiClient()->session();
+        QList<QPair<QString, QJsonObject>> posts;
+        session.setApiPostObserverForTesting([&](const QString& path, const QJsonObject& params) {
+            posts.append({path, params});
+        });
+        BusinessTools* business = client.business();
+
+        QCOMPARE(business->autoReplyScopeLabels().size(), 2);
+        const QStringList times = business->autoReplyTimeLabels();
+        QCOMPARE(times.size(), 48);
+        QCOMPARE(times.first(), QStringLiteral("00:00"));
+        QCOMPARE(times.last(), QStringLiteral("23:30"));
+
+        business->deleteProducts("cat-a", {"p-1", "p-2", "p-1", "", "p-3"});
+        QCOMPARE(posts.size(), 1);
+        QCOMPARE(posts.at(0).first, QStringLiteral("/api/prodcatalog/product/mdelete"));
+        QCOMPARE(posts.at(0).second.value("catalog_id").toString(), QStringLiteral("cat-a"));
+        QCOMPARE(posts.at(0).second.value("product_ids").toArray(), (QJsonArray{"p-1", "p-2", "p-3"}));
+
+        posts.clear();
+        business->createAutoReply("Fixture reply", true, 1, false, 8 * 60, 17 * 60 + 30);
+        QCOMPARE(posts.size(), 1);
+        QCOMPARE(posts.at(0).first, QStringLiteral("/api/autoreply/create"));
+        const QJsonObject custom = posts.at(0).second;
+        const qint64 start = custom.value("startTime").toVariant().toLongLong();
+        const qint64 end = custom.value("endTime").toVariant().toLongLong();
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(start).time(), QTime(8, 0));
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(end).time(), QTime(17, 30));
+        QCOMPARE(end - start, qint64(9 * 60 + 30) * 60 * 1000);
+        QCOMPARE(custom.value("scope").toInt(), 1);
+        QVERIFY(custom.value("uids").toArray().isEmpty());
+
+        posts.clear();
+        business->createAutoReply("Fixture reply", true, 0, true, 0, 0);
+        QCOMPARE(posts.size(), 1);
+        const QJsonObject allDay = posts.at(0).second;
+        QCOMPARE(allDay.value("endTime").toVariant().toLongLong() - allDay.value("startTime").toVariant().toLongLong(),
+                 qint64(24) * 60 * 60 * 1000);
+
+        posts.clear();
+        business->createAutoReply("Fixture reply", true, 0, false, 9 * 60, 9 * 60);
+        business->createAutoReply("Fixture reply", true, 2, true, 0, 0);
+        QCOMPARE(posts.size(), 0);
+
+        const QDateTime now(QDate(2026, 3, 10), QTime(15, 20));
+        const auto day = BusinessTools::autoReplyWindow(false, 8 * 60, 17 * 60, now);
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(day.first), QDateTime(QDate(2026, 3, 9), QTime(8, 0)));
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(day.second), QDateTime(QDate(2026, 3, 9), QTime(17, 0)));
+        const auto night = BusinessTools::autoReplyWindow(false, 22 * 60, 6 * 60, now);
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(night.first), QDateTime(QDate(2026, 3, 9), QTime(22, 0)));
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(night.second), QDateTime(QDate(2026, 3, 10), QTime(6, 0)));
+
+        using Zalos::Core::Views::BusinessAutoReplyView;
+        BusinessAutoReplyView rule;
+        rule.apply(QVariantMap{{"id", 5}, {"scope", 3}, {"startTime", day.first}, {"endTime", day.second}}, false);
+        QVERIFY(!rule.scopeEditable());
+        QVERIFY(!rule.allDay());
+        QCOMPARE(rule.startMinute(), 8 * 60);
+        QCOMPARE(rule.endMinute(), 17 * 60);
+        rule.apply(QVariantMap{{"id", 6}, {"scope", 0}, {"startTime", 0}, {"endTime", 0}}, false);
+        QVERIFY(rule.scopeEditable());
+        QVERIFY(rule.allDay());
+        QCOMPARE(rule.timeRangeLabel(), QStringLiteral("Cả ngày"));
+    }
+
+    void testBusinessCatalogRegistersOnNotRegistered() {
+        int listCalls = 0;
+        int registerReply = 0;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/prodcatalog/catalog/register"))) {
+                return TestSupport::jsonEnvelope(registerReply, QJsonObject{});
+            }
+            if (r.target.contains(QStringLiteral("/api/prodcatalog/catalog/list"))) {
+                if (listCalls++ == 0) return TestSupport::jsonEnvelope(113);
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"has_more", 0},
+                    {"items", QJsonArray{QJsonObject{{"id", "c-1"}, {"name", "Fixture catalog"}}}}});
+            }
+            if (r.target.contains(QStringLiteral("/api/prodcatalog/product/list"))) {
+                static int productCalls = 0;
+                if (productCalls++ % 2 == 0) {
+                    return TestSupport::jsonEnvelope(0, QJsonObject{
+                        {"has_more", 1},
+                        {"items", QJsonArray{QJsonObject{{"product_id", "p-1"}, {"product_name", "A"}},
+                                             QJsonObject{{"product_id", "p-2"}, {"product_name", "B"}}}}});
+                }
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"has_more", 0},
+                    {"items", QJsonArray{QJsonObject{{"product_id", "p-2"}, {"product_name", "B"}},
+                                         QJsonObject{{"product_id", "p-3"}, {"product_name", "C"}}}}});
+            }
+            return TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession& session = *client.apiClient()->session();
+        session.setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QList<QPair<QString, QJsonObject>> posts;
+        session.setApiPostObserverForTesting([&](const QString& path, const QJsonObject& params) {
+            posts.append({path, params});
+        });
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        auto* business = client.business();
+
+        business->loadCatalogs();
+        QTRY_COMPARE_WITH_TIMEOUT(business->productCount(), 3, 4000);
+        QCOMPARE(business->catalogCount(), 1);
+        QVERIFY(!business->catalogUnavailable());
+        QStringList paths;
+        for (const auto& p : std::as_const(posts)) paths << p.first;
+        QCOMPARE(paths, (QStringList{"/api/prodcatalog/catalog/list", "/api/prodcatalog/catalog/register",
+                                     "/api/prodcatalog/catalog/list", "/api/prodcatalog/product/list",
+                                     "/api/prodcatalog/product/list"}));
+        QCOMPARE(posts.at(1).second.value("enable").toInt(), 1);
+        QCOMPARE(posts.at(3).second.value("last_product_id").toInt(), -1);
+        QCOMPARE(posts.at(4).second.value("page").toInt(), 1);
+        QCOMPARE(posts.at(4).second.value("last_product_id").toString(), QStringLiteral("p-1"));
+        QCOMPARE(notices.count(), 0);
+
+        posts.clear();
+        listCalls = 0;
+        registerReply = 825;
+        business->loadCatalogs();
+        QTRY_COMPARE_WITH_TIMEOUT(notices.count(), 1, 4000);
+        QVERIFY(notices.at(0).value(0).toString().contains(QStringLiteral("không khả dụng")));
+        QCOMPARE(posts.size(), 2);
+        QVERIFY(!business->loading());
+
+        business->reset();
+        posts.clear();
+        session.setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
+            {"product_catalog", QJsonObject{{"enable_feature", 1}, {"register_catalog", 0}}}}}});
+        listCalls = 1;
+        registerReply = 0;
+        business->loadCatalogs();
+        QTRY_VERIFY_WITH_TIMEOUT(posts.size() >= 2, 4000);
+        QCOMPARE(posts.at(0).first, QStringLiteral("/api/prodcatalog/catalog/register"));
+        QCOMPARE(posts.at(1).first, QStringLiteral("/api/prodcatalog/catalog/list"));
+        QTRY_VERIFY_WITH_TIMEOUT(!business->loading(), 4000);
+
+        posts.clear();
+        session.setServerSettingsForTesting(QJsonObject{{"features", QJsonObject{
+            {"product_catalog", QJsonObject{{"enable_feature", 0}}}}}});
+        business->loadCatalogs();
+        QVERIFY(business->catalogUnavailable());
+        QCOMPARE(business->catalogCount(), 0);
+        QCOMPARE(posts.size(), 0);
     }
 
     void testScreenshotServiceModes() {

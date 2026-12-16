@@ -143,7 +143,7 @@ Rectangle {
                         enabled: ZaloClient.currentConversationIsGroup
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: ZaloClient.ui.showConversationInfo = true
+                        onClicked: ZaloClient.ui.openConversationInfoSection("members")
                     }
                 }
             }

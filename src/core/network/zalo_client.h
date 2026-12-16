@@ -143,6 +143,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool composerLockDeletable READ composerLockDeletable NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(int strangerRank READ strangerRank NOTIFY composerStateChanged FINAL)
     Q_PROPERTY(int currentConversationMemberCount READ currentConversationMemberCount NOTIFY currentConversationChanged FINAL)
+    Q_PROPERTY(int currentGroupPendingCount READ currentGroupPendingCount NOTIFY currentGroupPendingCountChanged FINAL)
     Q_PROPERTY(bool currentConversationPinned READ currentConversationPinned NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationMuted READ currentConversationMuted NOTIFY currentConversationChanged FINAL)
     Q_PROPERTY(bool currentConversationIsOnline READ currentConversationIsOnline NOTIFY conversationStatusChanged FINAL)
@@ -341,6 +342,7 @@ public:
     int strangerRank() const { return m_strangerRanks.value(m_currentConvId).rank; }
     bool isThreadReadOnly(const QString& id) const { return m_readOnlyThreads.contains(id); }
     int currentConversationMemberCount() const;
+    int currentGroupPendingCount() const;
     bool currentConversationPinned() const;
     bool currentConversationMuted() const;
     bool currentConversationIsOnline() const;
@@ -813,6 +815,7 @@ public:
     Q_INVOKABLE bool canModerateCurrent() const;
     Q_INVOKABLE void deleteMessageForEveryone(const QString& msgId);
     Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
+    Q_INVOKABLE void deleteCloudItems(const QStringList& msgIds);
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
     Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
@@ -1047,6 +1050,7 @@ signals:
     void qrLoginStepChanged();
 
     void currentConversationChanged();
+    void currentGroupPendingCountChanged();
     void unreadReactionsChanged();
     void reactionJumpRequested(const QString& msgId);
     void composerStateChanged();

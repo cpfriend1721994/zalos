@@ -609,6 +609,7 @@ void ZaloSession::apiGet(const QString& service, const QString& path, const QJso
 
 void ZaloSession::apiPost(const QString& service, const QString& path, const QJsonObject& params, Callback cb,
                           const QHash<QString, QString>& extraQuery) {
+    if (m_apiPostObserver) m_apiPostObserver(path, params);
     sendApi(service, path, true, params, cb, extraQuery, -1);
 }
 

@@ -76,10 +76,27 @@ void UiState::closeCreateGroup() {
 void UiState::setShowConversationInfo(bool show) {
     if (m_showConversationInfo == show) return;
     m_showConversationInfo = show;
+    if (!show && !m_pendingInfoSection.isEmpty()) {
+        m_pendingInfoSection.clear();
+        emit conversationInfoSectionRequested();
+    }
     emit conversationInfoChanged();
 }
 
 void UiState::toggleConversationInfo() { setShowConversationInfo(!m_showConversationInfo); }
+
+void UiState::openConversationInfoSection(const QString& section) {
+    m_pendingInfoSection = section;
+    emit conversationInfoSectionRequested();
+    setShowConversationInfo(true);
+}
+
+QString UiState::takeConversationInfoSection() {
+    if (m_pendingInfoSection.isEmpty()) return {};
+    const QString section = std::exchange(m_pendingInfoSection, QString());
+    emit conversationInfoSectionRequested();
+    return section;
+}
 
 void UiState::setShowForwardModal(bool show) {
     if (m_showForwardModal == show) return;

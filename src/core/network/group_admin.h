@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -30,6 +31,7 @@ class GroupAdmin : public QObject {
     Q_PROPERTY(int maxMember READ maxMember NOTIFY groupMetaChanged FINAL)
     Q_PROPERTY(QVariantList pending READ pending NOTIFY pendingChanged FINAL)
     Q_PROPERTY(bool pendingLoaded READ pendingLoaded NOTIFY pendingChanged FINAL)
+    Q_PROPERTY(QString manageFocus READ manageFocus NOTIFY manageChanged FINAL)
     Q_PROPERTY(QVariantList blocked READ blocked NOTIFY blockedChanged FINAL)
     Q_PROPERTY(bool blockedLoaded READ blockedLoaded NOTIFY blockedChanged FINAL)
     Q_PROPERTY(bool joinOpen READ joinOpen NOTIFY joinChanged FINAL)
@@ -67,6 +69,11 @@ public:
     Q_INVOKABLE void copyLinkFor(const QString& groupId);
     QVariantList pending() const { return m_pending; }
     bool pendingLoaded() const { return m_pendingLoaded; }
+    QString manageFocus() const { return m_manageFocus; }
+    Q_INVOKABLE int pendingCountFor(const QString& groupId) const;
+    void rememberPendingApprove(const QString& groupId, const QJsonValue& pendingApprove);
+    void refreshPendingCount(const QString& groupId);
+    static int pendingApproveCount(const QJsonValue& pendingApprove);
     QVariantList blocked() const { return m_blocked; }
     bool blockedLoaded() const { return m_blockedLoaded; }
     bool joinOpen() const { return m_joinOpen; }
@@ -77,7 +84,7 @@ public:
     QJsonObject settingsOf(const QString& groupId) const { return m_settings.value(groupId); }
     void reset();
 
-    Q_INVOKABLE void openManage(const QString& groupId);
+    Q_INVOKABLE void openManage(const QString& groupId, const QString& focus = QString());
     Q_INVOKABLE void closeManage();
     Q_INVOKABLE void reload();
     Q_INVOKABLE void retryLink();
@@ -110,6 +117,7 @@ signals:
     void settingsChanged();
     void groupMetaChanged();
     void pendingChanged();
+    void pendingCountChanged(const QString& groupId);
     void blockedChanged();
     void joinChanged();
 
@@ -120,6 +128,8 @@ private:
     ZaloSession* session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
 
     void loadLink();
+    bool isAdminOf(const QString& groupId) const;
+    void setPendingCount(const QString& groupId, int count);
     void loadPending();
     void loadBlocked();
     void applyLinkError();
@@ -141,10 +151,14 @@ private:
     QHash<QString, QJsonObject> m_confirmedSettings;
     QHash<QString, quint64> m_settingGen;
     QHash<QString, GroupMeta> m_groupMeta;
+    QHash<QString, int> m_pendingCounts;
+    QHash<QString, bool> m_pendingCountFetches;
+    quint64 m_pendingEpoch{0};
     int m_settingsRevision{0};
 
     QString m_groupId;
     bool m_manageOpen{false};
+    QString m_manageFocus;
     QVariantMap m_link;
     QVariantList m_pending;
     bool m_pendingLoaded{false};

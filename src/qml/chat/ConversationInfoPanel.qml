@@ -179,7 +179,21 @@ Rectangle {
         return TextUtils.dueLabel(ms, I18n.currentLanguage === "en");
     }
 
-    Component.onCompleted: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); root.refreshTtl(); root.refreshHide(); root.refreshGroupDesc(); }
+    function consumeSectionRequest(): void {
+        const section = ZaloClient.ui.takeConversationInfoSection();
+        if (section !== "") root.detailSection = section;
+    }
+
+    Component.onCompleted: {
+        root.trackedConvId = ZaloClient.currentConversationId;
+        root.refreshMembers();
+        root.refreshShared();
+        root.requestServerShared();
+        root.refreshTtl();
+        root.refreshHide();
+        root.refreshGroupDesc();
+        root.consumeSectionRequest();
+    }
     onVisibleChanged: {
         if (!root.visible) root.detailSection = "";
         root.refreshMembers();
@@ -205,6 +219,10 @@ Rectangle {
         function onSharedMediaUpdated(convId: string): void {
             if (convId === ZaloClient.currentConversationId) root.refreshShared();
         }
+    }
+    Connections {
+        target: ZaloClient.ui
+        function onConversationInfoSectionRequested(): void { root.consumeSectionRequest(); }
     }
     Connections {
         target: ZaloClient.messageModel

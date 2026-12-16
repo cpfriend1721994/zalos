@@ -40,25 +40,17 @@ Rectangle {
                 elide: Text.ElideRight
             }
 
-            Rectangle {
+            ZIconButton {
                 id: pickerClose
                 width: Theme.dp(30)
                 height: Theme.dp(30)
-                radius: width / 2
-                color: pickerCloseMouse.containsMouse ? "#28FFFFFF" : "#14FFFFFF"
-                ZIcon {
-                    anchors.centerIn: pickerClose
-                    name: "close"
-                    size: 16
-                    color: "#FFFFFF"
-                }
-                MouseArea {
-                    id: pickerCloseMouse
-                    anchors.fill: pickerClose
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.calls.closeScreenPicker()
-                }
+                iconName: "close"
+                iconSize: 16
+                iconColor: Theme.textOnColor
+                tooltip: I18n.t("Đóng", "Close")
+                pressTint: false
+                color: pickerClose.hovered ? "#28FFFFFF" : "#14FFFFFF"
+                onClicked: ZaloClient.calls.closeScreenPicker()
             }
         }
 
@@ -97,7 +89,7 @@ Rectangle {
                         radius: 10
                         color: srcMouse.containsMouse ? "#24FFFFFF" : "#14FFFFFF"
                         border.width: isSelected ? 2 : 1
-                        border.color: isSelected ? "#0068FF" : "#30FFFFFF"
+                        border.color: isSelected ? Theme.zaloBlue : "#30FFFFFF"
 
                         ColumnLayout {
                             anchors.fill: srcCard
@@ -112,12 +104,13 @@ Rectangle {
                                 color: "#0C0F14"
                                 clip: true
 
-                                Image {
+                                ZRoundedImage {
                                     anchors.fill: srcThumb
                                     source: srcCard.previewUrl
                                     fillMode: Image.PreserveAspectFit
+                                    radius: Theme.radiusSmall
                                     cache: false
-                                    asynchronous: true
+                                    errorGlyph: false
                                     sourceSize.width: 480
                                     visible: srcCard.previewUrl !== ""
                                 }
@@ -139,7 +132,7 @@ Rectangle {
                                     width: Theme.dp(22)
                                     height: Theme.dp(22)
                                     radius: width / 2
-                                    color: "#0068FF"
+                                    color: Theme.zaloBlue
                                     ZIcon {
                                         anchors.centerIn: srcCheck
                                         name: "check"

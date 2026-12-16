@@ -830,6 +830,14 @@ Rectangle {
             }
         }
 
+        ChatPendingJoinBanner {
+            id: pendingJoinBanner
+            Layout.fillWidth: true
+            Layout.preferredHeight: pendingJoinBanner.implicitHeight
+            count: ZaloClient.currentConversationIsGroup ? ZaloClient.currentGroupPendingCount : 0
+            onReviewRequested: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId, "pending")
+        }
+
         Item {
             id: chatBodyArea
             Layout.fillWidth: true

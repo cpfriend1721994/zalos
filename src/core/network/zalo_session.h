@@ -238,7 +238,8 @@ public:
     void createCatalog(const QString& name, Callback cb);
     void updateCatalog(const QString& catalogId, const QString& name, Callback cb);
     void deleteCatalog(const QString& catalogId, Callback cb);
-    void fetchProductCatalogList(const QString& catalogId, int page, int limit, Callback cb);
+    void registerCatalog(bool enable, Callback cb);
+    void fetchProductCatalogList(const QString& catalogId, int page, int limit, const QString& lastProductId, Callback cb);
     void createProductCatalog(const QString& catalogId, const QString& name, const QString& price,
                               const QString& description, const QStringList& photos, Callback cb);
     void updateProductCatalog(const QString& catalogId, const QString& productId, const QString& name,
@@ -357,6 +358,9 @@ signals:
     void presenceReceived(const QString& userId, qint64 lastOnline, int online);
 
 public:
+    QJsonObject productCatalogConfig() const {
+        return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("product_catalog")).toObject();
+    }
     QJsonObject kikiAssistantConfig() const {
         return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("kiki_assistant")).toObject();
     }
@@ -421,7 +425,12 @@ public:
                                          const QString& reqIdKey = QStringLiteral("req_id")) {
         enqueuePendingWsFrame(cmd, subCmd, std::move(data), reqIdKey);
     }
+    void setServerSettingsForTesting(const QJsonObject& settings) { m_serverSettings = settings; }
+    void setApiPostObserverForTesting(std::function<void(const QString&, const QJsonObject&)> observer) {
+        m_apiPostObserver = std::move(observer);
+    }
 private:
+    std::function<void(const QString&, const QJsonObject&)> m_apiPostObserver;
     struct PendingWsFrame {
         int cmd{0};
         int subCmd{0};

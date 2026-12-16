@@ -411,6 +411,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatLinkCard.qml
         src/qml/chat/ChatBankCard.qml
         src/qml/chat/ChatBlockedBanner.qml
+        src/qml/chat/ChatPendingJoinBanner.qml
         src/qml/chat/ChatComposerLockBar.qml
         src/qml/chat/ChatDraftAttachmentsBar.qml
         src/qml/chat/ChatEcardCard.qml

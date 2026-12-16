@@ -10,8 +10,9 @@ namespace Zalos::Core::Models {
 
 namespace {
 
-const QStringList kTabKeys{QStringLiteral("all"), QStringLiteral("media"), QStringLiteral("file"),
-                           QStringLiteral("link"), QStringLiteral("map"), QStringLiteral("bank")};
+const QStringList kTabKeys{QStringLiteral("all"), QStringLiteral("media"), QStringLiteral("video"),
+                           QStringLiteral("file"), QStringLiteral("link"), QStringLiteral("voice"),
+                           QStringLiteral("map"), QStringLiteral("bank")};
 
 constexpr double kEpochFloorMs = 946684800000.0;
 
@@ -157,6 +158,44 @@ QVariantMap CloudItemsModel::rowAt(int row) const {
     };
 }
 
+void CloudItemsModel::clearSelection() {
+    if (m_selected.isEmpty()) return;
+    m_selected.clear();
+    notifySelectionChanged();
+}
+
+void CloudItemsModel::dropItems(const QStringList& msgIds) {
+    if (msgIds.isEmpty()) return;
+    QVector<QVariantMap> kept;
+    kept.reserve(m_source.size());
+    bool removed = false;
+    for (const QVariantMap& m : std::as_const(m_source)) {
+        if (!msgIds.contains(m.value(QStringLiteral("msgId")).toString())) {
+            kept.append(m);
+            continue;
+        }
+        removed = true;
+        m_tabCounts[0] = std::max(0, m_tabCounts.at(0) - 1);
+        const int idx = kTabKeys.indexOf(m.value(QStringLiteral("itemType")).toString());
+        if (idx > 0) m_tabCounts[idx] = std::max(0, m_tabCounts.at(idx) - 1);
+    }
+    const qsizetype selectedBefore = m_selected.size();
+    const qsizetype menuBefore = m_menuTargets.size();
+    for (const QString& id : msgIds) {
+        m_selected.removeAll(id);
+        m_menuTargets.removeAll(id);
+    }
+    if (m_menuTargets.size() != menuBefore) emit menuChanged();
+    if (!removed) {
+        if (m_selected.size() != selectedBefore) notifySelectionChanged();
+        return;
+    }
+    emit countsChanged();
+    setSource(std::move(kept));
+    if (m_selected.size() != selectedBefore) emit selectionChanged();
+    rebuildView();
+}
+
 void CloudItemsModel::setSource(QVector<QVariantMap> source) {
     m_source = std::move(source);
     m_titleRank.clear();
@@ -206,6 +245,10 @@ void CloudItemsModel::rebuildView() {
         std::sort(next.begin(), next.end(), [&rank](int a, int b) { return rank.at(a) < rank.at(b); });
         break;
     }
+    case 4:
+        std::stable_sort(next.begin(), next.end(),
+                         [&keys](int a, int b) { return keys.at(a).fileSize < keys.at(b).fileSize; });
+        break;
     default:
         std::stable_sort(next.begin(), next.end(),
                          [&keys](int a, int b) { return keys.at(a).fileSize > keys.at(b).fileSize; });

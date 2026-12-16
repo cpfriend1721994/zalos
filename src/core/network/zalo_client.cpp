@@ -415,6 +415,11 @@ void ZaloClient::wireSocialServices() {
     connect(this, &ZaloClient::friendRecommendationsChanged, this, [this] { m_social->setFriendRecommendations(m_friendRecommendations); });
     connect(m_groupAdmin, &GroupAdmin::pendingChanged, this, [this] { m_social->setGroupPending(m_groupAdmin->pending()); });
     connect(m_groupAdmin, &GroupAdmin::blockedChanged, this, [this] { m_social->setGroupBlocked(m_groupAdmin->blocked()); });
+    connect(m_groupAdmin, &GroupAdmin::pendingCountChanged, this, [this](const QString& id) {
+        if (id.isEmpty() || id == m_currentConvId) emit currentGroupPendingCountChanged();
+    });
+    connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentGroupPendingCountChanged);
+    connect(this, &ZaloClient::composerStateChanged, this, &ZaloClient::currentGroupPendingCountChanged);
     connect(m_groupAdmin, &GroupAdmin::joinChanged, this, [this] { m_social->setGroupPreview(m_groupAdmin->preview()); });
     connect(m_groupAdmin, &GroupAdmin::settingsChanged, this, [this] {
         m_social->setGroupSettings(m_groupAdmin->settings());
@@ -1736,6 +1741,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         m_groupAdmin->rememberSettings(it.key(), g.value("setting").toObject());
         m_groupAdmin->rememberGroupMeta(it.key(), g.value("type").toInt(1), g.value("subType").toInt(0),
                                         g.value("maxMember").toInt(0));
+        m_groupAdmin->rememberPendingApprove(it.key(), g.value("pendingApprove"));
         if (m_conversationModel->contains(it.key())) applyProfileToConversation(it.key());
         persistProfile(it.key(), true);
 

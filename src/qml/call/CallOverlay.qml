@@ -226,10 +226,33 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: mb.clicked()
         }
-        ZTip {
+        ZLazyTip {
+            host: mb
             shown: mbMouse.containsMouse && mb.tip !== ""
             openDelay: 400
             text: mb.tip
+        }
+    }
+
+    component CallStatusPill: Rectangle {
+        id: pill
+        property string text: ""
+        property color textColor: Theme.textOnColor
+        property int fontSize: Theme.fontBody
+        property int fontWeight: Font.Normal
+        property int padX: Theme.dp(20)
+        property int pillHeight: Theme.dp(26)
+        implicitHeight: pill.pillHeight
+        implicitWidth: pillText.implicitWidth + pill.padX
+        radius: height / 2
+        color: "#B2000000"
+        ZText {
+            id: pillText
+            anchors.centerIn: pill
+            text: pill.text
+            color: pill.textColor
+            font.pixelSize: pill.fontSize
+            font.weight: pill.fontWeight
         }
     }
 
@@ -465,36 +488,41 @@ Item {
                 color: "#FFFFFF"
             }
 
-            Rectangle {
+            Column {
+                id: callTopLeftBadges
                 anchors.left: stage.left
                 anchors.top: stage.top
                 anchors.margins: Theme.dp(14)
+                spacing: Theme.dp(6)
                 visible: !root.minimized && root.phase === "connected"
-                height: Theme.dp(34)
-                width: callTimerText.implicitWidth + Theme.dp(24)
-                radius: height / 2
-                color: "#99000000"
 
-                ZText {
-                    id: callTimerText
-                    anchors.centerIn: parent
-                    text: root.durationText()
-                    color: "#42D58C"
-                    font.weight: Font.DemiBold
+                Rectangle {
+                    id: callTimerPill
+                    objectName: "callTimerPill"
+                    height: Theme.dp(34)
+                    width: callTimerText.implicitWidth + Theme.dp(24)
+                    radius: height / 2
+                    color: "#99000000"
+
+                    ZText {
+                        id: callTimerText
+                        anchors.centerIn: callTimerPill
+                        text: root.durationText()
+                        color: Theme.onlineGreen
+                        font.weight: Font.DemiBold
+                    }
                 }
-            }
 
-            ZText {
-                id: weakNetworkLabel
-                anchors.left: stage.left
-                anchors.top: stage.top
-                anchors.leftMargin: 17
-                anchors.topMargin: 30
-                visible: !root.minimized && root.phase === "connected" && root.weakNetwork
-                text: I18n.t("Mạng yếu", "Weak connection")
-                color: "#FFB020"
-                font.pixelSize: Theme.fontCaption
-                font.weight: Font.Medium
+                CallStatusPill {
+                    id: weakNetworkPill
+                    objectName: "weakNetworkPill"
+                    visible: root.weakNetwork
+                    text: I18n.t("Mạng yếu", "Weak connection")
+                    textColor: Theme.warningColor
+                    fontSize: Theme.fontCaption
+                    fontWeight: Font.Medium
+                    padX: Theme.dp(18)
+                }
             }
 
             RowLayout {
@@ -631,49 +659,22 @@ Item {
                     color: "#FFFFFF"
                 }
             }
-            Rectangle {
+            CallStatusPill {
                 Layout.alignment: Qt.AlignHCenter
                 visible: !!(ZaloClient.calls.peerMuted && root.phase === "connected")
-                Layout.preferredHeight: 26
-                Layout.preferredWidth: noteText.implicitWidth + 20
-                radius: 13
-                color: "#B2000000"
-                ZText {
-                    id: noteText
-                    anchors.centerIn: parent
-                    text: I18n.t("Người kia đang tắt micro", "The other person is muted")
-                    color: "#FFFFFF"
-                }
+                text: I18n.t("Người kia đang tắt micro", "The other person is muted")
             }
 
-            Rectangle {
+            CallStatusPill {
                 Layout.alignment: Qt.AlignHCenter
                 visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.peerCamOff && root.phase === "connected")
-                Layout.preferredHeight: 26
-                Layout.preferredWidth: camNoteText.implicitWidth + 20
-                radius: 13
-                color: "#B2000000"
-                ZText {
-                    id: camNoteText
-                    anchors.centerIn: parent
-                    text: I18n.t("Người kia đã tắt camera", "The other person turned off camera")
-                    color: "#FFFFFF"
-                }
+                text: I18n.t("Người kia đã tắt camera", "The other person turned off camera")
             }
 
-            Rectangle {
+            CallStatusPill {
                 Layout.alignment: Qt.AlignHCenter
                 visible: !!((ZaloClient.calls.held || ZaloClient.calls.peerHeld) && root.phase === "connected")
-                Layout.preferredHeight: 26
-                Layout.preferredWidth: holdNoteText.implicitWidth + 20
-                radius: 13
-                color: "#B2000000"
-                ZText {
-                    id: holdNoteText
-                    anchors.centerIn: parent
-                    text: ZaloClient.calls.held ? I18n.t("Bạn đang giữ máy", "You put the call on hold") : I18n.t("Người kia đang giữ máy", "The other person put the call on hold")
-                    color: "#FFFFFF"
-                }
+                text: ZaloClient.calls.held ? I18n.t("Bạn đang giữ máy", "You put the call on hold") : I18n.t("Người kia đang giữ máy", "The other person put the call on hold")
             }
 
             Rectangle {
@@ -753,23 +754,15 @@ Item {
             }
         }
 
-        Rectangle {
+        CallStatusPill {
             anchors.horizontalCenter: stage.horizontalCenter
             anchors.top: stage.top
-            anchors.topMargin: 12
-            height: 26
-            width: peerShareLabel.implicitWidth + 24
-            radius: 13
-            color: "#B2000000"
+            anchors.topMargin: Theme.dp(12)
+            padX: Theme.dp(24)
             visible: !root.minimized && !!(ZaloClient.calls.peerSharing && root.phase === "connected")
-            ZText {
-                id: peerShareLabel
-                anchors.centerIn: parent
-                text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
-                color: "#FFFFFF"
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.Medium
-            }
+            text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
+            fontSize: Theme.fontSmall
+            fontWeight: Font.Medium
         }
 
         Row {

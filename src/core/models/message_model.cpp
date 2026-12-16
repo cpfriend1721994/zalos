@@ -2004,6 +2004,7 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
             e["thumb"] = m.mediaUrl;
             e["url"] = m.href.isEmpty() ? m.mediaUrl : m.href;
             e["isVideo"] = m.messageType == QLatin1String("video");
+            if (m.messageType == QLatin1String("video")) e["fileSize"] = m.fileSize;
         } else if (kind == QLatin1String("file")) {
             if (m.messageType != QLatin1String("file")) continue;
             e["title"] = m.text;
@@ -2018,6 +2019,11 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
             if (m.messageType != QLatin1String("bankcard")) continue;
             e["title"] = m.text;
             e["binBank"] = m.extra.value(QStringLiteral("binBank")).toInt();
+        } else if (kind == QLatin1String("voice")) {
+            if (m.messageType != QLatin1String("voice") || m.href.isEmpty()) continue;
+            e["title"] = m.text;
+            e["url"] = m.href;
+            e["fileSize"] = m.fileSize;
         } else if (kind == QLatin1String("link")) {
             if (m.messageType == QLatin1String("link")) {
                 e["url"] = m.href;

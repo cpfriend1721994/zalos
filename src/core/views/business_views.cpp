@@ -1,5 +1,8 @@
 #include "views/business_views.h"
 
+#include <QDateTime>
+#include <QTime>
+
 namespace Zalos::Core::Views {
 
 namespace {
@@ -37,6 +40,16 @@ QString businessAutoReplyScopeText(int scope, bool english) {
     case 3: return pick(english, "Bạn bè (trừ một số người)", "Friends except");
     default: return pick(english, "Mọi người", "Everyone");
     }
+}
+
+int businessMinuteOfDay(qint64 epochMs) {
+    const QTime time = QDateTime::fromMSecsSinceEpoch(epochMs).time();
+    return time.hour() * 60 + time.minute();
+}
+
+QString businessMinuteLabel(int minuteOfDay) {
+    const int minute = qBound(0, minuteOfDay, 24 * 60 - 1);
+    return QStringLiteral("%1:%2").arg(minute / 60, 2, 10, QLatin1Char('0')).arg(minute % 60, 2, 10, QLatin1Char('0'));
 }
 
 BusinessProfileView::BusinessProfileView(QObject* parent) : QObject(parent) {}
@@ -80,6 +93,13 @@ void BusinessProductView::apply(const QVariantMap& map, const QString& fallbackC
     m_image = m_photos.isEmpty() ? QString() : m_photos.first();
     m_createTime = map.value(QStringLiteral("createTime")).toLongLong();
     emit changed();
+    setSelected(false);
+}
+
+void BusinessProductView::setSelected(bool selected) {
+    if (m_selected == selected) return;
+    m_selected = selected;
+    emit selectedChanged();
 }
 
 BusinessAutoReplyView::BusinessAutoReplyView(QObject* parent) : QObject(parent) {}
@@ -89,10 +109,15 @@ void BusinessAutoReplyView::apply(const QVariantMap& map, bool english) {
     m_content = map.value(QStringLiteral("content")).toString();
     m_enable = map.value(QStringLiteral("enable")).toBool();
     m_scope = map.value(QStringLiteral("scope")).toInt();
-    m_scopeIndex = (m_scope >= 0 && m_scope <= 3) ? m_scope : 0;
+    m_scopeIndex = m_scope == 1 ? 1 : 0;
     m_scopeLabel = businessAutoReplyScopeText(m_scope, english);
     m_startTime = map.value(QStringLiteral("startTime")).toLongLong();
     m_endTime = map.value(QStringLiteral("endTime")).toLongLong();
+    m_startMinute = businessMinuteOfDay(m_startTime);
+    m_endMinute = businessMinuteOfDay(m_endTime);
+    m_timeRangeLabel = m_startMinute == m_endMinute
+        ? pick(english, "Cả ngày", "All day")
+        : QStringLiteral("%1 – %2").arg(businessMinuteLabel(m_startMinute), businessMinuteLabel(m_endMinute));
     m_uids = map.value(QStringLiteral("uids")).toStringList();
     emit changed();
 }

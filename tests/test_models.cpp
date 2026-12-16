@@ -1941,7 +1941,7 @@ private slots:
 
         model.refresh();
         QCOMPARE(rowIds(), QStringLiteral("m3,m1,m4,m2"));
-        QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 2, 1, 0, 0}));
+        QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 0, 2, 1, 0, 0, 0}));
         QVERIFY(model.groupedByDay());
         QCOMPARE(model.data(model.index(0), CloudItemsModel::DayKeyRole).toString(), QStringLiteral("2026-11-02"));
 
@@ -1966,7 +1966,7 @@ private slots:
         model.setActiveTab(1);
         QCOMPARE(rowIds(), QStringLiteral("m1"));
         QCOMPARE(model.sourceCount(), 1);
-        QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 2, 1, 0, 0}));
+        QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 0, 2, 1, 0, 0, 0}));
         model.setActiveTab(0);
 
         model.toggleSelected(QStringLiteral("m1"));
@@ -1982,6 +1982,94 @@ private slots:
         QCOMPARE(model.selectedIds(), (QStringList{QStringLiteral("m1")}));
         model.toggleSelected(QStringLiteral("m1"));
         QCOMPARE(model.selectedCount(), 0);
+    }
+
+    void testCloudItemsVideoVoiceFiltersAndDrop() {
+        auto fixture = [](const char* msgId, const char* type, const char* title, qint64 ts, double size) {
+            QVariantMap m{{QStringLiteral("msgId"), QString::fromLatin1(msgId)},
+                          {QStringLiteral("itemType"), QString::fromLatin1(type)},
+                          {QStringLiteral("title"), QString::fromUtf8(title)},
+                          {QStringLiteral("url"), QStringLiteral("https://media.test/") + QString::fromLatin1(msgId)},
+                          {QStringLiteral("ts"), ts},
+                          {QStringLiteral("fileSize"), size}};
+            return QVariant(m);
+        };
+        auto items = std::make_shared<QVariantList>(QVariantList{
+            fixture("p1", "media", "photo one", 5000, 10),
+            fixture("v1", "video", "clip một", 4000, 900),
+            fixture("v2", "video", "clip two", 3000, 300),
+            fixture("a1", "voice", "Tin nhắn thoại", 2000, 40),
+            fixture("f1", "file", "report.pdf", 1000, 70),
+        });
+        CloudItemsModel model([items](const QString& kind) {
+            if (kind == QLatin1String("all")) return *items;
+            QVariantList out;
+            for (const QVariant& v : std::as_const(*items)) {
+                if (v.toMap().value(QStringLiteral("itemType")).toString() == kind) out.append(v);
+            }
+            return out;
+        });
+        auto rowIds = [&model]() {
+            QStringList ids;
+            for (int row = 0; row < model.rowCount(); ++row) {
+                ids.append(model.data(model.index(row), CloudItemsModel::MsgIdRole).toString());
+            }
+            return ids.join(QLatin1Char(','));
+        };
+
+        model.refresh();
+        QCOMPARE(model.tabCounts(), (QList<int>{5, 1, 2, 1, 0, 1, 0, 0}));
+        model.setActiveTab(2);
+        QCOMPARE(rowIds(), QStringLiteral("v1,v2"));
+        model.setSearchText(QStringLiteral("MOT"));
+        QCOMPARE(rowIds(), QStringLiteral("v1"));
+        model.setSearchText(QString());
+        model.setActiveTab(5);
+        QCOMPARE(rowIds(), QStringLiteral("a1"));
+        model.setSearchText(QStringLiteral("nhan thoai"));
+        QCOMPARE(rowIds(), QStringLiteral("a1"));
+        model.setSearchText(QString());
+
+        model.setActiveTab(0);
+        model.setSortMode(4);
+        QCOMPARE(rowIds(), QStringLiteral("p1,a1,f1,v2,v1"));
+        model.setSortMode(3);
+        QCOMPARE(rowIds(), QStringLiteral("v1,v2,f1,a1,p1"));
+        model.setSortMode(0);
+
+        model.toggleSelected(QStringLiteral("v1"));
+        model.toggleSelected(QStringLiteral("a1"));
+        model.prepareMenu(QStringLiteral("v1"));
+        QCOMPARE(model.menuCount(), 2);
+        items->removeIf([](const QVariant& v) {
+            const QString id = v.toMap().value(QStringLiteral("msgId")).toString();
+            return id == QLatin1String("v1") || id == QLatin1String("a1");
+        });
+        model.dropItems({QStringLiteral("v1"), QStringLiteral("a1")});
+        QCOMPARE(rowIds(), QStringLiteral("p1,v2,f1"));
+        QCOMPARE(model.sourceCount(), 3);
+        QCOMPARE(model.tabCounts(), (QList<int>{3, 1, 1, 1, 0, 0, 0, 0}));
+        QCOMPARE(model.selectedCount(), 0);
+        QCOMPARE(model.menuCount(), 0);
+
+        model.setActiveTab(2);
+        QCOMPARE(rowIds(), QStringLiteral("v2"));
+        items->removeIf([](const QVariant& v) {
+            return v.toMap().value(QStringLiteral("msgId")).toString() == QLatin1String("v2");
+        });
+        model.dropItems({QStringLiteral("v2")});
+        QCOMPARE(model.count(), 0);
+        QCOMPARE(model.tabCounts(), (QList<int>{2, 1, 0, 1, 0, 0, 0, 0}));
+        model.refresh();
+        QCOMPARE(model.tabCounts(), (QList<int>{2, 1, 0, 1, 0, 0, 0, 0}));
+
+        model.setActiveTab(0);
+        model.toggleSelected(QStringLiteral("p1"));
+        model.dropItems({QStringLiteral("missing")});
+        QCOMPARE(model.selectedCount(), 1);
+        model.clearSelection();
+        QCOMPARE(model.selectedCount(), 0);
+        QCOMPARE(rowIds(), QStringLiteral("p1,f1"));
     }
 
     void testDenseHashMapAndSet() {

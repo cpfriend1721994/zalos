@@ -1004,10 +1004,16 @@ void ZaloSession::deleteCatalog(const QString& catalogId, Callback cb) {
     apiPost("catalog", "/api/prodcatalog/catalog/delete", {{"catalog_id", catalogId}}, std::move(cb));
 }
 
-void ZaloSession::fetchProductCatalogList(const QString& catalogId, int page, int limit, Callback cb) {
+void ZaloSession::registerCatalog(bool enable, Callback cb) {
+    apiPost("catalog", "/api/prodcatalog/catalog/register", {{"enable", enable ? 1 : 0}}, std::move(cb));
+}
+
+void ZaloSession::fetchProductCatalogList(const QString& catalogId, int page, int limit, const QString& lastProductId,
+                                          Callback cb) {
+    const QJsonValue last = lastProductId.isEmpty() ? QJsonValue(-1) : QJsonValue(lastProductId);
     apiPost("catalog", "/api/prodcatalog/product/list",
             {{"catalog_id", catalogId}, {"limit", limit}, {"version_catalog", 0},
-             {"last_product_id", -1}, {"page", page}},
+             {"last_product_id", last}, {"page", page}},
             std::move(cb));
 }
 

@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Accent Colours:** added Brown and Gray accent colour options in Appearance settings, with Gray placed at the end of the palette.
 - **Long Messages:** text longer than one Zalo message (3000 bytes) is split like Zalo PC — at line ends first, then between words — and sent in order; mentions and emoji are never cut, formatting carries over and a reply quote stays on the first part.
 - **Input Limit:** the composer, drafts and scheduled messages stop at 150,000 characters with a notice; an oversized draft is not saved.
+- **Group Member List:** clicking the member count under a group's name opens the detailed member list in conversation info.
+- **Join Requests:** group admins see a banner with the number of people waiting for approval, and "Xem" jumps to the pending list in group management; the count updates when new requests arrive.
+- **My Documents:** items can be deleted one at a time or several at once, and new Video and Voice filters sit next to the existing tabs.
+- **Business Tools:** products can be deleted in bulk, and auto-reply can run all day or within a chosen time of day, including overnight.
 
 ### Changed
 
@@ -21,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Weak Connection Call Banner:** the "Weak connection" badge during a call now sits below the call timer instead of overlapping the elapsed time (#83).
 - **Sign-out Leftovers:** replies to business tools, pins, sticker categories and polls that arrive after signing out no longer write the previous account's data into the next session, and a reconnect no longer clears the syncing state of a newer sync.
 - **Block & Status Notices:** blocking, unblocking and status changes report success only after Zalo confirms them.
 - **Scheduled Messages:** sent and cancelled scheduled messages are removed instead of kept for the whole session.
@@ -28,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Videos Shown as Folders:** videos sent from Zalos appear as files on Zalo PC instead of folder cards.
 - **Formatting from Zalo PC:** text with several styles at once (for example bold and red) keeps all of them instead of showing as plain text.
 - **Phone Sync Stopping Early:** a conversation with nothing new on the phone no longer ends the whole phone sync; other per-batch errors keep the sync going and that part is fetched again next time.
+- **Sending Products:** sending a product from Business Tools posts one message with its name, price, description and image link instead of an image plus separate text.
+- **Auto-reply Audience:** auto-reply rules aimed at audiences Zalos cannot edit are shown read-only and keep their recipients instead of being cleared on save.
+- **Product Catalog on Personal Accounts:** opening Product Catalog no longer fails with an error on accounts that haven't used it yet; Zalos turns the catalog on like Zalo PC does, explains when Zalo hasn't made it available, and loads every product instead of only the first 100.
+- **Business Benefits:** the business account benefits list no longer shows made-up numbers.
 
 ### Optimized
 

@@ -1133,6 +1133,81 @@ private slots:
         QCOMPARE(client.myGroupRole(QStringLiteral("g-adm")), QStringLiteral("admin"));
     }
 
+    void testPendingApproveCountShapes() {
+        using Zalos::Core::Network::GroupAdmin;
+        QCOMPARE(GroupAdmin::pendingApproveCount(QJsonObject{{"time", 1700000000}, {"uids", QJsonArray{"u-pa", "u-pb"}}}), 2);
+        QCOMPARE(GroupAdmin::pendingApproveCount(QJsonObject{{"time", 0}, {"uids", QJsonValue::Null}}), 0);
+        QCOMPARE(GroupAdmin::pendingApproveCount(QJsonObject{{"totalPending", 4}, {"uids", QJsonArray{"u-pa"}}}), 4);
+        QCOMPARE(GroupAdmin::pendingApproveCount(QJsonValue(3)), 3);
+        QCOMPARE(GroupAdmin::pendingApproveCount(QJsonValue(-2)), 0);
+        QCOMPARE(GroupAdmin::pendingApproveCount(QJsonValue()), 0);
+    }
+
+    void testJoinRequestRefreshesPendingCountForAdmins() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/group/pending-mems/list"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"users", QJsonArray{
+                    QJsonObject{{"uid", "u-pa"}, {"dpn", "Fixture Pending A"}, {"avatar", ""}},
+                    QJsonObject{{"uid", "u-pb"}, {"dpn", "Fixture Pending B"}, {"avatar", ""}}}}});
+            }
+            if (r.target.contains(QStringLiteral("/api/group/pending-mems/review"))) return TestSupport::jsonEnvelope(0, QJsonObject{});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-pend", QJsonObject{{"name", "Fixture Pending Group"}, {"totalMember", 2}, {"creatorId", "u-me"},
+                                   {"memVerList", QJsonArray{"u-me_0", "u-peer_0"}},
+                                   {"pendingApprove", QJsonObject{{"time", 1700000000}, {"uids", QJsonArray{"u-pa"}}}}}},
+            {"g-memb", QJsonObject{{"name", "Fixture Member Group"}, {"totalMember", 2}, {"creatorId", "u-owner"},
+                                   {"memVerList", QJsonArray{"u-owner_0", "u-me_0"}},
+                                   {"pendingApprove", QJsonObject{{"time", 1700000000}, {"uids", QJsonArray{"u-pa", "u-pb", "u-pc"}}}}}}});
+
+        client.selectConversation(QStringLiteral("g-memb"), QStringLiteral("Fixture Member Group"), QString());
+        QCOMPARE(client.currentGroupPendingCount(), 0);
+        QCOMPARE(client.groupAdmin()->pendingCountFor(QStringLiteral("g-memb")), 0);
+        client.handleGroupControlForTesting(QStringLiteral("join_request"), QJsonObject{
+            {"groupId", "g-memb"}, {"uids", QJsonArray{"u-pd"}}, {"totalPending", 4}, {"time", "1700000001"}});
+        QTest::qWait(200);
+        QCOMPARE(api.count(QStringLiteral("/api/group/pending-mems/list")), 0);
+        QCOMPARE(client.currentGroupPendingCount(), 0);
+
+        client.selectConversation(QStringLiteral("g-pend"), QStringLiteral("Fixture Pending Group"), QString());
+        QCOMPARE(client.currentGroupPendingCount(), 1);
+
+        QSignalSpy changed(&client, &ZaloClient::currentGroupPendingCountChanged);
+        client.handleGroupControlForTesting(QStringLiteral("join_request"), QJsonObject{
+            {"groupId", "g-pend"}, {"uids", QJsonArray{"u-pb"}}, {"totalPending", 9}, {"time", "1700000002"}});
+        QTRY_COMPARE_WITH_TIMEOUT(client.currentGroupPendingCount(), 2, 3000);
+        QCOMPARE(api.count(QStringLiteral("/api/group/pending-mems/list")), 1);
+        QVERIFY(changed.count() >= 1);
+
+        client.groupAdmin()->openManage(QStringLiteral("g-pend"), QStringLiteral("pending"));
+        QCOMPARE(client.groupAdmin()->manageFocus(), QStringLiteral("pending"));
+        QTRY_VERIFY_WITH_TIMEOUT(client.groupAdmin()->pendingLoaded(), 3000);
+        client.groupAdmin()->reviewRequest(QStringLiteral("u-pa"), false);
+        QTRY_COMPARE_WITH_TIMEOUT(client.currentGroupPendingCount(), 1, 3000);
+        client.groupAdmin()->closeManage();
+        QVERIFY(client.groupAdmin()->manageFocus().isEmpty());
+    }
+
+    void testMemberCountOpensMembersDetail() {
+        Zalos::Core::Platform::UiState ui;
+        QSignalSpy requested(&ui, &Zalos::Core::Platform::UiState::conversationInfoSectionRequested);
+        ui.openConversationInfoSection(QStringLiteral("members"));
+        QVERIFY(ui.showConversationInfo());
+        QCOMPARE(ui.pendingInfoSection(), QStringLiteral("members"));
+        QVERIFY(requested.count() >= 1);
+        QCOMPARE(ui.takeConversationInfoSection(), QStringLiteral("members"));
+        QVERIFY(ui.takeConversationInfoSection().isEmpty());
+
+        ui.openConversationInfoSection(QStringLiteral("members"));
+        ui.setShowConversationInfo(false);
+        QVERIFY(ui.pendingInfoSection().isEmpty());
+    }
+
     void testNicknameChangeRefreshesGroupSender() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(0, QJsonObject{}); });
         ZaloClient client;

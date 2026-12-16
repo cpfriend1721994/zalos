@@ -40,6 +40,29 @@ Item {
 
     function close(): void { ZaloClient.groupAdmin.closeManage(); }
 
+    property int pendingFocusAttempts: 0
+    readonly property int pendingFocusLimit: 30
+    function revealPending(): void {
+        root.pendingFocusAttempts += 1;
+        const flick = scroll.contentItem as Flickable;
+        if (!flick) return;
+        if (flick.dragging || flick.flicking) {
+            root.pendingFocusAttempts = root.pendingFocusLimit;
+            return;
+        }
+        if (!pendingHeader.visible) return;
+        const maxY = Math.max(0, flick.contentHeight - flick.height);
+        flick.contentY = Math.min(pendingHeader.y, maxY);
+        if (root.settingsKnown && ZaloClient.groupAdmin.pendingLoaded && pendingHeader.y <= maxY)
+            root.pendingFocusAttempts = root.pendingFocusLimit;
+    }
+    Timer {
+        interval: 60
+        repeat: true
+        running: ZaloClient.groupAdmin.manageFocus === "pending" && root.pendingFocusAttempts < root.pendingFocusLimit
+        onTriggered: root.revealPending()
+    }
+
     ZModalScrim {
         onDismissed: root.close()
     }
@@ -273,6 +296,7 @@ Item {
 
                     Rectangle { visible: root.canEdit; Layout.fillWidth: true; Layout.preferredHeight: 1; color: ThemeManager.dividerColor }
                     RowLayout {
+                        id: pendingHeader
                         visible: root.canEdit
                         Layout.fillWidth: true
                         SectionTitle {
