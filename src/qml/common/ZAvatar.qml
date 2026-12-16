@@ -143,9 +143,9 @@ Item {
                 if (!root.loadSlow && !slowTimer.running) slowTimer.restart();
             } else if (avatarImage.status === Image.Error) {
                 slowTimer.stop();
-                const transient = root.avatarUrl !== "" && ZaloClient.isImageFailureTransient(root.avatarUrl);
-                root.retrying = transient;
-                if (transient) {
+                const transientFailure = root.avatarUrl !== "" && ZaloClient.isImageFailureTransient(root.avatarUrl);
+                root.retrying = transientFailure;
+                if (transientFailure) {
                     root.loadSlow = true;
                     if (root.retryAttempt < 5) {
                         retryTimer.interval = root.retryAttempt === 0 ? 2000
