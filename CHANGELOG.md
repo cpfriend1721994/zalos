@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Group Link:** "Sao chép link nhóm" moved from the conversation info actions to the chat header, left of the search button (in the "Thêm" menu when the window is narrow); its place in conversation info now holds "Xóa lịch sử".
+- **Group Actions:** in conversation info, "Thêm thành viên" comes before "Quản lý nhóm", and "Giải tán" uses the create-group icon with a minus instead of a plus, so it is not confused with "Xóa lịch sử".
 
 ## [1.6.1] - 2026-12-16
 

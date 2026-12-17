@@ -840,16 +840,6 @@ Rectangle {
                     }
 
                     QuickAction {
-                        objectName: "infoManageGroupAction"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showManage
-                        actionEnabled: root.hasConversation
-                        iconName: "settings"
-                        caption: I18n.t("Quản lý nhóm", "Manage group")
-                        onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
-                    }
-
-                    QuickAction {
                         objectName: "infoAddMemberAction"
                         Layout.preferredWidth: root.quickActionWidth
                         visible: root.showAdd
@@ -857,6 +847,16 @@ Rectangle {
                         iconName: "user_add"
                         caption: I18n.t("Thêm thành viên", "Add member")
                         onTriggered: ZaloClient.ui.openAddMembers(ZaloClient.currentConversationId)
+                    }
+
+                    QuickAction {
+                        objectName: "infoManageGroupAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showManage
+                        actionEnabled: root.hasConversation
+                        iconName: "settings"
+                        caption: I18n.t("Quản lý nhóm", "Manage group")
+                        onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
                     }
 
                     QuickAction {
@@ -876,7 +876,7 @@ Rectangle {
                         visible: root.showDisband
                         actionEnabled: root.hasConversation
                         danger: true
-                        iconName: "trash"
+                        iconName: "group_disband"
                         caption: I18n.t("Giải tán", "Disband")
                         onTriggered: root.askConfirm("disperse", "", "")
                     }
