@@ -362,6 +362,7 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client_cache.cpp
     src/core/network/zalo_client_conversations.cpp
     src/core/network/zalo_client_profile.cpp
+    src/core/network/zalo_client_settings.cpp
     src/core/network/update_controller.h
     src/core/network/update_controller.cpp
     src/core/network/zalo_client_social.cpp
