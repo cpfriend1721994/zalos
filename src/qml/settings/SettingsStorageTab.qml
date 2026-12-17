@@ -94,6 +94,19 @@ ColumnLayout {
             }
         }
     }
+    SettingsRow {
+        objectName: "conversationStorageRow"
+        title: I18n.t("Dữ liệu theo hội thoại", "Data by chat")
+        subtitle: I18n.t("Xem hội thoại nào chiếm nhiều dung lượng và dọn nhiều hội thoại cùng lúc.",
+                         "See which chats use the most space and clear several at once.")
+        ZButton {
+            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            variant: "secondary"
+            text: I18n.t("Xem", "View")
+            enabled: ZaloClient.mediaArchive.totalBytes > 0
+            onClicked: conversationStorageDialog.open()
+        }
+    }
     SettingsSectionHint {
         text: I18n.t("Tệp đã tải về nằm tại đây và không bị xóa khi dọn bộ nhớ.",
                      "Downloaded files stay here and are never cleared.")
@@ -277,6 +290,10 @@ ColumnLayout {
                 onActivated: function(index: int): void { ZaloClient.storage.maxAgeDays = ageBox.days[index]; }
             }
         }
+    }
+
+    ConversationStorageDialog {
+        id: conversationStorageDialog
     }
 
     ZConfirmDialog {

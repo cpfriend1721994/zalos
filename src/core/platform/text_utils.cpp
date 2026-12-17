@@ -9,6 +9,7 @@
 #include <QJSValue>
 #include <QDateTime>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSequentialIterable>
 #include <QUrl>
 #include <QtMath>
@@ -418,6 +419,27 @@ QStringList TextUtils::toggledString(const QStringList& list, const QString& val
     QStringList out = list;
     if (out.removeAll(value) == 0) out.append(value);
     return out;
+}
+
+QStringList TextUtils::stringsOf(const QVariantList& rows, const QString& key) const {
+    QStringList out;
+    out.reserve(rows.size());
+    for (const QVariant& row : rows) {
+        const QString value = row.toMap().value(key).toString();
+        if (!value.isEmpty()) out.append(value);
+    }
+    return out;
+}
+
+double TextUtils::sumForIds(const QVariantList& rows, const QString& idKey, const QStringList& ids, const QString& valueKey) const {
+    if (ids.isEmpty()) return 0;
+    const QSet<QString> wanted(ids.cbegin(), ids.cend());
+    double total = 0;
+    for (const QVariant& row : rows) {
+        const QVariantMap map = row.toMap();
+        if (wanted.contains(map.value(idKey).toString())) total += map.value(valueKey).toDouble();
+    }
+    return total;
 }
 
 QVariantList TextUtils::toggledInt(const QVariantList& list, int value) const {

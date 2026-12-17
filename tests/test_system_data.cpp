@@ -3491,9 +3491,29 @@ private slots:
         QVERIFY(archive->localPathForUrl(newUrl).isEmpty());
 
         QVERIFY(QFile::exists(rescuedPath));
-        archive->removeForConversation(QStringLiteral("conv-1"));
+        auto usageFor = [archive](const QString& convId) {
+            for (const auto& usage : archive->conversationUsage()) {
+                if (usage.convId == convId) return usage;
+            }
+            return MediaArchive::ConversationUsage{};
+        };
+        QVERIFY(usageFor(QStringLiteral("conv-1")).files >= 3);
+        QVERIFY(usageFor(QStringLiteral("conv-1")).bytes > 0);
+        Zalos::Core::Models::ConversationItem storageConv;
+        storageConv.id = QStringLiteral("conv-1");
+        storageConv.name = QStringLiteral("Fixture Storage Chat");
+        client.conversationModel()->upsertConversation(storageConv);
+        const QVariantList storageRows = client.conversationStorageRows();
+        QCOMPARE(storageRows.size(), 1);
+        QCOMPARE(storageRows.first().toMap().value(QStringLiteral("convId")).toString(), QStringLiteral("conv-1"));
+        QCOMPARE(storageRows.first().toMap().value(QStringLiteral("convName")).toString(), QStringLiteral("Fixture Storage Chat"));
+        QCOMPARE(storageRows.first().toMap().value(QStringLiteral("usageFiles")).toInt(), usageFor(QStringLiteral("conv-1")).files);
+        client.clearConversationMedia({QStringLiteral("conv-1"), QString()});
         QVERIFY(archive->localPathForUrl(cachedUrl).isEmpty());
         QVERIFY(!QFile::exists(rescuedPath));
+        QCOMPARE(usageFor(QStringLiteral("conv-1")).files, 0);
+        QVERIFY(client.conversationStorageRows().isEmpty());
+        client.conversationModel()->removeConversation(QStringLiteral("conv-1"));
 
         const QString sharedUrl = cdnBase + QStringLiteral("/shared.bin");
         MessageItem sharedA;

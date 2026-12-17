@@ -943,6 +943,29 @@ void MediaArchive::removeForConversation(const QString& convId) {
     removeFilesForWhere(QStringLiteral("conv_id = ?"), {convId});
 }
 
+void MediaArchive::removeForConversations(const QStringList& convIds) {
+    if (!m_db.isOpen()) return;
+    beginBatch();
+    for (const QString& id : convIds) {
+        if (!id.isEmpty()) removeFilesForWhere(QStringLiteral("conv_id = ?"), {id});
+    }
+    endBatch();
+}
+
+QVector<MediaArchive::ConversationUsage> MediaArchive::conversationUsage() const {
+    QVector<ConversationUsage> out;
+    if (!m_db.isOpen()) return out;
+    QSqlQuery q(m_db);
+    if (!q.exec(QStringLiteral("SELECT conv_id, COUNT(*), COALESCE(SUM(size_bytes), 0) AS bytes FROM media_items "
+                               "WHERE conv_id <> '' GROUP BY conv_id ORDER BY bytes DESC, conv_id ASC;"))) {
+        return out;
+    }
+    while (q.next()) {
+        out.append(ConversationUsage{q.value(0).toString(), q.value(2).toLongLong(), q.value(1).toInt()});
+    }
+    return out;
+}
+
 void MediaArchive::clearArchive() {
     if (!isBound()) return;
     const QList<QNetworkReply*> replies = m_activeReplies.values();

@@ -47,6 +47,7 @@ Rectangle {
     readonly property bool showCopy: ZaloClient.currentConversationIsGroup
     readonly property bool showDisband: ZaloClient.currentConversationIsGroup && root.myRole === "owner"
     readonly property bool showLeave: ZaloClient.currentConversationIsGroup
+    readonly property bool showDeleteHistory: root.hasConversation && !ZaloClient.currentConversationIsCloud
     readonly property int actionCount: 2 + (root.showHide ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showAdd ? 1 : 0)
         + (root.showCopy ? 1 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
     readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 4))
@@ -404,6 +405,23 @@ Rectangle {
         return TextUtils.reminderMs(remDate.text, remTime.text);
     }
 
+    ZConfirmDialog {
+        id: deleteHistoryConfirm
+        objectName: "deleteHistoryConfirmDialog"
+        property string pendingId: ""
+        maxWidth: 340
+        danger: true
+        title: I18n.t("Xóa lịch sử trò chuyện?", "Delete chat history?")
+        okText: I18n.t("Xóa", "Delete")
+        onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
+        onAccepted: ZaloClient.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
+        ZText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
+                         "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
+        }
+    }
     ZConfirmDialog {
         id: removeReminderConfirm
         objectName: "removeReminderConfirmDialog"
@@ -1045,6 +1063,24 @@ Rectangle {
                     sharedLinks: root.sharedLinks
                     onSectionRequested: function(section: string): void { root.detailSection = section; }
                     onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
+                }
+
+                Rectangle {
+                    visible: root.showDeleteHistory
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: ThemeManager.borderColor
+                }
+
+                ZMenuRow {
+                    objectName: "infoDeleteHistoryRow"
+                    visible: root.showDeleteHistory
+                    Layout.leftMargin: Theme.dp(10)
+                    Layout.rightMargin: Theme.dp(10)
+                    icon: "trash"
+                    danger: true
+                    label: I18n.t("Xóa lịch sử trò chuyện", "Delete chat history")
+                    onTriggered: deleteHistoryConfirm.open()
                 }
 
                 Item { Layout.preferredHeight: 12 }

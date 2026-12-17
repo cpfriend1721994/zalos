@@ -60,6 +60,8 @@ public:
     Q_INVOKABLE QString relativeTime(double ts, const QString& fallback, double nowMs, bool english) const;
     Q_INVOKABLE QString dayKeyLabel(const QString& key, bool english) const;
     Q_INVOKABLE QStringList toggledString(const QStringList& list, const QString& value) const;
+    Q_INVOKABLE QStringList stringsOf(const QVariantList& rows, const QString& key) const;
+    Q_INVOKABLE double sumForIds(const QVariantList& rows, const QString& idKey, const QStringList& ids, const QString& valueKey) const;
     Q_INVOKABLE QVariantList toggledInt(const QVariantList& list, int value) const;
     Q_INVOKABLE QVariantList exclusiveInt(const QVariantList& list, int value) const;
     Q_INVOKABLE QList<int> indexRange(int count) const;

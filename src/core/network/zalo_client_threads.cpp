@@ -471,6 +471,34 @@ QVariantList ZaloClient::labelMemberCandidates() const {
     return rows;
 }
 
+QVariantList ZaloClient::conversationStorageRows() const {
+    QVariantList rows;
+    if (!m_conversationModel || !m_mediaArchive) return rows;
+    for (const Offline::MediaArchive::ConversationUsage& usage : m_mediaArchive->conversationUsage()) {
+        if (usage.bytes <= 0 || !m_conversationModel->contains(usage.convId) || isConversationHidden(usage.convId)) continue;
+        const Models::ConversationItem item = m_conversationModel->conversation(usage.convId);
+        rows.append(QVariantMap{{QStringLiteral("convId"), item.id},
+                                {QStringLiteral("convName"), item.name},
+                                {QStringLiteral("convAvatar"), item.avatarUrl},
+                                {QStringLiteral("convIsGroup"), item.isGroup},
+                                {QStringLiteral("usageBytes"), double(usage.bytes)},
+                                {QStringLiteral("usageFiles"), usage.files}});
+    }
+    return rows;
+}
+
+void ZaloClient::clearConversationMedia(const QStringList& ids) {
+    QStringList targets = ids;
+    targets.removeAll(QString());
+    targets.removeDuplicates();
+    if (!m_mediaArchive || targets.isEmpty()) return;
+    m_mediaArchive->removeForConversations(targets);
+    emit notice(targets.size() == 1 ? L("Đã dọn dữ liệu đã lưu của hội thoại trên máy này.",
+                                    "Cleared this chat's saved data on this computer.")
+                                : L("Đã dọn dữ liệu đã lưu của %1 hội thoại trên máy này.",
+                                    "Cleared saved data of %1 chats on this computer.").arg(targets.size()));
+}
+
 void ZaloClient::markLabelConversationsRead(int labelId) {
     if (!m_conversationModel || labelId <= 0) return;
     QStringList ids;

@@ -137,6 +137,14 @@ private slots:
         QCOMPARE(utils.dayKeyLabel(QStringLiteral("bad"), true), QStringLiteral("bad"));
         QCOMPARE(utils.toggledString({QStringLiteral("a"), QStringLiteral("b")}, QStringLiteral("a")), QStringList{QStringLiteral("b")});
         QCOMPARE(utils.toggledString({QStringLiteral("a")}, QStringLiteral("c")), (QStringList{QStringLiteral("a"), QStringLiteral("c")}));
+        const QVariantList usageRows{QVariantMap{{QStringLiteral("id"), QStringLiteral("a")}, {QStringLiteral("bytes"), 10.0}},
+                                     QVariantMap{{QStringLiteral("id"), QString()}, {QStringLiteral("bytes"), 5.0}},
+                                     QVariantMap{{QStringLiteral("id"), QStringLiteral("b")}, {QStringLiteral("bytes"), 7.0}}};
+        QCOMPARE(utils.stringsOf(usageRows, QStringLiteral("id")), (QStringList{QStringLiteral("a"), QStringLiteral("b")}));
+        QCOMPARE(utils.stringsOf({}, QStringLiteral("id")), QStringList{});
+        QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {QStringLiteral("b"), QStringLiteral("a")}, QStringLiteral("bytes")), 17.0);
+        QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {QStringLiteral("z")}, QStringLiteral("bytes")), 0.0);
+        QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {}, QStringLiteral("bytes")), 0.0);
         QCOMPARE(utils.toggledInt({1, 2, 1}, 1), QVariantList{2});
         QCOMPARE(utils.toggledInt({2}, 3), (QVariantList{2, 3}));
         QCOMPARE(utils.exclusiveInt({4}, 4), QVariantList{});

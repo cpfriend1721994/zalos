@@ -93,6 +93,14 @@ public:
     void removeForMessage(const QString& convId, const QString& msgId, const QString& cliMsgId = QString());
     bool reassignMessage(const QString& fromMsgId, const QString& toMsgId);
     void removeForConversation(const QString& convId);
+    void removeForConversations(const QStringList& convIds);
+
+    struct ConversationUsage {
+        QString convId;
+        qint64 bytes{0};
+        int files{0};
+    };
+    QVector<ConversationUsage> conversationUsage() const;
 
     Q_INVOKABLE void clearArchive();
     Q_INVOKABLE void refreshStatsAsync();

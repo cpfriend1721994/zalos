@@ -457,6 +457,7 @@ qt_add_qml_module(zalos_app
         src/qml/auth/LoginView.qml
         src/qml/settings/SettingsModal.qml
         src/qml/settings/SettingsStorageTab.qml
+        src/qml/settings/ConversationStorageDialog.qml
         src/qml/settings/SettingsSyncTab.qml
         src/qml/settings/SettingsAboutTab.qml
         src/qml/settings/SettingsGeneralTab.qml

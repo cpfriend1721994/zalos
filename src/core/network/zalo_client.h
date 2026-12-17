@@ -940,6 +940,8 @@ public:
     Q_INVOKABLE void toggleUnreadMark(const QString& id);
     Q_INVOKABLE void markConversationRead(const QString& convId);
     Q_INVOKABLE QVariantList labelMemberCandidates() const;
+    Q_INVOKABLE QVariantList conversationStorageRows() const;
+    Q_INVOKABLE void clearConversationMedia(const QStringList& ids);
     Q_INVOKABLE void markLabelConversationsRead(int labelId);
     Q_INVOKABLE int markAllConversationsRead();
     Q_INVOKABLE void consumeMention(const QString& msgId);
