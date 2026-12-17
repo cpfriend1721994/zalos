@@ -179,48 +179,18 @@ Rectangle {
                     Layout.rightMargin: Theme.dp(12)
                     spacing: Theme.dp(8)
 
-                    Rectangle {
+                    ZSearchField {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
-                        radius: Theme.dp(8)
-                        color: (ThemeManager.hoverColor)
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(10)
-                            anchors.rightMargin: Theme.dp(10)
-                            spacing: Theme.dp(6)
-
-                            ZIcon { name: "search"; size: 14; color: ThemeManager.secondaryTextColor }
-
-                            Timer {
-                                id: contactSearchDebounce
-                                interval: 150
-                                property string targetText: ""
-                                onTriggered: ZaloClient.contactModel.setSearchFilter(contactSearchDebounce.targetText)
-                            }
-
-                            ZTextField {
-                                id: contactSearch
-                                Layout.fillWidth: true
-                                background: null
-                                padding: 0
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                color: ThemeManager.textColor
-                                placeholderText: I18n.t("Tìm kiếm", "Search")
-                                placeholderTextColor: ThemeManager.secondaryTextColor
-                                onTextChanged: {
-                                    contactSearchDebounce.targetText = text;
-                                    if (text === "") {
-                                        contactSearchDebounce.stop()
-                                        ZaloClient.contactModel.setSearchFilter("")
-                                    } else {
-                                        contactSearchDebounce.restart()
-                                    }
-                                }
-                            }
-                        }
+                        cornerRadius: Theme.dp(8)
+                        fillColor: ThemeManager.hoverColor
+                        borderWidth: 0
+                        iconSize: 14
+                        iconGap: Theme.dp(16)
+                        endInset: Theme.dp(20)
+                        placeholderText: I18n.t("Tìm kiếm", "Search")
+                        placeholderTextColor: ThemeManager.secondaryTextColor
+                        onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                     }
 
                     Rectangle {
@@ -492,23 +462,16 @@ Rectangle {
                         visible: root.activeCategory !== "invites" && !root.compact
                         Layout.fillWidth: true
                     }
-                    ZTextField {
+                    ZSearchField {
                         visible: root.compact
                         Layout.preferredWidth: Math.min(Theme.dp(200), root.width * 0.45)
                         Layout.preferredHeight: Theme.dp(32)
+                        showIcon: false
+                        startInset: Theme.dp(8)
+                        endInset: Theme.dp(8)
                         placeholderText: I18n.t("Tìm kiếm", "Search")
                         font.pixelSize: Theme.fontSmall
-                        leftPadding: Theme.dp(8)
-                        rightPadding: Theme.dp(8)
-                        onTextChanged: {
-                            contactSearchDebounce.targetText = text;
-                            if (text === "") {
-                                contactSearchDebounce.stop();
-                                ZaloClient.contactModel.setSearchFilter("");
-                            } else {
-                                contactSearchDebounce.restart();
-                            }
-                        }
+                        onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                     }
                 }
 

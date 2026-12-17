@@ -202,25 +202,13 @@ Rectangle {
             Layout.topMargin: Theme.dp(10)
             spacing: Theme.dp(10)
 
-            ZTextField {
+            ZSearchField {
                 id: searchField
                 Layout.fillWidth: true
+                showIcon: false
                 text: ZaloClient.cloudItems.searchText
                 placeholderText: I18n.t("Tìm theo tên hoặc liên kết", "Search by name or link")
-                onTextChanged: {
-                    if (searchField.text === "") {
-                        searchDebounce.stop();
-                        ZaloClient.cloudItems.searchText = "";
-                    } else {
-                        searchDebounce.restart();
-                    }
-                }
-
-                Timer {
-                    id: searchDebounce
-                    interval: 150
-                    onTriggered: ZaloClient.cloudItems.searchText = searchField.text
-                }
+                onSearchRequested: function(query: string): void { ZaloClient.cloudItems.searchText = query; }
             }
 
             ZComboBox {

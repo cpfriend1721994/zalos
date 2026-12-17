@@ -87,12 +87,6 @@ Item {
         }
     }
 
-    Timer {
-        id: searchDebounce
-        interval: 150
-        onTriggered: detail.searchQuery = detailSearchField.text
-    }
-
     onSectionChanged: {
         detail.searchOpen = false;
         detail.searchQuery = "";
@@ -132,20 +126,14 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                ZTextField {
+                ZSearchField {
                     id: detailSearchField
                     objectName: "infoDetailSearchField"
                     visible: detail.searchOpen
                     Layout.fillWidth: true
+                    showIcon: false
                     placeholderText: detail.searchHint
-                    onTextChanged: {
-                        if (detailSearchField.text === "") {
-                            searchDebounce.stop();
-                            detail.searchQuery = "";
-                        } else {
-                            searchDebounce.restart();
-                        }
-                    }
+                    onSearchRequested: function(query: string): void { detail.searchQuery = query; }
                     Keys.onEscapePressed: {
                         detail.searchOpen = false;
                         detail.searchQuery = "";

@@ -5,6 +5,7 @@ import Zalos
 
 T.TextField {
     id: control
+    property bool placeholderOnFocus: true
     implicitHeight: Theme.dp(36)
     leftPadding: Theme.dp(10)
     rightPadding: Theme.dp(10)
@@ -54,6 +55,7 @@ T.TextField {
         x: control.leftPadding
         width: Math.max(0, control.width - control.leftPadding - control.rightPadding)
         visible: control.length === 0 && control.preeditText === "" && control.placeholderText !== ""
+                 && (control.placeholderOnFocus || !control.activeFocus)
         text: control.placeholderText
         color: control.placeholderTextColor
         font: control.font

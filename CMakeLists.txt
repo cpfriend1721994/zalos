@@ -537,6 +537,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/SearchHitRow.qml
         src/qml/common/ZModalScrim.qml
         src/qml/common/ZModalCard.qml
+        src/qml/common/ZSearchField.qml
         src/qml/common/ZEmptyState.qml
         src/qml/settings/ShortcutsDialog.qml
         src/qml/common/ZTextField.qml

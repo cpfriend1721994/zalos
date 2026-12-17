@@ -23,12 +23,6 @@ ZDialog {
     readonly property SelectionSet pickedSet: SelectionSet {}
     readonly property LabelCandidateModel candidateModel: LabelCandidateModel {}
 
-    Timer {
-        id: queryDebounce
-        interval: 150
-        onTriggered: root.candidateModel.filtered.query = searchField.text
-    }
-
     function save(): void {
         ZaloClient.labels.setMembers(root.labelId, root.pickedSet.ids());
         ZaloClient.ui.closeLabelMembers();
@@ -40,19 +34,13 @@ ZDialog {
         root.open();
     }
 
-    ZTextField {
+    ZSearchField {
         id: searchField
         objectName: "labelMembersSearch"
         Layout.fillWidth: true
+        showIcon: false
         placeholderText: I18n.t("Tìm hội thoại", "Search chats")
-        onTextChanged: {
-            if (searchField.text === "") {
-                queryDebounce.stop();
-                root.candidateModel.filtered.query = "";
-            } else {
-                queryDebounce.restart();
-            }
-        }
+        onSearchRequested: function(query: string): void { root.candidateModel.filtered.query = query; }
     }
 
     ZText {

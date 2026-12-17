@@ -26,12 +26,6 @@ Item {
         root.updateFilter();
     }
 
-    Timer {
-        id: filterDebounce
-        interval: 150
-        onTriggered: root.updateFilter()
-    }
-
     function updateFilter(): void {
         memberRoster.filterByName(root.filterText);
     }
@@ -84,66 +78,20 @@ Item {
         headerDivider: true
         onCloseRequested: root.closeModal()
 
-        Rectangle {
+        ZSearchField {
+            id: searchInput
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(36)
-            radius: Theme.dp(8)
-            color: ThemeManager.hoverColor
-            border.color: searchInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-            border.width: 1
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
-
-                ZIcon {
-                    name: "search"
-                    size: 15
-                    color: ThemeManager.secondaryTextColor
-                }
-
-                TextInput {
-                    id: searchInput
-                    selectionColor: ThemeManager.accentColor
-                    selectedTextColor: ThemeManager.selectionTextColor
-                    ZEditMenu {
-                        id: searchInputEditMenu
-                        target: searchInput
-                    }
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: function(point: QEventPoint): void { searchInputEditMenu.openAt(point.position); }
-                    }
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: ThemeManager.textColor
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSmall
-                    selectByMouse: true
-                    clip: true
-                    onTextChanged: {
-                        root.filterText = text;
-                        if (text === "") {
-                            filterDebounce.stop();
-                            root.updateFilter();
-                        } else {
-                            filterDebounce.restart();
-                        }
-                    }
-
-                    ZText {
-                        anchors.fill: parent
-                        verticalAlignment: Text.AlignVCenter
-                        text: I18n.t("Tìm thành viên theo tên", "Search members by name")
-                        color: ThemeManager.secondaryTextColor
-                        font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight
-                        visible: !searchInput.text && !searchInput.activeFocus
-                    }
-                }
+            cornerRadius: Theme.dp(8)
+            fillColor: ThemeManager.hoverColor
+            idleBorderColor: ThemeManager.borderColor
+            font.pixelSize: Theme.fontSmall
+            placeholderText: I18n.t("Tìm thành viên theo tên", "Search members by name")
+            placeholderTextColor: ThemeManager.secondaryTextColor
+            placeholderOnFocus: false
+            onSearchRequested: function(query: string): void {
+                root.filterText = query;
+                root.updateFilter();
             }
         }
 

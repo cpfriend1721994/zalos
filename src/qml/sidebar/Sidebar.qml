@@ -310,138 +310,86 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(12)
                 spacing: Theme.dp(4)
 
-                Rectangle {
+                ZSearchField {
+                    id: searchInput
+                    objectName: "sidebarSearchInput"
+                    boxObjectName: "sidebarSearchBox"
+                    focusOnBoxPress: true
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(32)
-                    radius: Theme.dp(8)
-                    color: searchInput.activeFocus ? ThemeManager.surfaceColor : ThemeManager.inputFillColor
-                    border.color: searchInput.activeFocus ? Theme.zaloBlue : "transparent"
-                    border.width: 1
-
-                    MouseArea {
-                        objectName: "sidebarSearchBox"
-                        anchors.fill: parent
-                        cursorShape: Qt.IBeamCursor
-                        acceptedButtons: Qt.LeftButton
-                        onPressed: searchInput.forceActiveFocus()
+                    cornerRadius: Theme.dp(8)
+                    fillColor: ThemeManager.inputFillColor
+                    focusFillColor: ThemeManager.surfaceColor
+                    idleBorderColor: "transparent"
+                    iconSize: 14
+                    iconGap: Theme.dp(6)
+                    font.pixelSize: Theme.fontSmall
+                    placeholderText: I18n.t("Tìm kiếm", "Search")
+                    placeholderTextColor: ThemeManager.secondaryTextColor
+                    placeholderOnFocus: false
+                    debounceInterval: 0
+                    clearable: true
+                    clearObjectName: "sidebarSearchClear"
+                    clearSize: Theme.dp(20)
+                    clearInset: Theme.dp(10)
+                    clearGap: Theme.dp(6)
+                    clearIconColor: ThemeManager.secondaryTextColor
+                    refocusOnClear: false
+                    resetInputMethodOnClear: true
+                    onCleared: searchInput.focus = false
+                    iconOverlay: ZIcon {
+                        objectName: "hiddenUnreadDot"
+                        visible: ZaloClient.hiddenChats.hiddenUnread
+                        anchors.top: searchInput.searchIcon.top
+                        anchors.right: searchInput.searchIcon.right
+                        anchors.topMargin: -2
+                        anchors.rightMargin: -3
+                        name: "dot"
+                        size: 7
+                        color: Theme.badgeRed
                     }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 6
-
-                        ZIcon {
-                            id: searchGlyphIcon
-                            name: "search"
-                            size: 14
-                            color: ThemeManager.secondaryTextColor
-
-                            ZIcon {
-                                objectName: "hiddenUnreadDot"
-                                visible: ZaloClient.hiddenChats.hiddenUnread
-                                anchors.top: searchGlyphIcon.top
-                                anchors.right: searchGlyphIcon.right
-                                anchors.topMargin: -2
-                                anchors.rightMargin: -3
-                                name: "dot"
-                                size: 7
-                                color: Theme.badgeRed
-                            }
-                        }
-
-                        TextInput {
-                            id: searchInput
-                            selectionColor: ThemeManager.accentColor
-                            selectedTextColor: ThemeManager.selectionTextColor
-                            onTextEdited: root.pendingFirstHit = false
-                            ZEditMenu {
-                                id: searchInputEditMenu
-                                target: searchInput
-                            }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: function(point) { searchInputEditMenu.openAt(point.position); }
-                            }
-                            objectName: "sidebarSearchInput"
-                            Layout.fillWidth: true
-                            color: ThemeManager.textColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSmall
-                            clip: true
-                            function effectiveQuery(): string {
-                                if (!searchInput.preeditText || searchInput.preeditText === "") return searchInput.text;
-                                const pos = Math.max(0, Math.min(searchInput.cursorPosition, searchInput.length));
-                                return TextUtils.substring(searchInput.text, 0, pos) + searchInput.preeditText + TextUtils.substring(searchInput.text, pos, searchInput.length);
-                            }
-                            function syncQuery(): void {
-                                const q = searchInput.effectiveQuery();
-                                ZaloClient.clearSidebarLookup();
-                                if (q === "") {
-                                    searchDebounce.stop();
-                                    ZaloClient.conversationModel.setSearchFilter("");
-                                    ZaloClient.messageSearch.setQuery("");
-                                    ZaloClient.peopleSearch.setQuery("");
-                                    ZaloClient.hiddenSearch.setQuery("");
-                                } else {
-                                    searchDebounce.restart();
-                                }
-                            }
-                            onTextChanged: syncQuery()
-                            onPreeditTextChanged: syncQuery()
-                            Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
-                            Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); syncQuery(); root.openFirstPersonHit(); }
-                            Keys.onDownPressed: function(event: KeyEvent) {
-                                if (!convList.visible || convList.count <= 0) { event.accepted = false; return; }
-                                convList.forceActiveFocus();
-                                if (ZaloClient.currentConversationId === "") convList.selectRow(0);
-                                event.accepted = true;
-                            }
-                            Timer {
-                                id: searchDebounce
-                                interval: 150
-                                onTriggered: {
-                                    const q = searchInput.effectiveQuery();
-                                    ZaloClient.conversationModel.setSearchFilter(q);
-                                    ZaloClient.messageSearch.setQuery(q);
-                                    ZaloClient.peopleSearch.setQuery(q);
-                                    ZaloClient.hiddenSearch.setQuery(q);
-                                }
-                            }
-                            onActiveFocusChanged: if (activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
-                            Keys.onEscapePressed: { InputMethodControl.reset(); text = ""; focus = false; }
-
-                            ZText {
-                                anchors.verticalCenter: searchInput.verticalCenter
-                                width: searchInput.width
-                                elide: Text.ElideRight
-                                text: I18n.t("Tìm kiếm", "Search")
-                                color: ThemeManager.secondaryTextColor
-                                font.pixelSize: Theme.fontSmall
-                                visible: !searchInput.text && !searchInput.preeditText && !searchInput.activeFocus
-                            }
-                        }
-
-                        ZIconButton {
-                            objectName: "sidebarSearchClear"
-                            Layout.preferredWidth: Theme.dp(20)
-                            Layout.preferredHeight: Theme.dp(20)
-                            width: Theme.dp(20)
-                            height: Theme.dp(20)
-                            radius: width / 2
-                            visible: searchInput.text !== "" || searchInput.preeditText !== ""
-                            iconName: "close"
-                            iconSize: 12
-                            iconColor: ThemeManager.secondaryTextColor
-                            tooltip: I18n.t("Xóa tìm kiếm", "Clear search")
-                            onClicked: {
-                                InputMethodControl.reset();
-                                searchInput.text = "";
-                                searchInput.focus = false;
-                            }
+                    onTextEdited: root.pendingFirstHit = false
+                    function effectiveQuery(): string {
+                        if (!searchInput.preeditText || searchInput.preeditText === "") return searchInput.text;
+                        const pos = Math.max(0, Math.min(searchInput.cursorPosition, searchInput.length));
+                        return TextUtils.substring(searchInput.text, 0, pos) + searchInput.preeditText + TextUtils.substring(searchInput.text, pos, searchInput.length);
+                    }
+                    function syncQuery(): void {
+                        const q = searchInput.effectiveQuery();
+                        ZaloClient.clearSidebarLookup();
+                        if (q === "") {
+                            searchDebounce.stop();
+                            ZaloClient.conversationModel.setSearchFilter("");
+                            ZaloClient.messageSearch.setQuery("");
+                            ZaloClient.peopleSearch.setQuery("");
+                            ZaloClient.hiddenSearch.setQuery("");
+                        } else {
+                            searchDebounce.restart();
                         }
                     }
+                    onTextChanged: searchInput.syncQuery()
+                    onPreeditTextChanged: searchInput.syncQuery()
+                    Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); root.openFirstPersonHit(); }
+                    Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); root.openFirstPersonHit(); }
+                    Keys.onDownPressed: function(event: KeyEvent) {
+                        if (!convList.visible || convList.count <= 0) { event.accepted = false; return; }
+                        convList.forceActiveFocus();
+                        if (ZaloClient.currentConversationId === "") convList.selectRow(0);
+                        event.accepted = true;
+                    }
+                    Timer {
+                        id: searchDebounce
+                        interval: 150
+                        onTriggered: {
+                            const q = searchInput.effectiveQuery();
+                            ZaloClient.conversationModel.setSearchFilter(q);
+                            ZaloClient.messageSearch.setQuery(q);
+                            ZaloClient.peopleSearch.setQuery(q);
+                            ZaloClient.hiddenSearch.setQuery(q);
+                        }
+                    }
+                    onActiveFocusChanged: if (searchInput.activeFocus && ZaloClient.hiddenChats.hiddenUnread) ZaloClient.hiddenChats.dismissUnread()
+                    Keys.onEscapePressed: { InputMethodControl.reset(); searchInput.text = ""; searchInput.focus = false; }
                 }
 
                 Rectangle {

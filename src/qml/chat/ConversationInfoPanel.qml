@@ -288,24 +288,13 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: Theme.dp(8)
 
-                ZTextField {
+                ZSearchField {
                     id: leaveOwnerSearch
                     visible: leaveOwnerRoster.allCount > 5
                     Layout.fillWidth: true
+                    showIcon: false
                     placeholderText: I18n.t("Tìm thành viên...", "Search members...")
-                    onTextChanged: {
-                        if (leaveOwnerSearch.text === "") {
-                            leaveOwnerFilterTimer.stop();
-                            leaveOwnerRoster.filterByName("");
-                        } else {
-                            leaveOwnerFilterTimer.restart();
-                        }
-                    }
-                    Timer {
-                        id: leaveOwnerFilterTimer
-                        interval: 150
-                        onTriggered: leaveOwnerRoster.filterByName(leaveOwnerSearch.text)
-                    }
+                    onSearchRequested: function(query: string): void { leaveOwnerRoster.filterByName(query); }
                 }
 
                 Rectangle {

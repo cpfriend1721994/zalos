@@ -24,7 +24,6 @@ ZPopup {
         root.open();
     }
     onAboutToShow: {
-        queryDebounce.stop();
         root.groupModel.setRows(ZaloClient.groupsForInvite(root.userId));
         root.pickedSet.clear();
         groupSearch.text = "";
@@ -44,43 +43,21 @@ ZPopup {
             font.pixelSize: Theme.fontSubtitle
             font.weight: Font.DemiBold
         }
-        ZTextField {
+        ZSearchField {
             id: groupSearch
             objectName: "groupPickerSearch"
-            onTextChanged: {
-                if (groupSearch.text === "") {
-                    queryDebounce.stop();
-                    root.groupModel.filtered.query = "";
-                } else {
-                    queryDebounce.restart();
-                }
-            }
             Layout.fillWidth: true
+            showIcon: false
             placeholderText: I18n.t("Tìm nhóm", "Search groups")
-            rightPadding: groupSearchClear.visible ? groupSearchClear.width + 8 : 10
+            clearable: true
+            clearObjectName: "groupPickerSearchClear"
+            onSearchRequested: function(query: string): void { root.groupModel.filtered.query = query; }
             Keys.onEscapePressed: function(event: KeyEvent): void {
                 if (groupSearch.length > 0) {
                     groupSearch.text = "";
                     event.accepted = true;
                 } else {
                     event.accepted = false;
-                }
-            }
-            ZIconButton {
-                id: groupSearchClear
-                objectName: "groupPickerSearchClear"
-                anchors.right: groupSearch.right
-                anchors.rightMargin: Theme.dp(4)
-                anchors.verticalCenter: groupSearch.verticalCenter
-                width: Theme.dp(28)
-                height: Theme.dp(28)
-                visible: groupSearch.length > 0
-                iconName: "close"
-                iconSize: 12
-                tooltip: I18n.t("Xóa tìm kiếm", "Clear search")
-                onClicked: {
-                    groupSearch.text = "";
-                    groupSearch.forceActiveFocus();
                 }
             }
         }
@@ -178,11 +155,5 @@ ZPopup {
                 }
             }
         }
-    }
-
-    Timer {
-        id: queryDebounce
-        interval: 150
-        onTriggered: root.groupModel.filtered.query = groupSearch.text
     }
 }

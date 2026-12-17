@@ -156,75 +156,36 @@ Item {
             }
         }
 
-        Rectangle {
+        ZSearchField {
+            id: filterInput
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(36)
-            radius: Theme.dp(6)
-            color: ThemeManager.inputFillColor
-            border.color: filterInput.activeFocus ? ThemeManager.accentColor : ThemeManager.borderColor
-            border.width: 1
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(10)
-                anchors.rightMargin: Theme.dp(10)
-                spacing: Theme.dp(8)
-
-                ZIcon {
-                    name: "search"
-                    size: 16
-                    color: ThemeManager.secondaryTextColor
-                }
-
-                TextInput {
-                    id: filterInput
-                    ZEditMenu {
-                        id: filterInputEditMenu
-                        target: filterInput
-                    }
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: function(point: QEventPoint): void { filterInputEditMenu.openAt(point.position); }
-                    }
-                    Layout.fillWidth: true
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBody
-                    color: ThemeManager.textColor
-                    selectionColor: ThemeManager.accentColor
-                    selectedTextColor: ThemeManager.selectionTextColor
-                    selectByMouse: true
-                    clip: true
-                    Keys.onDownPressed: function(event: KeyEvent): void {
-                        root.focusRows();
-                        event.accepted = true;
-                    }
-                    onTextChanged: {
-                        if (TextUtils.isBlank(text)) {
-                            filterTimer.stop()
-                            root.filterText = ""
-                        } else {
-                            filterTimer.restart()
-                        }
-                    }
-
-                    ZText {
-                        anchors.fill: parent
-                        text: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
-                                                          : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
-                        color: ThemeManager.secondaryTextColor
-                        visible: !filterInput.text && !filterInput.activeFocus
-                    }
-                }
-
-                ZIconButton {
-                    visible: filterInput.length > 0
-                    width: Theme.dp(18)
-                    height: Theme.dp(18)
-                    iconName: "close"
-                    iconSize: 12
-                    iconColor: ThemeManager.secondaryTextColor
-                    tooltip: I18n.t("Xóa nội dung tìm kiếm", "Clear search")
-                    onClicked: filterInput.text = ""
+            cornerRadius: Theme.dp(6)
+            iconSize: 16
+            idleBorderColor: ThemeManager.borderColor
+            focusBorderColor: ThemeManager.accentColor
+            placeholderText: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
+                                                         : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
+            placeholderTextColor: ThemeManager.secondaryTextColor
+            placeholderOnFocus: false
+            debounceInterval: 0
+            clearable: true
+            clearSize: Theme.dp(32)
+            clearInset: Theme.dp(10)
+            clearGap: Theme.dp(8)
+            clearIconColor: ThemeManager.secondaryTextColor
+            clearTooltip: I18n.t("Xóa nội dung tìm kiếm", "Clear search")
+            refocusOnClear: false
+            Keys.onDownPressed: function(event: KeyEvent): void {
+                root.focusRows();
+                event.accepted = true;
+            }
+            onTextChanged: {
+                if (TextUtils.isBlank(filterInput.text)) {
+                    filterTimer.stop()
+                    root.filterText = ""
+                } else {
+                    filterTimer.restart()
                 }
             }
         }
