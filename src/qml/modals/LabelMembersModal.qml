@@ -61,7 +61,7 @@ ZDialog {
         reuseItems: true
         spacing: 2
         model: root.candidateModel.filtered
-        delegate: Rectangle {
+        delegate: ZPickRow {
             id: memberRow
             required property string convId
             required property string convName
@@ -69,49 +69,13 @@ ZDialog {
             required property bool convIsGroup
             readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(memberRow.convId)
             width: memberList.width
-            height: Theme.dp(44)
-            radius: Theme.dp(6)
-            color: memberMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-            function flip(): void {
-                root.pickedSet.toggle(memberRow.convId);
-            }
-
-            MouseArea {
-                id: memberMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: memberRow.flip()
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.dp(6)
-                anchors.rightMargin: Theme.dp(6)
-                spacing: Theme.dp(10)
-
-                ZCheckBox {
-                    round: true
-                    checked: memberRow.chosen
-                    onToggled: memberRow.flip()
-                }
-
-                ZAvatar {
-                    size: 32
-                    avatarUrl: memberRow.convAvatar
-                    name: memberRow.convName
-                    isGroup: memberRow.convIsGroup
-                    showStatusDot: false
-                }
-
-                ZText {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: memberRow.convName !== "" ? memberRow.convName
-                          : (memberRow.convIsGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                }
-            }
+            checked: memberRow.chosen
+            avatarUrl: memberRow.convAvatar
+            name: memberRow.convName
+            title: memberRow.convName !== "" ? memberRow.convName
+                   : (memberRow.convIsGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
+            isGroup: memberRow.convIsGroup
+            onToggled: root.pickedSet.toggle(memberRow.convId)
         }
 
         ZEmptyState {

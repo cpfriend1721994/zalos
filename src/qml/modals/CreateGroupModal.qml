@@ -208,62 +208,21 @@ Item {
                 model: friendRoster.shown
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
 
-                delegate: Rectangle {
+                delegate: ZPickRow {
                     id: memberRow
                     required property SocialMemberView modelData
                     readonly property string memberId: modelData.id
-                    readonly property string memberName: modelData.name
-                    readonly property string memberAvatar: modelData.avatar
                     readonly property bool selected: root.selectedMembers.count > 0 && root.selectedMembers.contains(memberRow.memberId)
                     width: memberListView.width
-                    height: Math.max(Theme.dp(52), memberRowLayout.implicitHeight + Theme.dp(10))
+                    height: Math.max(Theme.dp(52), memberRow.contentImplicitHeight + Theme.dp(10))
                     radius: Theme.dp(8)
-                    color: itemMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor
-
-                    RowLayout {
-                        id: memberRowLayout
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.dp(8)
-                        anchors.rightMargin: Theme.dp(8)
-                        spacing: Theme.dp(12)
-
-                        Rectangle {
-                            Layout.preferredWidth: Theme.dp(20)
-                            Layout.preferredHeight: Theme.dp(20)
-                            radius: Theme.dp(10)
-                            border.color: memberRow.selected ? Theme.zaloBlue : ThemeManager.borderColor
-                            border.width: 2
-                            color: memberRow.selected ? Theme.zaloBlue : "transparent"
-
-                            ZIcon {
-                                visible: memberRow.selected
-                                anchors.centerIn: parent
-                                name: "check"
-                                size: 14
-                                color: "#FFFFFF"
-                            }
-                        }
-
-                        ZAvatar {
-                            size: 36
-                            avatarUrl: memberRow.memberAvatar
-                            name: memberRow.memberName
-                        }
-
-                        ZText {
-                            Layout.fillWidth: true
-                            text: memberRow.memberName
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    MouseArea {
-                        id: itemMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.toggleMember(memberRow.memberId)
-                    }
+                    checked: memberRow.selected
+                    avatarUrl: memberRow.modelData.avatar
+                    name: memberRow.modelData.name
+                    avatarSize: 36
+                    horizontalInset: Theme.dp(8)
+                    itemSpacing: Theme.dp(12)
+                    onToggled: root.toggleMember(memberRow.memberId)
                 }
             }
 

@@ -70,7 +70,7 @@ ZPopup {
             reuseItems: true
             spacing: 2
             model: root.groupModel.filtered
-            delegate: Rectangle {
+            delegate: ZPickRow {
                 id: groupRow
                 required property string groupId
                 required property string groupName
@@ -79,52 +79,26 @@ ZPopup {
                 required property bool groupIsMember
                 readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(groupRow.groupId)
                 width: groupList.width
-                height: Theme.dp(44)
-                radius: Theme.dp(6)
-                color: groupRowMouse.containsMouse && !groupRow.groupIsMember ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 opacity: groupRow.groupIsMember ? 0.6 : 1.0
-                function flip(): void {
+                interactive: !groupRow.groupIsMember
+                checkEnabled: !groupRow.groupIsMember
+                checked: groupRow.groupIsMember || groupRow.chosen
+                avatarUrl: groupRow.groupAvatar
+                name: groupRow.groupName
+                isGroup: true
+                memberCount: groupRow.groupMemberCount
+                memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupRow.groupMemberCount)
+                horizontalInset: 6
+                itemSpacing: 10
+                onToggled: {
                     if (groupRow.groupIsMember) return;
                     root.pickedSet.toggle(groupRow.groupId);
                 }
-                MouseArea {
-                    id: groupRowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: groupRow.groupIsMember ? Qt.ArrowCursor : Qt.PointingHandCursor
-                    onClicked: groupRow.flip()
-                }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
-                    spacing: 10
-                    ZCheckBox {
-                        round: true
-                        enabled: !groupRow.groupIsMember
-                        checked: groupRow.groupIsMember || groupRow.chosen
-                        onToggled: groupRow.flip()
-                    }
-                    ZAvatar {
-                        size: 32
-                        avatarUrl: groupRow.groupAvatar
-                        name: groupRow.groupName
-                        isGroup: true
-                        memberCount: groupRow.groupMemberCount
-                        memberAvatars: ZaloClient.groupComposite(groupRow.groupId, groupRow.groupMemberCount)
-                        showStatusDot: false
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: groupRow.groupName
-                    }
-                    ZText {
-                        visible: groupRow.groupIsMember
-                        text: I18n.t("Đã tham gia", "Member")
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
+                ZText {
+                    visible: groupRow.groupIsMember
+                    text: I18n.t("Đã tham gia", "Member")
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
                 }
             }
             ZEmptyState {
