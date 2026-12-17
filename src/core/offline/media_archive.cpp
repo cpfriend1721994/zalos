@@ -21,6 +21,7 @@
 #include <QSqlQuery>
 #include <QSslError>
 #include <QStandardPaths>
+#include <QThread>
 #include <QThreadPool>
 #include <QUuid>
 
@@ -209,7 +210,7 @@ bool MediaArchive::bindAccount(const QString& uid) {
         unbindAccount();
         return false;
     }
-    loadLookupMap();
+    resetLookupCache();
     refreshStatsNow();
     schedulePump(100);
     return true;
@@ -229,8 +230,11 @@ void MediaArchive::unbindAccount() {
     }
     {
         QMutexLocker locker(&m_lookupMutex);
-        m_urlToPath.clear();
+        m_lookupCache.clear();
+        ++m_lookupGen;
+        ++m_lookupMissEpoch;
         m_lookupRoot.clear();
+        m_lookupDbPath.clear();
     }
     m_uid.clear();
     m_accountHash.clear();
@@ -316,35 +320,85 @@ void MediaArchive::endBatch() {
     if (m_batchDepth == 0 || --m_batchDepth > 0) return;
     if (m_batchOpen && m_db.isOpen() && !m_db.commit()) m_db.rollback();
     m_batchOpen = false;
+    QMutexLocker locker(&m_lookupMutex);
+    ++m_lookupGen;
+    ++m_lookupMissEpoch;
 }
 
 QByteArray MediaArchive::lookupKey(const QString& url) {
     return QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha256).left(16);
 }
 
-void MediaArchive::loadLookupMap() {
-    QHash<QByteArray, QString> loaded;
-    if (m_db.isOpen()) {
-        QSqlQuery q(m_db);
+void MediaArchive::resetLookupCache() {
+    QMutexLocker locker(&m_lookupMutex);
+    m_lookupCache.clear();
+    ++m_lookupGen;
+    ++m_lookupMissEpoch;
+    m_lookupRoot = m_accountDir;
+    m_lookupDbPath = indexDatabasePath();
+}
+
+void MediaArchive::rememberLookup(const QString& url, const QString& rel) {
+    QMutexLocker locker(&m_lookupMutex);
+    ++m_lookupGen;
+    m_lookupCache.insert(lookupKey(url), new LookupEntry{rel, 0});
+}
+
+void MediaArchive::forgetLookups(const QStringList& urls) {
+    QMutexLocker locker(&m_lookupMutex);
+    ++m_lookupGen;
+    for (const QString& u : urls) m_lookupCache.remove(lookupKey(u));
+}
+
+QString MediaArchive::readLookupRow(const QByteArray& key, const QString& dbPath) const {
+    m_lookupDbReads.fetch_add(1);
+    const QString hash = QString::fromLatin1(key.toHex());
+    const auto readFrom = [&hash](const QSqlDatabase& db) -> QString {
+        QSqlQuery q(db);
         q.setForwardOnly(true);
-        if (q.exec(QStringLiteral("SELECT url_hash, local_path FROM media_items;"))) {
-            while (q.next()) {
-                const QByteArray key = QByteArray::fromHex(q.value(0).toString().toLatin1());
-                const QString rel = q.value(1).toString();
-                if (key.size() == 16 && !rel.isEmpty()) loaded.insert(key, rel);
-            }
+        q.prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
+        q.bindValue(QStringLiteral(":h"), hash);
+        return q.exec() && q.next() ? q.value(0).toString() : QString();
+    };
+    if (QThread::currentThread() == thread()) return m_db.isOpen() ? readFrom(m_db) : QString();
+    if (dbPath.isEmpty()) return {};
+    QString rel;
+    const QString connName = QStringLiteral("media_lookup_") + QUuid::createUuid().toString(QUuid::Id128);
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+        db.setDatabaseName(dbPath);
+        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=5000"));
+        if (db.open()) {
+            rel = readFrom(db);
+            db.close();
         }
     }
-    QMutexLocker locker(&m_lookupMutex);
-    m_urlToPath = std::move(loaded);
-    m_lookupRoot = m_accountDir;
+    QSqlDatabase::removeDatabase(connName);
+    return rel;
 }
 
 QString MediaArchive::localPathForUrl(const QString& url) const {
     if (url.isEmpty()) return {};
+    const QByteArray key = lookupKey(url);
     QMutexLocker locker(&m_lookupMutex);
-    const QString rel = m_urlToPath.value(lookupKey(url));
     const QString root = m_lookupRoot;
+    if (root.isEmpty()) return {};
+    QString rel;
+    if (const LookupEntry* cached = m_lookupCache.object(key)) {
+        if (cached->rel.isEmpty() && cached->missEpoch == m_lookupMissEpoch) return {};
+        rel = cached->rel;
+    }
+    if (rel.isEmpty()) {
+        const quint64 gen = m_lookupGen;
+        const quint64 missEpoch = m_lookupMissEpoch;
+        const QString dbPath = m_lookupDbPath;
+        locker.unlock();
+        rel = readLookupRow(key, dbPath);
+        locker.relock();
+        if (m_lookupGen == gen && m_lookupRoot == root) {
+            m_lookupCache.insert(key, new LookupEntry{rel, missEpoch});
+        }
+    }
     locker.unlock();
     if (rel.isEmpty()) return {};
     const QString path = QFileInfo(rel).isAbsolute() ? rel : QDir(root).filePath(rel);
@@ -471,6 +525,7 @@ void MediaArchive::queueUrl(const QString& convId, const QString& msgId, const Q
         del.prepare(QStringLiteral("DELETE FROM media_items WHERE url_hash = :h;"));
         del.bindValue(QStringLiteral(":h"), uHash);
         del.exec();
+        forgetLookups({url});
     }
 
     if (m_rescuing.contains(uHash)) return;
@@ -564,10 +619,7 @@ bool MediaArchive::insertMediaItem(const QString& urlHash, const QString& url, c
     if (!q.exec()) return false;
 
     const QString full = QFileInfo(localPath).isAbsolute() ? localPath : QDir(m_accountDir).filePath(localPath);
-    {
-        QMutexLocker locker(&m_lookupMutex);
-        m_urlToPath.insert(lookupKey(url), localPath);
-    }
+    rememberLookup(url, localPath);
     emit mediaArchived(url, full);
     return true;
 }
@@ -884,10 +936,7 @@ void MediaArchive::removeFilesForWhere(const QString& whereClause, const QVarian
     for (const QVariant& b : binds) delQueue.addBindValue(b);
     delQueue.exec();
 
-    if (!urls.isEmpty()) {
-        QMutexLocker locker(&m_lookupMutex);
-        for (const QString& u : urls) m_urlToPath.remove(lookupKey(u));
-    }
+    if (!urls.isEmpty()) forgetLookups(urls);
     scheduleStatsRefresh();
 }
 
@@ -978,10 +1027,7 @@ void MediaArchive::clearArchive() {
     QSqlQuery q(m_db);
     q.exec(QStringLiteral("DELETE FROM media_items;"));
     q.exec(QStringLiteral("DELETE FROM media_queue;"));
-    {
-        QMutexLocker locker(&m_lookupMutex);
-        m_urlToPath.clear();
-    }
+    resetLookupCache();
     for (const QString& sub : {QStringLiteral("photos"), QStringLiteral("videos"), QStringLiteral("files"), QStringLiteral("voice")}) {
         QDir(QDir(m_accountDir).filePath(sub)).removeRecursively();
         QDir().mkpath(QDir(m_accountDir).filePath(sub));

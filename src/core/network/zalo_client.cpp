@@ -1499,9 +1499,8 @@ void ZaloClient::logout(bool clearMedia) {
     m_rawMessages.clear();
     m_messageThread.clear();
     m_reactions.clear();
-    m_reactedIds.clear();
     m_reactionClearedTs.clear();
-    m_reactedIdsLoaded = false;
+    m_reactionProbes.clear();
     m_onlineIds.clear();
     m_blockedIds.clear();
     m_blockedUsers.clear();
@@ -1940,8 +1939,7 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
         if (m_isLoggedIn) loadGroupInfo({groupId});
         return {};
     }
-    const auto cached = m_groupMembersCache.constFind(groupId);
-    if (cached != m_groupMembersCache.cend()) return *cached;
+    if (const QVariantList* cached = m_groupMembersCache.object(groupId)) return *cached;
     const GroupRoster& roster = m_groupRosters[groupId];
     QVariantList owner, admins, members;
     bool missing = false;
@@ -1959,7 +1957,7 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
     }
     if (missing) resolveGroupMembers(groupId);
     const QVariantList result = owner + admins + members;
-    m_groupMembersCache.insert(groupId, result);
+    m_groupMembersCache.insert(groupId, new QVariantList(result));
     return result;
 }
 

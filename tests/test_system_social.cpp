@@ -1280,6 +1280,39 @@ private slots:
         QCOMPARE(client.myGroupRole(QStringLiteral("g-adm")), QStringLiteral("admin"));
     }
 
+    void testGroupMembersCacheKeepsRecentGroups() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-gm-a"), QStringLiteral("Fixture A"), QString());
+        client.setUserForTesting(QStringLiteral("u-gm-b"), QStringLiteral("Fixture B"), QString());
+        QJsonObject info;
+        for (int g = 0; g < 6; ++g) {
+            info.insert(QStringLiteral("g-lru-%1").arg(g), QJsonObject{
+                {"name", QStringLiteral("Fixture Group %1").arg(g)}, {"totalMember", 3}, {"creatorId", "u-gm-a"},
+                {"memVerList", QJsonArray{"u-gm-a_0", "u-gm-b_0", "u-me_0"}}});
+        }
+        client.applyGroupInfoForTesting(info);
+        const QVariantList first = client.groupMembers(QStringLiteral("g-lru-0"));
+        QCOMPARE(first.size(), 3);
+        QCOMPARE(first.at(0).toMap().value("name").toString(), QStringLiteral("Fixture A"));
+        QVERIFY(client.groupMembersCachedForTesting(QStringLiteral("g-lru-0")));
+        for (int g = 1; g < 6; ++g) QCOMPARE(client.groupMembers(QStringLiteral("g-lru-%1").arg(g)).size(), 3);
+        QCOMPARE(client.groupMembersCacheCountForTesting(), 4);
+        QVERIFY(!client.groupMembersCachedForTesting(QStringLiteral("g-lru-0")));
+        QVERIFY(!client.groupMembersCachedForTesting(QStringLiteral("g-lru-1")));
+        QVERIFY(client.groupMembersCachedForTesting(QStringLiteral("g-lru-5")));
+        QCOMPARE(client.groupMembers(QStringLiteral("g-lru-2")).size(), 3);
+        QCOMPARE(client.groupMembers(QStringLiteral("g-lru-0")), first);
+        QCOMPARE(client.groupMembersCacheCountForTesting(), 4);
+        QVERIFY(client.groupMembersCachedForTesting(QStringLiteral("g-lru-0")));
+        QVERIFY(client.groupMembersCachedForTesting(QStringLiteral("g-lru-2")));
+        QVERIFY(!client.groupMembersCachedForTesting(QStringLiteral("g-lru-3")));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-lru-0", QJsonObject{
+            {"name", "Fixture Group 0"}, {"totalMember", 2}, {"creatorId", "u-gm-a"},
+            {"memVerList", QJsonArray{"u-gm-a_1", "u-me_1"}}}}});
+        QCOMPARE(client.groupMembers(QStringLiteral("g-lru-0")).size(), 2);
+    }
+
     void testPendingApproveCountShapes() {
         using Zalos::Core::Network::GroupAdmin;
         QCOMPARE(GroupAdmin::pendingApproveCount(QJsonObject{{"time", 1700000000}, {"uids", QJsonArray{"u-pa", "u-pb"}}}), 2);

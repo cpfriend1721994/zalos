@@ -1380,6 +1380,58 @@ private slots:
         QCOMPARE(model.data(model.index(0), ConversationModel::IsOfficialRole).toBool(), true);
     }
 
+    void testRichTextCacheIsByteBounded() {
+        MessageModel model;
+        const QString convId = QStringLiteral("c-rich");
+        model.loadConversation(convId);
+        const QString longText = QStringLiteral("fixture paragraph ").repeated(2000);
+        QVector<MessageItem> rows;
+        for (int i = 0; i < 200; ++i) {
+            MessageItem m;
+            m.id = QStringLiteral("rich-%1").arg(i);
+            m.ts = 1000 + i;
+            m.senderId = QStringLiteral("u-new");
+            m.text = longText + QString::number(i);
+            rows.append(m);
+        }
+        model.mergeMessages(convId, rows);
+        QCOMPARE(model.rowCount(), 200);
+        QHash<QString, QString> first;
+        for (int row = 0; row < model.rowCount(); ++row) {
+            const QModelIndex idx = model.index(row);
+            first.insert(model.data(idx, MessageModel::IdRole).toString(), model.data(idx, MessageModel::RichTextRole).toString());
+        }
+        QVERIFY(model.richTextCacheCostForTesting() <= MessageModel::kRichTextCacheBytes);
+        QVERIFY(model.richTextCacheCountForTesting() > 0);
+        QVERIFY(model.richTextCacheCountForTesting() < 200);
+        QVERIFY(!model.richTextCachedForTesting(QStringLiteral("rich-0")));
+        QVERIFY(model.richTextCachedForTesting(QStringLiteral("rich-199")));
+        for (int row = 0; row < model.rowCount(); ++row) {
+            const QModelIndex idx = model.index(row);
+            QCOMPARE(model.data(idx, MessageModel::RichTextRole).toString(), first.value(model.data(idx, MessageModel::IdRole).toString()));
+        }
+        QVERIFY(model.richTextCacheCostForTesting() <= MessageModel::kRichTextCacheBytes);
+
+        MessageModel small;
+        small.loadConversation(QStringLiteral("c-small"));
+        QVector<MessageItem> shortRows;
+        for (int i = 0; i < 1500; ++i) {
+            MessageItem m;
+            m.id = QStringLiteral("short-%1").arg(i);
+            m.ts = 1000 + i;
+            m.senderId = QStringLiteral("u-new");
+            m.text = QStringLiteral("fixture short %1").arg(i);
+            shortRows.append(m);
+        }
+        small.mergeMessages(QStringLiteral("c-small"), shortRows);
+        for (int row = 0; row < small.rowCount(); ++row) small.data(small.index(row), MessageModel::RichTextRole);
+        QCOMPARE(small.richTextCacheCountForTesting(), qsizetype(1500));
+        const QString before = small.data(small.index(7), MessageModel::RichTextRole).toString();
+        small.invalidateRichText(small.data(small.index(7), MessageModel::IdRole).toString());
+        QCOMPARE(small.richTextCacheCountForTesting(), qsizetype(1499));
+        QCOMPARE(small.data(small.index(7), MessageModel::RichTextRole).toString(), before);
+    }
+
     void testMessageModelActiveIndexAndTargetedPollData() {
         MessageModel model;
         MessageItem p1; p1.id = "10"; p1.cliMsgId = "c10"; p1.messageType = "poll"; p1.text = QStringLiteral("Ăn gì?"); p1.ts = 100;

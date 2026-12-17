@@ -15,6 +15,7 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QThreadPool>
+#include <QTimer>
 #include <QUuid>
 
 #include <functional>
@@ -418,6 +419,76 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     return true;
 }
 
+void ZaloClient::refreshReactionSummaries(const QString& convId, const QStringList& ids) {
+    if (convId.isEmpty() || ids.isEmpty()) return;
+    const bool probe = cacheUsable();
+    QStringList unknown;
+    for (const QString& id : ids) {
+        if (!m_reactions.value(id).isEmpty()) refreshReactionSummary(convId, id);
+        else if (probe && !id.isEmpty()) unknown.append(id);
+    }
+    if (unknown.isEmpty()) return;
+    m_reactionProbes[convId].append(unknown);
+    if (m_reactionProbeScheduled) return;
+    m_reactionProbeScheduled = true;
+    QTimer::singleShot(0, this, &ZaloClient::flushReactionProbes);
+}
+
+void ZaloClient::flushReactionProbes() {
+    m_reactionProbeScheduled = false;
+    QHash<QString, QStringList> probes = std::exchange(m_reactionProbes, {});
+    if (probes.isEmpty() || !cacheUsable()) return;
+    const QString dbPath = m_offlineStore->databasePath();
+    if (dbPath.isEmpty()) return;
+    const quint64 gen = m_logoutGen;
+    QPointer<ZaloClient> guard(this);
+    QThreadPool::globalInstance()->start([guard, this, dbPath, gen, probes = std::move(probes)]() {
+        QHash<QString, QSet<QString>> reacted;
+        const QString connName = QStringLiteral("reaction_probe_") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+            db.setDatabaseName(dbPath);
+            db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=5000"));
+            if (db.open()) {
+                for (auto it = probes.cbegin(); it != probes.cend(); ++it) {
+                    QSet<QString> found = Offline::ZaloOfflineStore::reactedMessageIds(db, it.value());
+                    if (!found.isEmpty()) reacted.insert(it.key(), std::move(found));
+                }
+                db.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(connName);
+        if (reacted.isEmpty()) return;
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(
+            app,
+            [guard, this, gen, reacted = std::move(reacted)]() {
+                if (!guard || gen != m_logoutGen || !cacheUsable()) return;
+                m_offlineStore->beginBatch();
+                for (auto it = reacted.cbegin(); it != reacted.cend(); ++it) {
+                    for (const QString& id : it.value()) {
+                        if (m_messageModel->contains(it.key(), id)) refreshReactionSummary(it.key(), id);
+                    }
+                }
+                m_offlineStore->endBatch();
+                pruneReactionCache();
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ZaloClient::pruneReactionCache() {
+    if (!cacheUsable()) return;
+    for (auto it = m_reactions.begin(); it != m_reactions.end();) {
+        if (m_currentConvId.isEmpty() || m_messageThread.value(it.key()) != m_currentConvId) {
+            it = m_reactions.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 QJsonObject ZaloClient::rawMessage(const QString& msgId) const {
     if (msgId.isEmpty()) return {};
     const auto it = m_rawMessages.constFind(msgId);
@@ -456,10 +527,13 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     const auto reactionBatch = qScopeGuard([this]() {
         if (m_offlineStore) m_offlineStore->endBatch();
     });
+    QStringList ids;
+    ids.reserve(rows.size());
     for (const auto& item : rows) {
-        if (hasReactions(item.id)) refreshReactionSummary(convId, item.id);
+        ids.append(item.id);
         resolveDeferredContent(convId, item, raws.value(item.id));
     }
+    refreshReactionSummaries(convId, ids);
 }
 
 void ZaloClient::resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw) {

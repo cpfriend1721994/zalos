@@ -236,11 +236,14 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         mergeCachedThread(it.key());
         touchResidentThread(it.key());
         m_messageModel->mergeMessages(it.key(), it.value());
+        QStringList ids;
+        ids.reserve(it.value().size());
         for (const auto& item : it.value()) {
             if (m_offlineStore) m_offlineStore->saveMessage(it.key(), item, batchRaws.value(item.id), isGroup);
             if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), item);
-            if (hasReactions(item.id)) refreshReactionSummary(it.key(), item.id);
+            ids.append(item.id);
         }
+        refreshReactionSummaries(it.key(), ids);
         if (m_offlineStore) {
             m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
         }
@@ -340,6 +343,7 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     mergeCachedThread(id);
     touchResidentThread(id);
     evictColdThreads();
+    pruneReactionCache();
     trimMessageCaches();
     m_messageModel->loadConversation(id);
     m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);

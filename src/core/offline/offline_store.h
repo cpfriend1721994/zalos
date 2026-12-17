@@ -197,9 +197,10 @@ public:
     };
     bool addReactionEvent(const QString& msgId, const QString& uid, const QString& icon, const QString& eventId, qint64 ts);
     bool removeReactionEvent(const QString& msgId, const QString& eventId);
-    bool clearReactions(const QString& msgId, const QString& uid);
+    bool clearReactions(const QString& msgId, const QString& uid, qint64 clearTs = 0);
     QVector<ReactionEvent> reactionEventsOf(const QString& msgId) const;
-    QSet<QString> reactedMessageIds() const;
+    QSet<QString> reactedMessageIds(const QStringList& ids) const;
+    static QSet<QString> reactedMessageIds(const QSqlDatabase& db, const QStringList& ids);
     QHash<QString, QString> savedMessageSenders(const QStringList& ids) const;
     int correctMessageSenders(const QHash<QString, QString>& senders);
     QHash<QString, qint64> syncCheckpoints();

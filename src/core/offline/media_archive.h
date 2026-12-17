@@ -2,6 +2,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include <QCache>
 #include <QFile>
 #include <QHash>
 #include <QMutex>
@@ -16,6 +17,8 @@
 #include <QVector>
 
 #include "models/message_model.h"
+
+#include <atomic>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -120,6 +123,12 @@ public:
     void setBaseDirectoryForTesting(const QString& dir) { m_baseDirOverride = dir; }
     void setAllowLoopbackForTesting(bool allow) { m_allowLoopbackForTesting = allow; }
     void setCacheDirectoryForTesting(const QString& dir) { m_cacheDirOverride = dir; }
+    int lookupCacheCountForTesting() const {
+        QMutexLocker locker(&m_lookupMutex);
+        return int(m_lookupCache.count());
+    }
+    int lookupDbReadsForTesting() const { return m_lookupDbReads.load(); }
+    static constexpr int kLookupCacheEntries = 4000;
 
 signals:
     void settingsChanged();
@@ -145,7 +154,10 @@ private:
     bool isKindEnabled(const QString& kind) const;
     bool openIndexDatabase();
     void closeIndexDatabase();
-    void loadLookupMap();
+    void resetLookupCache();
+    void rememberLookup(const QString& url, const QString& rel);
+    void forgetLookups(const QStringList& urls);
+    QString readLookupRow(const QByteArray& key, const QString& dbPath) const;
     void queueUrl(const QString& convId, const QString& msgId, const QString& cliMsgId, const QString& kind,
                   const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs, bool allowRescue = true);
     void startRescue(const QString& urlHash, const QString& src, const QString& url, const QString& msgId,
@@ -188,8 +200,16 @@ private:
 
     QSqlDatabase m_db;
     mutable QMutex m_lookupMutex;
-    QHash<QByteArray, QString> m_urlToPath;
+    struct LookupEntry {
+        QString rel;
+        quint64 missEpoch{0};
+    };
+    mutable QCache<QByteArray, LookupEntry> m_lookupCache{kLookupCacheEntries};
+    quint64 m_lookupGen{0};
+    quint64 m_lookupMissEpoch{0};
     QString m_lookupRoot;
+    QString m_lookupDbPath;
+    mutable std::atomic<int> m_lookupDbReads{0};
     int m_batchDepth{0};
     QSet<QString> m_rescuing;
     static constexpr int kMaxRemovedIds = 4096;

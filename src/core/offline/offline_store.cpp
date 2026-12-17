@@ -897,12 +897,13 @@ bool ZaloOfflineStore::removeReactionEvent(const QString& msgId, const QString& 
     return q.exec();
 }
 
-bool ZaloOfflineStore::clearReactions(const QString& msgId, const QString& uid) {
+bool ZaloOfflineStore::clearReactions(const QString& msgId, const QString& uid, qint64 clearTs) {
     if (!m_db.isOpen()) return false;
     QSqlQuery q(m_db);
-    q.prepare("DELETE FROM reaction_events WHERE msg_id = :m AND uid = :u;");
+    q.prepare("DELETE FROM reaction_events WHERE msg_id = :m AND uid = :u AND (:c <= 0 OR ts <= :c);");
     q.bindValue(":m", msgId);
     q.bindValue(":u", uid);
+    q.bindValue(":c", clearTs);
     return q.exec();
 }
 
@@ -996,12 +997,25 @@ QString ZaloOfflineStore::messageText(const QString& msgId) const {
     return q.value(0).toString();
 }
 
-QSet<QString> ZaloOfflineStore::reactedMessageIds() const {
+QSet<QString> ZaloOfflineStore::reactedMessageIds(const QStringList& ids) const {
+    return m_db.isOpen() ? reactedMessageIds(m_db, ids) : QSet<QString>();
+}
+
+QSet<QString> ZaloOfflineStore::reactedMessageIds(const QSqlDatabase& db, const QStringList& ids) {
+    constexpr int kChunk = 500;
     QSet<QString> out;
-    if (!m_db.isOpen()) return out;
-    QSqlQuery q(m_db);
-    if (q.exec("SELECT DISTINCT msg_id FROM reaction_events;")) {
-        while (q.next()) out.insert(q.value(0).toString());
+    for (qsizetype i = 0; i < ids.size(); i += kChunk) {
+        const QStringList chunk = ids.mid(i, kChunk);
+        QStringList marks;
+        marks.reserve(chunk.size());
+        for (qsizetype j = 0; j < chunk.size(); ++j) marks << QStringLiteral("?");
+        QSqlQuery q(db);
+        q.setForwardOnly(true);
+        q.prepare(QStringLiteral("SELECT DISTINCT msg_id FROM reaction_events WHERE msg_id IN (%1);").arg(marks.join(',')));
+        for (const QString& id : chunk) q.addBindValue(id);
+        if (q.exec()) {
+            while (q.next()) out.insert(q.value(0).toString());
+        }
     }
     return out;
 }

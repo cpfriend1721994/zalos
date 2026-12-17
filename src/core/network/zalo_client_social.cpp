@@ -881,6 +881,7 @@ void ZaloClient::handleReactions(const QJsonArray& reactions, bool isGroup, bool
         refreshReactionSummary(it.value(), it.key());
     }
     if (m_offlineStore) m_offlineStore->endBatch();
+    pruneReactionCache();
     for (auto it = toNotify.cbegin(); it != toNotify.cend(); ++it) {
         const QString who = it.value().second.section(QLatin1Char('|'), 0, 0);
         const QString icon = it.value().second.section(QLatin1Char('|'), 1);
@@ -991,14 +992,6 @@ QVector<Offline::ZaloOfflineStore::ReactionEvent>& ZaloClient::eventsOf(const QS
     return it.value();
 }
 
-bool ZaloClient::hasReactions(const QString& msgId) {
-    if (!m_reactedIdsLoaded && m_offlineStore && !m_offlineStore->ownerUid().isEmpty()) {
-        m_reactedIds = m_offlineStore->reactedMessageIds();
-        m_reactedIdsLoaded = true;
-    }
-    return m_reactedIds.contains(msgId) || !m_reactions.value(msgId).isEmpty();
-}
-
 bool ZaloClient::addReactionEvent(const QString& msgId, const QString& uid, const QString& icon, const QString& eventId,
                                   qint64 ts) {
     if (ts > 0 && ts < m_reactionClearedTs.value(msgId + QLatin1Char('|') + uid, 0)) return false;
@@ -1007,7 +1000,6 @@ bool ZaloClient::addReactionEvent(const QString& msgId, const QString& uid, cons
         if (e.eventId == eventId) return false;
     }
     events.append({uid, icon, eventId, ts});
-    m_reactedIds.insert(msgId);
     if (m_offlineStore) m_offlineStore->addReactionEvent(msgId, uid, icon, eventId, ts);
     return true;
 }
@@ -1032,7 +1024,7 @@ void ZaloClient::clearReactionsOf(const QString& msgId, const QString& uid, qint
     events.erase(std::remove_if(events.begin(), events.end(), [&uid, clearTs](const auto& e) {
         return e.uid == uid && (clearTs <= 0 || e.ts <= clearTs);
     }), events.end());
-    if (m_offlineStore) m_offlineStore->clearReactions(msgId, uid);
+    if (m_offlineStore) m_offlineStore->clearReactions(msgId, uid, clearTs);
 }
 
 void ZaloClient::refreshReactionSummary(const QString& convId, const QString& msgId) {
@@ -1362,7 +1354,6 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         m_rawMessages.remove(msgId);
         m_messageThread.remove(msgId);
         m_reactions.remove(msgId);
-        m_reactedIds.remove(msgId);
         if (m_offlineStore) m_offlineStore->deleteMessage(msgId);
         if (m_mediaArchive) m_mediaArchive->removeForMessage(convId, msgId);
         revalidateReplyTarget();

@@ -5,6 +5,7 @@
 class QQmlEngine;
 class QJSEngine;
 
+#include <QCache>
 #include <QColor>
 #include <QElapsedTimer>
 #include <QHash>
@@ -463,6 +464,10 @@ public:
     static QString backgroundOf(const QJsonObject& profile);
     void noteAccountFlagsForTesting(const QString& uid, const QJsonObject& profile) { noteAccountFlags(uid, profile); }
     int residentThreadCountForTesting() const { return int(m_residentThreads.size()); }
+    int reactionCacheCountForTesting() const { return int(m_reactions.size()); }
+    int reactionClearMarkCountForTesting() const { return int(m_reactionClearedTs.size()); }
+    int groupMembersCacheCountForTesting() const { return int(m_groupMembersCache.count()); }
+    bool groupMembersCachedForTesting(const QString& groupId) const { return m_groupMembersCache.contains(groupId); }
     int rawMessageCountForTesting() const { return int(m_rawMessages.size()); }
     Q_INVOKABLE void trimMemoryForBackground();
     Q_INVOKABLE void requestMemoryTrim();
@@ -1370,13 +1375,15 @@ private:
     QHash<QString, QJsonObject> m_rawMessages;
     QHash<QString, QString> m_messageThread;
     QHash<QString, QVector<Offline::ZaloOfflineStore::ReactionEvent>> m_reactions;
-    QSet<QString> m_reactedIds;
-    QHash<QString, qint64> m_reactionClearedTs;
+    BoundedHash<QString, qint64> m_reactionClearedTs;
+    QHash<QString, QStringList> m_reactionProbes;
+    bool m_reactionProbeScheduled{false};
     QHash<QString, int> m_ingestDrops;
     bool m_phoneImporting{false};
-    bool m_reactedIdsLoaded{false};
     QVector<Offline::ZaloOfflineStore::ReactionEvent>& eventsOf(const QString& msgId);
-    bool hasReactions(const QString& msgId);
+    void refreshReactionSummaries(const QString& convId, const QStringList& ids);
+    void flushReactionProbes();
+    void pruneReactionCache();
     bool addReactionEvent(const QString& msgId, const QString& uid, const QString& icon, const QString& eventId, qint64 ts);
     void dropPendingReaction(const QString& msgId, const QString& icon);
     void clearReactionsOf(const QString& msgId, const QString& uid, qint64 clearTs = 0);
@@ -1493,7 +1500,8 @@ private:
     };
     QHash<QString, GroupRoster> m_groupRosters;
     QHash<QString, QString> m_groupVersions;
-    mutable QHash<QString, QVariantList> m_groupMembersCache;
+    static constexpr int kGroupMembersCacheGroups = 4;
+    mutable QCache<QString, QVariantList> m_groupMembersCache{kGroupMembersCacheGroups};
     QSet<QString> m_memberLookupInFlight;
     QSet<QString> m_compositeLookups;
     QTimer* m_compositeLookupTimer{nullptr};

@@ -155,6 +155,13 @@ public:
         return false;
     }
     bool isActiveThreadDuplicatedForTesting() const { return !m_currentConvId.isEmpty() && m_store.contains(m_currentConvId); }
+    qsizetype richTextCacheCostForTesting() const { return m_richTextLru.totalCost(); }
+    qsizetype richTextCacheCountForTesting() const { return m_richTextLru.count(); }
+    bool richTextCachedForTesting(const QString& msgId) const { return m_richTextLru.contains(msgId); }
+    static constexpr qsizetype kRichTextCacheBytes = 4 * 1024 * 1024;
+    static qsizetype richTextEntryCost(const QString& msgId, const QString& html) {
+        return (msgId.size() + html.size()) * qsizetype(sizeof(QChar)) + 96;
+    }
     QString oldestMessageId(const QString& convId) const;
     qint64 oldestTimestamp(const QString& convId) const;
     QString latestMessageId(const QString& convId) const;
@@ -239,7 +246,7 @@ private:
         bool hasRichMarkup{false};
     };
     RichTextEntry buildRichTextEntry(const MessageItem& item) const;
-    mutable QCache<QString, RichTextEntry> m_richTextLru{1024};
+    mutable QCache<QString, RichTextEntry> m_richTextLru{kRichTextCacheBytes};
 };
 
 }

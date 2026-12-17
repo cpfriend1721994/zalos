@@ -198,7 +198,7 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
             : (item.mentions.isEmpty() ? linkify(text, m_uiScale) : linkify(text, item.mentions, m_uiScale));
     }
     RichTextEntry entry{html, int(text.size()), baseJumboPx, htmlHasRichMarkup(html, text)};
-    if (!item.id.isEmpty()) m_richTextLru.insert(item.id, new RichTextEntry(entry));
+    if (!item.id.isEmpty()) m_richTextLru.insert(item.id, new RichTextEntry(entry), richTextEntryCost(item.id, html));
     return entry;
 }
 

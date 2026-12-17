@@ -2,6 +2,7 @@
 #include <vector>
 #include "core/network/file_name_policy.h"
 #include <QSqlError>
+#include <QThread>
 
 namespace {
 void feedV2BatchesWithoutSessionInfo(Zalos::Core::Sync::MobileHistorySync& sync) {
@@ -2043,7 +2044,7 @@ private slots:
             QCOMPARE(store.loadMessages("u-react-peer").first().reaction, QString::fromUtf8("❤️"));
             QCOMPARE(store.reactionEventsOf("7001").size(), 1);
             QCOMPARE(store.reactionEventsOf("7001").first().icon, QString("/-heart"));
-            QVERIFY(store.reactedMessageIds().contains("7001"));
+            QCOMPARE(store.reactedMessageIds(QStringList{"7001", "7002"}), QSet<QString>{"7001"});
             QVERIFY(store.clearReactions("7001", "u-a"));
             QVERIFY(store.reactionEventsOf("7001").isEmpty());
         }
@@ -2065,6 +2066,87 @@ private slots:
             QCOMPARE(d.value("people").toList().first().toMap().value("uid").toString(), QString("u-react-peer"));
             store.clearCache();
         }
+    }
+
+    void testReactionSummariesProbeOnlyLoadedPage() {
+        const QString owner = QStringLiteral("u-rp-owner");
+        const QString peer = QStringLiteral("u-rp-peer");
+        const qint64 base = 1700000000000LL;
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+            store.bindOwner(owner);
+            ConversationItem conv; conv.id = peer; conv.name = "Fixture Peer"; conv.lastTs = base + 300;
+            QVERIFY(store.saveConversation(conv));
+            ConversationItem other; other.id = "u-rp-other"; other.name = "Fixture Other"; other.lastTs = base;
+            QVERIFY(store.saveConversation(other));
+            store.beginBatch();
+            for (int i = 0; i < 300; ++i) {
+                MessageItem m; m.id = QString::number(710000 + i); m.text = "fixture words"; m.ts = base + i; m.senderId = peer;
+                QVERIFY(store.saveMessage(peer, m));
+            }
+            for (int i = 0; i < 3000; ++i) {
+                const QString id = QString::number(720000 + i);
+                MessageItem m; m.id = id; m.text = "fixture other"; m.ts = base - 10000 + i; m.senderId = "u-rp-other";
+                QVERIFY(store.saveMessage("u-rp-other", m));
+                QVERIFY(store.addReactionEvent(id, "u-rp-a", "/-heart", "ev-o-" + id, base));
+            }
+            QVERIFY(store.addReactionEvent("710299", "u-rp-a", "/-heart", "ev-p-1", base + 400));
+            QVERIFY(store.addReactionEvent("710000", "u-rp-a", "/-strong", "ev-p-2", base + 400));
+            store.endBatch();
+            QCOMPARE(store.reactedMessageIds(QStringList{"710299", "710298", "720001"}), (QSet<QString>{"710299", "720001"}));
+            QVERIFY(store.reactedMessageIds(QStringList{}).isEmpty());
+
+            QVERIFY(store.addReactionEvent("710100", "u-rp-b", "/-heart", "ev-c-1", 1000));
+            QVERIFY(store.addReactionEvent("710100", "u-rp-b", "/-strong", "ev-c-2", 3000));
+            QVERIFY(store.clearReactions("710100", "u-rp-b", 2000));
+            QCOMPARE(store.reactionEventsOf("710100").size(), 1);
+            QCOMPARE(store.reactionEventsOf("710100").first().eventId, QStringLiteral("ev-c-2"));
+            QVERIFY(store.clearReactions("710100", "u-rp-b"));
+            QVERIFY(store.reactionEventsOf("710100").isEmpty());
+        }
+        ZaloClient client;
+        QVERIFY(client.openOfflineCacheForTesting(owner));
+        client.setMyUidForTesting(owner);
+        client.selectConversation(peer, "Fixture Peer", "");
+        QCOMPARE(client.messageModel()->rowCount(), 200);
+        QTRY_COMPARE(client.messageModel()->message(peer, "710299").reaction, QString::fromUtf8("❤️"));
+        QCOMPARE(client.messageModel()->message(peer, "710298").reaction, QString());
+        QVERIFY(client.messageModel()->message(peer, "710000").id.isEmpty());
+        QVERIFY(client.reactionCacheCountForTesting() <= 1);
+
+        client.handleReactionsForTesting(QJsonArray{QJsonObject{{"uidFrom", peer}, {"idTo", owner}, {"msgId", "ev-early"},
+            {"ts", QString::number(base + 500)},
+            {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3}, {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "710400"}}}}}}}}, false);
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "710400"}, {"cliMsgId", "710400"}, {"uidFrom", peer}, {"idTo", owner},
+                        {"msgType", "webchat"}, {"content", "fixture late words"}, {"ts", QString::number(base + 450)}}},
+            false, false);
+        QTRY_COMPARE(client.messageModel()->message(peer, "710400").reaction, QString::fromUtf8("👍"));
+
+        QJsonArray bucket;
+        for (int i = 0; i < 500; ++i) {
+            bucket.append(QJsonObject{{"uidFrom", "u-rp-other"}, {"idTo", owner}, {"msgId", QStringLiteral("ev-b-%1").arg(i)},
+                {"ts", QString::number(base + 600)},
+                {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3},
+                                        {"rMsg", QJsonArray{QJsonObject{{"gMsgID", QString::number(720000 + i)}}}}}}});
+        }
+        client.handleReactionsForTesting(bucket, false);
+        QVERIFY(client.reactionCacheCountForTesting() <= 2);
+        QCOMPARE(client.reactionDetails("720010").value("total").toInt(), 2);
+
+        QJsonArray clears;
+        for (int i = 0; i < 2500; ++i) {
+            clears.append(QJsonObject{{"uidFrom", "u-rp-c"}, {"idTo", owner}, {"msgId", QStringLiteral("ev-x-%1").arg(i)},
+                {"ts", QString::number(base + 700)},
+                {"content", QJsonObject{{"rIcon", ""}, {"rType", -1},
+                                        {"rMsg", QJsonArray{QJsonObject{{"gMsgID", QString::number(730000 + i)}}}}}}});
+        }
+        client.handleReactionsForTesting(clears, false);
+        QCOMPARE(client.reactionClearMarkCountForTesting(), Zalos::Core::Network::kMaxTrackedIds);
+        QCOMPARE(client.messageModel()->message(peer, "710299").reaction, QString::fromUtf8("❤️"));
+        client.offlineStore()->clearCache();
     }
 
     void testReactionSnapshotAndFallbackIds() {
@@ -3329,6 +3411,97 @@ private slots:
         }
         QSqlDatabase::removeDatabase(conn);
         archive.unbindAccount();
+    }
+
+    void testMediaLookupIsBoundedLru() {
+        using Zalos::Core::Offline::MediaArchive;
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        QVERIFY(archive.bindAccount(QStringLiteral("u-lookup-lru")));
+        const QDir accountDir = QFileInfo(archive.indexDatabasePath()).absoluteDir();
+        const int total = MediaArchive::kLookupCacheEntries + 1000;
+        const auto urlOf = [](int i) { return QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/lookup-%1.jpg").arg(i); };
+        const auto relOf = [](int i) { return QStringLiteral("photos/lookup-%1.jpg").arg(i); };
+        const auto seed = [&archive](const QList<QPair<QString, QString>>& rows) {
+            const QString conn = QStringLiteral("lookup_lru_seed");
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
+                db.setDatabaseName(archive.indexDatabasePath());
+                QVERIFY(db.open());
+                QVERIFY(db.transaction());
+                QSqlQuery q(db);
+                QVERIFY(q.prepare(QStringLiteral("INSERT INTO media_items (url_hash, url, msg_id, conv_id, kind, local_path) "
+                                                 "VALUES (?, ?, ?, 'conv-lru', 'photos', ?);")));
+                for (const auto& row : rows) {
+                    q.addBindValue(MediaArchive::urlHashOf(row.first));
+                    q.addBindValue(row.first);
+                    q.addBindValue(QStringLiteral("m-") + MediaArchive::urlHashOf(row.first));
+                    q.addBindValue(row.second);
+                    QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+                }
+                QVERIFY(db.commit());
+            }
+            QSqlDatabase::removeDatabase(conn);
+        };
+        QList<QPair<QString, QString>> rows;
+        for (int i = 0; i < total; ++i) rows.append({urlOf(i), relOf(i)});
+        seed(rows);
+        for (int i : {0, 1, 5, total - 1}) {
+            QFile f(accountDir.filePath(relOf(i)));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("x");
+        }
+        archive.unbindAccount();
+        QVERIFY(archive.bindAccount(QStringLiteral("u-lookup-lru")));
+        QCOMPARE(archive.lookupCacheCountForTesting(), 0);
+
+        int reads = archive.lookupDbReadsForTesting();
+        QCOMPARE(archive.localPathForUrl(urlOf(0)), accountDir.filePath(relOf(0)));
+        QCOMPARE(archive.lookupDbReadsForTesting(), reads + 1);
+        QCOMPARE(archive.localPathForUrl(urlOf(0)), accountDir.filePath(relOf(0)));
+        QCOMPARE(archive.lookupDbReadsForTesting(), reads + 1);
+        QVERIFY(archive.localPathForUrl(urlOf(2)).isEmpty());
+
+        const QString unknown = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/unknown.jpg");
+        reads = archive.lookupDbReadsForTesting();
+        QVERIFY(archive.localPathForUrl(unknown).isEmpty());
+        QVERIFY(archive.localPathForUrl(unknown).isEmpty());
+        QCOMPARE(archive.lookupDbReadsForTesting(), reads + 1);
+
+        for (int i = 0; i < total; ++i) archive.localPathForUrl(urlOf(i));
+        QCOMPARE(archive.lookupCacheCountForTesting(), MediaArchive::kLookupCacheEntries);
+        reads = archive.lookupDbReadsForTesting();
+        QCOMPARE(archive.localPathForUrl(urlOf(total - 1)), accountDir.filePath(relOf(total - 1)));
+        QCOMPARE(archive.lookupDbReadsForTesting(), reads);
+        QCOMPARE(archive.localPathForUrl(urlOf(1)), accountDir.filePath(relOf(1)));
+        QCOMPARE(archive.lookupDbReadsForTesting(), reads + 1);
+        QCOMPARE(archive.lookupCacheCountForTesting(), MediaArchive::kLookupCacheEntries);
+
+        QString fromWorker;
+        std::unique_ptr<QThread> worker(QThread::create([&archive, &fromWorker, &urlOf]() {
+            fromWorker = archive.localPathForUrl(urlOf(5));
+        }));
+        worker->start();
+        QVERIFY(worker->wait(10000));
+        QCOMPARE(fromWorker, accountDir.filePath(relOf(5)));
+        QCOMPARE(archive.lookupDbReadsForTesting(), reads + 2);
+
+        seed({{unknown, QStringLiteral("photos/unknown.jpg")}});
+        {
+            QFile f(accountDir.filePath(QStringLiteral("photos/unknown.jpg")));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("x");
+        }
+        archive.beginBatch();
+        archive.endBatch();
+        QCOMPARE(archive.localPathForUrl(unknown), accountDir.filePath(QStringLiteral("photos/unknown.jpg")));
+
+        archive.unbindAccount();
+        QCOMPARE(archive.lookupCacheCountForTesting(), 0);
+        QVERIFY(archive.localPathForUrl(urlOf(0)).isEmpty());
     }
 
     void testMediaArchiveLifecycleAndPolicy() {
