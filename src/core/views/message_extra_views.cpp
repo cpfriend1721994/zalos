@@ -185,12 +185,6 @@ std::optional<JustifiedRows> bestJustifiedRows(const std::vector<double>& aspect
     return best;
 }
 
-QVariantMap runCell(MediaTileView* tile, double width, double height) {
-    return QVariantMap{{QStringLiteral("tile"), QVariant::fromValue<QObject*>(tile)},
-                       {QStringLiteral("width"), width},
-                       {QStringLiteral("height"), height}};
-}
-
 struct ComputedRunRow {
     qreal y{0.0};
     qreal width{0.0};
@@ -287,23 +281,6 @@ void MediaRunView::setSource(const QVariant& value) {
     for (qsizetype i = 0; i < entries.size(); ++i) m_tiles[i]->setSource(entries.at(i));
     ++m_revision;
     emit changed();
-}
-
-QVariantMap MediaRunView::layoutRun(qreal availableWidth, qreal maxHeight) const {
-    const ComputedRunLayout layout = computeRunLayout(m_tiles.active, availableWidth, maxHeight);
-    QVariantList rows;
-    rows.reserve(layout.rows.size());
-    for (const ComputedRunRow& row : layout.rows) {
-        QVariantList cells;
-        cells.reserve(row.cells.size());
-        for (const MediaRunCell& cell : row.cells) cells.append(runCell(cell.tile, cell.width, cell.height));
-        rows.append(QVariantMap{{QStringLiteral("cells"), cells},
-                                {QStringLiteral("width"), row.width},
-                                {QStringLiteral("height"), row.height}});
-    }
-    return QVariantMap{{QStringLiteral("width"), layout.width},
-                       {QStringLiteral("height"), layout.height},
-                       {QStringLiteral("rows"), rows}};
 }
 
 MediaRunLayout MediaRunView::flatLayoutRun(qreal availableWidth, qreal maxHeight, bool bubbleRight, int revision) const {

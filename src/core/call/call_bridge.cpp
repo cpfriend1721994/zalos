@@ -2308,18 +2308,4 @@ QVariantList CallBridge::groupTileRows() const {
     return rows;
 }
 
-QString CallBridge::groupTileKey() const {
-    QSet<int> seen;
-    QString key;
-    if (isGroup()) key += QStringLiteral("-1,");
-    for (const CallMemberView* member : m_memberViews) {
-        seen.insert(member->src());
-        key += QString::number(member->src()) + QLatin1Char(',');
-    }
-    for (const CallVideoSourceView* video : m_groupVideoViews) {
-        if (!seen.contains(video->src())) key += QString::number(video->src()) + QLatin1Char(',');
-    }
-    return key;
-}
-
 }

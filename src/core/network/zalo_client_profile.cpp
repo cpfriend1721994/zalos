@@ -454,7 +454,7 @@ void ZaloClient::setProfileFeedBlocked(bool blocked) {
         [this, userId, blocked, gen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (gen != m_logoutGen) return;
             if (!ok) {
-                emit notice(L("Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ") + friendlyError(err, code));
+                failNotice("Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ", err, code);
                 return;
             }
             if (blocked) m_feedBlockedIds.insert(userId);
@@ -586,7 +586,7 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
         return;
     }
     if (!m_isLoggedIn || !m_apiClient->session()) {
-        emit notice(L("Không thể cập nhật hồ sơ: ", "Failed to update profile: ") + friendlyError(QStringLiteral("not_logged_in")));
+        failNotice("Không thể cập nhật hồ sơ: ", "Failed to update profile: ", QStringLiteral("not_logged_in"));
         emit profileUpdateFinished(false);
         return;
     }
@@ -628,7 +628,7 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
     };
 
     auto* session = m_apiClient->session();
-    session->updateProfile(cleanName, gender, apiDob, [self, left, failed, settle, cleanName, gender, displayDob, dobSecs](bool ok, const QJsonValue&, const QString& err, int) {
+    session->updateProfile(cleanName, gender, apiDob, [self, left, failed, settle, cleanName, gender, displayDob, dobSecs](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!self || !self->m_isLoggedIn) return;
         if (ok) {
             self->m_myProfile.displayName = cleanName;
@@ -643,12 +643,12 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
         } else {
             if (!*failed) emit self->profileUpdateFinished(false);
             *failed = true;
-            emit self->notice(self->L("Không thể cập nhật hồ sơ: ", "Failed to update profile: ") + self->friendlyError(err));
+            self->failNotice("Không thể cập nhật hồ sơ: ", "Failed to update profile: ", err, code);
         }
         settle();
     });
     if (bioChanged) {
-        session->updateProfileBio(cleanBio, [self, left, failed, settle, cleanBio](bool ok, const QJsonValue&, const QString& err, int) {
+        session->updateProfileBio(cleanBio, [self, left, failed, settle, cleanBio](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || !self->m_isLoggedIn) return;
             if (ok) {
                 self->m_myProfile.status = cleanBio;
@@ -659,7 +659,7 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
             } else {
                 if (!*failed) emit self->profileUpdateFinished(false);
                 *failed = true;
-                emit self->notice(self->L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + self->friendlyError(err));
+                self->failNotice("Không thể cập nhật trạng thái: ", "Failed to update status: ", err, code);
             }
             settle();
         });
@@ -676,7 +676,7 @@ void ZaloClient::updateMyStatus(const QString& status) {
     emit currentProfileChanged();
     saveSession();
     if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->updateProfileBio(clean, [this, previous](bool ok, const QJsonValue&, const QString& err, int) {
+    m_apiClient->session()->updateProfileBio(clean, [this, previous](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
         if (ok) {
             emit notice(L("Đã cập nhật trạng thái", "Status updated"));
@@ -686,56 +686,48 @@ void ZaloClient::updateMyStatus(const QString& status) {
         if (m_activeProfile.userId == m_myUid || m_activeProfile.userId.isEmpty()) m_activeProfile.status = previous;
         emit userProfileChanged();
         emit currentProfileChanged();
-        emit notice(L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + friendlyError(err));
+        failNotice("Không thể cập nhật trạng thái: ", "Failed to update status: ", err, code);
     });
 }
 
 void ZaloClient::blockUser(const QString& userId) {
-    if (userId.isEmpty() || userId == m_myUid) return;
-    if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
-    m_blockedIds.insert(userId);
-    emit currentProfileChanged();
-    emit composerStateChanged();
-
-    if (m_isLoggedIn && m_apiClient->session()) {
-        m_apiClient->session()->blockUser(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int) {
-            if (!m_isLoggedIn) return;
-            if (ok) {
-                emit notice(L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person"));
-                refreshBlockedUsers();
-                return;
-            }
-            m_blockedIds.remove(userId);
-            if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
-            emit currentProfileChanged();
-            emit composerStateChanged();
-            emit notice(L("Không thể chặn: ", "Failed to block: ") + friendlyError(err));
-        });
-    }
+    setUserBlocked(userId, true);
 }
 
 void ZaloClient::unblockUser(const QString& userId) {
-    if (userId.isEmpty() || userId == m_myUid) return;
-    if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
-    m_blockedIds.remove(userId);
+    setUserBlocked(userId, false);
+}
+
+void ZaloClient::applyLocalBlocked(const QString& userId, bool blocked) {
+    if (blocked) m_blockedIds.insert(userId);
+    else m_blockedIds.remove(userId);
+    if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = blocked;
     emit currentProfileChanged();
     emit composerStateChanged();
+}
 
-    if (m_isLoggedIn && m_apiClient->session()) {
-        m_apiClient->session()->unblockUser(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int) {
-            if (!m_isLoggedIn) return;
-            if (ok) {
-                emit notice(L("Đã bỏ chặn người dùng này", "User unblocked"));
-                refreshBlockedUsers();
-                return;
-            }
-            m_blockedIds.insert(userId);
-            if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
-            emit currentProfileChanged();
-            emit composerStateChanged();
-            emit notice(L("Không thể bỏ chặn: ", "Failed to unblock: ") + friendlyError(err));
-        });
+void ZaloClient::setUserBlocked(const QString& userId, bool block) {
+    if (userId.isEmpty() || userId == m_myUid) return;
+    const QString failVi = block ? QStringLiteral("Không thể chặn: ") : QStringLiteral("Không thể bỏ chặn: ");
+    const QString failEn = block ? QStringLiteral("Failed to block: ") : QStringLiteral("Failed to unblock: ");
+    if (!m_isLoggedIn || !m_apiClient->session()) {
+        failNotice(failVi, failEn, QStringLiteral("not_logged_in"));
+        return;
     }
+    applyLocalBlocked(userId, block);
+    auto done = [this, userId, block, failVi, failEn](bool ok, const QJsonValue&, const QString& err, int code) {
+        if (!m_isLoggedIn) return;
+        if (ok) {
+            emit notice(block ? L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person")
+                              : L("Đã bỏ chặn người dùng này", "User unblocked"));
+            refreshBlockedUsers();
+            return;
+        }
+        applyLocalBlocked(userId, !block);
+        failNotice(failVi, failEn, err, code);
+    };
+    if (block) m_apiClient->session()->blockUser(userId, done);
+    else m_apiClient->session()->unblockUser(userId, done);
 }
 
 void ZaloClient::refreshBlockedUsers() {
@@ -799,13 +791,13 @@ void ZaloClient::refreshBlockedUsers() {
 void ZaloClient::removeFriend(const QString& userId) {
     if (userId.isEmpty() || userId == m_myUid) return;
     if (!m_isLoggedIn || !m_apiClient->session()) {
-        emit notice(L("Không thể xóa bạn bè: ", "Failed to remove friend: ") + friendlyError(QStringLiteral("not_logged_in")));
+        failNotice("Không thể xóa bạn bè: ", "Failed to remove friend: ", QStringLiteral("not_logged_in"));
         return;
     }
-    m_apiClient->session()->removeFriend(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int) {
+    m_apiClient->session()->removeFriend(userId, [this, userId](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
         if (!ok) {
-            emit notice(L("Không thể xóa bạn bè: ", "Failed to remove friend: ") + friendlyError(err));
+            failNotice("Không thể xóa bạn bè: ", "Failed to remove friend: ", err, code);
             return;
         }
         m_friendIds.remove(userId);
@@ -939,14 +931,14 @@ void ZaloClient::changeGroupDescription(const QString& groupId, const QString& d
     if (groupId.isEmpty()) return;
     const QString clean = desc.trimmed();
     if (!m_isLoggedIn || !m_apiClient->session()) {
-        emit notice(L("Không đổi được mô tả nhóm: ", "Failed to change the group description: ") + friendlyError(QStringLiteral("not_logged_in")));
+        failNotice("Không đổi được mô tả nhóm: ", "Failed to change the group description: ", QStringLiteral("not_logged_in"));
         return;
     }
     const QString name = m_groups.value(groupId).name;
-    m_apiClient->session()->updateGroupInfo(groupId, name, clean, [this, groupId, clean](bool ok, const QJsonValue&, const QString& err, int) {
+    m_apiClient->session()->updateGroupInfo(groupId, name, clean, [this, groupId, clean](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
         if (!ok) {
-            emit notice(L("Không đổi được mô tả nhóm: ", "Failed to change the group description: ") + friendlyError(err));
+            failNotice("Không đổi được mô tả nhóm: ", "Failed to change the group description: ", err, code);
             return;
         }
         m_groupDescs.insert(groupId, clean);
@@ -959,13 +951,13 @@ void ZaloClient::changeGroupName(const QString& groupId, const QString& newName)
     if (groupId.isEmpty() || newName.trimmed().isEmpty()) return;
     const QString cleanName = newName.trimmed();
     if (!m_isLoggedIn || !m_apiClient->session()) {
-        emit notice(L("Không đổi được tên nhóm: ", "Failed to rename group: ") + friendlyError(QStringLiteral("not_logged_in")));
+        failNotice("Không đổi được tên nhóm: ", "Failed to rename group: ", QStringLiteral("not_logged_in"));
         return;
     }
-    m_apiClient->session()->changeGroupName(groupId, cleanName, [this, groupId, cleanName](bool ok, const QJsonValue&, const QString& err, int) {
+    m_apiClient->session()->changeGroupName(groupId, cleanName, [this, groupId, cleanName](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!m_isLoggedIn) return;
         if (!ok) {
-            emit notice(L("Không đổi được tên nhóm: ", "Failed to rename group: ") + friendlyError(err));
+            failNotice("Không đổi được tên nhóm: ", "Failed to rename group: ", err, code);
             return;
         }
         if (m_currentConvId == groupId) {
@@ -985,9 +977,9 @@ void ZaloClient::changeGroupName(const QString& groupId, const QString& newName)
 void ZaloClient::addMemberToGroup(const QString& groupId, const QString& memberId) {
     if (groupId.isEmpty() || memberId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
-        m_apiClient->session()->addUserToGroup(groupId, {memberId}, [this](bool ok, const QJsonValue&, const QString& err, int) {
+        m_apiClient->session()->addUserToGroup(groupId, {memberId}, [this](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!ok) {
-                emit notice(L("Thêm thành viên thất bại: ", "Failed to add member: ") + friendlyError(err));
+                failNotice("Thêm thành viên thất bại: ", "Failed to add member: ", err, code);
             } else {
                 emit notice(L("Đã thêm thành viên vào nhóm", "Member added to group"));
             }
@@ -1017,7 +1009,7 @@ void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& me
     if (m_isLoggedIn && m_apiClient->session()) {
         m_apiClient->session()->removeUserFromGroup(groupId, memberId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!ok) {
-                emit notice(L("Xóa thành viên thất bại: ", "Failed to remove member: ") + friendlyError(err, code));
+                failNotice("Xóa thành viên thất bại: ", "Failed to remove member: ", err, code);
                 return;
             }
             loadGroupInfo({groupId});
@@ -1030,10 +1022,10 @@ void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
     if (groupId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
         QPointer<ZaloClient> self(this);
-        m_apiClient->session()->leaveGroup(groupId, silent, [self, groupId](bool ok, const QJsonValue&, const QString& err, int) {
+        m_apiClient->session()->leaveGroup(groupId, silent, [self, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self) return;
             if (!ok) {
-                emit self->notice(self->L("Rời nhóm thất bại: ", "Failed to leave group: ") + self->friendlyError(err));
+                self->failNotice("Rời nhóm thất bại: ", "Failed to leave group: ", err, code);
             } else {
                 emit self->notice(self->L("Đã rời nhóm thành công", "Left group successfully"));
                 self->markThreadReadOnly(groupId, QStringLiteral("removed"), QDateTime::currentMSecsSinceEpoch());
@@ -1054,8 +1046,7 @@ void ZaloClient::leaveGroupWithOwner(const QString& groupId, const QString& newO
         [self, groupId, newOwnerId, silent](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self || !self->m_isLoggedIn) return;
             if (!ok) {
-                emit self->notice(self->L("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ")
-                                  + self->friendlyError(err, code));
+                self->failNotice("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", err, code);
                 return;
             }
             self->m_groupRosters[groupId].creator = newOwnerId;
@@ -1210,7 +1201,7 @@ void ZaloClient::unpinMessage() {
 void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAlias) {
     if (friendId.isEmpty()) return;
     if (!m_isLoggedIn) {
-        emit notice(L("Không đổi được biệt danh: ", "Failed to change alias: ") + friendlyError(QStringLiteral("not_logged_in")));
+        failNotice("Không đổi được biệt danh: ", "Failed to change alias: ", QStringLiteral("not_logged_in"));
         return;
     }
     const QString clean = newAlias.trimmed();
@@ -1219,7 +1210,7 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
         m_apiClient->session()->removeFriendAlias(friendId, [this, friendId](bool ok, const QJsonValue&,
                                                                              const QString& err, int code) {
             if (!ok) {
-                emit notice(L("Không xóa được biệt danh: ", "Failed to remove alias: ") + friendlyError(err, code));
+                failNotice("Không xóa được biệt danh: ", "Failed to remove alias: ", err, code);
                 return;
             }
             QHash<QString, QString> next = m_aliases;
@@ -1233,7 +1224,7 @@ void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAl
     m_apiClient->session()->changeFriendAlias(friendId, clean, [this, friendId, clean](bool ok, const QJsonValue&,
                                                                                        const QString& err, int code) {
         if (!ok) {
-            emit notice(L("Không đổi được biệt danh: ", "Failed to change alias: ") + friendlyError(err, code));
+            failNotice("Không đổi được biệt danh: ", "Failed to change alias: ", err, code);
             return;
         }
         QHash<QString, QString> next = m_aliases;
@@ -1409,7 +1400,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
 
     const QString localId = local.id;
     QPointer<ZaloClient> guard(this);
-    auto finish = [guard, targetThreadId, localId, notifySuccess, done, shareOrigin](bool ok, const QJsonValue& res, const QString& err) {
+    auto finish = [guard, targetThreadId, localId, notifySuccess, done, shareOrigin](bool ok, const QJsonValue& res, const QString& err, int code) {
         if (!guard) {
             if (done) done(false);
             return;
@@ -1426,7 +1417,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
             }
             if (notifySuccess) emit guard->notice(guard->L("Đã chuyển tiếp tin nhắn thành công", "Message forwarded successfully"));
         } else {
-            emit guard->notice(guard->L("Không chuyển tiếp được tin nhắn: ", "Couldn't forward message: ") + guard->friendlyError(err));
+            guard->failNotice("Không chuyển tiếp được tin nhắn: ", "Couldn't forward message: ", err, code);
         }
         if (done) done(ok);
     };
@@ -1453,11 +1444,11 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         }
         if (!localPath.isEmpty()) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
-                [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+                [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
         } else if (!archivedPath.isEmpty()) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, archivedPath, cleanCaption,
-                [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+                [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
         } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
@@ -1474,42 +1465,42 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
             downloadToFile(sourceUrl, tempPath, [this, targetThreadId, isGroup, cleanCaption, tempDir, tempPath, cliId, finish](const QString& err) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
-                    finish(false, {}, err);
+                    finish(false, {}, err, 0);
                     return;
                 }
                 if (!m_apiClient || !m_apiClient->session()) {
                     QDir(tempDir).removeRecursively();
-                    finish(false, {}, QStringLiteral("not_logged_in"));
+                    finish(false, {}, QStringLiteral("not_logged_in"), 0);
                     return;
                 }
                 m_apiClient->session()->sendAttachment(targetThreadId, isGroup, tempPath, cleanCaption,
-                    [finish, tempDir](bool ok, const QJsonValue& res, const QString& sErr, int) {
+                    [finish, tempDir](bool ok, const QJsonValue& res, const QString& sErr, int code) {
                         QDir(tempDir).removeRecursively();
-                        finish(ok, res, sErr);
+                        finish(ok, res, sErr, code);
                     },
                     cliId);
             });
         } else if (msgType == QLatin1String("file") && !text.trimmed().isEmpty()
                    && !isBareMediaUrl(text.trimmed()) && !isBareLocalMediaPath(text.trimmed())) {
             m_apiClient->session()->sendText(targetThreadId, isGroup, text.trimmed(),
-                [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+                [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
         } else {
-            finish(false, {}, QStringLiteral("media_unavailable"));
+            finish(false, {}, QStringLiteral("media_unavailable"), 0);
         }
     } else if (isStickerForward) {
         m_apiClient->session()->sendSticker(targetThreadId, isGroup, item.value("stickerId").toLongLong(),
             item.value("stickerCateId").toLongLong(), item.value("stickerType").toInt(),
-            [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+            [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
             cliId);
     } else if (isBankForward) {
         m_apiClient->session()->sendBankCard(targetThreadId, isGroup, item.value("bankBin").toInt(),
             item.value("bankAccount").toString(), item.value("bankHolder").toString(),
-            [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+            [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
             cliId);
     } else {
         m_apiClient->session()->sendText(targetThreadId, isGroup, plainForwardText,
-            [finish](bool ok, const QJsonValue& data, const QString& err, int) { finish(ok, data, err); },
+            [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
             cliId);
     }
 }

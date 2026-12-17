@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QPointer>
+#include <QSet>
 #include <QImage>
 #include <QImageReader>
 #include <QThreadPool>
@@ -913,6 +914,29 @@ QString ZaloClient::displayNameOf(const QString& uid) const {
     if (!uid.isEmpty() && uid == myCloudId()) return L("My Documents", "My Documents");
     const QString alias = m_aliases.value(uid);
     return alias.isEmpty() ? m_users.value(uid).name : alias;
+}
+
+QString ZaloClient::seenNamesText(const QStringList& uids) const {
+    constexpr int kMaxNames = 3;
+    QStringList names;
+    QSet<QString> seen;
+    int total = 0;
+    for (auto it = uids.crbegin(); it != uids.crend(); ++it) {
+        const QString uid = it->trimmed();
+        if (uid.isEmpty() || seen.contains(uid)) continue;
+        seen.insert(uid);
+        ++total;
+        if (names.size() >= kMaxNames) continue;
+        const QString name = displayNameOf(uid).trimmed();
+        if (!name.isEmpty()) names.append(name);
+    }
+    if (total == 0) return {};
+    const int others = total - static_cast<int>(names.size());
+    if (names.isEmpty()) return others == 1 ? L("1 người", "1 person") : L("%1 người", "%1 people").arg(others);
+    QString text = names.join(QStringLiteral(", "));
+    if (others == 1) text += L(" và 1 người khác", " and 1 other");
+    else if (others > 1) text += L(" và %1 người khác", " and %1 others").arg(others);
+    return text;
 }
 
 QString ZaloClient::avatarOf(const QString& uid) const {

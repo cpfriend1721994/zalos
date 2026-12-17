@@ -246,7 +246,6 @@ public:
     bool screenPickerOpen() const { return m_screenPickerOpen; }
     QString cameraError() const { return m_cameraError; }
     Q_INVOKABLE void setLocalVideoSink(QVideoSink* sink);
-    CameraSender* cameraSenderForTesting() { return cameraSender(); }
     bool peerCamOff() const { return m_ui.value("peerCamOff").toBool(); }
     bool peerSharing() const { return m_ui.value("peerSharing").toBool(); }
     bool weakNetwork() const { return m_ui.value("network").toObject().value("weak").toBool(); }
@@ -280,7 +279,6 @@ public:
     QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
     GroupCallTileModel* groupTiles() const { return m_groupTileModel; }
     Q_INVOKABLE QVariantList groupTileRows() const;
-    Q_INVOKABLE QString groupTileKey() const;
 
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);

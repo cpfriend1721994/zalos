@@ -79,7 +79,6 @@ public:
     QVariantList source() const { return m_source; }
     void setSource(const QVariantList& value);
     QQmlListProperty<EmojiRowView> rows();
-    Q_INVOKABLE bool isHeaderAt(int row) const;
     Q_INVOKABLE int cellCountAt(int row) const;
     Q_INVOKABLE QString insertTextAt(int row, int col) const;
     Q_INVOKABLE int nextContentRow(int start, int step) const;
@@ -372,7 +371,6 @@ public:
     bool active() const { return m_active; }
     void setActive(bool active);
     int count() const { return m_active ? static_cast<int>(m_items.size()) : 0; }
-    Q_INVOKABLE QVariantMap rawAt(int index) const;
 
 signals:
     void sourceChanged();

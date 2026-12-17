@@ -1638,10 +1638,6 @@ void ZaloSession::sendReport(const QString& threadId, bool isGroup, int reason, 
     }
 }
 
-void ZaloSession::fetchCloseFriends(Callback cb) {
-    apiGet("profile", "/api/social/friend/getclosedfriends", QJsonObject{}, cb);
-}
-
 void ZaloSession::upgradeGroupToCommunity(const QString& groupId, Callback cb) {
     apiGet("group", "/api/group/upgrade/community", QJsonObject{
         {"grId", groupId},

@@ -28,8 +28,10 @@ inline QString compactJsonArray(const QJsonArray& arr) {
 
 inline QString jsonIdText(const QJsonValue& value) {
     if (value.isString()) return value.toString();
-    if (value.isDouble()) return QString::number(qint64(value.toDouble()));
-    return {};
+    if (!value.isDouble()) return {};
+    const double number = value.toDouble();
+    if (number >= -9.2e18 && number <= 9.2e18) return QString::number(value.toInteger(qint64(number)));
+    return QString::number(number, 'f', 0);
 }
 
 inline QJsonObject jsonObjectOf(const QJsonValue& value) {

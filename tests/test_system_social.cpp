@@ -867,16 +867,68 @@ private slots:
         QCOMPARE(client.profileUserId(), QString("user-xyz"));
 
         QCOMPARE(client.profileIsBlocked(), false);
+        QSignalSpy blockSpy(&client, &ZaloClient::notice);
+        const QString notSignedIn = client.friendlyErrorForTesting(QStringLiteral("not_logged_in"), 0);
         client.blockUser("user-xyz");
-        QCOMPARE(client.profileIsBlocked(), true);
+        QCOMPARE(client.profileIsBlocked(), false);
+        QCOMPARE(blockSpy.count(), 1);
+        QVERIFY(blockSpy.at(0).at(0).toString().endsWith(notSignedIn));
         client.unblockUser("user-xyz");
         QCOMPARE(client.profileIsBlocked(), false);
+        QCOMPARE(blockSpy.count(), 2);
+        QVERIFY(blockSpy.at(1).at(0).toString().endsWith(notSignedIn));
+        QVERIFY(blockSpy.at(0).at(0).toString() != blockSpy.at(1).at(0).toString());
 
         client.removeFriend("user-xyz");
         QCOMPARE(client.profileIsFriend(), false);
 
         client.closeUserProfile();
         QCOMPARE(client.ui()->showUserProfileModal(), false);
+    }
+
+    void testSeenNamesTextListsRecentNamesFirst() {
+        ZaloClient client;
+        client.setAppLanguage("en");
+        client.setUserForTesting("u-seen-a", "Alpha", QString());
+        client.setUserForTesting("u-seen-b", "Bravo", QString());
+        client.setUserForTesting("u-seen-c", "Charlie", QString());
+        client.setUserForTesting("u-seen-d", "Delta", QString());
+        client.applyAliasesForTesting({{"u-seen-b", "Bee"}});
+
+        QCOMPARE(client.seenNamesText({}), QString());
+        QCOMPARE(client.seenNamesText({"u-seen-a"}), QString("Alpha"));
+        QCOMPARE(client.seenNamesText({"u-seen-a", "u-seen-b"}), QString("Bee, Alpha"));
+        QCOMPARE(client.seenNamesText({"u-seen-a", "u-seen-b", "u-seen-b", ""}), QString("Bee, Alpha"));
+        QCOMPARE(client.seenNamesText({"u-seen-a", "u-seen-b", "u-seen-c", "u-seen-d"}),
+                 QString("Delta, Charlie, Bee and 1 other"));
+        QCOMPARE(client.seenNamesText({"u-seen-x", "u-seen-a", "u-seen-b", "u-seen-c", "u-seen-d"}),
+                 QString("Delta, Charlie, Bee and 2 others"));
+        QCOMPARE(client.seenNamesText({"u-seen-x", "u-seen-a"}), QString("Alpha and 1 other"));
+        QCOMPARE(client.seenNamesText({"u-seen-x", "u-seen-y"}), QString("2 people"));
+
+        client.setAppLanguage("vi");
+        QCOMPARE(client.seenNamesText({"u-seen-x", "u-seen-a", "u-seen-b", "u-seen-c", "u-seen-d"}),
+                 QString::fromUtf8("Delta, Charlie, Bee và 2 người khác"));
+    }
+
+    void testNumericJsonIdsKeepAllDigits() {
+        using Zalos::Core::Network::Detail::idOf;
+        const QJsonObject parsed = QJsonDocument::fromJson(
+            R"({"big":1234567890123456789,"round":2000000000000000000,"mid":100000000,"neg":-42,"small":7,"text":"8000000000000000001"})")
+                                       .object();
+        QCOMPARE(idOf(parsed.value("big")), QString("1234567890123456789"));
+        QCOMPARE(idOf(parsed.value("round")), QString("2000000000000000000"));
+        QCOMPARE(idOf(parsed.value("mid")), QString("100000000"));
+        QCOMPARE(idOf(parsed.value("neg")), QString("-42"));
+        QCOMPARE(idOf(parsed.value("small")), QString("7"));
+        QCOMPARE(idOf(parsed.value("text")), QString("8000000000000000001"));
+        QCOMPARE(idOf(QJsonValue(1e8)), QString("100000000"));
+        QCOMPARE(idOf(QJsonValue(2e18)), QString("2000000000000000000"));
+        QCOMPARE(idOf(QJsonValue(qint64(1234567890123456789))), QString("1234567890123456789"));
+        QCOMPARE(idOf(QJsonValue()), QString());
+        for (const char* key : {"big", "round", "mid", "neg", "small", "text"}) {
+            QCOMPARE(jsonIdText(parsed.value(QLatin1String(key))), idOf(parsed.value(QLatin1String(key))));
+        }
     }
 
     void phoneAndOwnProfileNormalisation_data() {

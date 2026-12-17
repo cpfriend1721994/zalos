@@ -297,7 +297,6 @@ public:
     void fetchLinkedDevices(Callback cb);
     void scanUrl(const QString& url, Callback cb);
     void sendReport(const QString& threadId, bool isGroup, int reason, const QString& content, Callback cb);
-    void fetchCloseFriends(Callback cb);
     void upgradeGroupToCommunity(const QString& groupId, Callback cb);
     void fetchBankList(Callback cb);
     void fetchBankAccounts(int page, int limit, Callback cb);

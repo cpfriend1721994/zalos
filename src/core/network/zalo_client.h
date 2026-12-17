@@ -177,7 +177,6 @@ class ZaloClient : public QObject {
 
     Q_PROPERTY(qint64 pollDialogId READ pollDialogId NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(bool pollDialogVoters READ pollDialogVoters NOTIFY pollDialogChanged FINAL)
-    Q_PROPERTY(int pollRevision READ pollRevision NOTIFY pollRevisionChanged FINAL)
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
     Q_PROPERTY(bool hasPinnedMessage READ hasPinnedMessage NOTIFY pinnedMessageChanged FINAL)
@@ -495,7 +494,6 @@ public:
     Q_INVOKABLE Zalos::Core::Models::PollView* pollObject(qint64 pollId);
     qint64 pollDialogId() const { return m_pollDialogId; }
     bool pollDialogVoters() const { return m_pollDialogVoters; }
-    int pollRevision() const { return m_pollRevision; }
     using PersonLookup = std::function<QPair<QString, QString>(const QString& uid)>;
     static QVariantMap buildPollView(const QJsonObject& detail, const QString& myUid, bool canManage, qint64 nowMs,
                                      const PersonLookup& person);
@@ -745,9 +743,6 @@ public:
     Q_INVOKABLE void transferGroupOwner(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void disperseGroup(const QString& groupId);
     Q_INVOKABLE void refreshPoll(qint64 pollId, bool force = false);
-    Q_INVOKABLE bool pollCanPick(qint64 pollId) const;
-    Q_INVOKABLE bool pollJoined(qint64 pollId) const;
-    Q_INVOKABLE bool pollMultiChoice(qint64 pollId) const;
     Q_INVOKABLE void sendMessageWithMentions(const QString& text, const QVariantList& mentions);
     Q_INVOKABLE bool sendComposedMessage(const QString& text, const QVariantList& mentions, const QVariantList& styles);
     Q_INVOKABLE bool textFitsOneMessage(const QString& text, const QVariantList& styles) const;
@@ -867,7 +862,6 @@ public:
     int composerUrgency() const { return m_composerUrgency; }
     QVariantList gifResults() const { return m_gifResults; }
     bool gifLoading() const { return m_gifLoading; }
-    Q_INVOKABLE void searchStickers(const QString& keyword);
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE QString stickerThumb(const QString& stickerId) const;
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
@@ -882,7 +876,6 @@ public:
     Q_INVOKABLE Zalos::Core::Views::ReactionDetailView* reactionDetailView(const QString& msgId);
     Q_INVOKABLE QString primaryShortcutKey(const QString& command) const;
     Q_INVOKABLE void markMediaBrokenLater(const QString& url);
-    Q_INVOKABLE QVariantList systemSounds() const;
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
@@ -891,7 +884,6 @@ public:
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE void requestConversationHits(const QString& query);
-    Q_INVOKABLE QStringList hitMsgIds(const QVariantList& hits) const;
     Q_INVOKABLE int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
     Q_INVOKABLE int cloudSharedCount(const QString& kind) const;
     Q_INVOKABLE qreal cloudSharedFileBytes() const;
@@ -917,6 +909,7 @@ public:
     Q_INVOKABLE QVariantMap reactionDetails(const QString& msgId) const;
     Q_INVOKABLE void removeMyReaction(const QString& msgId);
     Q_INVOKABLE QString displayNameOf(const QString& uid) const;
+    Q_INVOKABLE QString seenNamesText(const QStringList& uids) const;
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
     Q_INVOKABLE void openLink(const QString& url, const QString& title = QString(), const QString& thumb = QString());
@@ -1118,7 +1111,6 @@ signals:
     void stickerSuggestionsChanged();
     void phoneCardSuggestionChanged();
     void pollDialogChanged();
-    void pollRevisionChanged();
     void pinnedMessageChanged();
     void mobileSyncStateChanged();
     void mobileSyncProgressChanged();
@@ -1206,6 +1198,9 @@ private:
     static constexpr int kScanUrlWaitMs = 2500;
     void setLoginStatus(const QString& message, bool isError);
     QString friendlyError(const QString& error, int code = 0) const;
+    void failNotice(const QString& vi, const QString& en, const QString& error, int code = 0);
+    void setUserBlocked(const QString& userId, bool block);
+    void applyLocalBlocked(const QString& userId, bool blocked);
     void wireUiAndLogin();
     void wireSession(ZaloSession* session);
     void wireHistorySync(ZaloSession* session);
@@ -1512,7 +1507,6 @@ private:
     qint64 m_pollDialogId{0};
     QString m_pollDialogGroupId;
     bool m_pollDialogVoters{false};
-    int m_pollRevision{0};
     Zalos::Core::Views::LabelRowsView* m_labelRows{nullptr};
     Zalos::Core::Views::ShortcutKeysView* m_screenshotShortcut{nullptr};
     Zalos::Core::Views::ShortcutKeysView* m_chatSearchShortcut{nullptr};
@@ -1625,8 +1619,6 @@ private:
     bool m_sidebarLookupHasResult{false};
     QString m_sidebarLookupError;
     quint64 m_sidebarLookupGen{0};
-    QString m_screenshotRequest;
-    QString m_screenshotTarget;
     Models::RichComposer* m_composer{nullptr};
     bool m_showSyncPrompt{false};
     bool m_syncPromptDismissedThisSession{false};

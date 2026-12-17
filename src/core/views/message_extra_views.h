@@ -137,7 +137,6 @@ public:
     int count() const { return static_cast<int>(m_tiles.size()); }
     int revision() const { return m_revision; }
     QVariantList tiles() const;
-    Q_INVOKABLE QVariantMap layoutRun(qreal availableWidth, qreal maxHeight) const;
     Q_INVOKABLE Zalos::Core::Views::MediaRunLayout flatLayoutRun(qreal availableWidth, qreal maxHeight,
                                                                  bool bubbleRight = false, int revision = 0) const;
 

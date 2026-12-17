@@ -13,6 +13,7 @@
 #include "models/text_fold.h"
 #include "network/zalo_api_client.h"
 #include "network/zalo_session.h"
+#include "network/json_view.h"
 #include "network/error_catalog.h"
 #include "network/url_policy.h"
 #include "network/media_caption.h"
@@ -162,7 +163,7 @@ inline QString reactionEmoji(const QString& icon) {
 }
 
 inline QString idOf(const QJsonValue& v) {
-    return v.toVariant().toString();
+    return v.isDouble() ? Zalos::Core::Network::jsonIdText(v) : v.toVariant().toString();
 }
 
 inline QString pickString(const QJsonObject& obj, std::initializer_list<const char*> keys) {

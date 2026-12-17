@@ -296,10 +296,10 @@ void ZaloClient::findUserByPhone(const QString& phone) {
 }
 
 void ZaloClient::sendFriendRequest(const QString& uid, const QString& message) {
-    m_apiClient->session()->sendFriendRequest(uid, message, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->sendFriendRequest(uid, message, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
         if (ok) setProfileFriendRequestState(uid, 1);
         emit friendRequestFinished(ok, ok ? L("Đã gửi lời mời kết bạn.", "Friend request sent.")
-                                          : L("Không gửi được lời mời: ", "Couldn't send the request: ") + friendlyError(error));
+                                          : L("Không gửi được lời mời: ", "Couldn't send the request: ") + friendlyError(error, code));
     });
 }
 
@@ -310,9 +310,9 @@ void ZaloClient::createGroup(const QString& name, const QStringList& members) {
         return;
     }
     m_apiClient->session()->createGroup(name, members,
-        [this, name](bool ok, const QJsonValue& data, const QString& error, int) {
+        [this, name](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (!ok) {
-                emit groupCreateFinished(false, L("Không tạo được nhóm: ", "Couldn't create the group: ") + friendlyError(error));
+                emit groupCreateFinished(false, L("Không tạo được nhóm: ", "Couldn't create the group: ") + friendlyError(error, code));
                 return;
             }
             const QString groupId = idOf(data.toObject().value("groupId"));
@@ -361,8 +361,7 @@ void ZaloClient::muteConversationFor(const QString& id, int seconds) {
     m_apiClient->session()->setMute(id, isGroupThread(id), duration,
         [this, id, mute, duration](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
-                emit notice(L("Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ")
-                            + friendlyError(error, code));
+                failNotice("Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ", error, code);
                 return;
             }
             ++m_muteSyncEpoch;
@@ -398,8 +397,7 @@ void ZaloClient::toggleUnreadMark(const QString& id) {
     m_apiClient->session()->setUnreadMark(id, isGroupThread(id), unread,
         [this, id, unread](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
-                emit notice(L("Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ")
-                            + friendlyError(error, code));
+                failNotice("Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ", error, code);
                 return;
             }
             if (unread) {
@@ -455,7 +453,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         [this, id, lastId, restore](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
                 restore();
-                emit notice(L("Không thể xóa hội thoại: ", "Couldn't delete the conversation: ") + friendlyError(error, code));
+                failNotice("Không thể xóa hội thoại: ", "Couldn't delete the conversation: ", error, code);
                 return;
             }
             const bool undoFlow = m_deleteRestore.contains(id);

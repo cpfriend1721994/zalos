@@ -347,7 +347,7 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
     m_apiClient->session()->sendVoice(convId, isGroup, filePath, local.cliMsgId,
         [this, convId, localId](bool ok, const QJsonValue&, const QString& error, int code) {
             m_messageModel->setStatus(convId, localId, ok ? QStringLiteral("sent") : QStringLiteral("failed"));
-            if (!ok) emit notice(L("Chưa gửi được tin nhắn thoại: ", "Voice message not sent: ") + friendlyError(error, code));
+            if (!ok) failNotice("Chưa gửi được tin nhắn thoại: ", "Voice message not sent: ", error, code);
         }, ttl);
 }
 

@@ -107,11 +107,6 @@ QQmlListProperty<EmojiRowView> EmojiRowList::rows() {
     return m_rows.qmlProperty(this);
 }
 
-bool EmojiRowList::isHeaderAt(int row) const {
-    if (row < 0 || row >= m_rows.size()) return false;
-    return m_rows.at(row)->isHeader();
-}
-
 int EmojiRowList::cellCountAt(int row) const {
     if (row < 0 || row >= m_rows.size()) return 0;
     return m_rows.at(row)->cellCount();
@@ -437,11 +432,6 @@ void StickerGridModel::setActive(bool active) {
     if (!m_items.isEmpty()) endResetModel();
     emit activeChanged();
     if (prevCount != count()) emit countChanged();
-}
-
-QVariantMap StickerGridModel::rawAt(int index) const {
-    if (index < 0 || index >= m_items.size()) return {};
-    return m_items.at(index).raw;
 }
 
 KikiChatModel::KikiChatModel(QObject* parent) : QAbstractListModel(parent) {}

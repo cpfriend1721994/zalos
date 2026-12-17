@@ -142,7 +142,7 @@ void ZaloClient::sharePoll(qint64 pollId) {
     if (pollId <= 0 || !m_isLoggedIn) return;
     m_apiClient->session()->sharePoll(pollId, [this](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!ok) {
-            emit notice(L("Không chia sẻ được bình chọn: ", "Failed to share poll: ") + friendlyError(err, code));
+            failNotice("Không chia sẻ được bình chọn: ", "Failed to share poll: ", err, code);
             return;
         }
         emit notice(L("Đã chia sẻ bình chọn vào nhóm", "Poll shared to the group"));
@@ -190,8 +190,6 @@ void ZaloClient::storePollDetail(qint64 pollId, const QJsonObject& detail) {
     m_pollDetails.insert(pollId, detail);
     m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
     refreshPollObject(pollId);
-    ++m_pollRevision;
-    emit pollRevisionChanged();
 }
 
 Zalos::Core::Models::PollView* ZaloClient::pollObject(qint64 pollId) {
@@ -215,19 +213,6 @@ bool ZaloClient::canManagePoll(qint64 pollId, const QJsonObject& detail) const {
     const QString gid = m_pollGroups.value(pollId, m_pollDialogGroupId);
     const auto roster = m_groupRosters.constFind(gid);
     return roster != m_groupRosters.cend() && (roster->creator == m_myUid || roster->admins.contains(m_myUid));
-}
-
-bool ZaloClient::pollCanPick(qint64 pollId) const {
-    const QVariantMap view = pollView(pollId);
-    return view.value("can_vote").toBool() && view.value("lock_reason").toString().isEmpty();
-}
-
-bool ZaloClient::pollJoined(qint64 pollId) const {
-    return pollView(pollId).value("joined").toBool();
-}
-
-bool ZaloClient::pollMultiChoice(qint64 pollId) const {
-    return pollView(pollId).value("allow_multi_choices").toBool();
 }
 
 QVariantMap ZaloClient::pollView(qint64 pollId) const {

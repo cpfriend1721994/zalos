@@ -19,7 +19,6 @@ public:
     Q_INVOKABLE QString familyAt(const QVariant& model, int index, const QString& role, bool active, const QString& fallback) const;
     Q_INVOKABLE bool roleBool(const QVariant& item, const QString& role) const;
     Q_INVOKABLE double roleNumber(const QVariant& item, const QString& role) const;
-    Q_INVOKABLE QVariant roleValue(const QVariant& item, const QString& role) const;
 };
 
 }

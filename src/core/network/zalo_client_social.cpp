@@ -107,10 +107,6 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
         }, cliMsgId, ttl);
 }
 
-void ZaloClient::searchStickers(const QString& keyword) {
-    m_stickerStore->search(keyword);
-}
-
 QString ZaloClient::stickerSuggestionKeyword(const QString& draft) {
     const QString trimmed = draft.trimmed();
     if (trimmed.contains(QLatin1Char('\n'))) return {};
@@ -260,7 +256,7 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
                 if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
             } else {
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                emit notice(L("Không gửi được sticker: ", "Couldn't send the sticker: ") + friendlyError(error, code));
+                failNotice("Không gửi được sticker: ", "Couldn't send the sticker: ", error, code);
             }
         }, cliMsgId, ttl);
 }
@@ -304,7 +300,7 @@ void ZaloClient::changeMyAvatar(const QString& fileUrlOrPath) {
     emit notice(L("Đang tải ảnh đại diện lên…", "Uploading your avatar…"));
     m_apiClient->session()->uploadProfileAvatar(localPath(fileUrlOrPath), [this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không đổi được ảnh đại diện: ", "Couldn't change your avatar: ") + friendlyError(error, code));
+            failNotice("Không đổi được ảnh đại diện: ", "Couldn't change your avatar: ", error, code);
             return;
         }
         m_apiClient->session()->fetchAccountInfo([this](bool ok2, const QJsonValue& data, const QString&, int) {
@@ -591,9 +587,9 @@ void ZaloClient::refreshSentFriendRequests() {
 
 void ZaloClient::cancelSentFriendRequest(const QString& uid) {
     if (uid.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->undoFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->undoFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ") + friendlyError(error));
+            failNotice("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ", error, code);
             return;
         }
         setProfileFriendRequestState(uid, 0);
@@ -623,9 +619,9 @@ void ZaloClient::loadMyAvatarHistory() {
 
 void ZaloClient::reuseMyAvatar(const QString& photoId) {
     if (photoId.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->reuseAvatar(photoId, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->reuseAvatar(photoId, [this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể đặt lại ảnh đại diện: ", "Couldn't set avatar: ") + friendlyError(error));
+            failNotice("Không thể đặt lại ảnh đại diện: ", "Couldn't set avatar: ", error, code);
             return;
         }
         m_apiClient->session()->fetchAccountInfo([this](bool ok2, const QJsonValue& data, const QString&, int) {
@@ -648,9 +644,9 @@ void ZaloClient::reuseMyAvatar(const QString& photoId) {
 
 void ZaloClient::deleteMyAvatar(const QString& photoId) {
     if (photoId.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->deleteAvatarPhotos({photoId}, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->deleteAvatarPhotos({photoId}, [this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể xóa ảnh: ", "Couldn't delete photo: ") + friendlyError(error));
+            failNotice("Không thể xóa ảnh: ", "Couldn't delete photo: ", error, code);
             return;
         }
         loadMyAvatarHistory();
@@ -665,16 +661,12 @@ void ZaloClient::changeGroupAvatar(const QString& groupId, const QString& fileUr
     emit notice(L("Đang tải ảnh nhóm lên…", "Uploading the group photo…"));
     m_apiClient->session()->uploadGroupAvatar(groupId, localPath(fileUrlOrPath), [this, groupId](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không đổi được ảnh nhóm: ", "Couldn't change the group photo: ") + friendlyError(error, code));
+            failNotice("Không đổi được ảnh nhóm: ", "Couldn't change the group photo: ", error, code);
             return;
         }
         loadGroupInfo({groupId});
         emit notice(L("Đã đổi ảnh nhóm.", "Group photo changed."));
     });
-}
-
-QVariantList ZaloClient::systemSounds() const {
-    return Platform::SoundEngine::systemSounds();
 }
 
 void ZaloClient::loadSystemSoundsAsync() {
@@ -1111,9 +1103,9 @@ void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
     m_apiClient->session()->undoMessage(convId, isGroupThread(convId), raw,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int) {
+        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
-                emit notice(L("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ") + friendlyError(error));
+                failNotice("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code);
                 return;
             }
             const QString placeholder = L("Tin nhắn đã được thu hồi", "Message recalled");
@@ -1144,7 +1136,7 @@ void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
         [this, convId, msgId, opKey](bool ok, const QJsonValue&, const QString& error, int code) {
             m_messageOps.release(opKey);
             if (!ok) {
-                emit notice(L("Không xóa được tin nhắn: ", "Couldn't delete the message: ") + friendlyError(error, code));
+                failNotice("Không xóa được tin nhắn: ", "Couldn't delete the message: ", error, code);
                 return;
             }
             m_messageModel->removeMessage(convId, msgId);
@@ -1347,7 +1339,7 @@ void ZaloClient::sendGifFromUrl(const QString& url) {
     }
     downloadToFile(url, path, [this, send](const QString& error) {
         if (!error.isEmpty()) {
-            emit notice(L("Không tải được ảnh GIF: ", "Couldn't load the GIF: ") + friendlyError(error));
+            failNotice("Không tải được ảnh GIF: ", "Couldn't load the GIF: ", error);
             return;
         }
         send();
@@ -1383,10 +1375,10 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
     const QString opKey = QStringLiteral("delete:%1").arg(msgId);
     if (!m_messageOps.claim(opKey)) return;
     m_apiClient->session()->deleteMessage(convId, isGroupThread(convId), raw, true,
-        [this, removeLocal, opKey](bool ok, const QJsonValue&, const QString& error, int) {
+        [this, removeLocal, opKey](bool ok, const QJsonValue&, const QString& error, int code) {
             m_messageOps.release(opKey);
             if (!ok) {
-                emit notice(L("Không xóa được tin nhắn: ", "Couldn't delete the message: ") + friendlyError(error));
+                failNotice("Không xóa được tin nhắn: ", "Couldn't delete the message: ", error, code);
                 return;
             }
             removeLocal();
@@ -1416,13 +1408,6 @@ qreal ZaloClient::cloudSharedFileBytes() const {
         if (map.value(QStringLiteral("itemType")).toString() == QStringLiteral("file")) total += map.value(QStringLiteral("fileSize")).toDouble();
     }
     return total;
-}
-
-QStringList ZaloClient::hitMsgIds(const QVariantList& hits) const {
-    QStringList ids;
-    ids.reserve(hits.size());
-    for (const QVariant& hit : hits) ids << hit.toMap().value(QStringLiteral("msgId")).toString();
-    return ids;
 }
 
 QString ZaloClient::searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const {
@@ -1866,23 +1851,23 @@ void ZaloClient::archiveConversation(const QString& id, bool archive) {
     emit conversationFlagsChanged();
     QPointer<ZaloClient> self(this);
     m_apiClient->session()->setArchivedChat(id, isGroupThread(id), archive,
-                                            [self, id, wasArchived, opGen](bool ok, const QJsonValue&, const QString& error, int) {
+                                            [self, id, wasArchived, opGen](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!self) return;
         if (ok || self->m_archiveOpGen.value(id) != opGen) return;
         if (wasArchived) self->m_archivedThreads.insert(id);
         else self->m_archivedThreads.remove(id);
         self->m_conversationModel->setArchivedThreads(self->m_archivedThreads);
         emit self->conversationFlagsChanged();
-        emit self->notice(self->L("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ") + self->friendlyError(error));
+        self->failNotice("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ", error, code);
     });
 }
 
 void ZaloClient::setConversationAutoDelete(const QString& id, qint64 ttl) {
     if (id.isEmpty()) return;
     m_apiClient->session()->setAutoDeleteChat(id, isGroupThread(id), ttl,
-                                             [this, id, ttl](bool ok, const QJsonValue&, const QString& error, int) {
+                                             [this, id, ttl](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể đặt tin tự xóa: ", "Couldn't set disappearing messages: ") + friendlyError(error));
+            failNotice("Không thể đặt tin tự xóa: ", "Couldn't set disappearing messages: ", error, code);
             return;
         }
         if (ttl > 0) m_autoDeleteTtl.insert(id, ttl);
@@ -2057,9 +2042,9 @@ void ZaloClient::openFriendRequests() {
 }
 
 void ZaloClient::acceptFriendRequest(const QString& uid) {
-    m_apiClient->session()->acceptFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->acceptFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không đồng ý kết bạn được: ", "Couldn't accept the request: ") + friendlyError(error));
+            failNotice("Không đồng ý kết bạn được: ", "Couldn't accept the request: ", error, code);
             return;
         }
         emit notice(L("Đã trở thành bạn bè.", "You are now friends."));
@@ -2081,9 +2066,9 @@ void ZaloClient::acceptFriendRequest(const QString& uid) {
 }
 
 void ZaloClient::rejectFriendRequest(const QString& uid) {
-    m_apiClient->session()->rejectFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->rejectFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không từ chối được lời mời: ", "Couldn't decline the request: ") + friendlyError(error));
+            failNotice("Không từ chối được lời mời: ", "Couldn't decline the request: ", error, code);
             return;
         }
         setProfileFriendRequestState(uid, 0);
@@ -2311,7 +2296,7 @@ void ZaloClient::joinGroupInvite(const QString& groupId) {
     if (!m_isLoggedIn || !m_apiClient->session() || groupId.isEmpty()) return;
     m_apiClient->session()->joinGroupInviteBox(groupId, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!ok) {
-            emit notice(L("Không thể tham gia nhóm: ", "Could not join group: ") + friendlyError(err, code));
+            failNotice("Không thể tham gia nhóm: ", "Could not join group: ", err, code);
             return;
         }
         for (int i = m_groupInvites.size() - 1; i >= 0; --i) {
@@ -2329,7 +2314,7 @@ void ZaloClient::deleteGroupInvite(const QString& groupId, bool blockFuture) {
     if (!m_isLoggedIn || !m_apiClient->session() || groupId.isEmpty()) return;
     m_apiClient->session()->deleteGroupInviteBox({groupId}, blockFuture, [this, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
         if (!ok) {
-            emit notice(L("Không thể xóa lời mời nhóm: ", "Could not delete group invite: ") + friendlyError(err, code));
+            failNotice("Không thể xóa lời mời nhóm: ", "Could not delete group invite: ", err, code);
             return;
         }
         for (int i = m_groupInvites.size() - 1; i >= 0; --i) {
@@ -2423,7 +2408,7 @@ void ZaloClient::refreshLinkedDevices(bool force) {
         m_linkedDevicesLoading = false;
         if (!ok) {
             emit linkedDevicesChanged();
-            emit notice(L("Không lấy được danh sách thiết bị: ", "Could not load linked devices: ") + friendlyError(err, code));
+            failNotice("Không lấy được danh sách thiết bị: ", "Could not load linked devices: ", err, code);
             return;
         }
         m_linkedDevicesFetchedMs = QDateTime::currentMSecsSinceEpoch();
@@ -2545,7 +2530,7 @@ void ZaloClient::reportAbuse(const QString& threadId, bool isGroup, int reason, 
     m_apiClient->session()->sendReport(threadId, isGroup, reason, content,
         [this](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!ok) {
-                emit notice(L("Gửi báo cáo thất bại: ", "Report failed: ") + friendlyError(err, code));
+                failNotice("Gửi báo cáo thất bại: ", "Report failed: ", err, code);
                 return;
             }
             emit notice(L("Đã gửi báo cáo vi phạm", "Abuse report submitted"));
@@ -2559,8 +2544,7 @@ void ZaloClient::upgradeGroupToCommunity(const QString& groupId) {
         [self, groupId](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!self) return;
             if (!ok) {
-                emit self->notice(self->L("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ")
-                                  + self->friendlyError(err, code));
+                self->failNotice("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ", err, code);
                 return;
             }
             self->loadGroupInfo({groupId});
@@ -2630,8 +2614,7 @@ void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const
             if (!ok) {
                 guard->m_bankAccountsRequestsInFlight = qMax(0, guard->m_bankAccountsRequestsInFlight - 1);
                 emit guard->bankDataChanged();
-                emit guard->notice(guard->L(QStringLiteral("Không thể thêm tài khoản: "), QStringLiteral("Could not add account: "))
-                                   + guard->friendlyError(err, code));
+                guard->failNotice("Không thể thêm tài khoản: ", "Could not add account: ", err, code);
                 return;
             }
             guard->refreshBankAccounts();
@@ -2649,8 +2632,7 @@ void ZaloClient::updateBankAccount(int accountId, int binBank, const QString& nu
         [guard](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!guard) return;
             if (!ok) {
-                emit guard->notice(guard->L(QStringLiteral("Không thể cập nhật tài khoản: "), QStringLiteral("Could not update account: "))
-                                   + guard->friendlyError(err, code));
+                guard->failNotice("Không thể cập nhật tài khoản: ", "Could not update account: ", err, code);
                 return;
             }
             guard->refreshBankAccounts();
@@ -2665,8 +2647,7 @@ void ZaloClient::deleteBankAccount(int accountId, bool isDefault) {
         [guard](bool ok, const QJsonValue&, const QString& err, int code) {
             if (!guard) return;
             if (!ok) {
-                emit guard->notice(guard->L(QStringLiteral("Không thể xóa tài khoản: "), QStringLiteral("Could not delete account: "))
-                                   + guard->friendlyError(err, code));
+                guard->failNotice("Không thể xóa tài khoản: ", "Could not delete account: ", err, code);
                 return;
             }
             guard->refreshBankAccounts();
@@ -2740,7 +2721,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
             if (!self) return;
             if (!ok) {
                 self->m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                emit self->notice(self->L("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ") + self->friendlyError(err, code));
+                self->failNotice("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ", err, code);
                 return;
             }
             const QString serverId = idOf(data.toObject().value("msgId"));
