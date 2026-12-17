@@ -5040,6 +5040,56 @@ private slots:
         QCOMPARE(drafts.count(), 0);
         QCOMPARE(countSpy.count(), 4);
     }
+
+    void testCreateNoteFromComposerMenu() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(QStringLiteral("g-note"), QStringLiteral("Fixture Note Group"), QString());
+        client.selectConversation(QStringLiteral("g-note"), QStringLiteral("Fixture Note Group"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QQuickItem* chatArea = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr, 3000);
+
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "openComposerMore", Q_ARG(QQuickItem*, chatArea)));
+        QObject* menu = window->findChild<QObject*>(QStringLiteral("composerMoreMenu"));
+        QObject* noteRow = window->findChild<QObject*>(QStringLiteral("composerMoreCreateNote"));
+        QVERIFY(menu != nullptr && noteRow != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
+        QVERIFY(noteRow->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(noteRow, "triggered"));
+
+        QObject* dialog = window->findChild<QObject*>(QStringLiteral("createNoteDialog"));
+        QObject* input = window->findChild<QObject*>(QStringLiteral("createNoteInput"));
+        QVERIFY(dialog != nullptr && input != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 2000);
+        QVERIFY(!dialog->property("okEnabled").toBool());
+        input->setProperty("text", QStringLiteral("   "));
+        QVERIFY(!dialog->property("okEnabled").toBool());
+        input->setProperty("text", QStringLiteral("  Fixture note title  "));
+        QVERIFY(dialog->property("okEnabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/board/topic/createv2")), 1, 3000);
+        QVERIFY(!dialog->property("visible").toBool());
+
+        client.selectConversation(QStringLiteral("u-note-peer"), QStringLiteral("Fixture Note Peer"), QString());
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "openComposerMore", Q_ARG(QQuickItem*, chatArea)));
+        QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
+        QVERIFY(!noteRow->property("visible").toBool());
+    }
 };
 
 int runChatTests(int argc, char** argv) {

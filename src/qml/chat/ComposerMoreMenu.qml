@@ -20,6 +20,7 @@ ZPopupMenu {
     signal drawingRequested()
     signal mentionRequested()
     signal reminderRequested()
+    signal noteRequested()
     signal quickMessageRequested()
     signal formattingToggleRequested()
     signal editorToggleRequested()
@@ -131,6 +132,16 @@ ZPopupMenu {
             onTriggered: {
                 composerMoreMenu.close();
                 ZaloClient.ui.openCreatePollModal();
+            }
+        }
+        ZMenuRow {
+            objectName: "composerMoreCreateNote"
+            visible: ZaloClient.currentConversationIsGroup
+            icon: "file"
+            label: I18n.t("Tạo ghi chú", "Create note")
+            onTriggered: {
+                composerMoreMenu.close();
+                composerMoreMenu.noteRequested();
             }
         }
         ZMenuRow {

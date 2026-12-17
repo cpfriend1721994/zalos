@@ -13,7 +13,6 @@
 
 namespace Zalos::Core::Platform {
 
-using ThemeDetail::accentPresetBaseColor;
 using ThemeDetail::isKdeSession;
 
 ThemeManager::ThemeManager(QObject* parent)
@@ -150,10 +149,6 @@ void ThemeManager::setAccentPreset(const QString& preset) {
         syncApplicationPalette();
         emit themeColorsChanged();
     }
-}
-
-QColor ThemeManager::accentPresetSwatch(const QString& preset) const {
-    return accentPresetBaseColor(normalizeAccentPreset(preset));
 }
 
 bool ThemeManager::hasCustomAccent() const {
@@ -308,6 +303,49 @@ void ThemeManager::recomputeUiScale() {
     m_effectiveScale = nextEff;
     m_uiScale = nextUi;
     if (changed) emit uiScaleChanged();
+}
+
+namespace {
+QColor withAlpha(QColor color, qreal alpha) {
+    color.setAlphaF(float(alpha));
+    return color;
+}
+}
+
+QColor ThemeManager::glassTintColor() const {
+    return withAlpha(surfaceColor(), m_isDarkMode ? 0.68 : 0.6);
+}
+
+QColor ThemeManager::surfaceAlpha55Color() const {
+    return withAlpha(surfaceColor(), 0.55);
+}
+
+QColor ThemeManager::surfaceAlpha60Color() const {
+    return withAlpha(surfaceColor(), 0.6);
+}
+
+QColor ThemeManager::surfaceAlpha90Color() const {
+    return withAlpha(surfaceColor(), 0.9);
+}
+
+QColor ThemeManager::surfaceAlpha95Color() const {
+    return withAlpha(surfaceColor(), 0.95);
+}
+
+QColor ThemeManager::surfaceAlpha96Color() const {
+    return withAlpha(surfaceColor(), 0.96);
+}
+
+QColor ThemeManager::textAlpha10Color() const {
+    return withAlpha(textColor(), 0.1);
+}
+
+QColor ThemeManager::accentLighterColor() const {
+    return accentColor().lighter(115);
+}
+
+QColor ThemeManager::successLighterColor() const {
+    return successColor().lighter(115);
 }
 
 }

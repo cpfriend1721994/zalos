@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reminder Details:** clicking a reminder in conversation info, or the reminder notice in a chat, opens its details: title, time and repeat. In groups it also has "Tham gia" and "Từ chối" buttons with the number of people who answered, and a list of who joined and who declined.
 - **Edit Reminders & Notes:** reminders can be edited from their details (title, time, icon, repeat), and pinned group notes have a "Sửa" button.
 - **Contact Card from a Phone Number:** typing only a phone number in the message box shows the matching Zalo account above it, with a button to send its contact card instead. The lookup waits until you stop typing, remembers results, and stops for the session if Zalo's hourly phone-search limit is reached.
+- **Create Notes:** in group chats the "Thêm công cụ" menu of the message box has "Tạo ghi chú". It asks for the note text and creates a note pinned in the group, the same as Zalo PC.
 - **GIF Categories:** the GIF tab shows Zalo's GIF categories as buttons under the search box; clicking one shows its GIFs and clicking it again goes back to trending.
 - **System yyjson for Packagers:** the CMake option `ZALOS_SYSTEM_YYJSON` (off by default) builds against the distribution's yyjson 0.8.0 or newer instead of the bundled 0.13.0, found through pkg-config or yyjson's CMake package, so distribution packages pick up yyjson fixes without a new Zalos release; the Nix package now uses it (#84).
 
@@ -43,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sending Voice Messages:** Zalos also accepts the upload confirmation Zalo sends for voice messages, so sending one no longer waits for the two-minute timeout.
 - **Image Viewer Zoom:** one mouse-wheel notch zooms 25%, the same as the zoom buttons; touchpad scrolling no longer zooms in big jumps and a sideways swipe no longer zooms out.
 - **Building Without OpenH264:** Zalos builds again when the OpenH264 headers are not installed; video calls then show as unavailable, as intended.
+- **Group "Seen By" Names:** hovering the seen avatars under a group message shows the names of the members who saw it, instead of an empty tooltip.
+- **Quick Schedule Times:** the "18:00" and "08:00" buttons in "Hẹn giờ gửi tin nhắn" schedule the message for the next time the clock shows that hour, instead of doing nothing.
 
 ## [1.6.1] - 2026-12-16
 

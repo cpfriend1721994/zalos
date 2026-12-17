@@ -11,6 +11,8 @@ ZPopup {
     property string sourceUrl: ""
     property int mode: bgPopup.sourceUrl !== "" ? 1 : 0
     property string pickedColor: "#FFFFFF"
+    property string pickedNameVi: "Trắng"
+    property string pickedNameEn: "White"
     readonly property bool hasPicture: bgPopup.sourceUrl !== ""
     readonly property bool pictureReady: cropImage.status === Image.Ready && cropImage.paintedWidth > 0
     readonly property real paintX: cropImage.x + (cropImage.width - cropImage.paintedWidth) / 2
@@ -18,13 +20,6 @@ ZPopup {
     readonly property real paintW: cropImage.paintedWidth
     readonly property real paintH: cropImage.paintedHeight
 
-    function pickedName(): string {
-        for (let i = 0; i < swatchModel.count; ++i) {
-            const entry = swatchModel.get(i);
-            if (entry.swatch === bgPopup.pickedColor) return I18n.t(entry.nameVi, entry.nameEn);
-        }
-        return "";
-    }
     function chooseColor(hex: string): void {
         ImageViewerState.setComposingBackground(ZaloClient.blankDrawingUrl(hex));
         bgPopup.close();
@@ -100,7 +95,7 @@ ZPopup {
         fileMode: ZFilePicker.OpenFile
         nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.webp *.bmp)", "Images (*.png *.jpg *.jpeg *.webp *.bmp)"),
                       I18n.t("Tất cả tệp (*)", "All files (*)")]
-        onAccepted: bgPopup.sourceUrl = selectedFile.toString()
+        onAccepted: bgPopup.sourceUrl = TextUtils.urlText(backgroundPicker.selectedFile)
     }
 
     contentItem: ColumnLayout {
@@ -180,7 +175,11 @@ ZPopup {
                         MouseArea {
                             anchors.fill: swatchTile
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: bgPopup.pickedColor = swatchTile.swatch
+                            onClicked: {
+                                bgPopup.pickedColor = swatchTile.swatch;
+                                bgPopup.pickedNameVi = swatchTile.nameVi;
+                                bgPopup.pickedNameEn = swatchTile.nameEn;
+                            }
                         }
                     }
                 }
@@ -190,7 +189,7 @@ ZPopup {
 
             ZText {
                 Layout.fillWidth: true
-                text: I18n.t("Màu đang chọn: ", "Selected: ") + bgPopup.pickedName()
+                text: I18n.t("Màu đang chọn: ", "Selected: ") + I18n.t(bgPopup.pickedNameVi, bgPopup.pickedNameEn)
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.secondaryTextColor
             }
@@ -281,6 +280,9 @@ ZPopup {
                     source: bgPopup.sourceUrl
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
+                    cache: false
+                    sourceSize.width: 2048
+                    sourceSize.height: 2048
                     onStatusChanged: if (cropImage.status === Image.Ready) bgPopup.fitFrame()
                 }
 

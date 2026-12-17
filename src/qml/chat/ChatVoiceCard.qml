@@ -23,7 +23,8 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: ZaloClient.voicePlayback.toggleVoice(voiceRow.msgId, voiceRow.href)
-            ZTip {
+            ZLazyTip {
+                host: mouseAreaTip1
                 shown: mouseAreaTip1.containsMouse
                 openDelay: 500
                 text: I18n.t("Phát / dừng tin nhắn thoại", "Play / stop voice message")
@@ -90,7 +91,8 @@ RowLayout {
                 const r = ZaloClient.voicePlayback.voicePlaybackRate;
                 ZaloClient.voicePlayback.setVoicePlaybackRate(r < 1.25 ? 1.5 : (r < 1.75 ? 2 : 1));
             }
-            ZTip {
+            ZLazyTip {
+                host: speedMouse
                 shown: speedMouse.containsMouse
                 openDelay: 500
                 text: I18n.t("Đổi tốc độ phát", "Change playback speed")

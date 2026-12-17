@@ -17,7 +17,7 @@ Rectangle {
     readonly property color nameColor: contactCard.hasCover ? ThemeManager.textColor
                                        : (contactCard.lightText ? Theme.textOnColor : ThemeManager.textColor)
     readonly property color subColor: contactCard.hasCover ? ThemeManager.textColor
-                                      : (contactCard.lightText ? Qt.alpha(Theme.textOnColor, 0.85) : ThemeManager.secondaryTextColor)
+                                      : (contactCard.lightText ? Theme.textOnColorSoft : ThemeManager.secondaryTextColor)
 
     function refreshCover(): void {
         contactCard.coverUrl = ZaloClient.userCover(contactCard.uid);

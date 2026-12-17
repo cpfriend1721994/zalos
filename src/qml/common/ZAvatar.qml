@@ -180,38 +180,48 @@ Item {
         cache: true
     }
 
-    Item {
-        id: verifiedBadgeBox
-        visible: root.showVerifiedBadge
+    Loader {
+        id: verifiedBadgeLoader
+        active: root.showVerifiedBadge
+        visible: verifiedBadgeLoader.active
         width: Math.max(Theme.dp(14), Math.round(root.scaledSize * 0.36))
-        height: width
+        height: verifiedBadgeLoader.width
         anchors.bottom: root.bottom
         anchors.right: root.right
-        anchors.bottomMargin: -Math.round(width * 0.12)
-        anchors.rightMargin: -Math.round(width * 0.12)
+        anchors.bottomMargin: -Math.round(verifiedBadgeLoader.width * 0.12)
+        anchors.rightMargin: -Math.round(verifiedBadgeLoader.width * 0.12)
+        sourceComponent: verifiedBadgeComponent
+    }
 
-        ZIcon {
-            anchors.centerIn: parent
-            name: "dot"
-            scaleWithUi: false
-            size: verifiedBadgeBox.width
-            color: ThemeManager.surfaceColor
-        }
+    Component {
+        id: verifiedBadgeComponent
 
-        ZIcon {
-            anchors.centerIn: parent
-            name: "verified_badge"
-            scaleWithUi: false
-            size: Math.max(12, verifiedBadgeBox.width - 2)
-            color: "#F59300"
-        }
+        Item {
+            id: verifiedBadgeBox
 
-        ZIcon {
-            anchors.centerIn: parent
-            name: "verified_check"
-            scaleWithUi: false
-            size: Math.max(10, Math.round((verifiedBadgeBox.width - 2) * 0.78))
-            color: Theme.textOnColor
+            ZIcon {
+                anchors.centerIn: verifiedBadgeBox
+                name: "dot"
+                scaleWithUi: false
+                size: verifiedBadgeBox.width
+                color: ThemeManager.surfaceColor
+            }
+
+            ZIcon {
+                anchors.centerIn: verifiedBadgeBox
+                name: "verified_badge"
+                scaleWithUi: false
+                size: Math.max(12, verifiedBadgeBox.width - 2)
+                color: "#F59300"
+            }
+
+            ZIcon {
+                anchors.centerIn: verifiedBadgeBox
+                name: "verified_check"
+                scaleWithUi: false
+                size: Math.max(10, Math.round((verifiedBadgeBox.width - 2) * 0.78))
+                color: Theme.textOnColor
+            }
         }
     }
 

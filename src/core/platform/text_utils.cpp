@@ -122,6 +122,14 @@ double TextUtils::nowMs() const {
     return double(QDateTime::currentMSecsSinceEpoch());
 }
 
+double TextUtils::nextHourMs(int hour) const {
+    if (hour < 0 || hour > 23) return -1;
+    const QDateTime now = QDateTime::currentDateTime();
+    QDateTime when(now.date(), QTime(hour, 0), QTimeZone::systemTimeZone());
+    if (when <= now) when = QDateTime(now.date().addDays(1), QTime(hour, 0), QTimeZone::systemTimeZone());
+    return double(when.toMSecsSinceEpoch());
+}
+
 QString TextUtils::urlEncode(const QString& text) const {
     static const QByteArray unreserved("-_.!~*'()");
     QString out;
@@ -195,19 +203,6 @@ QVariantList TextUtils::filterInfoItems(const QVariantList& list, const QString&
     return out;
 }
 
-QVariantMap TextUtils::toggledKey(const QVariantMap& map, const QString& key) const {
-    QVariantMap next;
-    for (auto it = map.cbegin(); it != map.cend(); ++it) {
-        if (it.key() != key && it.value().toBool()) next.insert(it.key(), it.value());
-    }
-    if (!map.value(key).toBool()) next.insert(key, true);
-    return next;
-}
-
-int TextUtils::keyCount(const QVariantMap& map) const {
-    return int(map.size());
-}
-
 double TextUtils::reminderMs(const QString& dateText, const QString& timeText) const {
     static const QRegularExpression dateRe(QStringLiteral("^(\\d{1,2})/(\\d{1,2})/(\\d{4})$"));
     static const QRegularExpression timeRe(QStringLiteral("^(\\d{1,2}):(\\d{2})$"));
@@ -233,18 +228,6 @@ QString TextUtils::dueLabel(double ms, bool english) const {
     const bool overdue = ms < double(QDateTime::currentMSecsSinceEpoch());
     if (english) return (overdue ? QStringLiteral("Overdue ") : QStringLiteral("Due ")) + text;
     return (overdue ? QStringLiteral("Quá hạn ") : QStringLiteral("Hạn ")) + text;
-}
-
-QVariantList TextUtils::rowsWithNameContaining(const QVariantList& rows, const QString& needle) const {
-    QVariantList out;
-    for (const QVariant& row : rows) {
-        if (lower(row.toMap().value(QStringLiteral("name")).toString()).contains(needle)) out.append(row);
-    }
-    return out;
-}
-
-bool TextUtils::flagIn(const QVariantMap& map, const QString& key) const {
-    return map.value(key).toBool();
 }
 
 QString TextUtils::lower(const QString& text) const {
@@ -317,20 +300,6 @@ QString TextUtils::avatarInitials(const QString& text) const {
     if (words == 0) return {};
     if (words == 1) return first.toUpper();
     return (first + lead).toUpper();
-}
-
-QColor TextUtils::avatarPaletteColor(const QString& key, const QColor& fallback) const {
-    if (key.isEmpty()) return fallback;
-    static const QColor kPalette[7] = {
-        QColor(0x02, 0x84, 0xC7),
-        QColor(0x05, 0x96, 0x69),
-        QColor(0xEA, 0x58, 0x0C),
-        QColor(0xDC, 0x26, 0x26),
-        QColor(0x7C, 0x3A, 0xED),
-        QColor(0x25, 0x63, 0xEB),
-        QColor(0x0D, 0x94, 0x88),
-    };
-    return kPalette[paletteIndex(key)];
 }
 
 QString TextUtils::mediaSourceUrl(const QVariant& url) const {

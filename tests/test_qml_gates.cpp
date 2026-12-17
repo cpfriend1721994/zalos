@@ -310,15 +310,24 @@ void TestQmlGates::qmlAotCoverage() {
     qsizetype total = 0;
     qsizetype compiled = 0;
     QMap<QString, int> reasons;
+    QStringList missingMembers;
+    qsizetype staleFiles = 0;
     const QRegularExpression named(QStringLiteral(R"re((name|property) "?\w+"?)re"));
+    const QRegularExpression missingCallRe(QStringLiteral(R"re(Type (\S+) does not have a property (\w+) for calling)re"));
     for (const QString& path : files) {
         QFile file(path);
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
         const QJsonArray modules = doc.isObject() ? doc.object().value(QStringLiteral("modules")).toArray() : doc.array();
         for (const QJsonValue& module : modules) {
-            for (const QJsonValue& moduleFile : module.toObject().value(QStringLiteral("moduleFiles")).toArray()) {
-                for (const QJsonValue& entryValue : moduleFile.toObject().value(QStringLiteral("entries")).toArray()) {
+            for (const QJsonValue& moduleFileValue : module.toObject().value(QStringLiteral("moduleFiles")).toArray()) {
+                const QJsonObject moduleFile = moduleFileValue.toObject();
+                const QString qmlPath = moduleFile.value(QStringLiteral("filePath")).toString();
+                if (!qmlPath.isEmpty() && !QFileInfo::exists(qmlPath)) {
+                    ++staleFiles;
+                    continue;
+                }
+                for (const QJsonValue& entryValue : moduleFile.value(QStringLiteral("entries")).toArray()) {
                     const QJsonObject entry = entryValue.toObject();
                     ++total;
                     const bool ok = entry.contains(QStringLiteral("codegenResult"))
@@ -333,6 +342,12 @@ void TestQmlGates::qmlAotCoverage() {
                         QString key = message;
                         key.replace(named, QStringLiteral("\\1 X"));
                         ++reasons[key.left(90)];
+                        const QRegularExpressionMatch missing = missingCallRe.match(message);
+                        if (missing.hasMatch())
+                            missingMembers << QStringLiteral("%1:%2: %3.%4() does not exist")
+                                                  .arg(QFileInfo(qmlPath).fileName())
+                                                  .arg(entry.value(QStringLiteral("line")).toInt())
+                                                  .arg(missing.captured(1), missing.captured(2));
                     }
                 }
             }
@@ -345,6 +360,9 @@ void TestQmlGates::qmlAotCoverage() {
     for (auto it2 = reasons.cbegin(); it2 != reasons.cend(); ++it2) top << qMakePair(it2.value(), it2.key());
     std::sort(top.begin(), top.end(), [](const QPair<int, QString>& a, const QPair<int, QString>& b) { return a.first > b.first; });
     for (int i = 0; i < qMin(5, int(top.size())); ++i) qInfo("  %5d  %s", top[i].first, qPrintable(top[i].second));
+    if (staleFiles > 0) qInfo("  skipped %lld .aotstats record(s) of deleted QML files", staleFiles);
+    for (const QString& m : missingMembers) qInfo("  missing C++ member: %s", qPrintable(m));
+    QVERIFY2(missingMembers.isEmpty(), qPrintable(QStringLiteral("QML calls %1 C++ method(s) that do not exist").arg(missingMembers.size())));
     QVERIFY2(share >= ZALOS_AOT_MIN, qPrintable(QStringLiteral("AOT coverage %1% is below %2%").arg(share, 0, 'f', 2).arg(double(ZALOS_AOT_MIN), 0, 'f', 1)));
 }
 

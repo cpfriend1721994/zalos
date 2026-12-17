@@ -68,7 +68,7 @@ Rectangle {
         property string tip: ""
         property color tint: "#E5383B"
         signal clicked()
-        readonly property color hoverTint: Qt.lighter(rb.tint, 1.15)
+        property color hoverTint: "#FF474A"
         width: Theme.dp(56)
         height: Theme.dp(56)
         radius: width / 2
@@ -123,6 +123,7 @@ Rectangle {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
             icon: "phone"
             tint: Theme.zaloBlue
+            hoverTint: ThemeManager.accentLighterColor
             tip: I18n.t("Trả lời không camera", "Answer without camera")
             onClicked: ZaloClient.calls.accept(true)
         }
@@ -130,6 +131,7 @@ Rectangle {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer
             icon: ZaloClient.calls.isVideo ? "camera" : "phone"
             tint: Theme.onlineGreen
+            hoverTint: ThemeManager.successLighterColor
             tip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
             onClicked: ZaloClient.calls.accept(false)
         }
@@ -199,6 +201,7 @@ Rectangle {
         CircleButton {
             visible: bar.phase !== "incoming"
             tint: "#EA4335"
+            hoverTint: "#FF5648"
             icon: bar.phase === "ended" ? "close" : "call_end"
             tip: bar.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
             onClicked: ZaloClient.calls.hangup()

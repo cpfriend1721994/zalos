@@ -2572,6 +2572,22 @@ private slots:
         QCOMPARE(QJSEngine::objectOwnership(acct), QJSEngine::CppOwnership);
     }
 
+    void testTextUtilsNextHourMs() {
+        Zalos::Core::Platform::TextUtils utils;
+        QCOMPARE(utils.nextHourMs(-1), -1.0);
+        QCOMPARE(utils.nextHourMs(24), -1.0);
+        for (const int hour : {0, 8, 18, 23}) {
+            const double before = utils.nowMs();
+            const double ms = utils.nextHourMs(hour);
+            QVERIFY(ms > before);
+            QVERIFY(ms - before <= 25.0 * 3600000.0);
+            const QDateTime when = QDateTime::fromMSecsSinceEpoch(qint64(ms));
+            QCOMPARE(when.time().minute(), 0);
+            QCOMPARE(when.time().second(), 0);
+            QCOMPARE(when.time().hour(), hour);
+            QVERIFY(when.date() == QDate::currentDate() || when.date() == QDate::currentDate().addDays(1));
+        }
+    }
 };
 
 int runPlatformTests(int argc, char** argv) {

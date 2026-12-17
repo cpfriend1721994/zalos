@@ -14,13 +14,13 @@ Rectangle {
     readonly property bool offline: root.kikiState === "offline"
     readonly property bool failed: root.kikiState === "error"
     readonly property bool retryable: root.offline || root.failed
-    readonly property var previewRows: [
-        { mine: false, w: 0.56, h: 44 },
-        { mine: true, w: 0.38, h: 36 },
-        { mine: false, w: 0.7, h: 64 },
-        { mine: true, w: 0.46, h: 36 },
-        { mine: false, w: 0.42, h: 44 }
-    ]
+    readonly property ListModel previewRows: ListModel {
+        ListElement { mine: false; w: 0.56; h: 44 }
+        ListElement { mine: true; w: 0.38; h: 36 }
+        ListElement { mine: false; w: 0.7; h: 64 }
+        ListElement { mine: true; w: 0.46; h: 36 }
+        ListElement { mine: false; w: 0.42; h: 44 }
+    }
 
     ColumnLayout {
         anchors.fill: root
@@ -96,12 +96,14 @@ Rectangle {
                         model: root.previewRows
                         delegate: Rectangle {
                             id: previewRow
-                            required property var modelData
-                            x: previewRow.modelData.mine ? previewBody.width - width : 0
-                            width: previewBody.width * previewRow.modelData.w
-                            height: Theme.dp(previewRow.modelData.h)
+                            required property bool mine
+                            required property real w
+                            required property int h
+                            x: previewRow.mine ? previewBody.width - previewRow.width : 0
+                            width: previewBody.width * previewRow.w
+                            height: Theme.dp(previewRow.h)
                             radius: Theme.dp(12)
-                            color: previewRow.modelData.mine ? ThemeManager.accentTonalColor : ThemeManager.inputFillColor
+                            color: previewRow.mine ? ThemeManager.accentTonalColor : ThemeManager.inputFillColor
                         }
                     }
                 }
@@ -125,7 +127,7 @@ Rectangle {
                     width: Math.min(previewFrame.width - Theme.dp(40), Theme.dp(380))
                     height: statusColumn.implicitHeight + Theme.dp(40)
                     radius: Theme.dp(12)
-                    color: Qt.alpha(ThemeManager.surfaceColor, 0.96)
+                    color: ThemeManager.surfaceAlpha96Color
                     border.color: ThemeManager.borderColor
                     border.width: 1
 

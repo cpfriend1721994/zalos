@@ -19,6 +19,8 @@ QtObject {
     readonly property color inactiveDisabled: ThemeManager.inactiveDisabledColor
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: "#FFFFFF"
+    readonly property color textOnColorSoft: "#D9FFFFFF"
+    readonly property color clearColor: "transparent"
     readonly property color textOnWarning: "#1F1400"
     readonly property color warningColor: "#F59E0B"
     readonly property color logoPlate: "#FFFFFF"
@@ -73,7 +75,7 @@ QtObject {
     readonly property int radiusRound: 999
 
     readonly property int glassBlur: dp(2)
-    readonly property color glassTint: Qt.alpha(ThemeManager.surfaceColor, ThemeManager.isDarkMode ? 0.68 : 0.6)
+    readonly property color glassTint: ThemeManager.glassTintColor
 
     function fileTypeColor(ext: string): color {
         switch (TextUtils.fileTypeIndex(ext)) {

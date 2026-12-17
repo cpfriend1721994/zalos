@@ -215,6 +215,7 @@ Rectangle {
     property ZConfirmDialog deleteEveryoneDialogItem: null
     property ZPopup quickMsgPopupItem: null
     property ZPopup reminderPopupItem: null
+    property ZConfirmDialog createNoteDialogItem: null
     property ZConfirmDialog deleteSelectedDialogItem: null
 
     function headerMorePopup(): ZPopupMenu {
@@ -283,6 +284,10 @@ Rectangle {
     function openReminder(): void {
         if (!root.reminderPopupItem) root.reminderPopupItem = reminderPopupComponent.createObject(root, { parent: root }) as ZPopup;
         root.reminderPopupItem.open();
+    }
+    function openCreateNote(): void {
+        if (!root.createNoteDialogItem) root.createNoteDialogItem = createNoteDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
+        root.createNoteDialogItem.open();
     }
     function deleteEveryonePopup(): ZConfirmDialog {
         if (!root.deleteEveryoneDialogItem) root.deleteEveryoneDialogItem = deleteEveryoneDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
@@ -1984,6 +1989,7 @@ Rectangle {
                 msgInput.insert(msgInput.cursorPosition, "@");
             }
             onReminderRequested: root.openReminder()
+            onNoteRequested: root.openCreateNote()
             onQuickMessageRequested: root.openQuickMessage()
             onFormattingToggleRequested: root.isFormattingActive = !root.isFormattingActive
             onEditorToggleRequested: root.isEditorExpanded = !root.isEditorExpanded
@@ -2160,6 +2166,26 @@ Rectangle {
                 text: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
             }
             onAccepted: ZaloClient.deleteMessageForEveryone(root.deleteEveryoneMsgId)
+        }
+    }
+
+    Component {
+        id: createNoteDialogComponent
+        ZConfirmDialog {
+            objectName: "createNoteDialog"
+            maxWidth: 360
+            title: I18n.t("Tạo ghi chú", "Create note")
+            okText: I18n.t("Tạo", "Create")
+            okEnabled: TextUtils.trimmed(createNoteInput.text) !== ""
+            onAboutToShow: createNoteInput.text = ""
+            onOpened: createNoteInput.forceActiveFocus()
+            onAccepted: ZaloClient.createNote(TextUtils.trimmed(createNoteInput.text))
+            ZTextField {
+                id: createNoteInput
+                objectName: "createNoteInput"
+                Layout.fillWidth: true
+                placeholderText: I18n.t("Nội dung ghi chú", "Note text")
+            }
         }
     }
 

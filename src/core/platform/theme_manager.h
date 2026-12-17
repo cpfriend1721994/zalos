@@ -111,6 +111,15 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor dangerTintColor READ dangerTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railActiveButtonColor READ railActiveButtonColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor warningTintColor READ warningTintColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor glassTintColor READ glassTintColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor surfaceAlpha55Color READ surfaceAlpha55Color NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor surfaceAlpha60Color READ surfaceAlpha60Color NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor surfaceAlpha90Color READ surfaceAlpha90Color NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor surfaceAlpha95Color READ surfaceAlpha95Color NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor surfaceAlpha96Color READ surfaceAlpha96Color NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor textAlpha10Color READ textAlpha10Color NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor accentLighterColor READ accentLighterColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor successLighterColor READ successLighterColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor systemPreviewSurfaceColor READ systemPreviewSurfaceColor NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor systemPreviewRailColor READ systemPreviewRailColor NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor systemPreviewChatColor READ systemPreviewChatColor NOTIFY systemPreviewChanged FINAL)
@@ -169,7 +178,6 @@ public:
     Q_INVOKABLE void setDarkVariant(int variant);
     QString accentPreset() const { return m_accentPreset; }
     Q_INVOKABLE void setAccentPreset(const QString& preset);
-    Q_INVOKABLE QColor accentPresetSwatch(const QString& preset) const;
     static QString normalizeAccentPreset(const QString& preset);
     static int normalizeVariant(int variant);
     static int normalizeLightVariant(int variant);
@@ -294,6 +302,15 @@ public:
     QColor dangerTintColor() const { return m_dangerTintColor; }
     QColor railActiveButtonColor() const { return m_railActiveButtonColor; }
     QColor warningTintColor() const { return m_warningTintColor; }
+    QColor glassTintColor() const;
+    QColor surfaceAlpha55Color() const;
+    QColor surfaceAlpha60Color() const;
+    QColor surfaceAlpha90Color() const;
+    QColor surfaceAlpha95Color() const;
+    QColor surfaceAlpha96Color() const;
+    QColor textAlpha10Color() const;
+    QColor accentLighterColor() const;
+    QColor successLighterColor() const;
     QColor systemPreviewSurfaceColor() const;
     QColor systemPreviewRailColor() const;
     QColor systemPreviewChatColor() const;

@@ -547,7 +547,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontTitleLarge
-                            color: Qt.alpha(root.profileNameInk, root.nameOnCover ? 0 : 1)
+                            color: root.nameOnCover ? Theme.clearColor : root.profileNameInk
                             selectionColor: ThemeManager.accentColor
                             selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
@@ -600,9 +600,9 @@ Item {
                         Layout.topMargin: 4
                         implicitHeight: statusRow.implicitHeight + 16
                         radius: 8
-                        color: Qt.alpha(ThemeManager.surfaceColor, statusCard.editingStatus ? 0.9 : 0.55)
+                        color: statusCard.editingStatus ? ThemeManager.surfaceAlpha90Color : ThemeManager.surfaceAlpha55Color
                         border.width: 1
-                        border.color: Qt.alpha(ThemeManager.textColor, 0.1)
+                        border.color: ThemeManager.textAlpha10Color
 
                         function startEdit(): void {
                             statusField.text = ZaloClient.profileBio;
@@ -681,7 +681,7 @@ Item {
                                 Layout.preferredWidth: Theme.dp(24)
                                 Layout.preferredHeight: Theme.dp(24)
                                 radius: width / 2
-                                color: Qt.alpha(ThemeManager.surfaceColor, statusEditMouse.containsMouse ? 0.95 : 0.6)
+                                color: statusEditMouse.containsMouse ? ThemeManager.surfaceAlpha95Color : ThemeManager.surfaceAlpha60Color
                                 ZIcon { anchors.centerIn: parent; name: "edit"; size: 13; color: ThemeManager.secondaryTextColor }
                                 MouseArea {
                                     id: statusEditMouse

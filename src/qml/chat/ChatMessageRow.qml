@@ -174,9 +174,10 @@ Item {
         onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
         onLongPressed: {
             if (msgRow.isRecalled) return;
-            const p = bubbleRect.mapFromItem(msgRow, point.position);
+            const px = PopupPlacement.mapX(msgRow, bubbleRect, point.position.x, point.position.y);
+            const py = PopupPlacement.mapY(msgRow, bubbleRect, point.position.x, point.position.y);
             msgRow.touchActionRequested("");
-            msgRow.openMessageMenuRequested(bubbleRect, msgRow.menuInfo(), p.x, p.y);
+            msgRow.openMessageMenuRequested(bubbleRect, msgRow.menuInfo(), px, py);
         }
     }
 
@@ -647,6 +648,8 @@ Item {
                             }
                         }
                         MouseArea {
+                            id: stickerMouse
+                            property list<var> viewerItems: []
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: stickerImage.status === Image.Ready ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -654,8 +657,9 @@ Item {
                                 if (mouse.button === Qt.RightButton) {
                                     msgRow.openMessageMenuRequested(stickerBox, msgRow.menuInfo(), mouse.x, mouse.y);
                                 } else if (stickerImage.status === Image.Ready) {
-                                    ImageViewerState.show([{ msgId: msgRow.msgId, url: msgRow.mediaUrl, thumb: msgRow.mediaUrl,
-                                                             senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts }], 0);
+                                    stickerMouse.viewerItems = [{ msgId: msgRow.msgId, url: msgRow.mediaUrl, thumb: msgRow.mediaUrl,
+                                                                  senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts }];
+                                    ImageViewerState.show(stickerMouse.viewerItems, 0);
                                 }
                             }
                         }
@@ -802,7 +806,7 @@ Item {
                             id: bankCardLoader
                             active: msgRow.isBankCard && !msgRow.isRecalled
                             visible: active
-                            Layout.preferredWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), bankCardLoader.item ? bankCardLoader.item.implicitWidth : Theme.dp(300)))
+                            Layout.preferredWidth: Math.min(bubbleRect.innerMax, Math.max(Theme.dp(300), bankCardLoader.item ? (bankCardLoader.item as Item).implicitWidth : Theme.dp(300)))
                             sourceComponent: ChatBankCard {
                                 extra: extraView
                                 isBankCard: msgRow.isBankCard
