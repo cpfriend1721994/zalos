@@ -40,8 +40,8 @@ namespace {
 
 constexpr int kDefaultDiameter = 96;
 constexpr int kDefaultCoverWidth = 0;
-constexpr int kMaxAvatarCacheKiB = 16 * 1024;
-constexpr int kMaxMediaCacheKiB = 24 * 1024;
+constexpr int kMaxAvatarCacheKiB = 8 * 1024;
+constexpr int kMaxMediaCacheKiB = 12 * 1024;
 constexpr int kMaxCachedMediaImageKiB = 4 * 1024;
 constexpr int kRetryDelayMs = 750;
 constexpr qint64 kTouchIntervalSecs = 24 * 3600;
@@ -594,6 +594,10 @@ void AvatarImageProvider::clearMemCache() {
         s_avatarMemCache.clear();
         s_mediaMemCache.clear();
     }
+    trimTransientCaches();
+}
+
+void AvatarImageProvider::trimTransientCaches() {
     {
         QMutexLocker tl(&s_tooLargeMutex);
         s_tooLargeUrls.clear();

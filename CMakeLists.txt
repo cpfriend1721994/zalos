@@ -561,6 +561,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZMenuDivider.qml
         src/qml/common/ZMenuHeader.qml
         src/qml/common/ZPopupMenu.qml
+        src/qml/common/ZHoverCloseTimer.qml
         src/qml/common/ZPopup.qml
         src/qml/common/ZDialog.qml
         src/qml/common/ZScrollBar.qml
@@ -572,6 +573,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZTextArea.qml
         src/qml/common/ZTip.qml
         src/qml/common/ZKeyList.qml
+        src/qml/common/ZMultiPickList.qml
         src/qml/chat/ImageViewer.qml
         src/qml/common/ImageViewerState.qml
         src/qml/common/ZSwitch.qml
@@ -694,9 +696,16 @@ if(BUILD_TESTING)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test QuickTest CorePrivate QmlPrivate)
 
+    add_library(zalos_test_pch OBJECT tests/test_pch.cpp)
+    target_compile_definitions(zalos_test_pch PUBLIC ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+    target_include_directories(zalos_test_pch PUBLIC .)
+    target_link_libraries(zalos_test_pch PUBLIC zalos_app Qt6::Test)
+    target_precompile_headers(zalos_test_pch PRIVATE src/core/pch.h)
+
     add_executable(test_pc_backup tests/test_pc_backup.cpp)
     target_include_directories(test_pc_backup PRIVATE src src/core)
     target_link_libraries(test_pc_backup PRIVATE zalos_core_common Qt6::Core Qt6::Test OpenSSL::Crypto)
+    target_precompile_headers(test_pc_backup REUSE_FROM zalos_test_pch)
     add_test(NAME test_pc_backup COMMAND test_pc_backup)
     
     add_executable(test_crypto
@@ -712,11 +721,13 @@ if(BUILD_TESTING)
         PkgConfig::ZSTD
         ${CMAKE_DL_LIBS}
     )
+    target_precompile_headers(test_crypto REUSE_FROM zalos_test_pch)
     add_test(NAME test_crypto COMMAND test_crypto)
 
     add_executable(test_qr_encoder tests/test_qr_encoder.cpp)
     target_include_directories(test_qr_encoder PRIVATE src src/core)
     target_link_libraries(test_qr_encoder PRIVATE zalos_core_common Qt6::Core Qt6::Test)
+    target_precompile_headers(test_qr_encoder REUSE_FROM zalos_test_pch)
     add_test(NAME test_qr_encoder COMMAND test_qr_encoder)
 
     add_executable(test_models
@@ -729,6 +740,7 @@ if(BUILD_TESTING)
         Qt6::Qml
         Qt6::Test
     )
+    target_precompile_headers(test_models REUSE_FROM zalos_test_pch)
     add_test(NAME test_models COMMAND test_models)
 
     add_executable(test_protocol
@@ -742,6 +754,7 @@ if(BUILD_TESTING)
         OpenSSL::Crypto
         ZLIB::ZLIB
     )
+    target_precompile_headers(test_protocol REUSE_FROM zalos_test_pch)
     add_test(NAME test_protocol COMMAND test_protocol)
 
     add_executable(test_errors
@@ -753,6 +766,7 @@ if(BUILD_TESTING)
         Qt6::Core
         Qt6::Test
     )
+    target_precompile_headers(test_errors REUSE_FROM zalos_test_pch)
     add_test(NAME test_errors COMMAND test_errors)
 
     add_executable(test_sync_v2
@@ -767,13 +781,16 @@ if(BUILD_TESTING)
         OpenSSL::Crypto
         PkgConfig::ZSTD
     )
+    target_precompile_headers(test_sync_v2 REUSE_FROM zalos_test_pch)
     add_test(NAME test_sync_v2 COMMAND test_sync_v2)
 
-    add_library(zalos_test_pch OBJECT tests/test_pch.cpp)
-    target_compile_definitions(zalos_test_pch PUBLIC ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
-    target_include_directories(zalos_test_pch PUBLIC .)
-    target_link_libraries(zalos_test_pch PUBLIC zalos_app Qt6::Test)
-    target_precompile_headers(zalos_test_pch PRIVATE src/core/pch.h)
+    foreach(zalos_unit_test IN ITEMS test_pc_backup test_crypto test_qr_encoder test_models test_protocol test_errors test_sync_v2)
+        target_compile_definitions(${zalos_unit_test} PRIVATE
+            ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+            ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+            ZALOS_APP_VERSION="${PROJECT_VERSION}"
+            ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
+    endforeach()
 
     foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
@@ -804,7 +821,10 @@ if(BUILD_TESTING)
     add_test(NAME test_system_ui_3 COMMAND test_system --suite=ui --shard=3/4)
     add_test(NAME test_system_chat COMMAND test_system --suite=chat)
     add_test(NAME test_system_social COMMAND test_system --suite=social)
-    add_test(NAME test_system_data COMMAND test_system --suite=data)
+    add_test(NAME test_system_data_0 COMMAND test_system --suite=data)
+    add_test(NAME test_system_data_1 COMMAND test_system --suite=data)
+    set_tests_properties(test_system_data_0 PROPERTIES ENVIRONMENT "ZALOS_TEST_SHARD=0/2")
+    set_tests_properties(test_system_data_1 PROPERTIES ENVIRONMENT "ZALOS_TEST_SHARD=1/2")
     add_test(NAME test_system_call COMMAND test_system --suite=call)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
@@ -821,16 +841,16 @@ if(BUILD_TESTING)
     add_test(NAME text_invariants COMMAND test_qml_gates textInvariants)
     find_program(ZALOS_CPPCHECK cppcheck)
     if(ZALOS_CPPCHECK)
-        cmake_host_system_information(RESULT ZALOS_CPPCHECK_JOBS QUERY NUMBER_OF_LOGICAL_CORES)
         set(ZALOS_CPPCHECK_CACHE "${CMAKE_CURRENT_BINARY_DIR}/cppcheck-cache")
         file(MAKE_DIRECTORY "${ZALOS_CPPCHECK_CACHE}")
-        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} -j ${ZALOS_CPPCHECK_JOBS} --cppcheck-build-dir=${ZALOS_CPPCHECK_CACHE}
+        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} -j4 --cppcheck-build-dir=${ZALOS_CPPCHECK_CACHE}
             --std=c++20 --library=qt --library=posix
             --enable=warning,portability --inline-suppr --suppress=missingIncludeSystem --suppress=unmatchedSuppression
             --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
             --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core
             "-DZALOS_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"" "-DZALOS_APP_VERSION=\"${PROJECT_VERSION}\"" "-DZALOS_CALL_BUILD_PATH=\"zalos-call\""
             ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
+        set_tests_properties(cppcheck_core PROPERTIES PROCESSORS 4)
     endif()
     add_test(NAME ui_visual_diff COMMAND test_qml_gates uiVisualDiff)
 

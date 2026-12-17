@@ -34,6 +34,7 @@ public:
     static bool lookupMemCache(const QString& key, QImage* out);
     static void insertMemCache(const QString& key, const QImage& image);
     static void clearMemCache();
+    static void trimTransientCaches();
     static void setLocalMediaResolver(std::function<QString(const QString&)> resolver);
     static QString resolveLocalMedia(const QString& url);
 

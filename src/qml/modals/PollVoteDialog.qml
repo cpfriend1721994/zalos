@@ -57,7 +57,11 @@ Item {
     }
     function submit(): void {
         if (!draft.canSubmit()) return;
-        ZaloClient.submitPollChoices(root.pollId, draft.selectedIds(), draft.addedTexts, draft.addedVotes());
+        const pid = root.pollId;
+        const selected = draft.selectedIds();
+        const addedTexts = draft.addedTexts;
+        const addedVotes = draft.addedVotes();
+        ZaloClient.submitPollChoices(pid, selected, addedTexts, addedVotes);
         draft.markClean();
         draft.clearAdded();
         ZaloClient.closePollDialog();

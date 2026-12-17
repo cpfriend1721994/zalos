@@ -1,25 +1,24 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
 Item {
     id: root
     readonly property string groupId: ZaloClient.ui.groupCallPickerId
-    visible: root.groupId.length > 0
+    visible: root.groupId !== ""
     anchors.fill: parent
     z: 200
 
     readonly property int maxOthers: 7
     readonly property int memberCount: memberRoster.allCount
-    readonly property IdSet selectedMembers: IdSet {}
-    readonly property int selectedCount: root.selectedMembers.count
+    readonly property int selectedCount: picker.selectedCount
     MemberRoster {
         id: memberRoster
     }
     property string filterText: ""
     readonly property bool canCall: root.selectedCount > 0
+    readonly property int visibleRows: Math.max(3, Math.min(7, picker.count))
 
     function loadMembers(): void {
         memberRoster.setAll(ZaloClient.groupMembers(root.groupId));
@@ -30,17 +29,12 @@ Item {
         memberRoster.filterByName(root.filterText);
     }
 
-    function toggleMember(id: string): void {
-        if (!root.selectedMembers.contains(id) && root.selectedCount >= root.maxOthers) return;
-        root.selectedMembers.toggle(id);
-    }
-
     function resetState(): void {
         root.filterText = "";
-        searchInput.text = "";
+        picker.clearSearch();
         root.loadMembers();
-        if (memberRoster.allCount <= root.maxOthers) root.selectedMembers.replace(memberRoster.ids());
-        else root.selectedMembers.clear();
+        if (memberRoster.allCount <= root.maxOthers) picker.replaceSelection(memberRoster.ids());
+        else picker.clearSelection();
     }
 
     function closeModal(): void {
@@ -49,8 +43,8 @@ Item {
 
     function submit(): void {
         if (!root.canCall) return;
-        var gid = root.groupId;
-        var ids = root.selectedMembers.ids();
+        const gid = root.groupId;
+        const ids = picker.selectedIds();
         root.closeModal();
         ZaloClient.startGroupCallWith(gid, ids);
     }
@@ -78,86 +72,33 @@ Item {
         headerDivider: true
         onCloseRequested: root.closeModal()
 
-        ZSearchField {
-            id: searchInput
+        ZMultiPickList {
+            id: picker
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(36)
-            cornerRadius: Theme.dp(8)
-            fillColor: ThemeManager.hoverColor
-            idleBorderColor: ThemeManager.borderColor
-            font.pixelSize: Theme.fontSmall
-            placeholderText: I18n.t("Tìm thành viên theo tên", "Search members by name")
-            placeholderTextColor: ThemeManager.secondaryTextColor
-            placeholderOnFocus: false
+            Layout.fillHeight: true
+            maxCount: root.maxOthers
+            searchCornerRadius: Theme.dp(8)
+            searchFillColor: ThemeManager.hoverColor
+            searchIdleBorderColor: ThemeManager.borderColor
+            searchFontPixelSize: Theme.fontSmall
+            searchPlaceholder: I18n.t("Tìm thành viên theo tên", "Search members by name")
+            searchPlaceholderTextColor: ThemeManager.secondaryTextColor
+            listPreferredHeight: root.visibleRows * picker.rowHeight + (root.visibleRows - 1) * picker.listSpacing
+            model: memberRoster.shown
+            emptyObjectName: "groupCallPickerEmptyState"
+            emptyBusy: root.memberCount === 0 && ZaloClient.currentConversationMemberCount > 1
+            emptyIconName: root.memberCount === 0 ? "group" : "search"
+            emptyTitle: root.memberCount === 0
+                        ? (ZaloClient.currentConversationMemberCount > 1
+                           ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
+                           : I18n.t("Không có thành viên khác trong nhóm", "No other members in this group"))
+                        : I18n.t("Không tìm thấy thành viên phù hợp", "No matching members")
+            showFooter: true
+            showFooterDivider: true
             onSearchRequested: function(query: string): void {
                 root.filterText = query;
                 root.updateFilter();
             }
-        }
-
-        Item {
-            id: memberListBox
-            readonly property real rowHeight: Theme.dp(52)
-            readonly property int visibleRows: Math.max(3, Math.min(7, memberListView.count))
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 80
-            Layout.preferredHeight: memberListBox.visibleRows * memberListBox.rowHeight + (memberListBox.visibleRows - 1) * memberListView.spacing
-
-            ListView {
-                id: memberListView
-                anchors.fill: memberListBox
-                clip: true
-                reuseItems: true
-                spacing: 2
-                model: memberRoster.shown
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-
-                delegate: ZPickRow {
-                    id: memberRow
-                    required property SocialMemberView modelData
-                    readonly property string memberId: modelData.id
-                    readonly property bool selected: root.selectedMembers.count > 0 && root.selectedMembers.contains(memberRow.memberId)
-                    readonly property bool blocked: !memberRow.selected && root.selectedCount >= root.maxOthers
-                    width: memberListView.width
-                    height: Math.max(memberListBox.rowHeight, memberRow.contentImplicitHeight + Theme.dp(10))
-                    radius: Theme.dp(8)
-                    opacity: memberRow.blocked ? 0.5 : 1.0
-                    interactive: !memberRow.blocked
-                    checked: memberRow.selected
-                    avatarUrl: memberRow.modelData.avatar
-                    name: memberRow.modelData.name
-                    avatarSize: 36
-                    horizontalInset: Theme.dp(8)
-                    itemSpacing: Theme.dp(12)
-                    onToggled: root.toggleMember(memberRow.memberId)
-                }
-            }
-
-            ZEmptyState {
-                objectName: "groupCallPickerEmptyState"
-                visible: memberListView.count === 0
-                anchors.centerIn: memberListBox
-                width: Math.min(memberListView.width - 32, 320)
-                busy: root.memberCount === 0 && ZaloClient.currentConversationMemberCount > 1
-                iconName: root.memberCount === 0 ? "group" : "search"
-                title: root.memberCount === 0
-                       ? (ZaloClient.currentConversationMemberCount > 1
-                          ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
-                          : I18n.t("Không có thành viên khác trong nhóm", "No other members in this group"))
-                       : I18n.t("Không tìm thấy thành viên phù hợp", "No matching members")
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: ThemeManager.borderColor
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
 
             ZText {
                 Layout.fillWidth: true

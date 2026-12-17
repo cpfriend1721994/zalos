@@ -82,9 +82,7 @@ public:
     bool english() const { return m_english; }
     void setEnglish(bool english);
 
-    Q_INVOKABLE void setItems(const QVariantList& items, const QString& defaultCategory = QString());
     Q_INVOKABLE void setCategoryItems(const QString& category, const QVariantList& items);
-    Q_INVOKABLE void clearCategory(const QString& category);
     Q_INVOKABLE void clear();
     Q_INVOKABLE int countForCategory(const QString& category) const;
     Q_INVOKABLE QString idAt(int row) const;

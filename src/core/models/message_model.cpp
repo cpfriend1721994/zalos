@@ -309,6 +309,10 @@ void MessageModel::invalidateRichText(const QString& msgId) {
     if (!msgId.isEmpty()) m_richTextLru.remove(msgId);
 }
 
+void MessageModel::clearRichTextCache() {
+    m_richTextLru.clear();
+}
+
 void MessageModel::refreshRunsAround(int row) {
     if (m_items.isEmpty()) return;
     const int last = int(m_items.size()) - 1;

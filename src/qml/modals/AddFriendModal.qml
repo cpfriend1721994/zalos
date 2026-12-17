@@ -44,12 +44,14 @@ Item {
 
     function refreshLocalMatches(): void {
         const q = TextUtils.trimmed(searchInput.text);
+        const social = ZaloClient.social;
         if (q === "" || root.searchMode === "phone"
-                || (root.searchMode === "auto" && (ZaloClient.social.looksLikePhone(q) || TextUtils.startsWith(q, "@")))) {
+                || (root.searchMode === "auto" && (social.looksLikePhone(q) || TextUtils.startsWith(q, "@")))) {
             localMatchesModel.clear();
             return;
         }
-        localMatchesModel.setRows(ZaloClient.searchLocalPeople(q));
+        const rows = ZaloClient.searchLocalPeople(q);
+        localMatchesModel.setRows(rows);
     }
 
     function resetState(): void {
@@ -76,7 +78,8 @@ Item {
     }
 
     function searchByUsernameNow(rawText: string): void {
-        const uname = ZaloClient.social.normalizeUsernameQuery(rawText);
+        const social = ZaloClient.social;
+        const uname = social.normalizeUsernameQuery(rawText);
         if (TextUtils.isBlank(uname)) {
             root.searchError = I18n.t("Vui lòng nhập tên người dùng để tìm kiếm.",
                                       "Please enter a username to search.");
@@ -111,9 +114,10 @@ Item {
             return;
         }
 
-        if (root.searchMode === "phone" || ZaloClient.social.looksLikePhone(inputText)) {
-            const digits = ZaloClient.social.phoneDigits(inputText);
-            if (ZaloClient.social.phoneDigitCount(digits) < 9) {
+        const social = ZaloClient.social;
+        if (root.searchMode === "phone" || social.looksLikePhone(inputText)) {
+            const digits = social.phoneDigits(inputText);
+            if (social.phoneDigitCount(digits) < 9) {
                 root.searchError = I18n.t("Số điện thoại không hợp lệ (cần ít nhất 9 số).",
                                           "Invalid phone number (at least 9 digits required).");
                 return;
@@ -151,7 +155,7 @@ Item {
             if (!root.searching)
                 return;
             root.searching = false;
-            const loaded = ok && root.foundProfile.load(profile);
+            const loaded = ok ? root.foundProfile.load(profile) : false;
             if (loaded) {
                 root.hasResult = true;
                 root.searchError = "";

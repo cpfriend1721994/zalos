@@ -193,10 +193,12 @@ private slots:
 
         convModel->setCategoryFilter("");
         convModel->addConversation({
-            "test-1", "Hỗ trợ khách hàng", "Xin chào", "10:00", 0, true, false, "", "priority", ""
+            .id = "test-1", .name = "Hỗ trợ khách hàng", .lastMessage = "Xin chào", .timestampStr = "10:00",
+            .isOnline = true
         });
         convModel->addConversation({
-            "test-2", "Thông báo tiện ích", "Tin mới", "09:00", 0, true, false, "", "other", ""
+            .id = "test-2", .name = "Thông báo tiện ích", .lastMessage = "Tin mới", .timestampStr = "09:00",
+            .category = "other", .isOnline = true
         });
         QCOMPARE(convModel->rowCount(), 2);
 

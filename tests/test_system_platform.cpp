@@ -135,8 +135,6 @@ private slots:
         QCOMPARE(utils.dayKeyLabel(QStringLiteral("2024-03-05"), true), QStringLiteral("05/03/2024"));
         QCOMPARE(utils.dayKeyLabel(QString(), true), QString());
         QCOMPARE(utils.dayKeyLabel(QStringLiteral("bad"), true), QStringLiteral("bad"));
-        QCOMPARE(utils.toggledString({QStringLiteral("a"), QStringLiteral("b")}, QStringLiteral("a")), QStringList{QStringLiteral("b")});
-        QCOMPARE(utils.toggledString({QStringLiteral("a")}, QStringLiteral("c")), (QStringList{QStringLiteral("a"), QStringLiteral("c")}));
         const QVariantList usageRows{QVariantMap{{QStringLiteral("id"), QStringLiteral("a")}, {QStringLiteral("bytes"), 10.0}},
                                      QVariantMap{{QStringLiteral("id"), QString()}, {QStringLiteral("bytes"), 5.0}},
                                      QVariantMap{{QStringLiteral("id"), QStringLiteral("b")}, {QStringLiteral("bytes"), 7.0}}};
@@ -145,10 +143,6 @@ private slots:
         QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {QStringLiteral("b"), QStringLiteral("a")}, QStringLiteral("bytes")), 17.0);
         QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {QStringLiteral("z")}, QStringLiteral("bytes")), 0.0);
         QCOMPARE(utils.sumForIds(usageRows, QStringLiteral("id"), {}, QStringLiteral("bytes")), 0.0);
-        QCOMPARE(utils.toggledInt({1, 2, 1}, 1), QVariantList{2});
-        QCOMPARE(utils.toggledInt({2}, 3), (QVariantList{2, 3}));
-        QCOMPARE(utils.exclusiveInt({4}, 4), QVariantList{});
-        QCOMPARE(utils.exclusiveInt({4}, 5), QVariantList{5});
         QCOMPARE(utils.indexRange(3), (QList<int>{0, 1, 2}));
         QCOMPARE(utils.indexRange(0), QList<int>{});
         QCOMPARE(utils.toggledIndex({0, 2}, 2), QList<int>{0});
@@ -270,8 +264,8 @@ private slots:
             client.voiceRecorder()->refreshAvailability();
             QCOMPARE(client.voiceRecorder()->unavailableReason(), QStringLiteral("no_multimedia"));
             QVERIFY(!Zalos::Core::Call::CameraSender::cameraAvailable());
-            QVERIFY(client.calls()->cameraDevices().isEmpty());
-            QVERIFY(client.calls()->audioInputDevices().isEmpty());
+            QCOMPARE(client.calls()->deviceLabels(QStringLiteral("cam"), QString()), QStringList{QString()});
+            QCOMPARE(client.calls()->deviceLabels(QStringLiteral("mic"), QString()), QStringList{QString()});
         }
         qunsetenv("ZALOS_NO_MULTIMEDIA");
     }
@@ -1946,7 +1940,7 @@ private slots:
             ZaloClient client;
             client.calls()->refreshDevicesAsync();
             QTest::qWait(50);
-            QVERIFY(client.calls()->audioInputDevices().size() >= 0);
+            QVERIFY(client.calls()->deviceLabels(QStringLiteral("mic"), QString()).size() >= 0);
         }
     }
 
@@ -2395,11 +2389,6 @@ private slots:
         svc.closePreview();
         QVERIFY(!svc.previewOpen());
         QVERIFY(!QFile::exists(firstPath));
-
-        svc.captureZalosWindowRegion();
-        QTRY_VERIFY_WITH_TIMEOUT(svc.previewOpen(), 3000);
-        QCOMPARE(svc.captureMode(), QStringLiteral("window_region"));
-        svc.closePreview();
 
         svc.captureChatArea(0);
         QTRY_VERIFY_WITH_TIMEOUT(svc.previewOpen(), 3000);

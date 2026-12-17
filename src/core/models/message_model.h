@@ -26,33 +26,33 @@ struct MessageItem {
     QString senderName;
     QString text;
     QString timeStr;
-    qint64 expireOn{0};
     QString reaction;
     QString messageType{QStringLiteral("text")};
     QString mediaUrl;
-    qint64 ts{0};
     QString senderId;
     QString senderAvatar;
     QString status;
-    QVariantMap pollData;
     QString cliMsgId;
     QString quoteMsgId;
     QString quoteSender;
     QString quoteText;
     QString href;
-    qint64 fileSize{0};
-    QVector<MessageMention> mentions;
+    QVariantMap pollData;
     QVariantMap extra;
+    QVector<MessageMention> mentions;
     QStringList seenUids;
     mutable QString layoutIdCache;
+    qint64 expireOn{0};
+    qint64 ts{0};
+    qint64 fileSize{0};
     mutable qint64 dayCache{-1};
+    mutable qint16 jumboCache{-1};
     bool isMine{false};
     bool isE2EE{false};
     bool isForwarded{false};
     bool isRecalled{false};
     bool pollCard{true};
     mutable bool layoutIdCached{false};
-    mutable qint16 jumboCache{-1};
     void invalidateDerived() const {
         jumboCache = -1;
         layoutIdCached = false;
@@ -123,6 +123,7 @@ public:
     void resetRunStarts(int fromRow);
     void invalidateRichText();
     void invalidateRichText(const QString& msgId);
+    void clearRichTextCache();
     static constexpr int kMaxRowMoves = 32;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;

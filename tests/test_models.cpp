@@ -889,7 +889,8 @@ private slots:
         QCOMPARE(model.totalUnreadCount(), 0);
 
         model.addConversation({
-            "conv-1", "Hội bạn", "Xin chào", "10:00", 2, true, false, "", "priority", ""
+            .id = "conv-1", .name = "Hội bạn", .lastMessage = "Xin chào", .timestampStr = "10:00",
+            .unreadCount = 2, .isOnline = true
         });
         QCOMPARE(model.rowCount(), 1);
         QCOMPARE(model.totalUnreadCount(), 2);
@@ -900,7 +901,8 @@ private slots:
     void testConversationClearUnread() {
         ConversationModel model;
         model.addConversation({
-            "conv-1", "Hội bạn", "Xin chào", "10:00", 2, true, false, "", "priority", ""
+            .id = "conv-1", .name = "Hội bạn", .lastMessage = "Xin chào", .timestampStr = "10:00",
+            .unreadCount = 2, .isOnline = true
         });
         QCOMPARE(model.totalUnreadCount(), 2);
         model.clearUnread("conv-1");

@@ -78,9 +78,11 @@ Rectangle {
 
     function showItemMenu(msgId: string, card: Item, mx: real, my: real): void {
         ZaloClient.cloudItems.prepareMenu(msgId);
-        const p = card.mapToItem(root, mx, my);
-        itemMenu.x = Math.max(8, Math.min(p.x, root.width - itemMenu.width - 8));
-        itemMenu.y = Math.max(8, Math.min(p.y, root.height - itemMenu.height - 8));
+        const w = itemMenu.width;
+        const h = itemMenu.height;
+        const pos = PopupPlacement.placeAtItem(card, root, w, h, mx, my, false);
+        itemMenu.x = pos.x;
+        itemMenu.y = pos.y;
         itemMenu.open();
     }
 

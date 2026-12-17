@@ -61,30 +61,13 @@ ZPopupMenu {
         if (sub === null) return;
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const gap = Theme.dp(4);
-        const dp6 = Theme.dp(6);
-        const overlayW = overlay.width;
-        const overlayH = overlay.height;
-        const menuOrigin = messageMenu.contentItem.mapToItem(overlay, -messageMenu.leftPadding, 0);
-        const parentX = menuOrigin.x;
-        const parentW = messageMenu.width;
+        const parentMenu = messageMenu.background;
         const subW = Math.max(sub.width, sub.implicitWidth);
         const subH = Math.max(sub.height, sub.implicitHeight);
-        const p = mapMenuRow.mapToItem(overlay, 0, 0);
-        const rightX = parentX + parentW + gap;
-        const leftX = parentX - subW - gap;
-        if (rightX + subW <= overlayW - 8) {
-            sub.x = rightX;
-        } else if (leftX >= 8) {
-            sub.x = leftX;
-        } else if (parentW + gap + subW <= overlayW - 16) {
-            const shiftedX = Math.max(8, overlayW - 8 - subW - gap - parentW);
-            messageMenu.x -= (parentX - shiftedX);
-            sub.x = shiftedX + parentW + gap;
-        } else {
-            sub.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
-        }
-        sub.y = Math.max(8, Math.min(p.y - dp6, overlayH - subH - 8));
+        const overlap = -Theme.dp(4);
+        const pos = PopupPlacement.placeSubMenu(parentMenu, mapMenuRow, overlay, subW, subH, overlap);
+        sub.x = pos.x;
+        sub.y = pos.y;
     }
 
     function openMapSubMenu(): void {

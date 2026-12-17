@@ -301,8 +301,10 @@ void TestQmlGates::qmlStyle() {
 }
 
 void TestQmlGates::qmlAotCoverage() {
+    const QString envDir = qEnvironmentVariable("ZALOS_AOTSTATS_DIR");
+    const QString aotDir = envDir.isEmpty() ? (QStringLiteral(ZALOS_BUILD_DIR) + QStringLiteral("/.rcc/qmlcache")) : envDir;
     QStringList files;
-    QDirIterator it(QStringLiteral(ZALOS_BUILD_DIR) + QStringLiteral("/.rcc/qmlcache"), {QStringLiteral("*.aotstats")},
+    QDirIterator it(aotDir, {QStringLiteral("*.aotstats")},
                     QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) files << it.next();
     QVERIFY2(!files.isEmpty(), "no .aotstats found: build the zalos target first");

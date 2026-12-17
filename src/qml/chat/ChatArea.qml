@@ -232,12 +232,15 @@ Rectangle {
     }
     function placeComposerMore(menu: ComposerMoreMenu, anchor: Item): void {
         if (root.composerCompact || !anchor || !anchor.visible) return;
-        const p = root.mappedPoint(anchor, 0, 0);
+        const px = PopupPlacement.mapX(anchor, root, 0, 0);
+        const py = PopupPlacement.mapY(anchor, root, 0, 0);
         const h = Math.max(menu.height, menu.implicitHeight);
         const w = menu.width;
-        const x = p.x + w > root.chatColumnWidth - Theme.menuGap ? p.x - w : p.x;
-        menu.anchoredX = Math.max(8, Math.min(x, root.chatColumnWidth - w - Theme.menuGap));
-        menu.anchoredY = Math.max(8, Math.min(p.y - h - Theme.menuGap, root.height - h - 8));
+        const x = px + w > root.chatColumnWidth - Theme.menuGap ? px - w : px;
+        const ax = Math.max(8, Math.min(x, root.chatColumnWidth - w - Theme.menuGap));
+        const ay = Math.max(8, Math.min(py - h - Theme.menuGap, root.height - h - 8));
+        menu.anchoredX = ax;
+        menu.anchoredY = ay;
     }
     function openComposerMore(anchor: Item): void {
         root.ensureComposerMore();
@@ -416,19 +419,21 @@ Rectangle {
         ZaloClient.requestReveal(msgId);
     }
     function showRevealedRow(row: int, msgId: string): void {
+        const rowMsgId = ZaloClient.messageModel.messageIdAt(row);
+        const targetId = rowMsgId !== "" ? rowMsgId : msgId;
         messageList.stickToBottom = false;
         root.revealMessageAtRow(row);
-        const rowMsgId = ZaloClient.messageModel.messageIdAt(row);
-        root.flashMessage(rowMsgId !== "" ? rowMsgId : msgId);
+        root.flashMessage(targetId);
     }
     function onRevealDone(msgId: string, outcome: int): void {
         if (root.revealKind === "" || msgId !== root.revealMsgId) return;
         const kind = root.revealKind;
         const row = ZaloClient.messageModel.rowOfMessage(msgId);
         if (row < 0 && kind === "jump" && root.revealCliMsgId !== "") {
-            root.revealMsgId = root.revealCliMsgId;
+            const cliId = root.revealCliMsgId;
+            root.revealMsgId = cliId;
             root.revealCliMsgId = "";
-            ZaloClient.requestReveal(root.revealMsgId);
+            ZaloClient.requestReveal(cliId);
             return;
         }
         root.revealKind = "";
@@ -442,12 +447,16 @@ Rectangle {
         }
         if (row < 0) {
             if (kind === "jump") {
-                ZaloClient.showNotice(I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
-                                             "This message is not in the history stored on this device."));
+                const notice = I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
+                                      "This message is not in the history stored on this device.");
+                ZaloClient.showNotice(notice);
             }
             return;
         }
-        if (kind === "found") root.foundMsgId = ZaloClient.messageModel.messageIdAt(row) || msgId;
+        if (kind === "found") {
+            const foundId = ZaloClient.messageModel.messageIdAt(row);
+            root.foundMsgId = foundId !== "" ? foundId : msgId;
+        }
         root.showRevealedRow(row, msgId);
         if (kind !== "jump") return;
         if (root.revealAction === "closePin") {
@@ -598,9 +607,10 @@ Rectangle {
 
         if (attCount > 0) {
             const hasText = trimmed !== "";
-            if (attCount === 1 && hasText && draftAttachments.rows.isImageAt(0)
+            const rows = draftAttachments.rows;
+            if (attCount === 1 && hasText && rows.isImageAt(0)
                     && ZaloClient.textFitsOneMessage(trimmed, styles)) {
-                const firstUrl = draftAttachments.rows.urlAt(0);
+                const firstUrl = rows.urlAt(0);
                 ZaloClient.sendFile(firstUrl, trimmed);
             } else {
                 if (hasText) {
@@ -608,7 +618,10 @@ Rectangle {
                     if (!ZaloClient.sendComposedMessage(text, mentions, styles)) return;
                 }
                 const urls = [];
-                for (let i = 0; i < attCount; ++i) urls.push(draftAttachments.rows.urlAt(i));
+                for (let i = 0; i < attCount; ++i) {
+                    const url = rows.urlAt(i);
+                    urls.push(url);
+                }
                 ZaloClient.sendPhotoAlbum(urls);
             }
             draftAttachments.clear();
@@ -671,7 +684,10 @@ Rectangle {
         return ZaloClient.messageModel.mediaItems();
     }
     function openViewer(msgId: string): void {
-        ImageViewerState.show(root.mediaItemsOf(), Math.max(0, ZaloClient.messageModel.mediaIndexOf(msgId)));
+        const items = root.mediaItemsOf();
+        const idx = ZaloClient.messageModel.mediaIndexOf(msgId);
+        const start = Math.max(0, idx);
+        ImageViewerState.show(items, start);
     }
 
     Shortcut {
@@ -679,14 +695,17 @@ Rectangle {
         enabled: root.visible
         onActivated: root.openSearch()
     }
+    function revealAndFlash(row: int, msgId: string): void {
+        messageList.stickToBottom = false;
+        root.revealMessageAtRow(row);
+        root.flashMessage(msgId);
+    }
     function stepReply(direction: int): void {
         const id = root.stepReplyId(direction);
         if (id !== "") {
             const row = ZaloClient.messageModel.rowOfMessage(id);
             if (row >= 0) {
-                messageList.stickToBottom = false;
-                root.revealMessageAtRow(row);
-                root.flashMessage(id);
+                root.revealAndFlash(row, id);
             }
         } else if (direction > 0) {
             messageList.scrollToEnd();

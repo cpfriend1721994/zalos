@@ -167,6 +167,7 @@ public:
     static QJsonObject decodeRaw(const QVariant& stored);
     static QJsonObject recalledRaw(const QJsonObject& raw);
     void maintenance();
+    void shrinkMemory();
     bool markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
     bool deleteMessage(const QString& msgId);
     struct Tombstone {

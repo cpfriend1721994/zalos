@@ -88,7 +88,16 @@ Item {
     property bool friendRequestPending: false
     readonly property color profileNameInk: ThemeManager.textColor
     readonly property bool nameOnCover: ZaloClient.profileCover !== ""
-    readonly property color profileNameHalo: ZaloClient.coverHaloFor(root.profileNameInk)
+    function linearChannel(c: real): real {
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+    function coverHaloFor(ink: color): color {
+        const lum = 0.2126 * root.linearChannel(ink.r)
+                  + 0.7152 * root.linearChannel(ink.g)
+                  + 0.0722 * root.linearChannel(ink.b);
+        return lum > 0.3 ? Qt.rgba(0, 0, 0, 115 / 255) : Qt.rgba(1, 1, 1, 140 / 255);
+    }
+    readonly property color profileNameHalo: root.coverHaloFor(root.profileNameInk)
 
     Connections {
         target: ZaloClient

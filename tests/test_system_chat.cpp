@@ -733,10 +733,12 @@ private slots:
     void testConversationSearchFeature() {
         ConversationModel model;
         model.addConversation({
-            "ht-1", "Hỗ trợ khách hàng", "Xin chào", "10:00", 0, true, false, "", "priority", ""
+            .id = "ht-1", .name = "Hỗ trợ khách hàng", .lastMessage = "Xin chào", .timestampStr = "10:00",
+            .isOnline = true
         });
         model.addConversation({
-            "ht-2", "Nhóm bạn thân", "Đi ăn nhé", "11:00", 0, true, false, "", "priority", ""
+            .id = "ht-2", .name = "Nhóm bạn thân", .lastMessage = "Đi ăn nhé", .timestampStr = "11:00",
+            .isOnline = true
         });
         QVERIFY(model.rowCount() > 0);
 
@@ -753,7 +755,8 @@ private slots:
         QCOMPARE(model.rowCount(), 2);
 
         model.addConversation({
-            "g-cl", "Fixture Nhóm Cầu Lông Đầm", "Mai đánh cầu nhé", "12:00", 0, true, false, "", "priority", ""
+            .id = "g-cl", .name = "Fixture Nhóm Cầu Lông Đầm", .lastMessage = "Mai đánh cầu nhé", .timestampStr = "12:00",
+            .isOnline = true
         });
         auto has = [&model](const QString& id) {
             for (int r = 0; r < model.rowCount(); ++r)
@@ -765,7 +768,7 @@ private slots:
             QVERIFY2(has("g-cl"), q);
         }
         model.addConversation({
-            "u-noname", "", "", "12:30", 0, false, false, "", "priority", ""
+            .id = "u-noname", .timestampStr = "12:30"
         });
         for (const char* q : {"nguoi dung zalo", "Người dùng", "zalo user"}) {
             model.setSearchFilter(QString::fromUtf8(q));
@@ -899,8 +902,8 @@ private slots:
         for (const char* bad : {"2469", "24680", "246", "abcd", ""}) QVERIFY2(!client.hiddenChats()->attemptPin(bad), bad);
 
         auto* model = client.conversationModel();
-        model->addConversation({"u-hide-a", "Fixture Hidden Friend", "fixture secret words", "10:00", 0, false, false, "", "priority", ""});
-        model->addConversation({"u-hide-b", "Fixture Visible Friend", "fixture hello", "10:01", 0, false, false, "", "priority", ""});
+        model->addConversation({.id = "u-hide-a", .name = "Fixture Hidden Friend", .lastMessage = "fixture secret words", .timestampStr = "10:00"});
+        model->addConversation({.id = "u-hide-b", .name = "Fixture Visible Friend", .lastMessage = "fixture hello", .timestampStr = "10:01"});
         model->setUnreadCount("u-hide-a", 3);
         model->setUnreadCount("u-hide-b", 2);
         QCOMPARE(model->totalUnreadCount(), 5);

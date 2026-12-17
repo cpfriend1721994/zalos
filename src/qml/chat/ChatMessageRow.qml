@@ -174,10 +174,12 @@ Item {
         onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
         onLongPressed: {
             if (msgRow.isRecalled) return;
-            const px = PopupPlacement.mapX(msgRow, bubbleRect, point.position.x, point.position.y);
-            const py = PopupPlacement.mapY(msgRow, bubbleRect, point.position.x, point.position.y);
+            const lx = point.position.x;
+            const ly = point.position.y;
+            const info = msgRow.menuInfo();
+            const pos = PopupPlacement.mapToOverlay(msgRow, bubbleRect, lx, ly);
             msgRow.touchActionRequested("");
-            msgRow.openMessageMenuRequested(bubbleRect, msgRow.menuInfo(), px, py);
+            msgRow.openMessageMenuRequested(bubbleRect, info, pos.x, pos.y);
         }
     }
 

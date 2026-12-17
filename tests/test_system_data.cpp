@@ -38,7 +38,7 @@ private slots:
                                   {"setting", QJsonObject{{"lockSendMsg", 1}}}}}});
         auto* model = client.conversationModel();
         for (const char* id : {"g-ro", "g-dis", "g-lock", "g-own", "g-left"})
-            model->addConversation({QString::fromLatin1(id), "Fixture", "fixture", "10:00", 0, false, false, "", "priority", ""});
+            model->addConversation({.id = QString::fromLatin1(id), .name = "Fixture", .lastMessage = "fixture", .timestampStr = "10:00"});
         auto noticeIn = [&client](const QString& thread, const QString& text) {
             client.selectConversation(thread, "Fixture", "");
             auto* m = client.messageModel();
@@ -3902,9 +3902,10 @@ private slots:
         ZaloOfflineStore store;
         store.bindOwner(QStringLiteral("u-zstd-test"));
         store.clearCache();
-        store.saveConversation({QStringLiteral("conv-zstd-1"), QStringLiteral("Fixture Zstd"),
-                                QStringLiteral("hi"), QStringLiteral("10:00"), 0, false, false,
-                                QString(), QStringLiteral("priority"), QString()});
+        store.saveConversation({.id = QStringLiteral("conv-zstd-1"),
+                                .name = QStringLiteral("Fixture Zstd"),
+                                .lastMessage = QStringLiteral("hi"),
+                                .timestampStr = QStringLiteral("10:00")});
 
         Zalos::Core::Models::MessageItem item;
         item.id = QStringLiteral("msg-zstd-1");
@@ -3957,7 +3958,40 @@ private slots:
 int runDataTests(int argc, char** argv) {
     TestSystemData test;
     if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
-    return QTest::qExec(&test, argc, argv);
+    int shard = 0;
+    int shards = 1;
+    const QString shardEnv = qEnvironmentVariable("ZALOS_TEST_SHARD");
+    const QStringList parts = shardEnv.split(QLatin1Char('/'));
+    if (parts.size() == 2) {
+        bool ok0 = false;
+        bool ok1 = false;
+        const int s = parts.at(0).toInt(&ok0);
+        const int n = parts.at(1).toInt(&ok1);
+        if (ok0 && ok1 && n > 1 && s >= 0 && s < n) {
+            shard = s;
+            shards = n;
+        }
+    }
+    if (shards <= 1) return QTest::qExec(&test, argc, argv);
+    const QMetaObject* meta = test.metaObject();
+    const QList<QByteArray> heavy{"testReadPointSyncRunsUnderSteadyTraffic", "testHistoryImportMemoryFootprint"};
+    QList<QByteArray> selected;
+    int light = 0;
+    for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
+        const QMetaMethod method = meta->method(i);
+        if (method.methodType() != QMetaMethod::Slot || method.parameterCount() != 0) continue;
+        const QByteArray name(method.name());
+        if (!name.startsWith("test")) continue;
+        const int owner = heavy.indexOf(name);
+        const int slot = owner >= 0 ? owner % shards : light++ % shards;
+        if (slot == shard) selected.append(name);
+    }
+    if (selected.isEmpty()) return 0;
+    std::vector<char*> args;
+    args.push_back(argv[0]);
+    for (QByteArray& name : selected) args.push_back(name.data());
+    int count = static_cast<int>(args.size());
+    return QTest::qExec(&test, count, args.data());
 }
 
 #include "test_system_data.moc"

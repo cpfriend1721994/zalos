@@ -49,12 +49,11 @@ Item {
     }
 
     function retry(): void {
-        const src = root.source;
-        const raw = TextUtils.urlText(src);
+        const raw = TextUtils.urlText(root.source);
         if (raw === "") return;
+        ZaloClient.retryMedia(raw);
         autoRetryTimer.stop();
         root.autoRetryAttempt = 0;
-        ZaloClient.retryMedia(raw);
         img.source = "";
         root.retryCount = root.retryCount + 1;
         img.source = root.resolvedSource;
@@ -80,11 +79,10 @@ Item {
         repeat: false
         onTriggered: {
             if (!root.visible || root.pooled || !UiWindow.showing || img.status !== Image.Error) return;
-            const src = root.source;
-            const raw = TextUtils.urlText(src);
+            const raw = TextUtils.urlText(root.source);
             if (raw === "" || ZaloClient.isMediaTooLarge(raw)) return;
-            root.autoRetryAttempt = root.autoRetryAttempt + 1;
             ZaloClient.retryMedia(raw);
+            root.autoRetryAttempt = root.autoRetryAttempt + 1;
             img.source = "";
             img.source = root.resolvedSource;
         }

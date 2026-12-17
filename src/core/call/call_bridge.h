@@ -262,8 +262,6 @@ public:
     QString selectedCameraId() const { return m_selectedCameraId; }
     int deviceRevision() const { return m_deviceRevision; }
 
-    Q_INVOKABLE QVariantList audioInputDevices() const;
-    Q_INVOKABLE QVariantList cameraDevices() const;
     Q_INVOKABLE QStringList deviceLabels(const QString& kind, const QString& defaultLabel);
     Q_INVOKABLE int deviceIndexOf(const QString& kind, const QString& selectedId);
     Q_INVOKABLE QString deviceIdAt(const QString& kind, int index);
@@ -278,7 +276,6 @@ public:
     Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
     QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
     GroupCallTileModel* groupTiles() const { return m_groupTileModel; }
-    Q_INVOKABLE QVariantList groupTileRows() const;
 
     void setLocalUser(const QString& uid, const QString& name, const QString& avatar);
     void setProfileResolver(std::function<QPair<QString, QString>(const QString& uid)> resolver);

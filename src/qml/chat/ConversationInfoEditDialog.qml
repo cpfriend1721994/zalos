@@ -27,18 +27,24 @@ ZDialog {
         infoEditDialog.open();
     }
 
+    function sameText(a: string, b: string): bool {
+        return a === b;
+    }
+
     function save(): void {
         const cid = ZaloClient.currentConversationId;
         const newName = TextUtils.trimmed(nameField.text);
         const oldName = TextUtils.trimmed(ZaloClient.currentConversationName);
-        if (newName !== oldName) {
+        if (!infoEditDialog.sameText(newName, oldName)) {
             if (ZaloClient.currentConversationIsGroup) {
                 if (newName !== "") ZaloClient.changeGroupName(cid, newName);
             } else {
                 ZaloClient.changeFriendAlias(cid, newName);
             }
         }
-        if (ZaloClient.currentConversationIsGroup && TextUtils.trimmed(descArea.text) !== TextUtils.trimmed(infoEditDialog.groupDesc)) {
+        const newDesc = TextUtils.trimmed(descArea.text);
+        const oldDesc = TextUtils.trimmed(infoEditDialog.groupDesc);
+        if (ZaloClient.currentConversationIsGroup && !infoEditDialog.sameText(newDesc, oldDesc)) {
             ZaloClient.changeGroupDescription(cid, descArea.text);
         }
         if (ZaloClient.currentConversationIsGroup && infoEditDialog.pendingAvatarPath !== "") {

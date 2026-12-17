@@ -17,10 +17,11 @@ ZPopupMenu {
         filterLeaveTimer.restart();
     }
 
-    Timer {
+    ZHoverCloseTimer {
         id: filterLeaveTimer
-        interval: 220
-        onTriggered: if (!typeFilterMenu.triggerHovered && !filterMenuHover.hovered) typeFilterMenu.close()
+        triggerHovered: typeFilterMenu.triggerHovered
+        menuHovered: filterMenuHover.hovered
+        onCloseRequested: typeFilterMenu.close()
     }
 
     width: Math.max(Theme.dp(200), Math.min(typeFilterMenu.maxWidth, Math.max(labelProbe.item ? (labelProbe.item as Item).implicitWidth : 0, typeProbe.item ? (typeProbe.item as Item).implicitWidth : 0) + leftPadding + rightPadding))

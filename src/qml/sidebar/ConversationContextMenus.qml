@@ -83,30 +83,13 @@ Item {
     function positionLabelSubMenu(): void {
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const gap = Theme.dp(4);
-        const dp6 = Theme.dp(6);
-        const overlayW = overlay.width;
-        const overlayH = overlay.height;
-        const parentW = convMenu.width;
+        const parentMenu = convMenu.background;
         const subW = Math.max(labelSubMenu.width, labelSubMenu.implicitWidth);
         const subH = Math.max(labelSubMenu.height, labelSubMenu.implicitHeight);
-        const convOriginX = PopupPlacement.mapX(menus, overlay, convMenu.x, convMenu.y);
-        const convOriginY = PopupPlacement.mapY(menus, overlay, convMenu.x, convMenu.y);
-        const rowOriginY = PopupPlacement.mapY(labelParentRow, overlay, 0, 0);
-        const rightX = convOriginX + parentW + gap;
-        const leftX = convOriginX - subW - gap;
-        if (rightX + subW <= overlayW - 8) {
-            labelSubMenu.x = rightX;
-        } else if (leftX >= 8) {
-            labelSubMenu.x = leftX;
-        } else if (parentW + gap + subW <= overlayW - 16) {
-            const shiftedOverlayX = Math.max(8, overlayW - 8 - subW - gap - parentW);
-            convMenu.x = PopupPlacement.mapX(overlay, menus, shiftedOverlayX, convOriginY);
-            labelSubMenu.x = shiftedOverlayX + parentW + gap;
-        } else {
-            labelSubMenu.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
-        }
-        labelSubMenu.y = Math.max(8, Math.min(rowOriginY - dp6, overlayH - subH - 8));
+        const overlap = -Theme.dp(4);
+        const pos = PopupPlacement.placeSubMenu(parentMenu, labelParentRow, overlay, subW, subH, overlap);
+        labelSubMenu.x = pos.x;
+        labelSubMenu.y = pos.y;
     }
 
     function openLabelSubMenu(): void {
@@ -125,10 +108,11 @@ Item {
         onWidthChanged: if (labelSubMenu.opened) menus.positionLabelSubMenu()
         onHeightChanged: if (labelSubMenu.opened) menus.positionLabelSubMenu()
 
-        Timer {
+        ZHoverCloseTimer {
             id: labelSubLeaveTimer
-            interval: 220
-            onTriggered: if (!labelParentHover.hovered && !labelSubHover.hovered) labelSubMenu.close()
+            triggerHovered: labelParentHover.hovered
+            menuHovered: labelSubHover.hovered
+            onCloseRequested: labelSubMenu.close()
         }
         function scheduleClose(): void {
             labelSubLeaveTimer.restart();

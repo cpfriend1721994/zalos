@@ -90,8 +90,9 @@ Item {
     }
     function create(): void {
         if (root.submitting) return;
-        if (root.problem !== "") {
-            ZaloClient.notice(root.problem);
+        const problem = root.problem;
+        if (problem !== "") {
+            ZaloClient.notice(problem);
             return;
         }
         const ms = root.deadlineMs[root.deadlineIndex];

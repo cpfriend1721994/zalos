@@ -658,9 +658,13 @@ Rectangle {
                         T.ScrollBar.vertical: ZScrollBar {}
                         reuseItems: true
                         cacheBuffer: 160
-                        onActivated: function(index: int) {
-                            const id = ZaloClient.contactModel.idAtRow(index);
-                            if (id !== "") ZaloClient.openConversationWithContact(id, ZaloClient.contactModel.nameAtRow(index), ZaloClient.contactModel.avatarAtRow(index));
+                        onActivated: function(index: int): void {
+                            const contacts = ZaloClient.contactModel;
+                            const id = contacts.idAtRow(index);
+                            if (id === "") return;
+                            const name = contacts.nameAtRow(index);
+                            const avatar = contacts.avatarAtRow(index);
+                            ZaloClient.openConversationWithContact(id, name, avatar);
                         }
 
                         section.property: "name"

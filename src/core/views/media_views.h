@@ -414,8 +414,6 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     int count() const { return static_cast<int>(m_entries.size()); }
-    Q_INVOKABLE void appendMessage(bool isUser, const QString& text, bool isNotice = false,
-                                   const QString& templateTitle = QString());
     Q_INVOKABLE void clear();
 
 signals:

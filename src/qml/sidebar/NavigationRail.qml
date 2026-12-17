@@ -524,10 +524,11 @@ Rectangle {
         sideOffset: root.width + Theme.dp(6)
         y: Theme.dp(12)
 
-        Timer {
+        ZHoverCloseTimer {
             id: accountLeaveTimer
-            interval: 220
-            onTriggered: if (!avatarMouse.containsMouse && !accountMenuHover.hovered) accountMenu.close()
+            triggerHovered: avatarMouse.containsMouse
+            menuHovered: accountMenuHover.hovered
+            onCloseRequested: accountMenu.close()
         }
         function scheduleClose(): void {
             accountLeaveTimer.restart();
@@ -642,10 +643,11 @@ Rectangle {
         sideOffset: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
 
-        Timer {
+        ZHoverCloseTimer {
             id: snipLeaveTimer
-            interval: 220
-            onTriggered: if (!snipButton.hovered && !snipMenuHover.hovered) snipMenu.close()
+            triggerHovered: snipButton.hovered
+            menuHovered: snipMenuHover.hovered
+            onCloseRequested: snipMenu.close()
         }
         function scheduleClose(): void {
             snipLeaveTimer.restart();
@@ -713,10 +715,11 @@ Rectangle {
         sideOffset: root.width + Theme.dp(6)
         y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
 
-        Timer {
+        ZHoverCloseTimer {
             id: bizLeaveTimer
-            interval: 220
-            onTriggered: if (!bizButton.hovered && !bizMenuHover.hovered) bizMenu.close()
+            triggerHovered: bizButton.hovered
+            menuHovered: bizMenuHover.hovered
+            onCloseRequested: bizMenu.close()
         }
         function scheduleClose(): void {
             bizLeaveTimer.restart();

@@ -52,10 +52,11 @@ ZPopupMenu {
         function onImplicitHeightChanged(): void { composerMoreMenu.repositionIfOpen(); }
     }
 
-    Timer {
+    ZHoverCloseTimer {
         id: leaveTimer
-        interval: 220
-        onTriggered: if (!composerMoreMenu.attachHovered && !menuHover.hovered) composerMoreMenu.close()
+        triggerHovered: composerMoreMenu.attachHovered
+        menuHovered: menuHover.hovered
+        onCloseRequested: composerMoreMenu.close()
     }
     Connections {
         target: ZaloClient

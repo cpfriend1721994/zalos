@@ -18,23 +18,23 @@ struct ConversationItem {
     QString name;
     QString lastMessage;
     QString timestampStr;
-    int unreadCount{0};
-    bool isOnline{false};
-    bool isPinned{false};
     QString avatarUrl;
     QString category{"priority"};
     QString senderPrefix{""};
-    bool isMuted{false};
     QString tag{""};
     QString tagColor{""};
+    QString typingName{""};
+    QString foldedName;
+    qint64 lastTs{0};
+    int unreadCount{0};
     int labelId{0};
     int memberCount{0};
+    bool isOnline{false};
+    bool isPinned{false};
+    bool isMuted{false};
     bool isGroup{false};
-    qint64 lastTs{0};
     bool isTyping{false};
-    QString typingName{""};
     bool hasUnreadMention{false};
-    QString foldedName;
 };
 
 class ConversationModel : public QAbstractListModel {
@@ -153,10 +153,10 @@ signals:
 
 private:
     void applyFilter();
-    void applyFilterFor(const QString& convId);
+    void applyFilterFor(const QString& convId, const QVector<int>& changedRoles = {}, bool emitAllRoles = false);
     bool passesFilter(const ConversationItem& item, const QStringList& terms) const;
-    void publishFiltered(QVector<ConversationItem> next);
-    void resetFiltered(QVector<ConversationItem>&& value);
+    void publishFiltered(QVector<int> next);
+    void resetFiltered(QVector<int>&& value);
     void reindex();
     void reindexFilteredRows(int first, int last);
     int indexOf(const QString& convId) const;
@@ -175,7 +175,7 @@ private:
     QVector<ConversationItem> m_allItems;
     StringMap<QString> m_drafts;
     StringMap<QVariantList> m_memberAvatars;
-    QVector<ConversationItem> m_filteredItems;
+    QVector<int> m_filteredIndices;
     QString m_activeCategory{"priority"};
     QString m_searchQuery;
     QStringList m_searchTerms;

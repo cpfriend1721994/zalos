@@ -30,11 +30,15 @@ ZPopupMenu {
     }
 
     function openAt(p: point): void {
-        if (!menu.target) return;
-        const q = menu.itemTarget.mapToItem(T.Overlay.overlay, p.x, p.y);
+        const item = menu.itemTarget;
+        if (item === null) return;
+        const overlay = T.Overlay.overlay;
+        if (overlay === null) return;
+        const w = menu.width;
         const h = menu.height;
-        menu.x = Math.max(8, Math.min(q.x, T.Overlay.overlay.width - menu.width - 8));
-        menu.y = Math.max(8, q.y + h > T.Overlay.overlay.height - 8 ? q.y - h : q.y);
+        const pos = PopupPlacement.placeAtItem(item, overlay, w, h, p.x, p.y, false);
+        menu.x = pos.x;
+        menu.y = pos.y;
         menu.open();
     }
 
@@ -44,29 +48,13 @@ ZPopupMenu {
         if (sub === null) return;
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const gap = Theme.dp(4);
-        const dp6 = Theme.dp(6);
-        const overlayW = overlay.width;
-        const overlayH = overlay.height;
-        const parentX = menu.x;
-        const parentW = menu.width;
+        const parentMenu = menu.background;
         const subW = Math.max(sub.width, sub.implicitWidth);
         const subH = Math.max(sub.height, sub.implicitHeight);
-        const p = formatParentRow.mapToItem(overlay, 0, 0);
-        const rightX = parentX + parentW + gap;
-        const leftX = parentX - subW - gap;
-        if (rightX + subW <= overlayW - 8) {
-            sub.x = rightX;
-        } else if (leftX >= 8) {
-            sub.x = leftX;
-        } else if (parentW + gap + subW <= overlayW - 16) {
-            const shiftedX = Math.max(8, overlayW - 8 - subW - gap - parentW);
-            menu.x = shiftedX;
-            sub.x = shiftedX + parentW + gap;
-        } else {
-            sub.x = Math.max(8, Math.min(rightX, overlayW - subW - 8));
-        }
-        sub.y = Math.max(8, Math.min(p.y - dp6, overlayH - subH - 8));
+        const overlap = -Theme.dp(4);
+        const pos = PopupPlacement.placeSubMenu(parentMenu, formatParentRow, overlay, subW, subH, overlap);
+        sub.x = pos.x;
+        sub.y = pos.y;
     }
 
     function openFormatSubMenu(): void {
@@ -104,10 +92,11 @@ ZPopupMenu {
         menu.clearFormattingRequested();
     }
 
-    Timer {
+    ZHoverCloseTimer {
         id: formatSubLeaveTimer
-        interval: 220
-        onTriggered: if (!formatParentHover.hovered && !menu.formatSubHovered) menu.closeFormatSubMenu()
+        triggerHovered: formatParentHover.hovered
+        menuHovered: menu.formatSubHovered
+        onCloseRequested: menu.closeFormatSubMenu()
     }
     property bool formatSubHovered: false
 

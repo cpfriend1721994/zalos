@@ -459,14 +459,6 @@ QHash<int, QByteArray> KikiChatModel::roleNames() const {
             {TemplateTitleRole, QByteArrayLiteral("templateTitle")}};
 }
 
-void KikiChatModel::appendMessage(bool isUser, const QString& text, bool isNotice, const QString& templateTitle) {
-    const int row = static_cast<int>(m_entries.size());
-    beginInsertRows(QModelIndex(), row, row);
-    m_entries.append(Entry{isUser, text, isNotice, templateTitle});
-    endInsertRows();
-    emit countChanged();
-}
-
 void KikiChatModel::clear() {
     if (m_entries.isEmpty()) return;
     beginResetModel();

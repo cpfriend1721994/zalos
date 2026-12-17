@@ -123,11 +123,6 @@ void ScreenshotService::captureZalosWindow(int delaySeconds) {
     startCountdown(PendingTarget::Window, false, delaySeconds);
 }
 
-void ScreenshotService::captureZalosWindowRegion() {
-    if (m_busy) return;
-    startCountdown(PendingTarget::WindowRegion, false, 0);
-}
-
 void ScreenshotService::captureChatArea(int delaySeconds) {
     if (m_busy) return;
     startCountdown(PendingTarget::ChatArea, false, delaySeconds);
@@ -161,12 +156,6 @@ void ScreenshotService::executePendingCapture() {
         QTimer::singleShot(60, this, [this, token]() {
             if (!m_busy || token != m_captureToken) return;
             executeWindowCapture(QStringLiteral("window"));
-        });
-        break;
-    case PendingTarget::WindowRegion:
-        QTimer::singleShot(60, this, [this, token]() {
-            if (!m_busy || token != m_captureToken) return;
-            executeWindowCapture(QStringLiteral("window_region"));
         });
         break;
     case PendingTarget::ChatArea:

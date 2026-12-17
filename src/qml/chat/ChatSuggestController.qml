@@ -57,14 +57,17 @@ QtObject {
         }
         const mentionAt = suggest.isGroup ? suggest.source.mentionStart(before) : -1;
         if (mentionAt >= 0) {
-            suggest.items = suggest.source.mentionCandidates(suggest.source.mentionQuery(before), I18n.t("Báo cho cả nhóm", "Notify everyone"));
+            const query = suggest.source.mentionQuery(before);
+            const allLabel = I18n.t("Báo cho cả nhóm", "Notify everyone");
+            suggest.items = suggest.source.mentionCandidates(query, allLabel);
             suggest.mode = "mention";
             suggest.start = mentionAt;
             suggest.index = 0;
             return;
         }
         if (suggest.source.quickMatch(before) && suggest.source.hasQuickMessages()) {
-            suggest.items = suggest.source.quickMatches(suggest.source.quickQuery(before), 8);
+            const query = suggest.source.quickQuery(before);
+            suggest.items = suggest.source.quickMatches(query, 8);
             suggest.mode = "quick";
             suggest.start = 0;
             suggest.index = 0;

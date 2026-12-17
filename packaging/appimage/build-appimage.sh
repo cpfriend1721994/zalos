@@ -67,7 +67,12 @@ else
         cmake "${CMAKE_ARGS[@]}" -DZALOS_PGO_MODE=USE -DZALOS_PGO_DIR="${PGO_DIR}"
         cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
     else
-        cmake "${CMAKE_ARGS[@]}"
+        CMAKE_ARGS_STAMP="$(printf '%s\n' "${CMAKE_ARGS[@]}" | sha256sum | awk '{print $1}')"
+        if [ ! -f "${CMAKE_BUILD_DIR}/CMakeCache.txt" ] || [ ! -f "${CMAKE_BUILD_DIR}/build.ninja" ] \
+           || [ "$(cat "${CMAKE_BUILD_DIR}/.cmake-args" 2>/dev/null)" != "${CMAKE_ARGS_STAMP}" ]; then
+            cmake "${CMAKE_ARGS[@]}"
+            echo "${CMAKE_ARGS_STAMP}" > "${CMAKE_BUILD_DIR}/.cmake-args"
+        fi
         cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
     fi
 fi
@@ -103,15 +108,34 @@ bundle_matched_libs "${APP_DIR}/usr/lib/openssl3-fallback" libcrypto.so.3 libssl
 
 echo "==> Bundling Qt 6.12.1 runtime..."
 QT_FALLBACK="${APP_DIR}/usr/lib/qt6-fallback"
-DEB_QT_STAGE="${WORKSPACE_DIR}/build-deb/pkg/usr/lib/zalos/qt6"
-if [ -d "${DEB_QT_STAGE}" ] && [ -f "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ] \
-   && [ ! "${CMAKE_BUILD_DIR}/zalos" -nt "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ]; then
-    echo "==> Reusing staged Qt 6.12.1 tree from build-deb..."
+QT_ROOT_DIR="${QT_ROOT:-/opt/qt6}"
+QT_CACHE_DIR="${BUILD_DIR}/qt6-patched-cache"
+QT_CACHE_KEY="$(
+    {
+        echo "${DISTRO_STAMP}"
+        echo "${QT_ROOT_DIR}"
+        sha256sum "${WORKSPACE_DIR}/packaging/common/bundle-qt6.sh" "${WORKSPACE_DIR}/packaging/appimage/build-appimage.sh" "${QT_ROOT_DIR}/lib/libQt6Core.so.6" 2>/dev/null || true
+        "${OBJDUMP_BIN}" -p "${APP_DIR}/usr/bin/zalos" "${APP_DIR}/usr/libexec/zalos/"* 2>/dev/null | grep 'NEEDED' || true
+    } | sha256sum | awk '{print $1}'
+)"
+QT_CACHE_HIT=0
+if [ -d "${QT_CACHE_DIR}" ] && [ -f "${QT_CACHE_DIR}/lib/libQt6Core.so.6" ] \
+   && [ "$(cat "${QT_CACHE_DIR}.key" 2>/dev/null)" = "${QT_CACHE_KEY}" ]; then
+    echo "==> Reusing cached patched Qt 6.12.1 runtime..."
     mkdir -p "$(dirname "${QT_FALLBACK}")"
-    cp -a "${DEB_QT_STAGE}" "${QT_FALLBACK}"
+    cp -a "${QT_CACHE_DIR}" "${QT_FALLBACK}"
+    QT_CACHE_HIT=1
 else
-    bash "${WORKSPACE_DIR}/packaging/common/bundle-qt6.sh" \
-        "${QT_ROOT:-/opt/qt6}" "${QT_FALLBACK}" "${APP_DIR}/usr/bin" "${APP_DIR}/usr/libexec/zalos" --build-icu-shim
+    DEB_QT_STAGE="${WORKSPACE_DIR}/build-deb/pkg/usr/lib/zalos/qt6"
+    if [ -d "${DEB_QT_STAGE}" ] && [ -f "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ] \
+       && [ ! "${CMAKE_BUILD_DIR}/zalos" -nt "${DEB_QT_STAGE}/lib/libQt6Core.so.6" ]; then
+        echo "==> Reusing staged Qt 6.12.1 tree from build-deb..."
+        mkdir -p "$(dirname "${QT_FALLBACK}")"
+        cp -a "${DEB_QT_STAGE}" "${QT_FALLBACK}"
+    else
+        bash "${WORKSPACE_DIR}/packaging/common/bundle-qt6.sh" \
+            "${QT_ROOT_DIR}" "${QT_FALLBACK}" "${APP_DIR}/usr/bin" "${APP_DIR}/usr/libexec/zalos" --build-icu-shim
+    fi
 fi
 
 SHIM_TMP="$(mktemp -d)"
@@ -438,10 +462,10 @@ EOF
 "${HOST_CC_BIN}" -O2 -Wall -Wextra "${SHIM_TMP}/elf_compat_patch.c" -o "${SHIM_TMP}/elf-compat-patch"
 
 echo "==> Patching RPATHs & scrubbing glibc > 2.35 / GLIBCXX > 3.4.30 references..."
-python3 - "${APP_DIR}" "${QT_FALLBACK}" "${SHIM_TMP}/elf-compat-patch" "${OBJDUMP_BIN}" "${STRIP_BIN}" <<'PY'
+python3 - "${APP_DIR}" "${QT_FALLBACK}" "${SHIM_TMP}/elf-compat-patch" "${OBJDUMP_BIN}" "${STRIP_BIN}" "${QT_CACHE_HIT}" <<'PY'
 import concurrent.futures, os, re, subprocess, sys
 
-app_dir, qt_fallback, patcher, objdump_bin, strip_bin = sys.argv[1:6]
+app_dir, qt_fallback, patcher, objdump_bin, strip_bin, qt_cache_hit = sys.argv[1:7]
 qt_lib = os.path.join(qt_fallback, "lib")
 usr_lib = os.path.join(app_dir, "usr", "lib")
 
@@ -459,6 +483,8 @@ def is_elf(path):
 
 elfs = []
 for root_dir, _, files in os.walk(app_dir):
+    if qt_cache_hit == "1" and (root_dir == qt_fallback or root_dir.startswith(qt_fallback + "/")):
+        continue
     for fn in sorted(files):
         p = os.path.join(root_dir, fn)
         if is_elf(p):
@@ -515,6 +541,11 @@ if bad_lines:
     sys.exit(1)
 PY
 echo "✅ Zero GLIBC > 2.35 or GLIBCXX > 3.4.30 references in AppDir."
+if [ "${QT_CACHE_HIT}" != "1" ] && [ -d "${QT_FALLBACK}" ]; then
+    rm -rf "${QT_CACHE_DIR}" "${QT_CACHE_DIR}.key"
+    cp -a "${QT_FALLBACK}" "${QT_CACHE_DIR}"
+    echo "${QT_CACHE_KEY}" > "${QT_CACHE_DIR}.key"
+fi
 
 echo "==> Preparing AppDir metadata..."
 cp "${WORKSPACE_DIR}/packaging/appimage/AppRun" "${APP_DIR}/AppRun"
@@ -540,13 +571,14 @@ mkdir -p /tmp/tools
 if [ "${ZALOS_EMULATED:-0}" = "1" ]; then
     echo "==> Emulated arch detected: skipping appimagetool in QEMU; CI host will wrap AppDir..."
 else
+    ZSTD_LEVEL="${ZALOS_APPIMAGE_ZSTD_LEVEL:-22}"
     UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${ARCH}.AppImage.zsync"
-    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M)
+    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt "${ZSTD_LEVEL}" --mksquashfs-opt -b --mksquashfs-opt 1M)
 
     PREINSTALLED_APPRUN="/opt/appimagetool/squashfs-root/AppRun"
     PREINSTALLED_RUNTIME="/opt/appimagetool/runtime-${ARCH}"
     if [ -x "${PREINSTALLED_APPRUN}" ] && [ -s "${PREINSTALLED_RUNTIME}" ]; then
-        echo "==> Generating AppImage via pre-extracted appimagetool (zstd -22 + 1M blocks)..."
+        echo "==> Generating AppImage via pre-extracted appimagetool (zstd -${ZSTD_LEVEL} + 1M blocks)..."
         if ARCH="${ARCH}" "${PREINSTALLED_APPRUN}" "${RUNTIME_ARGS[@]}" --runtime-file "${PREINSTALLED_RUNTIME}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
             BUILT=1
         fi
@@ -584,7 +616,7 @@ else
             fi
             [ -s "${RUNTIME_FILE}" ] && RUNTIME_ARGS+=(--runtime-file "${RUNTIME_FILE}")
 
-            echo "==> Generating AppImage via appimagetool (zstd -22 + 1M blocks)..."
+            echo "==> Generating AppImage via appimagetool (zstd -${ZSTD_LEVEL} + 1M blocks)..."
             if ARCH="${ARCH}" "${TOOL}" --appimage-extract-and-run "${RUNTIME_ARGS[@]}" "${APP_DIR}" "${OUTPUT_DIR}/Zalos-${VERSION}-${ARCH}.AppImage" >>"${LOG}" 2>&1; then
                 BUILT=1
             else

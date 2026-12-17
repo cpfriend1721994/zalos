@@ -198,9 +198,11 @@ Rectangle {
     }
     function loadVideo(sourceUrl: string): void {
         if (!ZaloClient.multimediaAvailable) return;
-        videoFetchError = false;
         const lower = TextUtils.fold(sourceUrl);
-        if (TextUtils.startsWith(lower, "http://") || TextUtils.startsWith(lower, "https://")) {
+        const isHttp = TextUtils.startsWith(lower, "http://");
+        const isHttps = TextUtils.startsWith(lower, "https://");
+        videoFetchError = false;
+        if (isHttp || isHttps) {
             videoFetching = true;
             ZaloClient.prepareVideoPlayback(sourceUrl);
             return;
@@ -946,10 +948,13 @@ Rectangle {
                I18n.t("Tất cả tệp (*)", "All files (*)")]
         onAccepted: {
             const destUrl = TextUtils.urlText(saveDialog.selectedFile);
+            const srcUrl = root.currentUrl;
             if (root.strokeCount > 0 && !root.isVideo) {
-                annotationCanvas.exportAnnotatedImage("save", root.currentUrl, ZaloClient.annotatedImageTempPath(), destUrl, root.angle);
+                const tempPath = ZaloClient.annotatedImageTempPath();
+                const angle = root.angle;
+                annotationCanvas.exportAnnotatedImage("save", srcUrl, tempPath, destUrl, angle);
             } else {
-                ZaloClient.saveMediaTo(root.currentUrl, destUrl);
+                ZaloClient.saveMediaTo(srcUrl, destUrl);
             }
         }
     }
@@ -1119,11 +1124,13 @@ Rectangle {
         onAccepted: {
             const note = TextUtils.trimmed(annotationField.text);
             if (!TextUtils.isBlank(note)) {
+                const hex = root.drawHex;
                 const posX = textInputDialog.targetX;
                 const posY = textInputDialog.targetY;
-                root.strokes.appendText(root.drawHex, note, posX, posY);
+                const strokes = root.strokes;
+                strokes.appendText(hex, note, posX, posY);
             }
-            annotationField.text = ""
+            annotationField.text = "";
         }
         onRejected: annotationField.text = ""
     }

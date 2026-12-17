@@ -10,8 +10,7 @@ Item {
     anchors.fill: parent
     z: 200
 
-    readonly property IdSet selectedMembers: IdSet {}
-    readonly property int selectedCount: root.selectedMembers.count
+    readonly property int selectedCount: picker.selectedCount
     MemberRoster {
         id: friendRoster
     }
@@ -21,7 +20,7 @@ Item {
     property string resultMessage: ""
     property bool resultOk: false
     readonly property string addGroupId: ZaloClient.ui.addMembersGroupId
-    readonly property bool addMode: root.addGroupId.length > 0
+    readonly property bool addMode: root.addGroupId !== ""
     readonly property int minMembers: root.addMode ? 1 : 2
     readonly property bool canCreate: root.selectedCount >= root.minMembers && !root.creating
 
@@ -30,18 +29,14 @@ Item {
         else friendRoster.setShown(ZaloClient.friendsForCard(TextUtils.trimmed(root.filterText), root.addGroupId));
     }
 
-    function toggleMember(id: string): void {
-        root.selectedMembers.toggle(id);
-    }
-
     function resetState(): void {
-        root.selectedMembers.clear();
+        picker.clearSelection();
         root.filterText = "";
         root.creating = false;
         root.resultMessage = "";
         root.resultOk = false;
         groupNameInput.text = "";
-        memberSearchInput.text = "";
+        picker.clearSearch();
         friendRoster.setAll(ZaloClient.friendsForCard("", root.addGroupId));
         root.updateFilteredFriends();
     }
@@ -56,10 +51,14 @@ Item {
             return;
         root.creating = true;
         root.resultMessage = "";
-        if (root.addMode)
-            ZaloClient.addMembersToGroup(root.addGroupId, root.selectedMembers.ids());
-        else
-            ZaloClient.createGroup(TextUtils.trimmed(groupNameInput.text), root.selectedMembers.ids());
+        const memberIds = picker.selectedIds();
+        if (root.addMode) {
+            const gid = root.addGroupId;
+            ZaloClient.addMembersToGroup(gid, memberIds);
+        } else {
+            const name = TextUtils.trimmed(groupNameInput.text);
+            ZaloClient.createGroup(name, memberIds);
+        }
     }
 
     Component.onCompleted: visibleChanged()
@@ -177,74 +176,35 @@ Item {
             }
         }
 
-        ZSearchField {
-            id: memberSearchInput
+        ZMultiPickList {
+            id: picker
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(36)
-            cornerRadius: Theme.dp(8)
-            fillColor: ThemeManager.hoverColor
-            idleBorderColor: ThemeManager.borderColor
-            font.pixelSize: Theme.fontSmall
-            placeholderText: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
-            placeholderTextColor: ThemeManager.secondaryTextColor
-            placeholderOnFocus: false
+            Layout.fillHeight: true
+            searchCornerRadius: Theme.dp(8)
+            searchFillColor: ThemeManager.hoverColor
+            searchIdleBorderColor: ThemeManager.borderColor
+            searchFontPixelSize: Theme.fontSmall
+            searchPlaceholder: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
+            searchPlaceholderTextColor: ThemeManager.secondaryTextColor
+            model: friendRoster.shown
+            emptyObjectName: "createGroupEmptyState"
+            emptyBusy: ZaloClient.isSyncing && root.friendCount === 0
+            emptyIconName: root.friendCount === 0 ? "user_add" : "search"
+            emptyTitle: (ZaloClient.isSyncing && root.friendCount === 0)
+                        ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
+                        : (root.friendCount === 0
+                           ? I18n.t("Chưa có bạn bè nào", "No friends yet")
+                           : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends"))
+            emptySubtitle: (!ZaloClient.isSyncing && root.friendCount === 0)
+                           ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
             onSearchRequested: function(query: string): void {
                 root.filterText = query;
                 root.updateFilteredFriends();
             }
         }
 
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 80
-
-            ListView {
-                id: memberListView
-                anchors.fill: parent
-                clip: true
-                reuseItems: true
-                spacing: 2
-                model: friendRoster.shown
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-
-                delegate: ZPickRow {
-                    id: memberRow
-                    required property SocialMemberView modelData
-                    readonly property string memberId: modelData.id
-                    readonly property bool selected: root.selectedMembers.count > 0 && root.selectedMembers.contains(memberRow.memberId)
-                    width: memberListView.width
-                    height: Math.max(Theme.dp(52), memberRow.contentImplicitHeight + Theme.dp(10))
-                    radius: Theme.dp(8)
-                    checked: memberRow.selected
-                    avatarUrl: memberRow.modelData.avatar
-                    name: memberRow.modelData.name
-                    avatarSize: 36
-                    horizontalInset: Theme.dp(8)
-                    itemSpacing: Theme.dp(12)
-                    onToggled: root.toggleMember(memberRow.memberId)
-                }
-            }
-
-            ZEmptyState {
-                objectName: "createGroupEmptyState"
-                visible: memberListView.count === 0
-                anchors.centerIn: parent
-                width: Math.min(memberListView.width - 32, 320)
-                busy: ZaloClient.isSyncing && root.friendCount === 0
-                iconName: root.friendCount === 0 ? "user_add" : "search"
-                title: (ZaloClient.isSyncing && root.friendCount === 0)
-                       ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
-                       : (root.friendCount === 0
-                          ? I18n.t("Chưa có bạn bè nào", "No friends yet")
-                          : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends"))
-                subtitle: (!ZaloClient.isSyncing && root.friendCount === 0)
-                          ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
-            }
-        }
-
         ZText {
-            visible: root.resultMessage.length > 0
+            visible: root.resultMessage !== ""
             Layout.fillWidth: true
             text: root.resultMessage
             font.pixelSize: Theme.fontSmall

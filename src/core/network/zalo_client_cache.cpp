@@ -3,6 +3,8 @@
 #include "network/url_policy.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
+#include "platform/avatar_image_provider.h"
+#include "platform/icon_image_provider.h"
 #include "platform/storage_manager.h"
 #include "sync/mobile_history_sync.h"
 #include "zalo_client_internal.h"
@@ -18,6 +20,7 @@
 #include <QPointer>
 #include <QImage>
 #include <QImageReader>
+#include <QPixmapCache>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QThreadPool>
@@ -632,6 +635,11 @@ void ZaloClient::trimMemoryForBackground() {
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     if (m_conversationModel) m_conversationModel->trimMemory();
+    if (m_messageModel) m_messageModel->clearRichTextCache();
+    if (m_offlineStore) m_offlineStore->shrinkMemory();
+    Platform::IconImageProvider::clearCaches();
+    Platform::AvatarImageProvider::trimTransientCaches();
+    QPixmapCache::clear();
     if (m_storage) {
         m_storage->cleanAvatarMemory();
         Platform::StorageManager::cleanTemporaryFiles();

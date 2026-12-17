@@ -49,7 +49,7 @@ Rectangle {
     readonly property bool showDeleteHistory: root.hasConversation && !ZaloClient.currentConversationIsCloud
     readonly property int actionCount: 2 + (root.showHide ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showAdd ? 1 : 0)
         + (root.showDeleteHistory ? 1 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
-    readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 4))
+    readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 3))
     readonly property int actionCols: Math.max(1, Math.ceil(root.actionCount / root.actionRows))
     readonly property int quickActionCount: root.actionCols
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
@@ -146,16 +146,20 @@ Rectangle {
         ZaloClient.fetchConversationSharedMedia(ZaloClient.currentConversationId);
     }
 
+    property list<var> sharedViewerItems: []
     function openViewer(msgId: string): void {
         const found = ZaloClient.messageModel.mediaIndexOf(msgId);
         if (found >= 0) {
-            ImageViewerState.show(ZaloClient.messageModel.mediaItems(), found);
+            const items = ZaloClient.messageModel.mediaItems();
+            ImageViewerState.show(items, found);
             return;
         }
         const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
-        const sharedIdx = ZaloClient.msgIndexIn(media, msgId);
-        if (media.length > 0) {
-            ImageViewerState.show(media, Math.max(0, sharedIdx));
+        root.sharedViewerItems = media;
+        if (root.sharedViewerItems.length > 0) {
+            const sharedIdx = ZaloClient.msgIndexIn(media, msgId);
+            const startIdx = Math.max(0, sharedIdx);
+            ImageViewerState.show(media, startIdx);
         }
     }
 

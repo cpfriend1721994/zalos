@@ -65,6 +65,7 @@ void IconImageProvider::clearCaches() {
     QMutexLocker lock(&cacheMutex());
     svgIconCache().clear();
     dotCache().clear();
+    emoticonCache().clear();
 }
 
 QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QString& pathData) {

@@ -87,7 +87,7 @@ Item {
     }
 
     function scrollToPendingSection(attempt: int): void {
-        if (pendingSection.length === 0) return;
+        if (pendingSection === "") return;
         const page = currentTab === "sync" ? (syncTabLoader.item as SettingsSyncTab) : null;
         const target = page && pendingSection === "backup" ? page.backupSectionItem : null;
         if (!target || target.height <= 0) {
@@ -98,8 +98,10 @@ Item {
             return;
         }
         const flick = (settingsScroll.contentItem as Flickable);
-        const y = target.mapToItem(contentContainer, 0, 0).y - contentContainer.contentPadding;
+        const pad = contentContainer.contentPadding;
         const maxY = flick.contentHeight - flick.height;
+        const pt = PopupPlacement.mapToOverlay(target, contentContainer, 0, 0);
+        const y = pt.y - pad;
         flick.contentY = Math.max(0, Math.min(y, maxY));
         if (y > maxY && attempt < 8) {
             root.pendingScrollAttempt = attempt + 1;

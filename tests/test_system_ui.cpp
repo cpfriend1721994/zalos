@@ -3668,13 +3668,16 @@ private slots:
         themeMgr.setInterfaceScalePercent(100);
     }
 
-    void testTextFitsAcrossScalesAndSizes() {
-        auditTextFit({QSize(1440, 900), QSize(1280, 800), QSize(1100, 760), QSize(480, 800), QSize(360, 640),
-                      QSize(360, 420)});
+    void testTextFitsAcrossScalesAndDesktopSizes() {
+        auditTextFit({QSize(1440, 900), QSize(1280, 800), QSize(1100, 760)}, false);
+    }
+
+    void testTextFitsAcrossScalesAndCompactSizes() {
+        auditTextFit({QSize(480, 800), QSize(360, 640), QSize(360, 420)}, true);
     }
 
 private:
-    void auditTextFit(const QList<QSize>& sizes) {
+    void auditTextFit(const QList<QSize>& sizes, bool includeLogin = true) {
         TestSupport::FastAnimations fastAnimations;
         ZaloClient client;
         ThemeManager themeMgr;
@@ -3821,7 +3824,7 @@ private:
                                                                           labels[j].text.left(40));
                 }
             }
-            if (pct == 125 || pct == 150)
+            if ((pct == 125 || pct == 150) && qEnvironmentVariableIntValue("ZALOS_SAVE_FIT_SCREENSHOTS") > 0)
                 window->grabWindow().save(QString(ZALOS_BUILD_DIR "/fit_%1_%2x%3_%4.png")
                                               .arg(screen).arg(size.width()).arg(size.height()).arg(pct));
         };
@@ -3898,13 +3901,15 @@ private:
                 client.ui()->setShowSettingsModal(false);
             }
         }
-        client.setLoggedInForTesting(false);
-        TestSupport::waitForUiSettled(window, 250);
-        for (const QSize size : {QSize(1280, 800), QSize(360, 640)}) {
-            window->resize(size);
-            for (const int pct : {100, 125, 150}) {
-                themeMgr.setInterfaceScalePercent(pct);
-                audit(QStringLiteral("login"), pct, size);
+        if (includeLogin) {
+            client.setLoggedInForTesting(false);
+            TestSupport::waitForUiSettled(window, 250);
+            for (const QSize size : {QSize(1280, 800), QSize(360, 640)}) {
+                window->resize(size);
+                for (const int pct : {100, 125, 150}) {
+                    themeMgr.setInterfaceScalePercent(pct);
+                    audit(QStringLiteral("login"), pct, size);
+                }
             }
         }
         themeMgr.setInterfaceScalePercent(100);
@@ -4103,7 +4108,9 @@ int runUiTests(int argc, char** argv, int shard, int shards) {
     if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
     if (shards <= 1) return QTest::qExec(&test, argc, argv);
     const QMetaObject* meta = test.metaObject();
-    const QList<QByteArray> heavy{"testLayoutsStayInsideWithWideFont", "testTextFitsAcrossScalesAndSizes",
+    const QList<QByteArray> heavy{"testTextFitsAcrossScalesAndDesktopSizes",
+                                  "testTextFitsAcrossScalesAndCompactSizes",
+                                  "testLayoutsStayInsideWithWideFont",
                                   "testUiGalleryScreenshots"};
     QList<QByteArray> selected;
     int light = 0;

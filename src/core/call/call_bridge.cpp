@@ -2038,18 +2038,6 @@ void CallBridge::refreshDevicesAsync() {
     }, Qt::QueuedConnection);
 }
 
-QVariantList CallBridge::audioInputDevices() const {
-    if (!Platform::MultimediaSupport::available()) return {};
-    if (!m_devicesCached) const_cast<CallBridge*>(this)->refreshDevicesAsync();
-    return m_cachedAudioInputs;
-}
-
-QVariantList CallBridge::cameraDevices() const {
-    if (!Platform::MultimediaSupport::available()) return {};
-    if (!m_devicesCached) const_cast<CallBridge*>(this)->refreshDevicesAsync();
-    return m_cachedCameras;
-}
-
 void CallBridge::requestDevicesIfNeeded() {
     if (!Platform::MultimediaSupport::available() || m_devicesCached) return;
     refreshDevicesAsync();
@@ -2287,25 +2275,6 @@ QVector<GroupCallTileItem> CallBridge::buildGroupTiles() const {
         items.append(std::move(item));
     }
     return items;
-}
-
-QVariantList CallBridge::groupTileRows() const {
-    const QVector<GroupCallTileItem> tiles = buildGroupTiles();
-    QVariantList rows;
-    rows.reserve(tiles.size());
-    for (const GroupCallTileItem& tile : tiles) {
-        rows.append(QVariantMap{
-            {QStringLiteral("sid"), tile.sid},
-            {QStringLiteral("name"), tile.name},
-            {QStringLiteral("avatar"), tile.avatar},
-            {QStringLiteral("hasVideo"), tile.hasVideo},
-            {QStringLiteral("camOff"), tile.camOff},
-            {QStringLiteral("shared"), tile.shared},
-            {QStringLiteral("memberState"), tile.memberState},
-            {QStringLiteral("muted"), tile.muted}
-        });
-    }
-    return rows;
 }
 
 }

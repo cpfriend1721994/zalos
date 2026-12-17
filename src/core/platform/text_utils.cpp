@@ -391,12 +391,6 @@ QString TextUtils::dayKeyLabel(const QString& key, bool english) const {
     return day.toString(QStringLiteral("dd/MM/yyyy"));
 }
 
-QStringList TextUtils::toggledString(const QStringList& list, const QString& value) const {
-    QStringList out = list;
-    if (out.removeAll(value) == 0) out.append(value);
-    return out;
-}
-
 QStringList TextUtils::stringsOf(const QVariantList& rows, const QString& key) const {
     QStringList out;
     out.reserve(rows.size());
@@ -416,24 +410,6 @@ double TextUtils::sumForIds(const QVariantList& rows, const QString& idKey, cons
         if (wanted.contains(map.value(idKey).toString())) total += map.value(valueKey).toDouble();
     }
     return total;
-}
-
-QVariantList TextUtils::toggledInt(const QVariantList& list, int value) const {
-    QVariantList out;
-    bool found = false;
-    for (const QVariant& v : list) {
-        if (v.toInt() == value) found = true;
-        else out.append(v);
-    }
-    if (!found) out.append(value);
-    return out;
-}
-
-QVariantList TextUtils::exclusiveInt(const QVariantList& list, int value) const {
-    for (const QVariant& v : list) {
-        if (v.toInt() == value) return {};
-    }
-    return {QVariant(value)};
 }
 
 QList<int> TextUtils::indexRange(int count) const {

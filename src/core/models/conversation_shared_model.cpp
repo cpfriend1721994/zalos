@@ -311,15 +311,6 @@ void ConversationSharedModel::setEnglish(bool english) {
     }
 }
 
-void ConversationSharedModel::setItems(const QVariantList& items, const QString& defaultCategory) {
-    QVector<ConversationSharedItem> next;
-    next.reserve(items.size());
-    for (const QVariant& entry : items) {
-        next.append(buildFromMap(entry.toMap(), defaultCategory));
-    }
-    publishAll(std::move(next));
-}
-
 void ConversationSharedModel::setCategoryItems(const QString& category, const QVariantList& items) {
     const QString normCat = normalizeCategory(category);
     QVector<ConversationSharedItem> next;
@@ -328,10 +319,6 @@ void ConversationSharedModel::setCategoryItems(const QString& category, const QV
         next.append(buildFromMap(entry.toMap(), normCat, true));
     }
     setCategoryTypedItems(normCat, std::move(next));
-}
-
-void ConversationSharedModel::clearCategory(const QString& category) {
-    setCategoryTypedItems(category, {});
 }
 
 void ConversationSharedModel::clear() {

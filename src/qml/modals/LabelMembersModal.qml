@@ -20,76 +20,55 @@ ZDialog {
         return ZaloClient.labelRows.labelById(root.labelId);
     }
     readonly property string labelName: root.currentLabel !== null ? root.currentLabel.text : ""
-    readonly property SelectionSet pickedSet: SelectionSet {}
     readonly property LabelCandidateModel candidateModel: LabelCandidateModel {}
 
     function save(): void {
-        ZaloClient.labels.setMembers(root.labelId, root.pickedSet.ids());
+        const lid = root.labelId;
+        const ids = picker.selectedIds();
+        ZaloClient.labels.setMembers(lid, ids);
         ZaloClient.ui.closeLabelMembers();
     }
 
     Component.onCompleted: {
         root.candidateModel.setRows(ZaloClient.labelMemberCandidates());
-        root.pickedSet.replace(root.candidateModel.idsForLabel(root.labelId));
+        picker.replaceSelection(root.candidateModel.idsForLabel(root.labelId));
         root.open();
     }
 
-    ZSearchField {
-        id: searchField
-        objectName: "labelMembersSearch"
+    ZMultiPickList {
+        id: picker
         Layout.fillWidth: true
-        showIcon: false
-        placeholderText: I18n.t("Tìm hội thoại", "Search chats")
-        onSearchRequested: function(query: string): void { root.candidateModel.filtered.query = query; }
-    }
-
-    ZText {
-        objectName: "labelMembersCount"
-        Layout.fillWidth: true
-        font.pixelSize: Theme.fontCaption
-        color: ThemeManager.secondaryTextColor
-        text: I18n.t("Đã chọn %1 hội thoại", "%1 chats selected").arg(root.pickedSet.count)
-    }
-
-    ListView {
-        id: memberList
-        objectName: "labelMembersList"
-        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-        Layout.fillWidth: true
-        Layout.preferredHeight: Theme.dp(340)
-        clip: true
-        reuseItems: true
-        spacing: 2
+        searchObjectName: "labelMembersSearch"
+        searchShowIcon: false
+        searchPlaceholder: I18n.t("Tìm hội thoại", "Search chats")
+        showCountLabel: true
+        countObjectName: "labelMembersCount"
+        countText: I18n.t("Đã chọn %1 hội thoại", "%1 chats selected").arg(picker.selectedCount)
+        listObjectName: "labelMembersList"
+        listPreferredHeight: Theme.dp(340)
         model: root.candidateModel.filtered
+        emptyWidth: picker.listView.contentItem.width - Theme.dp(24)
+        emptyIconName: "search"
+        emptyTitle: I18n.t("Không tìm thấy hội thoại", "No matching chats")
+        showFooter: true
+        onSearchRequested: function(query: string): void { root.candidateModel.filtered.query = query; }
+
         delegate: ZPickRow {
             id: memberRow
             required property string convId
             required property string convName
             required property string convAvatar
             required property bool convIsGroup
-            readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(memberRow.convId)
-            width: memberList.width
+            readonly property bool chosen: picker.isSelected(memberRow.convId)
+            width: picker.listView.width
             checked: memberRow.chosen
             avatarUrl: memberRow.convAvatar
             name: memberRow.convName
             title: memberRow.convName !== "" ? memberRow.convName
                    : (memberRow.convIsGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
             isGroup: memberRow.convIsGroup
-            onToggled: root.pickedSet.toggle(memberRow.convId)
+            onToggled: picker.toggleId(memberRow.convId)
         }
-
-        ZEmptyState {
-            anchors.centerIn: parent
-            width: memberList.contentItem.width - Theme.dp(24)
-            visible: memberList.count === 0
-            iconName: "search"
-            title: I18n.t("Không tìm thấy hội thoại", "No matching chats")
-        }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(8)
 
         Item { Layout.fillWidth: true }
 

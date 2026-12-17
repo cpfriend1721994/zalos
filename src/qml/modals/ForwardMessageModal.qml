@@ -17,25 +17,20 @@ Item {
         id: friendRoster
     }
 
-    Timer {
-        id: filterTimer
-        interval: 150
-        onTriggered: root.filterText = ZaloClient.social.normalizedQuery(filterInput.text)
-    }
-
     function closeModal(): void {
         ZaloClient.ui.closeForwardModal()
-        filterInput.text = ""
-        root.pickedIds.clear()
+        picker.clearSearch()
+        root.filterText = ""
+        picker.clearSelection()
     }
 
 
     readonly property IdSet pendingIds: IdSet {}
-    readonly property IdSet pickedIds: IdSet {}
     readonly property bool canPickMany: root.mode !== "pickContact"
 
     function sendPicked(): void {
-        ZaloClient.sendForwardToMany(root.pickedIds.ids());
+        const ids = picker.selectedIds();
+        ZaloClient.sendForwardToMany(ids);
         root.closeModal();
     }
 
@@ -49,13 +44,16 @@ Item {
     }
 
     function focusRows(): void {
-        const list = root.mode === "pickContact" ? friendList : targetList;
-        list.forceActiveFocus();
-        if (list.currentIndex < 0 && list.count > 0) list.currentIndex = 0;
+        if (root.mode === "pickContact") {
+            friendList.forceActiveFocus();
+            if (friendList.currentIndex < 0 && friendList.count > 0) friendList.currentIndex = 0;
+        } else {
+            picker.focusList();
+        }
     }
 
     function sendTo(id: string, name: string): void {
-        if (id.length === 0 || root.sentIds.contains(id) || root.pendingIds.contains(id)) return;
+        if (id === "" || root.sentIds.contains(id) || root.pendingIds.contains(id)) return;
         if (root.mode === "card") {
             ZaloClient.sendContactCard(id, ZaloClient.ui.forwardCardUid, "");
         } else if (root.mode === "qrImage") {
@@ -78,14 +76,11 @@ Item {
     Component.onCompleted: visibleChanged()
     onVisibleChanged: {
         if (visible) {
-            filterTimer.stop()
-            filterInput.text = ""
+            picker.clearSearch()
             root.filterText = ""
             root.sentIds.clear()
-            root.pickedIds.clear()
-            filterInput.forceActiveFocus()
-        } else {
-            filterTimer.stop()
+            picker.clearSelection()
+            picker.focusSearch()
         }
         root.refreshAll()
     }
@@ -156,46 +151,111 @@ Item {
             }
         }
 
-        ZSearchField {
-            id: filterInput
+        ZMultiPickList {
+            id: picker
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(36)
-            cornerRadius: Theme.dp(6)
-            iconSize: 16
-            idleBorderColor: ThemeManager.borderColor
-            focusBorderColor: ThemeManager.accentColor
-            placeholderText: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
-                                                         : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
-            placeholderTextColor: ThemeManager.secondaryTextColor
-            placeholderOnFocus: false
-            debounceInterval: 0
-            clearable: true
-            clearSize: Theme.dp(32)
-            clearInset: Theme.dp(10)
-            clearGap: Theme.dp(8)
-            clearIconColor: ThemeManager.secondaryTextColor
-            clearTooltip: I18n.t("Xóa nội dung tìm kiếm", "Clear search")
-            refocusOnClear: false
+            Layout.fillHeight: true
+            searchCornerRadius: Theme.dp(6)
+            searchIconSize: 16
+            searchIdleBorderColor: ThemeManager.borderColor
+            searchFocusBorderColor: ThemeManager.accentColor
+            searchPlaceholder: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
+                                                           : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
+            searchPlaceholderTextColor: ThemeManager.secondaryTextColor
+            searchClearable: true
+            searchClearSize: Theme.dp(32)
+            searchClearInset: Theme.dp(10)
+            searchClearGap: Theme.dp(8)
+            searchClearIconColor: ThemeManager.secondaryTextColor
+            searchClearTooltip: I18n.t("Xóa nội dung tìm kiếm", "Clear search")
+            searchRefocusOnClear: false
+            showCountLabel: true
+            countText: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
+            countFontPixelSize: Theme.fontSmall
+            countFontWeight: Font.DemiBold
+            listVisible: root.mode !== "pickContact"
+            listSpacing: 4
+            model: ZaloClient.social.forwardTargets
+            emptyVisible: root.mode !== "pickContact" && picker.count === 0
+            emptyWidth: picker.listView.width - 32
+            emptyBusy: ZaloClient.isSyncing && root.filterText === ""
+            emptyIconName: root.filterText !== "" ? "search" : "chat"
+            emptyTitle: (ZaloClient.isSyncing && root.filterText === "")
+                        ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
+                        : (root.filterText !== "" ? I18n.t("Không tìm thấy hội thoại phù hợp", "No matching conversations")
+                                                  : I18n.t("Chưa có hội thoại nào", "No conversations yet"))
+            showFooter: true
+            onSearchRequested: function(query: string): void {
+                root.filterText = ZaloClient.social.normalizedQuery(query);
+            }
+            onRowActivated: function(index: int): void {
+                const row = picker.listView.currentItem as TargetRow;
+                if (row) row.activate();
+            }
             Keys.onDownPressed: function(event: KeyEvent): void {
                 root.focusRows();
                 event.accepted = true;
             }
-            onTextChanged: {
-                if (TextUtils.isBlank(filterInput.text)) {
-                    filterTimer.stop()
-                    root.filterText = ""
-                } else {
-                    filterTimer.restart()
-                }
+            delegate: TargetRow {
+                required property ForwardTargetView modelData
+                width: picker.listView.width
+                rowId: modelData.id
+                rowName: modelData.name !== "" ? modelData.name : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
+                rowAvatar: modelData.avatarUrl
+                rowIsGroup: modelData.isGroup
+                rowMemberCount: modelData.memberCount
+                rowMembers: modelData.memberAvatars
+                rowSub: modelData.lastMessage !== "" ? modelData.lastMessage : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
             }
-        }
+            listOverlay: [
+                ZKeyList {
+                    id: friendList
+                    onActivated: function(index: int): void {
+                        const row = friendList.currentItem as TargetRow;
+                        if (row) row.activate();
+                    }
+                    visible: root.mode === "pickContact"
+                    anchors.fill: parent
+                    clip: true
+                    model: friendRoster.shown
+                    spacing: 4
+                    T.ScrollBar.vertical: ZScrollBar { active: true; width: 6 }
+                    delegate: TargetRow {
+                        required property SocialMemberView modelData
+                        width: friendList.width
+                        rowId: modelData.id
+                        rowName: modelData.name
+                        rowAvatar: modelData.avatar
+                    }
+                },
+                ZEmptyState {
+                    anchors.centerIn: parent
+                    visible: root.mode === "pickContact" && friendList.count === 0
+                    width: friendList.width - 32
+                    busy: ZaloClient.isSyncing && root.filterText === ""
+                    iconName: root.filterText !== "" ? "search" : "user_add"
+                    title: (ZaloClient.isSyncing && root.filterText === "")
+                           ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
+                           : (root.filterText !== "" ? I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
+                                                     : I18n.t("Chưa có bạn bè nào", "No friends yet"))
+                }
+            ]
 
-        ZText {
-            text: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
-            font.pixelSize: Theme.fontSmall
-            font.weight: Font.DemiBold
-            color: ThemeManager.secondaryTextColor
-            Layout.topMargin: 4
+            Item { Layout.fillWidth: true }
+
+            ZButton {
+                objectName: "forwardSendPicked"
+                visible: root.canPickMany && picker.selectedCount > 0
+                variant: "primary"
+                text: I18n.t("Gửi (%1)", "Send (%1)").arg(picker.selectedCount)
+                onClicked: root.sendPicked()
+            }
+
+            ZButton {
+                variant: "secondary"
+                text: I18n.t("Đóng", "Close")
+                onClicked: root.closeModal()
+            }
         }
 
         component TargetRow: Rectangle {
@@ -210,7 +270,7 @@ Item {
             property bool rowHidden: false
             readonly property bool sent: root.sentIds.count > 0 && root.sentIds.contains(rowItem.rowId)
             readonly property bool pending: root.pendingIds.count > 0 && root.pendingIds.contains(rowItem.rowId)
-            readonly property bool picked: root.pickedIds.count > 0 && root.pickedIds.contains(rowItem.rowId)
+            readonly property bool picked: picker.isSelected(rowItem.rowId)
             function activate(): void {
                 root.sendTo(rowItem.rowId, rowItem.rowName);
             }
@@ -283,103 +343,7 @@ Item {
                 z: -1
                 hoverEnabled: true
                 cursorShape: root.canPickMany && !rowItem.sent ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: if (root.canPickMany && !rowItem.sent && !rowItem.pending) root.pickedIds.toggle(rowItem.rowId)
-            }
-        }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            ZKeyList {
-                id: targetList
-                onActivated: function(index: int): void {
-                    const row = targetList.currentItem as TargetRow;
-                    if (row) row.activate();
-                }
-                visible: root.mode !== "pickContact"
-                anchors.fill: parent
-                clip: true
-                model: ZaloClient.social.forwardTargets
-                spacing: 4
-                T.ScrollBar.vertical: ZScrollBar { active: true; width: 6 }
-                delegate: TargetRow {
-                    required property ForwardTargetView modelData
-                    width: targetList.width
-                    rowId: modelData.id
-                    rowName: modelData.name !== "" ? modelData.name : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                    rowAvatar: modelData.avatarUrl
-                    rowIsGroup: modelData.isGroup
-                    rowMemberCount: modelData.memberCount
-                    rowMembers: modelData.memberAvatars
-                    rowSub: modelData.lastMessage !== "" ? modelData.lastMessage : (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct"))
-                }
-            }
-
-            ZEmptyState {
-                anchors.centerIn: parent
-                visible: root.mode !== "pickContact" && targetList.count === 0
-                width: targetList.width - 32
-                busy: ZaloClient.isSyncing && root.filterText.length === 0
-                iconName: root.filterText.length > 0 ? "search" : "chat"
-                title: (ZaloClient.isSyncing && root.filterText.length === 0)
-                       ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
-                       : (root.filterText.length > 0 ? I18n.t("Không tìm thấy hội thoại phù hợp", "No matching conversations")
-                                                     : I18n.t("Chưa có hội thoại nào", "No conversations yet"))
-            }
-
-            ZKeyList {
-                id: friendList
-                onActivated: function(index: int): void {
-                    const row = friendList.currentItem as TargetRow;
-                    if (row) row.activate();
-                }
-                visible: root.mode === "pickContact"
-                anchors.fill: parent
-                clip: true
-                model: friendRoster.shown
-                spacing: 4
-                T.ScrollBar.vertical: ZScrollBar { active: true; width: 6 }
-                delegate: TargetRow {
-                    required property SocialMemberView modelData
-                    width: friendList.width
-                    rowId: modelData.id
-                    rowName: modelData.name
-                    rowAvatar: modelData.avatar
-                }
-            }
-
-            ZEmptyState {
-                anchors.centerIn: parent
-                visible: root.mode === "pickContact" && friendList.count === 0
-                width: friendList.width - 32
-                busy: ZaloClient.isSyncing && root.filterText.length === 0
-                iconName: root.filterText.length > 0 ? "search" : "user_add"
-                title: (ZaloClient.isSyncing && root.filterText.length === 0)
-                       ? I18n.t("Đang tải danh sách bạn bè…", "Loading friends…")
-                       : (root.filterText.length > 0 ? I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
-                                                     : I18n.t("Chưa có bạn bè nào", "No friends yet"))
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: 8
-
-            Item { Layout.fillWidth: true }
-
-            ZButton {
-                objectName: "forwardSendPicked"
-                visible: root.canPickMany && root.pickedIds.count > 0
-                variant: "primary"
-                text: I18n.t("Gửi (%1)", "Send (%1)").arg(root.pickedIds.count)
-                onClicked: root.sendPicked()
-            }
-
-            ZButton {
-                variant: "secondary"
-                text: I18n.t("Đóng", "Close")
-                onClicked: root.closeModal()
+                onClicked: if (root.canPickMany && !rowItem.sent && !rowItem.pending) picker.toggleId(rowItem.rowId)
             }
         }
     }

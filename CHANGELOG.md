@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Navigation Rail Buttons:** in dark themes, hovering, pressing and the selected button are all tinted with the accent colour and get stronger in that order, so the selected button stands out more than a hovered one and stays visible with darker accent colours. In light themes the selected button's icon uses the accent colour instead of always blue.
 - **Picker Rows:** the member pickers in "Tạo nhóm" and group calls use the same round check box as the other pickers.
 
+### Optimized
+
+- **Lower Memory Footprint & Tray Trim:** minimized/background trim now also releases SQLite's page cache (`PRAGMA shrink_memory`), formatted message HTML cache, SVG/emoticon icon caches, `QPixmapCache`, and transient failed-avatar URL sets; foreground avatar and media in-memory caches were halved (16→8 MiB and 24→12 MiB) to reduce duplication with Qt's pixmap cache; `ConversationModel` stores filtered row indices instead of copying full `ConversationItem` structs.
+- **Shared QML Components & AOT Coverage:** extracted reusable `ZHoverCloseTimer` (replacing duplicated menu hover-close timers) and `ZMultiPickList` (unifying multi-select search/pick lists across 5 modals), moved popup/submenu placement math into `PopupPlacement`, removed unused model/bridge shims, and resolved side-effect/typing AOT blockers across chat, viewer, modals, and sidebar QML (15,607 / 15,648 = 99.74% compiled AOT).
+- **Faster Local Build & Test Loop:** local `fast-dod.sh` compiles the Debug test tree once without duplicate QML AOT compilation (`-DZALOS_QML_AOT=OFF`), reads `.aotstats` from the Release AppImage tree (`ZALOS_AOTSTATS_DIR`), balances `test_system_ui` and `test_system_data` shards, reuses `zalos_test_pch` across all unit tests, and caches the patched Qt runtime tree with `zstd -3` locally (~334 s → 195 s).
+
 ### Fixed
 
 - **Friend Request Button:** a stranger's profile now shows the real request state from Zalo: "Thu hồi lời mời" when you already sent one (even after closing and reopening the profile) and "Đồng ý kết bạn" when they sent you one, instead of always "Kết bạn".

@@ -83,8 +83,8 @@ QtObject {
     }
 
     function show(list: var, start: int): void {
-        root.composing = false;
         root.entries.assign(list);
+        root.composing = false;
         root.showAt(start);
     }
 

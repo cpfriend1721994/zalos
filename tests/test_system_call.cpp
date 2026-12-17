@@ -1330,7 +1330,7 @@ private slots:
         QCOMPARE(bridge.isGroup(), true);
         QCOMPARE(bridge.peerMemberCount(), 2);
         QCOMPARE(bridge.peerMemberAvatars().size(), 2);
-        QVERIFY(!bridge.groupTileRows().isEmpty());
+        QVERIFY(bridge.groupTiles()->rowCount() > 0);
 
         const QJsonObject freeFrame{
             {QStringLiteral("type"), QStringLiteral("update")},
@@ -1339,7 +1339,7 @@ private slots:
         };
         bridge.injectEngineFrameForTesting(freeFrame);
         QCOMPARE(bridge.phase(), QStringLiteral("ended"));
-        QVERIFY(bridge.groupTileRows().isEmpty());
+        QCOMPARE(bridge.groupTiles()->rowCount(), 0);
 
         const QJsonObject bubbleFrame{
             {QStringLiteral("type"), QStringLiteral("update")},

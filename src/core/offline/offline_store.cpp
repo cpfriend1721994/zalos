@@ -454,6 +454,12 @@ void ZaloOfflineStore::maintenance() {
     q.exec("PRAGMA incremental_vacuum;");
 }
 
+void ZaloOfflineStore::shrinkMemory() {
+    if (!m_db.isOpen()) return;
+    QSqlQuery q(m_db);
+    q.exec("PRAGMA shrink_memory;");
+}
+
 void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageItem& item, qint64 newRowid) {
     if (!m_ftsAvailable) return;
     if (newRowid > 0) {

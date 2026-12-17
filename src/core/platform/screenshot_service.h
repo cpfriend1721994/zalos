@@ -63,7 +63,6 @@ public:
     Q_INVOKABLE void registerWindow(QQuickWindow* window);
     Q_INVOKABLE void registerChatItem(QQuickItem* item);
     Q_INVOKABLE void captureZalosWindow(int delaySeconds = 0);
-    Q_INVOKABLE void captureZalosWindowRegion();
     Q_INVOKABLE void captureChatArea(int delaySeconds = 0);
     Q_INVOKABLE void captureRegion(bool hideWindow = false, int delaySeconds = 0);
     Q_INVOKABLE void addMosaicRect(qreal nx, qreal ny, qreal nw, qreal nh);
@@ -97,7 +96,7 @@ private:
         QRectF rect;
     };
 
-    enum class PendingTarget { None, Window, WindowRegion, ChatArea, Region };
+    enum class PendingTarget { None, Window, ChatArea, Region };
 
     QString L(const QString& vi, const QString& en) const;
     void startCountdown(PendingTarget target, bool hideWindow, int delaySeconds);

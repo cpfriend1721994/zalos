@@ -17,8 +17,12 @@ ZDialog {
     readonly property SelectionSet pickedSet: SelectionSet {}
     readonly property VariantRowModel usageModel: VariantRowModel { rows: root.usageRows }
     readonly property bool allPicked: root.usageModel.count > 0 && root.pickedSet.count === root.usageModel.count
-    readonly property real pickedBytes: root.pickedSet.count > 0
-        ? TextUtils.sumForIds(root.usageRows, "convId", root.pickedSet.ids(), "usageBytes") : 0
+    readonly property real pickedBytes: {
+        if (root.pickedSet.count === 0) return 0;
+        const rows = root.usageRows;
+        const ids = root.pickedSet.ids();
+        return TextUtils.sumForIds(rows, "convId", ids, "usageBytes");
+    }
 
     function reload(): void {
         ZaloClient.mediaArchive.refreshStatsAsync();
