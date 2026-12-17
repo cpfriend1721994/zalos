@@ -12,6 +12,10 @@
 
 namespace Zalos::Core::Call {
 
+namespace {
+constexpr int kMaxI420Side = 4096;
+}
+
 #ifdef ZALOS_HAVE_OPENH264
 namespace {
 
@@ -57,7 +61,6 @@ static_assert(sizeof(SFrameBSInfo) == sizeof(FrameBSInfo24) || sizeof(SFrameBSIn
               "unknown OpenH264 SFrameBSInfo layout");
 
 constexpr size_t kTailSlack = 256;
-constexpr int kMaxI420Side = 4096;
 
 bool g_layout26 = false;
 
@@ -274,6 +277,7 @@ bool H264Encoder::open(QSize size, int fps, int bitrate, bool screenContent) {
 }
 
 bool H264Encoder::retune(int fps, int bitrate) {
+#ifdef ZALOS_HAVE_OPENH264
     if (!m_encoder || fps <= 0 || bitrate <= 0) return false;
     SBitrateInfo target{};
     target.iLayer = SPATIAL_LAYER_ALL;
@@ -285,6 +289,11 @@ bool H264Encoder::retune(int fps, int bitrate) {
     m_encoder->SetOption(ENCODER_OPTION_MAX_BITRATE, &ceiling);
     float frameRate = float(fps);
     return m_encoder->SetOption(ENCODER_OPTION_FRAME_RATE, &frameRate) == 0;
+#else
+    Q_UNUSED(fps);
+    Q_UNUSED(bitrate);
+    return false;
+#endif
 }
 
 void H264Encoder::close() {

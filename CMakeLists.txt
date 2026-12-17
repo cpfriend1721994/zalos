@@ -242,17 +242,33 @@ set(ZALOS_COMMON_SOURCES
     src/core/offline/pc_backup.cpp
 )
 
-add_library(zalos_yyjson OBJECT third_party/yyjson/yyjson.c)
-set_target_properties(zalos_yyjson PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    INTERPROCEDURAL_OPTIMIZATION OFF
-)
-target_include_directories(zalos_yyjson PRIVATE third_party/yyjson)
-if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(zalos_yyjson PRIVATE -O2 -Wno-unused-function -Wno-unused-parameter)
+option(ZALOS_SYSTEM_YYJSON "Link against the system yyjson (0.8.0 or newer) instead of the bundled 0.13.0" OFF)
+if(ZALOS_SYSTEM_YYJSON)
+    pkg_check_modules(ZALOS_YYJSON QUIET IMPORTED_TARGET yyjson>=0.8.0)
+    if(ZALOS_YYJSON_FOUND)
+        set(ZALOS_YYJSON_TARGET PkgConfig::ZALOS_YYJSON)
+        message(STATUS "yyjson: system ${ZALOS_YYJSON_VERSION} (pkg-config)")
+    else()
+        find_package(yyjson CONFIG REQUIRED)
+        set(ZALOS_YYJSON_TARGET yyjson::yyjson)
+        message(STATUS "yyjson: system (CMake package, version not checked)")
+    endif()
+    add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES})
+    set(ZALOS_YYJSON_INCLUDE_DIR)
+else()
+    add_library(zalos_yyjson OBJECT third_party/yyjson/yyjson.c)
+    set_target_properties(zalos_yyjson PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        INTERPROCEDURAL_OPTIMIZATION OFF
+    )
+    target_include_directories(zalos_yyjson PRIVATE third_party/yyjson)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(zalos_yyjson PRIVATE -O2 -Wno-unused-function -Wno-unused-parameter)
+    endif()
+    add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES} $<TARGET_OBJECTS:zalos_yyjson>)
+    set(ZALOS_YYJSON_TARGET)
+    set(ZALOS_YYJSON_INCLUDE_DIR third_party/yyjson)
 endif()
-
-add_library(zalos_core_common STATIC ${ZALOS_COMMON_SOURCES} $<TARGET_OBJECTS:zalos_yyjson>)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_core_common PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
@@ -260,7 +276,7 @@ target_include_directories(zalos_core_common PUBLIC
     src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
     src
     src/core
-    third_party/yyjson
+    ${ZALOS_YYJSON_INCLUDE_DIR}
     third_party/unordered_dense
     ${LZMA_INCLUDE_DIRS}
 )
@@ -283,6 +299,7 @@ target_link_libraries(zalos_core_common PUBLIC
     ZLIB::ZLIB
     ${LZMA_LIBRARIES}
     PkgConfig::ZSTD
+    ${ZALOS_YYJSON_TARGET}
     ${CMAKE_DL_LIBS}
 )
 
