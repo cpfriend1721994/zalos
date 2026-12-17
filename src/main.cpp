@@ -568,6 +568,13 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         markColdAnonymousMappings();
     });
     zaloClient->setWindowVisible(window->isVisible());
+    const auto updateViewing = [window, zaloClient]() {
+        zaloClient->setWindowViewing(window->isVisible() && window->isActive()
+                                     && window->visibility() != QWindow::Minimized);
+    };
+    updateViewing();
+    QObject::connect(window, &QWindow::activeChanged, zaloClient, updateViewing);
+    QObject::connect(window, &QWindow::visibilityChanged, zaloClient, updateViewing);
     QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
                      [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {
         if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {

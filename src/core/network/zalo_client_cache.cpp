@@ -570,13 +570,22 @@ void ZaloClient::setWindowVisible(bool visible) {
     m_windowVisible = visible;
     if (!m_presenceTimer) return;
     if (visible && m_isLoggedIn) {
-        if (!m_currentConvId.isEmpty()) sendSeenForCurrent();
         scheduleReadPointSync(1000);
         refreshPresence();
         if (!m_presenceTimer->isActive()) m_presenceTimer->start();
     } else {
         m_presenceTimer->stop();
     }
+}
+
+void ZaloClient::setWindowViewing(bool viewing) {
+    if (m_windowViewing == viewing) return;
+    m_windowViewing = viewing;
+    if (!viewing || !m_isLoggedIn || m_currentConvId.isEmpty()) return;
+    if (m_markedUnread.contains(m_currentConvId)) return;
+    if (m_conversationModel->conversation(m_currentConvId).unreadCount > 0) markThreadRead(m_currentConvId);
+    else sendSeenForCurrent();
+    emit conversationStatusChanged();
 }
 
 void ZaloClient::rememberMessageId(const QString& msgId) {

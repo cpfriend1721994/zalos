@@ -1752,6 +1752,38 @@ private slots:
         QCOMPARE(client.currentConversationId(), QStringLiteral("u-peer"));
     }
 
+    void testSeenWaitsUntilWindowIsViewed() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZS* session = client.apiClient()->session();
+        auto incoming = [](const char* id) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-view"}, {"idTo", "u-me"},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        auto unread = [&client]() { return client.conversationModel()->conversation(QStringLiteral("u-view")).unreadCount; };
+
+        emit session->messagesReceived(QJsonArray{incoming("5101")}, false, false);
+        client.selectConversation(QStringLiteral("u-view"), QStringLiteral("Fixture Viewer"), QString());
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-view"));
+        QVERIFY(client.windowViewingForTesting());
+
+        client.setWindowViewing(false);
+        emit session->messagesReceived(QJsonArray{incoming("5102")}, false, false);
+        QCOMPARE(unread(), 1);
+        QVERIFY(client.readPointForTesting(QStringLiteral("u-view")) < 5102ULL);
+
+        client.setWindowViewing(true);
+        QCOMPARE(unread(), 0);
+        QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5102ULL);
+
+        emit session->messagesReceived(QJsonArray{incoming("5103")}, false, false);
+        QCOMPARE(unread(), 0);
+        QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5103ULL);
+    }
+
     void testCompactComposerHintSitsOnCursorLine() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("Cannot anchor to an item")));
         ZaloClient client;
@@ -2494,6 +2526,19 @@ private slots:
         QCOMPARE(voice.messageType, QString("voice"));
         QCOMPARE(voice.href, QString("https://example.org/v.aac"));
         QCOMPARE(voice.extra.value("durationMs").toLongLong(), 12672);
+
+        auto phoneVoice = client.toMessageItemForTesting(base("chat.voice", QJsonObject{
+            {"action", ""}, {"title", ""}, {"description", ""}, {"href", "https://example.org/v.amr"}, {"thumb", ""},
+            {"params", params({{"duration", 3000}, {"m4a", "https://example.org/v.aac"}})}}), false);
+        QCOMPARE(phoneVoice.href, QString("https://example.org/v.aac"));
+
+        Zalos::Core::Network::ZaloSession* voiceSession = client.apiClient()->session();
+        voiceSession->handleControlsForTesting(QJsonArray{QJsonObject{{"content", QJsonObject{
+            {"act_type", "voice_aac_success"}, {"fileId", "9001"},
+            {"data", QJsonObject{{"5", "https://example.org/up.amr"}, {"6", "https://example.org/up.aac"}}}}}}});
+        const QJsonObject voiceDone = voiceSession->earlyFileDoneForTesting(QStringLiteral("9001"));
+        QCOMPARE(voiceDone.value("amr").toString(), QString("https://example.org/up.amr"));
+        QCOMPARE(voiceDone.value("aac").toString(), QString("https://example.org/up.aac"));
 
         QJsonObject pollMsg = base("group.poll", QJsonObject{{"action", "create"}, {"title", "Q"},
                                                               {"params", params({{"pollId", 4242}})}});

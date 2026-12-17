@@ -16,6 +16,7 @@ Rectangle {
     readonly property bool isVideo: ImageViewerState.currentIsVideo
     readonly property bool isAnimated: ImageViewerState.currentIsAnimated
     property real zoom: 1.0
+    property real wheelRemainder: 0
     property double lastZoomToggleAt: 0
     property bool fullResDecode: false
     readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
@@ -117,6 +118,7 @@ Rectangle {
     function resetView(): void {
         annotationCanvas.cancelPendingExports();
         fitView();
+        root.wheelRemainder = 0;
         root.currentStroke = null;
         root.strokes.clear();
         annotating = false;
@@ -135,6 +137,19 @@ Rectangle {
     }
     function zoomBy(factor: real): void {
         root.setZoom(root.zoom * factor);
+    }
+    function wheelZoom(deltaY: real): void {
+        if (deltaY === 0) return;
+        root.wheelRemainder += deltaY;
+        while (root.wheelRemainder >= 120) {
+            root.wheelRemainder -= 120;
+            root.zoomBy(1.25);
+        }
+        while (root.wheelRemainder <= -120) {
+            root.wheelRemainder += 120;
+            root.zoomBy(0.8);
+        }
+        if (root.zoom >= root.maxZoom || root.zoom <= root.minZoom) root.wheelRemainder = 0;
     }
     function toggleZoom(): void {
         const now = TextUtils.nowMs();
@@ -434,7 +449,7 @@ Rectangle {
         WheelHandler {
             enabled: !root.isVideo
             target: null
-            onWheel: function(event: WheelEvent): void { root.zoomBy(event.angleDelta.y > 0 ? 1.15 : 1 / 1.15); }
+            onWheel: function(event: WheelEvent): void { root.wheelZoom(event.angleDelta.y); }
         }
 
         PinchHandler {

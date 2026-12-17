@@ -439,6 +439,7 @@ private:
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
     void handleControlsForTesting(const QJsonArray& controls, bool replayed = false) { handleControls(controls, replayed); }
+    QJsonObject earlyFileDoneForTesting(const QString& fileId) const { return m_earlyFileDone.value(fileId); }
     void applyHeadersForTesting(QNetworkRequest& req, bool isPost = false) const { applyHeaders(req, isPost); }
     int pendingWsFrameCountForTesting() const { return m_pendingWsFrames.size(); }
     QJsonValue queueCursorForTesting(int cmd, int subCmd) const { return m_queueCursors.value((cmd << 8) | subCmd); }

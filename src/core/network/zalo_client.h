@@ -450,6 +450,8 @@ public:
     Q_INVOKABLE void trimMemoryForBackground();
     Q_INVOKABLE void requestMemoryTrim();
     void setWindowVisible(bool visible);
+    void setWindowViewing(bool viewing);
+    bool windowViewingForTesting() const { return m_windowViewing; }
     bool profileLoading() const;
 
 
@@ -1370,6 +1372,7 @@ private:
     quint64 m_localSeq{0};
     QTimer* m_presenceTimer{nullptr};
     bool m_windowVisible{true};
+    bool m_windowViewing{true};
     QTimer* m_typingTimer{nullptr};
     QVector<Models::ContactItem> m_friendRequests;
     bool m_friendRequestsSeeded{false};

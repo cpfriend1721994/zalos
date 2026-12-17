@@ -452,8 +452,8 @@ bool MessageParser::handleSticker() {
 bool MessageParser::handleVoice() {
     if (type != QLatin1String("chat.voice")) return false;
     item.messageType = QStringLiteral("voice");
-    item.href = obj.value("href").toString();
-    if (item.href.isEmpty()) item.href = objParams.value("m4a").toString();
+    item.href = objParams.value("m4a").toString();
+    if (item.href.isEmpty()) item.href = obj.value("href").toString();
     item.fileSize = objParams.value("fileSize").toVariant().toLongLong();
     item.extra = {{"durationMs", objParams.value("duration").toVariant().toLongLong()}};
     item.text = L("Tin nhắn thoại", "Voice message");

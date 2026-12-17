@@ -1654,6 +1654,19 @@ private slots:
             }
         }
 
+        viewer->setProperty("zoom", 1.0);
+        auto wheel = [viewer](double delta) { QVERIFY(QMetaObject::invokeMethod(viewer, "wheelZoom", Q_ARG(double, delta))); };
+        wheel(40.0);
+        wheel(40.0);
+        QCOMPARE(viewer->property("zoom").toDouble(), 1.0);
+        wheel(40.0);
+        QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.25) < 1e-9);
+        wheel(0.0);
+        QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.25) < 1e-9);
+        wheel(-120.0);
+        QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.0) < 1e-9);
+        viewer->setProperty("zoom", 1.0);
+
         viewer->setProperty("annotating", true);
         const auto annRows = findItems(QStringLiteral("imageViewerAnnotateRow"));
         QCOMPARE(annRows.size(), 1);

@@ -819,11 +819,15 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
             ? QJsonDocument::fromJson(rawContent.toString().toUtf8()).object()
             : rawContent.toObject();
         const QString type = content.value("act_type").toString();
-        if (type == "file_done") {
+        if (type == "file_done" || type == "voice_aac_success") {
             const QString fileId = content.value("fileId").toVariant().toString();
             const QJsonValue raw = content.value("data");
-            const QJsonObject fileData = raw.isString()
+            QJsonObject fileData = raw.isString()
                 ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
+            if (type == "voice_aac_success") {
+                if (!fileData.contains("amr") && fileData.contains("5")) fileData.insert("amr", fileData.value("5"));
+                if (!fileData.contains("aac") && fileData.contains("6")) fileData.insert("aac", fileData.value("6"));
+            }
             auto waiter = m_uploadWaiters.take(fileId);
             if (waiter) {
                 waiter(fileData);

@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Seen While Away:** messages arriving in the open chat while Zalos is minimized or in the background are no longer reported as seen; they count as unread and are marked seen when you come back to the window, like Zalo PC.
+- **Voice Messages from Phones:** voice messages play the AAC copy Zalo provides instead of the phone's AMR file, which Zalos could not play.
+- **Sending Voice Messages:** Zalos also accepts the upload confirmation Zalo sends for voice messages, so sending one no longer waits for the two-minute timeout.
+- **Image Viewer Zoom:** one mouse-wheel notch zooms 25%, the same as the zoom buttons; touchpad scrolling no longer zooms in big jumps and a sideways swipe no longer zooms out.
 - **Building Without OpenH264:** Zalos builds again when the OpenH264 headers are not installed; video calls then show as unavailable, as intended.
 
 ## [1.6.1] - 2026-12-16
