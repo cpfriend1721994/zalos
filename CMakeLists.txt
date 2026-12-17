@@ -44,6 +44,12 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
             add_link_options(-fuse-ld=mold)
         endif()
     endif()
+    if(BUILD_TESTING AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+        foreach(lang C CXX)
+            set(CMAKE_${lang}_ARCHIVE_CREATE "<CMAKE_AR> qc --thin <TARGET> <LINK_FLAGS> <OBJECTS>")
+            set(CMAKE_${lang}_ARCHIVE_APPEND "<CMAKE_AR> q --thin <TARGET> <LINK_FLAGS> <OBJECTS>")
+        endforeach()
+    endif()
 endif()
 
 if(NOT "$ENV{ZALOS_EMULATED}" STREQUAL "1"
@@ -682,7 +688,7 @@ install(DIRECTORY licenses/
 
 if(BUILD_TESTING)
     enable_testing()
-    find_package(Qt6 REQUIRED COMPONENTS Test)
+    find_package(Qt6 REQUIRED COMPONENTS Test QuickTest CorePrivate QmlPrivate)
 
     add_executable(test_pc_backup tests/test_pc_backup.cpp)
     target_include_directories(test_pc_backup PRIVATE src src/core)
@@ -787,7 +793,7 @@ if(BUILD_TESTING)
     )
     add_dependencies(test_system zalos)
     target_precompile_headers(test_system REUSE_FROM zalos_test_pch)
-    target_link_libraries(test_system PRIVATE zalos_test_pch zalos_appplugin)
+    target_link_libraries(test_system PRIVATE zalos_test_pch zalos_appplugin Qt6::QuickTest Qt6::CorePrivate Qt6::QmlPrivate)
     add_test(NAME test_system_ui_0 COMMAND test_system --suite=ui --shard=0/4)
     add_test(NAME test_system_ui_1 COMMAND test_system --suite=ui --shard=1/4)
     add_test(NAME test_system_ui_2 COMMAND test_system --suite=ui --shard=2/4)
@@ -811,7 +817,11 @@ if(BUILD_TESTING)
     add_test(NAME text_invariants COMMAND test_qml_gates textInvariants)
     find_program(ZALOS_CPPCHECK cppcheck)
     if(ZALOS_CPPCHECK)
-        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} --std=c++20 --library=qt --library=posix
+        cmake_host_system_information(RESULT ZALOS_CPPCHECK_JOBS QUERY NUMBER_OF_LOGICAL_CORES)
+        set(ZALOS_CPPCHECK_CACHE "${CMAKE_CURRENT_BINARY_DIR}/cppcheck-cache")
+        file(MAKE_DIRECTORY "${ZALOS_CPPCHECK_CACHE}")
+        add_test(NAME cppcheck_core COMMAND ${ZALOS_CPPCHECK} -j ${ZALOS_CPPCHECK_JOBS} --cppcheck-build-dir=${ZALOS_CPPCHECK_CACHE}
+            --std=c++20 --library=qt --library=posix
             --enable=warning,portability --inline-suppr --suppress=missingIncludeSystem --suppress=unmatchedSuppression
             --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
             --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core

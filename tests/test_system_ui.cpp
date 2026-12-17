@@ -1,5 +1,6 @@
 #include <vector>
 #include "test_system_support.h"
+#include "test_settle.h"
 #include "platform/text_utils.h"
 #include "platform/input_activity.h"
 
@@ -618,7 +619,7 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
         auto shot = [&](const QString& name) {
-            QTest::qWait(300);
+            TestSupport::waitForUiSettled(window, 300);
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/ui_%1.png").arg(name));
         };
         client.setNotifySound(true);
@@ -3143,7 +3144,7 @@ private slots:
         ThemeManager probe;
         QCOMPARE(probe.systemFontFamily(), QStringLiteral("DejaVu Sans"));
 
-        testTextFitsAcrossScalesAndSizes();
+        auditTextFit({QSize(480, 800), QSize(360, 640), QSize(360, 420)});
         testChatHeaderStaysInsideBarAcrossRepeatedZoom();
         testSidebarTabsAndFiltersFitAtLowZoom();
         testTypeFilterMenuRowsFitWithoutElision();
@@ -3622,6 +3623,13 @@ private slots:
     }
 
     void testTextFitsAcrossScalesAndSizes() {
+        auditTextFit({QSize(1440, 900), QSize(1280, 800), QSize(1100, 760), QSize(480, 800), QSize(360, 640),
+                      QSize(360, 420)});
+    }
+
+private:
+    void auditTextFit(const QList<QSize>& sizes) {
+        TestSupport::FastAnimations fastAnimations;
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -3661,7 +3669,7 @@ private slots:
 
         QStringList report;
         auto audit = [&](const QString& screen, int pct, const QSize& size, bool checkOverlap = true) {
-            QTest::qWait(150);
+            TestSupport::waitForUiSettled(window, 150);
             struct Label {
                 QQuickItem* item;
                 QRectF rect;
@@ -3772,7 +3780,7 @@ private slots:
                                               .arg(screen).arg(size.width()).arg(size.height()).arg(pct));
         };
 
-        for (const QSize size : {QSize(1440, 900), QSize(1280, 800), QSize(1100, 760), QSize(480, 800), QSize(360, 640), QSize(360, 420)}) {
+        for (const QSize& size : sizes) {
             window->resize(size);
             QTRY_COMPARE_WITH_TIMEOUT(window->width(), size.width(), 1000);
             QTRY_COMPARE_WITH_TIMEOUT(window->height(), size.height(), 1000);
@@ -3786,7 +3794,7 @@ private slots:
                     const int savedSlide = welcome->property("currentSlide").toInt();
                     for (int slide = 0; slide < welcome->property("totalSlides").toInt(); ++slide) {
                         welcome->setProperty("currentSlide", slide);
-                        QTest::qWait(50);
+                        TestSupport::waitForUiSettled(window, 50);
                         QQuickItem* art = window->findChild<QQuickItem*>(QStringLiteral("welcomeIllustration"));
                         QVERIFY(art != nullptr);
                         std::function<void(QQuickItem*)> fitCards = [&](QQuickItem* item) {
@@ -3845,7 +3853,7 @@ private slots:
             }
         }
         client.setLoggedInForTesting(false);
-        QTest::qWait(250);
+        TestSupport::waitForUiSettled(window, 250);
         for (const QSize size : {QSize(1280, 800), QSize(360, 640)}) {
             window->resize(size);
             for (const int pct : {100, 125, 150}) {
@@ -3861,6 +3869,7 @@ private slots:
                                                  .arg(report.size()).arg(report.join('\n'))));
     }
 
+private slots:
     void testPaneShortcutDefaults() {
         using Zalos::Core::Platform::ShortcutMap;
 

@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "test_settle.h"
 #include "core/network/media_caption.h"
 #include "core/offline/offline_backfill.h"
 #include "core/offline/search_query.h"
@@ -978,9 +979,7 @@ private slots:
         QVERIFY(!store->rawMessage("9802").isEmpty());
         QVERIFY(store->nextExpiry(QDateTime::currentMSecsSinceEpoch()) > 0);
         QCOMPARE(store->searchMessages("fixture short lived").size(), 1);
-        QTest::qWait(1500);
-        client.purgeExpiredForTesting();
-        QVERIFY(store->rawMessage("9802").isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT((client.purgeExpiredForTesting(), store->rawMessage("9802").isEmpty()), 5000);
         QCOMPARE(store->searchMessages("fixture short lived").size(), 0);
         QVERIFY(!store->rawMessage("9803").isEmpty());
         QCOMPARE(store->loadMessages("u-ttl-peer").size(), 1);
@@ -1157,11 +1156,11 @@ private slots:
         auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(800);
+        TestSupport::waitForUiSettled(window, 800);
         QCOMPARE(client.messageModel()->rowCount(), 2);
         window->grabWindow().save(QStringLiteral("test_poll_chat.png"));
         client.openPollDialog(8801, QStringLiteral("g-poll-ui"));
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
         client.closePollDialog();
         QTest::qWait(100);
     }
@@ -1919,7 +1918,7 @@ private slots:
         auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(600);
+        TestSupport::waitForUiSettled(window, 600);
         auto* list = window->findChild<QQuickItem*>("messageList");
         QVERIFY(list != nullptr);
         QTRY_VERIFY(list->property("atYEnd").toBool());
@@ -2013,16 +2012,16 @@ private slots:
                      qPrintable(QStringLiteral("%1 drag did not scroll").arg(QString::fromLatin1(barName))));
         };
         window->resize(1100, 520);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         client.ui()->setShowConversationInfo(true);
-        QTest::qWait(400);
+        TestSupport::waitForUiSettled(window, 400);
         dragsPanel("infoScrollBar", "infoScroll");
         client.ui()->setShowConversationInfo(false);
         QTest::qWait(100);
         window->resize(1100, 440);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         client.openSettings(QStringLiteral("privacy"));
-        QTest::qWait(400);
+        TestSupport::waitForUiSettled(window, 400);
         dragsPanel("settingsScrollBar", "settingsScroll");
         client.ui()->setShowSettingsModal(false);
         QTest::qWait(100);
@@ -2058,7 +2057,7 @@ private slots:
         }
 
         window->resize(1100, 700);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         QSignalSpy hitsSpy(&client, &ZaloClient::conversationHitsReady);
         client.requestConversationHits(QStringLiteral("Fixture line 12"));
         QTRY_COMPARE(hitsSpy.count(), 1);
@@ -2079,13 +2078,13 @@ private slots:
         auto* resultsButton = window->findChild<QQuickItem*>("searchResultsButton");
         QVERIFY(resultsButton != nullptr);
         QTRY_VERIFY(resultsButton->isVisible());
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           resultsButton->mapToScene(QPointF(resultsButton->width() / 2, resultsButton->height() / 2)).toPoint());
         auto* resultsList = window->findChild<QQuickItem*>("searchResultsList");
         QTRY_VERIFY(resultsList != nullptr && resultsList->isVisible());
         QTRY_COMPARE(resultsList->property("count").toInt(), int(hits.size()));
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_chat_search_results.png"));
         const int last = int(hits.size()) - 1;
         QVERIFY(QMetaObject::invokeMethod(resultsList, "positionViewAtEnd"));
@@ -2172,7 +2171,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(600);
+        TestSupport::waitForUiSettled(window, 600);
         auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
         auto* pinBar = window->findChild<QQuickItem*>(QStringLiteral("pinBar"));
         auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
@@ -3356,7 +3355,7 @@ private slots:
         window->resize(1040, 760);
         for (const QString& tab : {QStringLiteral("general"), QStringLiteral("storage"), QStringLiteral("about"), QStringLiteral("chat")}) {
             client.openSettings(tab);
-            QTest::qWait(400);
+            TestSupport::waitForUiSettled(window, 400);
             window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_%1.png").arg(tab));
             client.ui()->setShowSettingsModal(false);
             QTest::qWait(100);
@@ -3385,7 +3384,7 @@ private slots:
         };
         for (const QSize& size : sizes) {
             window->resize(size);
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             QCOMPARE(window->size(), size);
             auto* list = window->findChild<QQuickItem*>("messageList");
             auto* composer = window->findChild<QQuickItem*>("composerBox");
@@ -3415,7 +3414,7 @@ private slots:
         client.openWelcomeScreen();
         for (const QSize& size : {QSize(480, 1040), QSize(480, 540)}) {
             window->resize(size);
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             QVERIFY(visibleItem("navigationRail"));
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_list_%1x%2.png").arg(size.width()).arg(size.height()));
         }
@@ -3424,7 +3423,7 @@ private slots:
         QCOMPARE(client.messageModel()->rowCount(), rowsBeforeList);
 
         window->resize(480, 540);
-        QTest::qWait(250);
+        TestSupport::waitForUiSettled(window, 250);
         client.ui()->setShowConversationInfo(true);
         QTest::qWait(100);
         QTest::mouseClick(window, Qt::BackButton, {}, QPoint(240, 300));
@@ -3604,7 +3603,7 @@ private slots:
         client.ui()->setShowConversationInfo(true);
         for (const QSize& size : sizes) {
             window->resize(size);
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             auto* panel = window->findChild<QQuickItem*>("conversationInfoPanel");
             auto* list = window->findChild<QQuickItem*>("messageList");
             QVERIFY(panel != nullptr && list != nullptr);
@@ -3624,10 +3623,10 @@ private slots:
 
         window->resize(1280, 720);
         client.setCurrentNavigationTab("contacts");
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_contacts_tab.png");
         client.contactModel()->setCategoryFilter("invites");
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_contacts_invites.png");
         client.contactModel()->setCategoryFilter("friends");
 
@@ -3635,7 +3634,7 @@ private slots:
         auto accountMenu = window->findChild<QObject*>("accountMenu");
         if (accountMenu) {
             QMetaObject::invokeMethod(accountMenu, "open");
-            QTest::qWait(200);
+            TestSupport::waitForUiSettled(window, 200);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_settings_popup.png");
             QMetaObject::invokeMethod(accountMenu, "close");
         }
@@ -3659,10 +3658,10 @@ private slots:
 
         client.setCurrentNavigationTab("messages");
         themeMgr.setThemeMode(0);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_light.png");
         themeMgr.setThemeMode(1);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_dark.png");
 
         auto chatArea = window->findChild<QQuickItem*>("chatArea");
@@ -3671,7 +3670,7 @@ private slots:
             QCOMPARE(chatArea->property("isEditorExpanded").toBool(), false);
 
             chatArea->setProperty("isFormattingActive", true);
-            QTest::qWait(200);
+            TestSupport::waitForUiSettled(window, 200);
             QCOMPARE(chatArea->property("isFormattingActive").toBool(), true);
             QTest::qWait(150);
             auto formatBar = window->findChild<QQuickItem*>("formatToolbar");
@@ -3683,7 +3682,7 @@ private slots:
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_rtf_toolbar.png");
 
             chatArea->setProperty("isEditorExpanded", true);
-            QTest::qWait(200);
+            TestSupport::waitForUiSettled(window, 200);
             QCOMPARE(chatArea->property("isEditorExpanded").toBool(), true);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_expanded_editor.png");
 
@@ -3692,7 +3691,7 @@ private slots:
             QTest::qWait(100);
 
             client.setComposerCompact(true);
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             auto compactBox = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(compactBox != nullptr);
             QVERIFY2(compactBox->height() <= 64, qPrintable(QString::number(compactBox->height())));
@@ -3700,22 +3699,22 @@ private slots:
             QVERIFY(compactInput != nullptr);
             const double oneLineHeight = compactBox->height();
             compactInput->setProperty("text", QStringLiteral("first line\nsecond line\nthird line\nfourth line"));
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             QVERIFY2(compactBox->height() > oneLineHeight + 20,
                      qPrintable(QStringLiteral("compact box did not grow: %1 -> %2").arg(oneLineHeight).arg(compactBox->height())));
             compactInput->setProperty("text", QString());
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             auto compactAttach = window->findChild<QQuickItem*>("composerAttachButton");
             QVERIFY(compactAttach != nullptr && compactAttach->isVisible());
             QVERIFY(window->findChild<QQuickItem*>("composerEmojiButton") != nullptr);
             themeMgr.setThemeMode(0);
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_light.png");
             themeMgr.setThemeMode(1);
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_dark.png");
             compactInput->forceActiveFocus();
-            QTest::qWait(300);
+            TestSupport::waitForUiSettled(window, 300);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_composer_new_focus.png");
             compactInput->setProperty("focus", false);
             QTest::qWait(100);
@@ -3735,7 +3734,7 @@ private slots:
             client.setReplyTarget("8801");
             QVERIFY(client.scheduleMessage(QString::fromUtf8("Tin hẹn giờ"), QDateTime::currentMSecsSinceEpoch() + 3600000));
             QMetaObject::invokeMethod(chatArea, "openSearch");
-            QTest::qWait(250);
+            TestSupport::waitForUiSettled(window, 250);
             window->grabWindow().save(ZALOS_BUILD_DIR "/test_chat_reply_schedule.png");
             QMetaObject::invokeMethod(chatArea, "closeSearch");
             client.clearReplyTarget();
@@ -3749,14 +3748,14 @@ private slots:
         QCOMPARE(calls->phase(), QString("incoming"));
         QCOMPARE(calls->canAnswer(), true);
         QCOMPARE(incomingSpy.count(), 1);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_call_incoming.png");
         const qint64 since = QDateTime::currentMSecsSinceEpoch() - 65000;
         calls->injectUiLineForTesting(QStringLiteral(R"({"type":"state","phase":"connected","name":"Fixture Caller","since":%1,"peerMuted":true})")
                                           .arg(since).toUtf8());
         QCOMPARE(calls->phase(), QString("connected"));
         QCOMPARE(calls->peerMuted(), true);
-        QTest::qWait(1200);
+        TestSupport::waitForUiSettled(window, 1200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_call_connected.png");
         calls->injectUiLineForTesting(R"({"type":"close","text":""})");
         QCOMPARE(calls->phase(), QString("ended"));
@@ -3765,7 +3764,7 @@ private slots:
 
         client.setLoggedInForTesting(false);
         client.logout();
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(ZALOS_BUILD_DIR "/test_qr_view.png");
     }
 
@@ -3959,7 +3958,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
 
         ConversationItem friendConv;
         friendConv.id = QStringLiteral("u-friend");
@@ -4033,7 +4032,7 @@ private slots:
         window->resize(1280, 800);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
 
         auto* msgInput = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
         QVERIFY(msgInput != nullptr);
@@ -4324,7 +4323,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(600);
+        TestSupport::waitForUiSettled(window, 600);
         auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
         QVERIFY(chatArea != nullptr);
         QMetaObject::invokeMethod(chatArea, "openQuickMessage");
@@ -4449,7 +4448,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
 
         std::function<QQuickItem*(QQuickItem*, const QString&)> findVisible = [&](QQuickItem* node, const QString& name) -> QQuickItem* {
             if (!node) return nullptr;
@@ -4461,11 +4460,11 @@ private slots:
         };
 
         client.viewProfile(QStringLiteral("u-fixture-friend"));
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
         QQuickItem* addButton = findVisible(window->contentItem(), QStringLiteral("profileAddToGroups"));
         QVERIFY(addButton != nullptr);
         QVERIFY(QMetaObject::invokeMethod(addButton, "clicked"));
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
 
         QQuickItem* search = findVisible(window->contentItem(), QStringLiteral("groupPickerSearch"));
         QVERIFY(search != nullptr);
@@ -4479,10 +4478,10 @@ private slots:
         QCOMPARE(search->property("text").toString(), QString());
 
         client.closeUserProfile();
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
 
         client.viewProfile(QStringLiteral("u-fixture-stranger"));
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
         QQuickItem* addFriendBtn = findVisible(window->contentItem(), QStringLiteral("profileAddFriend"));
         QQuickItem* chatBtn = findVisible(window->contentItem(), QStringLiteral("profileChatButton"));
         QQuickItem* shareBtn = findVisible(window->contentItem(), QStringLiteral("profileShareContact"));
@@ -4504,11 +4503,11 @@ private slots:
         }
         client.viewProfile(QStringLiteral("u-fixture-friend"));
         themeMgr.setThemeMode(1);
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_friend_dark.png"));
         themeMgr.setThemeMode(savedMode);
         client.closeUserProfile();
-        QTest::qWait(250);
+        TestSupport::waitForUiSettled(window, 250);
 
         QQuickItem* sidebarSearch = findVisible(window->contentItem(), QStringLiteral("sidebarSearchInput"));
         QVERIFY(sidebarSearch != nullptr);
@@ -4543,7 +4542,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         window->resize(1280, 800);
-        QTest::qWait(300);
+        TestSupport::waitForUiSettled(window, 300);
 
         ConversationItem shortTag;
         shortTag.id = QStringLiteral("u-tag-short");
@@ -4565,7 +4564,7 @@ private slots:
         longTag.tag = QString(QStringLiteral("<b>Fixture</b> Label ")).repeated(6);
 
         client.conversationModel()->setConversations({shortTag, longTag});
-        QTest::qWait(200);
+        TestSupport::waitForUiSettled(window, 200);
 
         std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
             [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
