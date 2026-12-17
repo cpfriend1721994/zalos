@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Friend Request Button:** a stranger's profile now shows the real request state from Zalo: "Thu hồi lời mời" when you already sent one (even after closing and reopening the profile) and "Đồng ý kết bạn" when they sent you one, instead of always "Kết bạn".
 - **Menus in Narrow Windows:** clicking with a touchpad no longer counts as touch, so menus in a narrow window keep their normal size beside the sidebar instead of stretching across the window; on touchscreens the bottom-sheet menu keeps the normal menu width too.
-- **Search Freezing:** typing in the sidebar search or the in-chat search no longer freezes the app while messages are searched. Searches run in the background and only the latest query's results are shown. Searching a large message history is faster thanks to a prefix index; the index is rebuilt once in the background after updating.
+- **Search Freezing:** typing in the sidebar search or the in-chat search no longer freezes the app while messages are searched. Searches run in the background and only the latest query's results are shown. Searching a large message history is faster thanks to a prefix index; the index is rebuilt once in the background after updating (#86).
 - **History Deletion Freezing:** clearing a chat's history or deleting a conversation runs in the background in small batches, so a long conversation no longer freezes the app.
 - **Opening Far Search Results:** a message found far back in history loads in the background instead of blocking the app.
 - **Unread Counts:** unread counts of conversations that are not open are counted in the background, so a long history no longer slows login and sync.
