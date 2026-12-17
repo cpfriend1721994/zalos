@@ -67,8 +67,6 @@ ThemeManager::ThemeManager(QObject* parent)
     syncApplicationPalette();
     refreshThemeTokens();
     refreshPreviewColors();
-    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshThemeTokens);
-    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshSystemPreview);
     connect(this, &ThemeManager::systemAccentColorChanged, this, &ThemeManager::refreshSystemPreview);
     connect(this, &ThemeManager::themeVariantChanged, this, &ThemeManager::refreshPreviewColors);
     connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::refreshPreviewColors);
@@ -91,7 +89,7 @@ void ThemeManager::setThemeMode(int mode) {
         setDarkMode(m_systemIsDark);
     }
     syncApplicationPalette();
-    emit themeColorsChanged();
+    notifyThemeColorsChanged();
 }
 
 int ThemeManager::normalizeVariant(int variant) {
@@ -124,7 +122,7 @@ void ThemeManager::setLightVariant(int variant) {
     emit themeVariantChanged();
     if (m_themeMode == ZaloLight) {
         syncApplicationPalette();
-        emit themeColorsChanged();
+        notifyThemeColorsChanged();
     }
 }
 
@@ -135,7 +133,7 @@ void ThemeManager::setDarkVariant(int variant) {
     emit themeVariantChanged();
     if (m_themeMode == ZaloDark) {
         syncApplicationPalette();
-        emit themeColorsChanged();
+        notifyThemeColorsChanged();
     }
 }
 
@@ -147,7 +145,7 @@ void ThemeManager::setAccentPreset(const QString& preset) {
     emit accentPresetChanged();
     if (m_themeMode == ZaloLight || m_themeMode == ZaloDark) {
         syncApplicationPalette();
-        emit themeColorsChanged();
+        notifyThemeColorsChanged();
     }
 }
 
@@ -161,8 +159,14 @@ void ThemeManager::setDarkMode(bool dark) {
         m_isDarkMode = dark;
         syncApplicationPalette();
         emit darkModeChanged(m_isDarkMode);
-        emit themeColorsChanged();
+        notifyThemeColorsChanged();
     }
+}
+
+void ThemeManager::notifyThemeColorsChanged() {
+    refreshThemeTokens();
+    refreshSystemPreview();
+    emit themeColorsChanged();
 }
 
 void ThemeManager::syncApplicationPalette() {

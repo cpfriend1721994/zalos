@@ -248,7 +248,7 @@ void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
     m_systemAccentColor = next;
     emit systemAccentColorChanged(m_systemAccentColor);
     if (m_themeMode == 2) {
-        emit themeColorsChanged();
+        notifyThemeColorsChanged();
     }
 }
 
@@ -395,7 +395,7 @@ void ThemeManager::detectKdeTheme() {
     }
     if (m_themeMode == 2) {
         syncApplicationPalette();
-        emit themeColorsChanged();
+        notifyThemeColorsChanged();
     }
     refreshSystemPreview();
 }

@@ -352,7 +352,7 @@ public:
         if (m_themeMode == 2) {
             m_isDarkMode = m_systemIsDark;
             syncApplicationPalette();
-            emit themeColorsChanged();
+            notifyThemeColorsChanged();
         }
         refreshSystemPreview();
     }
@@ -361,7 +361,7 @@ public:
         m_isGtkEnv = on;
         if (m_themeMode == 2) {
             syncApplicationPalette();
-            emit themeColorsChanged();
+            notifyThemeColorsChanged();
         }
         refreshSystemPreview();
     }
@@ -410,6 +410,7 @@ private:
     QVariantMap computeSystemPreview() const;
     void refreshSystemPreview();
     void refreshThemeTokens();
+    void notifyThemeColorsChanged();
     void refreshPreviewColors();
     void recomputeUiScale();
     QColor systemPaletteColor(QPalette::ColorRole role) const;

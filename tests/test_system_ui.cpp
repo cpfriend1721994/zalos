@@ -2289,6 +2289,29 @@ private slots:
         }
         tm.setAccentPreset(QStringLiteral("blue"));
         tm.setDarkVariant(0);
+        tm.setThemeMode(ThemeManager::ZaloDark);
+        {
+            QQmlEngine bindingEngine;
+            bindingEngine.rootContext()->setContextProperty(QStringLiteral("tmRef"), &tm);
+            QQmlComponent bindingComponent(&bindingEngine);
+            bindingComponent.setData("import QtQuick\nQtObject {\n"
+                                     "    property color active: tmRef.railActiveButtonColor\n"
+                                     "    property color activeHover: tmRef.railActiveHoverColor\n"
+                                     "    property color hover: tmRef.railButtonHoverColor\n"
+                                     "    property color pressed: tmRef.railButtonPressedColor\n}",
+                                     QUrl());
+            std::unique_ptr<QObject> bound(bindingComponent.create());
+            QVERIFY2(bound != nullptr, qPrintable(bindingComponent.errorString()));
+            for (const QString& preset : {QStringLiteral("rose"), QStringLiteral("emerald"), QStringLiteral("violet"), QStringLiteral("blue")}) {
+                tm.setAccentPreset(preset);
+                QCOMPARE(bound->property("active").value<QColor>(), tm.railActiveButtonColor());
+                QCOMPARE(bound->property("activeHover").value<QColor>(), tm.railActiveHoverColor());
+                QCOMPARE(bound->property("hover").value<QColor>(), tm.railButtonHoverColor());
+                QCOMPARE(bound->property("pressed").value<QColor>(), tm.railButtonPressedColor());
+            }
+        }
+        tm.setAccentPreset(QStringLiteral("blue"));
+        tm.setDarkVariant(0);
         tm.setThemeMode(ThemeManager::ZaloLight);
         tm.setAccentPreset(QStringLiteral("emerald"));
         QCOMPARE(tm.railActiveButtonColor().alpha(), 0xF2);
