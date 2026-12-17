@@ -229,8 +229,10 @@ bool prepareFtsStep(QSqlDatabase& db) {
     QString cursor;
     if (!readMeta(db, kFtsStep.doneKey, &done) || !readMeta(db, kFtsStep.cursorKey, &cursor)) return false;
     if (done == QLatin1String(kFtsStep.doneValue) || !cursor.isEmpty()) return true;
-    return runStatement(db, "DROP TABLE IF EXISTS messages_fts;")
-           && runStatement(db, ZaloOfflineStore::kSqlCreateMessagesFts);
+    if (!runStatement(db, "BEGIN IMMEDIATE;")) return false;
+    const bool ok = runStatement(db, "DROP TABLE IF EXISTS messages_fts;")
+                    && runStatement(db, ZaloOfflineStore::kSqlCreateMessagesFts);
+    return finishTransaction(db, ok);
 }
 
 bool stopRequested(const BackfillOptions& options) {

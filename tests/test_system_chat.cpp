@@ -321,6 +321,25 @@ private slots:
         QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
     }
 
+    void testOfflineSaveRecoversAfterFailedPrepare() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        ZaloOfflineStore store(path);
+        QVERIFY(store.isDatabaseOpen());
+        MessageItem m;
+        m.id = QStringLiteral("prep-1");
+        m.senderId = QStringLiteral("u-prep");
+        m.text = QStringLiteral("fixture prepare");
+        m.messageType = QStringLiteral("text");
+        m.ts = 1796100000000LL;
+        QVERIFY(runFixtureSql(path, {QStringLiteral("DROP TABLE messages_fts;")}));
+        QVERIFY(!store.saveMessage(QStringLiteral("c-prep"), m, {}, false));
+        QVERIFY(runFixtureSql(path, {QString::fromLatin1(ZaloOfflineStore::kSqlCreateMessagesFts)}));
+        QVERIFY(store.saveMessage(QStringLiteral("c-prep"), m, {}, false));
+        QCOMPARE(store.messageText(QStringLiteral("prep-1")), QStringLiteral("fixture prepare"));
+    }
+
     void testOfflineBackfillFailureKeepsStepPending() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

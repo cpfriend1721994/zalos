@@ -86,9 +86,9 @@ void ZaloOfflineStore::resetCachedQueries() {
 
 namespace {
 QSqlQuery& cached(std::unique_ptr<QSqlQuery>& slot, const QSqlDatabase& db, const QString& sql) {
-    if (!slot) {
+    if (!slot || slot->lastQuery().isEmpty()) {
         slot = std::make_unique<QSqlQuery>(db);
-        slot->prepare(sql);
+        if (!slot->prepare(sql)) slot->clear();
     }
     return *slot;
 }
@@ -1403,6 +1403,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     }
     q.bindValue(":seen_uids", seenUidsToSave.join(QLatin1Char(',')));
     if (!q.exec()) {
+        qWarning().noquote() << "offline store: message save failed:" << q.lastError().text();
         ++m_saveStats.failed;
         return false;
     }
