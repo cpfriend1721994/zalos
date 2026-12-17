@@ -419,7 +419,7 @@ Rectangle {
         property string pendingId: ""
         maxWidth: 340
         danger: true
-        title: I18n.t("Xóa lịch sử trò chuyện?", "Delete chat history?")
+        title: I18n.t("Xóa hội thoại?", "Delete conversation?")
         okText: I18n.t("Xóa", "Delete")
         onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
         onAccepted: ZaloClient.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
@@ -1041,7 +1041,7 @@ Rectangle {
                         actionEnabled: root.hasConversation
                         danger: true
                         iconName: "trash"
-                        caption: I18n.t("Xóa lịch sử", "Delete history")
+                        caption: I18n.t("Xóa hội thoại", "Delete conversation")
                         onTriggered: deleteHistoryConfirm.open()
                     }
 

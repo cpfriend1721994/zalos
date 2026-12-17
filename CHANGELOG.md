@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Arch Linux Packages & Pacman Repository:** added `.pkg.tar.zst` (`x86_64` and `aarch64`) release packages and a GPG-signed Pacman repository (`arch/$arch`) alongside APT and DNF.
-- **Delete Chat History:** conversation info has a "Xóa lịch sử" button in the row of actions under the avatar, like Zalo PC. It asks for confirmation, deletes the conversation's messages for you on every device, and can be undone for a few seconds, the same as "Xóa hội thoại" in the chat list menu (#85).
+- **Delete Conversation:** conversation info has a "Xóa hội thoại" button in the row of actions under the avatar, like Zalo PC. It asks for confirmation, deletes the conversation's messages for you on every device, and can be undone for a few seconds, the same as "Xóa hội thoại" in the chat list menu (#85).
 - **Data by Chat:** Settings → Storage lists the chats whose photos, videos, files and voice messages are saved on this computer, largest first, and clears the saved data of one, several or all of them at once. Messages are kept and nothing is deleted from the Zalo account (#85).
 - **Reminder Details:** clicking a reminder in conversation info, or the reminder notice in a chat, opens its details: title, time and repeat. In groups it also has "Tham gia" and "Từ chối" buttons with the number of people who answered, and a list of who joined and who declined.
 - **Edit Reminders & Notes:** reminders can be edited from their details (title, time, icon, repeat), and pinned group notes have a "Sửa" button.
@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Group Link:** "Sao chép link nhóm" moved from the conversation info actions to the chat header, left of the search button (in the "Thêm" menu when the window is narrow); its place in conversation info now holds "Xóa lịch sử".
-- **Group Actions:** in conversation info, "Thêm thành viên" comes before "Quản lý nhóm", and "Giải tán" uses the create-group icon with a minus instead of a plus, so it is not confused with "Xóa lịch sử".
+- **Group Link:** "Sao chép link nhóm" moved from the conversation info actions to the chat header, left of the search button (in the "Thêm" menu when the window is narrow); its place in conversation info now holds "Xóa hội thoại".
+- **Group Actions:** in conversation info, "Thêm thành viên" comes before "Quản lý nhóm", and "Giải tán" uses the create-group icon with a minus instead of a plus, so it is not confused with "Xóa hội thoại".
 - **Sticker Suggestions:** suggestions follow Zalo's list of sticker keywords, so phrases of several words such as "chúc mừng" are matched, with or without Vietnamese accents, and ordinary words no longer trigger a lookup. Until the list loads, the last word is used as before.
 - **Profile Cover:** the profile shows its cover photo as it is. The name uses the theme's text colour (dark in light themes, light in dark themes) with a soft contrasting glow, so it stays readable on any photo and its edges look smooth instead of jagged.
 - **Contact Card Cover:** the cover is very lightly blurred and washed with the theme's background colour only as much as the name and phone number need to stay readable, in light and dark themes.
