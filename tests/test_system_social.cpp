@@ -58,28 +58,9 @@ private slots:
         QVERIFY(!client.isThreadMutedForTesting("u-hour"));
     }
 
-    void testCoverInkPicksBlackOrWhite() {
-        const QSize box(400, 240);
-        const QRect band(20, 150, 200, 30);
+    void testCoverHaloContrastsWithInk() {
         const QColor white(Qt::white);
         const QColor nearBlack(0x14, 0x16, 0x1A);
-
-        QImage dark(320, 192, QImage::Format_RGB32);
-        dark.fill(QColor(0x20, 0x20, 0x20));
-        QCOMPARE(ZaloClient::pickCoverInk(dark, box, band), white);
-
-        QImage bright(320, 192, QImage::Format_RGB32);
-        bright.fill(QColor(0xF5, 0xF5, 0xF5));
-        QCOMPARE(ZaloClient::pickCoverInk(bright, box, band), nearBlack);
-
-        QImage split(320, 192, QImage::Format_RGB32);
-        split.fill(QColor(0xF0, 0xF0, 0xF0));
-        for (int y = 110; y < 192; ++y)
-            for (int x = 0; x < 320; ++x) split.setPixelColor(x, y, QColor(0x18, 0x18, 0x18));
-        QCOMPARE(ZaloClient::pickCoverInk(split, box, band), white);
-
-        QVERIFY(!ZaloClient::pickCoverInk(QImage(), box, band).isValid());
-
         ZaloClient client;
         QCOMPARE(client.coverHaloFor(white).alpha(), 115);
         QCOMPARE(client.coverHaloFor(white).red(), 0);

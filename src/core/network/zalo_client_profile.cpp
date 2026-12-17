@@ -10,7 +10,6 @@
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
 #include "platform/app_lock.h"
-#include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
 #include "platform/screenshot_service.h"
 #include "platform/storage_manager.h"
@@ -30,8 +29,6 @@
 #include <QColor>
 #include <QFile>
 #include <QFileInfo>
-#include <QCryptographicHash>
-#include <QSaveFile>
 #include <QUrl>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -45,15 +42,12 @@
 #include <QTimeZone>
 #include <algorithm>
 #include <cmath>
-#include <vector>
 
 namespace Zalos::Core::Network {
 
 using namespace Detail;
 
 namespace {
-
-constexpr int kCoverThumbWidth = 320;
 
 double linearChannel(double c) {
     return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
@@ -62,64 +56,6 @@ double linearChannel(double c) {
 double luminanceOf(QRgb px) {
     return 0.2126 * linearChannel(qRed(px) / 255.0) + 0.7152 * linearChannel(qGreen(px) / 255.0)
            + 0.0722 * linearChannel(qBlue(px) / 255.0);
-}
-
-double contrastOf(double a, double b) {
-    return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
-}
-
-struct BandLuminance {
-    double low{0.0};
-    double mid{0.0};
-    double high{0.0};
-    bool valid{false};
-};
-
-BandLuminance bandLuminance(const QImage& cover, const QSize& box, const QRect& band) {
-    const QImage scaled = cover.scaled(box, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-    const QImage cropped = scaled.copy((scaled.width() - box.width()) / 2, (scaled.height() - box.height()) / 2,
-                                       box.width(), box.height())
-                               .convertToFormat(QImage::Format_RGB32);
-    const QRect area = band.intersected(QRect(QPoint(0, 0), box));
-    std::vector<double> levels;
-    for (int y = area.top(); y <= area.bottom(); y += 2) {
-        for (int x = area.left(); x <= area.right(); x += 2) levels.push_back(luminanceOf(cropped.pixel(x, y)));
-    }
-    if (levels.empty()) return {};
-    std::sort(levels.begin(), levels.end());
-    const auto quantile = [&levels](double q) { return levels[static_cast<size_t>(q * double(levels.size() - 1))]; };
-    return {quantile(0.08), quantile(0.5), quantile(0.92), true};
-}
-
-double worstContrast(double ink, const BandLuminance& bg) {
-    if (ink >= bg.high) return contrastOf(ink, bg.high);
-    if (ink <= bg.low) return contrastOf(ink, bg.low);
-    return 1.0;
-}
-
-QColor pickInkForBand(const BandLuminance& bg) {
-    const QColor light(Qt::white);
-    const QColor dark(0x14, 0x16, 0x1A);
-    const double lightLum = luminanceOf(light.rgb());
-    const double darkLum = luminanceOf(dark.rgb());
-    const double lightWorst = worstContrast(lightLum, bg);
-    const double darkWorst = worstContrast(darkLum, bg);
-    if (std::abs(lightWorst - darkWorst) > 0.05) return lightWorst > darkWorst ? light : dark;
-    return contrastOf(lightLum, bg.mid) >= contrastOf(darkLum, bg.mid) ? light : dark;
-}
-
-QString coverCachePath(const QString& url) {
-    const QUrl parsed(QUrl::fromPercentEncoding(url.toUtf8()));
-    return Platform::AvatarImageProvider::cacheDirectory() + QLatin1Char('/')
-           + QString::fromLatin1(QCryptographicHash::hash(parsed.toEncoded(), QCryptographicHash::Md5).toHex());
-}
-
-QImage decodeCoverThumb(const QByteArray& bytes) {
-    QImage thumb = QImage::fromData(bytes);
-    if (!thumb.isNull() && thumb.width() > kCoverThumbWidth) {
-        thumb = thumb.scaledToWidth(kCoverThumbWidth, Qt::SmoothTransformation);
-    }
-    return thumb;
 }
 
 }
@@ -242,65 +178,6 @@ void ZaloClient::requestUserCover(const QString& userId) {
     });
 }
 
-void ZaloClient::ensureCoverThumb(const QString& url) {
-    if (url.isEmpty() || m_coverThumbs.contains(url) || m_coverThumbPending.contains(url)) return;
-    m_coverThumbPending.insert(url);
-    const quint64 gen = m_logoutGen;
-    const QPointer<ZaloClient> guard(this);
-    const QString cachePath = coverCachePath(url);
-    const auto publish = [guard, url, gen](const QImage& thumb) {
-        QObject* app = QCoreApplication::instance();
-        if (!app) return;
-        QMetaObject::invokeMethod(app, [guard, url, gen, thumb]() {
-            if (!guard || gen != guard->m_logoutGen) return;
-            guard->m_coverThumbPending.remove(url);
-            if (thumb.isNull()) return;
-            guard->m_coverThumbs.insert(url, thumb);
-            emit guard->coverThumbReady(url);
-        }, Qt::QueuedConnection);
-    };
-    if (QFileInfo::exists(cachePath)) {
-        QThreadPool::globalInstance()->start([cachePath, publish]() {
-            QFile file(cachePath);
-            publish(file.open(QIODevice::ReadOnly) ? decodeCoverThumb(file.readAll()) : QImage());
-        });
-        return;
-    }
-    fetchBytes(url, [cachePath, publish](const QByteArray& bytes, const QString& error) {
-        if (!error.isEmpty()) {
-            publish(QImage());
-            return;
-        }
-        QThreadPool::globalInstance()->start([bytes, cachePath, publish]() {
-            if (Media::MediaUtils::isAllowedImageBytes(bytes)) {
-                QSaveFile out(cachePath);
-                if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size()) out.commit();
-            }
-            publish(decodeCoverThumb(bytes));
-        });
-    });
-}
-
-QString ZaloClient::coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY, int bandWidth,
-                                int bandHeight) {
-    if (url.isEmpty()) return {};
-    const auto thumb = m_coverThumbs.constFind(url);
-    if (thumb == m_coverThumbs.cend()) {
-        ensureCoverThumb(url);
-        return {};
-    }
-    if (boxWidth <= 0 || boxHeight <= 0 || bandWidth <= 0 || bandHeight <= 0) return {};
-    const QColor ink = pickCoverInk(*thumb, QSize(boxWidth, boxHeight), QRect(bandX, bandY, bandWidth, bandHeight));
-    return ink.isValid() ? ink.name() : QString();
-}
-
-QColor ZaloClient::pickCoverInk(const QImage& cover, const QSize& box, const QRect& band) {
-    if (cover.isNull() || box.isEmpty() || band.isEmpty()) return {};
-    const BandLuminance bg = bandLuminance(cover, box, band);
-    if (!bg.valid) return {};
-    return pickInkForBand(bg);
-}
-
 QColor ZaloClient::coverHaloFor(const QColor& ink) const {
     if (!ink.isValid()) return {};
     return luminanceOf(ink.rgb()) > 0.3 ? QColor(0, 0, 0, 115) : QColor(255, 255, 255, 140);
@@ -382,7 +259,6 @@ void ZaloClient::viewProfile(const QString& userId) {
             m_activeProfile.zaloName = p.value("zaloName").toString(m_activeProfile.displayName);
             m_activeProfile.avatar = p.value("avatar").toString(m_activeProfile.avatar);
             m_activeProfile.cover = backgroundOf(p);
-            ensureCoverThumb(m_activeProfile.cover);
             m_activeProfile.gender = p.value("gender").toInt(0);
             m_activeProfile.dob = p.value("dob").toVariant().toLongLong();
             m_activeProfile.sdob = p.value("sdob").toString();

@@ -26,12 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Link:** "Sao chép link nhóm" moved from the conversation info actions to the chat header, left of the search button (in the "Thêm" menu when the window is narrow); its place in conversation info now holds "Xóa lịch sử".
 - **Group Actions:** in conversation info, "Thêm thành viên" comes before "Quản lý nhóm", and "Giải tán" uses the create-group icon with a minus instead of a plus, so it is not confused with "Xóa lịch sử".
 - **Sticker Suggestions:** suggestions follow Zalo's list of sticker keywords, so phrases of several words such as "chúc mừng" are matched, with or without Vietnamese accents, and ordinary words no longer trigger a lookup. Until the list loads, the last word is used as before.
-- **Profile Cover:** the profile shows its cover photo as it is. The name is white or near-black, whichever reads best on the part of the photo behind it, with a thin contrasting outline.
+- **Profile Cover:** the profile shows its cover photo as it is. The name uses the theme's text colour (dark in light themes, light in dark themes) with a soft contrasting glow, so it stays readable on any photo and its edges look smooth instead of jagged.
 - **Contact Card Cover:** the cover is very lightly blurred and washed with the theme's background colour only as much as the name and phone number need to stay readable, in light and dark themes.
 - **Text Selection:** selected text in every text box, the profile and messages uses the accent colour with matching text, the same as the message box.
 - **Blocking While Signed Out:** blocking or unblocking someone while signed out now says you need to sign in, instead of changing it only on this computer.
 - **Error Messages:** more failed actions show the specific reason Zalo gave instead of a generic error.
 - **Memory Use:** reactions are kept in memory only for the open chat and loaded per page in the background, saved-media lookups, group member lists and formatted messages use bounded caches, so a large history uses less memory and opens faster.
+- **Create Poll:** a cleaner, more compact layout: the question on top, options with a small "Thêm lựa chọn" button, and all settings and the deadline in one card without explanation lines; the window fits its content.
+- **Group Call Picker:** the member list shows at least 3 and at most 7 people and scrolls when the group has more; the window fits the list.
+- **Navigation Rail Buttons:** in dark themes, hovering, pressing and the selected button are all tinted with the accent colour and get stronger in that order, so the selected button stands out more than a hovered one and stays visible with darker accent colours. In light themes the selected button's icon uses the accent colour instead of always blue.
 - **Picker Rows:** the member pickers in "Tạo nhóm" and group calls use the same round check box as the other pickers.
 
 ### Fixed

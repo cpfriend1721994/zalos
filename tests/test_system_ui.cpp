@@ -779,6 +779,12 @@ private slots:
             client.ui()->openCreateGroup();
             shot("create_group_" + suffix);
             client.ui()->closeCreateGroup();
+            client.ui()->openCreatePollModal();
+            shot("create_poll_" + suffix);
+            client.ui()->closeCreatePollModal();
+            client.ui()->openGroupCallPicker("g-gallery");
+            shot("call_picker_" + suffix);
+            client.ui()->closeGroupCallPicker();
             client.setCurrentNavigationTab("contacts");
             shot("contacts_" + suffix);
             client.setCurrentNavigationTab("messages");
@@ -2249,6 +2255,46 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 4.5);
         }
+    }
+
+    void testDarkRailStatesFollowAccent() {
+        ThemeManager tm;
+        const QStringList presets{"blue", "sky", "indigo", "teal", "emerald", "amber", "orange",
+                                  "rose", "pink", "violet", "brown", "gray"};
+        tm.setThemeMode(ThemeManager::ZaloDark);
+        for (int variant = 0; variant < 4; ++variant) {
+            tm.setDarkVariant(variant);
+            for (const QString& preset : presets) {
+                tm.setAccentPreset(preset);
+                const QColor rail = tm.railBackgroundColor();
+                const double hover = ThemeManager::contrastRatio(tm.railButtonHoverColor(), rail);
+                const double pressed = ThemeManager::contrastRatio(tm.railButtonPressedColor(), rail);
+                const double active = ThemeManager::contrastRatio(tm.railActiveButtonColor(), rail);
+                const double activeHover = ThemeManager::contrastRatio(tm.railActiveHoverColor(), rail);
+                const QString where = preset + QStringLiteral(" variant ") + QString::number(variant);
+                QVERIFY2(hover > 1.0 && hover < pressed, qPrintable(where));
+                QVERIFY2(pressed < active, qPrintable(where));
+                QVERIFY2(active >= 1.8, qPrintable(where));
+                QVERIFY2(activeHover > active, qPrintable(where));
+                QVERIFY2(ThemeManager::contrastRatio(tm.railForegroundColor(), tm.railActiveHoverColor()) >= 4.5, qPrintable(where));
+                const QColor accent = tm.accentColor();
+                const QColor activeColor = tm.railActiveButtonColor();
+                const int accentHue = accent.hslHue();
+                const int activeHue = activeColor.hslHue();
+                if (accent.hslSaturation() > 60 && accentHue >= 0 && activeHue >= 0) {
+                    const int diff = qAbs(accentHue - activeHue);
+                    QVERIFY2(qMin(diff, 360 - diff) <= 30, qPrintable(where));
+                }
+            }
+        }
+        tm.setAccentPreset(QStringLiteral("blue"));
+        tm.setDarkVariant(0);
+        tm.setThemeMode(ThemeManager::ZaloLight);
+        tm.setAccentPreset(QStringLiteral("emerald"));
+        QCOMPARE(tm.railActiveButtonColor().alpha(), 0xF2);
+        QVERIFY(ThemeManager::contrastRatio(tm.accentColor(), QColor(255, 255, 255)) >= 3.0);
+        tm.setAccentPreset(QStringLiteral("blue"));
+        tm.setThemeMode(2);
     }
 
     void testShortcutPrimaryTextFallback() {

@@ -110,6 +110,9 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor successTintColor READ successTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor dangerTintColor READ dangerTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railActiveButtonColor READ railActiveButtonColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railActiveHoverColor READ railActiveHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railButtonHoverColor READ railButtonHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railButtonPressedColor READ railButtonPressedColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor warningTintColor READ warningTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor glassTintColor READ glassTintColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceAlpha55Color READ surfaceAlpha55Color NOTIFY themeColorsChanged FINAL)
@@ -301,6 +304,9 @@ public:
     QColor successTintColor() const { return m_successTintColor; }
     QColor dangerTintColor() const { return m_dangerTintColor; }
     QColor railActiveButtonColor() const { return m_railActiveButtonColor; }
+    QColor railActiveHoverColor() const { return m_railActiveHoverColor; }
+    QColor railButtonHoverColor() const { return m_railButtonHoverColor; }
+    QColor railButtonPressedColor() const { return m_railButtonPressedColor; }
     QColor warningTintColor() const { return m_warningTintColor; }
     QColor glassTintColor() const;
     QColor surfaceAlpha55Color() const;
@@ -421,6 +427,9 @@ private:
     QColor m_successTintColor;
     QColor m_dangerTintColor;
     QColor m_railActiveButtonColor;
+    QColor m_railActiveHoverColor;
+    QColor m_railButtonHoverColor;
+    QColor m_railButtonPressedColor;
     QColor m_warningTintColor{0xF5, 0x9E, 0x0B, 51};
     QColor m_lightPreviewSurfaceColor;
     QColor m_lightPreviewRailColor;

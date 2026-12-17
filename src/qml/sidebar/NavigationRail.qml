@@ -48,7 +48,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: btn.radius
-            color: ThemeManager.railSurfaceTint
+            color: btnMouse.pressed ? ThemeManager.railButtonPressedColor : ThemeManager.railButtonHoverColor
             opacity: btnMouse.containsMouse && !btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -56,7 +56,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: btn.radius
-            color: ThemeManager.railActiveButtonColor
+            color: btnMouse.containsMouse ? ThemeManager.railActiveHoverColor : ThemeManager.railActiveButtonColor
             opacity: btn.active ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -66,7 +66,7 @@ Rectangle {
             anchors.centerIn: parent
             name: btn.icon
             size: root.iconSize
-            color: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : Theme.zaloBlue) : ThemeManager.railForegroundColor
+            color: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : ThemeManager.accentColor) : ThemeManager.railForegroundColor
             opacity: ThemeManager.isDarkMode && !btn.active && !btnMouse.containsMouse ? 0.75 : 1.0
         }
 

@@ -86,32 +86,9 @@ Item {
         }
     }
     property bool friendRequestPending: false
-    property string nameInkHex: ""
-    readonly property color profileNameInk: root.nameInkHex !== "" ? root.nameInkHex : ThemeManager.textColor
+    readonly property color profileNameInk: ThemeManager.textColor
     readonly property bool nameOnCover: ZaloClient.profileCover !== ""
     readonly property color profileNameHalo: ZaloClient.coverHaloFor(root.profileNameInk)
-
-    function refreshNameTone(): void {
-        if (ZaloClient.profileCover === "" || !profileNameField.visible) {
-            root.nameInkHex = "";
-            return;
-        }
-        const pos = profileNameField.mapToItem(coverBackdrop, 0, 0);
-        const textWidth = Math.min(profileNameField.width, profileNameField.contentWidth);
-        root.nameInkHex = ZaloClient.coverInkFor(ZaloClient.profileCover, Math.round(coverBackdrop.width),
-                                                 Math.round(coverBackdrop.height), Math.round(pos.x), Math.round(pos.y),
-                                                 Math.round(textWidth), Math.round(profileNameField.contentHeight));
-    }
-
-    Connections {
-        target: ZaloClient
-        function onCoverThumbReady(url: string): void {
-            if (url === ZaloClient.profileCover) root.refreshNameTone();
-        }
-        function onCurrentProfileChanged(): void {
-            root.refreshNameTone();
-        }
-    }
 
     Connections {
         target: ZaloClient
@@ -296,8 +273,6 @@ Item {
             anchors.rightMargin: card.border.width
             readonly property real innerRadius: Math.max(0, card.radius - card.border.width)
             property real actionsBottom: 0
-            onWidthChanged: root.refreshNameTone()
-            onHeightChanged: root.refreshNameTone()
             height: Math.max(coverArea.height, coverBackdrop.actionsBottom + Theme.dp(20))
             clip: true
 
@@ -533,8 +508,6 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
-                            onYChanged: root.refreshNameTone()
-                            onContentWidthChanged: root.refreshNameTone()
                             text: ZaloClient.profileDisplayName !== ""
                                   ? ZaloClient.profileDisplayName
                                   : I18n.t("Người dùng Zalo", "Zalo User")
@@ -546,18 +519,42 @@ Item {
                             selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
 
-                            Text {
+                            Item {
+                                id: nameHalo
+                                readonly property real haloStep: Math.PI / 6
                                 anchors.fill: profileNameField
                                 z: -1
                                 visible: root.nameOnCover
-                                textFormat: Text.PlainText
-                                renderType: Text.QtRendering
-                                text: profileNameField.text
-                                font: profileNameField.font
-                                wrapMode: Text.Wrap
-                                color: root.profileNameInk
-                                style: Text.Outline
-                                styleColor: root.profileNameHalo
+
+                                Repeater {
+                                    model: 12
+                                    delegate: Text {
+                                        id: haloCopy
+                                        required property int index
+                                        readonly property real angle: nameHalo.haloStep * haloCopy.index
+                                        x: Math.cos(haloCopy.angle) * 1.4
+                                        y: Math.sin(haloCopy.angle) * 1.4
+                                        width: nameHalo.width
+                                        height: nameHalo.height
+                                        textFormat: Text.PlainText
+                                        renderType: Text.QtRendering
+                                        text: profileNameField.text
+                                        font: profileNameField.font
+                                        wrapMode: Text.Wrap
+                                        color: root.profileNameHalo
+                                        opacity: 0.42
+                                    }
+                                }
+
+                                Text {
+                                    anchors.fill: nameHalo
+                                    textFormat: Text.PlainText
+                                    renderType: Text.QtRendering
+                                    text: profileNameField.text
+                                    font: profileNameField.font
+                                    wrapMode: Text.Wrap
+                                    color: root.profileNameInk
+                                }
                             }
                         }
 

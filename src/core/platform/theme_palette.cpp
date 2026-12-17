@@ -302,10 +302,23 @@ void ThemeManager::refreshThemeTokens() {
     m_dangerTintColor = badgeColor();
     m_dangerTintColor.setAlphaF(0.16f);
     if (m_isDarkMode) {
-        m_railActiveButtonColor = accentColor();
-        m_railActiveButtonColor.setAlphaF(0.26f);
+        const QColor rail = railBackgroundColor();
+        const auto tint = [&rail](const QColor& base, float alpha) {
+            QColor c = base;
+            c.setAlphaF(alpha);
+            return compositeOver(c, rail);
+        };
+        QColor base = accentColor();
+        for (int i = 0; i < 12 && contrastRatio(tint(base, 0.40f), rail) < 1.8; ++i) base = liftLightness(base, 0.04);
+        m_railButtonHoverColor = tint(base, 0.14f);
+        m_railButtonPressedColor = tint(base, 0.22f);
+        m_railActiveButtonColor = tint(base, 0.40f);
+        m_railActiveHoverColor = tint(base, 0.46f);
     } else {
+        m_railButtonHoverColor = railSurfaceTint();
+        m_railButtonPressedColor = railSurfaceActiveTint();
         m_railActiveButtonColor = QColor(255, 255, 255, 0xF2);
+        m_railActiveHoverColor = QColor(255, 255, 255);
     }
     QColor warning(0xF5, 0x9E, 0x0B);
     warning.setAlphaF(0.2f);

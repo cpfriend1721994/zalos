@@ -1463,8 +1463,6 @@ void ZaloClient::logout(bool clearMedia) {
     m_currentConvAvatar.clear();
     m_users.clear();
     m_userCovers.clear();
-    m_coverThumbs.clear();
-    m_coverThumbPending.clear();
     m_groupDescs.clear();
     m_userCoverPending.clear();
     m_groups.clear();

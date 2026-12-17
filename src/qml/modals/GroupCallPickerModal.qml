@@ -73,7 +73,7 @@ Item {
         id: modalCard
         objectName: "groupCallPickerCard"
         width: Math.min(root.width - Theme.dp(32), Theme.dp(440))
-        height: Math.min(root.height - Theme.dp(32), Theme.dp(560))
+        height: Math.min(root.height - Theme.dp(32), modalCard.contentImplicitHeight + modalCard.contentMargins * 2)
         title: I18n.t("Chọn người tham gia cuộc gọi", "Choose who to call")
         headerDivider: true
         onCloseRequested: root.closeModal()
@@ -96,13 +96,17 @@ Item {
         }
 
         Item {
+            id: memberListBox
+            readonly property real rowHeight: Theme.dp(52)
+            readonly property int visibleRows: Math.max(3, Math.min(7, memberListView.count))
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 80
+            Layout.preferredHeight: memberListBox.visibleRows * memberListBox.rowHeight + (memberListBox.visibleRows - 1) * memberListView.spacing
 
             ListView {
                 id: memberListView
-                anchors.fill: parent
+                anchors.fill: memberListBox
                 clip: true
                 reuseItems: true
                 spacing: 2
@@ -116,7 +120,7 @@ Item {
                     readonly property bool selected: root.selectedMembers.count > 0 && root.selectedMembers.contains(memberRow.memberId)
                     readonly property bool blocked: !memberRow.selected && root.selectedCount >= root.maxOthers
                     width: memberListView.width
-                    height: Math.max(Theme.dp(52), memberRow.contentImplicitHeight + Theme.dp(10))
+                    height: Math.max(memberListBox.rowHeight, memberRow.contentImplicitHeight + Theme.dp(10))
                     radius: Theme.dp(8)
                     opacity: memberRow.blocked ? 0.5 : 1.0
                     interactive: !memberRow.blocked
@@ -133,7 +137,7 @@ Item {
             ZEmptyState {
                 objectName: "groupCallPickerEmptyState"
                 visible: memberListView.count === 0
-                anchors.centerIn: parent
+                anchors.centerIn: memberListBox
                 width: Math.min(memberListView.width - 32, 320)
                 busy: root.memberCount === 0 && ZaloClient.currentConversationMemberCount > 1
                 iconName: root.memberCount === 0 ? "group" : "search"
