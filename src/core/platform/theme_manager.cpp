@@ -97,7 +97,7 @@ int ThemeManager::normalizeVariant(int variant) {
 }
 
 int ThemeManager::normalizeLightVariant(int variant) {
-    return variant >= 0 && variant <= 2 ? variant : 0;
+    return variant >= 0 && variant <= 3 ? variant : 0;
 }
 
 int ThemeManager::normalizeDarkVariant(int variant) {

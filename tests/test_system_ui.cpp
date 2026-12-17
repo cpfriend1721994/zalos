@@ -509,6 +509,8 @@ private slots:
         const auto click = [window](const char* name) {
             QQuickItem* item = window->findChild<QQuickItem*>(QLatin1String(name));
             QVERIFY2(item && item->isVisible(), name);
+            QTRY_VERIFY(item->width() > 0 && item->height() > 0);
+            TestSupport::waitForUiSettled(window, 50);
             const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
         };
@@ -2109,11 +2111,12 @@ private slots:
         variantSettings.remove("appearance/lightVariant");
         variantSettings.remove("appearance/darkVariant");
         ThemeManager tm;
-        for (const int combo : {0, 1, 2, 3, 4, 5}) {
-            const int mode = combo / 3;
+        for (const int combo : {0, 1, 2, 3, 4, 5, 6}) {
+            const int mode = combo >= 4 ? 1 : 0;
+            const int variant = mode == 0 ? combo : combo - 4;
             tm.setThemeMode(mode);
-            if (mode == 0) tm.setLightVariant(combo % 3);
-            else tm.setDarkVariant(combo % 3);
+            if (mode == 0) tm.setLightVariant(variant);
+            else tm.setDarkVariant(variant);
             QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5);
@@ -2130,14 +2133,25 @@ private slots:
             QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.chatBubbleMine()) >= 7.0);
             QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.chatBubbleTheir()) >= 7.0);
             QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), tm.accentColor()) >= 4.5);
-            QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), tm.railBackgroundColor()) >= 4.5);
+            QVERIFY(ThemeManager::contrastRatio(tm.railForegroundColor(), tm.railBackgroundColor()) >= 4.5);
             QVERIFY(apart(tm.surfaceColor(), tm.chatBackgroundColor()));
             QVERIFY(apart(tm.chatBubbleTheir(), tm.chatBackgroundColor()));
-            if (combo % 3 == 2) {
+            if (variant == 2) {
                 QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 12.0);
                 QVERIFY(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.surfaceColor()) >= 7.0);
                 QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 7.0);
                 QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 4.5);
+            }
+            if (mode == 0 && variant == ThemeManager::LightAtmosphere) {
+                const QColor blueSurface = tm.surfaceColor();
+                const QColor blueChat = tm.chatBackgroundColor();
+                tm.setAccentPreset(QStringLiteral("rose"));
+                QVERIFY(tm.surfaceColor() != blueSurface);
+                QVERIFY(tm.chatBackgroundColor() != blueChat);
+                QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 7.0);
+                tm.setAccentPreset(QStringLiteral("emerald"));
+                QVERIFY(ThemeManager::contrastRatio(tm.textColor(), tm.surfaceColor()) >= 7.0);
+                tm.setAccentPreset(QStringLiteral("blue"));
             }
         }
         tm.setLightVariant(ThemeManager::LightStandard);

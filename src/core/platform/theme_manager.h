@@ -156,7 +156,8 @@ public:
     enum LightVariant {
         LightStandard = 0,
         LightSoft = 1,
-        LightHighContrast = 2
+        LightHighContrast = 2,
+        LightAtmosphere = 3
     };
     Q_ENUM(LightVariant)
     enum DarkVariant {

@@ -275,7 +275,7 @@ ColumnLayout {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: appearanceTab.compact ? 1 : (variantSection.dark ? 4 : 3)
+                columns: appearanceTab.compact ? 1 : 4
                 columnSpacing: Theme.dp(6)
                 rowSpacing: Theme.dp(6)
 
@@ -303,6 +303,14 @@ ColumnLayout {
                 }
 
                 SettingsSegmentedOption {
+                    objectName: "themeVariantAtmosphere"
+                    visible: !variantSection.dark
+                    label: I18n.t("Ánh màu", "Tinted")
+                    selected: variantSection.current === 3
+                    onChosen: variantSection.choose(3)
+                }
+
+                SettingsSegmentedOption {
                     objectName: "themeVariantHighContrast"
                     label: I18n.t("Tương phản cao", "High contrast")
                     selected: variantSection.current === 2
@@ -313,8 +321,11 @@ ColumnLayout {
             SettingsSectionHint {
                 textFormat: Text.PlainText
                 text: variantSection.current === 3
-                      ? I18n.t("Nền xanh đêm dịu mắt khi dùng ban đêm.",
-                               "Deep midnight blue, easy on the eyes at night.")
+                      ? (variantSection.dark
+                         ? I18n.t("Nền xanh đêm dịu mắt khi dùng ban đêm.",
+                                  "Deep midnight blue, easy on the eyes at night.")
+                         : I18n.t("Pha nhẹ màu nhấn vào nền giao diện.",
+                                  "Lightly tints surfaces with your accent colour."))
                       : (variantSection.current === 2
                          ? I18n.t("Chữ và đường viền đậm hơn, dễ đọc hơn.",
                                   "Bolder text and borders for readability.")
