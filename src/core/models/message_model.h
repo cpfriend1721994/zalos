@@ -167,6 +167,7 @@ public:
     qint64 oldestTimestamp(const QString& convId) const;
     QString latestMessageId(const QString& convId) const;
     MessageItem message(const QString& convId, const QString& msgId) const;
+    QVector<MessageItem> bankCardMessages(const QString& convId) const;
     const QVector<MessageItem>& threadOf(const QString& convId) const;
     int countIncomingAfter(const QString& convId, const QString& readPoint) const;
     void clearThread(const QString& convId);

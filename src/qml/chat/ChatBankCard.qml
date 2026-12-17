@@ -22,18 +22,15 @@ ColumnLayout {
         const fromDirectory = bankCardBox.binBank > 0 ? ZaloClient.bankDirectory.fullName(bankCardBox.binBank) : "";
         return fromDirectory !== "" ? fromDirectory : bankCardBox.bankName;
     }
-    readonly property string headerLabel: {
-        const base = bankCardBox.shortBankName !== ""
-                     ? bankCardBox.shortBankName
-                     : I18n.t("Thông tin chuyển khoản", "Bank transfer details");
-        return (bankCardBox.hasDetails && bankCardBox.accHolder !== "")
-               ? (base + " (" + bankCardBox.accHolder + ")")
-               : base;
-    }
+    readonly property string headerLabel: bankCardBox.shortBankName !== ""
+                                          ? bankCardBox.shortBankName
+                                          : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
     readonly property real qrEdge: bankQr.size > 0 ? Math.min(Theme.dp(84), Math.max(Theme.dp(64), detailsCol.implicitHeight)) : 0
     implicitWidth: Math.max(Theme.dp(300),
                             (bankCardBox.qrEdge > 0 ? bankCardBox.qrEdge + Theme.dp(10) : 0)
-                            + Math.max(Math.ceil(headerMetrics.advanceWidth), Math.ceil(accNumMetrics.advanceWidth) + Theme.dp(34))
+                            + Math.max(Math.ceil(headerMetrics.advanceWidth),
+                                       Math.ceil(holderMetrics.advanceWidth),
+                                       Math.ceil(accNumMetrics.advanceWidth) + Theme.dp(34))
                             + Theme.dp(8))
     TextMetrics {
         id: headerMetrics
@@ -41,6 +38,12 @@ ColumnLayout {
         font.pixelSize: Theme.fontBodyLarge
         font.weight: Font.DemiBold
         text: bankCardBox.headerLabel
+    }
+    TextMetrics {
+        id: holderMetrics
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSmall
+        text: bankCardBox.accHolder
     }
     TextMetrics {
         id: accNumMetrics
@@ -128,6 +131,16 @@ ColumnLayout {
                           ? (bankCardBox.fullBankName + " (" + bankCardBox.accHolder + ")")
                           : bankCardBox.fullBankName
                 }
+            }
+
+            ZText {
+                objectName: "bankCardHolder"
+                visible: bankCardBox.hasDetails && bankCardBox.accHolder !== ""
+                Layout.fillWidth: true
+                text: bankCardBox.accHolder
+                font.pixelSize: Theme.fontSmall
+                color: ThemeManager.secondaryTextColor
+                elide: Text.ElideRight
             }
 
             RowLayout {

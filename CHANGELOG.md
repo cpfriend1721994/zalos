@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bank Card Holder Name & Duplicate Detection:** bank cards with an account holder name now show it on its own line below the bank name, parse additional Zalo payload keys (`holderName` / `accountName`), load saved bank accounts at startup to backfill and persist holder names across restarts, detect duplicate bank accounts with a clear error message when adding or editing, and add a bank accounts shortcut button to your own profile.
 - **Accent Colour in Dark Themes:** changing the accent colour now recolours the navigation rail buttons immediately, instead of only after clicking them again.
 - **Friend Request Button:** a stranger's profile now shows the real request state from Zalo: "Thu hồi lời mời" when you already sent one (even after closing and reopening the profile) and "Đồng ý kết bạn" when they sent you one, instead of always "Kết bạn".
 - **Menus in Narrow Windows:** clicking with a touchpad no longer counts as touch, so menus in a narrow window keep their normal size beside the sidebar instead of stretching across the window; on touchscreens the bottom-sheet menu keeps the normal menu width too.

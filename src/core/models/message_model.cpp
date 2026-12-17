@@ -1062,6 +1062,14 @@ MessageItem MessageModel::message(const QString& convId, const QString& msgId) c
     return {};
 }
 
+QVector<MessageItem> MessageModel::bankCardMessages(const QString& convId) const {
+    QVector<MessageItem> out;
+    for (const auto& m : threadOf(convId)) {
+        if (m.messageType == QLatin1String("bankcard")) out.append(m);
+    }
+    return out;
+}
+
 int MessageModel::countIncomingAfter(const QString& convId, const QString& readPoint) const {
     bool ok = false;
     const qulonglong point = readPoint.toULongLong(&ok);

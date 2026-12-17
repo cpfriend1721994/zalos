@@ -530,6 +530,23 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
             }
         }
         if (!row.seenUids.isEmpty() && row.isMine && row.status.isEmpty()) row.status = QStringLiteral("seen");
+        if (row.messageType == QLatin1String("bankcard")
+            && row.extra.value(QStringLiteral("accountHolder")).toString().isEmpty()) {
+            const int bin = row.extra.value(QStringLiteral("binBank")).toInt();
+            const QString accNum = row.extra.value(QStringLiteral("accountNumber")).toString();
+            const QString savedHolder = lookupSavedBankHolder(bin, accNum);
+            if (!savedHolder.isEmpty()) {
+                row.extra.insert(QStringLiteral("accountHolder"), savedHolder);
+                row.extra.insert(QStringLiteral("desc"), savedHolder);
+                if (cacheUsable()) {
+                    const QJsonObject patchedRaw = embedBankCardInRaw(
+                        raws.value(row.id), row.id, row.cliMsgId, convId, row.ts, bin,
+                        row.extra.value(QStringLiteral("bankName")).toString(), accNum, savedHolder);
+                    m_rawMessages.insert(row.id, patchedRaw);
+                    m_offlineStore->saveMessage(convId, row, patchedRaw, isGroup);
+                }
+            }
+        }
     }
     m_messageModel->mergeMessages(convId, rows);
     if (m_offlineStore) m_offlineStore->beginBatch();
@@ -549,9 +566,14 @@ void ZaloClient::resolveDeferredContent(const QString& convId, const Models::Mes
     if (item.messageType == QLatin1String("sticker") && !item.extra.contains(QStringLiteral("sticker"))) {
         const qint64 stickerId = raw.value(QLatin1String("content")).toObject().value(QLatin1String("id")).toVariant().toLongLong();
         if (stickerId > 0) resolveSticker(convId, item.id, stickerId);
-    } else if (item.messageType == QLatin1String("bankcard") && item.extra.value(QStringLiteral("accountNumber")).toString().isEmpty()) {
+    } else if (item.messageType == QLatin1String("bankcard")
+               && (item.extra.value(QStringLiteral("accountNumber")).toString().isEmpty()
+                   || item.extra.value(QStringLiteral("accountHolder")).toString().isEmpty())) {
         const QString dataUrl = item.extra.value(QStringLiteral("dataUrl")).toString();
-        if (!dataUrl.isEmpty()) resolveZInstantBankCard(convId, item.id, dataUrl);
+        const QString key = convId + QLatin1Char(':') + item.id;
+        if (!dataUrl.isEmpty() && !m_bankCardResolved.contains(key)) {
+            resolveZInstantBankCard(convId, item.id, dataUrl);
+        }
     }
 }
 

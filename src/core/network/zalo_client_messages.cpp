@@ -250,8 +250,36 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         QStringList ids;
         ids.reserve(it.value().size());
         for (const auto& item : it.value()) {
-            if (m_offlineStore) m_offlineStore->saveMessage(it.key(), item, batchRaws.value(item.id), isGroup);
-            if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), item);
+            Models::MessageItem toSave = item;
+            QJsonObject rawToSave = batchRaws.value(item.id);
+            if (item.messageType == QLatin1String("bankcard")) {
+                Models::MessageItem merged = m_messageModel->message(it.key(), item.id);
+                if (!merged.id.isEmpty()) {
+                    const int binBank = merged.extra.value(QStringLiteral("binBank")).toInt();
+                    const QString accNum = merged.extra.value(QStringLiteral("accountNumber")).toString();
+                    QString holder = merged.extra.value(QStringLiteral("accountHolder")).toString();
+                    if (holder.isEmpty() && !accNum.isEmpty()) {
+                        holder = lookupSavedBankHolder(binBank, accNum);
+                        if (!holder.isEmpty()) {
+                            QVariantMap extra = merged.extra;
+                            extra.insert(QStringLiteral("accountHolder"), holder);
+                            extra.insert(QStringLiteral("desc"), holder);
+                            m_messageModel->setMessageExtra(it.key(), merged.id, QString(), extra);
+                            merged.extra = extra;
+                        }
+                    }
+                    if (!holder.isEmpty() || !accNum.isEmpty()) {
+                        toSave = merged;
+                        rawToSave = embedBankCardInRaw(
+                            rawToSave, merged.id, merged.cliMsgId, it.key(), merged.ts,
+                            binBank, merged.extra.value(QStringLiteral("bankName")).toString(),
+                            accNum, holder);
+                        m_rawMessages.insert(item.id, rawToSave);
+                    }
+                }
+            }
+            if (m_offlineStore) m_offlineStore->saveMessage(it.key(), toSave, rawToSave, isGroup);
+            if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), toSave);
             ids.append(item.id);
         }
         refreshReactionSummaries(it.key(), ids);

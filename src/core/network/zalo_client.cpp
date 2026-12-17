@@ -1552,7 +1552,9 @@ void ZaloClient::logout(bool clearMedia) {
     m_blockedUsers.clear();
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
+    m_bankCardResolved.clear();
     m_bankAccountsRequestsInFlight = 0;
+    if (m_bankAccountList) m_bankAccountList->apply({});
     m_sentRequestsLoading = false;
     m_groupInvitesLoading = false;
     m_recommendationsLoading = false;
@@ -1777,6 +1779,7 @@ void ZaloClient::loadAccountData(bool silent) {
 
     requestMuteSnapshot();
     refreshBlockedUsers();
+    if (m_bankAccountsRequestsInFlight == 0) refreshBankAccounts();
 }
 
 void ZaloClient::requestMuteSnapshot(int attempt) {

@@ -49,8 +49,11 @@ Item {
         query: bankSearch.text
         limit: 6
     }
+    readonly property bool isDuplicate: ZaloClient.bankAccountList.count > 0 && root.selectedBin > 0
+                                        && root.numberText.length >= 6
+                                        && ZaloClient.hasBankAccount(root.selectedBin, root.numberText, root.editingId)
     readonly property bool canSave: root.selectedBin > 0 && root.numberText.length >= 6 && root.numberText.length <= 19
-                                    && root.holderText.length > 0
+                                    && root.holderText.length > 0 && !root.isDuplicate
 
     function resetForm(): void {
         root.editingId = 0;
@@ -378,6 +381,15 @@ Item {
                     inputMethodHints: Qt.ImhDigitsOnly
                     text: root.numberText
                     onTextEdited: root.numberText = text
+                }
+                ZText {
+                    objectName: "bankDuplicateWarning"
+                    visible: root.isDuplicate
+                    Layout.fillWidth: true
+                    text: I18n.t("Tài khoản ngân hàng này đã tồn tại.", "This bank account already exists.")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontCaption
+                    color: Theme.badgeRed
                 }
 
                 ZText {

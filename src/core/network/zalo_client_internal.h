@@ -397,7 +397,8 @@ inline void scanBankJson(const QJsonValue& v, BankCardFields* out, int depth = 0
             }
         }
         if (out->accountHolder.isEmpty()) {
-            for (const char* k : {"nameAccBank", "accountHolder", "holder_name", "accName", "ownerName"}) {
+            for (const char* k : {"nameAccBank", "accountHolder", "holder_name", "holderName", "accountName",
+                                  "bank_account_name", "account_holder_name", "accName", "ownerName"}) {
                 const QString s = o.value(QLatin1String(k)).toString().trimmed();
                 if (!s.isEmpty() && s != QLatin1String("---")) { out->accountHolder = s; break; }
             }
@@ -427,6 +428,36 @@ inline BankCardFields extractBankCardFields(const QJsonValue& root, const QStrin
         if (m.hasMatch()) out.accountNumber = m.captured(0);
     }
     return out;
+}
+
+inline QJsonObject embedBankCardInRaw(QJsonObject raw, const QString& msgId, const QString& cliMsgId,
+                                        const QString& convId, qint64 ts, int binBank,
+                                        const QString& bankName, const QString& accountNumber,
+                                        const QString& accountHolder) {
+    if (raw.isEmpty()) {
+        raw.insert(QStringLiteral("msgId"), msgId);
+        if (!cliMsgId.isEmpty()) raw.insert(QStringLiteral("cliMsgId"), cliMsgId);
+        raw.insert(QStringLiteral("uidFrom"), QStringLiteral("0"));
+        raw.insert(QStringLiteral("idTo"), convId);
+        raw.insert(QStringLiteral("msgType"), QStringLiteral("chat.webcontent"));
+        raw.insert(QStringLiteral("ts"), ts);
+    }
+    QJsonObject contentObj = raw.value(QStringLiteral("content")).toObject();
+    const bool contentWasString = raw.value(QStringLiteral("content")).isString();
+    if (contentObj.isEmpty() && contentWasString) {
+        contentObj = QJsonDocument::fromJson(raw.value(QStringLiteral("content")).toString().toUtf8()).object();
+    }
+    contentObj.insert(QStringLiteral("action"), QStringLiteral("zinstant.bankcard"));
+    contentObj.insert(QStringLiteral("zalosBankCard"), QJsonObject{
+        {QStringLiteral("binBank"), binBank},
+        {QStringLiteral("bankName"), bankName},
+        {QStringLiteral("accountNumber"), accountNumber},
+        {QStringLiteral("accountHolder"), accountHolder}
+    });
+    raw.insert(QStringLiteral("content"), contentWasString
+        ? QJsonValue(QString::fromUtf8(QJsonDocument(contentObj).toJson(QJsonDocument::Compact)))
+        : QJsonValue(contentObj));
+    return raw;
 }
 
 

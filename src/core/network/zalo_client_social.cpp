@@ -2604,11 +2604,11 @@ void ZaloClient::refreshBankAccounts() {
         QVariantList accounts;
         for (const QJsonValue& v : arr) {
             const QJsonObject a = v.toObject();
-            const int bin = a.value(QStringLiteral("bin")).toInt();
+            const int bin = a.value(QStringLiteral("bin")).toVariant().toInt();
             QString bankName = guard->m_bankDirectory->shortName(bin);
             if (bankName.isEmpty()) bankName = a.value(QStringLiteral("bank_name")).toString();
             accounts.append(QVariantMap{
-                {QStringLiteral("accountId"), a.value(QStringLiteral("account_id")).toInt()},
+                {QStringLiteral("accountId"), a.value(QStringLiteral("account_id")).toVariant().toInt()},
                 {QStringLiteral("bin"), bin},
                 {QStringLiteral("bankName"), bankName},
                 {QStringLiteral("numAccBank"), a.value(QStringLiteral("bank_number")).toString()},
@@ -2617,13 +2617,38 @@ void ZaloClient::refreshBankAccounts() {
             });
         }
         guard->m_bankAccountList->apply(accounts);
+        guard->backfillBankCardHolders();
         emit guard->bankDataChanged();
     });
+}
+
+bool ZaloClient::hasBankAccount(int binBank, const QString& numAccBank, int excludeAccountId) const {
+    const QString digits = keepDigits(numAccBank);
+    if (!m_bankAccountList || binBank <= 0 || digits.isEmpty()) return false;
+    for (int i = 0; i < m_bankAccountList->count(); ++i) {
+        const auto* acc = m_bankAccountList->at(i);
+        if (!acc) continue;
+        if (excludeAccountId > 0 && acc->accountId() == excludeAccountId) continue;
+        if (acc->bin() == binBank && keepDigits(acc->numAccBank()) == digits) return true;
+    }
+    return false;
+}
+
+void ZaloClient::setBankAccountsForTesting(const QVariantList& accounts) {
+    if (!m_bankAccountList) return;
+    m_bankAccountList->apply(accounts);
+    backfillBankCardHolders();
+    emit bankDataChanged();
 }
 
 void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank) {
     const QString digits = keepDigits(numAccBank);
     if (!m_isLoggedIn || !m_apiClient->session() || binBank <= 0 || digits.isEmpty()) return;
+    if (hasBankAccount(binBank, digits)) {
+        emit notice(L(QStringLiteral("Tài khoản ngân hàng này đã tồn tại."),
+                      QStringLiteral("This bank account already exists.")));
+        return;
+    }
     QPointer<ZaloClient> guard(this);
     ++m_bankAccountsRequestsInFlight;
     emit bankDataChanged();
@@ -2646,6 +2671,11 @@ void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const
 void ZaloClient::updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank) {
     const QString digits = keepDigits(numAccBank);
     if (!m_isLoggedIn || !m_apiClient->session() || accountId <= 0 || binBank <= 0 || digits.isEmpty()) return;
+    if (hasBankAccount(binBank, digits, accountId)) {
+        emit notice(L(QStringLiteral("Tài khoản ngân hàng này đã tồn tại."),
+                      QStringLiteral("This bank account already exists.")));
+        return;
+    }
     QPointer<ZaloClient> guard(this);
     m_apiClient->session()->updateBankAccount(accountId, binBank, digits, nameAccBank.trimmed(),
         [guard](bool ok, const QJsonValue&, const QString& err, int code) {
@@ -2734,9 +2764,11 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, local.text, QString(), now, false);
     const QString localId = local.id;
+    const QString localCliMsgId = local.cliMsgId;
     QPointer<ZaloClient> self(this);
     m_apiClient->session()->sendBankCard(convId, isGroup, binBank, accNum, nameAccBank.trimmed(),
-        [self, convId, localId](bool ok, const QJsonValue& data, const QString& err, int code) {
+        [self, convId, localId, localCliMsgId, isGroup, binBank, bankName, accNum, accHolder](
+            bool ok, const QJsonValue& data, const QString& err, int code) {
             if (!self) return;
             if (!ok) {
                 self->m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
@@ -2746,8 +2778,86 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
             const QString serverId = idOf(data.toObject().value("msgId"));
             self->m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) self->m_messageModel->confirmMessage(convId, localId, serverId);
+            const QString savedId = !serverId.isEmpty() ? serverId : localId;
+            if (self->cacheUsable()) {
+                const Models::MessageItem confirmed = self->m_messageModel->message(convId, savedId);
+                if (!confirmed.id.isEmpty()) {
+                    const QJsonObject raw = embedBankCardInRaw(
+                        self->rawMessage(savedId), savedId, localCliMsgId, convId, confirmed.ts,
+                        binBank, bankName, accNum, accHolder);
+                    self->m_rawMessages.insert(savedId, raw);
+                    self->m_offlineStore->saveMessage(convId, confirmed, raw, isGroup);
+                }
+            }
             emit self->notice(self->L("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));
         }, local.cliMsgId);
+}
+
+QString ZaloClient::lookupSavedBankHolder(int binBank, const QString& accNum) const {
+    if (!m_bankAccountList || accNum.isEmpty()) return {};
+    const QString targetDigits = keepDigits(accNum);
+    if (targetDigits.isEmpty()) return {};
+    if (binBank > 0) {
+        for (int i = 0; i < m_bankAccountList->count(); ++i) {
+            const auto* acc = m_bankAccountList->at(i);
+            if (!acc) continue;
+            if (acc->bin() == binBank && keepDigits(acc->numAccBank()) == targetDigits) {
+                const QString holder = acc->nameAccBank().trimmed();
+                if (!holder.isEmpty()) return holder;
+            }
+        }
+        return {};
+    }
+    QString uniqueHolder;
+    int matchCount = 0;
+    for (int i = 0; i < m_bankAccountList->count(); ++i) {
+        const auto* acc = m_bankAccountList->at(i);
+        if (!acc || keepDigits(acc->numAccBank()) != targetDigits) continue;
+        const QString holder = acc->nameAccBank().trimmed();
+        if (holder.isEmpty()) continue;
+        if (matchCount == 0) uniqueHolder = holder;
+        ++matchCount;
+        if (matchCount > 1) return {};
+    }
+    return matchCount == 1 ? uniqueHolder : QString();
+}
+
+void ZaloClient::backfillBankCardHolders() {
+    if (!m_messageModel || !m_bankAccountList || m_bankAccountList->count() == 0) return;
+    QStringList threads = m_residentThreads;
+    if (!m_currentConvId.isEmpty() && !threads.contains(m_currentConvId)) threads.append(m_currentConvId);
+    const bool persist = cacheUsable();
+    bool batchStarted = false;
+    for (const QString& convId : threads) {
+        const QVector<Models::MessageItem> cards = m_messageModel->bankCardMessages(convId);
+        for (const Models::MessageItem& item : cards) {
+            if (!item.extra.value(QStringLiteral("accountHolder")).toString().isEmpty()) continue;
+            const int bin = item.extra.value(QStringLiteral("binBank")).toInt();
+            const QString accNum = item.extra.value(QStringLiteral("accountNumber")).toString();
+            if (accNum.isEmpty()) continue;
+            const QString holder = lookupSavedBankHolder(bin, accNum);
+            if (holder.isEmpty()) continue;
+            QVariantMap extra = item.extra;
+            extra.insert(QStringLiteral("accountHolder"), holder);
+            extra.insert(QStringLiteral("desc"), holder);
+            m_messageModel->setMessageExtra(convId, item.id, QString(), extra);
+            if (persist) {
+                if (!batchStarted) {
+                    m_offlineStore->beginBatch();
+                    batchStarted = true;
+                }
+                const Models::MessageItem updated = m_messageModel->message(convId, item.id);
+                if (!updated.id.isEmpty()) {
+                    const QJsonObject patchedRaw = embedBankCardInRaw(
+                        rawMessage(item.id), item.id, updated.cliMsgId, convId, updated.ts,
+                        bin, updated.extra.value(QStringLiteral("bankName")).toString(), accNum, holder);
+                    m_rawMessages.insert(item.id, patchedRaw);
+                    m_offlineStore->saveMessage(convId, updated, patchedRaw, isGroupThread(convId));
+                }
+            }
+        }
+    }
+    if (batchStarted) m_offlineStore->endBatch();
 }
 
 QString ZaloClient::bankShortNameForBin(int bin) {
@@ -2785,6 +2895,9 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         }
         QString bankName = card.bankName;
         if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
+        if (card.accountHolder.isEmpty()) {
+            card.accountHolder = guard->lookupSavedBankHolder(card.binBank, card.accountNumber);
+        }
         QVariantMap extra;
         if (card.binBank > 0) extra.insert(QStringLiteral("binBank"), card.binBank);
         if (!bankName.isEmpty()) extra.insert(QStringLiteral("bankName"), bankName);
@@ -2799,7 +2912,18 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         } else if (!card.accountNumber.isEmpty()) {
             displayText = card.accountNumber;
         }
+        guard->m_bankCardResolved.insert(key);
         guard->m_messageModel->setMessageExtra(convId, msgId, displayText, extra);
+        if (guard->cacheUsable()) {
+            const Models::MessageItem updated = guard->m_messageModel->message(convId, msgId);
+            if (!updated.id.isEmpty()) {
+                const QJsonObject raw = embedBankCardInRaw(
+                    guard->rawMessage(msgId), msgId, updated.cliMsgId, convId, updated.ts,
+                    card.binBank, bankName, card.accountNumber, card.accountHolder);
+                guard->m_rawMessages.insert(msgId, raw);
+                guard->m_offlineStore->saveMessage(convId, updated, raw, guard->isGroupThread(convId));
+            }
+        }
     });
 }
 

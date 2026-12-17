@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "network/error_catalog.h"
 
 class TestSystemCall : public QObject {
     Q_OBJECT
@@ -683,6 +684,7 @@ private slots:
         ZaloClient client;
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
+        if (client.offlineStore()) client.offlineStore()->bindOwner(QStringLiteral("u-me"));
         client.selectConversation(QStringLiteral("u-bank-peer"), QStringLiteral("Bank Peer"), QString());
 
         const QJsonObject bankParams{
@@ -712,6 +714,125 @@ private slots:
         QCOMPARE(extra.value("bankName").toString(), QStringLiteral("MB Bank"));
         QCOMPARE(extra.value("accountNumber").toString(), QStringLiteral("0987654321"));
         QCOMPARE(extra.value("accountHolder").toString(), QStringLiteral("TRAN THI B"));
+
+        const QJsonObject holderNamePayload{
+            {"action", "zinstant.bankcard"},
+            {"bin", 970436},
+            {"accountNumber", "1122334455"},
+            {"holderName", "NGUYEN VAN C"}
+        };
+        const QJsonObject holderRaw{
+            {"msgId", "77002"},
+            {"cliMsgId", "77002"},
+            {"uidFrom", "u-bank-peer"},
+            {"idTo", "u-me"},
+            {"msgType", "chat.webcontent"},
+            {"ts", QDateTime::currentMSecsSinceEpoch() + 1},
+            {"content", QJsonObject{
+                {"title", "Vietcombank · 1122334455"},
+                {"action", "zinstant.bankcard"},
+                {"zalosBankCard", holderNamePayload}
+            }}
+        };
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{holderRaw}, false, false);
+        QCOMPARE(client.messageModel()->rowCount(), 2);
+        const QVariantMap holderExtra = client.messageModel()->data(
+            client.messageModel()->index(1, 0), MessageModel::ExtraRole).toMap();
+        QCOMPARE(holderExtra.value("accountHolder").toString(), QStringLiteral("NGUYEN VAN C"));
+
+        {
+            Zalos::Core::Models::MessageItem localOutgoing;
+            localOutgoing.id = QStringLiteral("local-bank-99001");
+            localOutgoing.cliMsgId = QStringLiteral("99001");
+            localOutgoing.ts = QDateTime::currentMSecsSinceEpoch() + 2;
+            localOutgoing.isMine = true;
+            localOutgoing.messageType = QStringLiteral("bankcard");
+            localOutgoing.text = QStringLiteral("Vietcombank · 5566778899");
+            localOutgoing.extra = {{"binBank", 970436},
+                                   {"bankName", QStringLiteral("Vietcombank")},
+                                   {"accountNumber", QStringLiteral("5566778899")},
+                                   {"accountHolder", QStringLiteral("LE VAN D")},
+                                   {"desc", QStringLiteral("LE VAN D")}};
+            client.messageModel()->mergeMessages(QStringLiteral("u-bank-peer"), {localOutgoing});
+
+            const QJsonObject echoRaw{
+                {"msgId", "77003"},
+                {"cliMsgId", "99001"},
+                {"uidFrom", "u-me"},
+                {"idTo", "u-bank-peer"},
+                {"msgType", "chat.webcontent"},
+                {"ts", localOutgoing.ts},
+                {"content", QJsonObject{
+                    {"title", "Vietcombank · 5566778899"},
+                    {"action", "zinstant.bankcard"}
+                }}
+            };
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{echoRaw}, false, false);
+            const auto confirmed = client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77003"));
+            QCOMPARE(confirmed.extra.value(QStringLiteral("accountHolder")).toString(), QStringLiteral("LE VAN D"));
+
+            QHash<QString, QJsonObject> reloadedRaws;
+            const auto reloaded = client.offlineStore()->loadMessages(QStringLiteral("u-bank-peer"), &reloadedRaws, 50);
+            bool foundPersisted = false;
+            for (const auto& m : reloaded) {
+                if (m.id == QLatin1String("77003")) {
+                    foundPersisted = reloadedRaws.value(m.id).value(QStringLiteral("content"))
+                        .toObject().value(QStringLiteral("zalosBankCard"))
+                        .toObject().value(QStringLiteral("accountHolder")).toString() == QLatin1String("LE VAN D");
+                    break;
+                }
+            }
+            QVERIFY(foundPersisted);
+
+            const QJsonObject noHolderParams{
+                {"action", "zinstant.bankcard"},
+                {"binBank", 970422},
+                {"numAccBank", "1234567890"}
+            };
+            const QJsonObject noHolderRaw{
+                {"msgId", "77004"},
+                {"cliMsgId", "77004"},
+                {"uidFrom", "u-bank-peer"},
+                {"idTo", "u-me"},
+                {"msgType", "chat.webcontent"},
+                {"ts", localOutgoing.ts + 1},
+                {"content", QJsonObject{
+                    {"title", "MB Bank · 1234567890"},
+                    {"action", "zinstant.bankcard"},
+                    {"params", QString::fromUtf8(QJsonDocument(noHolderParams).toJson(QJsonDocument::Compact))}
+                }}
+            };
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{noHolderRaw}, false, false);
+            QCOMPARE(client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77004"))
+                         .extra.value(QStringLiteral("accountHolder")).toString(), QString());
+
+            client.setBankAccountsForTesting({QVariantMap{
+                {QStringLiteral("accountId"), 11},
+                {QStringLiteral("bin"), 970422},
+                {QStringLiteral("bankName"), QStringLiteral("MB Bank")},
+                {QStringLiteral("numAccBank"), QStringLiteral("1234567890")},
+                {QStringLiteral("nameAccBank"), QStringLiteral("PHAM VAN E")},
+                {QStringLiteral("isDefault"), true}
+            }});
+            const auto backfilled = client.messageModel()->message(QStringLiteral("u-bank-peer"), QStringLiteral("77004"));
+            QCOMPARE(backfilled.extra.value(QStringLiteral("accountHolder")).toString(), QStringLiteral("PHAM VAN E"));
+
+            QHash<QString, QJsonObject> backfilledRaws;
+            client.offlineStore()->loadMessages(QStringLiteral("u-bank-peer"), &backfilledRaws, 50);
+            QCOMPARE(backfilledRaws.value(QStringLiteral("77004")).value(QStringLiteral("content"))
+                         .toObject().value(QStringLiteral("zalosBankCard"))
+                         .toObject().value(QStringLiteral("accountHolder")).toString(),
+                     QStringLiteral("PHAM VAN E"));
+
+            QVERIFY(client.hasBankAccount(970422, QStringLiteral("1234 5678 90")));
+            QVERIFY(!client.hasBankAccount(970422, QStringLiteral("1234567890"), 11));
+            QSignalSpy bankNoticeSpy(&client, &ZaloClient::notice);
+            client.createBankAccount(970422, QStringLiteral("1234567890"), QStringLiteral("PHAM VAN E"));
+            QCOMPARE(bankNoticeSpy.count(), 1);
+            QVERIFY(!client.bankAccountsLoading());
+            QVERIFY(!Zalos::Core::Network::ErrorCatalog::apiError(-263).vi.isEmpty());
+            QVERIFY(!Zalos::Core::Network::ErrorCatalog::apiError(-263).en.isEmpty());
+        }
 
         QImage shot(64, 36, QImage::Format_RGB32);
         shot.fill(Qt::darkBlue);

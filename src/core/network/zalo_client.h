@@ -1057,6 +1057,8 @@ public:
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
     Q_INVOKABLE void upgradeGroupToCommunity(const QString& groupId);
     Q_INVOKABLE void refreshBankAccounts();
+    Q_INVOKABLE bool hasBankAccount(int binBank, const QString& numAccBank, int excludeAccountId = 0) const;
+    void setBankAccountsForTesting(const QVariantList& accounts);
     Q_INVOKABLE void createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank);
     Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
     Q_INVOKABLE void updateBankAccount(int accountId, int binBank, const QString& numAccBank, const QString& nameAccBank);
@@ -1372,6 +1374,8 @@ private:
     void loadAutoDeleteSettings();
     void resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId);
     void resolveZInstantBankCard(const QString& convId, const QString& msgId, const QString& dataUrl);
+    QString lookupSavedBankHolder(int binBank, const QString& accNum) const;
+    void backfillBankCardHolders();
     void resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw);
     QString threadOfMessage(const QString& msgId) const;
     bool isGroupThread(const QString& threadId) const;
@@ -1760,6 +1764,7 @@ private:
     };
     QHash<QString, LastGroupSender> m_lastGroupSender;
     QSet<QString> m_bankCardFetching;
+    BoundedSet<QString> m_bankCardResolved;
     int m_bankAccountsRequestsInFlight{0};
     bool m_sentRequestsLoading{false};
     bool m_groupInvitesLoading{false};

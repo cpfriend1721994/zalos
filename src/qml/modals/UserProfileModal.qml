@@ -785,6 +785,17 @@ Item {
                             ZaloClient.openShareCard(uid, name);
                         }
                     }
+
+                    ProfileIconButton {
+                        objectName: "profileSelfBankAccounts"
+                        visible: ZaloClient.isLoggedIn
+                        iconName: "bank"
+                        tooltipText: I18n.t("Tài khoản ngân hàng", "Bank accounts")
+                        onClicked: {
+                            ZaloClient.closeUserProfile();
+                            ZaloClient.ui.openBankAccounts("");
+                        }
+                    }
                 }
 
                 RowLayout {
