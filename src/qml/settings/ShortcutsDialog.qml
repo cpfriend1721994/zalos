@@ -192,90 +192,65 @@ Item {
         }
     }
 
-    Rectangle {
+    ZModalCard {
+        id: shortcutsCard
         objectName: "shortcutsDialogCard"
-        anchors.centerIn: parent
         width: Math.min(root.width - Theme.dp(32),
                         Math.max(Theme.dp(440), root.requiredColumnWidth * root.columnCount + root.columnGap * (root.columnCount - 1) + Theme.dp(40)))
         height: Math.min(root.height - Theme.dp(40),
-                         Theme.dp(40) + headerRow.implicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight)
-        radius: Theme.dp(12)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
-        MouseArea { anchors.fill: parent }
+                         Theme.dp(40) + shortcutsCard.headerImplicitHeight + 12 + noteText.implicitHeight + 12 + columns.implicitHeight)
+        title: I18n.t("Phím tắt", "Keyboard shortcuts")
+        headerIcon: "keyboard"
+        contentMargins: Theme.dp(20)
+        closeButtonSize: Theme.dp(32)
+        closeIconColor: ThemeManager.textColor
+        onCloseRequested: root.closeRequested()
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.dp(20)
-            spacing: 12
+        ZText {
+            id: noteText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos.",
+                         "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder.")
+            font.pixelSize: Theme.fontSmall
+            color: ThemeManager.secondaryTextColor
+        }
 
-            RowLayout {
-                id: headerRow
-                Layout.fillWidth: true
-                spacing: 8
+        Flickable {
+            id: shortcutsFlick
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: width
+            contentHeight: columns.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            T.ScrollBar.vertical: ZScrollBar { width: 6 }
 
-                ZIcon { name: "keyboard"; size: 20; color: Theme.zaloBlue }
-                ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Phím tắt", "Keyboard shortcuts")
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-                ZIconButton {
-                    iconName: "close"
-                    iconSize: 16
-                    tooltip: I18n.t("Đóng", "Close")
-                    onClicked: root.closeRequested()
-                }
-            }
+            Row {
+                id: columns
+                width: shortcutsFlick.width
+                spacing: root.columnGap
 
-            ZText {
-                id: noteText
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos.",
-                             "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder.")
-                font.pixelSize: Theme.fontSmall
-                color: ThemeManager.secondaryTextColor
-            }
+                readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)
 
-            Flickable {
-                id: shortcutsFlick
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                contentWidth: width
-                contentHeight: columns.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                T.ScrollBar.vertical: ZScrollBar { width: 6 }
+                Repeater {
+                    model: 3
 
-                Row {
-                    id: columns
-                    width: shortcutsFlick.width
-                    spacing: root.columnGap
+                    Column {
+                        id: shortcutColumn
+                        required property int index
+                        visible: shortcutColumn.index < root.columnCount
+                        width: columns.columnWidth
+                        spacing: Theme.dp(16)
 
-                    readonly property real columnWidth: Math.floor((columns.width - columns.spacing * (root.columnCount - 1)) / root.columnCount)
-
-                    Repeater {
-                        model: 3
-
-                        Column {
-                            id: shortcutColumn
-                            required property int index
-                            visible: shortcutColumn.index < root.columnCount
-                            width: columns.columnWidth
-                            spacing: Theme.dp(16)
-
-                            Repeater {
-                                model: shortcutColumn.visible
-                                       ? Math.max(0, Math.min(root.groupsPerColumn, shortcutLayout.groupCount - shortcutColumn.index * root.groupsPerColumn))
-                                       : 0
-                                delegate: ShortcutGroup {
-                                    required property int index
-                                    groupData: shortcutLayout.groupAt(shortcutColumn.index * root.groupsPerColumn + index)
-                                    width: shortcutColumn.width
-                                }
+                        Repeater {
+                            model: shortcutColumn.visible
+                                   ? Math.max(0, Math.min(root.groupsPerColumn, shortcutLayout.groupCount - shortcutColumn.index * root.groupsPerColumn))
+                                   : 0
+                            delegate: ShortcutGroup {
+                                required property int index
+                                groupData: shortcutLayout.groupAt(shortcutColumn.index * root.groupsPerColumn + index)
+                                width: shortcutColumn.width
                             }
                         }
                     }

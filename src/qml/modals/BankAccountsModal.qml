@@ -165,468 +165,431 @@ Item {
     }
 
     ZModalScrim {
-        shown: root.visible
-        fadeDuration: 150
         onDismissed: root.closeModal()
     }
 
-    Rectangle {
+    ZModalCard {
         id: card
-        anchors.centerIn: parent
         width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
         height: Math.min(root.height - Theme.dp(40), root.viewMode === "list" ? root.listPreferredHeight : Theme.dp(680))
-        scale: root.visible ? 1.0 : 0.94
-        opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: Theme.dp(12)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
+        title: root.viewMode === "form"
+               ? (root.editingId > 0 ? I18n.t("Chỉnh sửa tài khoản", "Edit bank account")
+                                     : I18n.t("Thêm tài khoản ngân hàng", "Add bank account"))
+               : I18n.t("Tài khoản ngân hàng", "Bank accounts")
+        leadingVisible: root.viewMode === "form"
+        onCloseRequested: root.closeModal()
+        headerLeading: ZIconButton {
+            objectName: "bankBackButton"
+            visible: root.viewMode === "form"
+            width: Theme.dp(28)
+            height: Theme.dp(28)
+            iconName: "arrow_left"
+            iconSize: 16
+            iconColor: ThemeManager.secondaryTextColor
+            tooltip: I18n.t("Quay lại danh sách tài khoản", "Back to saved accounts")
+            onClicked: root.showList()
+        }
 
-        MouseArea { anchors.fill: parent }
+        ZScrollView {
+            id: bodyScroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 12
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                ZIconButton {
-                    objectName: "bankBackButton"
-                    visible: root.viewMode === "form"
-                    width: Theme.dp(28)
-                    height: Theme.dp(28)
-                    iconName: "arrow_left"
-                    iconSize: 16
-                    iconColor: ThemeManager.secondaryTextColor
-                    tooltip: I18n.t("Quay lại danh sách tài khoản", "Back to saved accounts")
-                    onClicked: root.showList()
-                }
-                ZText {
-                    Layout.fillWidth: true
-                    text: root.viewMode === "form"
-                          ? (root.editingId > 0 ? I18n.t("Chỉnh sửa tài khoản", "Edit bank account")
-                                                : I18n.t("Thêm tài khoản ngân hàng", "Add bank account"))
-                          : I18n.t("Tài khoản ngân hàng", "Bank accounts")
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-                ZIconButton {
-                    width: Theme.dp(28)
-                    height: Theme.dp(28)
-                    iconName: "close"
-                    iconSize: 16
-                    iconColor: ThemeManager.secondaryTextColor
-                    tooltip: I18n.t("Đóng", "Close")
-                    onClicked: root.closeModal()
-                }
-            }
-
-            ZScrollView {
-                id: bodyScroll
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                contentWidth: availableWidth
+            ColumnLayout {
+                width: bodyScroll.availableWidth
+                spacing: 10
 
                 ColumnLayout {
-                    width: bodyScroll.availableWidth
+                    objectName: "bankFormSection"
+                    visible: root.viewMode === "form"
+                    Layout.fillWidth: true
                     spacing: 10
 
-                    ColumnLayout {
-                        objectName: "bankFormSection"
-                        visible: root.viewMode === "form"
-                        Layout.fillWidth: true
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Dán tin nhắn chuyển khoản để tự điền", "Paste a transfer message to fill in automatically")
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.secondaryTextColor
+                }
+
+                ZTextField {
+                    id: pasteInput
+                    objectName: "bankPasteInput"
+                    Layout.fillWidth: true
+                    placeholderText: I18n.t("Ví dụ: Vietcombank 0123456789 NGUYEN VAN A",
+                                            "e.g. Vietcombank 0123456789 NGUYEN VAN A")
+                    onTextEdited: root.pendingPrefill = ""
+                    onTextChanged: root.applyHints(text)
+                }
+
+                ZText {
+                    visible: root.hintLine.length > 0
+                    Layout.fillWidth: true
+                    text: root.hintLine
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontCaption
+                    color: Theme.zaloBlueTonalText
+                }
+
+                Rectangle {
+                    objectName: "bankPreviewCard"
+                    visible: root.selectedBin > 0 || root.numberText.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: previewRow.implicitHeight + Theme.dp(20)
+                    radius: Theme.dp(10)
+                    color: ThemeManager.inputFillColor
+                    border.color: ThemeManager.borderColor
+                    border.width: 1
+
+                    RowLayout {
+                        id: previewRow
+                        anchors.fill: parent
+                        anchors.margins: Theme.dp(10)
                         spacing: 10
-
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Dán tin nhắn chuyển khoản để tự điền", "Paste a transfer message to fill in automatically")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
+                        ZQrCode {
+                            objectName: "bankPreviewQr"
+                            visible: bankQr.size > 0
+                            zoomable: true
+                            zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
+                            implicitWidth: Theme.dp(84)
+                            qr: bankQr
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            ZText {
+                                Layout.fillWidth: true
+                                text: root.selectedBin > 0 ? root.selectedBankName
+                                                           : I18n.t("Chưa chọn ngân hàng", "No bank selected")
+                                elide: Text.ElideRight
+                                font.weight: Font.DemiBold
+                            }
+                            ZText {
+                                Layout.fillWidth: true
+                                visible: root.numberText.length > 0
+                                text: root.numberText
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSubtitle
+                                font.weight: Font.Bold
+                                color: Theme.zaloBlueTonalText
+                            }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: root.holderText.length > 0 ? root.holderText
+                                                                 : I18n.t("Chưa có tên chủ tài khoản", "Account holder not set")
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSmall
+                                color: ThemeManager.secondaryTextColor
+                            }
+                        }
+                        ZIconButton {
+                            visible: root.selectedBin > 0
+                            width: Theme.dp(26)
+                            height: Theme.dp(26)
+                            iconName: "close"
+                            iconSize: 14
+                            iconColor: ThemeManager.secondaryTextColor
+                            tooltip: I18n.t("Bỏ chọn ngân hàng", "Clear bank")
+                            onClicked: {
+                                root.selectedBin = 0;
+                                root.selectedBankName = "";
+                            }
+                        }
                     }
+                }
 
-                    ZTextField {
-                        id: pasteInput
-                        objectName: "bankPasteInput"
-                        Layout.fillWidth: true
-                        placeholderText: I18n.t("Ví dụ: Vietcombank 0123456789 NGUYEN VAN A",
-                                                "e.g. Vietcombank 0123456789 NGUYEN VAN A")
-                        onTextEdited: root.pendingPrefill = ""
-                        onTextChanged: root.applyHints(text)
+                ZText {
+                    visible: root.selectedBin === 0
+                    Layout.fillWidth: true
+                    text: I18n.t("Ngân hàng", "Bank")
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.secondaryTextColor
+                }
+                ZTextField {
+                    id: bankSearch
+                    objectName: "bankSearchInput"
+                    Layout.fillWidth: true
+                    visible: root.selectedBin === 0
+                    placeholderText: I18n.t("Tìm ngân hàng hoặc gõ: ACB 9489627", "Search bank or type e.g. ACB 9489627")
+                    onTextChanged: {
+                        if (TextUtils.hasSixDigits(text) && ZaloClient.bankHintCount(text) > 0) {
+                            root.applyHints(text);
+                            bankSearch.text = "";
+                        }
                     }
+                }
 
-                    ZText {
-                        visible: root.hintLine.length > 0
+                Repeater {
+                    model: root.selectedBin === 0 && !TextUtils.isBlank(bankSearch.text) ? bankRows.count : 0
+                    delegate: Rectangle {
+                        id: bankRow
+                        required property int index
+                        readonly property BankRowView row: bankRows.at(bankRow.index)
                         Layout.fillWidth: true
-                        text: root.hintLine
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontCaption
-                        color: Theme.zaloBlueTonalText
+                        implicitHeight: Theme.dp(40)
+                        radius: Theme.radiusSmall
+                        color: bankMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.dp(8)
+                            anchors.rightMargin: Theme.dp(8)
+                            spacing: 10
+                            BankLogo {
+                                bin: bankRow.row.bin
+                                shortName: bankRow.row.shortName
+                                size: Theme.dp(28)
+                            }
+                            ZText {
+                                Layout.fillWidth: true
+                                text: bankRow.row.shortName
+                                elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea {
+                            id: bankMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.selectedBin = bankRow.row.bin;
+                                root.selectedBankName = bankRow.row.shortName;
+                                bankSearch.text = "";
+                            }
+                        }
                     }
+                }
 
-                    Rectangle {
-                        objectName: "bankPreviewCard"
-                        visible: root.selectedBin > 0 || root.numberText.length > 0
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Số tài khoản", "Account number")
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.secondaryTextColor
+                }
+                ZTextField {
+                    id: numberInput
+                    objectName: "bankNumberInput"
+                    Layout.fillWidth: true
+                    placeholderText: I18n.t("Số tài khoản", "Account number")
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    text: root.numberText
+                    onTextEdited: root.numberText = text
+                }
+
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Tên chủ tài khoản", "Account holder")
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.secondaryTextColor
+                }
+                ZTextField {
+                    id: holderInput
+                    objectName: "bankHolderInput"
+                    Layout.fillWidth: true
+                    placeholderText: I18n.t("Tên chủ tài khoản (không dấu, viết hoa)", "Account holder (no accents, capitals)")
+                    text: root.holderText
+                    onTextEdited: root.holderText = text
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Item { Layout.fillWidth: true }
+                    ZButton {
+                        objectName: "bankCancelEditButton"
+                        variant: "secondary"
+                        text: I18n.t("Quay lại", "Back")
+                        onClicked: root.showList()
+                    }
+                    ZButton {
+                        objectName: "bankSaveButton"
+                        enabled: root.canSave
+                        text: root.editingId > 0 ? I18n.t("Cập nhật", "Update") : I18n.t("Lưu tài khoản", "Save account")
+                        onClicked: root.submit()
+                    }
+                }
+                }
+
+                ColumnLayout {
+                    objectName: "bankListSection"
+                    visible: root.viewMode === "list"
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                Item {
+                    id: bankLoadingState
+                    objectName: "bankLoadingState"
+                    visible: ZaloClient.bankAccountList.count === 0 && ZaloClient.bankAccountsLoading
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.dp(320)
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        width: Math.min(bankLoadingState.width - Theme.dp(24), Theme.dp(320))
+                        spacing: Theme.dp(12)
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: Theme.dp(52)
+                            Layout.preferredHeight: Theme.dp(52)
+                            radius: width / 2
+                            color: ThemeManager.inputFillColor
+                            border.color: ThemeManager.borderColor
+                            border.width: 1
+
+                            ZBusyIndicator {
+                                anchors.centerIn: parent
+                                width: Theme.dp(26)
+                                height: Theme.dp(26)
+                                running: bankLoadingState.visible
+                            }
+                        }
+
+                        ZText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: I18n.t("Đang tải danh sách tài khoản…", "Loading saved accounts…")
+                            font.pixelSize: Theme.fontBodyLarge
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                        }
+
+                        ZText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: I18n.t("Đang đồng bộ các tài khoản ngân hàng đã lưu của bạn",
+                                         "Syncing your saved bank accounts")
+                            font.pixelSize: Theme.fontSmall
+                            color: ThemeManager.secondaryTextColor
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+
+                ZEmptyState {
+                    objectName: "bankEmptyState"
+                    Layout.fillWidth: true
+                    visible: ZaloClient.bankAccountList.count === 0 && !ZaloClient.bankAccountsLoading
+                    iconName: "bank"
+                    title: I18n.t("Chưa có tài khoản nào", "No saved accounts yet")
+                    subtitle: I18n.t("Thêm tài khoản để gửi nhanh cho người khác trong cuộc trò chuyện.",
+                                     "Add an account to send it quickly in a conversation.")
+                }
+
+                Repeater {
+                    model: ZaloClient.bankAccountList.count
+                    delegate: Rectangle {
+                        id: accountRow
+                        required property int index
+                        readonly property BankAccountView account: ZaloClient.bankAccountList.at(accountRow.index)
                         Layout.fillWidth: true
-                        implicitHeight: previewRow.implicitHeight + Theme.dp(20)
-                        radius: Theme.dp(10)
+                        implicitHeight: accountContent.implicitHeight + Theme.dp(16)
+                        radius: Theme.radiusSmall
                         color: ThemeManager.inputFillColor
                         border.color: ThemeManager.borderColor
                         border.width: 1
 
                         RowLayout {
-                            id: previewRow
+                            id: accountContent
                             anchors.fill: parent
-                            anchors.margins: Theme.dp(10)
+                            anchors.margins: Theme.dp(8)
                             spacing: 10
-                            ZQrCode {
-                                objectName: "bankPreviewQr"
-                                visible: bankQr.size > 0
-                                zoomable: true
-                                zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
-                                implicitWidth: Theme.dp(84)
-                                qr: bankQr
+                            BankLogo {
+                                bin: accountRow.account.bin
+                                shortName: accountRow.account.bankName
+                                size: Theme.dp(34)
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 ZText {
                                     Layout.fillWidth: true
-                                    text: root.selectedBin > 0 ? root.selectedBankName
-                                                               : I18n.t("Chưa chọn ngân hàng", "No bank selected")
+                                    text: accountRow.account.bankName + (accountRow.account.isDefault ? "  ·  " + I18n.t("Mặc định", "Default") : "")
                                     elide: Text.ElideRight
                                     font.weight: Font.DemiBold
                                 }
                                 ZText {
                                     Layout.fillWidth: true
-                                    visible: root.numberText.length > 0
-                                    text: root.numberText
+                                    text: accountRow.account.numAccBank
                                     elide: Text.ElideRight
-                                    font.pixelSize: Theme.fontSubtitle
-                                    font.weight: Font.Bold
+                                    font.pixelSize: Theme.fontSmall
                                     color: Theme.zaloBlueTonalText
                                 }
                                 ZText {
                                     Layout.fillWidth: true
-                                    text: root.holderText.length > 0 ? root.holderText
-                                                                     : I18n.t("Chưa có tên chủ tài khoản", "Account holder not set")
+                                    visible: accountRow.account.nameAccBank !== ""
+                                    text: accountRow.account.nameAccBank
                                     elide: Text.ElideRight
-                                    font.pixelSize: Theme.fontSmall
+                                    font.pixelSize: Theme.fontCaption
                                     color: ThemeManager.secondaryTextColor
                                 }
                             }
+                            ZButton {
+                                visible: root.inConversation
+                                variant: "primary"
+                                text: I18n.t("Gửi", "Send")
+                                onClicked: {
+                                    ZaloClient.sendBankCard(accountRow.account.bin, accountRow.account.numAccBank,
+                                                            accountRow.account.nameAccBank);
+                                    root.closeModal();
+                                }
+                            }
                             ZIconButton {
-                                visible: root.selectedBin > 0
-                                width: Theme.dp(26)
-                                height: Theme.dp(26)
-                                iconName: "close"
-                                iconSize: 14
+                                objectName: "bankRowQrButton"
+                                width: Theme.dp(28)
+                                height: Theme.dp(28)
+                                iconName: "qr_code"
+                                iconSize: 16
                                 iconColor: ThemeManager.secondaryTextColor
-                                tooltip: I18n.t("Bỏ chọn ngân hàng", "Clear bank")
+                                tooltip: I18n.t("Hiện mã QR", "Show QR code")
+                                onClicked: root.openAccountQr(accountRow.account)
+                            }
+                            ZIconButton {
+                                width: Theme.dp(28)
+                                height: Theme.dp(28)
+                                iconName: "edit"
+                                iconSize: 16
+                                iconColor: ThemeManager.secondaryTextColor
+                                tooltip: I18n.t("Sửa tài khoản", "Edit account")
+                                onClicked: root.startEdit(accountRow.account)
+                            }
+                            ZIconButton {
+                                width: Theme.dp(28)
+                                height: Theme.dp(28)
+                                iconName: "trash"
+                                iconSize: 16
+                                iconColor: ThemeManager.secondaryTextColor
+                                tooltip: I18n.t("Xóa tài khoản", "Delete account")
                                 onClicked: {
-                                    root.selectedBin = 0;
-                                    root.selectedBankName = "";
+                                    root.pendingDeleteId = accountRow.account.accountId;
+                                    root.pendingDeleteDefault = accountRow.account.isDefault;
+                                    deleteDialog.open();
                                 }
                             }
                         }
                     }
-
-                    ZText {
-                        visible: root.selectedBin === 0
-                        Layout.fillWidth: true
-                        text: I18n.t("Ngân hàng", "Bank")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    ZTextField {
-                        id: bankSearch
-                        objectName: "bankSearchInput"
-                        Layout.fillWidth: true
-                        visible: root.selectedBin === 0
-                        placeholderText: I18n.t("Tìm ngân hàng hoặc gõ: ACB 9489627", "Search bank or type e.g. ACB 9489627")
-                        onTextChanged: {
-                            if (TextUtils.hasSixDigits(text) && ZaloClient.bankHintCount(text) > 0) {
-                                root.applyHints(text);
-                                bankSearch.text = "";
-                            }
-                        }
-                    }
-
-                    Repeater {
-                        model: root.selectedBin === 0 && !TextUtils.isBlank(bankSearch.text) ? bankRows.count : 0
-                        delegate: Rectangle {
-                            id: bankRow
-                            required property int index
-                            readonly property BankRowView row: bankRows.at(bankRow.index)
-                            Layout.fillWidth: true
-                            implicitHeight: Theme.dp(40)
-                            radius: Theme.radiusSmall
-                            color: bankMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(8)
-                                anchors.rightMargin: Theme.dp(8)
-                                spacing: 10
-                                BankLogo {
-                                    bin: bankRow.row.bin
-                                    shortName: bankRow.row.shortName
-                                    size: Theme.dp(28)
-                                }
-                                ZText {
-                                    Layout.fillWidth: true
-                                    text: bankRow.row.shortName
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            MouseArea {
-                                id: bankMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.selectedBin = bankRow.row.bin;
-                                    root.selectedBankName = bankRow.row.shortName;
-                                    bankSearch.text = "";
-                                }
-                            }
-                        }
-                    }
-
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Số tài khoản", "Account number")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    ZTextField {
-                        id: numberInput
-                        objectName: "bankNumberInput"
-                        Layout.fillWidth: true
-                        placeholderText: I18n.t("Số tài khoản", "Account number")
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        text: root.numberText
-                        onTextEdited: root.numberText = text
-                    }
-
-                    ZText {
-                        Layout.fillWidth: true
-                        text: I18n.t("Tên chủ tài khoản", "Account holder")
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: ThemeManager.secondaryTextColor
-                    }
-                    ZTextField {
-                        id: holderInput
-                        objectName: "bankHolderInput"
-                        Layout.fillWidth: true
-                        placeholderText: I18n.t("Tên chủ tài khoản (không dấu, viết hoa)", "Account holder (no accents, capitals)")
-                        text: root.holderText
-                        onTextEdited: root.holderText = text
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Item { Layout.fillWidth: true }
-                        ZButton {
-                            objectName: "bankCancelEditButton"
-                            variant: "secondary"
-                            text: I18n.t("Quay lại", "Back")
-                            onClicked: root.showList()
-                        }
-                        ZButton {
-                            objectName: "bankSaveButton"
-                            enabled: root.canSave
-                            text: root.editingId > 0 ? I18n.t("Cập nhật", "Update") : I18n.t("Lưu tài khoản", "Save account")
-                            onClicked: root.submit()
-                        }
-                    }
-                    }
-
-                    ColumnLayout {
-                        objectName: "bankListSection"
-                        visible: root.viewMode === "list"
-                        Layout.fillWidth: true
-                        spacing: 10
-
-                    Item {
-                        id: bankLoadingState
-                        objectName: "bankLoadingState"
-                        visible: ZaloClient.bankAccountList.count === 0 && ZaloClient.bankAccountsLoading
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(320)
-
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            width: Math.min(bankLoadingState.width - Theme.dp(24), Theme.dp(320))
-                            spacing: Theme.dp(12)
-
-                            Rectangle {
-                                Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: Theme.dp(52)
-                                Layout.preferredHeight: Theme.dp(52)
-                                radius: width / 2
-                                color: ThemeManager.inputFillColor
-                                border.color: ThemeManager.borderColor
-                                border.width: 1
-
-                                ZBusyIndicator {
-                                    anchors.centerIn: parent
-                                    width: Theme.dp(26)
-                                    height: Theme.dp(26)
-                                    running: bankLoadingState.visible
-                                }
-                            }
-
-                            ZText {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: I18n.t("Đang tải danh sách tài khoản…", "Loading saved accounts…")
-                                font.pixelSize: Theme.fontBodyLarge
-                                font.weight: Font.DemiBold
-                                wrapMode: Text.Wrap
-                            }
-
-                            ZText {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: I18n.t("Đang đồng bộ các tài khoản ngân hàng đã lưu của bạn",
-                                             "Syncing your saved bank accounts")
-                                font.pixelSize: Theme.fontSmall
-                                color: ThemeManager.secondaryTextColor
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                    }
-
-                    ZEmptyState {
-                        objectName: "bankEmptyState"
-                        Layout.fillWidth: true
-                        visible: ZaloClient.bankAccountList.count === 0 && !ZaloClient.bankAccountsLoading
-                        iconName: "bank"
-                        title: I18n.t("Chưa có tài khoản nào", "No saved accounts yet")
-                        subtitle: I18n.t("Thêm tài khoản để gửi nhanh cho người khác trong cuộc trò chuyện.",
-                                         "Add an account to send it quickly in a conversation.")
-                    }
-
-                    Repeater {
-                        model: ZaloClient.bankAccountList.count
-                        delegate: Rectangle {
-                            id: accountRow
-                            required property int index
-                            readonly property BankAccountView account: ZaloClient.bankAccountList.at(accountRow.index)
-                            Layout.fillWidth: true
-                            implicitHeight: accountContent.implicitHeight + Theme.dp(16)
-                            radius: Theme.radiusSmall
-                            color: ThemeManager.inputFillColor
-                            border.color: ThemeManager.borderColor
-                            border.width: 1
-
-                            RowLayout {
-                                id: accountContent
-                                anchors.fill: parent
-                                anchors.margins: Theme.dp(8)
-                                spacing: 10
-                                BankLogo {
-                                    bin: accountRow.account.bin
-                                    shortName: accountRow.account.bankName
-                                    size: Theme.dp(34)
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: accountRow.account.bankName + (accountRow.account.isDefault ? "  ·  " + I18n.t("Mặc định", "Default") : "")
-                                        elide: Text.ElideRight
-                                        font.weight: Font.DemiBold
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: accountRow.account.numAccBank
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Theme.fontSmall
-                                        color: Theme.zaloBlueTonalText
-                                    }
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        visible: accountRow.account.nameAccBank !== ""
-                                        text: accountRow.account.nameAccBank
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Theme.fontCaption
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                ZButton {
-                                    visible: root.inConversation
-                                    variant: "primary"
-                                    text: I18n.t("Gửi", "Send")
-                                    onClicked: {
-                                        ZaloClient.sendBankCard(accountRow.account.bin, accountRow.account.numAccBank,
-                                                                accountRow.account.nameAccBank);
-                                        root.closeModal();
-                                    }
-                                }
-                                ZIconButton {
-                                    objectName: "bankRowQrButton"
-                                    width: Theme.dp(28)
-                                    height: Theme.dp(28)
-                                    iconName: "qr_code"
-                                    iconSize: 16
-                                    iconColor: ThemeManager.secondaryTextColor
-                                    tooltip: I18n.t("Hiện mã QR", "Show QR code")
-                                    onClicked: root.openAccountQr(accountRow.account)
-                                }
-                                ZIconButton {
-                                    width: Theme.dp(28)
-                                    height: Theme.dp(28)
-                                    iconName: "edit"
-                                    iconSize: 16
-                                    iconColor: ThemeManager.secondaryTextColor
-                                    tooltip: I18n.t("Sửa tài khoản", "Edit account")
-                                    onClicked: root.startEdit(accountRow.account)
-                                }
-                                ZIconButton {
-                                    width: Theme.dp(28)
-                                    height: Theme.dp(28)
-                                    iconName: "trash"
-                                    iconSize: 16
-                                    iconColor: ThemeManager.secondaryTextColor
-                                    tooltip: I18n.t("Xóa tài khoản", "Delete account")
-                                    onClicked: {
-                                        root.pendingDeleteId = accountRow.account.accountId;
-                                        root.pendingDeleteDefault = accountRow.account.isDefault;
-                                        deleteDialog.open();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    }
+                }
                 }
             }
+        }
 
-            RowLayout {
-                visible: root.viewMode === "list"
+        RowLayout {
+            visible: root.viewMode === "list"
+            Layout.fillWidth: true
+            spacing: 8
+
+            ZButton {
+                objectName: "bankAddAccountButton"
                 Layout.fillWidth: true
-                spacing: 8
-
-                ZButton {
-                    objectName: "bankAddAccountButton"
-                    Layout.fillWidth: true
-                    variant: "primary"
-                    iconName: "plus"
-                    text: I18n.t("Thêm tài khoản ngân hàng", "Add bank account")
-                    onClicked: root.showCreateForm()
-                }
+                variant: "primary"
+                iconName: "plus"
+                text: I18n.t("Thêm tài khoản ngân hàng", "Add bank account")
+                onClicked: root.showCreateForm()
             }
         }
     }

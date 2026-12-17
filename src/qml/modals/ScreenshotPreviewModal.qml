@@ -124,338 +124,328 @@ Item {
         onAccepted: ZaloClient.screenshot.saveToUrl(savePicker.selectedFile)
     }
 
-    Rectangle {
+    ZModalCard {
         id: card
         objectName: "screenshotPreviewCard"
-        anchors.centerIn: parent
         width: Math.min(root.width - Theme.dp(32), Theme.dp(880))
         height: Math.min(root.height - Theme.dp(32), Theme.dp(700))
-        radius: Theme.dp(12)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
+        showHeader: false
+        contentMargins: Theme.dp(16)
+        contentSpacing: Theme.dp(10)
         focus: true
 
-        MouseArea { anchors.fill: parent }
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.dp(16)
+        RowLayout {
+            Layout.fillWidth: true
             spacing: Theme.dp(10)
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(10)
-
-                ZText {
-                    text: I18n.t("Xem trước ảnh chụp", "Screenshot preview")
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-
-                Rectangle {
-                    visible: ZaloClient.screenshot.imageWidth > 0 && ZaloClient.screenshot.imageHeight > 0
-                    radius: Theme.dp(10)
-                    color: ThemeManager.cardBackgroundColor
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-                    implicitWidth: sizePillText.implicitWidth + Theme.dp(16)
-                    implicitHeight: Theme.dp(24)
-
-                    ZText {
-                        id: sizePillText
-                        anchors.centerIn: parent
-                        text: ZaloClient.screenshot.imageWidth + " × " + ZaloClient.screenshot.imageHeight
-                              + (ZaloClient.screenshot.aspectRatioLabel !== "" ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
-                        font.pixelSize: Theme.fontCaption
-                        color: ThemeManager.secondaryTextColor
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                ZIconButton {
-                    objectName: "screenshotPreviewCloseButton"
-                    iconName: "close"
-                    tooltip: I18n.t("Đóng (Esc)", "Close (Esc)")
-                    onClicked: ZaloClient.screenshot.closePreview()
-                }
+            ZText {
+                text: I18n.t("Xem trước ảnh chụp", "Screenshot preview")
+                font.pixelSize: Theme.fontTitle
+                font.weight: Font.DemiBold
             }
 
             Rectangle {
-                id: modeHintBanner
-                objectName: "screenshotModeHint"
-                visible: root.mode !== "none"
-                Layout.fillWidth: true
-                implicitHeight: modeHintText.implicitHeight + Theme.dp(12)
-                radius: Theme.radiusSmall
-                color: Theme.zaloBlueLight
-
-                ZText {
-                    id: modeHintText
-                    anchors.left: modeHintBanner.left
-                    anchors.right: modeHintBanner.right
-                    anchors.verticalCenter: modeHintBanner.verticalCenter
-                    anchors.leftMargin: Theme.dp(12)
-                    anchors.rightMargin: Theme.dp(12)
-                    wrapMode: Text.WordWrap
-                    text: root.mode === "mosaic"
-                          ? I18n.t("Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details")
-                          : (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop
-                             ? I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp", "Drag across the image to select a region of the Zalos window")
-                             : I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region"))
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.Medium
-                    color: Theme.zaloBlueTonalText
-                }
-            }
-
-            Rectangle {
-                id: stage
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Theme.radiusMedium
+                visible: ZaloClient.screenshot.imageWidth > 0 && ZaloClient.screenshot.imageHeight > 0
+                radius: Theme.dp(10)
                 color: ThemeManager.cardBackgroundColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
+                implicitWidth: sizePillText.implicitWidth + Theme.dp(16)
+                implicitHeight: Theme.dp(24)
+
+                ZText {
+                    id: sizePillText
+                    anchors.centerIn: parent
+                    text: ZaloClient.screenshot.imageWidth + " × " + ZaloClient.screenshot.imageHeight
+                          + (ZaloClient.screenshot.aspectRatioLabel !== "" ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
+                    font.pixelSize: Theme.fontCaption
+                    color: ThemeManager.secondaryTextColor
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            ZIconButton {
+                objectName: "screenshotPreviewCloseButton"
+                iconName: "close"
+                tooltip: I18n.t("Đóng (Esc)", "Close (Esc)")
+                onClicked: ZaloClient.screenshot.closePreview()
+            }
+        }
+
+        Rectangle {
+            id: modeHintBanner
+            objectName: "screenshotModeHint"
+            visible: root.mode !== "none"
+            Layout.fillWidth: true
+            implicitHeight: modeHintText.implicitHeight + Theme.dp(12)
+            radius: Theme.radiusSmall
+            color: Theme.zaloBlueLight
+
+            ZText {
+                id: modeHintText
+                anchors.left: modeHintBanner.left
+                anchors.right: modeHintBanner.right
+                anchors.verticalCenter: modeHintBanner.verticalCenter
+                anchors.leftMargin: Theme.dp(12)
+                anchors.rightMargin: Theme.dp(12)
+                wrapMode: Text.WordWrap
+                text: root.mode === "mosaic"
+                      ? I18n.t("Kéo chuột trên ảnh để che mờ thông tin nhạy cảm", "Drag across the image to blur sensitive details")
+                      : (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop
+                         ? I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Zalos cần chụp", "Drag across the image to select a region of the Zalos window")
+                         : I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region"))
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.Medium
+                color: Theme.zaloBlueTonalText
+            }
+        }
+
+        Rectangle {
+            id: stage
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: Theme.radiusMedium
+            color: ThemeManager.cardBackgroundColor
+            border.color: ThemeManager.borderColor
+            border.width: 1
+            clip: true
+
+            ZBusyIndicator {
+                anchors.centerIn: parent
+                visible: previewImage.status === Image.Loading
+                running: visible && root.visible
+            }
+
+            Image {
+                id: previewImage
+                objectName: "screenshotPreviewImage"
+                anchors.fill: parent
+                anchors.margins: Theme.dp(12)
+                source: ZaloClient.screenshot.previewUrl
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                sourceSize.width: 2048
+                sourceSize.height: 2048
+                smooth: true
+                mipmap: true
+                cache: false
+            }
+
+            Item {
+                id: cropScrim
+                visible: root.dragging && root.selW > 2 && root.selH > 2 && root.mode === "crop"
+                x: previewImage.x + root.paintedX
+                y: previewImage.y + root.paintedY
+                width: previewImage.paintedWidth
+                height: previewImage.paintedHeight
                 clip: true
 
-                ZBusyIndicator {
-                    anchors.centerIn: parent
-                    visible: previewImage.status === Image.Loading
-                    running: visible && root.visible
-                }
+                readonly property real localX: root.selX - root.paintedX
+                readonly property real localY: root.selY - root.paintedY
 
-                Image {
-                    id: previewImage
-                    objectName: "screenshotPreviewImage"
-                    anchors.fill: parent
-                    anchors.margins: Theme.dp(12)
-                    source: ZaloClient.screenshot.previewUrl
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-                    sourceSize.width: 2048
-                    sourceSize.height: 2048
-                    smooth: true
-                    mipmap: true
-                    cache: false
-                }
-
-                Item {
-                    id: cropScrim
-                    visible: root.dragging && root.selW > 2 && root.selH > 2 && root.mode === "crop"
-                    x: previewImage.x + root.paintedX
-                    y: previewImage.y + root.paintedY
-                    width: previewImage.paintedWidth
-                    height: previewImage.paintedHeight
-                    clip: true
-
-                    readonly property real localX: root.selX - root.paintedX
-                    readonly property real localY: root.selY - root.paintedY
-
-                    Rectangle { x: 0; y: 0; width: cropScrim.width; height: Math.max(0, cropScrim.localY); color: "#73000000" }
-                    Rectangle { x: 0; y: cropScrim.localY + root.selH; width: cropScrim.width; height: Math.max(0, cropScrim.height - cropScrim.localY - root.selH); color: "#73000000" }
-                    Rectangle { x: 0; y: cropScrim.localY; width: Math.max(0, cropScrim.localX); height: root.selH; color: "#73000000" }
-                    Rectangle { x: cropScrim.localX + root.selW; y: cropScrim.localY; width: Math.max(0, cropScrim.width - cropScrim.localX - root.selW); height: root.selH; color: "#73000000" }
-                }
-
-                Rectangle {
-                    id: selectionBox
-                    visible: root.dragging && root.selW > 2 && root.selH > 2
-                    x: previewImage.x + root.selX
-                    y: previewImage.y + root.selY
-                    width: root.selW
-                    height: root.selH
-                    color: root.mode === "crop" ? "transparent" : ThemeManager.warningTintColor
-                    border.color: root.mode === "crop" ? Theme.zaloBlue : Theme.warningColor
-                    border.width: 2
-                    radius: Theme.dp(2)
-                }
-
-                Rectangle {
-                    visible: root.dragging && root.selW > 12 && root.selH > 12
-                    x: Math.min(stage.width - width - Theme.dp(8), Math.max(Theme.dp(8), selectionBox.x))
-                    y: selectionBox.y > Theme.dp(32) ? selectionBox.y - height - Theme.dp(4) : selectionBox.y + Theme.dp(4)
-                    implicitWidth: dragDimText.implicitWidth + Theme.dp(12)
-                    implicitHeight: Theme.dp(22)
-                    radius: Theme.dp(4)
-                    color: "#CC0F172A"
-
-                    ZText {
-                        id: dragDimText
-                        anchors.centerIn: parent
-                        text: root.selPixelW + " × " + root.selPixelH
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        color: Theme.textOnColor
-                    }
-                }
-
-                MouseArea {
-                    id: dragArea
-                    anchors.fill: previewImage
-                    enabled: root.mode !== "none" && previewImage.paintedWidth > 4 && previewImage.paintedHeight > 4
-                    cursorShape: root.mode !== "none" ? Qt.CrossCursor : Qt.ArrowCursor
-
-                    onPressed: function(mouse: MouseEvent): void {
-                        const cx = root.clampX(mouse.x);
-                        const cy = root.clampY(mouse.y);
-                        root.dragging = true;
-                        root.dragStartX = cx;
-                        root.dragStartY = cy;
-                        root.dragEndX = cx;
-                        root.dragEndY = cy;
-                    }
-
-                    onPositionChanged: function(mouse: MouseEvent): void {
-                        if (!root.dragging) return;
-                        root.dragEndX = root.clampX(mouse.x);
-                        root.dragEndY = root.clampY(mouse.y);
-                    }
-
-                    onReleased: {
-                        if (!root.dragging) return;
-                        const pw = previewImage.paintedWidth;
-                        const ph = previewImage.paintedHeight;
-                        if (pw > 4 && ph > 4 && root.selW > 6 && root.selH > 6) {
-                            const nx = (root.selX - root.paintedX) / pw;
-                            const ny = (root.selY - root.paintedY) / ph;
-                            const nw = root.selW / pw;
-                            const nh = root.selH / ph;
-                            if (root.mode === "mosaic") {
-                                ZaloClient.screenshot.addMosaicRect(nx, ny, nw, nh);
-                            } else if (root.mode === "crop") {
-                                ZaloClient.screenshot.applyCrop(nx, ny, nw, nh);
-                                root.mode = "none";
-                            }
-                        }
-                        root.resetDrag();
-                    }
-
-                    onCanceled: root.resetDrag()
-                }
+                Rectangle { x: 0; y: 0; width: cropScrim.width; height: Math.max(0, cropScrim.localY); color: "#73000000" }
+                Rectangle { x: 0; y: cropScrim.localY + root.selH; width: cropScrim.width; height: Math.max(0, cropScrim.height - cropScrim.localY - root.selH); color: "#73000000" }
+                Rectangle { x: 0; y: cropScrim.localY; width: Math.max(0, cropScrim.localX); height: root.selH; color: "#73000000" }
+                Rectangle { x: cropScrim.localX + root.selW; y: cropScrim.localY; width: Math.max(0, cropScrim.width - cropScrim.localX - root.selW); height: root.selH; color: "#73000000" }
             }
 
             Rectangle {
-                id: editToolbarBox
-                Layout.fillWidth: true
-                implicitHeight: editFlow.implicitHeight + Theme.dp(16)
-                radius: Theme.radiusMedium
-                color: ThemeManager.cardBackgroundColor
-                border.color: ThemeManager.borderColor
-                border.width: 1
+                id: selectionBox
+                visible: root.dragging && root.selW > 2 && root.selH > 2
+                x: previewImage.x + root.selX
+                y: previewImage.y + root.selY
+                width: root.selW
+                height: root.selH
+                color: root.mode === "crop" ? "transparent" : ThemeManager.warningTintColor
+                border.color: root.mode === "crop" ? Theme.zaloBlue : Theme.warningColor
+                border.width: 2
+                radius: Theme.dp(2)
+            }
 
-                Flow {
-                    id: editFlow
-                    anchors.left: editToolbarBox.left
-                    anchors.right: editToolbarBox.right
-                    anchors.verticalCenter: editToolbarBox.verticalCenter
-                    anchors.margins: Theme.dp(8)
-                    spacing: Theme.dp(8)
+            Rectangle {
+                visible: root.dragging && root.selW > 12 && root.selH > 12
+                x: Math.min(stage.width - width - Theme.dp(8), Math.max(Theme.dp(8), selectionBox.x))
+                y: selectionBox.y > Theme.dp(32) ? selectionBox.y - height - Theme.dp(4) : selectionBox.y + Theme.dp(4)
+                implicitWidth: dragDimText.implicitWidth + Theme.dp(12)
+                implicitHeight: Theme.dp(22)
+                radius: Theme.dp(4)
+                color: "#CC0F172A"
 
-                    ZButton {
-                        objectName: "screenshotMosaicButton"
-                        variant: root.mode === "mosaic" ? "tonal" : "secondary"
-                        active: root.mode === "mosaic"
-                        iconName: "eye_off"
-                        text: I18n.t("Che mờ", "Blur")
-                        onClicked: root.mode = root.mode === "mosaic" ? "none" : "mosaic"
-                    }
-
-                    ZButton {
-                        objectName: "screenshotCropButton"
-                        variant: root.mode === "crop" ? "tonal" : "secondary"
-                        active: root.mode === "crop"
-                        iconName: "crop"
-                        text: I18n.t("Cắt ảnh", "Crop")
-                        onClicked: root.mode = root.mode === "crop" ? "none" : "crop"
-                    }
-
-                    ZButton {
-                        objectName: "screenshotFrameButton"
-                        variant: ZaloClient.screenshot.styledFrame ? "tonal" : "secondary"
-                        active: ZaloClient.screenshot.styledFrame
-                        iconName: "palette"
-                        text: I18n.t("Khung đẹp", "Styled frame")
-                        onClicked: ZaloClient.screenshot.styledFrame = !ZaloClient.screenshot.styledFrame
-                    }
-
-                    ZButton {
-                        objectName: "screenshotUndoButton"
-                        variant: "secondary"
-                        iconName: "undo"
-                        text: I18n.t("Hoàn tác", "Undo")
-                        enabled: ZaloClient.screenshot.canUndo
-                        onClicked: ZaloClient.screenshot.undoEdit()
-                    }
-
-                    ZButton {
-                        objectName: "screenshotResetButton"
-                        variant: "secondary"
-                        iconName: "refresh"
-                        text: I18n.t("Đặt lại", "Reset")
-                        enabled: ZaloClient.screenshot.canReset
-                        onClicked: {
-                            root.mode = "none";
-                            ZaloClient.screenshot.resetEdits();
-                        }
-                    }
+                ZText {
+                    id: dragDimText
+                    anchors.centerIn: parent
+                    text: root.selPixelW + " × " + root.selPixelH
+                    font.pixelSize: Theme.fontCaption
+                    font.weight: Font.DemiBold
+                    color: Theme.textOnColor
                 }
             }
 
+            MouseArea {
+                id: dragArea
+                anchors.fill: previewImage
+                enabled: root.mode !== "none" && previewImage.paintedWidth > 4 && previewImage.paintedHeight > 4
+                cursorShape: root.mode !== "none" ? Qt.CrossCursor : Qt.ArrowCursor
+
+                onPressed: function(mouse: MouseEvent): void {
+                    const cx = root.clampX(mouse.x);
+                    const cy = root.clampY(mouse.y);
+                    root.dragging = true;
+                    root.dragStartX = cx;
+                    root.dragStartY = cy;
+                    root.dragEndX = cx;
+                    root.dragEndY = cy;
+                }
+
+                onPositionChanged: function(mouse: MouseEvent): void {
+                    if (!root.dragging) return;
+                    root.dragEndX = root.clampX(mouse.x);
+                    root.dragEndY = root.clampY(mouse.y);
+                }
+
+                onReleased: {
+                    if (!root.dragging) return;
+                    const pw = previewImage.paintedWidth;
+                    const ph = previewImage.paintedHeight;
+                    if (pw > 4 && ph > 4 && root.selW > 6 && root.selH > 6) {
+                        const nx = (root.selX - root.paintedX) / pw;
+                        const ny = (root.selY - root.paintedY) / ph;
+                        const nw = root.selW / pw;
+                        const nh = root.selH / ph;
+                        if (root.mode === "mosaic") {
+                            ZaloClient.screenshot.addMosaicRect(nx, ny, nw, nh);
+                        } else if (root.mode === "crop") {
+                            ZaloClient.screenshot.applyCrop(nx, ny, nw, nh);
+                            root.mode = "none";
+                        }
+                    }
+                    root.resetDrag();
+                }
+
+                onCanceled: root.resetDrag()
+            }
+        }
+
+        Rectangle {
+            id: editToolbarBox
+            Layout.fillWidth: true
+            implicitHeight: editFlow.implicitHeight + Theme.dp(16)
+            radius: Theme.radiusMedium
+            color: ThemeManager.cardBackgroundColor
+            border.color: ThemeManager.borderColor
+            border.width: 1
+
             Flow {
-                id: footerBar
-                Layout.fillWidth: true
+                id: editFlow
+                anchors.left: editToolbarBox.left
+                anchors.right: editToolbarBox.right
+                anchors.verticalCenter: editToolbarBox.verticalCenter
+                anchors.margins: Theme.dp(8)
                 spacing: Theme.dp(8)
 
-                Row {
-                    id: exportButtonsRow
-                    spacing: Theme.dp(8)
-
-                    ZButton {
-                        objectName: "screenshotCopyButton"
-                        variant: "secondary"
-                        iconName: "copy"
-                        text: I18n.t("Sao chép", "Copy")
-                        onClicked: ZaloClient.screenshot.copyToClipboard()
-                    }
-
-                    ZButton {
-                        objectName: "screenshotSaveButton"
-                        variant: "secondary"
-                        iconName: "download"
-                        text: I18n.t("Lưu ảnh…", "Save…")
-                        onClicked: root.openSaveDialog()
-                    }
+                ZButton {
+                    objectName: "screenshotMosaicButton"
+                    variant: root.mode === "mosaic" ? "tonal" : "secondary"
+                    active: root.mode === "mosaic"
+                    iconName: "eye_off"
+                    text: I18n.t("Che mờ", "Blur")
+                    onClicked: root.mode = root.mode === "mosaic" ? "none" : "mosaic"
                 }
 
-                Item {
-                    width: Math.max(0, footerBar.width - exportButtonsRow.width - sendButtonsRow.width - Theme.dp(16))
-                    height: exportButtonsRow.height
-                    visible: width > 0
+                ZButton {
+                    objectName: "screenshotCropButton"
+                    variant: root.mode === "crop" ? "tonal" : "secondary"
+                    active: root.mode === "crop"
+                    iconName: "crop"
+                    text: I18n.t("Cắt ảnh", "Crop")
+                    onClicked: root.mode = root.mode === "crop" ? "none" : "crop"
                 }
 
-                Row {
-                    id: sendButtonsRow
-                    spacing: Theme.dp(8)
+                ZButton {
+                    objectName: "screenshotFrameButton"
+                    variant: ZaloClient.screenshot.styledFrame ? "tonal" : "secondary"
+                    active: ZaloClient.screenshot.styledFrame
+                    iconName: "palette"
+                    text: I18n.t("Khung đẹp", "Styled frame")
+                    onClicked: ZaloClient.screenshot.styledFrame = !ZaloClient.screenshot.styledFrame
+                }
 
-                    ZButton {
-                        objectName: "screenshotDraftButton"
-                        variant: "tonal"
-                        iconName: "clip"
-                        text: I18n.t("Đưa vào ô soạn thảo", "Add to composer")
-                        enabled: root.canSendOrDraft
-                        onClicked: ZaloClient.screenshot.addToDraft()
-                    }
+                ZButton {
+                    objectName: "screenshotUndoButton"
+                    variant: "secondary"
+                    iconName: "undo"
+                    text: I18n.t("Hoàn tác", "Undo")
+                    enabled: ZaloClient.screenshot.canUndo
+                    onClicked: ZaloClient.screenshot.undoEdit()
+                }
 
-                    ZButton {
-                        objectName: "screenshotSendButton"
-                        variant: "primary"
-                        iconName: "send"
-                        text: I18n.t("Gửi ngay", "Send now")
-                        enabled: root.canSendOrDraft
-                        onClicked: ZaloClient.screenshot.sendToChat()
+                ZButton {
+                    objectName: "screenshotResetButton"
+                    variant: "secondary"
+                    iconName: "refresh"
+                    text: I18n.t("Đặt lại", "Reset")
+                    enabled: ZaloClient.screenshot.canReset
+                    onClicked: {
+                        root.mode = "none";
+                        ZaloClient.screenshot.resetEdits();
                     }
+                }
+            }
+        }
+
+        Flow {
+            id: footerBar
+            Layout.fillWidth: true
+            spacing: Theme.dp(8)
+
+            Row {
+                id: exportButtonsRow
+                spacing: Theme.dp(8)
+
+                ZButton {
+                    objectName: "screenshotCopyButton"
+                    variant: "secondary"
+                    iconName: "copy"
+                    text: I18n.t("Sao chép", "Copy")
+                    onClicked: ZaloClient.screenshot.copyToClipboard()
+                }
+
+                ZButton {
+                    objectName: "screenshotSaveButton"
+                    variant: "secondary"
+                    iconName: "download"
+                    text: I18n.t("Lưu ảnh…", "Save…")
+                    onClicked: root.openSaveDialog()
+                }
+            }
+
+            Item {
+                width: Math.max(0, footerBar.width - exportButtonsRow.width - sendButtonsRow.width - Theme.dp(16))
+                height: exportButtonsRow.height
+                visible: width > 0
+            }
+
+            Row {
+                id: sendButtonsRow
+                spacing: Theme.dp(8)
+
+                ZButton {
+                    objectName: "screenshotDraftButton"
+                    variant: "tonal"
+                    iconName: "clip"
+                    text: I18n.t("Đưa vào ô soạn thảo", "Add to composer")
+                    enabled: root.canSendOrDraft
+                    onClicked: ZaloClient.screenshot.addToDraft()
+                }
+
+                ZButton {
+                    objectName: "screenshotSendButton"
+                    variant: "primary"
+                    iconName: "send"
+                    text: I18n.t("Gửi ngay", "Send now")
+                    enabled: root.canSendOrDraft
+                    onClicked: ZaloClient.screenshot.sendToChat()
                 }
             }
         }

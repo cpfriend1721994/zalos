@@ -32,22 +32,17 @@ Item {
         onDismissed: root.close()
     }
 
-    Rectangle {
-        anchors.centerIn: parent
+    ZModalCard {
         width: Math.min(root.width - Theme.dp(32), Theme.dp(420))
         height: Math.min(root.height - Theme.dp(40), content.implicitHeight + Theme.dp(40))
-        radius: Theme.dp(12)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
+        showHeader: false
         clip: true
-        MouseArea { anchors.fill: parent }
 
         Flickable {
             id: joinFlick
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-            anchors.fill: parent
-            anchors.margins: 20
+            Layout.fillWidth: true
+            Layout.fillHeight: true
             contentWidth: width
             contentHeight: content.implicitHeight
             clip: true

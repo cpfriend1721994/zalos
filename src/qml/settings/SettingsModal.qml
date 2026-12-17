@@ -131,9 +131,7 @@ Item {
     }
 
     ZModalScrim {
-        shown: root.visible
         shade: 0.55
-        fadeDuration: 160
         onDismissed: ZaloClient.ui.closeSettings()
     }
 
@@ -146,10 +144,6 @@ Item {
                                      Math.max(Theme.dp(520), Theme.dp(53) + contentContainer.implicitHeight + Theme.dp(8),
                                               Theme.dp(78) + tabColumn.implicitHeight)))
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        scale: root.visible ? 1.0 : 0.94
-        opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-        Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: fullWindow ? 0 : Theme.radiusLarge
         color: ThemeManager.surfaceColor
         border.width: 0

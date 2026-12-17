@@ -121,275 +121,226 @@ Item {
     }
 
     ZModalScrim {
-        shown: root.visible
-        fadeDuration: 150
         onDismissed: root.closeModal()
     }
 
-    Rectangle {
+    ZModalCard {
         id: card
-        anchors.centerIn: parent
         width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
         height: Math.min(root.height - Theme.dp(40), Theme.dp(660))
-        scale: root.visible ? 1.0 : 0.94
-        opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: Theme.dp(12)
-        color: ThemeManager.surfaceColor
-        border.color: ThemeManager.borderColor
-        border.width: 1
+        title: I18n.t("Tạo bình chọn", "Create poll")
+        headerIcon: "poll"
+        headerDivider: true
+        headerDividerColor: ThemeManager.dividerColor
+        onCloseRequested: root.closeModal()
 
-        MouseArea { anchors.fill: parent }
+        ZScrollView {
+            id: bodyScroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 12
+            ColumnLayout {
+                width: bodyScroll.availableWidth
+                spacing: 10
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    ZText {
+                        Layout.fillWidth: true
+                        text: I18n.t("Chủ đề bình chọn", "Poll question")
+                        font.weight: Font.DemiBold
+                    }
+                    ZText {
+                        text: questionInput.length + "/200"
+                        font.pixelSize: Theme.fontCaption
+                        color: ThemeManager.secondaryTextColor
+                    }
+                }
 
-                ZIcon {
-                    name: "poll"
-                    size: 20
-                    color: Theme.zaloBlue
+                ZTextField {
+                    id: questionInput
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    maximumLength: 200
+                    placeholderText: I18n.t("Đặt câu hỏi bình chọn", "Ask a question")
+                    font.pixelSize: Theme.fontBodyLarge
                 }
 
                 ZText {
-                    Layout.fillWidth: true
-                    text: I18n.t("Tạo bình chọn", "Create poll")
-                    font.pixelSize: Theme.fontTitle
+                    text: I18n.t("Các lựa chọn", "Options")
                     font.weight: Font.DemiBold
-                    elide: Text.ElideRight
                 }
 
-                ZIconButton {
-                    width: Theme.dp(28)
-                    height: Theme.dp(28)
-                    iconName: "close"
-                    iconSize: 16
-                    iconColor: ThemeManager.secondaryTextColor
-                    tooltip: I18n.t("Đóng", "Close")
-                    onClicked: root.closeModal()
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: ThemeManager.dividerColor
-            }
-
-            ZScrollView {
-                id: bodyScroll
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                contentWidth: availableWidth
-
-                ColumnLayout {
-                    width: bodyScroll.availableWidth
-                    spacing: 10
+                Repeater {
+                    model: root.optionCount
 
                     RowLayout {
+                        id: pollOptionRow
+                        required property int index
                         Layout.fillWidth: true
-                        ZText {
+                        spacing: 8
+
+                        ZTextField {
                             Layout.fillWidth: true
-                            text: I18n.t("Chủ đề bình chọn", "Poll question")
-                            font.weight: Font.DemiBold
-                        }
-                        ZText {
-                            text: questionInput.length + "/200"
-                            font.pixelSize: Theme.fontCaption
-                            color: ThemeManager.secondaryTextColor
-                        }
-                    }
-
-                    ZTextField {
-                        id: questionInput
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        maximumLength: 200
-                        placeholderText: I18n.t("Đặt câu hỏi bình chọn", "Ask a question")
-                        font.pixelSize: Theme.fontBodyLarge
-                    }
-
-                    ZText {
-                        text: I18n.t("Các lựa chọn", "Options")
-                        font.weight: Font.DemiBold
-                    }
-
-                    Repeater {
-                        model: root.optionCount
-
-                        RowLayout {
-                            id: pollOptionRow
-                            required property int index
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            ZTextField {
-                                Layout.fillWidth: true
-                                maximumLength: 120
-                                placeholderText: I18n.t("Lựa chọn ", "Option ") + (pollOptionRow.index + 1)
-                                text: draft.revision >= 0 ? draft.optionAt(pollOptionRow.index) : ""
-                                onTextChanged: {
-                                    if (draft.optionAt(pollOptionRow.index) !== text) draft.setOption(pollOptionRow.index, text);
-                                }
-                            }
-
-                            ZIconButton {
-                                visible: root.optionCount > 2
-                                width: Theme.dp(28)
-                                height: Theme.dp(28)
-                                iconName: "close"
-                                iconSize: 14
-                                iconColor: ThemeManager.secondaryTextColor
-                                tooltip: I18n.t("Xóa lựa chọn", "Remove option")
-                                onClicked: draft.removeOption(pollOptionRow.index)
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        visible: root.optionCount < 30
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(34)
-                        radius: Theme.dp(6)
-                        color: addOptMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                        border.color: Theme.zaloBlue
-                        border.width: 1
-
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 6
-                            ZIcon {
-                                name: "plus"
-                                size: 14
-                                color: Theme.zaloBlue
-                            }
-                            ZText {
-                                text: I18n.t("Thêm lựa chọn", "Add option")
-                                color: Theme.zaloBlue
+                            maximumLength: 120
+                            placeholderText: I18n.t("Lựa chọn ", "Option ") + (pollOptionRow.index + 1)
+                            text: draft.revision >= 0 ? draft.optionAt(pollOptionRow.index) : ""
+                            onTextChanged: {
+                                if (draft.optionAt(pollOptionRow.index) !== text) draft.setOption(pollOptionRow.index, text);
                             }
                         }
 
-                        MouseArea {
-                            id: addOptMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: draft.appendOption()
+                        ZIconButton {
+                            visible: root.optionCount > 2
+                            width: Theme.dp(28)
+                            height: Theme.dp(28)
+                            iconName: "close"
+                            iconSize: 14
+                            iconColor: ThemeManager.secondaryTextColor
+                            tooltip: I18n.t("Xóa lựa chọn", "Remove option")
+                            onClicked: draft.removeOption(pollOptionRow.index)
                         }
                     }
+                }
 
-                    ZText {
-                        Layout.topMargin: 6
-                        text: I18n.t("Thiết lập nâng cao", "Advanced settings")
-                        font.weight: Font.DemiBold
-                    }
+                Rectangle {
+                    visible: root.optionCount < 30
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.dp(34)
+                    radius: Theme.dp(6)
+                    color: addOptMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                    border.color: Theme.zaloBlue
+                    border.width: 1
 
-                    SettingRow {
-                        label: I18n.t("Ghim lên đầu trò chuyện", "Pin to the top of the chat")
-                        checked: root.pinToTop
-                        onToggled: root.pinToTop = !root.pinToTop
-                    }
-                    SettingRow {
-                        label: I18n.t("Chọn nhiều phương án", "Allow multiple choices")
-                        checked: root.multiChoice
-                        onToggled: root.multiChoice = !root.multiChoice
-                    }
-                    SettingRow {
-                        label: I18n.t("Có thể thêm phương án", "Members can add options")
-                        hint: root.hideResults ? I18n.t("Không dùng được khi ẩn kết quả", "Unavailable while results are hidden") : ""
-                        available: !root.hideResults
-                        checked: root.allowAddOption && !root.hideResults
-                        onToggled: root.allowAddOption = !root.allowAddOption
-                    }
-                    SettingRow {
-                        label: I18n.t("Ẩn kết quả khi chưa bình chọn", "Hide results until voted")
-                        hint: I18n.t("Người tham gia chỉ thấy kết quả khi đã bình chọn và không thể thay đổi phương án",
-                                     "Participants see results only after voting and can't change their vote")
-                        checked: root.hideResults
-                        onToggled: root.hideResults = !root.hideResults
-                    }
-                    SettingRow {
-                        label: I18n.t("Ẩn người bình chọn", "Hide voters")
-                        hint: I18n.t("Người tham gia chỉ thấy bình chọn của bản thân", "Participants see only their own vote")
-                        checked: root.hideVoters
-                        onToggled: root.hideVoters = !root.hideVoters
-                    }
-
-                    ZText {
-                        Layout.topMargin: 4
-                        text: I18n.t("Thời hạn bình chọn", "Voting deadline")
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
+                    RowLayout {
+                        anchors.centerIn: parent
                         spacing: 6
-                        Repeater {
-                            model: root.deadlineMs.length
-                            delegate: Rectangle {
-                                id: chip
-                                required property int index
-                                readonly property bool active: root.deadlineIndex === chip.index
-                                width: chipLbl.implicitWidth + Theme.dp(20)
-                                height: Theme.dp(28)
-                                radius: height / 2
-                                color: chip.active ? Theme.zaloBlueLight
-                                                   : (chipMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
-                                border.color: chip.active ? Theme.zaloBlue : ThemeManager.inputFillColor
-                                border.width: 1
-                                ZText {
-                                    id: chipLbl
-                                    anchors.centerIn: parent
-                                    text: I18n.t(root.deadlineVi[chip.index], root.deadlineEn[chip.index])
-                                    font.pixelSize: Theme.fontSmall
-                                    color: chip.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                                }
-                                MouseArea {
-                                    id: chipMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.deadlineIndex = chip.index
-                                }
+                        ZIcon {
+                            name: "plus"
+                            size: 14
+                            color: Theme.zaloBlue
+                        }
+                        ZText {
+                            text: I18n.t("Thêm lựa chọn", "Add option")
+                            color: Theme.zaloBlue
+                        }
+                    }
+
+                    MouseArea {
+                        id: addOptMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: draft.appendOption()
+                    }
+                }
+
+                ZText {
+                    Layout.topMargin: 6
+                    text: I18n.t("Thiết lập nâng cao", "Advanced settings")
+                    font.weight: Font.DemiBold
+                }
+
+                SettingRow {
+                    label: I18n.t("Ghim lên đầu trò chuyện", "Pin to the top of the chat")
+                    checked: root.pinToTop
+                    onToggled: root.pinToTop = !root.pinToTop
+                }
+                SettingRow {
+                    label: I18n.t("Chọn nhiều phương án", "Allow multiple choices")
+                    checked: root.multiChoice
+                    onToggled: root.multiChoice = !root.multiChoice
+                }
+                SettingRow {
+                    label: I18n.t("Có thể thêm phương án", "Members can add options")
+                    hint: root.hideResults ? I18n.t("Không dùng được khi ẩn kết quả", "Unavailable while results are hidden") : ""
+                    available: !root.hideResults
+                    checked: root.allowAddOption && !root.hideResults
+                    onToggled: root.allowAddOption = !root.allowAddOption
+                }
+                SettingRow {
+                    label: I18n.t("Ẩn kết quả khi chưa bình chọn", "Hide results until voted")
+                    hint: I18n.t("Người tham gia chỉ thấy kết quả khi đã bình chọn và không thể thay đổi phương án",
+                                 "Participants see results only after voting and can't change their vote")
+                    checked: root.hideResults
+                    onToggled: root.hideResults = !root.hideResults
+                }
+                SettingRow {
+                    label: I18n.t("Ẩn người bình chọn", "Hide voters")
+                    hint: I18n.t("Người tham gia chỉ thấy bình chọn của bản thân", "Participants see only their own vote")
+                    checked: root.hideVoters
+                    onToggled: root.hideVoters = !root.hideVoters
+                }
+
+                ZText {
+                    Layout.topMargin: 4
+                    text: I18n.t("Thời hạn bình chọn", "Voting deadline")
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: root.deadlineMs.length
+                        delegate: Rectangle {
+                            id: chip
+                            required property int index
+                            readonly property bool active: root.deadlineIndex === chip.index
+                            width: chipLbl.implicitWidth + Theme.dp(20)
+                            height: Theme.dp(28)
+                            radius: height / 2
+                            color: chip.active ? Theme.zaloBlueLight
+                                               : (chipMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
+                            border.color: chip.active ? Theme.zaloBlue : ThemeManager.inputFillColor
+                            border.width: 1
+                            ZText {
+                                id: chipLbl
+                                anchors.centerIn: parent
+                                text: I18n.t(root.deadlineVi[chip.index], root.deadlineEn[chip.index])
+                                font.pixelSize: Theme.fontSmall
+                                color: chip.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                            }
+                            MouseArea {
+                                id: chipMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.deadlineIndex = chip.index
                             }
                         }
                     }
                 }
             }
+        }
 
-            ZText {
-                visible: root.touched && root.problem !== ""
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: root.problem
-                font.pixelSize: Theme.fontSmall
-                color: Theme.badgeRed
+        ZText {
+            visible: root.touched && root.problem !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: root.problem
+            font.pixelSize: Theme.fontSmall
+            color: Theme.badgeRed
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            Item { Layout.fillWidth: true }
+
+            ZButton {
+                variant: "secondary"
+                text: I18n.t("Hủy", "Cancel")
+                onClicked: root.closeModal()
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                Item { Layout.fillWidth: true }
-
-                ZButton {
-                    variant: "secondary"
-                    text: I18n.t("Hủy", "Cancel")
-                    onClicked: root.closeModal()
-                }
-
-                ZButton {
-                    variant: "primary"
-                    text: I18n.t("Tạo bình chọn", "Create poll")
-                    enabled: root.problem === "" && !root.submitting
-                    onClicked: root.create()
-                }
+            ZButton {
+                variant: "primary"
+                text: I18n.t("Tạo bình chọn", "Create poll")
+                enabled: root.problem === "" && !root.submitting
+                onClicked: root.create()
             }
         }
     }
