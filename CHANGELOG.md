@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Profile Cover:** the profile shows its cover photo as it is. The name is white or near-black, whichever reads best on the part of the photo behind it, with a thin contrasting outline.
 - **Contact Card Cover:** the cover is very lightly blurred and washed with the theme's background colour only as much as the name and phone number need to stay readable, in light and dark themes.
 - **Text Selection:** selected text in every text box, the profile and messages uses the accent colour with matching text, the same as the message box.
+- **Blocking While Signed Out:** blocking or unblocking someone while signed out now says you need to sign in, instead of changing it only on this computer.
+- **Error Messages:** more failed actions show the specific reason Zalo gave instead of a generic error.
+- **Memory Use:** reactions are kept in memory only for the open chat and loaded per page in the background, saved-media lookups, group member lists and formatted messages use bounded caches, so a large history uses less memory and opens faster.
+- **Picker Rows:** the member pickers in "Tạo nhóm" and group calls use the same round check box as the other pickers.
 
 ### Fixed
 
@@ -46,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Building Without OpenH264:** Zalos builds again when the OpenH264 headers are not installed; video calls then show as unavailable, as intended.
 - **Group "Seen By" Names:** hovering the seen avatars under a group message shows the names of the members who saw it, instead of an empty tooltip.
 - **Quick Schedule Times:** the "18:00" and "08:00" buttons in "Hẹn giờ gửi tin nhắn" schedule the message for the next time the clock shows that hour, instead of doing nothing.
+- **Messages Not Saved After Updating:** while the search index was rebuilt in the background after an update, a message arriving at the same moment could fail to save, and saving could then keep failing until Zalos was restarted. The rebuild no longer leaves a gap, and a failed save no longer breaks later ones.
+- **Long Message IDs:** very long numeric message and account IDs from Zalo no longer lose their last digits.
+- **Cleared Reactions:** a reaction added after its sender cleared their earlier reactions on a message is no longer lost when Zalos restarts.
 
 ## [1.6.1] - 2026-12-16
 
