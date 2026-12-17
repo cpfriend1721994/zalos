@@ -43,7 +43,7 @@
   <releases>
     <release version="1.6.2" date="2026-12-17">
       <description>
-        <p>Conversation info can delete a chat's history, like Zalo PC. Storage settings show how much saved media each chat uses and can clear the saved data of several chats at once while keeping their messages.</p>
+        <p>Conversation info can delete a chat's history, like Zalo PC, and the group link button moved to the chat header next to search. Storage settings show how much saved media each chat uses and can clear the saved data of several chats at once while keeping their messages.</p>
       </description>
     </release>
     <release version="1.6.1" date="2026-12-16">

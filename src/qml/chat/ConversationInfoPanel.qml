@@ -44,12 +44,11 @@ Rectangle {
     readonly property bool showHide: root.hasConversation && !ZaloClient.currentConversationIsCloud && (root.hideHiddenNow || root.hideCanHide)
     readonly property bool showManage: ZaloClient.currentConversationIsGroup && root.isGroupAdmin
     readonly property bool showAdd: root.canAddGroupMembers
-    readonly property bool showCopy: ZaloClient.currentConversationIsGroup
     readonly property bool showDisband: ZaloClient.currentConversationIsGroup && root.myRole === "owner"
     readonly property bool showLeave: ZaloClient.currentConversationIsGroup
     readonly property bool showDeleteHistory: root.hasConversation && !ZaloClient.currentConversationIsCloud
     readonly property int actionCount: 2 + (root.showHide ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showAdd ? 1 : 0)
-        + (root.showCopy ? 1 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
+        + (root.showDeleteHistory ? 1 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
     readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 4))
     readonly property int actionCols: Math.max(1, Math.ceil(root.actionCount / root.actionRows))
     readonly property int quickActionCount: root.actionCols
@@ -861,13 +860,14 @@ Rectangle {
                     }
 
                     QuickAction {
-                        objectName: "infoCopyGroupLinkAction"
+                        objectName: "infoDeleteHistoryAction"
                         Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showCopy
+                        visible: root.showDeleteHistory
                         actionEnabled: root.hasConversation
-                        iconName: "link"
-                        caption: I18n.t("Sao chép link", "Copy link")
-                        onTriggered: ZaloClient.groupAdmin.copyLinkFor(ZaloClient.currentConversationId)
+                        danger: true
+                        iconName: "trash"
+                        caption: I18n.t("Xóa lịch sử", "Delete history")
+                        onTriggered: deleteHistoryConfirm.open()
                     }
 
                     QuickAction {
@@ -1063,24 +1063,6 @@ Rectangle {
                     sharedLinks: root.sharedLinks
                     onSectionRequested: function(section: string): void { root.detailSection = section; }
                     onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
-                }
-
-                Rectangle {
-                    visible: root.showDeleteHistory
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
-
-                ZMenuRow {
-                    objectName: "infoDeleteHistoryRow"
-                    visible: root.showDeleteHistory
-                    Layout.leftMargin: Theme.dp(10)
-                    Layout.rightMargin: Theme.dp(10)
-                    icon: "trash"
-                    danger: true
-                    label: I18n.t("Xóa lịch sử trò chuyện", "Delete chat history")
-                    onTriggered: deleteHistoryConfirm.open()
                 }
 
                 Item { Layout.preferredHeight: 12 }

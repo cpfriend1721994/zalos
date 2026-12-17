@@ -40,6 +40,16 @@ ZPopupMenu {
             }
         }
         ZMenuRow {
+            objectName: "headerMoreCopyGroupLink"
+            visible: ZaloClient.currentConversationIsGroup
+            icon: "link"
+            label: I18n.t("Sao chép link nhóm", "Copy group link")
+            onTriggered: {
+                headerMoreMenu.close();
+                ZaloClient.groupAdmin.copyLinkFor(ZaloClient.currentConversationId);
+            }
+        }
+        ZMenuRow {
             visible: ZaloClient.currentConversationCanShareContact
             icon: "contact_card"
             label: I18n.t("Chia sẻ danh thiếp", "Share contact card")

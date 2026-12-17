@@ -11,8 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Delete Chat History:** conversation info has a "Xóa lịch sử trò chuyện" row at the bottom, like Zalo PC. It asks for confirmation, deletes the conversation's messages for you on every device, and can be undone for a few seconds, the same as "Xóa hội thoại" in the chat list menu (#85).
+- **Delete Chat History:** conversation info has a "Xóa lịch sử" button in the row of actions under the avatar, like Zalo PC. It asks for confirmation, deletes the conversation's messages for you on every device, and can be undone for a few seconds, the same as "Xóa hội thoại" in the chat list menu (#85).
 - **Data by Chat:** Settings → Storage lists the chats whose photos, videos, files and voice messages are saved on this computer, largest first, and clears the saved data of one, several or all of them at once. Messages are kept and nothing is deleted from the Zalo account (#85).
+
+### Changed
+
+- **Group Link:** "Sao chép link nhóm" moved from the conversation info actions to the chat header, left of the search button (in the "Thêm" menu when the window is narrow); its place in conversation info now holds "Xóa lịch sử".
 
 ## [1.6.1] - 2026-12-16
 

@@ -98,6 +98,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %changelog
 * Thu Dec 17 2026 Zalos Team <dev@zalos.local> - 1.6.2-1
 - Conversation info can delete a chat's history, like Zalo PC (#85).
+- Copy group link moved to the chat header, next to search.
 - Storage settings list saved media per chat and clear several chats' saved data at once; messages are kept (#85).
 
 * Wed Dec 16 2026 Zalos Team <dev@zalos.local> - 1.6.1-1

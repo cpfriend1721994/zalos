@@ -173,6 +173,16 @@ Rectangle {
             }
 
             ZIconButton {
+                id: btnCopyGroupLink
+                objectName: "headerCopyGroupLinkButton"
+                visible: ZaloClient.currentConversationIsGroup && !bar.headerOverflow
+                iconName: "link"
+                iconSize: 20
+                tooltip: I18n.t("Sao chép link nhóm", "Copy group link")
+                onClicked: ZaloClient.groupAdmin.copyLinkFor(ZaloClient.currentConversationId)
+            }
+
+            ZIconButton {
                 id: btnSearch
                 visible: !bar.headerSearchOverflow
                 iconName: "search"
