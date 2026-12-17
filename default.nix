@@ -47,6 +47,7 @@ pkgs.stdenv.mkDerivation rec {
     zstd
     openh264
     libopus
+    yyjson
   ];
 
   qtWrapperArgs = [
@@ -60,6 +61,7 @@ pkgs.stdenv.mkDerivation rec {
     "-DBUILD_TESTING=OFF"
     "-DZALOS_QML_AOT=ON"
     "-DZALOS_SYSTEM_OPUS=ON"
+    "-DZALOS_SYSTEM_YYJSON=ON"
   ];
 
   meta = with pkgs.lib; {

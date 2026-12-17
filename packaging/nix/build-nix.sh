@@ -173,6 +173,7 @@ TCEOF
             -DBUILD_TESTING=OFF \
             -DZALOS_QML_AOT=ON \
             -DZALOS_SYSTEM_OPUS=ON \
+            -DZALOS_SYSTEM_YYJSON=ON \
             "${CCACHE_FLAGS[@]}"
         cmake --build /tmp/nix-cross-build -j "$(nproc)"
         cmake --install /tmp/nix-cross-build
