@@ -1,4 +1,52 @@
 #include "zalo_client_internal.h"
+#include "call/call_bridge.h"
+#include "fs/file_utils.h"
+#include "media/voice_playback.h"
+#include "media/voice_recorder.h"
+#include "models/cloud_items_model.h"
+#include "models/emoji_catalog.h"
+#include "models/message_search_model.h"
+#include "models/message_splitter.h"
+#include "models/poll_view.h"
+#include "models/rich_composer.h"
+#include "models/text_fold.h"
+#include "network/bank_directory.h"
+#include "network/business_tools.h"
+#include "network/deep_link.h"
+#include "network/error_catalog.h"
+#include "network/group_admin.h"
+#include "network/hidden_chats.h"
+#include "network/label_manager.h"
+#include "network/message_scheduler.h"
+#include "network/pin_board.h"
+#include "network/qr_encoder.h"
+#include "network/service_hooks.h"
+#include "network/sticker_store.h"
+#include "network/update_controller.h"
+#include "network/url_policy.h"
+#include "network/zalo_api_client.h"
+#include "offline/data_transfer.h"
+#include "offline/media_archive.h"
+#include "platform/app_lock.h"
+#include "platform/avatar_image_provider.h"
+#include "platform/desktop_notifications.h"
+#include "platform/file_picker.h"
+#include "platform/render_profile.h"
+#include "platform/screenshot_service.h"
+#include "platform/shortcut_map.h"
+#include "platform/sound_engine.h"
+#include "platform/storage_manager.h"
+#include "platform/ui_state.h"
+#include "platform/window_frame.h"
+#include "sync/mobile_history_sync.h"
+#include "views/bank_views.h"
+#include "views/chat_pin_views.h"
+#include "views/label_views.h"
+#include "views/social_views.h"
+#include <QDBusConnection>
+#include <QDesktopServices>
+#include <QGuiApplication>
+#include <QNetworkInformation>
 #include "guarded_network_access_manager.h"
 #include "platform/app_settings.h"
 #include "platform/qr_image_provider.h"
@@ -3134,6 +3182,22 @@ void ZaloClient::refreshGroupSenderPrefixes(const QSet<QString>& uids) {
         m_conversationModel->setSenderPrefix(convId, name + QStringLiteral(": "));
         if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     }
+}
+
+void ZaloClient::setHiddenThreadsForTesting(const QSet<QString>& ids) {
+    m_hiddenChats->setThreads(ids);
+}
+
+void ZaloClient::setHiddenPinHashForTesting(const QString& hash) {
+    m_hiddenChats->applyRemotePin(hash);
+}
+
+int ZaloClient::stickerRevision() const {
+    return m_stickerStore->revision();
+}
+
+bool ZaloClient::isConversationHidden(const QString& id) const {
+    return m_hiddenChats->contains(id);
 }
 
 }

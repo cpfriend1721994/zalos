@@ -1,84 +1,15 @@
 #pragma once
 
 #include "zalo_client.h"
-#include <QJSEngine>
-#include <QJsonDocument>
-#include <QCryptographicHash>
-#include "crypto/db_cross.h"
-#include "sync/mobile_history_sync.h"
-#include "fs/file_utils.h"
-#include "platform/file_picker.h"
-#include "media/media_utils.h"
-#include "offline/offline_store.h"
-#include "models/text_fold.h"
-#include "network/zalo_api_client.h"
-#include "network/zalo_session.h"
 #include "network/json_view.h"
-#include "network/error_catalog.h"
-#include "network/url_policy.h"
 #include "network/media_caption.h"
-#include "network/message_scheduler.h"
-#include "platform/desktop_notifications.h"
-#include "media/voice_recorder.h"
-#include "platform/app_lock.h"
-#include "platform/shortcut_map.h"
-#include "platform/storage_manager.h"
-#include "platform/system_tray.h"
-#include "platform/render_profile.h"
-#include "platform/window_frame.h"
-#include "platform/multimedia_support.h"
-#include "platform/avatar_image_provider.h"
-#include "platform/app_updater.h"
-#include "qr_encoder.h"
-#include <QClipboard>
-#include <QGuiApplication>
-#include <QQuickWindow>
-#include <QScreen>
-#include <QVersionNumber>
-#include <QProcess>
-#include <QAudioOutput>
-#include <QMediaPlayer>
-#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
-#include <QPlaybackOptions>
-#endif
-#include <QPointer>
-#include <QDir>
-#include <QNetworkAccessManager>
-#include <QNetworkInformation>
-#include <QNetworkReply>
-#include <QThreadPool>
-#include <QDesktopServices>
-#include <QSaveFile>
-#include <QRegularExpression>
-#ifdef __GLIBC__
-#include <malloc.h>
-#endif
-#include <QDateTime>
-#include <QFileInfo>
 #include <QCoreApplication>
-#include <QGuiApplication>
-#include <QUrl>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QDBusReply>
-#include <QDBusVariant>
 #include <QJsonDocument>
-#include <QVariantMap>
-#include <QFile>
-#include <QTimer>
-#include <QDebug>
-#include <QHostInfo>
-#include <QCryptographicHash>
-#include <QMimeData>
-#include <QImage>
-#include <QScreen>
-#include <QPixmap>
-#include <QStandardPaths>
+#include <QRegularExpression>
+#include <QThreadPool>
 
 #include <algorithm>
-#include <memory>
+#include <functional>
 
 
 namespace Zalos::Core::Network::Detail {
@@ -160,10 +91,6 @@ inline QString reactionEmoji(const QString& icon) {
         if (ch.unicode() > 127) return icon;
     }
     return QStringLiteral("•");
-}
-
-inline QString idOf(const QJsonValue& v) {
-    return v.isDouble() ? Zalos::Core::Network::jsonIdText(v) : v.toVariant().toString();
 }
 
 inline QString pickString(const QJsonObject& obj, std::initializer_list<const char*> keys) {

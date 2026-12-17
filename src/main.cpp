@@ -29,6 +29,9 @@
 #include <string>
 
 #include "core/network/zalo_client.h"
+#include "core/call/call_bridge.h"
+#include "core/network/update_controller.h"
+#include "core/platform/storage_manager.h"
 #include "core/fs/file_utils.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"

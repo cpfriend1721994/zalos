@@ -1,7 +1,6 @@
 #include "update_controller.h"
 
 #include "guarded_network_access_manager.h"
-#include "zalo_client.h"
 #include "fs/file_utils.h"
 #include "url_policy.h"
 #include "platform/app_settings.h"
@@ -405,7 +404,7 @@ void UpdateController::installAvailableUpdate() {
     const auto exportUpdate = [](const QString& path) {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
         if (dir.isEmpty() || !QDir().mkpath(dir)) return path;
-        const QString target = ZaloClient::uniqueFilePath(dir, QFileInfo(path).fileName());
+        const QString target = Zalos::Core::Fs::FileUtils::uniqueFilePath(dir, QFileInfo(path).fileName());
         if (!QFile::copy(path, target)) return path;
         QFile::remove(path);
         return target;

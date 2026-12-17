@@ -1665,20 +1665,20 @@ private slots:
     void testUniqueDownloadFilePath() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "CV.pdf"), dir.filePath("CV.pdf"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), "CV.pdf"), dir.filePath("CV.pdf"));
         QFile a(dir.filePath("CV.pdf"));
         QVERIFY(a.open(QIODevice::WriteOnly));
         a.close();
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "CV.pdf"), dir.filePath("CV (1).pdf"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), "CV.pdf"), dir.filePath("CV (1).pdf"));
         QFile b(dir.filePath("CV (1).pdf"));
         QVERIFY(b.open(QIODevice::WriteOnly));
         b.close();
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "CV.pdf"), dir.filePath("CV (2).pdf"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), "CV.pdf"), dir.filePath("CV (2).pdf"));
         QFile c(dir.filePath("README"));
         QVERIFY(c.open(QIODevice::WriteOnly));
         c.close();
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "README"), dir.filePath("README (1)"));
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), ""), dir.filePath("file"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), "README"), dir.filePath("README (1)"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), ""), dir.filePath("file"));
     }
 
     void testPersonalQrLinkIsDetected() {
@@ -1719,9 +1719,9 @@ private slots:
 
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), "CON"), dir.filePath("_CON"));
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), QStringLiteral("\u202E")), dir.filePath("file"));
-        QCOMPARE(ZaloClient::uniqueFilePath(dir.path(), QStringLiteral("exe\u202Efdp.exe")), dir.filePath("exefdp.exe"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), "CON"), dir.filePath("_CON"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), QStringLiteral("\u202E")), dir.filePath("file"));
+        QCOMPARE(Zalos::Core::Fs::FileUtils::uniqueFilePath(dir.path(), QStringLiteral("exe\u202Efdp.exe")), dir.filePath("exefdp.exe"));
     }
 
     void testMobileSyncDownloadRetryPolicy() {

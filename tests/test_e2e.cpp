@@ -8,6 +8,7 @@
 #include <QUuid>
 
 #include "core/network/zalo_client.h"
+#include "core/platform/ui_state.h"
 #include "core/offline/offline_store.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/text_utils.h"

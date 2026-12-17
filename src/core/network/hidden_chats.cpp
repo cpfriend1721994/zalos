@@ -3,7 +3,7 @@
 #include "platform/app_lock.h"
 #include "platform/app_settings.h"
 #include "zalo_api_client.h"
-#include "zalo_client_internal.h"
+#include "json_view.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>

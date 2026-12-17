@@ -1,7 +1,8 @@
 #include "business_tools.h"
 
+#include "json_view.h"
 #include "platform/ui_state.h"
-#include "zalo_client_internal.h"
+#include "zalo_session.h"
 
 #include <QFileInfo>
 #include <QPointer>

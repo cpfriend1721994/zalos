@@ -1,4 +1,32 @@
 #include "zalo_client_internal.h"
+#include "call/call_bridge.h"
+#include "crypto/db_cross.h"
+#include "fs/file_utils.h"
+#include "media/media_utils.h"
+#include "models/text_fold.h"
+#include "network/hidden_chats.h"
+#include "network/pin_board.h"
+#include "network/url_policy.h"
+#include "network/zalo_api_client.h"
+#include "offline/media_archive.h"
+#include "platform/app_lock.h"
+#include "platform/avatar_image_provider.h"
+#include "platform/desktop_notifications.h"
+#include "platform/multimedia_support.h"
+#include "platform/render_profile.h"
+#include "platform/screenshot_service.h"
+#include "platform/sound_engine.h"
+#include "platform/storage_manager.h"
+#include "platform/system_tray.h"
+#include "platform/ui_state.h"
+#include "platform/window_frame.h"
+#include "sync/mobile_history_sync.h"
+#include "views/bank_views.h"
+#include <QHostInfo>
+#include <QMimeData>
+#include <QProcess>
+#include <QQuickWindow>
+#include <QScreen>
 #include "guarded_network_access_manager.h"
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
@@ -542,7 +570,7 @@ bool ZaloClient::saveMyQrPng() {
         emit notice(L("Chưa có mã QR để tải về", "No QR code to save yet"));
         return false;
     }
-    const QString path = uniqueFilePath(downloadDirectory(), QStringLiteral("zalo-qr.png"));
+    const QString path = Fs::FileUtils::uniqueFilePath(downloadDirectory(), QStringLiteral("zalo-qr.png"));
     if (!image.save(path, "PNG")) {
         emit notice(L("Không lưu được mã QR", "Couldn't save the QR code"));
         return false;

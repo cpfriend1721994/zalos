@@ -1,4 +1,18 @@
 #include "epoch_time.h"
+#include "fs/file_utils.h"
+#include "media/media_utils.h"
+#include "network/url_policy.h"
+#include "network/zalo_api_client.h"
+#include "offline/media_archive.h"
+#include "platform/storage_manager.h"
+#include "views/file_state_views.h"
+#include <QClipboard>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QGuiApplication>
+#include <QSaveFile>
 #include "zalo_client_internal.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
@@ -356,7 +370,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         QDir().mkpath(dir);
         QString safe = QFileInfo(fileName).fileName();
         if (safe.isEmpty()) safe = suggestedMediaFileName(url);
-        const QString path = uniqueFilePath(dir, safe);
+        const QString path = Fs::FileUtils::uniqueFilePath(dir, safe);
         m_downloadsInFlight.insert(key);
         m_downloadProgress.insert(url, 0.0);
         refreshFileState(url, false);
@@ -397,7 +411,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     QDir().mkpath(dir);
     QString safe = QFileInfo(fileName).fileName();
     if (safe.isEmpty()) safe = suggestedMediaFileName(url);
-    const QString destPath = uniqueFilePath(dir, safe);
+    const QString destPath = Fs::FileUtils::uniqueFilePath(dir, safe);
     m_downloadsInFlight.insert(key);
     QPointer<ZaloClient> self(this);
     runOffThread([archivedFile, destPath]() { return QFile::copy(archivedFile, destPath); },
@@ -511,21 +525,6 @@ void ZaloClient::revealFile(const QString& path) {
         watcher->deleteLater();
         if (QDBusPendingReply<>(*watcher).isError()) openLocalFile(dir);
     });
-}
-
-QString ZaloClient::uniqueFilePath(const QString& dir, const QString& fileName) {
-    const QString cleaned = FileNamePolicy::sanitize(fileName);
-    const QString name = cleaned.isEmpty() ? QStringLiteral("file") : cleaned;
-    QString candidate = QDir(dir).filePath(name);
-    if (!QFileInfo::exists(candidate)) return candidate;
-    const QFileInfo info(name);
-    const QString base = info.completeBaseName().isEmpty() ? name : info.completeBaseName();
-    const QString suffix = info.suffix().isEmpty() || info.completeBaseName().isEmpty() ? QString() : "." + info.suffix();
-    for (int n = 1; n < 10000; ++n) {
-        candidate = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(n).arg(suffix));
-        if (!QFileInfo::exists(candidate)) return candidate;
-    }
-    return QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base, QString::number(QDateTime::currentMSecsSinceEpoch()), suffix));
 }
 
 void ZaloClient::downloadToFile(const QString& url, const QString& path, std::function<void(const QString& error)> done,

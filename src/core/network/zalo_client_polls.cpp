@@ -1,4 +1,7 @@
 #include "zalo_client_internal.h"
+#include "models/poll_view.h"
+#include "network/zalo_api_client.h"
+#include "platform/ui_state.h"
 
 namespace Zalos::Core::Network {
 

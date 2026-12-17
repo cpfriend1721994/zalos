@@ -1,4 +1,7 @@
 #include "epoch_time.h"
+#include "network/bank_directory.h"
+#include "network/sticker_store.h"
+#include "network/url_policy.h"
 #include "zalo_client_internal.h"
 #include "bank_catalog.h"
 #include "json_view.h"

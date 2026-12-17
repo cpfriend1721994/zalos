@@ -1,4 +1,7 @@
 #include "file_utils.h"
+#include "network/file_name_policy.h"
+#include <QDateTime>
+#include <QFileInfo>
 #include <QDir>
 #include <QCoreApplication>
 
@@ -108,6 +111,21 @@ bool FileUtils::openLocalPath(const QString& path) {
         }
     }
     return QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+
+QString FileUtils::uniqueFilePath(const QString& dir, const QString& fileName) {
+    const QString cleaned = Network::FileNamePolicy::sanitize(fileName);
+    const QString name = cleaned.isEmpty() ? QStringLiteral("file") : cleaned;
+    QString candidate = QDir(dir).filePath(name);
+    if (!QFileInfo::exists(candidate)) return candidate;
+    const QFileInfo info(name);
+    const QString base = info.completeBaseName().isEmpty() ? name : info.completeBaseName();
+    const QString suffix = info.suffix().isEmpty() || info.completeBaseName().isEmpty() ? QString() : "." + info.suffix();
+    for (int n = 1; n < 10000; ++n) {
+        candidate = QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base).arg(n).arg(suffix));
+        if (!QFileInfo::exists(candidate)) return candidate;
+    }
+    return QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base, QString::number(QDateTime::currentMSecsSinceEpoch()), suffix));
 }
 
 }

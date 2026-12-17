@@ -28,49 +28,62 @@ class QNetworkAccessManager;
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
-#include "models/poll_view.h"
-#include "views/label_views.h"
-#include "views/bank_views.h"
-#include "views/social_views.h"
-#include "views/chat_pin_views.h"
-#include "views/chat_reaction_views.h"
-#include "views/file_state_views.h"
-
-#include "call/call_bridge.h"
 #include "offline/offline_store.h"
-#include "offline/media_archive.h"
-#include "offline/data_transfer.h"
-#include "network/zalo_api_client.h"
-#include "network/service_hooks.h"
-#include "network/group_admin.h"
-#include "network/label_manager.h"
-#include "network/sticker_store.h"
-#include "network/pin_board.h"
 #include "network/in_flight_keys.h"
-#include "models/rich_composer.h"
-#include "models/message_splitter.h"
-#include "models/message_search_model.h"
-#include "models/cloud_items_model.h"
-#include "models/emoji_catalog.h"
-#include "platform/sound_engine.h"
-
-#include "media/voice_recorder.h"
-#include "media/voice_playback.h"
 #include "network/bounded_hash.h"
-#include "network/hidden_chats.h"
-#include "platform/app_lock.h"
-#include "platform/shortcut_map.h"
-#include "platform/storage_manager.h"
-#include "platform/screenshot_service.h"
-#include "platform/ui_state.h"
-#include "network/business_tools.h"
-#include "network/bank_directory.h"
-#include "network/update_controller.h"
-#include "network/deep_link.h"
 
-namespace Zalos::Core::Platform { class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; }
+Q_MOC_INCLUDE("call/call_bridge.h")
+Q_MOC_INCLUDE("media/voice_playback.h")
+Q_MOC_INCLUDE("media/voice_recorder.h")
+Q_MOC_INCLUDE("models/cloud_items_model.h")
+Q_MOC_INCLUDE("models/emoji_catalog.h")
+Q_MOC_INCLUDE("models/message_search_model.h")
+Q_MOC_INCLUDE("models/poll_view.h")
+Q_MOC_INCLUDE("models/rich_composer.h")
+Q_MOC_INCLUDE("network/bank_directory.h")
+Q_MOC_INCLUDE("network/business_tools.h")
+Q_MOC_INCLUDE("network/group_admin.h")
+Q_MOC_INCLUDE("network/hidden_chats.h")
+Q_MOC_INCLUDE("network/label_manager.h")
+Q_MOC_INCLUDE("network/pin_board.h")
+Q_MOC_INCLUDE("network/sticker_store.h")
+Q_MOC_INCLUDE("network/update_controller.h")
+Q_MOC_INCLUDE("network/zalo_api_client.h")
+Q_MOC_INCLUDE("offline/data_transfer.h")
+Q_MOC_INCLUDE("offline/media_archive.h")
+Q_MOC_INCLUDE("platform/app_lock.h")
+Q_MOC_INCLUDE("platform/screenshot_service.h")
+Q_MOC_INCLUDE("platform/shortcut_map.h")
+Q_MOC_INCLUDE("platform/storage_manager.h")
+Q_MOC_INCLUDE("platform/ui_state.h")
+Q_MOC_INCLUDE("views/bank_views.h")
+Q_MOC_INCLUDE("views/chat_pin_views.h")
+Q_MOC_INCLUDE("views/chat_reaction_views.h")
+Q_MOC_INCLUDE("views/file_state_views.h")
+Q_MOC_INCLUDE("views/label_views.h")
+Q_MOC_INCLUDE("views/social_views.h")
 
+namespace Zalos::Core::Call { class CallBridge; }
+namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
+namespace Zalos::Core::Models { class PollView; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; }
+namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
+namespace Zalos::Core::Platform {
+class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
+class AppLock; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState;
+}
+namespace Zalos::Core::Views {
+class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class BankAccountListView; class QrCodeView;
+class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView; class ReactionDetailView;
+class FileStateView;
+}
 namespace Zalos::Core::Sync { class MobileHistorySync; }
+namespace Zalos::Core::Network {
+class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
+class BusinessTools; class BankDirectory; class UpdateController;
+class ZaloSession;
+struct DeepLink;
+struct ServiceHooks;
+}
 
 
 namespace Zalos::Core::Network {
@@ -693,8 +706,8 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
-    void setHiddenThreadsForTesting(const QSet<QString>& ids) { m_hiddenChats->setThreads(ids); }
-    void setHiddenPinHashForTesting(const QString& hash) { m_hiddenChats->applyRemotePin(hash); }
+    void setHiddenThreadsForTesting(const QSet<QString>& ids);
+    void setHiddenPinHashForTesting(const QString& hash);
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
     void reloadReadOnlyForTesting() { loadReadOnlyThreads(); }
     void setFriendsForTesting(const QSet<QString>& ids) { m_friendIds = ids; m_friendsKnown = true; syncFriendContext(); }
@@ -870,7 +883,7 @@ public:
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE QString stickerThumb(const QString& stickerId) const;
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
-    int stickerRevision() const { return m_stickerStore->revision(); }
+    int stickerRevision() const;
     Q_INVOKABLE void reactToMessage(const QString& msgId, const QString& reactionKey);
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
@@ -927,7 +940,6 @@ public:
     static QUrl externalUrl(const QString& url);
     static QString forwardableLocalPath(const QString& mediaUrl);
     static QString linkHrefOf(const QJsonObject& obj, const QJsonObject& params);
-    static QString uniqueFilePath(const QString& dir, const QString& fileName);
     Q_INVOKABLE QVariantMap qrModules(const QString& text) const;
     static bool isAppOnlyLink(const QString& url);
     Q_INVOKABLE QVariantList groupsForInvite(const QString& userId) const;
@@ -990,7 +1002,7 @@ public:
     QString pendingRecallMessage() const { return m_pendingRecallId; }
     QString pendingDeleteConversation() const { return m_pendingDeleteId; }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
-    Q_INVOKABLE bool isConversationHidden(const QString& id) const { return m_hiddenChats->contains(id); }
+    Q_INVOKABLE bool isConversationHidden(const QString& id) const;
     Q_INVOKABLE void archiveConversation(const QString& id, bool archive);
     Q_INVOKABLE void setHiddenPin(const QString& pin, const QString& thenHideId = QString());
     Q_INVOKABLE bool canHideConversation(const QString& id) const;

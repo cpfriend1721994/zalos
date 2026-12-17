@@ -3,9 +3,9 @@
 #include <QObject>
 #include <QPointF>
 #include <QPointer>
+#include <QQuickItem>
 #include <QTimer>
 
-class QQuickItem;
 class QQuickWindow;
 
 namespace Zalos::Core::Platform {

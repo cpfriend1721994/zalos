@@ -1,4 +1,7 @@
 #include "epoch_time.h"
+#include "network/group_admin.h"
+#include "network/zalo_api_client.h"
+#include "offline/media_archive.h"
 #include "zalo_client_internal.h"
 #include "background_job.h"
 #include "bank_catalog.h"

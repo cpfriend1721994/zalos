@@ -6,6 +6,7 @@
 #include <QJsonValue>
 #include <QLatin1StringView>
 #include <QString>
+#include <QVariant>
 
 namespace Zalos::Core::Network {
 
@@ -44,6 +45,14 @@ inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {
     if (doc.isObject()) return doc.object();
     if (doc.isArray()) return doc.array();
     return value;
+}
+
+namespace Detail {
+
+inline QString idOf(const QJsonValue& v) {
+    return v.isDouble() ? jsonIdText(v) : v.toVariant().toString();
+}
+
 }
 
 }
