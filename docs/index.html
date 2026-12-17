@@ -1594,10 +1594,14 @@
                 class="tab-btn">APT Repo</button>
               <button type="button" role="tab" id="tab-dnf" aria-controls="panel-dnf" aria-selected="false"
                 class="tab-btn">DNF Repo</button>
+              <button type="button" role="tab" id="tab-pacman" aria-controls="panel-pacman" aria-selected="false"
+                class="tab-btn">Pacman Repo</button>
               <button type="button" role="tab" id="tab-deb" aria-controls="panel-deb" aria-selected="false"
                 class="tab-btn">.deb</button>
               <button type="button" role="tab" id="tab-rpm" aria-controls="panel-rpm" aria-selected="false"
                 class="tab-btn">.rpm</button>
+              <button type="button" role="tab" id="tab-arch" aria-controls="panel-arch" aria-selected="false"
+                class="tab-btn">.pkg.tar.zst</button>
               <button type="button" role="tab" id="tab-snap" aria-controls="panel-snap" aria-selected="false"
                 class="tab-btn">Snap</button>
               <button type="button" role="tab" id="tab-appimage" aria-controls="panel-appimage" aria-selected="false"
@@ -1647,6 +1651,28 @@ sudo dnf install -y zalos</code></pre>
               </ul>
             </div>
 
+            <div id="panel-pacman" role="tabpanel" aria-labelledby="tab-pacman" class="tab-panel" hidden>
+              <p data-en="For <strong>Arch Linux</strong>, EndeavourOS, CachyOS and Manjaro — GPG-signed repository with updates via <code class=&quot;inline-code&quot;>pacman -Syu</code>:">
+                Dành cho <strong>Arch Linux</strong>, EndeavourOS, CachyOS, Manjaro — kho ký GPG tự cập nhật qua <code class="inline-code">pacman -Syu</code>:
+              </p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-pacman">Sao chép</button>
+                <pre id="code-pacman" class="code-pre" tabindex="0"><code>curl -fsSL https://cpfriend1721994.github.io/zalos/zalos.gpg -o /tmp/zalos.gpg
+FPR=$(gpg --show-keys --with-colons /tmp/zalos.gpg | awk -F: '/^fpr:/ { print $10; exit }')
+sudo pacman-key --add /tmp/zalos.gpg &amp;&amp; sudo pacman-key --lsign-key "$FPR" &amp;&amp; rm -f /tmp/zalos.gpg
+printf '\n[zalos]\nServer = https://cpfriend1721994.github.io/zalos/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy zalos</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing, no extra audio setup needed.">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài, không cần cài thêm thư viện âm thanh.
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> Install optional OpenH264 once: <code class=&quot;inline-code&quot;>sudo pacman -S openh264</code>.">
+                  <strong>Gọi video (bật camera):</strong> Cài thêm gói OpenH264 tùy chọn: <code class="inline-code">sudo pacman -S openh264</code>.
+                </li>
+              </ul>
+            </div>
+
             <div id="panel-deb" role="tabpanel" aria-labelledby="tab-deb" class="tab-panel" hidden>
               <p
                 data-en="Install a standalone <code class=&quot;inline-code&quot;>.deb</code> file on <strong>Ubuntu 24.04 LTS+</strong>, Linux Mint 22+, Pop!_OS 24.04+ and Zorin OS 18+ (auto-detects architecture):">
@@ -1684,6 +1710,27 @@ sudo dnf install "$URL"</code></pre>
                 </li>
                 <li data-en="<strong>Video calls (camera):</strong> OpenH264 is a recommended package, so <code class=&quot;inline-code&quot;>dnf</code> installs it by default when the Cisco OpenH264 repository is enabled; if it is missing: <code class=&quot;inline-code&quot;>sudo dnf install openh264</code>.">
                   <strong>Gọi video (bật camera):</strong> OpenH264 là gói đề xuất nên <code class="inline-code">dnf</code> mặc định cài kèm khi kho Cisco OpenH264 được bật; nếu thiếu: <code class="inline-code">sudo dnf install openh264</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-arch" role="tabpanel" aria-labelledby="tab-arch" class="tab-panel" hidden>
+              <p data-en="Install a standalone <code class=&quot;inline-code&quot;>.pkg.tar.zst</code> package on <strong>Arch Linux</strong>, EndeavourOS, CachyOS and Manjaro (auto-detects architecture):">
+                Cài đặt từ file <code class="inline-code">.pkg.tar.zst</code> lẻ trên <strong>Arch Linux</strong>, EndeavourOS, CachyOS, Manjaro (tự nhận kiến trúc máy):
+              </p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-arch">Sao chép</button>
+                <pre id="code-arch" class="code-pre"
+                  tabindex="0"><code>URL=$(curl -fsSL https://api.github.com/repos/cpfriend1721994/zalos/releases/latest | grep -o "https://[^\"]*$(uname -m)\.pkg\.tar\.zst" | head -1)
+curl -fL -o zalos.pkg.tar.zst "$URL"
+sudo pacman -U zalos.pkg.tar.zst</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing, no extra audio setup needed.">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài, không cần cài thêm thư viện âm thanh.
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> Install optional OpenH264 once: <code class=&quot;inline-code&quot;>sudo pacman -S openh264</code>.">
+                  <strong>Gọi video (bật camera):</strong> Cài thêm gói OpenH264 tùy chọn: <code class="inline-code">sudo pacman -S openh264</code>.
                 </li>
               </ul>
             </div>

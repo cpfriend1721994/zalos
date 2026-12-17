@@ -12,6 +12,8 @@ bash "${WORKSPACE_DIR}/packaging/appimage/build-appimage.sh" &
 PIDS+=($!)
 bash "${WORKSPACE_DIR}/packaging/rpm/build-rpm-prebuilt.sh" &
 PIDS+=($!)
+bash "${WORKSPACE_DIR}/packaging/arch/build-arch.sh" &
+PIDS+=($!)
 
 RC=0
 for pid in "${PIDS[@]}"; do

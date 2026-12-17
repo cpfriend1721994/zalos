@@ -203,7 +203,7 @@ jobs:
         run: |
           ls -lh dist/
           case "${{ matrix.target }}" in
-            ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm ;;
+            ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm dist/zalos-*.pkg.tar.zst ;;
             nix-*)    ls dist/zalos-*-nixos.tar.gz ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -297,9 +297,9 @@ jobs:
           rm -rf repo-pkgs _repo
           mkdir -p repo-pkgs
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            gh release download "${{ github.ref_name }}" -p '*.deb' -p '*.rpm' -D repo-pkgs --clobber
+            gh release download "${{ github.ref_name }}" -p '*.deb' -p '*.rpm' -p '*.pkg.tar.zst' -D repo-pkgs --clobber
           else
-            gh release download -p '*.deb' -p '*.rpm' -D repo-pkgs --clobber
+            gh release download -p '*.deb' -p '*.rpm' -p '*.pkg.tar.zst' -D repo-pkgs --clobber
           fi
           ls -lh repo-pkgs/
       - name: Build and sign APT & RPM repository
@@ -327,7 +327,7 @@ jobs:
               set -e
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
-              apt-get install -y --no-install-recommends dpkg-dev apt-utils createrepo-c rpm gnupg ca-certificates
+              apt-get install -y --no-install-recommends dpkg-dev apt-utils createrepo-c rpm gnupg ca-certificates zstd python3
               bash /tmp/scripts/build-pkg-repo.sh /tmp/repo-pkgs /tmp/_repo
               rm -f /tmp/zalos-gpg.key /tmp/zalos-gpg.pass
             ")

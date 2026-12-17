@@ -91,8 +91,10 @@ minimal installs without optional packages; CI builds and publishes the packages
 |---|---|---|---|---|---|
 | [**APT Repository**](#ubuntu--debian--apt-repository-recommended) *(recommended)* | Ubuntu 24.04+, Mint 22+, Pop!_OS 24.04+, Zorin OS 18+ | `amd64` / `arm64` | ✅ `apt upgrade` | ✅ Ready | ✅ recommended (`libopenh264-7` / `-8`) |
 | [**DNF Repository**](#fedora--dnf-repository-recommended) *(recommended)* | Fedora 43+ | `x86_64` / `aarch64` | ✅ `dnf upgrade` | ✅ Ready | ✅ recommended (`openh264`) |
+| [**Pacman Repository**](#arch-linux--pacman-repository-recommended) *(recommended)* | Arch Linux, EndeavourOS, CachyOS, Manjaro | `x86_64` / `aarch64` | ✅ `pacman -Syu` | ✅ Ready | ➕ `sudo pacman -S openh264` |
 | [`.deb` (single file)](#ubuntu-2404-deb-single-file) | Ubuntu 24.04+ and derivatives (Mint 22+, Pop!_OS 24.04+, Zorin OS 18+) | `amd64` / `arm64` | 🔄 In-app prompt | ✅ Ready | ✅ recommended (`libopenh264-7` / `-8`) |
 | [`.rpm` (single file)](#fedora-43-rpm-single-file) | Fedora 43+ | `x86_64` / `aarch64` | 🔄 In-app prompt | ✅ Ready | ✅ recommended (`openh264`) |
+| [`.pkg.tar.zst` (single file)](#arch-linux-pkgtarzst-single-file) | Arch Linux, EndeavourOS, CachyOS, Manjaro | `x86_64` / `aarch64` | 🔄 In-app prompt | ✅ Ready | ➕ `sudo pacman -S openh264` |
 | [**Snap**](#snap) | Ubuntu & distros with `snapd` | `amd64` / `arm64` / `armhf` / `riscv64` | ✅ Snap Store | ✅ Ready | ✅ Bundled (`libopenh264-8`); allow camera |
 | [**Nix Flake**](#nixos--nix) | NixOS / Nix | `x86_64` / `aarch64` | 🔄 `nix profile upgrade` | ✅ Ready | ✅ Bundled |
 | [**AppImage**](#appimage-portable-glibc--235) | Any modern distro (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE Tumbleweed) | `x86_64` / `aarch64` | ✅ `zsync` / in-app | ✅ Ready *(desktop)* | ➕ `libopenh264-6` / `-7` / `-8` or `openh264` |
@@ -110,6 +112,15 @@ sudo curl -fsSL https://cpfriend1721994.github.io/zalos/zalos.repo -o /etc/yum.r
 sudo dnf install -y zalos
 ```
 
+### Arch Linux — Pacman Repository (recommended)
+```bash
+curl -fsSL https://cpfriend1721994.github.io/zalos/zalos.gpg -o /tmp/zalos.gpg
+FPR=$(gpg --show-keys --with-colons /tmp/zalos.gpg | awk -F: '/^fpr:/ { print $10; exit }')
+sudo pacman-key --add /tmp/zalos.gpg && sudo pacman-key --lsign-key "$FPR" && rm -f /tmp/zalos.gpg
+printf '\n[zalos]\nServer = https://cpfriend1721994.github.io/zalos/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy zalos
+```
+
 ### Ubuntu 24.04+ (`.deb` single file)
 ```bash
 ARCH=$(dpkg --print-architecture)
@@ -122,6 +133,13 @@ sudo apt install ./zalos.deb
 ```bash
 URL=$(curl -fsSL https://api.github.com/repos/cpfriend1721994/zalos/releases/latest | grep -o "https://[^\"]*fc43\.$(uname -m)\.rpm" | head -1)
 sudo dnf install "$URL"
+```
+
+### Arch Linux (`.pkg.tar.zst` single file)
+```bash
+URL=$(curl -fsSL https://api.github.com/repos/cpfriend1721994/zalos/releases/latest | grep -o "https://[^\"]*$(uname -m)\.pkg\.tar\.zst" | head -1)
+curl -fL -o zalos.pkg.tar.zst "$URL"
+sudo pacman -U zalos.pkg.tar.zst
 ```
 
 ### Snap

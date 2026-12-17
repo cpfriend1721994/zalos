@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Arch Linux Packages & Pacman Repository:** added `.pkg.tar.zst` (`x86_64` and `aarch64`) release packages and a GPG-signed Pacman repository (`arch/$arch`) alongside APT and DNF.
 - **Delete Chat History:** conversation info has a "Xóa lịch sử" button in the row of actions under the avatar, like Zalo PC. It asks for confirmation, deletes the conversation's messages for you on every device, and can be undone for a few seconds, the same as "Xóa hội thoại" in the chat list menu (#85).
 - **Data by Chat:** Settings → Storage lists the chats whose photos, videos, files and voice messages are saved on this computer, largest first, and clears the saved data of one, several or all of them at once. Messages are kept and nothing is deleted from the Zalo account (#85).
+- **System yyjson for Packagers:** the CMake option `ZALOS_SYSTEM_YYJSON` (off by default) builds against the distribution's yyjson 0.8.0 or newer instead of the bundled 0.13.0, found through pkg-config or yyjson's CMake package, so distribution packages pick up yyjson fixes without a new Zalos release (#84).
 
 ### Changed
 
