@@ -113,14 +113,14 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
         if ((type == 2 || type == 4) && !ownActor) continue;
         if (type == 2 || type == 4) {
             m_messageModel->removeMessagesUpTo(thread, target);
-            if (m_offlineStore) m_offlineStore->deleteMessagesUpTo(thread, target);
+            deleteLocalHistoryAsync(thread, target, false, [](bool) {});
             revalidateReplyTarget();
             refreshUnreadReactions();
             if (m_messageModel->threadSize(thread) == 0) {
                 if (thread == m_currentConvId) openWelcomeScreen();
                 m_conversationModel->removeConversation(thread);
                 m_cacheMerged.remove(thread);
-                if (m_offlineStore) m_offlineStore->deleteConversation(thread);
+                deleteLocalHistoryAsync(thread, QString(), true, [](bool) {});
             }
         } else {
             m_messageModel->removeMessage(thread, target);

@@ -341,18 +341,25 @@ QString TextUtils::mediaSourceUrl(const QVariant& url) const {
     return s;
 }
 
-QString TextUtils::roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH) const {
+QString TextUtils::roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH,
+                                         int blurPx, const QColor& tint, int tintContrast) const {
     const QString s = urlText(url);
     if (s.isEmpty()) return {};
     if (radiusPx <= 0) return mediaSourceUrl(url);
     if (s.startsWith(QLatin1String("http://")) || s.startsWith(QLatin1String("https://"))
         || s.startsWith(QLatin1String("file://")) || s.startsWith(QLatin1String("qrc:/"))) {
-        return QStringLiteral("image://media/rr:%1:%2:%3:%4x%5/")
+        const bool tinted = tint.isValid() && tint.alpha() > 0;
+        QString blur = (blurPx > 0 || tinted) ? QStringLiteral(":%1").arg(qBound(0, blurPx, 64)) : QString();
+        if (tinted) {
+            blur += QStringLiteral(":%1:%2").arg(tint.rgba(), 8, 16, QLatin1Char('0')).arg(qBound(0, tintContrast, 210));
+        }
+        return QStringLiteral("image://media/rr:%1:%2:%3:%4x%5%6/")
                    .arg(qBound(0, radiusPx, 256))
                    .arg(topOnly ? 1 : 0)
                    .arg(crop ? 1 : 0)
                    .arg(qBound(0, boxW, 4096))
                    .arg(qBound(0, boxH, 4096))
+                   .arg(blur)
                + urlEncode(s);
     }
     return s;

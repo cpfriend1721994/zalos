@@ -157,6 +157,7 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(bool hasAnimatedUrl READ hasAnimatedUrl NOTIFY changed FINAL)
     Q_PROPERTY(QString animatedUrl READ animatedUrl NOTIFY changed FINAL)
     Q_PROPERTY(bool hasReminderEvent READ hasReminderEvent NOTIFY changed FINAL)
+    Q_PROPERTY(QString reminderEventId READ reminderEventId NOTIFY changed FINAL)
     Q_PROPERTY(int urgency READ urgency NOTIFY changed FINAL)
     Q_PROPERTY(qreal mediaWidth READ mediaWidth NOTIFY changed FINAL)
     Q_PROPERTY(qreal mediaHeight READ mediaHeight NOTIFY changed FINAL)
@@ -211,6 +212,7 @@ public:
     bool hasAnimatedUrl() const { return m_hasAnimatedUrl; }
     QString animatedUrl() const { return m_animatedUrl; }
     bool hasReminderEvent() const { return m_hasReminderEvent; }
+    QString reminderEventId() const { return m_reminderEventId; }
     int urgency() const { return m_urgency; }
     qreal mediaWidth() const { return m_mediaWidth; }
     qreal mediaHeight() const { return m_mediaHeight; }
@@ -270,6 +272,7 @@ private:
     bool m_hasAnimatedUrl{false};
     QString m_animatedUrl;
     bool m_hasReminderEvent{false};
+    QString m_reminderEventId;
     int m_urgency{0};
     qreal m_mediaWidth{0.0};
     qreal m_mediaHeight{0.0};

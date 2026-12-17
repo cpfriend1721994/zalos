@@ -226,7 +226,8 @@ Item {
                     height: Math.max(Theme.dp(44), remCol.implicitHeight + Theme.dp(10))
                     radius: Theme.dp(6)
                     color: remHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                    HoverHandler { id: remHover }
+                    HoverHandler { id: remHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: ZaloClient.openReminderDetail(remItem.id) }
                     RowLayout {
                         id: remCol
                         anchors.fill: parent

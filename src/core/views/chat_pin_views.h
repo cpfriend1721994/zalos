@@ -69,4 +69,55 @@ private:
     PooledList<PinImageView> m_images;
 };
 
+class ReminderDetailView : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool active READ active NOTIFY changed FINAL)
+    Q_PROPERTY(QString reminderId READ reminderId NOTIFY changed FINAL)
+    Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
+    Q_PROPERTY(QString emoji READ emoji NOTIFY changed FINAL)
+    Q_PROPERTY(double startTime READ startTime NOTIFY changed FINAL)
+    Q_PROPERTY(int repeat READ repeat NOTIFY changed FINAL)
+    Q_PROPERTY(bool isGroup READ isGroup NOTIFY changed FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY changed FINAL)
+    Q_PROPERTY(int acceptCount READ acceptCount NOTIFY changed FINAL)
+    Q_PROPERTY(int rejectCount READ rejectCount NOTIFY changed FINAL)
+    Q_PROPERTY(int myResponse READ myResponse NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList accepted READ accepted NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList rejected READ rejected NOTIFY changed FINAL)
+
+public:
+    explicit ReminderDetailView(QObject* parent = nullptr);
+    void apply(const QVariantMap& map);
+    bool active() const { return !m_reminderId.isEmpty(); }
+    QString reminderId() const { return m_reminderId; }
+    QString title() const { return m_title; }
+    QString emoji() const { return m_emoji; }
+    double startTime() const { return m_startTime; }
+    int repeat() const { return m_repeat; }
+    bool isGroup() const { return m_isGroup; }
+    bool loading() const { return m_loading; }
+    int acceptCount() const { return m_acceptCount; }
+    int rejectCount() const { return m_rejectCount; }
+    int myResponse() const { return m_myResponse; }
+    QVariantList accepted() const { return m_accepted; }
+    QVariantList rejected() const { return m_rejected; }
+
+signals:
+    void changed();
+
+private:
+    QString m_reminderId;
+    QString m_title;
+    QString m_emoji;
+    double m_startTime{0};
+    int m_repeat{0};
+    bool m_isGroup{false};
+    bool m_loading{false};
+    int m_acceptCount{0};
+    int m_rejectCount{0};
+    int m_myResponse{0};
+    QVariantList m_accepted;
+    QVariantList m_rejected;
+};
+
 }

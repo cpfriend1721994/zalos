@@ -185,6 +185,7 @@ Rectangle {
     }
 
     Component.onCompleted: {
+        if (root.reminderDetail.active) reminderDetailDialog.open();
         root.trackedConvId = ZaloClient.currentConversationId;
         root.refreshMembers();
         root.refreshShared();
@@ -400,6 +401,25 @@ Rectangle {
         }
     }
 
+    readonly property ReminderDetailView reminderDetail: ZaloClient.reminderDetail
+
+    function repeatLabel(repeat: int): string {
+        switch (repeat) {
+        case 1: return I18n.t("Hàng ngày", "Daily");
+        case 2: return I18n.t("Hàng tuần", "Weekly");
+        case 3: return I18n.t("Hàng tháng", "Monthly");
+        default: return "";
+        }
+    }
+
+    Connections {
+        target: root.reminderDetail
+        function onChanged(): void {
+            if (root.reminderDetail.active && !reminderDetailDialog.opened) reminderDetailDialog.open();
+            else if (!root.reminderDetail.active && reminderDetailDialog.opened) reminderDetailDialog.close();
+        }
+    }
+
     function reminderMs(): real {
         return TextUtils.reminderMs(remDate.text, remTime.text);
     }
@@ -436,19 +456,33 @@ Rectangle {
             text: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
         }
     }
+    function openReminderEditor(id: string, title: string, emoji: string, whenMs: real, repeat: int): void {
+        reminderDialog.editingId = id;
+        reminderDialog.initialTitle = title;
+        reminderDialog.initialEmoji = emoji;
+        reminderDialog.initialMs = whenMs;
+        reminderDialog.initialRepeat = repeat;
+        reminderDialog.open();
+    }
     ZConfirmDialog {
         id: reminderDialog
+        objectName: "reminderEditorDialog"
+        property string editingId: ""
+        property string initialTitle: ""
+        property string initialEmoji: ""
+        property real initialMs: 0
+        property int initialRepeat: 0
         maxWidth: 320
-        title: I18n.t("Thêm nhắc hẹn", "Add reminder")
+        title: reminderDialog.editingId !== "" ? I18n.t("Sửa nhắc hẹn", "Edit reminder") : I18n.t("Thêm nhắc hẹn", "Add reminder")
         okEnabled: root.trimmedText(remTitle.text) !== "" && root.reminderMs() > 0
-        okText: I18n.t("Thêm", "Add")
+        okText: reminderDialog.editingId !== "" ? I18n.t("Lưu", "Save") : I18n.t("Thêm", "Add")
         onAboutToShow: {
-            const whenMs = TextUtils.nowMs() + 3600000;
-            remTitle.text = "";
-            remEmoji.text = "⏰";
+            const whenMs = reminderDialog.initialMs > 0 ? reminderDialog.initialMs : TextUtils.nowMs() + 3600000;
+            remTitle.text = reminderDialog.initialTitle;
+            remEmoji.text = reminderDialog.initialEmoji !== "" ? reminderDialog.initialEmoji : "⏰";
             remDate.text = TextUtils.localDateText(whenMs);
             remTime.text = TextUtils.localTimeText(whenMs);
-            remRepeat.currentIndex = 0;
+            remRepeat.currentIndex = reminderDialog.initialRepeat;
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -488,7 +522,159 @@ Rectangle {
             if (t === "") return;
             const ms = root.reminderMs();
             if (ms <= 0) return;
-            ZaloClient.createReminder(t, ms, root.trimmedText(remEmoji.text), remRepeat.currentIndex);
+            if (reminderDialog.editingId !== "")
+                ZaloClient.editReminder(reminderDialog.editingId, t, ms, root.trimmedText(remEmoji.text), remRepeat.currentIndex);
+            else
+                ZaloClient.createReminder(t, ms, root.trimmedText(remEmoji.text), remRepeat.currentIndex);
+        }
+    }
+
+    ZConfirmDialog {
+        id: reminderDetailDialog
+        objectName: "reminderDetailDialog"
+        maxWidth: 360
+        title: I18n.t("Nhắc hẹn", "Reminder")
+        showCancel: false
+        okText: I18n.t("Đóng", "Close")
+        onClosed: ZaloClient.closeReminderDetail()
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.dp(8)
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+                ZText {
+                    visible: root.reminderDetail.emoji !== ""
+                    text: root.reminderDetail.emoji
+                    font.pixelSize: Theme.fontTitle
+                }
+                ZText {
+                    objectName: "reminderDetailTitle"
+                    Layout.fillWidth: true
+                    text: root.reminderDetail.title
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSubtitle
+                    font.weight: Font.DemiBold
+                }
+            }
+            ZText {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: root.reminderDetail.startTime > 0
+                      ? root.dueLabel(root.reminderDetail.startTime)
+                        + (root.repeatLabel(root.reminderDetail.repeat) !== "" ? " · " + root.repeatLabel(root.reminderDetail.repeat) : "")
+                      : ""
+                wrapMode: Text.Wrap
+                color: ThemeManager.secondaryTextColor
+            }
+            ZText {
+                Layout.fillWidth: true
+                visible: root.reminderDetail.loading
+                text: I18n.t("Đang tải…", "Loading…")
+                font.pixelSize: Theme.fontCaption
+                color: ThemeManager.secondaryTextColor
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.reminderDetail.isGroup
+                spacing: Theme.dp(8)
+                ZButton {
+                    objectName: "reminderAccept"
+                    Layout.fillWidth: true
+                    variant: root.reminderDetail.myResponse === 1 ? "primary" : "secondary"
+                    text: I18n.t("Tham gia", "Join") + " (" + root.reminderDetail.acceptCount + ")"
+                    onClicked: if (root.reminderDetail.myResponse !== 1) ZaloClient.respondReminder(1)
+                }
+                ZButton {
+                    objectName: "reminderReject"
+                    Layout.fillWidth: true
+                    variant: root.reminderDetail.myResponse === 2 ? "primary" : "secondary"
+                    text: I18n.t("Từ chối", "Decline") + " (" + root.reminderDetail.rejectCount + ")"
+                    onClicked: if (root.reminderDetail.myResponse !== 2) ZaloClient.respondReminder(2)
+                }
+            }
+            Flickable {
+                id: reminderPeopleFlick
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(reminderPeopleCol.implicitHeight, Theme.dp(180))
+                visible: root.reminderDetail.isGroup && reminderPeopleCol.implicitHeight > 0
+                contentHeight: reminderPeopleCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout {
+                    id: reminderPeopleCol
+                    width: reminderPeopleFlick.width
+                    spacing: Theme.dp(4)
+                    ZText {
+                        visible: root.reminderDetail.accepted.length > 0
+                        text: I18n.t("Tham gia", "Joining")
+                        font.pixelSize: Theme.fontCaption
+                        font.weight: Font.DemiBold
+                        color: ThemeManager.secondaryTextColor
+                    }
+                    Repeater {
+                        model: VariantRowModel { rows: root.reminderDetail.accepted }
+                        delegate: ReminderPersonRow {}
+                    }
+                    ZText {
+                        visible: root.reminderDetail.rejected.length > 0
+                        text: I18n.t("Từ chối", "Declined")
+                        font.pixelSize: Theme.fontCaption
+                        font.weight: Font.DemiBold
+                        color: ThemeManager.secondaryTextColor
+                    }
+                    Repeater {
+                        model: VariantRowModel { rows: root.reminderDetail.rejected }
+                        delegate: ReminderPersonRow {}
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+                ZButton {
+                    objectName: "reminderEdit"
+                    variant: "secondary"
+                    iconName: "edit"
+                    text: I18n.t("Sửa", "Edit")
+                    onClicked: {
+                        const rd = root.reminderDetail;
+                        root.openReminderEditor(rd.reminderId, rd.title, rd.emoji, rd.startTime, rd.repeat);
+                        reminderDetailDialog.close();
+                    }
+                }
+                ZButton {
+                    objectName: "reminderDelete"
+                    variant: "secondary"
+                    iconName: "trash"
+                    text: I18n.t("Xóa", "Delete")
+                    onClicked: {
+                        removeReminderConfirm.pendingId = root.reminderDetail.reminderId;
+                        reminderDetailDialog.close();
+                        removeReminderConfirm.open();
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+        }
+    }
+
+    component ReminderPersonRow: RowLayout {
+        id: personRow
+        required property string id
+        required property string name
+        required property string avatar
+        Layout.fillWidth: true
+        spacing: Theme.dp(8)
+        ZAvatar {
+            size: 24
+            avatarUrl: personRow.avatar
+            name: personRow.name
+        }
+        ZText {
+            Layout.fillWidth: true
+            text: personRow.name
+            elide: Text.ElideRight
         }
     }
 
@@ -947,7 +1133,7 @@ Rectangle {
                         showAdd: true
                         addTip: I18n.t("Thêm nhắc hẹn", "Add reminder")
                         onActivated: root.detailSection = "reminders"
-                        onAddRequested: reminderDialog.open()
+                        onAddRequested: root.openReminderEditor("", "", "", 0, 0)
                     }
 
                     Repeater {
@@ -962,7 +1148,13 @@ Rectangle {
                             implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
                             radius: Theme.dp(6)
                             color: remRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            MouseArea { id: remRowMouse; anchors.fill: parent; hoverEnabled: true }
+                            MouseArea {
+                                id: remRowMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ZaloClient.openReminderDetail(remRow.id)
+                            }
                             RowLayout {
                                 id: remRowLayout
                                 anchors.fill: parent
@@ -1086,7 +1278,7 @@ Rectangle {
                 sharedFiles: root.sharedFiles
                 sharedLinks: root.sharedLinks
                 onBackRequested: root.detailSection = ""
-                onAddReminderRequested: reminderDialog.open()
+                onAddReminderRequested: root.openReminderEditor("", "", "", 0, 0)
                 onDeleteReminderRequested: function(id: string): void {
                     removeReminderConfirm.pendingId = id;
                     removeReminderConfirm.open();

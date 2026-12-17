@@ -1,6 +1,7 @@
 #include "epoch_time.h"
 #include "file_name_policy.h"
 #include "zalo_client_internal.h"
+#include "background_job.h"
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
 #include "vietqr.h"
@@ -132,7 +133,8 @@ void ZaloClient::updateStickerSuggestions(const QString& draft) {
 
 void ZaloClient::runStickerSuggestions() {
     constexpr int kSuggestionLimit = 12;
-    const QString keyword = stickerSuggestionKeyword(m_stickerSuggestDraft);
+    const QString fallback = stickerSuggestionKeyword(m_stickerSuggestDraft);
+    const QString keyword = m_stickerStore && m_isLoggedIn ? m_stickerStore->suggestKeyword(m_stickerSuggestDraft, fallback) : fallback;
     const quint64 seq = ++m_stickerSuggestSeq;
     if (!m_stickerSuggestions.isEmpty()) {
         m_stickerSuggestions.clear();
@@ -144,6 +146,95 @@ void ZaloClient::runStickerSuggestions() {
         m_stickerSuggestions = list;
         emit stickerSuggestionsChanged();
     });
+}
+
+QString ZaloClient::composerPhoneCandidate(const QString& draft) {
+    const QString trimmed = draft.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 20) return {};
+    int digits = 0;
+    for (qsizetype i = 0; i < trimmed.size(); ++i) {
+        const QChar ch = trimmed.at(i);
+        if (ch.isDigit() && ch.unicode() < 128) {
+            ++digits;
+        } else if (ch == QLatin1Char('+')) {
+            if (i != 0) return {};
+        } else if (ch != QLatin1Char(' ') && ch != QLatin1Char('.') && ch != QLatin1Char('-')) {
+            return {};
+        }
+    }
+    if (digits < 9 || digits > 13) return {};
+    const QString normalized = ZaloSession::normalizePhoneForSearch(trimmed);
+    if (!normalized.startsWith(QLatin1String("84")) || normalized.size() < 11 || normalized.size() > 12) return {};
+    return normalized;
+}
+
+void ZaloClient::setPhoneCard(const QVariantMap& card) {
+    if (m_phoneCard == card) return;
+    m_phoneCard = card;
+    emit phoneCardSuggestionChanged();
+}
+
+void ZaloClient::updatePhoneCardSuggestion(const QString& draft) {
+    const QString phone = composerPhoneCandidate(draft);
+    m_phoneCardDraftPhone = phone;
+    if (phone.isEmpty() || m_phoneCardDismissed.contains(phone)) {
+        if (m_phoneCardTimer) m_phoneCardTimer->stop();
+        setPhoneCard({});
+        return;
+    }
+    if (m_phoneCard.value("phone").toString() == phone) return;
+    setPhoneCard({});
+    if (!m_phoneCardTimer) {
+        m_phoneCardTimer = new QTimer(this);
+        m_phoneCardTimer->setSingleShot(true);
+        m_phoneCardTimer->setInterval(700);
+        connect(m_phoneCardTimer, &QTimer::timeout, this, &ZaloClient::runPhoneCardLookup);
+    }
+    m_phoneCardTimer->start();
+}
+
+void ZaloClient::runPhoneCardLookup() {
+    const QString phone = m_phoneCardDraftPhone;
+    if (phone.isEmpty() || !m_isLoggedIn || !m_apiClient->session()) return;
+    const auto cached = m_phoneCardCache.constFind(phone);
+    if (cached != m_phoneCardCache.constEnd()) {
+        setPhoneCard(cached.value());
+        return;
+    }
+    if (m_phoneCardLimited) return;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->findUserByPhone(phone, [self, phone](bool ok, const QJsonValue& data, const QString&, int code) {
+        if (!self) return;
+        if (code == 312 || code == 313) {
+            self->m_phoneCardLimited = true;
+            return;
+        }
+        const QJsonObject obj = data.toObject();
+        const QString uid = idOf(obj.value("uid"));
+        if (!ok && uid.isEmpty() && code != 216) return;
+        QVariantMap card;
+        if (!uid.isEmpty()) {
+            card = QVariantMap{{"uid", uid}, {"name", pickName(obj)}, {"avatar", obj.value("avatar").toString()}, {"phone", phone}};
+            if (card.value("name").toString().isEmpty()) card.insert("name", self->displayNameOf(uid));
+        }
+        self->m_phoneCardCache.insert(phone, card);
+        if (self->m_phoneCardDraftPhone == phone && !self->m_phoneCardDismissed.contains(phone)) self->setPhoneCard(card);
+    });
+}
+
+bool ZaloClient::sendPhoneCardSuggestion() {
+    const QString uid = m_phoneCard.value("uid").toString();
+    if (uid.isEmpty() || m_currentConvId.isEmpty()) return false;
+    sendContactCard(m_currentConvId, uid, m_phoneCard.value("name").toString(),
+                    normalizeDisplayPhone(m_phoneCard.value("phone").toString()));
+    setPhoneCard({});
+    return true;
+}
+
+void ZaloClient::dismissPhoneCardSuggestion() {
+    const QString phone = m_phoneCard.value("phone").toString();
+    if (!phone.isEmpty()) m_phoneCardDismissed.insert(phone);
+    setPhoneCard({});
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
@@ -500,11 +591,12 @@ void ZaloClient::refreshSentFriendRequests() {
 
 void ZaloClient::cancelSentFriendRequest(const QString& uid) {
     if (uid.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->undoFriendRequest(uid, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->undoFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
         if (!ok) {
             emit notice(L("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ") + friendlyError(error));
             return;
         }
+        setProfileFriendRequestState(uid, 0);
         emit notice(L("Đã thu hồi lời mời kết bạn", "Friend request cancelled"));
         refreshSentFriendRequests();
     });
@@ -1198,6 +1290,45 @@ void ZaloClient::loadGifs(const QString& keyword) {
     });
 }
 
+QVariantList ZaloClient::gifCategoriesFromJson(const QJsonObject& data) {
+    QVariantList out;
+    QSet<QString> seen;
+    for (const QJsonValue& v : data.value("data_list").toArray()) {
+        const QJsonObject c = v.toObject();
+        const QString en = c.value("enName").toString().trimmed();
+        QString vi = c.value("name").toString().trimmed();
+        if (vi.isEmpty()) vi = en;
+        QString query;
+        for (const QJsonValue& k : c.value("keywords").toArray()) {
+            query = k.toString().trimmed();
+            if (!query.isEmpty()) break;
+        }
+        if (query.isEmpty()) query = vi;
+        if (vi.isEmpty() || seen.contains(vi.toLower())) continue;
+        seen.insert(vi.toLower());
+        out.append(QVariantMap{{"id", c.value("id").toVariant().toString()},
+                               {"name", vi},
+                               {"enName", en.isEmpty() ? vi : en},
+                               {"query", query}});
+    }
+    return out;
+}
+
+void ZaloClient::loadGifCategories() {
+    if (!m_isLoggedIn || m_gifCategoriesRequested || !m_apiClient->session()) return;
+    m_gifCategoriesRequested = true;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchGiphyCategories([self](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self) return;
+        if (!ok) {
+            self->m_gifCategoriesRequested = false;
+            return;
+        }
+        self->m_gifCategories = gifCategoriesFromJson(data.toObject());
+        emit self->gifCategoriesChanged();
+    });
+}
+
 void ZaloClient::sendGifFromUrl(const QString& url) {
     if (!UrlPolicy::isWebUrl(QUrl(url)) || m_currentConvId.isEmpty()) return;
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/gifs");
@@ -1304,78 +1435,111 @@ QString ZaloClient::searchHitText(const Offline::ZaloOfflineStore::SearchHit& hi
     return hit.text;
 }
 
-QStringList ZaloClient::searchConversationMessages(const QString& query) {
-    QStringList ids;
-    for (const QVariant& hit : searchConversationHits(query)) ids << hit.toMap().value(QStringLiteral("msgId")).toString();
-    return ids;
+void ZaloClient::requestConversationHits(const QString& query) {
+    const quint64 gen = ++m_chatSearchGen;
+    const QString convId = m_currentConvId;
+    if (convId.isEmpty() || query.trimmed().isEmpty()) {
+        emit conversationHitsReady({});
+        return;
+    }
+    const bool useStore = cacheUsable();
+    const QString path = useStore ? m_offlineStore->databasePath() : QString();
+    const bool ftsUsable = useStore && m_offlineStore->ftsReady();
+    const bool inMemory = !Offline::parseSearchQuery(query).hasFilters();
+    const QVector<Models::MessageItem> loaded = inMemory ? m_messageModel->threadOf(convId) : QVector<Models::MessageItem>();
+    runInBackground<QVector<Offline::ZaloOfflineStore::SearchHit>>(
+        this,
+        [path, query, convId, ftsUsable, inMemory, loaded]() {
+            QVector<Offline::ZaloOfflineStore::SearchHit> hits;
+            QSet<QString> seen;
+            for (const auto& hit : Offline::ZaloOfflineStore::searchMessagesAt(path, query, convId, 500, ftsUsable)) {
+                if (seen.contains(hit.msgId)) continue;
+                seen.insert(hit.msgId);
+                hits.append(hit);
+            }
+            if (inMemory) {
+                const QStringList terms = Models::foldTerms(query);
+                for (const auto& m : loaded) {
+                    if (m.isRecalled || m.id.isEmpty() || seen.contains(m.id)) continue;
+                    if (!Models::containsAllTerms(Models::foldForSearch(m.text), terms)) continue;
+                    seen.insert(m.id);
+                    Offline::ZaloOfflineStore::SearchHit hit;
+                    hit.msgId = m.id;
+                    hit.convId = convId;
+                    hit.senderName = m.senderName;
+                    hit.text = m.text;
+                    hit.ts = m.ts;
+                    hit.senderId = m.senderId;
+                    hit.senderAvatar = m.senderAvatar;
+                    hit.isMine = m.isMine;
+                    hits.append(hit);
+                }
+            }
+            std::stable_sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.ts < b.ts; });
+            return hits;
+        },
+        [this, gen, convId](QVector<Offline::ZaloOfflineStore::SearchHit> hits) {
+            if (gen != m_chatSearchGen || convId != m_currentConvId) return;
+            QVariantList out;
+            out.reserve(hits.size());
+            for (const auto& hit : hits) {
+                QString name = hit.isMine ? L("Bạn", "You") : hit.senderName;
+                if (name.isEmpty() && !hit.senderId.isEmpty()) name = displayNameOf(hit.senderId);
+                if (name.isEmpty()) name = m_currentConvName;
+                QString avatar = hit.isMine ? m_userAvatar : m_users.value(hit.senderId).avatar;
+                if (avatar.isEmpty()) avatar = hit.senderAvatar;
+                out.append(QVariantMap{{"msgId", hit.msgId}, {"senderName", name}, {"avatar", avatar},
+                                       {"text", searchHitText(hit)}, {"ts", hit.ts}});
+            }
+            emit conversationHitsReady(out);
+        });
 }
 
-QVariantList ZaloClient::searchConversationHits(const QString& query) {
-    QVariantList out;
+void ZaloClient::revealMessageAsync(const QString& msgId, std::function<void(RevealResult)> done) {
     const QString convId = m_currentConvId;
-    if (convId.isEmpty() || query.trimmed().isEmpty()) return out;
-    QVector<Offline::ZaloOfflineStore::SearchHit> hits;
-    QSet<QString> seen;
-    const Offline::SearchQuery parsed = Offline::parseSearchQuery(query);
-    if (cacheUsable()) {
-        for (const auto& hit : m_offlineStore->searchMessages(query, convId, 500)) {
-            if (seen.contains(hit.msgId)) continue;
-            seen.insert(hit.msgId);
-            hits.append(hit);
-        }
+    auto deferred = [this, done](RevealResult result) {
+        QMetaObject::invokeMethod(this, [done, result]() { done(result); }, Qt::QueuedConnection);
+    };
+    if (msgId.isEmpty() || convId.isEmpty()) {
+        deferred(RevealResult::Missing);
+        return;
     }
-    using Models::MessageModel;
-    for (int row : parsed.hasFilters() ? QList<int>() : m_messageModel->searchMessages(query)) {
-        const QModelIndex idx = m_messageModel->index(row, 0);
-        const QString id = m_messageModel->data(idx, MessageModel::IdRole).toString();
-        if (id.isEmpty() || seen.contains(id)) continue;
-        seen.insert(id);
-        Offline::ZaloOfflineStore::SearchHit hit;
-        hit.msgId = id;
-        hit.convId = convId;
-        hit.senderName = m_messageModel->data(idx, MessageModel::SenderNameRole).toString();
-        hit.text = m_messageModel->data(idx, MessageModel::TextRole).toString();
-        hit.ts = m_messageModel->data(idx, MessageModel::TimestampRole).toLongLong();
-        hit.senderId = m_messageModel->data(idx, MessageModel::SenderIdRole).toString();
-        hit.senderAvatar = m_messageModel->data(idx, MessageModel::SenderAvatarRole).toString();
-        hit.isMine = m_messageModel->data(idx, MessageModel::IsMineRole).toBool();
-        hits.append(hit);
+    if (m_messageModel->rowOfMessage(msgId) >= 0) {
+        deferred(RevealResult::Shown);
+        return;
     }
-    std::stable_sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.ts < b.ts; });
-    out.reserve(hits.size());
-    for (const auto& hit : hits) {
-        QString name = hit.isMine ? L("Bạn", "You") : hit.senderName;
-        if (name.isEmpty() && !hit.senderId.isEmpty()) name = displayNameOf(hit.senderId);
-        if (name.isEmpty()) name = m_currentConvName;
-        QString avatar = hit.isMine ? m_userAvatar : m_users.value(hit.senderId).avatar;
-        if (avatar.isEmpty()) avatar = hit.senderAvatar;
-        out.append(QVariantMap{{"msgId", hit.msgId}, {"senderName", name}, {"avatar", avatar},
-                               {"text", searchHitText(hit)}, {"ts", hit.ts}});
+    if (!cacheUsable()) {
+        deferred(RevealResult::Missing);
+        return;
     }
-    return out;
-}
-
-ZaloClient::RevealResult ZaloClient::revealMessageResult(const QString& msgId) {
-    if (msgId.isEmpty()) return RevealResult::Missing;
-    if (m_messageModel->rowOfMessage(msgId) >= 0) return RevealResult::Shown;
-    const QString convId = m_currentConvId;
-    if (convId.isEmpty() || !cacheUsable()) return RevealResult::Missing;
-    QString owner;
-    const qint64 ts = m_offlineStore->messageTs(msgId, &owner);
+    const QString path = m_offlineStore->databasePath();
     const qint64 oldest = m_messageModel->oldestTimestamp(convId);
-    if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return RevealResult::Missing;
-    const int between = m_offlineStore->countMessagesBetween(convId, ts, oldest);
-    if (between > kMaxRevealGap) return RevealResult::TooFar;
-    QHash<QString, QJsonObject> raws;
-    const auto rows = m_offlineStore->loadMessages(convId, &raws, between + 20, oldest);
-    mergeCacheRows(convId, rows, raws);
-    return m_messageModel->rowOfMessage(msgId) >= 0 ? RevealResult::Shown : RevealResult::Missing;
+    const int maxGap = kMaxRevealGap;
+    runInBackground<Offline::ZaloOfflineStore::RevealPlan>(
+        this,
+        [path, convId, msgId, oldest, maxGap]() {
+            return Offline::ZaloOfflineStore::planRevealAt(path, convId, msgId, oldest, maxGap);
+        },
+        [this, convId, msgId, done](Offline::ZaloOfflineStore::RevealPlan plan) {
+            using Outcome = Offline::ZaloOfflineStore::RevealPlan::Outcome;
+            if (m_currentConvId != convId || !cacheUsable() || plan.outcome == Outcome::Missing) {
+                done(RevealResult::Missing);
+                return;
+            }
+            if (plan.outcome == Outcome::TooFar) {
+                done(RevealResult::TooFar);
+                return;
+            }
+            mergeCacheRows(convId, plan.rows, plan.raws);
+            done(m_messageModel->rowOfMessage(msgId) >= 0 ? RevealResult::Shown : RevealResult::Missing);
+        });
 }
 
-bool ZaloClient::revealMessage(const QString& msgId) {
-    const RevealResult result = revealMessageResult(msgId);
-    if (result == RevealResult::TooFar) emit notice(revealTooFarText());
-    return result == RevealResult::Shown;
+void ZaloClient::requestReveal(const QString& msgId) {
+    revealMessageAsync(msgId, [this, msgId](RevealResult result) {
+        if (result == RevealResult::TooFar) emit notice(revealTooFarText());
+        emit revealFinished(msgId, static_cast<int>(result));
+    });
 }
 
 QString ZaloClient::quoteFallbackId(const QString& replyId, const QString& quoteId) const {
@@ -1417,10 +1581,11 @@ void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msg
         const Models::ConversationItem conv = m_conversationModel->conversation(convId);
         selectConversation(convId, conv.name, conv.avatarUrl);
     }
-    const RevealResult result = revealMessageResult(msgId);
-    if (result == RevealResult::Shown) emit revealRequested(msgId);
-    else if (result == RevealResult::TooFar) emit notice(revealTooFarText());
-    else emit notice(L("Không mở được tin nhắn này trong lịch sử đã lưu", "Couldn't open this message in the stored history"));
+    revealMessageAsync(msgId, [this, msgId](RevealResult result) {
+        if (result == RevealResult::Shown) emit revealRequested(msgId);
+        else if (result == RevealResult::TooFar) emit notice(revealTooFarText());
+        else emit notice(L("Không mở được tin nhắn này trong lịch sử đã lưu", "Couldn't open this message in the stored history"));
+    });
 }
 
 void ZaloClient::markMediaBroken(const QString& url) {
@@ -1612,7 +1777,7 @@ void ZaloClient::dropHiddenConversationsLocally(const QSet<QString>& ids) {
     for (const QString& id : ids) {
         if (id == m_currentConvId) openWelcomeScreen();
         m_conversationModel->removeConversation(id);
-        if (m_offlineStore) m_offlineStore->deleteConversation(id);
+        deleteLocalHistoryAsync(id, QString(), true, [](bool) {});
     }
 }
 
@@ -1898,6 +2063,11 @@ void ZaloClient::acceptFriendRequest(const QString& uid) {
             return;
         }
         emit notice(L("Đã trở thành bạn bè.", "You are now friends."));
+        if (m_activeProfile.userId == uid) {
+            m_activeProfile.isFriend = true;
+            m_activeProfile.friendRequestState = 0;
+            emit currentProfileChanged();
+        }
         if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + uid);
         m_knownFriendRequestIds.remove(uid);
         if (m_seenFriendRequestIds.remove(uid)) saveSeenFriendRequests();
@@ -1916,6 +2086,7 @@ void ZaloClient::rejectFriendRequest(const QString& uid) {
             emit notice(L("Không từ chối được lời mời: ", "Couldn't decline the request: ") + friendlyError(error));
             return;
         }
+        setProfileFriendRequestState(uid, 0);
         if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + uid);
         m_knownFriendRequestIds.remove(uid);
         if (m_seenFriendRequestIds.remove(uid)) saveSeenFriendRequests();

@@ -1,12 +1,21 @@
 #include "message_search_model.h"
 
+#include <QEventLoop>
+
 namespace Zalos::Core::Models {
 
 MessageSearchModel::MessageSearchModel(Provider provider, QObject* parent, int minLength)
+    : MessageSearchModel(Async{},
+                         [provider = std::move(provider)](const QString& query, std::function<void(QVector<Hit>)> done) {
+                             done(provider(query));
+                         },
+                         parent, minLength) {}
+
+MessageSearchModel::MessageSearchModel(Async, AsyncProvider provider, QObject* parent, int minLength)
     : QAbstractListModel(parent), m_provider(std::move(provider)), m_minLength(qMax(1, minLength)) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(250);
-    connect(&m_debounce, &QTimer::timeout, this, &MessageSearchModel::run);
+    connect(&m_debounce, &QTimer::timeout, this, [this]() { run(); });
 }
 
 int MessageSearchModel::rowCount(const QModelIndex& parent) const {
@@ -38,6 +47,7 @@ QHash<int, QByteArray> MessageSearchModel::roleNames() const {
 
 void MessageSearchModel::setQuery(const QString& query) {
     m_query = query.trimmed();
+    ++m_generation;
     if (m_query.size() < m_minLength) {
         m_debounce.stop();
         clear();
@@ -47,6 +57,7 @@ void MessageSearchModel::setQuery(const QString& query) {
 }
 
 void MessageSearchModel::clear() {
+    ++m_generation;
     if (m_hits.isEmpty()) return;
     beginResetModel();
     m_hits.clear();
@@ -56,11 +67,29 @@ void MessageSearchModel::clear() {
 
 void MessageSearchModel::runNow() {
     m_debounce.stop();
-    run();
+    bool finished = false;
+    QEventLoop loop;
+    run([&finished, &loop]() {
+        finished = true;
+        loop.quit();
+    });
+    if (!finished) loop.exec();
 }
 
-void MessageSearchModel::run() {
-    QVector<Hit> hits = (m_provider && m_query.size() >= m_minLength) ? m_provider(m_query) : QVector<Hit>();
+void MessageSearchModel::run(std::function<void()> onDone) {
+    const quint64 generation = ++m_generation;
+    if (!m_provider || m_query.size() < m_minLength) {
+        apply({});
+        if (onDone) onDone();
+        return;
+    }
+    m_provider(m_query, [this, generation, onDone](QVector<Hit> hits) {
+        if (generation == m_generation) apply(std::move(hits));
+        if (onDone) onDone();
+    });
+}
+
+void MessageSearchModel::apply(QVector<Hit>&& hits) {
     beginResetModel();
     m_hits = std::move(hits);
     endResetModel();

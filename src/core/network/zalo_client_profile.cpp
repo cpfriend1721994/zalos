@@ -11,9 +11,9 @@
 #include <QClipboard>
 #include <QCollator>
 #include <QColor>
-#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
+#include <QCryptographicHash>
 #include <QSaveFile>
 #include <QUrl>
 #include <QCoreApplication>
@@ -37,70 +37,60 @@ using namespace Detail;
 
 namespace {
 
-double relativeLuminance(QRgb px) {
-    const auto linear = [](int channel) {
-        const double c = channel / 255.0;
-        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * linear(qRed(px)) + 0.7152 * linear(qGreen(px)) + 0.0722 * linear(qBlue(px));
-}
+constexpr int kCoverThumbWidth = 320;
 
-double srgbFromLinear(double c) {
-    return c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
-}
-
-double linearFromSrgb(double c) {
+double linearChannel(double c) {
     return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
 }
 
-QString readableInkFor(const QImage& cover, const QSize& box, const QRect& band) {
-    constexpr double kTargetContrast = 4.5;
-    constexpr int kInkMinLevel = 30;
-    constexpr int kInkMaxLevel = 225;
+double luminanceOf(QRgb px) {
+    return 0.2126 * linearChannel(qRed(px) / 255.0) + 0.7152 * linearChannel(qGreen(px) / 255.0)
+           + 0.0722 * linearChannel(qBlue(px) / 255.0);
+}
+
+double contrastOf(double a, double b) {
+    return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+}
+
+struct BandLuminance {
+    double low{0.0};
+    double mid{0.0};
+    double high{0.0};
+    bool valid{false};
+};
+
+BandLuminance bandLuminance(const QImage& cover, const QSize& box, const QRect& band) {
     const QImage scaled = cover.scaled(box, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
     const QImage cropped = scaled.copy((scaled.width() - box.width()) / 2, (scaled.height() - box.height()) / 2,
                                        box.width(), box.height())
                                .convertToFormat(QImage::Format_RGB32);
     const QRect area = band.intersected(QRect(QPoint(0, 0), box));
-    std::vector<double> luminance;
+    std::vector<double> levels;
     for (int y = area.top(); y <= area.bottom(); y += 2) {
-        for (int x = area.left(); x <= area.right(); x += 2) {
-            luminance.push_back(relativeLuminance(cropped.pixel(x, y)));
-        }
+        for (int x = area.left(); x <= area.right(); x += 2) levels.push_back(luminanceOf(cropped.pixel(x, y)));
     }
-    if (luminance.empty()) return {};
-    std::sort(luminance.begin(), luminance.end());
-    const auto quantile = [&luminance](double q) { return luminance[static_cast<size_t>(q * (luminance.size() - 1))]; };
-    const double dark = quantile(0.10);
-    const double median = quantile(0.50);
-    const double bright = quantile(0.90);
-    const double inkMin = linearFromSrgb(kInkMinLevel / 255.0);
-    const double inkMax = linearFromSrgb(kInkMaxLevel / 255.0);
-    const double lightRaw = kTargetContrast * (bright + 0.05) - 0.05;
-    const double darkRaw = (dark + 0.05) / kTargetContrast - 0.05;
-    const bool lightFits = lightRaw <= inkMax;
-    const bool darkFits = darkRaw >= inkMin;
-    double ink = inkMin;
-    if (lightFits && darkFits) {
-        const double lightCandidate = std::max(lightRaw, inkMin);
-        const double darkCandidate = std::min(darkRaw, inkMax);
-        const double lightMargin = (lightCandidate + 0.05) / (median + 0.05);
-        const double darkMargin = (median + 0.05) / (darkCandidate + 0.05);
-        ink = lightMargin >= darkMargin ? lightCandidate : darkCandidate;
-    } else if (lightFits) {
-        ink = std::max(lightRaw, inkMin);
-    } else if (darkFits) {
-        ink = std::min(darkRaw, inkMax);
-    } else {
-        const double lightContrast = (inkMax + 0.05) / (median + 0.05);
-        const double darkContrast = (median + 0.05) / (inkMin + 0.05);
-        ink = lightContrast >= darkContrast ? inkMax : inkMin;
-    }
-    const int level = static_cast<int>(std::lround(std::clamp(srgbFromLinear(ink), 0.0, 1.0) * 255.0));
-    return QColor(level, level, level).name();
+    if (levels.empty()) return {};
+    std::sort(levels.begin(), levels.end());
+    const auto quantile = [&levels](double q) { return levels[static_cast<size_t>(q * double(levels.size() - 1))]; };
+    return {quantile(0.08), quantile(0.5), quantile(0.92), true};
 }
 
-constexpr int kCoverThumbWidth = 320;
+double worstContrast(double ink, const BandLuminance& bg) {
+    if (ink >= bg.high) return contrastOf(ink, bg.high);
+    if (ink <= bg.low) return contrastOf(ink, bg.low);
+    return 1.0;
+}
+
+QColor pickInkForBand(const BandLuminance& bg) {
+    const QColor light(Qt::white);
+    const QColor dark(0x14, 0x16, 0x1A);
+    const double lightLum = luminanceOf(light.rgb());
+    const double darkLum = luminanceOf(dark.rgb());
+    const double lightWorst = worstContrast(lightLum, bg);
+    const double darkWorst = worstContrast(darkLum, bg);
+    if (std::abs(lightWorst - darkWorst) > 0.05) return lightWorst > darkWorst ? light : dark;
+    return contrastOf(lightLum, bg.mid) >= contrastOf(darkLum, bg.mid) ? light : dark;
+}
 
 QString coverCachePath(const QString& url) {
     const QUrl parsed(QUrl::fromPercentEncoding(url.toUtf8()));
@@ -145,6 +135,40 @@ QString ZaloClient::profileDob() const {
 QString ZaloClient::profileBio() const { return m_activeProfile.status; }
 QString ZaloClient::profilePhone() const { return m_activeProfile.phoneNumber; }
 bool ZaloClient::profileIsFriend() const { return m_activeProfile.isFriend; }
+
+namespace {
+bool statusFlag(const QJsonValue& v) { return v.isBool() ? v.toBool() : v.toInt() == 1; }
+}
+
+int ZaloClient::friendRequestStateOf(const QJsonObject& status) {
+    if (statusFlag(status.value("is_requesting"))) return 2;
+    if (statusFlag(status.value("is_requested"))) return 1;
+    return 0;
+}
+
+void ZaloClient::setProfileFriendRequestState(const QString& userId, int state) {
+    if (userId.isEmpty() || m_activeProfile.userId != userId || m_activeProfile.friendRequestState == state) return;
+    m_activeProfile.friendRequestState = state;
+    emit currentProfileChanged();
+}
+
+void ZaloClient::loadProfileFriendRequestState(const QString& userId) {
+    if (!m_isLoggedIn || !m_apiClient->session() || userId.isEmpty()) return;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchFriendRequestStatus(userId, [self, userId](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || !ok || !self->m_ui->showUserProfileModal() || self->m_activeProfile.userId != userId) return;
+        const QJsonObject status = data.toObject();
+        if (statusFlag(status.value("is_friend"))) {
+            self->m_activeProfile.friendRequestState = 0;
+            if (!self->m_activeProfile.isFriend) {
+                self->m_activeProfile.isFriend = true;
+                emit self->currentProfileChanged();
+            }
+            return;
+        }
+        self->setProfileFriendRequestState(userId, friendRequestStateOf(status));
+    });
+}
 bool ZaloClient::profileIsOfficial() const {
     return isOfficialOrSystemAccount(m_activeProfile.userId, m_activeProfile.displayName);
 }
@@ -198,7 +222,6 @@ void ZaloClient::requestUserCover(const QString& userId) {
         if (p.isEmpty()) p = changed.value(userId + "_0").toObject();
         const QString cover = backgroundOf(p);
         m_userCovers.insert(userId, cover);
-        ensureCoverThumb(cover);
         emit userCoverChanged(userId);
     });
 }
@@ -242,8 +265,8 @@ void ZaloClient::ensureCoverThumb(const QString& url) {
     });
 }
 
-QString ZaloClient::coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY,
-                                int bandWidth, int bandHeight) {
+QString ZaloClient::coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY, int bandWidth,
+                                int bandHeight) {
     if (url.isEmpty()) return {};
     const auto thumb = m_coverThumbs.constFind(url);
     if (thumb == m_coverThumbs.cend()) {
@@ -251,7 +274,20 @@ QString ZaloClient::coverInkFor(const QString& url, int boxWidth, int boxHeight,
         return {};
     }
     if (boxWidth <= 0 || boxHeight <= 0 || bandWidth <= 0 || bandHeight <= 0) return {};
-    return readableInkFor(*thumb, QSize(boxWidth, boxHeight), QRect(bandX, bandY, bandWidth, bandHeight));
+    const QColor ink = pickCoverInk(*thumb, QSize(boxWidth, boxHeight), QRect(bandX, bandY, bandWidth, bandHeight));
+    return ink.isValid() ? ink.name() : QString();
+}
+
+QColor ZaloClient::pickCoverInk(const QImage& cover, const QSize& box, const QRect& band) {
+    if (cover.isNull() || box.isEmpty() || band.isEmpty()) return {};
+    const BandLuminance bg = bandLuminance(cover, box, band);
+    if (!bg.valid) return {};
+    return pickInkForBand(bg);
+}
+
+QColor ZaloClient::coverHaloFor(const QColor& ink) const {
+    if (!ink.isValid()) return {};
+    return luminanceOf(ink.rgb()) > 0.3 ? QColor(0, 0, 0, 115) : QColor(255, 255, 255, 140);
 }
 
 void ZaloClient::viewProfile(const QString& userId) {
@@ -284,11 +320,24 @@ void ZaloClient::viewProfile(const QString& userId) {
     }
     m_activeProfile.isFriend = m_friendIds.contains(userId);
     m_activeProfile.isBlocked = false;
+    if (!m_activeProfile.isFriend) {
+        for (const Models::ContactItem& c : std::as_const(m_friendRequests)) {
+            if (c.id == userId) {
+                m_activeProfile.friendRequestState = 2;
+                break;
+            }
+        }
+        for (const QVariant& v : std::as_const(m_sentFriendRequests)) {
+            if (m_activeProfile.friendRequestState == 0 && v.toMap().value("uid").toString() == userId)
+                m_activeProfile.friendRequestState = 1;
+        }
+    }
     emit currentProfileChanged();
     m_ui->setShowUserProfileModal(true);
     loadFullProfileAvatar(userId);
 
     if (m_isLoggedIn && m_apiClient->session()) {
+        if (userId != myCloudId() && !m_activeProfile.isFriend) loadProfileFriendRequestState(userId);
         if (userId != myCloudId()) {
             m_apiClient->session()->fetchRelatedFriendGroups({userId}, [this, userId](bool ok, const QJsonValue& data, const QString&, int) {
                 if (!ok || !m_ui->showUserProfileModal() || m_activeProfile.userId != userId) return;

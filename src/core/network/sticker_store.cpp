@@ -2,8 +2,10 @@
 
 #include "json_view.h"
 #include "zalo_session.h"
+#include "../models/text_fold.h"
 
 #include <QDir>
+#include <QJsonObject>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -13,6 +15,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <algorithm>
 #include <memory>
 
 namespace Zalos::Core::Network {
@@ -295,6 +298,51 @@ void StickerStore::applyCategory(int cateId, const QJsonValue& data) {
     emit categoriesChanged();
 }
 
+QString StickerStore::matchSuggestKeyword(const QString& draft, const QSet<QString>& keywords, int maxWords) {
+    if (keywords.isEmpty()) return {};
+    const QString line = draft.section(QLatin1Char('\n'), -1).trimmed().toLower();
+    if (line.isEmpty()) return {};
+    QStringList words = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const qsizetype span = std::max(1, maxWords);
+    if (words.size() > span) words = words.mid(words.size() - span);
+    while (!words.isEmpty()) {
+        const QString phrase = words.join(QLatin1Char(' '));
+        if (keywords.contains(phrase) || keywords.contains(Models::foldForSearch(phrase))) return phrase;
+        words.removeFirst();
+    }
+    return {};
+}
+
+void StickerStore::ensureSuggestKeywords() {
+    if (m_suggestKeywordsRequested) return;
+    ZaloSession* s = session();
+    if (!s) return;
+    m_suggestKeywordsRequested = true;
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    s->fetchStickerSuggestKeywords([self, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
+        if (!ok) {
+            self->m_suggestKeywordsRequested = false;
+            return;
+        }
+        const QJsonObject o = data.toObject();
+        QSet<QString> keywords;
+        for (const QJsonValue& v : o.value("keywords").toArray()) {
+            const QString k = v.toString().trimmed().toLower();
+            if (!k.isEmpty()) keywords.insert(k);
+        }
+        self->m_suggestKeywords = keywords;
+        self->m_suggestMaxWords = std::clamp(o.value("word_search").toInt(1), 1, 6);
+    });
+}
+
+QString StickerStore::suggestKeyword(const QString& draft, const QString& fallback) {
+    ensureSuggestKeywords();
+    if (m_suggestKeywords.isEmpty()) return fallback;
+    return matchSuggestKeyword(draft, m_suggestKeywords, m_suggestMaxWords);
+}
+
 void StickerStore::lookup(const QString& keyword, int limit, std::function<void(const QVariantList&)> done) {
     ZaloSession* s = session();
     if (!s) {
@@ -517,6 +565,9 @@ void StickerStore::send(const QVariantMap& sticker) {
 }
 
 void StickerStore::reset() {
+    m_suggestKeywords.clear();
+    m_suggestMaxWords = 1;
+    m_suggestKeywordsRequested = false;
     m_recentUid.clear();
     m_recentCache.clear();
     ++m_resetGen;

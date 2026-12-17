@@ -1,5 +1,6 @@
 #include "epoch_time.h"
 #include "zalo_client_internal.h"
+#include "background_job.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
@@ -83,33 +84,71 @@ QHash<QString, ZaloClient::UnreadHint> ZaloClient::unreadHintsOf(const QJsonArra
 }
 
 void ZaloClient::applyUnreadHints(const QHash<QString, UnreadHint>& hints) {
+    QHash<QString, int> hintCounts;
+    QStringList ids;
     for (auto it = hints.cbegin(); it != hints.cend(); ++it) {
         const QString& thread = it.key();
         const UnreadHint& hint = it.value();
         if (thread == m_currentConvId || m_markedUnread.contains(thread) || m_hiddenChats->contains(thread)) continue;
         if (!m_conversationModel->contains(thread)) continue;
         if (hint.newest > 0 && readPointOf(thread) >= hint.newest) continue;
-        const int target = qMax(hint.count, incomingUnreadAfterReadPoint(thread));
-        if (target <= m_conversationModel->conversation(thread).unreadCount) continue;
-        m_conversationModel->setUnreadCount(thread, target);
-        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(thread));
+        hintCounts.insert(thread, hint.count);
+        ids.append(thread);
     }
+    incomingUnreadAsync(ids, [this, hintCounts](QHash<QString, int> counts) {
+        for (auto it = hintCounts.cbegin(); it != hintCounts.cend(); ++it) {
+            if (!m_conversationModel->contains(it.key())) continue;
+            const int target = qMax(it.value(), qMax(0, counts.value(it.key(), 0)));
+            if (target <= m_conversationModel->conversation(it.key()).unreadCount) continue;
+            m_conversationModel->setUnreadCount(it.key(), target);
+            if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
+        }
+    });
 }
 
-int ZaloClient::incomingUnreadAfterReadPoint(const QString& convId) {
-    const qulonglong point = readPointOf(convId);
-    if (point == 0) return 0;
-    if (m_messageModel->threadSize(convId) > 0) return m_messageModel->countIncomingAfter(convId, QString::number(point));
-    return m_offlineStore ? qMax(0, m_offlineStore->countIncomingAfter(convId, point)) : 0;
+void ZaloClient::incomingUnreadAsync(const QStringList& convIds, std::function<void(QHash<QString, int>)> done) {
+    QHash<QString, int> counts;
+    QStringList storeIds;
+    QVector<QPair<QString, qulonglong>> queries;
+    for (const QString& id : convIds) {
+        const qulonglong point = readPointOf(id);
+        if (point == 0) {
+            counts.insert(id, 0);
+        } else if (m_messageModel->threadSize(id) > 0) {
+            counts.insert(id, m_messageModel->countIncomingAfter(id, QString::number(point)));
+        } else if (!m_offlineStore) {
+            counts.insert(id, 0);
+        } else {
+            storeIds.append(id);
+            queries.append({id, point});
+        }
+    }
+    if (queries.isEmpty()) {
+        QMetaObject::invokeMethod(this, [done, counts]() { done(counts); }, Qt::QueuedConnection);
+        return;
+    }
+    const QString path = m_offlineStore->databasePath();
+    runInBackground<QVector<int>>(
+        this,
+        [path, queries]() { return Offline::ZaloOfflineStore::countIncomingAfterAt(path, queries); },
+        [counts = std::move(counts), storeIds, done](QVector<int> values) mutable {
+            for (int i = 0; i < storeIds.size() && i < values.size(); ++i) counts.insert(storeIds.at(i), values.at(i));
+            done(counts);
+        });
 }
 
+void ZaloClient::applyUnreadCount(const QString& convId, int unread) {
+    if (unread < 0 || !m_conversationModel->contains(convId)) return;
+    const auto conv = m_conversationModel->conversation(convId);
+    if (unread >= conv.unreadCount) return;
+    m_conversationModel->setUnreadCount(convId, unread);
+    if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + convId);
+    if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
+}
 void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
     m_conversationModel->beginBatch();
-    if (m_offlineStore) m_offlineStore->beginBatch();
-    const auto batch = qScopeGuard([this]() {
-        if (m_offlineStore) m_offlineStore->endBatch();
-        m_conversationModel->endBatch();
-    });
+    const auto batch = qScopeGuard([this]() { m_conversationModel->endBatch(); });
+    QStringList pending;
     for (const QJsonValue& v : clearUnreads) {
         const QJsonObject e = v.toObject();
         if (e.value("type").toInt() == 2 && e.contains("sct")) continue;
@@ -130,18 +169,18 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
             if (m_messageModel->countIncomingAfter(id, point) > 0) sendSeenFor(id, isGroup);
             continue;
         }
-
-        int unread = -1;
         if (m_messageModel->threadSize(id) > 0) {
-            unread = m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id)));
-        } else if (m_offlineStore) {
-            unread = m_offlineStore->countIncomingAfter(id, readPointOf(id));
+            applyUnreadCount(id, m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id))));
+            continue;
         }
-        if (unread < 0 || unread >= conv.unreadCount) continue;
-        m_conversationModel->setUnreadCount(id, unread);
-        if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + id);
-        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
+        pending.append(id);
     }
+    if (pending.isEmpty()) return;
+    incomingUnreadAsync(pending, [this](QHash<QString, int> counts) {
+        if (m_offlineStore) m_offlineStore->beginBatch();
+        for (auto it = counts.cbegin(); it != counts.cend(); ++it) applyUnreadCount(it.key(), it.value());
+        if (m_offlineStore) m_offlineStore->endBatch();
+    });
 }
 
 qulonglong ZaloClient::readPointOf(const QString& convId) {

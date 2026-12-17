@@ -14,15 +14,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arch Linux Packages & Pacman Repository:** added `.pkg.tar.zst` (`x86_64` and `aarch64`) release packages and a GPG-signed Pacman repository (`arch/$arch`) alongside APT and DNF.
 - **Delete Chat History:** conversation info has a "Xóa lịch sử" button in the row of actions under the avatar, like Zalo PC. It asks for confirmation, deletes the conversation's messages for you on every device, and can be undone for a few seconds, the same as "Xóa hội thoại" in the chat list menu (#85).
 - **Data by Chat:** Settings → Storage lists the chats whose photos, videos, files and voice messages are saved on this computer, largest first, and clears the saved data of one, several or all of them at once. Messages are kept and nothing is deleted from the Zalo account (#85).
+- **Reminder Details:** clicking a reminder in conversation info, or the reminder notice in a chat, opens its details: title, time and repeat. In groups it also has "Tham gia" and "Từ chối" buttons with the number of people who answered, and a list of who joined and who declined.
+- **Edit Reminders & Notes:** reminders can be edited from their details (title, time, icon, repeat), and pinned group notes have a "Sửa" button.
+- **Contact Card from a Phone Number:** typing only a phone number in the message box shows the matching Zalo account above it, with a button to send its contact card instead. The lookup waits until you stop typing, remembers results, and stops for the session if Zalo's hourly phone-search limit is reached.
+- **GIF Categories:** the GIF tab shows Zalo's GIF categories as buttons under the search box; clicking one shows its GIFs and clicking it again goes back to trending.
 - **System yyjson for Packagers:** the CMake option `ZALOS_SYSTEM_YYJSON` (off by default) builds against the distribution's yyjson 0.8.0 or newer instead of the bundled 0.13.0, found through pkg-config or yyjson's CMake package, so distribution packages pick up yyjson fixes without a new Zalos release; the Nix package now uses it (#84).
 
 ### Changed
 
 - **Group Link:** "Sao chép link nhóm" moved from the conversation info actions to the chat header, left of the search button (in the "Thêm" menu when the window is narrow); its place in conversation info now holds "Xóa lịch sử".
 - **Group Actions:** in conversation info, "Thêm thành viên" comes before "Quản lý nhóm", and "Giải tán" uses the create-group icon with a minus instead of a plus, so it is not confused with "Xóa lịch sử".
+- **Sticker Suggestions:** suggestions follow Zalo's list of sticker keywords, so phrases of several words such as "chúc mừng" are matched, with or without Vietnamese accents, and ordinary words no longer trigger a lookup. Until the list loads, the last word is used as before.
+- **Profile Cover:** the profile shows its cover photo as it is. The name is white or near-black, whichever reads best on the part of the photo behind it, with a thin contrasting outline.
+- **Contact Card Cover:** the cover is very lightly blurred and washed with the theme's background colour only as much as the name and phone number need to stay readable, in light and dark themes.
+- **Text Selection:** selected text in every text box, the profile and messages uses the accent colour with matching text, the same as the message box.
 
 ### Fixed
 
+- **Friend Request Button:** a stranger's profile now shows the real request state from Zalo: "Thu hồi lời mời" when you already sent one (even after closing and reopening the profile) and "Đồng ý kết bạn" when they sent you one, instead of always "Kết bạn".
+- **Menus in Narrow Windows:** clicking with a touchpad no longer counts as touch, so menus in a narrow window keep their normal size beside the sidebar instead of stretching across the window; on touchscreens the bottom-sheet menu keeps the normal menu width too.
+- **Search Freezing:** typing in the sidebar search or the in-chat search no longer freezes the app while messages are searched. Searches run in the background and only the latest query's results are shown. Searching a large message history is faster thanks to a prefix index; the index is rebuilt once in the background after updating.
+- **History Deletion Freezing:** clearing a chat's history or deleting a conversation runs in the background in small batches, so a long conversation no longer freezes the app.
+- **Opening Far Search Results:** a message found far back in history loads in the background instead of blocking the app.
+- **Unread Counts:** unread counts of conversations that are not open are counted in the background, so a long history no longer slows login and sync.
+- **Cover Photo Corners:** contact cards and profiles no longer show cut, smudged or bleeding corners on cover photos, and the profile's top border is no longer hidden under the cover.
 - **Seen While Away:** messages arriving in the open chat while Zalos is minimized or in the background are no longer reported as seen; they count as unread and are marked seen when you come back to the window, like Zalo PC.
 - **Voice Messages from Phones:** voice messages play the AAC copy Zalo provides instead of the phone's AMR file, which Zalos could not play.
 - **Sending Voice Messages:** Zalos also accepts the upload confirmation Zalo sends for voice messages, so sending one no longer waits for the two-minute timeout.

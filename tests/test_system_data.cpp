@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include <vector>
 #include "core/network/file_name_policy.h"
 #include <QSqlError>
 
@@ -1444,6 +1445,32 @@ private slots:
         QVERIFY2(ms < 20000, "bulk import is too slow");
     }
 
+    void testMessageSearchDropsStaleAsyncResults() {
+        using Zalos::Core::Models::MessageSearchModel;
+        std::vector<std::function<void(QVector<MessageSearchModel::Hit>)>> pending;
+        MessageSearchModel model(MessageSearchModel::Async{},
+                                 [&pending](const QString&, std::function<void(QVector<MessageSearchModel::Hit>)> done) {
+                                     pending.push_back(std::move(done));
+                                 },
+                                 nullptr, 2);
+        const auto hit = [](const QString& id) {
+            MessageSearchModel::Hit h;
+            h.msgId = id;
+            h.convId = QStringLiteral("c-fixture");
+            return h;
+        };
+        model.setQuery(QStringLiteral("abc"));
+        QTRY_COMPARE(pending.size(), std::size_t(1));
+        model.setQuery(QStringLiteral("abd"));
+        pending[0]({hit(QStringLiteral("stale"))});
+        QCOMPARE(model.count(), 0);
+        QTRY_COMPARE(pending.size(), std::size_t(2));
+        pending[1]({hit(QStringLiteral("fresh"))});
+        QCOMPARE(model.count(), 1);
+        model.setQuery(QStringLiteral("x"));
+        QCOMPARE(model.count(), 0);
+    }
+
     void testHistoryImportMemoryFootprint() {
         auto rssKb = []() -> qint64 {
             QFile f("/proc/self/status");
@@ -1503,12 +1530,21 @@ private slots:
         QCOMPARE(client.messageModel()->rowCount(), 200);
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                  QString::number(5000000 + 300));
-        const QStringList found = client.searchConversationMessages("fixture long thread message 12");
+        QSignalSpy hitsSpy(&client, &ZaloClient::conversationHitsReady);
+        client.requestConversationHits("fixture long thread message 12");
+        QTRY_COMPARE(hitsSpy.count(), 1);
+        QStringList found;
+        for (const QVariant& v : hitsSpy.takeFirst().at(0).toList()) found << v.toMap().value("msgId").toString();
         QVERIFY(found.contains(QString::number(5000000 + 12)));
         QCOMPARE(found.first(), QString::number(5000000 + 12));
-        QVERIFY(client.revealMessage(QString::number(5000000 + 12)));
+        QSignalSpy revealOutcomes(&client, &ZaloClient::revealFinished);
+        client.requestReveal(QString::number(5000000 + 12));
+        QTRY_COMPARE(revealOutcomes.count(), 1);
+        QCOMPARE(revealOutcomes.takeFirst().at(1).toInt(), 0);
         QCOMPARE(client.messageModel()->rowCount(), 500);
-        QVERIFY(!client.revealMessage("does-not-exist"));
+        client.requestReveal("does-not-exist");
+        QTRY_COMPARE(revealOutcomes.count(), 1);
+        QCOMPARE(revealOutcomes.takeFirst().at(1).toInt(), 1);
         client.messageSearch()->setQuery("fixture long thread message 12");
         client.messageSearch()->runNow();
         QVERIFY(client.messageSearch()->count() >= 1);
@@ -1519,7 +1555,7 @@ private slots:
         QCOMPARE(client.messageSearch()->count(), 0);
         QSignalSpy revealSpy(&client, &ZaloClient::revealRequested);
         client.openMessageFromSearch("u-mem-big", QString::number(5000000 + 12));
-        QCOMPARE(revealSpy.count(), 1);
+        QTRY_COMPARE(revealSpy.count(), 1);
         client.selectConversation("u-mem-1", "Fixture", "");
         for (int t = 2; t < 16; ++t) client.selectConversation(QString("u-mem-%1").arg(t), "Fixture", "");
         client.selectConversation("u-mem-big", "Fixture", "");

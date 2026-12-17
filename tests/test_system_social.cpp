@@ -58,6 +58,34 @@ private slots:
         QVERIFY(!client.isThreadMutedForTesting("u-hour"));
     }
 
+    void testCoverInkPicksBlackOrWhite() {
+        const QSize box(400, 240);
+        const QRect band(20, 150, 200, 30);
+        const QColor white(Qt::white);
+        const QColor nearBlack(0x14, 0x16, 0x1A);
+
+        QImage dark(320, 192, QImage::Format_RGB32);
+        dark.fill(QColor(0x20, 0x20, 0x20));
+        QCOMPARE(ZaloClient::pickCoverInk(dark, box, band), white);
+
+        QImage bright(320, 192, QImage::Format_RGB32);
+        bright.fill(QColor(0xF5, 0xF5, 0xF5));
+        QCOMPARE(ZaloClient::pickCoverInk(bright, box, band), nearBlack);
+
+        QImage split(320, 192, QImage::Format_RGB32);
+        split.fill(QColor(0xF0, 0xF0, 0xF0));
+        for (int y = 110; y < 192; ++y)
+            for (int x = 0; x < 320; ++x) split.setPixelColor(x, y, QColor(0x18, 0x18, 0x18));
+        QCOMPARE(ZaloClient::pickCoverInk(split, box, band), white);
+
+        QVERIFY(!ZaloClient::pickCoverInk(QImage(), box, band).isValid());
+
+        ZaloClient client;
+        QCOMPARE(client.coverHaloFor(white).alpha(), 115);
+        QCOMPARE(client.coverHaloFor(white).red(), 0);
+        QCOMPARE(client.coverHaloFor(nearBlack).red(), 255);
+    }
+
     void testMyQrIsEmptyBeforeLoginAndNotSaved() {
         ZaloClient client;
         QVERIFY(client.myQr() != nullptr);
@@ -79,6 +107,73 @@ private slots:
         QCOMPARE(controlSpy.count(), 1);
         QCOMPARE(controlSpy.at(0).at(0).toString(), QStringLiteral("mute"));
         QCOMPARE(controlSpy.at(0).at(3).toBool(), true);
+    }
+
+    void testFriendRequestStateOf() {
+        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{}), 0);
+        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", 1}, {"is_requesting", 0}}), 1);
+        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", 0}, {"is_requesting", 1}}), 2);
+        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", true}}), 1);
+        QCOMPARE(ZaloClient::friendRequestStateOf(QJsonObject{{"is_requested", 0}, {"is_requesting", false}}), 0);
+    }
+
+    void testComposerPhoneCandidate() {
+        QCOMPARE(ZaloClient::composerPhoneCandidate(QStringLiteral("0912 345 678")), QStringLiteral("84912345678"));
+        QCOMPARE(ZaloClient::composerPhoneCandidate(QStringLiteral(" +84912345678 ")), QStringLiteral("84912345678"));
+        QCOMPARE(ZaloClient::composerPhoneCandidate(QStringLiteral("0912.345.678")), QStringLiteral("84912345678"));
+        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("gọi 0912345678")).isEmpty());
+        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("12345")).isEmpty());
+        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("0912\n345678")).isEmpty());
+        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("2026-12-17")).isEmpty());
+    }
+
+    void testGifCategoriesFromJson() {
+        const QVariantList cats = ZaloClient::gifCategoriesFromJson(QJsonObject{{"data_list", QJsonArray{
+            QJsonObject{{"id", 1}, {"name", "Vui vẻ"}, {"enName", "Happy"}, {"keywords", QJsonArray{"", "happy"}}},
+            QJsonObject{{"id", 2}, {"name", "Buồn"}, {"enName", ""}},
+            QJsonObject{{"id", 3}, {"name", "vui vẻ"}, {"enName", "Joy"}},
+            QJsonObject{{"id", 4}, {"name", ""}, {"enName", ""}}}}});
+        QCOMPARE(cats.size(), 2);
+        const QVariantMap first = cats.at(0).toMap();
+        QCOMPARE(first.value("name").toString(), QStringLiteral("Vui vẻ"));
+        QCOMPARE(first.value("enName").toString(), QStringLiteral("Happy"));
+        QCOMPARE(first.value("query").toString(), QStringLiteral("happy"));
+        const QVariantMap second = cats.at(1).toMap();
+        QCOMPARE(second.value("enName").toString(), QStringLiteral("Buồn"));
+        QCOMPARE(second.value("query").toString(), QStringLiteral("Buồn"));
+    }
+
+    void testStickerSuggestKeywordMatch() {
+        const QSet<QString> keywords{QStringLiteral("chúc mừng"), QStringLiteral("hi"), QStringLiteral("cam on")};
+        QCOMPARE(StickerStore::matchSuggestKeyword(QStringLiteral("Chúc mừng"), keywords, 3), QStringLiteral("chúc mừng"));
+        QCOMPARE(StickerStore::matchSuggestKeyword(QStringLiteral("xin chào bạn hi"), keywords, 3), QStringLiteral("hi"));
+        QCOMPARE(StickerStore::matchSuggestKeyword(QStringLiteral("nói cảm ơn"), keywords, 2), QStringLiteral("cảm ơn"));
+        QCOMPARE(StickerStore::matchSuggestKeyword(QStringLiteral("dòng đầu\nchúc mừng"), keywords, 2), QStringLiteral("chúc mừng"));
+        QVERIFY(StickerStore::matchSuggestKeyword(QStringLiteral("chúc mừng năm mới"), keywords, 2).isEmpty());
+        QVERIFY(StickerStore::matchSuggestKeyword(QStringLiteral("hello"), keywords, 3).isEmpty());
+        QVERIFY(StickerStore::matchSuggestKeyword(QStringLiteral("hi"), {}, 3).isEmpty());
+    }
+
+    void testReminderFromJson() {
+        const QVariantMap group = ZaloClient::reminderFromJson(QJsonObject{
+            {"id", "rem-1"}, {"creatorId", "u-creator"}, {"emoji", "⏰"}, {"startTime", 1700000000000.0}, {"repeat", 2},
+            {"params", QJsonObject{{"title", "Fixture meeting"}}},
+            {"responseMem", QJsonObject{{"acceptMember", 3}, {"rejectMember", 1}, {"myResp", 1}}}});
+        QCOMPARE(group.value("id").toString(), QStringLiteral("rem-1"));
+        QCOMPARE(group.value("title").toString(), QStringLiteral("Fixture meeting"));
+        QCOMPARE(group.value("creatorUid").toString(), QStringLiteral("u-creator"));
+        QCOMPARE(group.value("repeat").toInt(), 2);
+        QCOMPARE(group.value("acceptCount").toInt(), 3);
+        QCOMPARE(group.value("rejectCount").toInt(), 1);
+        QCOMPARE(group.value("myResponse").toInt(), 1);
+
+        const QVariantMap direct = ZaloClient::reminderFromJson(QJsonObject{
+            {"reminderId", "rem-2"}, {"creatorUid", "u-me"}, {"params", QStringLiteral("{\"title\":\"Fixture call\"}")}});
+        QCOMPARE(direct.value("id").toString(), QStringLiteral("rem-2"));
+        QCOMPARE(direct.value("title").toString(), QStringLiteral("Fixture call"));
+        QVERIFY(!direct.contains("acceptCount"));
+
+        QVERIFY(ZaloClient::reminderFromJson(QJsonObject{{"emoji", "⏰"}}).isEmpty());
     }
 
     void testOfficialAccountDetectionPersists() {

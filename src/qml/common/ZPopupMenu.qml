@@ -14,8 +14,10 @@ ZPopup {
     readonly property real widthLimit: menu.sideOffset >= 0 && T.Overlay.overlay !== null
         ? Math.min(menu.maxMenuWidth, Math.max(menu.minMenuWidth, T.Overlay.overlay.width - menu.sideOffset - Theme.dp(8)))
         : menu.maxMenuWidth
-    width: menu.sheet ? T.Overlay.overlay.width - Theme.dp(16)
-                      : Math.min(menu.widthLimit, Math.max(menu.minMenuWidth, Math.ceil(implicitContentWidth) + leftPadding + rightPadding))
+    readonly property real standardWidth: Math.min(menu.maxMenuWidth,
+                                                   Math.max(menu.minMenuWidth, Math.ceil(implicitContentWidth) + leftPadding + rightPadding))
+    width: menu.sheet ? Math.min(menu.standardWidth, T.Overlay.overlay.width - Theme.dp(16))
+                      : Math.min(menu.widthLimit, menu.standardWidth)
     padding: menu.sheet ? Theme.dp(10) : Theme.dp(6)
     margins: Theme.dp(8)
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside

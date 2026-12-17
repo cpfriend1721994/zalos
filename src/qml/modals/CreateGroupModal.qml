@@ -190,6 +190,8 @@ Item {
 
                     TextInput {
                         id: groupNameInput
+                        selectionColor: ThemeManager.accentColor
+                        selectedTextColor: ThemeManager.selectionTextColor
                         ZEditMenu {
                             id: groupNameInputEditMenu
                             target: groupNameInput
@@ -251,6 +253,8 @@ Item {
 
                     TextInput {
                         id: memberSearchInput
+                        selectionColor: ThemeManager.accentColor
+                        selectedTextColor: ThemeManager.selectionTextColor
                         ZEditMenu {
                             id: memberSearchInputEditMenu
                             target: memberSearchInput

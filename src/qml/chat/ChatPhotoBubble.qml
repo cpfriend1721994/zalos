@@ -57,8 +57,8 @@ Item {
         source: mediaBox.mediaUrl
         animatedSource: mediaBox.extra.animatedUrl
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.implicitWidth * Screen.devicePixelRatio)))
-        sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.implicitHeight * Screen.devicePixelRatio)))
+        sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.implicitWidth)))
+        sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.implicitHeight)))
         topOnly: !mediaBox.bubbleless
         onStatusChanged: mediaBox.captureSize()
         Component.onCompleted: mediaBox.captureSize()

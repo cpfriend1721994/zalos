@@ -196,6 +196,8 @@ ZDialog {
         TextInput {
             font.family: Theme.fontFamily
             id: pinInput
+            selectionColor: ThemeManager.accentColor
+            selectedTextColor: ThemeManager.selectionTextColor
             anchors.fill: parent
             opacity: 0
             maximumLength: 4

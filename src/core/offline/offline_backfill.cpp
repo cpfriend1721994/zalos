@@ -123,11 +123,7 @@ bool reparseExpiry(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     return true;
 }
 
-bool indexChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool fresh) {
-    if (fresh) {
-        if (!runStatement(db, "DROP TABLE IF EXISTS messages_fts;")) return false;
-        if (!runStatement(db, ZaloOfflineStore::kSqlCreateMessagesFts)) return false;
-    }
+bool indexChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     struct Row {
         qint64 rowid;
         QString body;
@@ -226,7 +222,16 @@ const ChunkedStep kDedupStep{"dedup_cursor", "dedup_cli_version", "1", &dedupCli
 const ChunkedStep kRawCodecStep{"raw_codec_cursor", "raw_codec", "z1", &reencodeRawChunk};
 const ChunkedStep kMediaStep{"media_label_cursor", "media_label_cleanup", "1", &cleanMediaLabels};
 const ChunkedStep kTtlStep{"ttl_cursor", "ttl_version", "2", &reparseExpiry};
-const ChunkedStep kFtsStep{"fts_cursor", "fts_version", "1", &indexChunk};
+const ChunkedStep kFtsStep{"fts_cursor", "fts_version", "2", &indexChunk};
+
+bool prepareFtsStep(QSqlDatabase& db) {
+    QString done;
+    QString cursor;
+    if (!readMeta(db, kFtsStep.doneKey, &done) || !readMeta(db, kFtsStep.cursorKey, &cursor)) return false;
+    if (done == QLatin1String(kFtsStep.doneValue) || !cursor.isEmpty()) return true;
+    return runStatement(db, "DROP TABLE IF EXISTS messages_fts;")
+           && runStatement(db, ZaloOfflineStore::kSqlCreateMessagesFts);
+}
 
 bool stopRequested(const BackfillOptions& options) {
     return options.stop && options.stop->load();
@@ -331,6 +336,8 @@ BackfillOutcome runSteps(QSqlDatabase& db, const BackfillOptions& options) {
         if (!tsIndexStep(db)) return BackfillOutcome::Failed;
     }
     if (!options.includeFts) return BackfillOutcome::Complete;
+    if (stopRequested(options)) return BackfillOutcome::Pending;
+    if (!prepareFtsStep(db)) return BackfillOutcome::Failed;
     const StepStatus fts = runChunked(db, options, kFtsStep, &chunksRun);
     if (fts != StepStatus::Done) return outcomeOf(fts);
     return BackfillOutcome::Complete;

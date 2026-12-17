@@ -41,11 +41,11 @@ bool InputActivity::eventFilter(QObject* watched, QEvent* event) {
         if (!device) break;
         switch (device->type()) {
         case QInputDevice::DeviceType::TouchScreen:
-        case QInputDevice::DeviceType::TouchPad:
         case QInputDevice::DeviceType::Stylus:
             setTouchActive(true);
             break;
         case QInputDevice::DeviceType::Mouse:
+        case QInputDevice::DeviceType::TouchPad:
             setTouchActive(false);
             break;
         default:

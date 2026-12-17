@@ -212,6 +212,15 @@ private slots:
         QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, point);
         QCOMPARE(activity.touchActive(), false);
         QCOMPARE(spy.count(), 2);
+        QTest::touchEvent(&win, touch).press(0, point, &win);
+        QTest::touchEvent(&win, touch).release(0, point, &win);
+        QCOMPARE(activity.touchActive(), true);
+        const QPointingDevice touchpad(QStringLiteral("fixture touchpad"), 4242, QInputDevice::DeviceType::TouchPad,
+                                       QPointingDevice::PointerType::Finger, QInputDevice::Capability::Position, 1, 3);
+        QMouseEvent touchpadPress(QEvent::MouseButtonPress, QPointF(point), QPointF(win.mapToGlobal(point)), Qt::LeftButton,
+                                  Qt::LeftButton, Qt::NoModifier, &touchpad);
+        QCoreApplication::sendEvent(&win, &touchpadPress);
+        QCOMPARE(activity.touchActive(), false);
         win.removeEventFilter(&activity);
     }
 

@@ -33,4 +33,22 @@ QQmlListProperty<PinImageView> PinDetailView::images() {
     return m_images.qmlProperty(this);
 }
 
+ReminderDetailView::ReminderDetailView(QObject* parent) : QObject(parent) {}
+
+void ReminderDetailView::apply(const QVariantMap& map) {
+    m_reminderId = map.value(QStringLiteral("id")).toString();
+    m_title = map.value(QStringLiteral("title")).toString();
+    m_emoji = map.value(QStringLiteral("emoji")).toString();
+    m_startTime = map.value(QStringLiteral("startTime")).toDouble();
+    m_repeat = map.value(QStringLiteral("repeat")).toInt();
+    m_isGroup = map.value(QStringLiteral("isGroup")).toBool();
+    m_loading = map.value(QStringLiteral("loading")).toBool();
+    m_acceptCount = map.value(QStringLiteral("acceptCount")).toInt();
+    m_rejectCount = map.value(QStringLiteral("rejectCount")).toInt();
+    m_myResponse = map.value(QStringLiteral("myResponse")).toInt();
+    m_accepted = map.value(QStringLiteral("acceptNames")).toList();
+    m_rejected = map.value(QStringLiteral("rejectNames")).toList();
+    emit changed();
+}
+
 }

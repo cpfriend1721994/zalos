@@ -91,7 +91,7 @@ public:
 
     static constexpr int kReparseChunkRows = 500;
     static constexpr const char* kSqlCreateMessagesFts =
-        "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(body, tokenize = 'unicode61 remove_diacritics 2');";
+        "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');";
 
     static constexpr const char* kSqlFindCliDuplicates =
         "SELECT id, sender_id FROM messages WHERE conv_id = :conv AND cli_msg_id = :cli AND cli_msg_id <> '' "
@@ -138,6 +138,23 @@ public:
         QString messageType;
     };
     QVector<SearchHit> searchMessages(const QString& query, const QString& convId = QString(), int limit = 200) const;
+    struct RevealPlan {
+        enum class Outcome { Ready, TooFar, Missing };
+        Outcome outcome{Outcome::Missing};
+        QVector<Models::MessageItem> rows;
+        QHash<QString, QJsonObject> raws;
+    };
+    static RevealPlan planRevealAt(const QString& dbPath, const QString& convId, const QString& msgId, qint64 oldest,
+                                   int maxGap);
+    static QVector<int> countIncomingAfterAt(const QString& dbPath, const QVector<QPair<QString, qulonglong>>& queries);
+    static bool deleteMessagesUpToAt(const QString& dbPath, const QString& convId, const QString& lastMsgId,
+                                     bool wholeConversation);
+    static bool deleteConversationAt(const QString& dbPath, const QString& convId);
+    static QVector<SearchHit> searchMessagesAt(const QString& dbPath, const QString& query, const QString& convId, int limit,
+                                               bool ftsUsable);
+    static QVector<SearchHit> searchMessagesOn(QSqlDatabase db, const QString& query, const QString& convId, int limit,
+                                               bool ftsUsable);
+    bool ftsReady() const { return m_ftsAvailable && m_ftsReady; }
     static QString ftsQuery(const QString& input);
     bool ftsAvailable() const { return m_ftsAvailable; }
     void setFtsAvailableForTesting(bool available) { m_ftsAvailable = available; }
@@ -170,7 +187,6 @@ public:
     using StoredReparseFn = std::function<bool(const QJsonObject& raw, bool isGroup, Models::MessageItem* out)>;
     bool reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched,
                             const ArchivedFn& archived = {});
-    bool deleteMessagesUpTo(const QString& convId, const QString& lastMsgId);
     bool saveProfile(const CachedProfile& profile);
     QString pragmaForTesting(const QString& name) const;
     struct ReactionEvent {
@@ -215,7 +231,6 @@ public:
     QVector<CachedProfile> loadProfiles();
     bool beginBatch();
     bool endBatch();
-    bool deleteConversation(const QString& convId);
 
     Q_INVOKABLE void setOfflineActive(bool active);
     Q_INVOKABLE void startSyncRecovery();

@@ -5,14 +5,17 @@
 class QQmlEngine;
 class QJSEngine;
 
+#include <QColor>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <functional>
 #include <QPointer>
+#include <QRect>
 #include <QSet>
 #include <QString>
 #include <QTimer>
@@ -161,6 +164,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(QVariantList gifResults READ gifResults NOTIFY gifResultsChanged FINAL)
     Q_PROPERTY(bool gifLoading READ gifLoading NOTIFY gifResultsChanged FINAL)
+    Q_PROPERTY(QVariantList gifCategories READ gifCategories NOTIFY gifCategoriesChanged FINAL)
     Q_PROPERTY(QString downloadDirectory READ downloadDirectory NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
@@ -188,12 +192,16 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString profileFullAvatar READ profileFullAvatar NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileFeedBlocked READ profileFeedBlocked NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QVariantList stickerSuggestions READ stickerSuggestions NOTIFY stickerSuggestionsChanged FINAL)
+    Q_PROPERTY(QString phoneCardUid READ phoneCardUid NOTIFY phoneCardSuggestionChanged FINAL)
+    Q_PROPERTY(QString phoneCardName READ phoneCardName NOTIFY phoneCardSuggestionChanged FINAL)
+    Q_PROPERTY(QString phoneCardAvatar READ phoneCardAvatar NOTIFY phoneCardSuggestionChanged FINAL)
     Q_PROPERTY(QString profileCover READ profileCover NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(int profileGender READ profileGender NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileDob READ profileDob NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileBio READ profileBio NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profilePhone READ profilePhone NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsFriend READ profileIsFriend NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(int profileFriendRequestState READ profileFriendRequestState NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsOfficial READ profileIsOfficial NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsBlocked READ profileIsBlocked NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsInactive READ profileIsInactive NOTIFY currentProfileChanged FINAL)
@@ -298,6 +306,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int viewBirthday READ viewBirthday NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(QVariantList reminders READ reminders NOTIFY remindersChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Views::ReminderDetailView* reminderDetail READ reminderDetail CONSTANT FINAL)
     Q_PROPERTY(QVariantList sentFriendRequests READ sentFriendRequests NOTIFY sentFriendRequestsChanged FINAL)
     Q_PROPERTY(bool sentRequestsLoading READ sentRequestsLoading NOTIFY sentFriendRequestsChanged FINAL)
     Q_PROPERTY(QVariantList myAvatarHistory READ myAvatarHistory NOTIFY myAvatarHistoryChanged FINAL)
@@ -430,12 +439,21 @@ public:
     Q_INVOKABLE void setProfileFeedBlocked(bool blocked);
     Q_INVOKABLE void updateStickerSuggestions(const QString& draft);
     static QString stickerSuggestionKeyword(const QString& draft);
+    static QString composerPhoneCandidate(const QString& draft);
+    QString phoneCardUid() const { return m_phoneCard.value("uid").toString(); }
+    QString phoneCardName() const { return m_phoneCard.value("name").toString(); }
+    QString phoneCardAvatar() const { return m_phoneCard.value("avatar").toString(); }
+    Q_INVOKABLE void updatePhoneCardSuggestion(const QString& draft);
+    Q_INVOKABLE bool sendPhoneCardSuggestion();
+    Q_INVOKABLE void dismissPhoneCardSuggestion();
     QString profileCover() const;
     int profileGender() const;
     QString profileDob() const;
     QString profileBio() const;
     QString profilePhone() const;
     bool profileIsFriend() const;
+    int profileFriendRequestState() const { return m_activeProfile.friendRequestState; }
+    static int friendRequestStateOf(const QJsonObject& status);
     bool profileIsOfficial() const;
     static bool isOfficialAccountForTesting(const QJsonObject& user);
     bool isOfficialIdForTesting(const QString& id) const { return m_officialIds.contains(id); }
@@ -762,6 +780,14 @@ public:
     Q_INVOKABLE void loadReminders();
     Q_INVOKABLE void createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
     Q_INVOKABLE void removeReminder(const QString& reminderId);
+    Q_INVOKABLE void editReminder(const QString& reminderId, const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
+    Q_INVOKABLE void openReminderDetail(const QString& reminderId);
+    Q_INVOKABLE void closeReminderDetail();
+    Q_INVOKABLE void respondReminder(int response);
+    Q_INVOKABLE void editNote(const QString& topicId, const QString& title);
+    Zalos::Core::Views::ReminderDetailView* reminderDetail() const { return m_reminderDetailView; }
+    QVariantMap reminderDetailForTesting() const { return m_reminderDetail; }
+    static QVariantMap reminderFromJson(const QJsonObject& reminder);
     Q_INVOKABLE void createNote(const QString& title);
     Media::VoicePlayback* voicePlayback() const { return m_voicePlayback; }
 
@@ -778,8 +804,10 @@ public:
     Q_INVOKABLE void openUserProfile();
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE QString userCover(const QString& userId) const { return m_userCovers.value(userId); }
-    Q_INVOKABLE QString coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY,
-                                    int bandWidth, int bandHeight);
+    Q_INVOKABLE QString coverInkFor(const QString& url, int boxWidth, int boxHeight, int bandX, int bandY, int bandWidth,
+                                    int bandHeight);
+    Q_INVOKABLE QColor coverHaloFor(const QColor& ink) const;
+    static QColor pickCoverInk(const QImage& cover, const QSize& box, const QRect& band);
     Q_INVOKABLE void requestUserCover(const QString& userId);
     Q_INVOKABLE void closeUserProfile();
     Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
@@ -831,6 +859,9 @@ public:
     Q_INVOKABLE void sendForwardToMany(const QStringList& targets);
     Q_INVOKABLE void loadGifs(const QString& keyword);
     Q_INVOKABLE QString gifKeyword() const { return m_gifKeyword; }
+    Q_INVOKABLE void loadGifCategories();
+    QVariantList gifCategories() const { return m_gifCategories; }
+    static QVariantList gifCategoriesFromJson(const QJsonObject& data);
     Q_INVOKABLE void sendGifFromUrl(const QString& url);
     Q_INVOKABLE void setComposerUrgency(int urgency);
     int composerUrgency() const { return m_composerUrgency; }
@@ -859,17 +890,20 @@ public:
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void copyText(const QString& text);
-    Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
-    Q_INVOKABLE QVariantList searchConversationHits(const QString& query);
+    Q_INVOKABLE void requestConversationHits(const QString& query);
     Q_INVOKABLE QStringList hitMsgIds(const QVariantList& hits) const;
     Q_INVOKABLE int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
     Q_INVOKABLE int cloudSharedCount(const QString& kind) const;
     Q_INVOKABLE qreal cloudSharedFileBytes() const;
-    Q_INVOKABLE bool revealMessage(const QString& msgId);
+    Q_INVOKABLE void requestReveal(const QString& msgId);
     Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     enum class RevealResult { Shown, Missing, TooFar };
     static constexpr int kMaxRevealGap = 1500;
-    RevealResult revealMessageResult(const QString& msgId);
+    void revealMessageAsync(const QString& msgId, std::function<void(RevealResult)> done);
+    void deleteLocalHistoryAsync(const QString& convId, const QString& lastMsgId, bool wholeConversation,
+                                 std::function<void(bool)> done);
+    void incomingUnreadAsync(const QStringList& convIds, std::function<void(QHash<QString, int>)> done);
+    void applyUnreadCount(const QString& convId, int unread);
     QString revealTooFarText() const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
     Q_INVOKABLE void openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup);
@@ -1035,6 +1069,7 @@ signals:
     void pendingRecallChanged();
     void composerUrgencyChanged();
     void gifResultsChanged();
+    void gifCategoriesChanged();
     void drawingBackgroundReady(const QString& url);
     void windowActivationRequested(const QString& activationToken);
     void hideWindowRequested();
@@ -1048,6 +1083,7 @@ signals:
     void conversationFlagsChanged();
     void hiddenFlowRequested(const QString& flow, const QString& convId, const QString& convName, bool bypass);
     void remindersChanged();
+    void reminderDetailChanged();
     void loginStateChanged();
     void restoringSessionChanged();
     void userProfileChanged();
@@ -1071,6 +1107,8 @@ signals:
     void brokenMediaChanged();
     void videoPlaybackReady(const QString& originalUrl, const QString& localFileUrl, const QString& error);
     void revealRequested(const QString& msgId);
+    void revealFinished(const QString& msgId, int outcome);
+    void conversationHitsReady(const QVariantList& hits);
     void messageSent(const QString& text);
     void incomingCallStateChanged(bool active);
     void clipboardAttachmentsReady(const QVariantList& items);
@@ -1078,6 +1116,7 @@ signals:
 
     void currentProfileChanged();
     void stickerSuggestionsChanged();
+    void phoneCardSuggestionChanged();
     void pollDialogChanged();
     void pollRevisionChanged();
     void pinnedMessageChanged();
@@ -1249,7 +1288,6 @@ private:
     QHash<QString, UnreadHint> unreadHintsOf(const QJsonArray& msgs, bool isGroup) const;
     void markPreloadPending(const QJsonArray& msgs, bool isGroup, const QHash<QString, UnreadHint>& hints);
     void applyUnreadHints(const QHash<QString, UnreadHint>& hints);
-    int incomingUnreadAfterReadPoint(const QString& convId);
     void settleOwnReplies(const QHash<QString, qulonglong>& newest);
     void applyReadPoints(const QJsonArray& clearUnreads);
     qulonglong readPointOf(const QString& convId);
@@ -1356,10 +1394,20 @@ private:
     QSet<QString> m_feedBlockedIds;
     QString m_activeProfileFullAvatar;
     void loadFullProfileAvatar(const QString& userId);
+    void loadProfileFriendRequestState(const QString& userId);
+    void setProfileFriendRequestState(const QString& userId, int state);
     QVariantList m_stickerSuggestions;
     quint64 m_stickerSuggestSeq{0};
     QString m_stickerSuggestDraft;
     QTimer* m_stickerSuggestTimer{nullptr};
+    QVariantMap m_phoneCard;
+    QString m_phoneCardDraftPhone;
+    QHash<QString, QVariantMap> m_phoneCardCache;
+    QSet<QString> m_phoneCardDismissed;
+    bool m_phoneCardLimited{false};
+    QTimer* m_phoneCardTimer{nullptr};
+    void runPhoneCardLookup();
+    void setPhoneCard(const QVariantMap& card);
     void runStickerSuggestions();
     static constexpr qint64 kMinPlausibleEpochMs = 946684800000LL;
     QSet<QString> m_seenSent;
@@ -1483,6 +1531,10 @@ private:
     void applyServerSettings(const QJsonValue& data);
     QVariantList m_reminders;
     QString m_remindersConvId;
+    QVariantMap m_reminderDetail;
+    Zalos::Core::Views::ReminderDetailView* m_reminderDetailView{nullptr};
+    void mergeReminderDetail(const QVariantMap& fields);
+    void loadReminderResponses(const QString& reminderId);
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
     QTimer* m_labelDebounce{nullptr};
@@ -1520,6 +1572,8 @@ private:
     QHash<QString, int> m_pendingUrgency;
     QVariantList m_gifResults;
     QString m_gifKeyword;
+    QVariantList m_gifCategories;
+    bool m_gifCategoriesRequested{false};
     bool m_gifLoading{false};
     quint64 m_gifSeq{0};
     QHash<QString, QString> m_scrollAnchors;
@@ -1586,6 +1640,7 @@ private:
     bool m_syncing{false};
     quint64 m_accountLoadGen{0};
     quint64 m_logoutGen{0};
+    quint64 m_chatSearchGen{0};
     quint64 m_syncSettleEpoch{0};
     QTimer* m_userLookupTimer{nullptr};
 
@@ -1630,6 +1685,7 @@ private:
         QString phoneNumber;
         bool isFriend{false};
         bool isBlocked{false};
+        int friendRequestState{0};
     };
     UserProfileData m_myProfile;
     UserProfileData m_activeProfile;

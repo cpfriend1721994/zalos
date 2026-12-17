@@ -68,6 +68,8 @@ public:
     Q_INVOKABLE void send(const QVariantMap& sticker);
     Q_INVOKABLE void loadBirthdayStickers();
     void lookup(const QString& keyword, int limit, std::function<void(const QVariantList&)> done);
+    QString suggestKeyword(const QString& draft, const QString& fallback);
+    static QString matchSuggestKeyword(const QString& draft, const QSet<QString>& keywords, int maxWords);
     void prefetch(const QVariantList& stickers, const std::function<void()>& revised);
     void resolve(qint64 stickerId, std::function<void(const QVariantMap&)> deliver);
     void pumpQueue();
@@ -125,6 +127,10 @@ private:
     int m_inFlight{0};
     QSet<QString> m_prefetching;
     int m_revision{0};
+    QSet<QString> m_suggestKeywords;
+    int m_suggestMaxWords{1};
+    bool m_suggestKeywordsRequested{false};
+    void ensureSuggestKeywords();
 };
 
 }

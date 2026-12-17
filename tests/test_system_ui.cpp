@@ -1,5 +1,7 @@
 #include <vector>
 #include "test_system_support.h"
+#include "platform/text_utils.h"
+#include "platform/input_activity.h"
 
 static QQuickItem* findVisualChild(QQuickItem* item, const QString& name) {
     if (item->objectName() == name) return item;
@@ -1740,6 +1742,55 @@ private slots:
             QCOMPARE(fitRounded.size(), QSize(120, 60));
             QCOMPARE(qAlpha(fitRounded.pixel(0, 0)), 0);
             QVERIFY(qAlpha(fitRounded.pixel(0, 59)) > 240);
+
+            QImage split(200, 100, QImage::Format_RGBA8888);
+            split.fill(Qt::black);
+            for (int y = 0; y < 100; ++y)
+                for (int x = 100; x < 200; ++x) split.setPixelColor(x, y, Qt::white);
+            const QImage sharp = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                split, QSize(200, 100), 16, false, true, QSize(200, 100));
+            const QImage blurred = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                split, QSize(200, 100), 16, false, true, QSize(200, 100), 6);
+            QCOMPARE(blurred.size(), QSize(200, 100));
+            QVERIFY(qRed(sharp.pixel(98, 50)) < 10);
+            QVERIFY(qRed(blurred.pixel(98, 50)) > 60);
+            QVERIFY(qRed(blurred.pixel(98, 50)) < 128);
+            QVERIFY(qRed(blurred.pixel(20, 50)) < 10);
+            QVERIFY(qRed(blurred.pixel(180, 50)) > 245);
+            QCOMPARE(qAlpha(blurred.pixel(0, 0)), 0);
+            QCOMPARE(qAlpha(blurred.pixel(199, 99)), 0);
+            QVERIFY(qAlpha(blurred.pixel(100, 50)) > 250);
+
+            QImage white(200, 100, QImage::Format_RGBA8888);
+            white.fill(Qt::white);
+            const QRgb darkSurface = qRgba(30, 30, 30, 173);
+            const QImage fixedTint = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                white, QSize(200, 100), 16, true, true, QSize(200, 100), 0, darkSurface, 0);
+            QVERIFY(qAbs(qRed(fixedTint.pixel(100, 50)) - 102) <= 3);
+            QCOMPARE(qAlpha(fixedTint.pixel(0, 0)), 0);
+            QVERIFY(qAlpha(fixedTint.pixel(0, 99)) > 250);
+            const QImage adaptiveBright = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                white, QSize(200, 100), 16, true, true, QSize(200, 100), 0, qRgba(30, 30, 30, 255), 45);
+            QVERIFY(qRed(adaptiveBright.pixel(100, 50)) <= 120);
+            QVERIFY(qRed(adaptiveBright.pixel(100, 50)) >= 110);
+            QImage dim(200, 100, QImage::Format_RGBA8888);
+            dim.fill(QColor(70, 70, 70));
+            const QImage adaptiveDim = Zalos::Core::Platform::AvatarImageProvider::makeRounded(
+                dim, QSize(200, 100), 16, true, true, QSize(200, 100), 0, darkSurface, 45);
+            QVERIFY(qAbs(qRed(adaptiveDim.pixel(100, 50)) - 70) <= 2);
+            QVERIFY(qAbs(Zalos::Core::Platform::AvatarImageProvider::readableTintAlpha(dim, qRgb(245, 245, 245), 4.5) - 0.343) < 0.02);
+            QVERIFY(Zalos::Core::Platform::AvatarImageProvider::readableTintAlpha(white, qRgb(30, 30, 30), 3.0)
+                    < Zalos::Core::Platform::AvatarImageProvider::readableTintAlpha(white, qRgb(30, 30, 30), 4.5));
+
+            Zalos::Core::Platform::TextUtils textUtils;
+            QVERIFY(textUtils.roundedMediaSourceUrl(QStringLiteral("https://example.invalid/c.jpg"), 16, true, true, 288, 136, 2,
+                                                    QColor(30, 30, 30, 173), 45)
+                        .startsWith(QStringLiteral("image://media/rr:16:1:1:288x136:2:ad1e1e1e:45/")));
+            const QString blurUrl = textUtils.roundedMediaSourceUrl(QStringLiteral("https://example.invalid/c.jpg"),
+                                                                    16, false, true, 288, 136, 5);
+            QVERIFY2(blurUrl.startsWith(QStringLiteral("image://media/rr:16:0:1:288x136:5/")), qPrintable(blurUrl));
+            QVERIFY(textUtils.roundedMediaSourceUrl(QStringLiteral("https://example.invalid/c.jpg"), 16, false, true, 288, 136)
+                        .startsWith(QStringLiteral("image://media/rr:16:0:1:288x136/")));
         }
 
         QQmlComponent comp(&engine);
@@ -1803,6 +1854,21 @@ private slots:
 
         QTRY_COMPARE_WITH_TIMEOUT(rounded->property("status").toInt(), 1, 2000);
         QCOMPARE(rounded->childItems(), initialChildren);
+
+        window->resize(400, 300);
+        rounded->setSize(QSizeF(280, 132));
+        QCOMPARE(rounded->property("roundedBoxW").toInt(), 288);
+        QCOMPARE(rounded->property("roundedBoxH").toInt(), 136);
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            if (rounded->property("status").toInt() != 1) return false;
+            const QImage frame = window->grabWindow();
+            if (frame.isNull()) return false;
+            const auto isFill = [&](qreal x, qreal y) {
+                const QColor c = frame.pixelColor(rounded->mapToScene(QPointF(x, y)).toPoint());
+                return c.red() > 180 && c.green() < 80;
+            };
+            return isFill(140, 66) && !isFill(8, 1) && !isFill(271, 1) && !isFill(8, 130) && !isFill(271, 130);
+        }()), 3000);
 
         rounded->setProperty("source", QUrl());
         QCOMPARE(rounded->childItems(), initialChildren);
@@ -2516,6 +2582,30 @@ private slots:
         QVERIFY2(qFuzzyCompare(railX, 58.0), qPrintable(state));
         QVERIFY2(qFuzzyCompare(railMenu->property("width").toDouble(), qMin(360.0, 390.0 - railX - 8.0)), qPrintable(state));
         QVERIFY2(qFuzzyCompare(plainMenu->property("width").toDouble(), 360.0), qPrintable(state));
+
+        QVERIFY(QMetaObject::invokeMethod(railMenu, "close"));
+        QVERIFY(QMetaObject::invokeMethod(plainMenu, "close"));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(window);
+        auto* activity = Zalos::Core::Platform::InputActivity::s_instance;
+        std::unique_ptr<Zalos::Core::Platform::InputActivity> ownedActivity;
+        if (!activity) {
+            ownedActivity = std::make_unique<Zalos::Core::Platform::InputActivity>();
+            activity = ownedActivity.get();
+        }
+        window->installEventFilter(activity);
+        QPointingDevice* touchScreen = QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+        QTest::touchEvent(window, touchScreen).press(0, QPoint(200, 400), window);
+        QTest::touchEvent(window, touchScreen).release(0, QPoint(200, 400), window);
+        QTRY_VERIFY(activity->touchActive());
+        QVERIFY(QMetaObject::invokeMethod(railMenu, "open"));
+        QTRY_VERIFY(railMenu->property("sheet").toBool());
+        QTRY_VERIFY2(railMenu->property("width").toDouble() <= 360.0, qPrintable(QString::number(railMenu->property("width").toDouble())));
+        QVERIFY(railMenu->property("width").toDouble() <= 390.0 - 16.0);
+        QVERIFY(QMetaObject::invokeMethod(railMenu, "close"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 400));
+        QTRY_VERIFY(!activity->touchActive());
+        window->removeEventFilter(activity);
     }
 
     void testTextTooLongSignalDrivesComposerShake() {

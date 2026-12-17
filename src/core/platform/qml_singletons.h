@@ -499,6 +499,13 @@ struct PinDetailViewForeign {
     QML_UNCREATABLE("Use ZaloClient.pinDetailView")
 };
 
+struct ReminderDetailViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::ReminderDetailView)
+    QML_NAMED_ELEMENT(ReminderDetailView)
+    QML_UNCREATABLE("Use ZaloClient.reminderDetail")
+};
+
 struct ReactionGroupViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ReactionGroupView)

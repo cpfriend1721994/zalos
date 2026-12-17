@@ -138,6 +138,8 @@ public:
     void uploadGroupAvatar(const QString& groupId, const QString& imagePath, Callback cb);
     void searchStickers(const QString& keyword, Callback cb);
     void fetchStickerDetail(qint64 stickerId, Callback cb);
+    void fetchStickerSuggestKeywords(Callback cb);
+    void fetchGiphyCategories(Callback cb);
     void fetchStickerCategories(Callback cb);
     void fetchPersonalStickerList(Callback cb);
     void fetchCategoryStickers(qint64 cateId, Callback cb);
@@ -155,6 +157,7 @@ public:
     void rejectFriendRequest(const QString& userId, Callback cb);
     void fetchSentFriendRequests(Callback cb);
     void undoFriendRequest(const QString& userId, Callback cb);
+    void fetchFriendRequestStatus(const QString& userId, Callback cb);
     void findUserByUsername(const QString& username, Callback cb);
     void fetchAvatarList(Callback cb);
     void reuseAvatar(const QString& photoId, Callback cb);
@@ -210,6 +213,12 @@ public:
     void listReminders(const QString& threadId, bool isGroup, Callback cb);
     void removeReminder(const QString& threadId, bool isGroup, const QString& reminderId, Callback cb);
     void createNote(const QString& groupId, const QString& title, bool pin, Callback cb);
+    void editReminder(const QString& threadId, bool isGroup, const QString& reminderId, const QString& title,
+                      const QString& emoji, qint64 startTime, int repeat, Callback cb);
+    void fetchReminderDetail(const QString& reminderId, Callback cb);
+    void fetchReminderResponses(const QString& reminderId, Callback cb);
+    void respondReminder(const QString& groupId, const QString& reminderId, int response, Callback cb);
+    void editNote(const QString& groupId, const QString& topicId, const QString& title, Callback cb);
     void fetchFriendPins(const QString& userId, qint64 version, Callback cb);
     void createFriendPin(const QString& userId, const QJsonObject& topic, qint64 version, Callback cb);
     void unpinFriendPins(const QString& userId, const QJsonArray& topics, qint64 version, Callback cb);

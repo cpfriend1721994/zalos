@@ -18,6 +18,9 @@ Item {
     property bool animate: true
     property real radius: 8
     property bool topOnly: false
+    property int blur: 0
+    property color tint: "transparent"
+    property int tintContrast: 0
     property bool cache: true
     property bool errorGlyph: true
     property bool pooled: false
@@ -32,9 +35,14 @@ Item {
     readonly property int roundedRadius: Math.max(0, Math.round(root.radius))
     readonly property bool cropMode: img.fillMode === Image.PreserveAspectCrop
     readonly property int roundedBoxW: Math.max(0, Math.ceil(root.width / 16) * 16)
-    readonly property int roundedBoxH: Math.max(0, Math.ceil(root.height / 16) * 16)
-    readonly property string resolvedSource: MediaSource.toRoundedSource(
-        root.source, root.roundedRadius, root.topOnly, root.cropMode, root.roundedBoxW, root.roundedBoxH)
+    readonly property int roundedBoxH: (root.cropMode && root.width > 0)
+                                       ? Math.max(0, Math.min(4096, Math.round(root.roundedBoxW * root.height / root.width)))
+                                       : Math.max(0, Math.ceil(root.height / 16) * 16)
+    readonly property string resolvedSource: (root.blur > 0 || root.tint.a > 0)
+        ? MediaSource.toFrostedRoundedSource(root.source, root.roundedRadius, root.topOnly, root.cropMode,
+                                             root.roundedBoxW, root.roundedBoxH, root.blur, root.tint, root.tintContrast)
+        : MediaSource.toRoundedSource(root.source, root.roundedRadius, root.topOnly, root.cropMode,
+                                      root.roundedBoxW, root.roundedBoxH)
 
     function decodeEdge(px: real): int {
         return Math.min(2048, Math.max(128, Math.ceil(px / 128) * 128));

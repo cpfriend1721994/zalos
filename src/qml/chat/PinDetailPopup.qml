@@ -180,8 +180,8 @@ ZPopup {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBodyLarge
                 color: ThemeManager.textColor
-                selectionColor: Theme.zaloBlue
-                selectedTextColor: Theme.textOnColor
+                selectionColor: ThemeManager.accentColor
+                selectedTextColor: ThemeManager.selectionTextColor
             }
         }
         ZText {
@@ -218,6 +218,13 @@ ZPopup {
                 text: I18n.t("Bỏ ghim", "Unpin")
                 onClicked: { ZaloClient.pins.unpin(pinDetailPopup.pinView.topicId); pinDetailPopup.close(); }
             }
+            ZButton {
+                objectName: "pinDetailEditNote"
+                visible: pinDetailPopup.detailType === 1 && ZaloClient.currentConversationIsGroup
+                variant: "secondary"
+                text: I18n.t("Sửa", "Edit")
+                onClicked: editNoteDialog.open()
+            }
             Item { Layout.fillWidth: true }
             ZButton {
                 visible: pinDetailPopup.pinView.isLocal
@@ -234,6 +241,24 @@ ZPopup {
                                                              : I18n.t("Sao chép", "Copy")
                 onClicked: pinDetailPopup.copyRequested(pinDetailText.selectedText !== "" ? pinDetailText.selectedText
                                                                                   : pinDetailPopup.fullText)
+            }
+        }
+        ZConfirmDialog {
+            id: editNoteDialog
+            objectName: "editNoteDialog"
+            maxWidth: 360
+            title: I18n.t("Sửa ghi chú", "Edit note")
+            okText: I18n.t("Lưu", "Save")
+            okEnabled: TextUtils.trimmed(noteField.text) !== "" && TextUtils.trimmed(noteField.text) !== pinDetailPopup.fullText
+            onAboutToShow: noteField.text = pinDetailPopup.fullText
+            onAccepted: {
+                ZaloClient.editNote(pinDetailPopup.pinView.topicId, noteField.text);
+                pinDetailPopup.close();
+            }
+            ZTextField {
+                id: noteField
+                Layout.fillWidth: true
+                placeholderText: I18n.t("Nội dung ghi chú", "Note text")
             }
         }
     }

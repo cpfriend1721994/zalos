@@ -44,7 +44,6 @@ Item {
                 source: tile.sticker ? "" : tile.media.mediaUrl
                 animatedSource: tile.sticker ? "" : tile.media.animatedUrl
                 errorGlyph: false
-                sourceSize.width: 320
             }
             ColumnLayout {
                 objectName: "mediaRunExpiredHint"

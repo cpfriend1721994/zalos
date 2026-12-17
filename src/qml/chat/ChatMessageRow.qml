@@ -331,7 +331,10 @@ Item {
                         enabled: msgRow.isSystem && extraView.hasReminderEvent
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: ZaloClient.ui.showConversationInfo = true
+                        onClicked: {
+                            ZaloClient.ui.showConversationInfo = true;
+                            if (extraView.reminderEventId !== "") ZaloClient.openReminderDetail(extraView.reminderEventId);
+                        }
                     }
                 }
 
@@ -911,8 +914,8 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
                             color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlueLight
-                            selectedTextColor: ThemeManager.textColor
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             Component.onCompleted: selectEdit.forceActiveFocus()
                             onActiveFocusChanged: {
                                 if (!selectEdit.activeFocus) msgRow.selectingText = false;

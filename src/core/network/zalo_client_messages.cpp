@@ -304,14 +304,19 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 }
 
 void ZaloClient::settleOwnReplies(const QHash<QString, qulonglong>& newest) {
+    QStringList ids;
     for (auto it = newest.cbegin(); it != newest.cend(); ++it) {
-        const QString& thread = it.key();
-        if (!advanceReadPoint(thread, QString::number(it.value()))) continue;
-        const int unread = incomingUnreadAfterReadPoint(thread);
-        m_conversationModel->setUnreadCount(thread, unread);
-        if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + thread);
-        if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(thread));
+        if (advanceReadPoint(it.key(), QString::number(it.value()))) ids.append(it.key());
     }
+    incomingUnreadAsync(ids, [this](QHash<QString, int> counts) {
+        for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
+            if (!m_conversationModel->contains(it.key())) continue;
+            const int unread = qMax(0, it.value());
+            m_conversationModel->setUnreadCount(it.key(), unread);
+            if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + it.key());
+            if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
+        }
+    });
 }
 
 void ZaloClient::openWelcomeScreen() {

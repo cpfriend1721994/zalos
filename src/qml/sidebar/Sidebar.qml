@@ -353,6 +353,8 @@ Rectangle {
 
                         TextInput {
                             id: searchInput
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             onTextEdited: root.pendingFirstHit = false
                             ZEditMenu {
                                 id: searchInputEditMenu

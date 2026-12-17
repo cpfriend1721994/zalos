@@ -88,6 +88,8 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression clearToken(QStringLiteral(R"re(ThemeManager\.(\w+)ClearColor\b)re"));
     const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
     const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
+    const QRegularExpression roundedOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?ZRoundedImage\s*\{\s*$)re"));
+    const QRegularExpression editOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(TextEdit|TextInput|T\.TextField|T\.TextArea)\s*\{\s*$)re"));
     const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(Text|TextEdit|TextInput)\s*\{\s*$)re"));
     const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
     const QRegularExpression bareMenu(QStringLiteral(R"re(^\s*(Menu|MenuItem|MenuSeparator)\s*\{)re"));
@@ -207,6 +209,32 @@ void TestQmlGates::qmlStyle() {
 
             if (const QRegularExpressionMatch m = bareMenu.match(line); m.hasMatch())
                 errors << QStringLiteral("%1: R13 bare %2 (use ZPopupMenu/ZMenuRow/ZMenuDivider)").arg(where, m.captured(1));
+
+            if (roundedOpen.match(line).hasMatch()) {
+                const QStringList blk = blockFrom(lines, i);
+                const qsizetype childIndent = (blk.first().size() - blk.first().trimmed().size()) + 4;
+                bool fit = false;
+                bool sized = false;
+                for (int k = 1; k < blk.size(); ++k) {
+                    const QString& b = blk[k];
+                    if (b.size() - b.trimmed().size() != childIndent) continue;
+                    if (b.contains(QStringLiteral("fillMode: Image.PreserveAspectFit"))) fit = true;
+                    if (b.trimmed().startsWith(QStringLiteral("sourceSize"))) {
+                        sized = true;
+                        if (b.contains(QStringLiteral("devicePixelRatio")))
+                            errors << QStringLiteral("%1: R24 ZRoundedImage sourceSize scaled by devicePixelRatio (Qt applies DPR; double scaling smears the rounded corners)").arg(where);
+                    }
+                }
+                if (sized && !fit)
+                    errors << QStringLiteral("%1: R24 cropped ZRoundedImage sets sourceSize (it decodes at its own rounded box; a larger decode is downscaled and smears the corners)").arg(where);
+            }
+
+            if (const QRegularExpressionMatch em = editOpen.match(line); em.hasMatch()) {
+                const QString editBody = blockFrom(lines, i).mid(1).join(QLatin1Char('\n'));
+                if (!editBody.contains(QStringLiteral("selectionColor: ThemeManager.accentColor"))
+                    || !editBody.contains(QStringLiteral("selectedTextColor: ThemeManager.selectionTextColor")))
+                    errors << QStringLiteral("%1: R23 %2 selection not themed (selectionColor: ThemeManager.accentColor + selectedTextColor: ThemeManager.selectionTextColor)").arg(where, em.captured(1));
+            }
 
             if (textOpen.match(line).hasMatch()) {
                 const QStringList blk = blockFrom(lines, i);

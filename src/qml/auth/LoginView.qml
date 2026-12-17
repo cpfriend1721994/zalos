@@ -603,6 +603,8 @@ Rectangle {
 
                                             TextInput {
                                                 id: phoneInput
+                                                selectionColor: ThemeManager.accentColor
+                                                selectedTextColor: ThemeManager.selectionTextColor
                                                 Layout.fillWidth: true
                                                 text: ""
                                                 color: ThemeManager.textColor
@@ -637,6 +639,8 @@ Rectangle {
 
                                             TextInput {
                                                 id: passInput
+                                                selectionColor: ThemeManager.accentColor
+                                                selectedTextColor: ThemeManager.selectionTextColor
                                                 Layout.fillWidth: true
                                                 text: ""
                                                 echoMode: root.showPassword ? TextInput.Normal : TextInput.Password

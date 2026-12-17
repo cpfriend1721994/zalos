@@ -1,5 +1,6 @@
 #include "epoch_time.h"
 #include "zalo_client_internal.h"
+#include "background_job.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
@@ -295,7 +296,8 @@ void ZaloClient::findUserByPhone(const QString& phone) {
 }
 
 void ZaloClient::sendFriendRequest(const QString& uid, const QString& message) {
-    m_apiClient->session()->sendFriendRequest(uid, message, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->sendFriendRequest(uid, message, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+        if (ok) setProfileFriendRequestState(uid, 1);
         emit friendRequestFinished(ok, ok ? L("Đã gửi lời mời kết bạn.", "Friend request sent.")
                                           : L("Không gửi được lời mời: ", "Couldn't send the request: ") + friendlyError(error));
     });
@@ -426,7 +428,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         m_groupVersions.remove(id);
         m_groupRosters.remove(id);
         m_groupMembersCache.remove(id);
-        if (m_offlineStore) m_offlineStore->deleteConversation(id);
+        deleteLocalHistoryAsync(id, QString(), true, [](bool) {});
         if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
         m_readOnlyThreads.remove(id);
         saveReadOnlyThreads();
@@ -459,33 +461,43 @@ void ZaloClient::deleteConversation(const QString& id) {
             const bool undoFlow = m_deleteRestore.contains(id);
             const auto restoredItem = m_deleteRestore.take(id);
             m_messageModel->removeMessagesUpTo(id, lastId);
-            bool localOk = !m_offlineStore || m_offlineStore->deleteMessagesUpTo(id, lastId);
-            if (m_messageModel->threadSize(id) > 0) {
+            const bool partial = m_messageModel->threadSize(id) > 0;
+            if (partial) {
                 if (undoFlow) m_conversationModel->upsertConversation(restoredItem);
+            } else {
+                if (id == m_currentConvId) openWelcomeScreen();
+                m_messageModel->clearThread(id);
+                m_conversationModel->removeConversation(id);
+                m_historyLoaded.remove(id);
+                m_historyExhausted.remove(id);
+                m_cloudPageState.remove(id);
+                m_markedUnread.remove(id);
+                if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
+            }
+            deleteLocalHistoryAsync(id, lastId, !partial, [this, undoFlow](bool localOk) {
                 if (!localOk) {
                     emit notice(L("Đã xóa trên Zalo nhưng chưa xóa được lịch sử trên máy.",
                                   "Deleted on Zalo, but its local history couldn't be cleared."));
                 } else if (!undoFlow) {
                     emit notice(L("Đã xóa hội thoại.", "Conversation deleted."));
                 }
-                return;
-            }
-            if (id == m_currentConvId) openWelcomeScreen();
-            m_messageModel->clearThread(id);
-            m_conversationModel->removeConversation(id);
-            m_historyLoaded.remove(id);
-            m_historyExhausted.remove(id);
-            m_cloudPageState.remove(id);
-            m_markedUnread.remove(id);
-            if (m_offlineStore && !m_offlineStore->deleteConversation(id)) localOk = false;
-            if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
-            if (!localOk) {
-                emit notice(L("Đã xóa trên Zalo nhưng chưa xóa được lịch sử trên máy.",
-                              "Deleted on Zalo, but its local history couldn't be cleared."));
-            } else if (!undoFlow) {
-                emit notice(L("Đã xóa hội thoại.", "Conversation deleted."));
-            }
+            });
         });
+}
+
+void ZaloClient::deleteLocalHistoryAsync(const QString& convId, const QString& lastMsgId, bool wholeConversation,
+                                         std::function<void(bool)> done) {
+    if (!m_offlineStore) {
+        QMetaObject::invokeMethod(this, [done]() { done(true); }, Qt::QueuedConnection);
+        return;
+    }
+    const QString path = m_offlineStore->databasePath();
+    runInBackground<bool>(
+        this,
+        [path, convId, lastMsgId, wholeConversation]() {
+            return Offline::ZaloOfflineStore::deleteMessagesUpToAt(path, convId, lastMsgId, wholeConversation);
+        },
+        [done](bool ok) { done(ok); });
 }
 
 void ZaloClient::deleteConversationWithUndo(const QString& id) {

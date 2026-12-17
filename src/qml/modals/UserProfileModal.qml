@@ -86,10 +86,10 @@ Item {
         }
     }
     property bool friendRequestPending: false
-    property string friendRequestTarget: ""
-    property string friendRequestSentTo: ""
     property string nameInkHex: ""
     readonly property color profileNameInk: root.nameInkHex !== "" ? root.nameInkHex : ThemeManager.textColor
+    readonly property bool nameOnCover: ZaloClient.profileCover !== ""
+    readonly property color profileNameHalo: ZaloClient.coverHaloFor(root.profileNameInk)
 
     function refreshNameTone(): void {
         if (ZaloClient.profileCover === "" || !profileNameField.visible) {
@@ -97,9 +97,10 @@ Item {
             return;
         }
         const pos = profileNameField.mapToItem(coverBackdrop, 0, 0);
+        const textWidth = Math.min(profileNameField.width, profileNameField.contentWidth);
         root.nameInkHex = ZaloClient.coverInkFor(ZaloClient.profileCover, Math.round(coverBackdrop.width),
                                                  Math.round(coverBackdrop.height), Math.round(pos.x), Math.round(pos.y),
-                                                 Math.round(profileNameField.width), Math.round(profileNameField.height));
+                                                 Math.round(textWidth), Math.round(profileNameField.contentHeight));
     }
 
     Connections {
@@ -118,8 +119,6 @@ Item {
             if (!root.friendRequestPending)
                 return;
             root.friendRequestPending = false;
-            if (ok)
-                root.friendRequestSentTo = root.friendRequestTarget;
             ZaloClient.showNotice(message);
         }
     }
@@ -298,6 +297,10 @@ Item {
             anchors.top: card.top
             anchors.left: card.left
             anchors.right: card.right
+            anchors.topMargin: card.border.width
+            anchors.leftMargin: card.border.width
+            anchors.rightMargin: card.border.width
+            readonly property real innerRadius: Math.max(0, card.radius - card.border.width)
             property real actionsBottom: 0
             onWidthChanged: root.refreshNameTone()
             onHeightChanged: root.refreshNameTone()
@@ -329,8 +332,10 @@ Item {
             }
 
             Rectangle {
-                anchors.fill: parent
-                radius: card.radius
+                anchors.fill: coverBackdrop
+                visible: ZaloClient.profileCover === ""
+                topLeftRadius: coverBackdrop.innerRadius
+                topRightRadius: coverBackdrop.innerRadius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: ThemeManager.isDarkMode ? ThemeManager.surfaceColor : Theme.zaloBlue }
                     GradientStop { position: 1.0; color: ThemeManager.isDarkMode ? ThemeManager.cardBackgroundColor : Theme.zaloBlueHover }
@@ -338,11 +343,12 @@ Item {
             }
 
             ZRoundedImage {
-                anchors.fill: parent
-                radius: card.radius
+                anchors.fill: coverBackdrop
+                radius: coverBackdrop.innerRadius
+                topOnly: true
+                errorGlyph: false
                 visible: ZaloClient.profileCover !== ""
                 source: ZaloClient.profileCover
-                sourceSize.width: Math.max(1, Math.min(4096, Math.round(width * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
             }
         }
@@ -534,15 +540,31 @@ Item {
                             readOnly: true
                             selectByMouse: true
                             onYChanged: root.refreshNameTone()
+                            onContentWidthChanged: root.refreshNameTone()
                             text: ZaloClient.profileDisplayName !== ""
                                   ? ZaloClient.profileDisplayName
                                   : I18n.t("Người dùng Zalo", "Zalo User")
                             font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontTitleLarge
-                            color: root.profileNameInk
-                            selectionColor: Theme.zaloBlueLight
+                            color: Qt.alpha(root.profileNameInk, root.nameOnCover ? 0 : 1)
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
+
+                            Text {
+                                anchors.fill: profileNameField
+                                z: -1
+                                visible: root.nameOnCover
+                                textFormat: Text.PlainText
+                                renderType: Text.QtRendering
+                                text: profileNameField.text
+                                font: profileNameField.font
+                                wrapMode: Text.Wrap
+                                color: root.profileNameInk
+                                style: Text.Outline
+                                styleColor: root.profileNameHalo
+                            }
                         }
 
                         Rectangle {
@@ -631,7 +653,8 @@ Item {
                                 font.pixelSize: Theme.fontBody
                                 font.italic: !statusCard.hasStatus
                                 color: statusCard.hasStatus ? ThemeManager.textColor : ThemeManager.placeholderColor
-                                selectionColor: Theme.zaloBlueLight
+                                selectionColor: ThemeManager.accentColor
+                                selectedTextColor: ThemeManager.selectionTextColor
                                 wrapMode: TextEdit.Wrap
 
                                 MouseArea {
@@ -777,17 +800,25 @@ Item {
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
-                        variant: "primary"
-                        iconName: root.friendRequestSentTo === ZaloClient.profileUserId ? "user_check" : "user_add"
-                        enabled: !root.friendRequestPending && root.friendRequestSentTo !== ZaloClient.profileUserId
-                        text: root.friendRequestSentTo === ZaloClient.profileUserId
-                              ? I18n.t("Đã gửi lời mời", "Request sent")
-                              : I18n.t("Kết bạn", "Add friend")
+                        variant: ZaloClient.profileFriendRequestState === 1 ? "tonal" : "primary"
+                        iconName: ZaloClient.profileFriendRequestState === 0 ? "user_add" : "user_check"
+                        enabled: !root.friendRequestPending
+                        text: ZaloClient.profileFriendRequestState === 2
+                              ? I18n.t("Đồng ý kết bạn", "Accept request")
+                              : ZaloClient.profileFriendRequestState === 1
+                                ? I18n.t("Thu hồi lời mời", "Cancel request")
+                                : I18n.t("Kết bạn", "Add friend")
                         onClicked: {
-                            root.friendRequestTarget = ZaloClient.profileUserId;
-                            root.friendRequestPending = true;
-                            ZaloClient.sendFriendRequest(ZaloClient.profileUserId,
-                                I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
+                            const uid = ZaloClient.profileUserId;
+                            if (ZaloClient.profileFriendRequestState === 2) {
+                                ZaloClient.acceptFriendRequest(uid);
+                            } else if (ZaloClient.profileFriendRequestState === 1) {
+                                ZaloClient.cancelSentFriendRequest(uid);
+                            } else {
+                                root.friendRequestPending = true;
+                                ZaloClient.sendFriendRequest(uid,
+                                    I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
+                            }
                         }
                     }
 
@@ -903,7 +934,8 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlueLight
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
                         }
                     }
@@ -932,7 +964,8 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlueLight
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
                         }
 
@@ -991,7 +1024,8 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlueLight
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
                         }
                     }
@@ -1020,7 +1054,8 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBody
                             color: ThemeManager.textColor
-                            selectionColor: Theme.zaloBlueLight
+                            selectionColor: ThemeManager.accentColor
+                            selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
                         }
                     }

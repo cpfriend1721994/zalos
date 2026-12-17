@@ -89,10 +89,7 @@ Rectangle {
 
     function showSearchHit(): void {
         const id = root.searchFocusId;
-        if (id === "" || !ZaloClient.revealMessage(id)) return;
-        messageList.stickToBottom = false;
-        root.revealMessageAtRow(ZaloClient.messageModel.rowOfMessage(id));
-        root.flashMessage(id);
+        if (id !== "") root.startReveal("search", id, "", "");
     }
     property string menuMessageId: ""
     property string menuMessageText: ""
@@ -398,25 +395,62 @@ Rectangle {
     }
 
     property string flashMsgId: ""
-    function jumpToMessage(msgId: string, cliMsgId: string): bool {
-        ZaloClient.revealMessage(msgId);
-        let row = ZaloClient.messageModel.rowOfMessage(msgId);
-        if (row < 0 && cliMsgId !== "") {
-            ZaloClient.revealMessage(cliMsgId);
-            row = ZaloClient.messageModel.rowOfMessage(cliMsgId);
-        }
-        if (row < 0) {
-            const notice = I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
-                                  "This message is not in the history stored on this device.");
-            ZaloClient.showNotice(notice);
-            return false;
-        }
+    property string revealKind: ""
+    property string revealMsgId: ""
+    property string revealCliMsgId: ""
+    property string revealAction: ""
+    property int reactionBudget: 0
+    function jumpToMessage(msgId: string, cliMsgId: string, action: string): void {
+        root.startReveal("jump", msgId, cliMsgId, action);
+    }
+    function startReveal(kind: string, msgId: string, cliMsgId: string, action: string): void {
+        root.revealKind = kind;
+        root.revealMsgId = msgId;
+        root.revealCliMsgId = cliMsgId;
+        root.revealAction = action;
+        ZaloClient.requestReveal(msgId);
+    }
+    function showRevealedRow(row: int, msgId: string): void {
         messageList.stickToBottom = false;
         root.revealMessageAtRow(row);
         const rowMsgId = ZaloClient.messageModel.messageIdAt(row);
-        const flashId = rowMsgId !== "" ? rowMsgId : msgId;
-        root.flashMessage(flashId);
-        return true;
+        root.flashMessage(rowMsgId !== "" ? rowMsgId : msgId);
+    }
+    function onRevealDone(msgId: string, outcome: int): void {
+        if (root.revealKind === "" || msgId !== root.revealMsgId) return;
+        const kind = root.revealKind;
+        const row = ZaloClient.messageModel.rowOfMessage(msgId);
+        if (row < 0 && kind === "jump" && root.revealCliMsgId !== "") {
+            root.revealMsgId = root.revealCliMsgId;
+            root.revealCliMsgId = "";
+            ZaloClient.requestReveal(root.revealMsgId);
+            return;
+        }
+        root.revealKind = "";
+        if (kind === "reaction") {
+            if (row >= 0) root.showRevealedRow(row, msgId);
+            else if (root.reactionBudget > 0) {
+                root.reactionBudget -= 1;
+                root.nextReactionStep();
+            }
+            return;
+        }
+        if (row < 0) {
+            if (kind === "jump") {
+                ZaloClient.showNotice(I18n.t("Tin nhắn này không có trong lịch sử đã lưu trên máy.",
+                                             "This message is not in the history stored on this device."));
+            }
+            return;
+        }
+        if (kind === "found") root.foundMsgId = ZaloClient.messageModel.messageIdAt(row) || msgId;
+        root.showRevealedRow(row, msgId);
+        if (kind !== "jump") return;
+        if (root.revealAction === "closePin") {
+            pinDetailPopup.close();
+            pinBar.expanded = false;
+        } else if (root.revealAction === "collapsePin") {
+            pinBar.expanded = false;
+        }
     }
     function flashMessage(msgId: string): void {
         root.flashMsgId = "";
@@ -425,10 +459,7 @@ Rectangle {
     }
     Timer { id: flashTimer; interval: 900; onTriggered: root.flashMsgId = "" }
     property string foundMsgId: ""
-    function revealSearchResult(msgId: string): void {
-        if (root.jumpToMessage(msgId, "")) root.foundMsgId = ZaloClient.messageModel.messageIdAt(ZaloClient.messageModel.rowOfMessage(msgId)) || msgId;
-    }
-    Timer { id: revealSearchTimer; property string msgId: ""; interval: 0; onTriggered: root.revealSearchResult(msgId) }
+    Timer { id: revealSearchTimer; property string msgId: ""; interval: 0; onTriggered: root.startReveal("found", msgId, "", "") }
 
     function revealMessageAtRow(row: int): void {
         root.revealMessageAttempt(row, 0);
@@ -459,21 +490,15 @@ Rectangle {
     }
     Timer { id: revealRetryTimer; property int row: 0; property int attempt: 0; interval: 0; onTriggered: root.revealMessageAttempt(row, attempt) }
 
-    function revealReactionTarget(msgId: string): bool {
-        ZaloClient.revealMessage(msgId);
-        const row = ZaloClient.messageModel.rowOfMessage(msgId);
-        ZaloClient.markReactionsSeen(msgId);
-        if (row < 0) return false;
-        messageList.stickToBottom = false;
-        root.revealMessageAtRow(row);
-        root.flashMessage(msgId);
-        return true;
-    }
     function goToNextUnreadReaction(): void {
-        for (let attempt = 0; attempt < 20; ++attempt) {
-            const id = root.nextUnreadReactionId();
-            if (id === "" || root.revealReactionTarget(id)) return;
-        }
+        root.reactionBudget = 20;
+        root.nextReactionStep();
+    }
+    function nextReactionStep(): void {
+        const id = root.nextUnreadReactionId();
+        if (id === "") return;
+        root.startReveal("reaction", id, "", "");
+        ZaloClient.markReactionsSeen(id);
     }
     Connections {
         target: ZaloClient.messageSearch
@@ -484,7 +509,8 @@ Rectangle {
     Connections {
         target: ZaloClient
         function onReactionJumpRequested(msgId: string): void {
-            root.revealReactionTarget(msgId);
+            root.startReveal("reactionJump", msgId, "", "");
+            ZaloClient.markReactionsSeen(msgId);
         }
     }
 
@@ -682,6 +708,7 @@ Rectangle {
     Connections {
         target: ZaloClient
         function onRevealRequested(msgId: string): void { revealSearchTimer.msgId = msgId; revealSearchTimer.restart(); }
+        function onRevealFinished(msgId: string, outcome: int): void { root.onRevealDone(msgId, outcome); }
         function onSwipeBackRequested(): void { root.compactBack(); }
         function onCurrentConversationChanged(): void {
             root.foundMsgId = "";
@@ -954,7 +981,7 @@ Rectangle {
                 shown: messageList.count > 0 && ZaloClient.currentMentionIds.length > 0
                 onClicked: {
                     const id = ZaloClient.currentMentionIds[0];
-                    root.jumpToMessage(id, "");
+                    root.jumpToMessage(id, "", "");
                     ZaloClient.consumeMention(id);
                 }
             }
@@ -1209,7 +1236,7 @@ Rectangle {
                     onOpenReactionDetailsRequested: function(msgId: string, anchor: Item): void { root.openReactionDetails(msgId, anchor); }
                     onOpenSeenDetailsRequested: function(uids: var): void { root.openSeenDetails(uids); }
                     onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
-                    onJumpToMessageRequested: function(msgId: string, cliMsgId: string): void { root.jumpToMessage(msgId, cliMsgId); }
+                    onJumpToMessageRequested: function(msgId: string, cliMsgId: string): void { root.jumpToMessage(msgId, cliMsgId, ""); }
                 }
             }
 
@@ -1233,7 +1260,7 @@ Rectangle {
             visible: ZaloClient.replyTarget.id !== undefined
             onJumpRequested: {
                 if (ZaloClient.replyTarget.id)
-                    root.jumpToMessage(ZaloClient.replyTarget.id, "");
+                    root.jumpToMessage(ZaloClient.replyTarget.id, "", "");
             }
             onCancelRequested: ZaloClient.clearReplyTarget()
         }
@@ -1289,6 +1316,48 @@ Rectangle {
             onStickerPicked: function(sticker: var): void {
                 ZaloClient.stickers.send(sticker);
                 msgInput.forceActiveFocus();
+            }
+        }
+
+        Rectangle {
+            id: phoneCardSuggest
+            objectName: "phoneCardSuggest"
+            Layout.fillWidth: true
+            visible: ZaloClient.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
+            Layout.preferredHeight: visible ? Theme.dp(48) : 0
+            radius: Theme.dp(8)
+            color: ThemeManager.inputFillColor
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.dp(10)
+                anchors.rightMargin: Theme.dp(6)
+                spacing: Theme.dp(8)
+                ZAvatar {
+                    size: 32
+                    avatarUrl: ZaloClient.phoneCardAvatar
+                    name: ZaloClient.phoneCardName
+                }
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Gửi danh thiếp của ", "Send the contact card of ") + ZaloClient.phoneCardName
+                    elide: Text.ElideRight
+                }
+                ZButton {
+                    objectName: "phoneCardSend"
+                    variant: "primary"
+                    iconName: "contact_card"
+                    text: I18n.t("Gửi", "Send")
+                    onClicked: {
+                        if (ZaloClient.sendPhoneCardSuggestion()) msgInput.clear();
+                        msgInput.forceActiveFocus();
+                    }
+                }
+                ZIconButton {
+                    objectName: "phoneCardDismiss"
+                    iconName: "close"
+                    tooltip: I18n.t("Bỏ qua", "Dismiss")
+                    onClicked: ZaloClient.dismissPhoneCardSuggestion()
+                }
             }
         }
 
@@ -1556,7 +1625,10 @@ Rectangle {
                                 onTextChanged: {
                                     root.updateSuggestions();
                                     root.refreshBankHint();
-                                    if (msgInput.preeditText === "") ZaloClient.updateStickerSuggestions(msgInput.text);
+                                    if (msgInput.preeditText === "") {
+                                        ZaloClient.updateStickerSuggestions(msgInput.text);
+                                        ZaloClient.updatePhoneCardSuggestion(msgInput.text);
+                                    }
                                     if (!root.loadingDraft) {
                                         draftSaveTimer.restart();
                                         if (msgInput.activeFocus && (msgInput.text !== "" || msgInput.preeditText !== "")) {
@@ -1864,10 +1936,7 @@ Rectangle {
             hostWidth: root.width
             hostHeight: root.height
             onJumpRequested: function(msgId: string, cliMsgId: string): void {
-                if (root.jumpToMessage(msgId, cliMsgId)) {
-                    pinDetailPopup.close();
-                    pinBar.expanded = false;
-                }
+                root.jumpToMessage(msgId, cliMsgId, "closePin");
             }
             onCopyRequested: function(text: string): void {
                 root.copyPinText(text);
@@ -1952,8 +2021,7 @@ Rectangle {
                         label: I18n.t("Xem trong chat", "Show in chat")
                         onTriggered: {
                             pinItemMenu.close();
-                            if (root.jumpToMessage(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId))
-                                pinBar.expanded = false;
+                            root.jumpToMessage(pinItemMenu.topicMsgId, pinItemMenu.topicCliMsgId, "collapsePin");
                         }
                     }
                     ZMenuRow {

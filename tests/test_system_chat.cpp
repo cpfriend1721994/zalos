@@ -204,6 +204,49 @@ private slots:
         }
     }
 
+    void testChunkedDeleteAndRevealOnWorkerConnection() {
+        using Zalos::Core::Models::MessageItem;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore store(path);
+            QVERIFY(store.isDatabaseOpen());
+            for (int i = 1; i <= 1200; ++i) {
+                MessageItem m;
+                m.id = QString::number(100000 + i);
+                m.text = QStringLiteral("Chunk fixture %1").arg(i);
+                m.messageType = QStringLiteral("text");
+                m.senderName = QStringLiteral("Fixture");
+                m.ts = 2000 + i;
+                store.saveMessage(QStringLiteral("u-chunk"), m);
+            }
+            QCOMPARE(store.loadMessages(QStringLiteral("u-chunk"), nullptr, 5000).size(), 1200);
+        }
+        const qint64 oldest = 3201;
+        const auto near = ZaloOfflineStore::planRevealAt(path, QStringLiteral("u-chunk"), QStringLiteral("100900"), oldest, 5000);
+        QCOMPARE(int(near.outcome), int(ZaloOfflineStore::RevealPlan::Outcome::Ready));
+        bool found = false;
+        for (const auto& row : near.rows) found = found || row.id == QStringLiteral("100900");
+        QVERIFY(found);
+        const auto far = ZaloOfflineStore::planRevealAt(path, QStringLiteral("u-chunk"), QStringLiteral("100010"), oldest, 100);
+        QCOMPARE(int(far.outcome), int(ZaloOfflineStore::RevealPlan::Outcome::TooFar));
+        QCOMPARE(ZaloOfflineStore::countIncomingAfterAt(path, QVector<QPair<QString, qulonglong>>{{QStringLiteral("u-chunk"), 100600ULL}})
+                     .first(), 600);
+        QVERIFY(ZaloOfflineStore::deleteMessagesUpToAt(path, QStringLiteral("u-chunk"), QStringLiteral("100600"), false));
+        {
+            ZaloOfflineStore store(path);
+            const auto rest = store.loadMessages(QStringLiteral("u-chunk"), nullptr, 5000);
+            QCOMPARE(rest.size(), 600);
+            QCOMPARE(rest.first().id, QStringLiteral("100601"));
+        }
+        QVERIFY(ZaloOfflineStore::deleteConversationAt(path, QStringLiteral("u-chunk")));
+        {
+            ZaloOfflineStore store(path);
+            QVERIFY(store.loadMessages(QStringLiteral("u-chunk"), nullptr, 5000).isEmpty());
+        }
+    }
+
     void testOfflineBackfillResumesAtChunkBoundary() {
         using Zalos::Core::Models::MessageItem;
         QTemporaryDir dir;
@@ -242,7 +285,9 @@ private slots:
         limited.maxChunks = -1;
         QCOMPARE(int(runOfflineBackfill(path, limited)), int(BackfillOutcome::Complete));
         QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_version';")).first().first().toString(),
-                 QStringLiteral("1"));
+                 QStringLiteral("2"));
+        QCOMPARE(fixtureRows(path, QStringLiteral("SELECT sql FROM sqlite_master WHERE name = 'messages_fts';")).first().first().toString()
+                     .contains(QStringLiteral("prefix = '2 3'")), true);
         QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
         QCOMPARE(fixtureRows(path, QStringLiteral("SELECT name FROM sqlite_master WHERE type = 'index' "
                                                   "AND name = 'idx_messages_ts';")).size(), 1);
@@ -271,7 +316,7 @@ private slots:
             QCOMPARE(reopened.searchMessages(QStringLiteral("resume")).size(), 19);
         }
         QCOMPARE(fixtureRows(path, QStringLiteral("SELECT value FROM meta WHERE key = 'fts_version';")).first().first().toString(),
-                 QStringLiteral("1"));
+                 QStringLiteral("2"));
         QCOMPARE(actualFtsRows(path), expectedFtsRows(path));
     }
 
@@ -1314,31 +1359,31 @@ private slots:
         };
 
         client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4101", "u-cold-a", 3)}}});
-        QCOMPARE(unread("u-cold-a"), 3);
+        QTRY_COMPARE(unread("u-cold-a"), 3);
 
         emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-b"}, {"lastMsgId", "4201"}}});
         client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4201", "u-cold-b", 3)}}});
-        QCOMPARE(unread("u-cold-b"), 0);
+        QTRY_COMPARE(unread("u-cold-b"), 0);
 
         client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4301", "u-cold-c", 0),
                                                                         incoming("4302", "u-cold-c", 0)}}});
-        QCOMPARE(unread("u-cold-c"), 0);
+        QTRY_COMPARE(unread("u-cold-c"), 0);
         emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-c"}, {"lastMsgId", "4300"}}});
         client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4303", "u-cold-c", 0)}}});
-        QCOMPARE(unread("u-cold-c"), 3);
+        QTRY_COMPARE(unread("u-cold-c"), 3);
 
         emit session->messagesReceived(QJsonArray{incoming("4401", "u-cold-d", 0), incoming("4402", "u-cold-d", 0)}, false, false);
-        QCOMPARE(unread("u-cold-d"), 2);
+        QTRY_COMPARE(unread("u-cold-d"), 2);
         emit session->messagesReceived(QJsonArray{mine("4403", "u-cold-d")}, false, false);
-        QCOMPARE(unread("u-cold-d"), 0);
+        QTRY_COMPARE(unread("u-cold-d"), 0);
         QCOMPARE(client.readPointForTesting("u-cold-d"), 4403ULL);
         emit session->messagesReceived(QJsonArray{incoming("4402", "u-cold-d", 0)}, false, false);
-        QCOMPARE(unread("u-cold-d"), 0);
+        QTRY_COMPARE(unread("u-cold-d"), 0);
 
         emit session->messagesReceived(QJsonArray{incoming("4601", "u-cold-e", 0)}, false, false);
-        QCOMPARE(unread("u-cold-e"), 1);
+        QTRY_COMPARE(unread("u-cold-e"), 1);
         emit session->messagesReceived(QJsonArray{mine("4600", "u-cold-e")}, false, false);
-        QCOMPARE(unread("u-cold-e"), 1);
+        QTRY_COMPARE(unread("u-cold-e"), 1);
         QCOMPARE(client.readPointForTesting("u-cold-e"), 4600ULL);
     }
 
@@ -1374,26 +1419,26 @@ private slots:
         client.ingestPreloadForTesting(QJsonObject{
             {"msgs", QJsonArray{incoming("5101", "u-cs-a"), incoming("5102", "u-cs-a")}},
             {"clearUnreads", QJsonArray{clearAt("u-cs-a", "5000")}}});
-        QCOMPARE(unread("u-cs-a"), 2);
+        QTRY_COMPARE(unread("u-cs-a"), 2);
         QCOMPARE(client.readPointForTesting("u-cs-a"), 5000ULL);
 
         emit session->readPointsReceived(QJsonArray{clearAt("u-cs-b", "5200")});
         client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("5199", "u-cs-b"), incoming("5201", "u-cs-b"),
                                                                         incoming("5202", "u-cs-b")}}});
-        QCOMPARE(unread("u-cs-b"), 2);
+        QTRY_COMPARE(unread("u-cs-b"), 2);
 
         client.ingestPreloadForTesting(QJsonObject{
             {"msgs", QJsonArray{incoming("5301", "u-cs-c"), incoming("5302", "u-cs-c")}},
             {"clearUnreads", QJsonArray{clearAt("u-cs-c", "5302")}}});
-        QCOMPARE(unread("u-cs-c"), 0);
+        QTRY_COMPARE(unread("u-cs-c"), 0);
 
         emit session->messagesReceived(QJsonArray{incoming("5401", "u-cs-d"), incoming("5402", "u-cs-d")}, false, false);
-        QCOMPARE(unread("u-cs-d"), 2);
+        QTRY_COMPARE(unread("u-cs-d"), 2);
         emit session->messagesReceived(QJsonArray{mine("5403", "u-cs-d")}, false, false);
-        QCOMPARE(unread("u-cs-d"), 0);
+        QTRY_COMPARE(unread("u-cs-d"), 0);
         QCOMPARE(client.readPointForTesting("u-cs-d"), 5403ULL);
         emit session->messagesReceived(QJsonArray{incoming("5402", "u-cs-d")}, false, false);
-        QCOMPARE(unread("u-cs-d"), 0);
+        QTRY_COMPARE(unread("u-cs-d"), 0);
     }
 
     void testRestartUnreadStoredRowsAndLiveReplay() {
@@ -1428,20 +1473,20 @@ private slots:
                                                         QJsonObject{{"idTo", "u-rs-b"}, {"lastMsgId", "9200"}}});
             emit session->messagesReceived(QJsonArray{incoming("9101", "u-rs-a", 0)}, false, false);
             emit session->messagesReceived(QJsonArray{incoming("9201", "u-rs-b", 0)}, false, false);
-            QCOMPARE(unreadOf(client, "u-rs-a"), 1);
-            QCOMPARE(unreadOf(client, "u-rs-b"), 1);
+            QTRY_COMPARE(unreadOf(client, "u-rs-a"), 1);
+            QTRY_COMPARE(unreadOf(client, "u-rs-b"), 1);
         }
         {
             ZaloClient client;
             client.setMyUidForTesting(QStringLiteral("u-me"));
             client.openOfflineCacheForTesting(owner);
-            QCOMPARE(unreadOf(client, "u-rs-a"), 1);
+            QTRY_COMPARE(unreadOf(client, "u-rs-a"), 1);
             client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9102", "u-rs-a", 0)}}});
-            QCOMPARE(unreadOf(client, "u-rs-a"), 2);
+            QTRY_COMPARE(unreadOf(client, "u-rs-a"), 2);
             client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
-            QCOMPARE(unreadOf(client, "u-rs-b"), 2);
+            QTRY_COMPARE(unreadOf(client, "u-rs-b"), 2);
             client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
-            QCOMPARE(unreadOf(client, "u-rs-b"), 2);
+            QTRY_COMPARE(unreadOf(client, "u-rs-b"), 2);
         }
         {
             ZaloClient client;
@@ -1449,23 +1494,23 @@ private slots:
             client.openOfflineCacheForTesting(owner);
             ZS* session = client.apiClient()->session();
             client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9302", "u-rs-c", 0)}}});
-            QCOMPARE(unreadOf(client, "u-rs-c"), 0);
+            QTRY_COMPARE(unreadOf(client, "u-rs-c"), 0);
             emit session->messagesReceived(QJsonArray{incoming("9301", "u-rs-c", 0), incoming("9302", "u-rs-c", 0)}, false, false);
-            QCOMPARE(unreadOf(client, "u-rs-c"), 2);
+            QTRY_COMPARE(unreadOf(client, "u-rs-c"), 2);
             emit session->messagesReceived(QJsonArray{incoming("9302", "u-rs-c", 0)}, false, false);
-            QCOMPARE(unreadOf(client, "u-rs-c"), 2);
+            QTRY_COMPARE(unreadOf(client, "u-rs-c"), 2);
 
             client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9402", "u-rs-d", 0)}}});
-            QCOMPARE(unreadOf(client, "u-rs-d"), 0);
+            QTRY_COMPARE(unreadOf(client, "u-rs-d"), 0);
             emit session->messagesReceived(QJsonArray{incoming("9401", "u-rs-d", 0), incoming("9402", "u-rs-d", 0)}, false, false);
-            QCOMPARE(unreadOf(client, "u-rs-d"), 2);
+            QTRY_COMPARE(unreadOf(client, "u-rs-d"), 2);
 
             client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9502", "u-rs-e", 0)}}});
-            QCOMPARE(unreadOf(client, "u-rs-e"), 0);
+            QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
             emit session->messagesReceived(QJsonArray{mine("9503", "u-rs-e")}, false, false);
-            QCOMPARE(unreadOf(client, "u-rs-e"), 0);
+            QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
             emit session->messagesReceived(QJsonArray{incoming("9502", "u-rs-e", 0)}, false, false);
-            QCOMPARE(unreadOf(client, "u-rs-e"), 0);
+            QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
         }
     }
 
@@ -1544,10 +1589,10 @@ private slots:
             QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8802), 1);
             QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8803), 0);
             QCOMPARE(reloaded.messageModel()->threadSize(QStringLiteral("u-rp-a")), 0);
-            QCOMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 1);
+            QTRY_COMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 1);
             emit reloaded.apiClient()->session()->readPointsReceived(
                 QJsonArray{QJsonObject{{"idTo", "u-rp-a"}, {"lastMsgId", "8803"}, {"isGroup", 0}}});
-            QCOMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 0);
+            QTRY_COMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 0);
             reloaded.offlineStore()->clearCache();
             ZaloClient wiped;
             wiped.openOfflineCacheForTesting(owner);
@@ -1772,15 +1817,15 @@ private slots:
 
         client.setWindowViewing(false);
         emit session->messagesReceived(QJsonArray{incoming("5102")}, false, false);
-        QCOMPARE(unread(), 1);
+        QTRY_COMPARE(unread(), 1);
         QVERIFY(client.readPointForTesting(QStringLiteral("u-view")) < 5102ULL);
 
         client.setWindowViewing(true);
-        QCOMPARE(unread(), 0);
+        QTRY_COMPARE(unread(), 0);
         QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5102ULL);
 
         emit session->messagesReceived(QJsonArray{incoming("5103")}, false, false);
-        QCOMPARE(unread(), 0);
+        QTRY_COMPARE(unread(), 0);
         QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5103ULL);
     }
 
@@ -1919,7 +1964,7 @@ private slots:
         chatArea->setProperty("searchCursor", 0);
         QMetaObject::invokeMethod(chatArea, "showSearchHit");
         QVERIFY(!chatArea->property("searchFocusId").toString().isEmpty());
-        QVERIFY(!list->property("stickToBottom").toBool());
+        QTRY_VERIFY(!list->property("stickToBottom").toBool());
         chatArea->setProperty("searchHits", QStringList{});
         chatArea->setProperty("searchCursor", -1);
         QMetaObject::invokeMethod(list, "scrollToEnd");
@@ -2014,7 +2059,10 @@ private slots:
 
         window->resize(1100, 700);
         QTest::qWait(200);
-        const QVariantList hits = client.searchConversationHits(QStringLiteral("Fixture line 12"));
+        QSignalSpy hitsSpy(&client, &ZaloClient::conversationHitsReady);
+        client.requestConversationHits(QStringLiteral("Fixture line 12"));
+        QTRY_COMPARE(hitsSpy.count(), 1);
+        const QVariantList hits = hitsSpy.takeFirst().at(0).toList();
         QVERIFY(hits.size() >= 2);
         for (int i = 1; i < hits.size(); ++i)
             QVERIFY(hits.at(i - 1).toMap().value("ts").toLongLong() <= hits.at(i).toMap().value("ts").toLongLong());
@@ -2023,7 +2071,6 @@ private slots:
             QVERIFY(hit.value("text").toString().contains(QStringLiteral("12")));
             QVERIFY(!hit.value("senderName").toString().isEmpty());
         }
-        QCOMPARE(client.searchConversationMessages(QStringLiteral("Fixture line 12")).size(), hits.size());
         QMetaObject::invokeMethod(chatArea, "openSearch");
         auto* searchInput = window->findChild<QQuickItem*>("inChatSearchInput");
         QVERIFY(searchInput != nullptr);
@@ -2032,6 +2079,7 @@ private slots:
         auto* resultsButton = window->findChild<QQuickItem*>("searchResultsButton");
         QVERIFY(resultsButton != nullptr);
         QTRY_VERIFY(resultsButton->isVisible());
+        QTest::qWait(300);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           resultsButton->mapToScene(QPointF(resultsButton->width() / 2, resultsButton->height() / 2)).toPoint());
         auto* resultsList = window->findChild<QQuickItem*>("searchResultsList");

@@ -230,6 +230,7 @@ Item {
                         font.pixelSize: Theme.fontBody
                         color: ThemeManager.textColor
                         selectionColor: ThemeManager.accentColor
+                        selectedTextColor: ThemeManager.selectionTextColor
                         selectByMouse: true
                         clip: true
                         Keys.onDownPressed: function(event: KeyEvent): void {

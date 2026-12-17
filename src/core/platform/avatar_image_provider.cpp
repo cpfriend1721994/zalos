@@ -29,7 +29,10 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
+#include <vector>
 
 namespace Zalos::Core::Platform {
 
@@ -74,6 +77,9 @@ struct RoundSpec {
     bool topOnly{false};
     bool crop{true};
     QSize boxSize;
+    int blur{0};
+    QRgb tint{0};
+    int tintContrast{0};
 };
 
 QString parseRoundId(const QString& id, bool circular, RoundSpec* out) {
@@ -82,7 +88,7 @@ QString parseRoundId(const QString& id, bool circular, RoundSpec* out) {
     const int slash = id.indexOf(QLatin1Char('/'));
     if (slash <= 3) return id;
     const QStringList parts = id.mid(3, slash - 3).split(QLatin1Char(':'));
-    if (parts.size() != 4) return id;
+    if (parts.size() != 4 && parts.size() != 5 && parts.size() != 7) return id;
     bool okR = false;
     const int r = parts[0].toInt(&okR);
     const int topOnly = parts[1].toInt();
@@ -93,11 +99,23 @@ QString parseRoundId(const QString& id, bool circular, RoundSpec* out) {
     const int bw = parts[3].left(xPos).toInt(&okW);
     const int bh = parts[3].mid(xPos + 1).toInt(&okH);
     if (!okW || !okH) return id;
+    bool okB = true;
+    const int blur = parts.size() >= 5 ? parts[4].toInt(&okB) : 0;
+    if (!okB) return id;
+    bool okT = true;
+    const QRgb tint = parts.size() == 7 ? QRgb(parts[5].toUInt(&okT, 16)) : QRgb(0);
+    if (!okT) return id;
+    bool okC = true;
+    const int tintContrast = parts.size() == 7 ? parts[6].toInt(&okC) : 0;
+    if (!okC) return id;
     if (out) {
         out->radius = qBound(0, r, 256);
         out->topOnly = topOnly != 0;
         out->crop = crop != 0;
         out->boxSize = QSize(qBound(0, bw, 4096), qBound(0, bh, 4096));
+        out->blur = qBound(0, blur, 64);
+        out->tint = tint;
+        out->tintContrast = qBound(0, tintContrast, 210);
     }
     return id.mid(slash + 1);
 }
@@ -154,6 +172,11 @@ public:
                             .arg(m_round.crop ? QLatin1Char('c') : QLatin1Char('f'))
                             .arg(m_round.boxSize.width())
                             .arg(m_round.boxSize.height());
+            if (m_round.blur > 0) m_memKey += QStringLiteral(":b%1").arg(m_round.blur);
+            if (qAlpha(m_round.tint) > 0) {
+                m_memKey += QStringLiteral(":t%1%2").arg(m_round.tint, 8, 16, QLatin1Char('0'))
+                                .arg(m_round.tintContrast);
+            }
         }
         m_state = std::make_shared<State>();
         m_state->response = this;
@@ -476,7 +499,8 @@ public:
         if (source.isNull()) return QImage();
         if (circular) return AvatarImageProvider::makeCircular(source, targetSize.width());
         if (round.radius > 0) {
-            return AvatarImageProvider::makeRounded(source, targetSize, round.radius, round.topOnly, round.crop, round.boxSize);
+            return AvatarImageProvider::makeRounded(source, targetSize, round.radius, round.topOnly, round.crop, round.boxSize,
+                                                    round.blur, round.tint, round.tintContrast);
         }
         const int maxW = targetSize.width() > 0 ? targetSize.width() : 2048;
         const int maxH = targetSize.height() > 0 ? targetSize.height() : qMax(maxW * 4, 2048);
@@ -679,8 +703,78 @@ QImage AvatarImageProvider::makeCircular(const QImage& source, int diameter) {
     return out;
 }
 
+qreal AvatarImageProvider::readableTintAlpha(const QImage& source, QRgb tint, qreal contrast) {
+    const QImage image = source.format() == QImage::Format_ARGB32_Premultiplied
+                             ? source
+                             : source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const auto grayOf = [](double luminance) {
+        const double c = qBound(0.0, luminance, 1.0);
+        return 255.0 * (c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055);
+    };
+    const qreal ratio = qMax<qreal>(1.0, contrast);
+    const double lightTextMaxGray = grayOf(1.05 / ratio - 0.05);
+    const double darkTextMinGray = grayOf(ratio * 0.06 - 0.05);
+    const auto gray = [](QRgb px) { return 0.2126 * qRed(px) + 0.7152 * qGreen(px) + 0.0722 * qBlue(px); };
+    std::vector<double> levels;
+    levels.reserve(size_t(image.width() / 2 + 1) * size_t(image.height() / 2 + 1));
+    for (int y = 0; y < image.height(); y += 2) {
+        const auto* row = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); x += 2) {
+            const QRgb px = row[x];
+            if (qAlpha(px) == 0) continue;
+            levels.push_back(gray(qUnpremultiply(px)));
+        }
+    }
+    if (levels.empty()) return 0.0;
+    std::sort(levels.begin(), levels.end());
+    const auto quantile = [&levels](double q) { return levels[size_t(q * double(levels.size() - 1))]; };
+    const double surface = gray(tint);
+    if (surface < 128.0) {
+        const double bright = quantile(0.9);
+        if (bright <= lightTextMaxGray) return 0.0;
+        return qBound(0.0, (bright - lightTextMaxGray) / qMax(1.0, bright - surface), 1.0);
+    }
+    const double dark = quantile(0.1);
+    if (dark >= darkTextMinGray) return 0.0;
+    return qBound(0.0, (darkTextMinGray - dark) / qMax(1.0, surface - dark), 1.0);
+}
+
+void AvatarImageProvider::boxBlur(QImage& image, int radius) {
+    if (image.isNull() || radius <= 0) return;
+    if (image.format() != QImage::Format_ARGB32_Premultiplied) image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const int w = image.width();
+    const int h = image.height();
+    const int r = qMin(radius, qMax(w, h));
+    const int span = 2 * r + 1;
+    std::vector<QRgb> line(size_t(qMax(w, h)));
+    const auto pass = [&](QRgb* base, int count, int stride) {
+        for (int i = 0; i < count; ++i) line[size_t(i)] = base[qsizetype(i) * stride];
+        quint32 sum[4] = {0, 0, 0, 0};
+        const auto add = [&](QRgb px, int sign) {
+            sum[0] += quint32(sign * qAlpha(px));
+            sum[1] += quint32(sign * qRed(px));
+            sum[2] += quint32(sign * qGreen(px));
+            sum[3] += quint32(sign * qBlue(px));
+        };
+        const auto at = [&](int i) { return line[size_t(qBound(0, i, count - 1))]; };
+        for (int i = -r; i <= r; ++i) add(at(i), 1);
+        for (int i = 0; i < count; ++i) {
+            base[qsizetype(i) * stride] = qRgba(int(sum[1] / quint32(span)), int(sum[2] / quint32(span)),
+                                               int(sum[3] / quint32(span)), int(sum[0] / quint32(span)));
+            add(at(i + r + 1), 1);
+            add(at(i - r), -1);
+        }
+    };
+    auto* bits = reinterpret_cast<QRgb*>(image.bits());
+    const int stride = int(image.bytesPerLine() / sizeof(QRgb));
+    for (int iter = 0; iter < 3; ++iter) {
+        for (int y = 0; y < h; ++y) pass(bits + qsizetype(y) * stride, w, 1);
+        for (int x = 0; x < w; ++x) pass(bits + x, h, stride);
+    }
+}
+
 QImage AvatarImageProvider::makeRounded(const QImage& source, const QSize& targetSize, int radius, bool topOnly,
-                                        bool crop, const QSize& boxSize) {
+                                        bool crop, const QSize& boxSize, int blur, QRgb tint, int tintContrast) {
     if (source.isNull()) return {};
     const int maxW = qMin(targetSize.width() > 0 ? targetSize.width() : 2048, 2048);
     const int maxH = qMin(targetSize.height() > 0 ? targetSize.height()
@@ -725,6 +819,29 @@ QImage AvatarImageProvider::makeRounded(const QImage& source, const QSize& targe
     }
 
     rPx = qBound<qreal>(0.0, rPx, qMin(outW, outH) / 2.0);
+    if (blur > 0 || qAlpha(tint) > 0) {
+        QImage flat(outW, outH, QImage::Format_ARGB32_Premultiplied);
+        flat.fill(Qt::transparent);
+        {
+            QPainter flatPainter(&flat);
+            flatPainter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            flatPainter.drawImage(QRectF(0, 0, outW, outH), drawSource, srcRect);
+        }
+        if (blur > 0) {
+            const qreal scale = boxSize.width() > 0 ? qreal(outW) / qreal(boxSize.width()) : 1.0;
+            boxBlur(flat, qBound(1, int(std::lround(blur * scale)), 128));
+        }
+        if (qAlpha(tint) > 0) {
+            const qreal maxAlpha = qAlpha(tint) / 255.0;
+            const qreal alpha = tintContrast > 0 ? qMin(maxAlpha, readableTintAlpha(flat, tint, tintContrast / 10.0)) : maxAlpha;
+            if (alpha > 0.0) {
+                QPainter tintPainter(&flat);
+                tintPainter.fillRect(QRectF(0, 0, outW, outH), QColor(qRed(tint), qGreen(tint), qBlue(tint), qRound(alpha * 255.0)));
+            }
+        }
+        drawSource = flat;
+        srcRect = QRectF(0, 0, outW, outH);
+    }
     if (rPx <= 0.0) {
         if (crop && (srcRect.size() != QSizeF(drawSource.size()) || outW != drawSource.width() || outH != drawSource.height())) {
             QImage out(outW, outH, QImage::Format_ARGB32_Premultiplied);

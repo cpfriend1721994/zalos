@@ -13,24 +13,14 @@ Rectangle {
     readonly property bool isSelf: contactCard.uid !== "" && contactCard.uid === ZaloClient.myUid
     property string coverUrl: ""
     readonly property bool hasCover: contactCard.coverUrl !== ""
-    property string coverInkHex: ""
     readonly property bool lightText: !ThemeManager.isDarkMode
-    readonly property color coverInk: contactCard.coverInkHex !== "" ? contactCard.coverInkHex : "#FFFFFF"
-    readonly property color nameColor: contactCard.hasCover ? contactCard.coverInk
+    readonly property color nameColor: contactCard.hasCover ? ThemeManager.textColor
                                        : (contactCard.lightText ? Theme.textOnColor : ThemeManager.textColor)
-    readonly property color subColor: contactCard.hasCover ? Qt.alpha(contactCard.coverInk, 0.85)
+    readonly property color subColor: contactCard.hasCover ? ThemeManager.textColor
                                       : (contactCard.lightText ? Qt.alpha(Theme.textOnColor, 0.85) : ThemeManager.secondaryTextColor)
-
-    function refreshTone(): void {
-        contactCard.coverInkHex = contactCard.hasCover
-            ? ZaloClient.coverInkFor(contactCard.coverUrl, Math.round(contactCard.width), Math.round(contactCard.height),
-                                     0, 0, Math.round(contactCard.width), Math.round(Theme.dp(72)))
-            : "";
-    }
 
     function refreshCover(): void {
         contactCard.coverUrl = ZaloClient.userCover(contactCard.uid);
-        contactCard.refreshTone();
     }
 
     Component.onCompleted: {
@@ -43,13 +33,7 @@ Rectangle {
         function onUserCoverChanged(userId: string): void {
             if (userId === contactCard.uid) contactCard.refreshCover();
         }
-        function onCoverThumbReady(url: string): void {
-            if (url === contactCard.coverUrl) contactCard.refreshTone();
-        }
     }
-
-    onWidthChanged: contactCard.refreshTone()
-    onHeightChanged: contactCard.refreshTone()
 
     implicitWidth: Theme.dp(280)
     implicitHeight: Theme.dp(72) + buttonRow.implicitHeight + Theme.dp(26)
@@ -59,7 +43,8 @@ Rectangle {
     clip: true
 
     Rectangle {
-        anchors.fill: parent
+        anchors.fill: contactCard
+        visible: !contactCard.hasCover
         radius: contactCard.radius
         gradient: Gradient {
             GradientStop { position: 0.0; color: ThemeManager.isDarkMode ? ThemeManager.surfaceColor : Theme.zaloBlue }
@@ -72,14 +57,18 @@ Rectangle {
         active: contactCard.coverUrl !== ""
         sourceComponent: Component {
             Item {
+                id: coverLayer
                 anchors.fill: parent
 
                 ZRoundedImage {
-                    anchors.fill: parent
+                    anchors.fill: coverLayer
                     radius: contactCard.radius
+                    blur: Theme.glassBlur
+                    tint: Theme.glassTint
+                    tintContrast: 45
+                    errorGlyph: false
                     source: contactCard.coverUrl
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: Theme.dp(600)
                 }
             }
         }

@@ -2,7 +2,11 @@
 #include "guarded_network_access_manager.h"
 #include "platform/app_settings.h"
 #include "platform/qr_image_provider.h"
+#include "background_job.h"
 #include <QCollator>
+#include <QFutureWatcher>
+#include <QPromise>
+#include <QThreadPool>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QNetworkAccessManager>
@@ -481,18 +485,40 @@ void ZaloClient::wireSocialServices() {
         m_cloudItems = new Models::CloudItemsModel([this](const QString& kind) {
             return cloudSharedItems(kind);
         }, this);
-        m_messageSearch = new Models::MessageSearchModel([this](const QString& query) {
-            QVector<Models::MessageSearchModel::Hit> out;
-            if (!cacheUsable()) return out;
-            for (const auto& h : m_offlineStore->searchMessages(query, QString(), 80)) {
-                if (m_hiddenChats->contains(h.convId)) continue;
-                const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
-                if (conv.id.isEmpty()) continue;
-                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, searchHitText(h), h.ts});
-                if (out.size() >= 50) break;
-            }
-            return out;
-        }, this);
+        m_messageSearch = new Models::MessageSearchModel(
+            Models::MessageSearchModel::Async{},
+            [this](const QString& query, std::function<void(QVector<Models::MessageSearchModel::Hit>)> done) {
+                if (!cacheUsable()) {
+                    done({});
+                    return;
+                }
+                const QString path = m_offlineStore->databasePath();
+                const bool ftsUsable = m_offlineStore->ftsReady();
+                auto promise = std::make_shared<QPromise<QVector<Offline::ZaloOfflineStore::SearchHit>>>();
+                auto* watcher = new QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>(this);
+                connect(watcher, &QFutureWatcher<QVector<Offline::ZaloOfflineStore::SearchHit>>::finished, this,
+                        [this, watcher, done]() {
+                            watcher->deleteLater();
+                            QVector<Models::MessageSearchModel::Hit> out;
+                            if (cacheUsable()) {
+                                for (const auto& h : watcher->result()) {
+                                    if (m_hiddenChats->contains(h.convId)) continue;
+                                    const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
+                                    if (conv.id.isEmpty()) continue;
+                                    out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
+                                                searchHitText(h), h.ts});
+                                    if (out.size() >= 50) break;
+                                }
+                            }
+                            done(std::move(out));
+                        });
+                watcher->setFuture(promise->future());
+                QThreadPool::globalInstance()->start([promise, path, query, ftsUsable]() {
+                    promise->addResult(Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable));
+                    promise->finish();
+                });
+            },
+            this, 2);
         m_peopleSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
             const QStringList terms = Models::foldTerms(query);
@@ -559,11 +585,17 @@ void ZaloClient::wireSocialServices() {
             m_hiddenChats->relockUnless(m_currentConvId);
         });
         connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
+        m_reminderDetailView = new Views::ReminderDetailView(this);
+        connect(this, &ZaloClient::reminderDetailChanged, this, [this]() { m_reminderDetailView->apply(m_reminderDetail); });
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
             if (m_loadingHistory) { m_loadingHistory = false; emit historyLoadingChanged(); }
             m_pinBoard->setCurrent(currentConversationIsCloud() ? QString() : m_currentConvId);
+            if (m_phoneCardTimer) m_phoneCardTimer->stop();
+            m_phoneCardDraftPhone.clear();
+            setPhoneCard({});
             if (m_currentConvId == m_remindersConvId) return;
             m_remindersConvId = m_currentConvId;
+            closeReminderDetail();
             loadReminders();
         });
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::composerStateChanged);
@@ -1410,6 +1442,18 @@ void ZaloClient::logout(bool clearMedia) {
     m_serverSettings.clear();
     m_reminders.clear();
     m_remindersConvId.clear();
+    m_reminderDetail.clear();
+    m_phoneCard.clear();
+    m_phoneCardDraftPhone.clear();
+    m_phoneCardCache.clear();
+    m_phoneCardDismissed.clear();
+    m_phoneCardLimited = false;
+    if (m_phoneCardTimer) m_phoneCardTimer->stop();
+    m_gifCategories.clear();
+    m_gifCategoriesRequested = false;
+    emit gifCategoriesChanged();
+    emit reminderDetailChanged();
+    emit phoneCardSuggestionChanged();
     m_groupInvites.clear();
     m_friendRecommendations.clear();
     m_profileRelatedGroups.clear();
@@ -2007,7 +2051,7 @@ void ZaloClient::disperseGroup(const QString& groupId) {
         m_groupVersions.remove(groupId);
         m_groupRosters.remove(groupId);
         m_groupMembersCache.remove(groupId);
-        if (m_offlineStore) m_offlineStore->deleteConversation(groupId);
+        deleteLocalHistoryAsync(groupId, QString(), true, [](bool) {});
         rebuildContacts();
         emit notice(L("Đã giải tán nhóm", "Group disbanded"));
     });
@@ -2607,21 +2651,159 @@ void ZaloClient::loadReminders() {
                 }
             }
             for (const QJsonValue& v : arr) {
-                const QJsonObject r = v.toObject();
-                QString id = r.value("id").toVariant().toString();
-                if (id.isEmpty()) id = r.value("topicId").toVariant().toString();
-                if (id.isEmpty()) id = r.value("reminderId").toVariant().toString();
-                const QJsonValue pv = r.value("params");
-                QString title = pv.isObject() ? pv.toObject().value("title").toString()
-                              : (pv.isString() ? QJsonDocument::fromJson(pv.toString().toUtf8()).object().value("title").toString()
-                                               : r.value("title").toString());
-                if (id.isEmpty() && title.isEmpty()) continue;
-                m_reminders.append(QVariantMap{{"id", id}, {"title", title}, {"emoji", r.value("emoji").toString()},
-                                               {"startTime", r.value("startTime").toVariant().toLongLong()},
-                                               {"repeat", r.value("repeat").toInt()},
-                                               {"creatorUid", r.value("creatorUid").toVariant().toString()}});
+                const QVariantMap reminder = reminderFromJson(v.toObject());
+                if (!reminder.isEmpty()) m_reminders.append(reminder);
             }
             emit remindersChanged();
+            const QString detailId = m_reminderDetail.value("id").toString();
+            if (!detailId.isEmpty() && m_reminderDetail.value("convId").toString() == conv) {
+                bool found = false;
+                for (const QVariant& r : std::as_const(m_reminders)) {
+                    QVariantMap fresh = r.toMap();
+                    if (fresh.value("id").toString() != detailId) continue;
+                    if (!m_reminderDetail.value("isGroup").toBool()) fresh.insert("loading", false);
+                    mergeReminderDetail(fresh);
+                    found = true;
+                    break;
+                }
+                if (!found && !m_reminderDetail.value("isGroup").toBool() && m_reminderDetail.value("loading").toBool()) {
+                    closeReminderDetail();
+                    emit notice(ok ? L("Nhắc hẹn này đã bị xóa", "This reminder was deleted")
+                                   : L("Không tải được nhắc hẹn", "Couldn't load the reminder"));
+                }
+            }
+        });
+}
+
+QVariantMap ZaloClient::reminderFromJson(const QJsonObject& r) {
+    QString id = r.value("id").toVariant().toString();
+    if (id.isEmpty()) id = r.value("topicId").toVariant().toString();
+    if (id.isEmpty()) id = r.value("reminderId").toVariant().toString();
+    const QJsonValue pv = r.value("params");
+    const QString title = pv.isObject() ? pv.toObject().value("title").toString()
+                        : (pv.isString() ? QJsonDocument::fromJson(pv.toString().toUtf8()).object().value("title").toString()
+                                         : r.value("title").toString());
+    if (id.isEmpty() && title.isEmpty()) return {};
+    QString creator = r.value("creatorUid").toVariant().toString();
+    if (creator.isEmpty()) creator = r.value("creatorId").toVariant().toString();
+    QVariantMap out{{"id", id}, {"title", title}, {"emoji", r.value("emoji").toString()},
+                    {"startTime", r.value("startTime").toVariant().toLongLong()},
+                    {"repeat", r.value("repeat").toInt()},
+                    {"creatorUid", creator}};
+    const QJsonObject resp = r.value("responseMem").toObject();
+    if (!resp.isEmpty()) {
+        out.insert("acceptCount", resp.value("acceptMember").toInt());
+        out.insert("rejectCount", resp.value("rejectMember").toInt());
+        out.insert("myResponse", resp.value("myResp").toInt());
+    }
+    return out;
+}
+
+void ZaloClient::mergeReminderDetail(const QVariantMap& fields) {
+    for (auto it = fields.begin(); it != fields.end(); ++it) m_reminderDetail.insert(it.key(), it.value());
+    emit reminderDetailChanged();
+}
+
+void ZaloClient::openReminderDetail(const QString& reminderId) {
+    if (!m_isLoggedIn || m_currentConvId.isEmpty() || reminderId.isEmpty()) return;
+    const QString conv = m_currentConvId;
+    const bool isGroup = isGroupThread(conv);
+    m_reminderDetail = QVariantMap{{"id", reminderId}, {"convId", conv}, {"isGroup", isGroup},
+                                   {"acceptNames", QVariantList{}}, {"rejectNames", QVariantList{}}};
+    bool known = false;
+    for (const QVariant& r : std::as_const(m_reminders)) {
+        const QVariantMap item = r.toMap();
+        if (item.value("id").toString() != reminderId) continue;
+        for (auto it = item.begin(); it != item.end(); ++it) m_reminderDetail.insert(it.key(), it.value());
+        known = true;
+        break;
+    }
+    m_reminderDetail.insert("loading", isGroup || !known);
+    emit reminderDetailChanged();
+    if (!isGroup) {
+        if (!known) loadReminders();
+        return;
+    }
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchReminderDetail(reminderId, [self, reminderId](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || self->m_reminderDetail.value("id").toString() != reminderId) return;
+        const QVariantMap fresh = ok ? reminderFromJson(data.toObject()) : QVariantMap{};
+        if (fresh.isEmpty()) {
+            const bool hadData = !self->m_reminderDetail.value("title").toString().isEmpty();
+            if (!hadData) {
+                self->closeReminderDetail();
+                emit self->notice(ok ? self->L("Nhắc hẹn này đã bị xóa", "This reminder was deleted")
+                                     : self->L("Không tải được nhắc hẹn", "Couldn't load the reminder"));
+                return;
+            }
+            self->mergeReminderDetail({{"loading", false}});
+            return;
+        }
+        QVariantMap merged = fresh;
+        merged.insert("loading", false);
+        self->mergeReminderDetail(merged);
+    });
+    loadReminderResponses(reminderId);
+}
+
+void ZaloClient::loadReminderResponses(const QString& reminderId) {
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchReminderResponses(reminderId, [self, reminderId](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || !ok || self->m_reminderDetail.value("id").toString() != reminderId) return;
+        const QJsonObject o = data.toObject();
+        auto people = [&self](const QJsonArray& ids) {
+            QVariantList out;
+            for (const QJsonValue& v : ids) {
+                const QString uid = v.toVariant().toString();
+                if (uid.isEmpty()) continue;
+                out.append(QVariantMap{{"id", uid}, {"name", self->displayNameOf(uid)}, {"avatar", self->avatarOf(uid)}});
+            }
+            return out;
+        };
+        const QVariantList accept = people(o.value("acceptMember").toArray());
+        const QVariantList reject = people(o.value("rejectMember").toArray());
+        self->mergeReminderDetail({{"acceptNames", accept}, {"rejectNames", reject},
+                                   {"acceptCount", accept.size()}, {"rejectCount", reject.size()}});
+    });
+}
+
+void ZaloClient::closeReminderDetail() {
+    if (m_reminderDetail.isEmpty()) return;
+    m_reminderDetail.clear();
+    emit reminderDetailChanged();
+}
+
+void ZaloClient::respondReminder(int response) {
+    const QString reminderId = m_reminderDetail.value("id").toString();
+    const QString conv = m_reminderDetail.value("convId").toString();
+    if (!m_isLoggedIn || reminderId.isEmpty() || !m_reminderDetail.value("isGroup").toBool()) return;
+    if (response != 1 && response != 2) return;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->respondReminder(conv, reminderId, response,
+        [self, reminderId, conv, response](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!self) return;
+            if (!ok) {
+                emit self->notice(self->L("Không gửi được phản hồi: ", "Couldn't send your answer: ") + self->friendlyError(error, code));
+                return;
+            }
+            emit self->notice(response == 1 ? self->L("Bạn đã tham gia nhắc hẹn", "You joined the reminder")
+                                            : self->L("Bạn đã từ chối nhắc hẹn", "You declined the reminder"));
+            if (self->m_reminderDetail.value("id").toString() == reminderId) {
+                self->mergeReminderDetail({{"myResponse", response}});
+                self->loadReminderResponses(reminderId);
+            }
+            if (conv == self->m_currentConvId) self->loadReminders();
+        });
+}
+
+void ZaloClient::editReminder(const QString& reminderId, const QString& title, qint64 startTimeMs, const QString& emoji, int repeat) {
+    if (!m_isLoggedIn || m_currentConvId.isEmpty() || reminderId.isEmpty() || title.trimmed().isEmpty()) return;
+    const QString conv = m_currentConvId;
+    m_apiClient->session()->editReminder(conv, isGroupThread(conv), reminderId, title.trimmed(), emoji, startTimeMs, repeat,
+        [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể sửa nhắc hẹn: ", "Couldn't edit reminder: ") + friendlyError(error, code)); return; }
+            emit notice(L("Đã cập nhật nhắc hẹn", "Reminder updated"));
+            if (conv == m_currentConvId) loadReminders();
         });
 }
 
@@ -2640,9 +2822,10 @@ void ZaloClient::removeReminder(const QString& reminderId) {
     if (!m_isLoggedIn || m_currentConvId.isEmpty() || reminderId.isEmpty()) return;
     const QString conv = m_currentConvId;
     m_apiClient->session()->removeReminder(conv, isGroupThread(conv), reminderId,
-        [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
+        [this, conv, reminderId](bool ok, const QJsonValue&, const QString& error, int) {
             if (!ok) { emit notice(L("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ") + friendlyError(error)); return; }
             if (conv == m_currentConvId) loadReminders();
+            if (m_reminderDetail.value("id").toString() == reminderId) closeReminderDetail();
         });
 }
 
@@ -2657,6 +2840,18 @@ void ZaloClient::createNote(const QString& title) {
         [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
             if (!ok) { emit notice(L("Không thể tạo ghi chú: ", "Couldn't create note: ") + friendlyError(error)); return; }
             emit notice(L("Đã tạo ghi chú", "Note created"));
+            if (conv == m_currentConvId && m_pinBoard) m_pinBoard->reload();
+        });
+}
+
+void ZaloClient::editNote(const QString& topicId, const QString& title) {
+    if (!m_isLoggedIn || m_currentConvId.isEmpty() || topicId.isEmpty() || title.trimmed().isEmpty()) return;
+    if (!isGroupThread(m_currentConvId)) return;
+    const QString conv = m_currentConvId;
+    m_apiClient->session()->editNote(conv, topicId, title.trimmed(),
+        [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể sửa ghi chú: ", "Couldn't edit note: ") + friendlyError(error, code)); return; }
+            emit notice(L("Đã cập nhật ghi chú", "Note updated"));
             if (conv == m_currentConvId && m_pinBoard) m_pinBoard->reload();
         });
 }

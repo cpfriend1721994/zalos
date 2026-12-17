@@ -515,6 +515,14 @@ void ZaloSession::searchStickers(const QString& keyword, Callback cb) {
            {{"keyword", keyword}, {"gif", 1}, {"guggy", 0}, {"imei", m_imei}}, cb);
 }
 
+void ZaloSession::fetchStickerSuggestKeywords(Callback cb) {
+    apiGet("sticker", "/api/message/sticker/suggest/keywords", {{"imei", m_imei}}, cb);
+}
+
+void ZaloSession::fetchGiphyCategories(Callback cb) {
+    apiGet("sticker", "/api/message/giphy/cates", {{"offset", 0}, {"limit", 30}}, cb);
+}
+
 void ZaloSession::fetchStickerDetail(qint64 stickerId, Callback cb) {
     apiGet("sticker", "/api/message/sticker/sticker_detail", {{"sid", stickerId}}, cb);
 }
@@ -571,6 +579,10 @@ void ZaloSession::fetchSentFriendRequests(Callback cb) {
 
 void ZaloSession::undoFriendRequest(const QString& userId, Callback cb) {
     apiPost("friend", "/api/friend/undo", {{"fid", userId}}, cb);
+}
+
+void ZaloSession::fetchFriendRequestStatus(const QString& userId, Callback cb) {
+    apiGet("friend", "/api/friend/reqstatus", {{"fid", userId}, {"imei", m_imei}}, cb);
 }
 
 void ZaloSession::findUserByUsername(const QString& username, Callback cb) {
@@ -1429,6 +1441,45 @@ void ZaloSession::createNote(const QString& groupId, const QString& title, bool 
                        {"params", compactJson(QJsonObject{{"title", title}})},
                        {"repeat", 0}, {"src", 1}, {"imei", m_imei}, {"pinAct", pin ? 1 : 0}};
     apiPost("group_board", "/api/board/topic/createv2", params, cb);
+}
+
+void ZaloSession::editReminder(const QString& threadId, bool isGroup, const QString& reminderId, const QString& title,
+                               const QString& emoji, qint64 startTime, int repeat, Callback cb) {
+    const QString glyph = emoji.isEmpty() ? QStringLiteral("⏰") : emoji;
+    if (isGroup) {
+        QJsonObject params{{"grid", threadId}, {"type", 0}, {"color", -16245706}, {"emoji", glyph},
+                           {"startTime", startTime}, {"duration", -1},
+                           {"params", compactJson(QJsonObject{{"title", title}})},
+                           {"topicId", reminderId}, {"repeat", repeat}, {"imei", m_imei}, {"pinAct", 2}};
+        apiPost("group_board", "/api/board/topic/updatev2", params, cb);
+        return;
+    }
+    const QJsonObject objectData{{"toUid", threadId}, {"type", 0}, {"color", -16245706}, {"emoji", glyph},
+                                 {"startTime", startTime}, {"duration", -1},
+                                 {"params", QJsonObject{{"title", title}}}, {"needPin", false},
+                                 {"reminderId", reminderId}, {"repeat", repeat}};
+    apiPost("group_board", "/api/board/oneone/update", {{"objectData", compactJson(objectData)}}, cb);
+}
+
+void ZaloSession::fetchReminderDetail(const QString& reminderId, Callback cb) {
+    apiGet("group_board", "/api/board/topic/getReminder", {{"eventId", reminderId}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::fetchReminderResponses(const QString& reminderId, Callback cb) {
+    apiGet("group_board", "/api/board/topic/listResponseEvent", {{"eventId", reminderId}}, cb);
+}
+
+void ZaloSession::respondReminder(const QString& groupId, const QString& reminderId, int response, Callback cb) {
+    apiPost("group_board", "/api/board/topic/updateEventResponse",
+            {{"grid", groupId}, {"type", response}, {"eventId", reminderId}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::editNote(const QString& groupId, const QString& topicId, const QString& title, Callback cb) {
+    QJsonObject params{{"grid", groupId}, {"type", 0}, {"color", -16777216}, {"emoji", QString()},
+                       {"startTime", -1}, {"duration", -1},
+                       {"params", compactJson(QJsonObject{{"title", title}})},
+                       {"topicId", topicId}, {"repeat", 0}, {"imei", m_imei}, {"pinAct", 2}};
+    apiPost("group_board", "/api/board/topic/updatev2", params, cb);
 }
 
 void ZaloSession::unpinGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb) {

@@ -72,6 +72,9 @@ QtObject {
     readonly property int radiusLarge: dp(16)
     readonly property int radiusRound: 999
 
+    readonly property int glassBlur: dp(2)
+    readonly property color glassTint: Qt.alpha(ThemeManager.surfaceColor, ThemeManager.isDarkMode ? 0.68 : 0.6)
+
     function fileTypeColor(ext: string): color {
         switch (TextUtils.fileTypeIndex(ext)) {
         case 0: return "#2B579A";

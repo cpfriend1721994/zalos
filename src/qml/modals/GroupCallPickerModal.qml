@@ -151,6 +151,8 @@ Item {
 
                     TextInput {
                         id: searchInput
+                        selectionColor: ThemeManager.accentColor
+                        selectedTextColor: ThemeManager.selectionTextColor
                         ZEditMenu {
                             id: searchInputEditMenu
                             target: searchInput

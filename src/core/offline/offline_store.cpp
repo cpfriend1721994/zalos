@@ -9,6 +9,7 @@
 #include <openssl/rand.h>
 #include <openssl/sha.h>
 #include <QDateTime>
+#include <QFileInfo>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -28,6 +29,11 @@
 #include <QtEndian>
 
 namespace Zalos::Core::Offline {
+static qint64 messageTsOn(QSqlDatabase db, const QString& msgId, QString* convId);
+static int countMessagesBetweenOn(QSqlDatabase db, const QString& convId, qint64 fromTs, qint64 toTs);
+static int countIncomingAfterOn(QSqlDatabase db, const QString& convId, qulonglong readPoint);
+static QVector<Models::MessageItem> loadMessagesOn(QSqlDatabase db, const QString& convId, QHash<QString, QJsonObject>* raws,
+                                                   int limit, qint64 beforeTs);
 
 ZaloOfflineStore::ZaloOfflineStore(QObject* parent)
     : QObject(parent) {
@@ -264,6 +270,10 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
 
     m_ftsAvailable = q.exec(QString::fromLatin1(kSqlCreateMessagesFts));
     if (m_ftsAvailable) {
+        q.prepare(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'messages_fts' AND sql LIKE '%prefix%';"));
+        const bool prefixIndexed = q.exec() && q.next();
+        q.finish();
+        if (!prefixIndexed) q.exec(QStringLiteral("DELETE FROM meta WHERE key IN ('fts_version', 'fts_cursor');"));
         q.exec("CREATE TRIGGER IF NOT EXISTS messages_fts_delete AFTER DELETE ON messages BEGIN "
                "DELETE FROM messages_fts WHERE rowid = old.rowid; END;");
         q.exec("CREATE TRIGGER IF NOT EXISTS messages_fts_recall AFTER UPDATE OF is_recalled ON messages "
@@ -290,7 +300,7 @@ bool ZaloOfflineStore::backfillPending() const {
     if (metaValue(QStringLiteral("ttl_version")) != QLatin1String("2")) return true;
     if (metaValue(QStringLiteral("recall_scrub_version")) != QLatin1String("1")) return true;
     if (metaValue(QStringLiteral("ts_index_version")) != QLatin1String("1")) return true;
-    return m_ftsAvailable && metaValue(QStringLiteral("fts_version")) != QLatin1String("1");
+    return m_ftsAvailable && metaValue(QStringLiteral("fts_version")) != QLatin1String("2");
 }
 
 void ZaloOfflineStore::startBackfill() {
@@ -590,12 +600,180 @@ void bindFilter(QSqlQuery& q, const SearchFilterSql& filter) {
 
 QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QString& query, const QString& convId,
                                                                       int limit) const {
+    if (!m_db.isOpen()) return {};
+    return searchMessagesOn(m_db, query, convId, limit, ftsReady());
+}
+
+namespace {
+
+constexpr int kDeleteChunkRows = 500;
+
+class WorkerConnection {
+public:
+    WorkerConnection(const QString& dbPath, bool writable) {
+        if (dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return;
+        m_name = QStringLiteral("offline_worker_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
+        m_db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_name);
+        m_registered = true;
+        m_db.setDatabaseName(dbPath);
+        if (!m_db.open()) return;
+        QSqlQuery pragmas(m_db);
+        pragmas.exec(QStringLiteral("PRAGMA busy_timeout=5000;"));
+        if (!writable) pragmas.exec(QStringLiteral("PRAGMA query_only=ON;"));
+    }
+    ~WorkerConnection() {
+        m_db = QSqlDatabase();
+        if (m_registered) QSqlDatabase::removeDatabase(m_name);
+    }
+    WorkerConnection(const WorkerConnection&) = delete;
+    WorkerConnection& operator=(const WorkerConnection&) = delete;
+
+    QSqlDatabase& db() { return m_db; }
+
+private:
+    QString m_name;
+    QSqlDatabase m_db;
+    bool m_registered{false};
+};
+
+bool endSavepoint(QSqlDatabase& db, const char* name, bool ok) {
+    QSqlQuery end(db);
+    if (ok) return end.exec(QStringLiteral("RELEASE %1;").arg(QLatin1String(name)));
+    end.exec(QStringLiteral("ROLLBACK TO %1;").arg(QLatin1String(name)));
+    end.exec(QStringLiteral("RELEASE %1;").arg(QLatin1String(name)));
+    return false;
+}
+
+bool deleteMessagesChunked(QSqlDatabase& db, const QString& convId, const QString& lastMsgId) {
+    const bool bounded = !lastMsgId.isEmpty();
+    if (bounded) {
+        bool numeric = false;
+        lastMsgId.toLongLong(&numeric);
+        if (!numeric) return false;
+    }
+    const QString bound = bounded
+        ? QStringLiteral(" AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER)")
+        : QString();
+    const QString selectSql = QStringLiteral("SELECT rowid, id FROM messages WHERE conv_id = :conv%1 LIMIT %2;")
+                                  .arg(bound).arg(kDeleteChunkRows);
+    for (;;) {
+        QVector<std::pair<qint64, QString>> batch;
+        {
+            QSqlQuery read(db);
+            if (!read.prepare(selectSql)) return false;
+            read.bindValue(QStringLiteral(":conv"), convId);
+            if (bounded) read.bindValue(QStringLiteral(":last"), lastMsgId);
+            if (!read.exec()) return false;
+            while (read.next()) batch.append({read.value(0).toLongLong(), read.value(1).toString()});
+        }
+        if (batch.isEmpty()) return true;
+        QSqlQuery savepoint(db);
+        if (!savepoint.exec(QStringLiteral("SAVEPOINT offline_delete_chunk;"))) return false;
+        bool ok = true;
+        {
+            QSqlQuery reactions(db);
+            QSqlQuery unread(db);
+            QSqlQuery remove(db);
+            ok = reactions.prepare(QStringLiteral("DELETE FROM reaction_events WHERE msg_id = :id;"))
+                 && unread.prepare(QStringLiteral("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id = :id;"))
+                 && remove.prepare(QStringLiteral("DELETE FROM messages WHERE rowid = :rowid;"));
+            for (const auto& [rowid, id] : batch) {
+                if (!ok) break;
+                reactions.bindValue(QStringLiteral(":id"), id);
+                ok = reactions.exec();
+                if (!ok) break;
+                unread.bindValue(QStringLiteral(":conv"), convId);
+                unread.bindValue(QStringLiteral(":id"), id);
+                ok = unread.exec();
+                if (!ok) break;
+                remove.bindValue(QStringLiteral(":rowid"), rowid);
+                ok = remove.exec();
+            }
+        }
+        if (!endSavepoint(db, "offline_delete_chunk", ok)) return false;
+    }
+}
+
+bool deleteConversationRows(QSqlDatabase& db, const QString& convId) {
+    if (!deleteMessagesChunked(db, convId, QString())) return false;
+    QSqlQuery savepoint(db);
+    if (!savepoint.exec(QStringLiteral("SAVEPOINT offline_delete_conversation;"))) return false;
+    bool ok = true;
+    {
+        QSqlQuery unread(db);
+        ok = unread.prepare(QStringLiteral("DELETE FROM unread_reactions WHERE conv_id = :conv;"));
+        if (ok) {
+            unread.bindValue(QStringLiteral(":conv"), convId);
+            ok = unread.exec();
+        }
+        QSqlQuery conversation(db);
+        if (ok) ok = conversation.prepare(QStringLiteral("DELETE FROM conversations WHERE id = :id;"));
+        if (ok) {
+            conversation.bindValue(QStringLiteral(":id"), convId);
+            ok = conversation.exec();
+        }
+    }
+    return endSavepoint(db, "offline_delete_conversation", ok);
+}
+
+}
+
+bool ZaloOfflineStore::deleteMessagesUpToAt(const QString& dbPath, const QString& convId, const QString& lastMsgId,
+                                            bool wholeConversation) {
+    if (convId.isEmpty()) return false;
+    WorkerConnection conn(dbPath, true);
+    if (!conn.db().isOpen()) return false;
+    bool ok = deleteMessagesChunked(conn.db(), convId, lastMsgId);
+    if (wholeConversation) ok = deleteConversationRows(conn.db(), convId) && ok;
+    return ok;
+}
+
+bool ZaloOfflineStore::deleteConversationAt(const QString& dbPath, const QString& convId) {
+    if (convId.isEmpty()) return false;
+    WorkerConnection conn(dbPath, true);
+    return conn.db().isOpen() && deleteConversationRows(conn.db(), convId);
+}
+
+ZaloOfflineStore::RevealPlan ZaloOfflineStore::planRevealAt(const QString& dbPath, const QString& convId, const QString& msgId,
+                                                            qint64 oldest, int maxGap) {
+    RevealPlan plan;
+    WorkerConnection conn(dbPath, false);
+    if (!conn.db().isOpen() || msgId.isEmpty()) return plan;
+    QString owner;
+    const qint64 ts = messageTsOn(conn.db(), msgId, &owner);
+    if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return plan;
+    const int between = countMessagesBetweenOn(conn.db(), convId, ts, oldest);
+    if (between > maxGap) {
+        plan.outcome = RevealPlan::Outcome::TooFar;
+        return plan;
+    }
+    plan.rows = loadMessagesOn(conn.db(), convId, &plan.raws, between + 20, oldest);
+    plan.outcome = RevealPlan::Outcome::Ready;
+    return plan;
+}
+
+QVector<int> ZaloOfflineStore::countIncomingAfterAt(const QString& dbPath, const QVector<QPair<QString, qulonglong>>& queries) {
+    QVector<int> out(queries.size(), -1);
+    WorkerConnection conn(dbPath, false);
+    if (!conn.db().isOpen()) return out;
+    for (int i = 0; i < queries.size(); ++i) out[i] = countIncomingAfterOn(conn.db(), queries[i].first, queries[i].second);
+    return out;
+}
+
+QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessagesAt(const QString& dbPath, const QString& query,
+                                                                        const QString& convId, int limit, bool ftsUsable) {
+    WorkerConnection conn(dbPath, false);
+    if (!conn.db().isOpen()) return {};
+    return searchMessagesOn(conn.db(), query, convId, limit, ftsUsable);
+}
+
+QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessagesOn(QSqlDatabase db, const QString& query,
+                                                                        const QString& convId, int limit, bool ftsUsable) {
     QVector<SearchHit> hits;
-    if (!m_db.isOpen()) return hits;
+    if (!db.isOpen()) return hits;
     const SearchQuery parsed = parseSearchQuery(query);
     const QString match = ftsQuery(parsed.text);
     if (match.isEmpty() && !parsed.hasFilters()) return hits;
-    QSqlDatabase db = m_db;
     const SearchFilterSql filter = buildSearchFilter(db, parsed, convId);
     if (filter.impossible) return hits;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -615,7 +793,7 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
         return hits;
     }
 
-    if (!m_ftsAvailable || !m_ftsReady) {
+    if (!ftsUsable) {
         const QStringList terms = Models::foldTerms(parsed.text);
         QSqlQuery s(db);
         s.setForwardOnly(true);
@@ -649,30 +827,38 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
     return hits;
 }
 
-qint64 ZaloOfflineStore::messageTs(const QString& msgId, QString* convId) const {
-    if (!m_db.isOpen() || msgId.isEmpty()) return 0;
-    QSqlQuery q(m_db);
+static qint64 messageTsOn(QSqlDatabase db, const QString& msgId, QString* convId) {
+    if (!db.isOpen() || msgId.isEmpty()) return 0;
+    QSqlQuery q(db);
     q.prepare("SELECT ts, conv_id FROM messages WHERE id = :id LIMIT 1;");
     q.bindValue(":id", msgId);
     if (q.exec() && q.next()) {
         if (convId) *convId = q.value(1).toString();
         return q.value(0).toLongLong();
     }
-    q.prepare(kSqlTsByCliId);
+    q.prepare(ZaloOfflineStore::kSqlTsByCliId);
     q.bindValue(":cli", msgId);
     if (!q.exec() || !q.next()) return 0;
     if (convId) *convId = q.value(1).toString();
     return q.value(0).toLongLong();
 }
 
-int ZaloOfflineStore::countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const {
-    if (!m_db.isOpen()) return 0;
-    QSqlQuery q(m_db);
+qint64 ZaloOfflineStore::messageTs(const QString& msgId, QString* convId) const {
+    return messageTsOn(m_db, msgId, convId);
+}
+
+static int countMessagesBetweenOn(QSqlDatabase db, const QString& convId, qint64 fromTs, qint64 toTs) {
+    if (!db.isOpen()) return 0;
+    QSqlQuery q(db);
     q.prepare("SELECT count(*) FROM messages WHERE conv_id = :conv AND ts >= :from AND ts <= :to;");
     q.bindValue(":conv", convId);
     q.bindValue(":from", fromTs);
     q.bindValue(":to", toTs);
     return (q.exec() && q.next()) ? q.value(0).toInt() : 0;
+}
+
+int ZaloOfflineStore::countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const {
+    return countMessagesBetweenOn(m_db, convId, fromTs, toTs);
 }
 
 bool ZaloOfflineStore::hasAnyMessages() const {
@@ -1214,24 +1400,6 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     return true;
 }
 
-bool ZaloOfflineStore::deleteConversation(const QString& convId) {
-    BatchScope batch(this);
-    if (!m_db.isOpen()) return false;
-    QSqlQuery q(m_db);
-    q.prepare("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE conv_id = :conv_id);");
-    q.bindValue(":conv_id", convId);
-    q.exec();
-    q.prepare("DELETE FROM unread_reactions WHERE conv_id = :conv_id;");
-    q.bindValue(":conv_id", convId);
-    q.exec();
-    q.prepare("DELETE FROM messages WHERE conv_id = :conv_id;");
-    q.bindValue(":conv_id", convId);
-    bool ok = q.exec();
-    q.prepare("DELETE FROM conversations WHERE id = :id;");
-    q.bindValue(":id", convId);
-    return q.exec() && ok;
-}
-
 bool ZaloOfflineStore::recordGroupSeen(const QString& msgId, const QString& userId) {
     if (!m_db.isOpen() || msgId.isEmpty() || userId.isEmpty()) return false;
     QSqlQuery& r = cached(m_groupSeenSelectQuery, m_db, "SELECT seen_uids FROM messages WHERE id = :id LIMIT 1;");
@@ -1340,12 +1508,11 @@ struct MessageRowReader {
 
 }
 
-QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws,
-                                                            int limit, qint64 beforeTs) {
+static QVector<Models::MessageItem> loadMessagesOn(QSqlDatabase db, const QString& convId, QHash<QString, QJsonObject>* raws, int limit, qint64 beforeTs) {
     QVector<Models::MessageItem> list;
-    if (!m_db.isOpen()) return list;
+    if (!db.isOpen()) return list;
 
-    QSqlQuery q(m_db);
+    QSqlQuery q(db);
     q.setForwardOnly(true);
     const QString rawCol = raws ? QStringLiteral("raw")
                                 : QStringLiteral("CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END");
@@ -1368,6 +1535,11 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
         while (q.next()) list.append(reader.read(q, raws));
     }
     return list;
+}
+
+QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws,
+                                                            int limit, qint64 beforeTs) {
+    return loadMessagesOn(m_db, convId, raws, limit, beforeTs);
 }
 
 QHash<QString, Models::MessageItem> ZaloOfflineStore::loadLatestMessages(const QStringList& convIds) {
@@ -1639,39 +1811,13 @@ bool ZaloOfflineStore::deleteMessage(const QString& msgId) {
     return removed;
 }
 
-bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& lastMsgId) {
-    BatchScope batch(this);
-    if (!m_db.isOpen() || convId.isEmpty()) return false;
-    bool numeric = false;
-    lastMsgId.toLongLong(&numeric);
-    if (!numeric) return false;
-    QSqlQuery q(m_db);
-    q.prepare("DELETE FROM reaction_events WHERE msg_id IN "
-              "(SELECT id FROM messages WHERE conv_id = :conv AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
-              "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));");
-    q.bindValue(":conv", convId);
-    q.bindValue(":last", lastMsgId);
-    q.exec();
-    q.prepare("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id IN "
-              "(SELECT id FROM messages WHERE conv_id = :conv AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
-              "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));");
-    q.bindValue(":conv", convId);
-    q.bindValue(":last", lastMsgId);
-    q.exec();
-    q.prepare("DELETE FROM messages WHERE conv_id = :conv AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
-              "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER);");
-    q.bindValue(":conv", convId);
-    q.bindValue(":last", lastMsgId);
-    return q.exec();
-}
-
-int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readPoint) const {
-    if (!m_db.isOpen() || convId.isEmpty()) return -1;
-    QSqlQuery exists(m_db);
+static int countIncomingAfterOn(QSqlDatabase db, const QString& convId, qulonglong readPoint) {
+    if (!db.isOpen() || convId.isEmpty()) return -1;
+    QSqlQuery exists(db);
     exists.prepare("SELECT 1 FROM messages WHERE conv_id = :conv LIMIT 1;");
     exists.bindValue(":conv", convId);
     if (!exists.exec() || !exists.next()) return -1;
-    QSqlQuery q(m_db);
+    QSqlQuery q(db);
     q.prepare("SELECT COALESCE(SUM(CASE WHEN is_mine = 0 AND is_recalled = 0 AND id NOT GLOB '*[^0-9]*' "
               "AND length(id) > 0 AND CAST(id AS INTEGER) > :point THEN 1 ELSE 0 END), 0) "
               "FROM messages WHERE conv_id = :conv "
@@ -1682,6 +1828,10 @@ int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readP
     q.bindValue(":pid", QString::number(readPoint));
     if (!q.exec() || !q.next()) return -1;
     return q.value(0).toInt();
+}
+
+int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readPoint) const {
+    return countIncomingAfterOn(m_db, convId, readPoint);
 }
 
 bool ZaloOfflineStore::saveProfile(const CachedProfile& p) {

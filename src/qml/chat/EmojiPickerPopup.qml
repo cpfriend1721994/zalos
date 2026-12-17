@@ -314,9 +314,54 @@ Rectangle {
             }
         }
 
+        ListView {
+            id: gifCategoryList
+            objectName: "gifCategoryList"
+            visible: root.tab === 2 && gifCategoryList.count > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? Theme.dp(28) : 0
+            orientation: ListView.Horizontal
+            spacing: Theme.dp(6)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: VariantRowModel { rows: ZaloClient.gifCategories }
+            delegate: Rectangle {
+                id: gifCatChip
+                required property string name
+                required property string enName
+                required property string query
+                readonly property bool selected: TextUtils.trimmed(gifSearch.text) === gifCatChip.query
+                height: gifCategoryList.height
+                width: gifCatText.implicitWidth + Theme.dp(20)
+                radius: height / 2
+                color: gifCatChip.selected ? ThemeManager.accentTonalColor
+                                           : (gifCatMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)
+                ZText {
+                    id: gifCatText
+                    anchors.centerIn: parent
+                    text: I18n.currentLanguage === "en" ? gifCatChip.enName : gifCatChip.name
+                    font.pixelSize: Theme.fontCaption
+                }
+                MouseArea {
+                    id: gifCatMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        const next = gifCatChip.selected ? "" : gifCatChip.query;
+                        gifSearch.text = next;
+                        gifSearchTimer.stop();
+                        ZaloClient.loadGifs(next);
+                    }
+                }
+            }
+        }
+
         Item {
             id: gifPane
             visible: root.tab === 2
+            onVisibleChanged: if (gifPane.visible) ZaloClient.loadGifCategories()
+            Component.onCompleted: if (gifPane.visible) ZaloClient.loadGifCategories()
             Layout.fillWidth: true
             Layout.fillHeight: true
 

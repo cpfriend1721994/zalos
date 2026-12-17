@@ -43,11 +43,22 @@ Rectangle {
         const q = (pre !== "")
                   ? TextUtils.substring(inChatSearchInput.text, 0, pos) + pre + TextUtils.substring(inChatSearchInput.text, pos, inChatSearchInput.length)
                   : inChatSearchInput.text;
-        hitResultsModel.setHitsReversed(ZaloClient.searchConversationHits(q));
+        ZaloClient.requestConversationHits(q);
+    }
+
+    function applyHits(hits: var): void {
+        hitResultsModel.setHitsReversed(hits);
         bar.hits = hitResultsModel.msgIds;
         bar.cursor = bar.hits.length > 0 ? bar.hits.length - 1 : -1;
         if (bar.hits.length === 0) searchResultsPopup.close();
         bar.hitRequested();
+    }
+
+    Connections {
+        target: ZaloClient
+        function onConversationHitsReady(hits: var): void {
+            bar.applyHits(hits);
+        }
     }
 
     function openSearchHitAt(listIndex: int): void {
@@ -84,6 +95,8 @@ Rectangle {
 
         TextInput {
             id: inChatSearchInput
+            selectionColor: ThemeManager.accentColor
+            selectedTextColor: ThemeManager.selectionTextColor
             ZEditMenu {
                 id: inChatSearchInputEditMenu
                 target: inChatSearchInput

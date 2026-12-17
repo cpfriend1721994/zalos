@@ -118,7 +118,8 @@ ZPopup {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
-            selectionColor: Theme.zaloBlueLight
+            selectionColor: ThemeManager.accentColor
+            selectedTextColor: ThemeManager.selectionTextColor
         }
 
         RowLayout {

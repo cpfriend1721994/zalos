@@ -13,7 +13,7 @@ T.TextField {
     verticalAlignment: TextInput.AlignVCenter
     color: ThemeManager.textColor
     placeholderTextColor: ThemeManager.placeholderColor
-    selectionColor: Theme.zaloBlue
+    selectionColor: ThemeManager.accentColor
     selectedTextColor: ThemeManager.selectionTextColor
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
