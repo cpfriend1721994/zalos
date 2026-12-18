@@ -159,6 +159,7 @@ public:
     bool ftsAvailable() const { return m_ftsAvailable; }
     void setFtsAvailableForTesting(bool available) { m_ftsAvailable = available; }
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
+    QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
     int countIncomingAfter(const QString& convId, qulonglong readPoint) const;
     bool hasAnyMessages() const;

@@ -690,6 +690,67 @@ private slots:
         }
     }
 
+    void testStickerPersonalBackfillToggleAndHello() {
+        bool updateOk = true;
+        TestSupport::LoopbackApi api([&updateOk](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/message/sticker/category/detail"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"id", 9}, {"name", "Backfilled Pack"}, {"thumbImg", "http://example.com/9.png"}});
+            }
+            if (r.target.contains(QStringLiteral("/api/message/sticker/personalized/update"))) {
+                return updateOk ? TestSupport::jsonEnvelope(0, QJsonObject{{"version", 4}})
+                                : TestSupport::jsonEnvelope(1);
+            }
+            if (r.target.contains(QStringLiteral("/api/message/sticker/suggestion"))) {
+                return TestSupport::jsonEnvelope(0, QJsonObject{
+                    {"sugg_sticker", QJsonArray{QJsonObject{
+                        {"id", 77}, {"cateId", 5}, {"stickerUrl", "https://example.com/77.png"}}}}});
+            }
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZaloSession* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings().remove("stickers/recent/u-sticker-backfill");
+        StickerStore::Hooks hooks;
+        hooks.session = [session]() -> ZaloSession* { return session; };
+        hooks.account = []() { return QStringLiteral("u-sticker-backfill"); };
+        StickerStore store(hooks);
+        store.setCacheFile(dir.filePath(QStringLiteral("info.json")));
+
+        store.applyCatalogForTesting(QJsonArray{
+            QJsonObject{{"id", 5}, {"name", "Catalog Pack"}, {"iconUrl", "https://example.com/5.png"}}});
+        store.applyPersonalForTesting(QJsonObject{{"sticker_cates", QJsonArray{5, 9}}, {"version", 3}});
+
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/sticker/category/detail")), 1, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(store.categories().at(1).toMap().value("name").toString(),
+                                  QStringLiteral("Backfilled Pack"), 3000);
+        QCOMPARE(store.categories().at(1).toMap().value("iconUrl").toString(),
+                 QStringLiteral("https://example.com/9.png"));
+
+        QVERIFY(store.isPersonalCategory(9));
+        QVERIFY(!store.isPersonalCategory(42));
+        store.togglePersonalCategory(42);
+        QVERIFY(store.isPersonalCategory(42));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/sticker/personalized/update")), 1, 3000);
+        QVERIFY(store.isPersonalCategory(42));
+
+        updateOk = false;
+        store.togglePersonalCategory(9);
+        QVERIFY(!store.isPersonalCategory(9));
+        QTRY_VERIFY_WITH_TIMEOUT(store.isPersonalCategory(9), 3000);
+
+        store.loadHelloStickers();
+        QTRY_COMPARE_WITH_TIMEOUT(store.helloStickers().size(), 1, 3000);
+        QCOMPARE(store.helloStickers().first().toMap().value("id").toString(), QStringLiteral("77"));
+        QSettings().remove("stickers/recent/u-sticker-backfill");
+    }
+
     void testBoardServiceHost() {
         ZaloClient client;
         ZaloSession& session = *client.apiClient()->session();

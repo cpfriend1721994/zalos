@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.3] - 2026-12-18
 
+### Added
+
+- **Personal Sticker Pack Sync & Welcome Suggestions:** added a toggle button in the sticker picker header to add or remove sticker packs in your synced Zalo personal sticker list (`/api/message/sticker/personalized/update`), and display welcome sticker suggestions (`/api/message/sticker/suggestion`) when the Recent tab is empty.
+- **System Proxy Support:** enabled Qt system proxy configuration (`QNetworkProxyFactory::setUseSystemConfiguration`) so HTTP requests and WebSocket connections respect OS and environment proxy settings automatically.
+
 ### Optimized
 
 - **Smoother Conversation List:** the last-message preview of each conversation (including "[Draft]" / "[Bản nháp]") is prepared in C++, so scrolling the list does less work per row. The preview switches language at once when the app language changes.
@@ -22,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Profile Name Colour:** the name on a profile is always white with a black outline, in both light and dark themes.
 - **Unknown Contact Avatar:** contacts whose name is not known show the default person icon on the accent colour instead of initials such as "NZ".
 - **@all Suggestion Icon:** the @all entry in the mention list shows an @ icon on the accent colour instead of the letter "A".
+
+### Fixed
+
+- **Delivered Receipts Without Message ID:** 1-1 delivered receipts arriving with only a timestamp now resolve the latest outgoing message at or before that time so the delivered checkmark persists reliably.
+- **Call Hold/Unhold Responses:** answering peer hold/unhold requests during a 1-1 call now sends the expected `/api/voicecall/holdresp` and `/api/voicecall/unholdresp` acknowledgements.
+- **Group Pin Board Fallback:** when `/api/board/pin/list` returns empty or fails, group pins fall back to `/api/board/list`.
+- **Missing Sticker Pack Titles & Covers:** personal sticker packs absent from the default catalog now fetch their title and cover via `/api/message/sticker/category/detail`.
 
 ### Fixed
 

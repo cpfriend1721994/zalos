@@ -178,6 +178,7 @@ public:
     QString oldestMessageId(const QString& convId) const;
     qint64 oldestTimestamp(const QString& convId) const;
     QString latestMessageId(const QString& convId) const;
+    QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
     MessageItem message(const QString& convId, const QString& msgId) const;
     QVector<MessageItem> bankCardMessages(const QString& convId) const;
     const QVector<MessageItem>& threadOf(const QString& convId) const;

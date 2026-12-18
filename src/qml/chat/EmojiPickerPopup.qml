@@ -38,7 +38,10 @@ Rectangle {
     onVisibleChanged: {
         if (!visible) return;
         if (root.tab === 0) emojiSectionList.positionViewAtBeginning();
-        else if (root.tab === 1) ZaloClient.stickers.load();
+        else if (root.tab === 1) {
+            ZaloClient.stickers.load();
+            stickerPane.maybeLoadHello();
+        }
     }
 
     StickerCategoryList {
@@ -452,24 +455,94 @@ Rectangle {
             visible: root.tab === 1
             Layout.fillWidth: true
             Layout.fillHeight: true
+            readonly property bool showingHello: ZaloClient.stickers.searchQuery === ""
+                                                 && ZaloClient.stickers.currentCategory === -1
+                                                 && ZaloClient.stickers.stickers.length === 0
+                                                 && ZaloClient.stickers.helloStickers.length > 0
 
-            ZText {
+            function maybeLoadHello(): void {
+                if (root.visible && root.tab === 1
+                    && ZaloClient.stickers.searchQuery === ""
+                    && ZaloClient.stickers.currentCategory === -1
+                    && ZaloClient.stickers.stickers.length === 0) {
+                    ZaloClient.stickers.loadHelloStickers();
+                }
+            }
+
+            onVisibleChanged: if (stickerPane.visible) stickerPane.maybeLoadHello()
+
+            Connections {
+                target: ZaloClient.stickers
+                function onStickersChanged(): void { stickerPane.maybeLoadHello(); }
+            }
+
+            RowLayout {
                 id: stickerHeader
                 anchors { left: stickerPane.left; right: stickerPane.right; top: stickerPane.top }
-                visible: text !== ""
-                text: ZaloClient.stickers.searchQuery !== ""
-                      ? I18n.t("Kết quả tìm kiếm", "Search results")
-                      : ZaloClient.stickers.currentCategoryName
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-                color: ThemeManager.secondaryTextColor
-                elide: Text.ElideRight
+                spacing: Theme.dp(6)
+                readonly property int currentCat: ZaloClient.stickers.currentCategory
+                readonly property bool showPackToggle: ZaloClient.stickers.searchQuery === "" && stickerHeader.currentCat > 0
+                readonly property bool isPersonal: stickerHeader.showPackToggle
+                                                   && (ZaloClient.stickers.categories.length >= 0)
+                                                   && ZaloClient.stickers.isPersonalCategory(stickerHeader.currentCat)
+                readonly property string headerText: ZaloClient.stickers.searchQuery !== ""
+                                                   ? I18n.t("Kết quả tìm kiếm", "Search results")
+                                                   : (stickerPane.showingHello
+                                                      ? I18n.t("Gợi ý", "Suggested")
+                                                      : ZaloClient.stickers.currentCategoryName)
+                visible: stickerHeader.headerText !== "" || stickerHeader.showPackToggle
+
+                ZText {
+                    Layout.fillWidth: true
+                    text: stickerHeader.headerText
+                    font.pixelSize: Theme.fontSmall
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.secondaryTextColor
+                    elide: Text.ElideRight
+                }
+
+                Rectangle {
+                    id: packToggleBtn
+                    visible: stickerHeader.showPackToggle
+                    implicitWidth: packToggleText.implicitWidth + Theme.dp(14)
+                    implicitHeight: Theme.dp(22)
+                    radius: height / 2
+                    color: stickerHeader.isPersonal
+                           ? ThemeManager.accentTonalColor
+                           : (packToggleMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor)
+
+                    ZText {
+                        id: packToggleText
+                        anchors.centerIn: parent
+                        text: stickerHeader.isPersonal
+                              ? I18n.t("Đã lưu", "Saved")
+                              : I18n.t("+ Lưu bộ", "+ Save")
+                        font.pixelSize: Theme.fontCaption
+                        font.weight: Font.DemiBold
+                        color: stickerHeader.isPersonal ? Theme.zaloBlue : ThemeManager.textColor
+                    }
+
+                    MouseArea {
+                        id: packToggleMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ZaloClient.stickers.togglePersonalCategory(stickerHeader.currentCat)
+                    }
+
+                    ZTip {
+                        shown: packToggleMouse.containsMouse
+                        text: stickerHeader.isPersonal
+                              ? I18n.t("Gỡ khỏi sticker cá nhân", "Remove from personal stickers")
+                              : I18n.t("Lưu vào sticker cá nhân", "Save to personal stickers")
+                    }
+                }
             }
 
             StickerGridModel {
                 id: stickerModel
                 active: root.tab === 1
-                source: ZaloClient.stickers.stickers
+                source: stickerPane.showingHello ? ZaloClient.stickers.helloStickers : ZaloClient.stickers.stickers
             }
 
             GridView {
@@ -514,7 +587,7 @@ Rectangle {
             ZEmptyState {
                 anchors.centerIn: parent
                 width: stickerPane.width - 24
-                visible: ZaloClient.stickers.stickers.length === 0
+                visible: ZaloClient.stickers.stickers.length === 0 && !stickerPane.showingHello
                 busy: ZaloClient.stickers.loading
                 iconName: "sticker"
                 title: ZaloClient.stickers.loading ? ""

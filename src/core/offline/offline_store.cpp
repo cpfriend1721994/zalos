@@ -853,6 +853,18 @@ qint64 ZaloOfflineStore::messageTs(const QString& msgId, QString* convId) const 
     return messageTsOn(m_db, msgId, convId);
 }
 
+QString ZaloOfflineStore::latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const {
+    if (!m_db.isOpen() || convId.isEmpty() || ts <= 0) return {};
+    QSqlQuery q(m_db);
+    if (!q.prepare("SELECT id FROM messages WHERE conv_id = :conv AND is_mine = 1 AND ts > 0 AND ts <= :ts "
+                   "AND id NOT LIKE 'local-%' ORDER BY ts DESC, rowid DESC LIMIT 1;")) {
+        return {};
+    }
+    q.bindValue(":conv", convId);
+    q.bindValue(":ts", ts);
+    return (q.exec() && q.next()) ? q.value(0).toString() : QString();
+}
+
 static int countMessagesBetweenOn(QSqlDatabase db, const QString& convId, qint64 fromTs, qint64 toTs) {
     if (!db.isOpen()) return 0;
     QSqlQuery q(db);

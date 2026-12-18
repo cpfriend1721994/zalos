@@ -233,11 +233,14 @@ void StickerStore::load() {
 
 void StickerStore::applyPersonal(const QJsonObject& data) {
     m_personal.clear();
+    if (data.contains(QStringLiteral("version")))
+        m_personalVersion = data.value(QStringLiteral("version")).toVariant().toInt();
     for (const QJsonValue& v : data.value("sticker_cates").toArray()) {
         const int id = v.toVariant().toInt();
         if (id > 0 && !m_personal.contains(id)) m_personal.append(id);
     }
     emit categoriesChanged();
+    backfillCategories();
     if (m_current == kRecentId && m_stickers.isEmpty() && !m_personal.isEmpty()) selectCategory(m_personal.first());
 }
 
@@ -254,12 +257,67 @@ void StickerStore::applyCatalog(const QJsonArray& cates) {
         if (!m_catalogOrder.contains(id)) m_catalogOrder.append(id);
     }
     emit categoriesChanged();
+    backfillCategories();
     if (m_current == kRecentId && m_stickers.isEmpty() && recent().isEmpty()) {
         const QVariantList cats = categories();
         if (!cats.isEmpty()) selectCategory(cats.first().toMap().value("id").toInt());
     } else if (m_current != kRecentId && !m_catalog.value(m_current).isEmpty()) {
         emit stickersChanged();
     }
+}
+
+void StickerStore::backfillCategories() {
+    ZaloSession* s = session();
+    if (!s) return;
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    for (int cid : m_personal) {
+        if (cid <= 0 || m_catalog.contains(cid) || m_cateDetailInFlight.contains(cid)) continue;
+        m_cateDetailInFlight.insert(cid);
+        s->fetchStickerCategoryDetail(cid, [self, cid, gen](bool ok, const QJsonValue& data, const QString&, int) {
+            if (!self || gen != self->m_resetGen) return;
+            self->m_cateDetailInFlight.remove(cid);
+            if (!ok) return;
+            const QJsonObject root = data.toObject();
+            const QJsonObject c = root.value("cate").isObject() ? root.value("cate").toObject() : root;
+            const QString name = c.value("name").toString();
+            QString iconUrl = c.value("iconUrl").toString();
+            if (iconUrl.isEmpty()) iconUrl = c.value("thumbImg").toString();
+            if (iconUrl.startsWith(QStringLiteral("http://")))
+                iconUrl.replace(0, 7, QStringLiteral("https://"));
+            if (name.isEmpty() && iconUrl.isEmpty()) return;
+            self->m_catalog.insert(cid, {{"id", cid}, {"name", name}, {"iconUrl", iconUrl}});
+            emit self->categoriesChanged();
+            if (self->m_current == cid) emit self->stickersChanged();
+        });
+    }
+}
+
+bool StickerStore::isPersonalCategory(int cateId) const {
+    return cateId > 0 && m_personal.contains(cateId);
+}
+
+void StickerStore::togglePersonalCategory(int cateId) {
+    if (cateId <= 0) return;
+    const QList<int> prev = m_personal;
+    if (m_personal.contains(cateId)) m_personal.removeAll(cateId);
+    else m_personal.append(cateId);
+    emit categoriesChanged();
+    ZaloSession* s = session();
+    if (!s) return;
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    s->updatePersonalStickers(m_personalVersion, m_personal,
+                              [self, gen, prev](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
+        if (!ok) {
+            self->m_personal = prev;
+            emit self->categoriesChanged();
+            return;
+        }
+        const int nextVer = data.toObject().value(QStringLiteral("version")).toVariant().toInt();
+        if (nextVer > 0) self->m_personalVersion = nextVer;
+    });
 }
 
 void StickerStore::selectCategory(int cateId) {
@@ -544,6 +602,33 @@ void StickerStore::loadBirthdayStickers() {
     });
 }
 
+void StickerStore::loadHelloStickers() {
+    if (m_helloAttempted || !m_hello.isEmpty() || m_helloLoading) return;
+    ZaloSession* s = session();
+    if (!s) return;
+    m_helloAttempted = true;
+    m_helloLoading = true;
+    const quint64 gen = m_resetGen;
+    QPointer<StickerStore> self(this);
+    s->fetchStickerSuggestions([self, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_resetGen) return;
+        self->m_helloLoading = false;
+        if (!ok) return;
+        QVariantList list;
+        for (const QJsonValue& v : stickerArray(data)) {
+            const QVariantMap info = describe(v.toObject());
+            if (!info.isEmpty()) {
+                self->remember(info);
+                list.append(info);
+            }
+        }
+        if (!list.isEmpty()) {
+            self->m_hello = list;
+            emit self->helloStickersChanged();
+        }
+    });
+}
+
 void StickerStore::send(const QVariantMap& sticker) {
     const qint64 id = sticker.value("id").toLongLong();
     if (id <= 0) return;
@@ -575,6 +660,8 @@ void StickerStore::reset() {
     const bool wasLoading = loading();
     m_loading = 0;
     m_personal.clear();
+    m_personalVersion = 0;
+    m_cateDetailInFlight.clear();
     m_catalogOrder.clear();
     m_excludedCates.clear();
     m_byCategory.clear();
@@ -583,6 +670,9 @@ void StickerStore::reset() {
     m_birthday.clear();
     m_birthdayLoading = false;
     m_birthdayAttempted = false;
+    m_hello.clear();
+    m_helloLoading = false;
+    m_helloAttempted = false;
     m_waiters.clear();
     m_queue.clear();
     m_attempts.clear();
@@ -592,6 +682,7 @@ void StickerStore::reset() {
     if (wasLoading) emit loadingChanged();
     emit categoriesChanged();
     emit birthdayStickersChanged();
+    emit helloStickersChanged();
 }
 
 }

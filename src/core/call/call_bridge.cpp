@@ -1198,6 +1198,11 @@ bool CallBridge::peerSignalRequest(int command, const QJsonObject& d, const QStr
             path = command == 411 ? QStringLiteral("/api/voicecall/holdreq") : QStringLiteral("/api/voicecall/unholdreq");
             params = {{"toId", d.value("toId")}, {"callId", d.value("callId")}};
             return true;
+        case 412:
+        case 414:
+            path = command == 412 ? QStringLiteral("/api/voicecall/holdresp") : QStringLiteral("/api/voicecall/unholdresp");
+            params = {{"toId", d.value("toId")}, {"callId", d.value("callId")}, {"status", d.value("status").toInt(0)}};
+            return true;
         case 12043:
             path = QStringLiteral("/api/voicecall/group/join");
             params = QJsonObject();

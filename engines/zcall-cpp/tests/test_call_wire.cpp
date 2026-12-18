@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "call_signalling.h"
 #include "call_ui.h"
+#include "engine_core.h"
 #include "group_invites.h"
 #include "json_cpp.h"
 #include "net_policy.h"
 #include "send_rate.h"
+#include "stub_media.h"
 #include "vectors.h"
 #include "zrtc_media.h"
 #include "wire/bytes.h"

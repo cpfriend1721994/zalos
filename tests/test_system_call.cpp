@@ -1118,6 +1118,18 @@ private slots:
         QVERIFY(!params.contains(QStringLiteral("imei")));
         QVERIFY(CallBridge::peerSignalRequest(413, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
         QCOMPARE(path, QStringLiteral("/api/voicecall/unholdreq"));
+        QVERIFY(CallBridge::peerSignalRequest(412, QJsonObject{{"toId", "peer-1"}, {"callId", 42}}, "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/holdresp"));
+        QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(params.value("callId").toInt(), 42);
+        QCOMPARE(params.value("status").toInt(-1), 0);
+        QVERIFY(!params.contains(QStringLiteral("imei")));
+        QVERIFY(CallBridge::peerSignalRequest(414, QJsonObject{{"toId", "peer-1"}, {"callId", 42}, {"status", 1}}, "imei-1", path, params));
+        QCOMPARE(path, QStringLiteral("/api/voicecall/unholdresp"));
+        QCOMPARE(params.value("toId").toString(), QStringLiteral("peer-1"));
+        QCOMPARE(params.value("callId").toInt(), 42);
+        QCOMPARE(params.value("status").toInt(-1), 1);
+        QVERIFY(!params.contains(QStringLiteral("imei")));
         QVERIFY(CallBridge::peerSignalRequest(12056,
                                               QJsonObject{{"callId", 42}, {"calleeId", "peer-1"}, {"toId", "peer-1"},
                                                           {"uidTo", "peer-1"}, {"status", 1}},

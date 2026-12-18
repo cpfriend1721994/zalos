@@ -725,6 +725,11 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
             const QString msgId = del.value("msgId").toVariant().toString();
             if (!thread.isEmpty() && !msgId.isEmpty()) {
                 emit deliveredReceived(thread, msgId, cmd == 522);
+            } else if (!thread.isEmpty() && msgId.isEmpty() && cmd == 502) {
+                qint64 ts = del.value("ts").toVariant().toLongLong();
+                if (ts <= 0) ts = del.value("dTs").toVariant().toLongLong();
+                if (ts <= 0) ts = del.value("deliveredTs").toVariant().toLongLong();
+                if (ts > 0) emit deliveredTsReceived(thread, ts, false);
             }
         }
         if (cmd == 502) {

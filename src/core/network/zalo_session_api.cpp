@@ -535,6 +535,21 @@ void ZaloSession::fetchPersonalStickerList(Callback cb) {
     apiGet("sticker", "/api/message/sticker/personalized/list", {{"imei", m_imei}}, cb);
 }
 
+void ZaloSession::fetchStickerCategoryDetail(int cateId, Callback cb) {
+    apiGet("sticker", "/api/message/sticker/category/detail", {{"cid", cateId}}, cb);
+}
+
+void ZaloSession::updatePersonalStickers(int version, const QList<int>& cates, Callback cb) {
+    QJsonArray arr;
+    for (int id : cates) arr.append(id);
+    apiGet("sticker", "/api/message/sticker/personalized/update",
+           {{"version", version}, {"sticker_cates", arr}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::fetchStickerSuggestions(Callback cb) {
+    apiGet("sticker", "/api/message/sticker/suggestion", {{"imei", m_imei}}, cb);
+}
+
 void ZaloSession::fetchCategoryStickers(qint64 cateId, Callback cb) {
     sendApi("sticker", "/api/message/sticker/category/sticker_detail", false, {}, cb,
             {{"__raw_params", QStringLiteral("{\"cid\":\"%1\"}").arg(cateId)}}, -1);
@@ -1380,6 +1395,12 @@ int ZaloSession::clientMessageType(const QString& msgType) {
 
 void ZaloSession::fetchGroupPins(const QString& groupId, qint64 boardVersion, Callback cb) {
     apiGet("group_board", "/api/board/pin/list", {{"groupId", groupId}, {"boardVersion", boardVersion}, {"imei", m_imei}}, cb);
+}
+
+void ZaloSession::fetchGroupBoardList(const QString& groupId, Callback cb) {
+    apiGet("group_board", "/api/board/list",
+           {{"group_id", groupId}, {"board_type", 0}, {"page", 0}, {"count", 50},
+            {"last_id", 0}, {"last_type", 0}, {"imei", m_imei}}, cb);
 }
 
 void ZaloSession::createGroupPin(const QString& groupId, const QJsonObject& topic, Callback cb) {

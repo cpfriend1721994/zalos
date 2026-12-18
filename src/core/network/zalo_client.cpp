@@ -260,6 +260,7 @@ void ZaloClient::wireSession(ZaloSession* session) {
     connect(session, &ZaloSession::typingReceived, this, &ZaloClient::handleTyping);
     connect(session, &ZaloSession::seenReceived, this, &ZaloClient::handleSeen);
     connect(session, &ZaloSession::deliveredReceived, this, &ZaloClient::handleDeliveredReceipt);
+    connect(session, &ZaloSession::deliveredTsReceived, this, &ZaloClient::handleDeliveredTsReceipt);
     connect(session, &ZaloSession::friendEventReceived, this, [this](const QString& act, const QJsonValue& data) {
         const QJsonObject obj = data.toObject();
         const QString fromUid = idOf(obj.value(QStringLiteral("fromUid")));
@@ -3203,6 +3204,15 @@ int ZaloClient::stickerRevision() const {
 
 bool ZaloClient::isConversationHidden(const QString& id) const {
     return m_hiddenChats->contains(id);
+}
+
+void ZaloClient::handleDeliveredTsReceipt(const QString& threadId, qint64 ts, bool isGroup) {
+    if (threadId.isEmpty() || ts <= 0) return;
+    QString msgId = m_messageModel->latestOwnMessageIdAtOrBefore(threadId, ts);
+    if (msgId.isEmpty() && cacheUsable()) {
+        msgId = m_offlineStore->latestOwnMessageIdAtOrBefore(threadId, ts);
+    }
+    if (!msgId.isEmpty()) handleDeliveredReceipt(threadId, msgId, isGroup);
 }
 
 }

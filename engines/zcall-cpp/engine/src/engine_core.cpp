@@ -726,6 +726,8 @@ void EngineCore::onPeerSignal(signalling::PeerAct kind, const CallPtr& c) {
         c->peerHeld = held;
         log(QStringLiteral("peer %1 the call").arg(held ? QStringLiteral("put on hold") : QStringLiteral("resumed")));
         m_ui->extra(QStringLiteral("peerHeld"), held);
+        send(QStringLiteral("sendSignal"), held ? 412 : 414,
+             {{"toId", c->peerId}, {"callId", c->callId}, {"status", 0}});
         return;
     }
     case signalling::PeerAct::VideoRequest:

@@ -142,6 +142,9 @@ public:
     void fetchGiphyCategories(Callback cb);
     void fetchStickerCategories(Callback cb);
     void fetchPersonalStickerList(Callback cb);
+    void fetchStickerCategoryDetail(int cateId, Callback cb);
+    void updatePersonalStickers(int version, const QList<int>& cates, Callback cb);
+    void fetchStickerSuggestions(Callback cb);
     void fetchCategoryStickers(qint64 cateId, Callback cb);
     void searchStickerIds(const QString& keyword, int limit, Callback cb);
 
@@ -204,6 +207,7 @@ public:
                          const QString& phone, const QString& cliMsgId, Callback cb);
     static int clientMessageType(const QString& msgType);
     void fetchGroupPins(const QString& groupId, qint64 boardVersion, Callback cb);
+    void fetchGroupBoardList(const QString& groupId, Callback cb);
     void createGroupPin(const QString& groupId, const QJsonObject& topic, Callback cb);
     void unpinGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb);
     void reorderGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb);
@@ -355,6 +359,7 @@ signals:
     void typingReceived(const QString& threadId, const QString& userId, bool isGroup);
     void seenReceived(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
     void deliveredReceived(const QString& threadId, const QString& msgId, bool isGroup);
+    void deliveredTsReceived(const QString& threadId, qint64 ts, bool isGroup);
     void readPointsReceived(const QJsonArray& clearUnreads);
     void friendEventReceived(const QString& action, const QJsonValue& data);
     void voipControlReceived(const QJsonObject& content);

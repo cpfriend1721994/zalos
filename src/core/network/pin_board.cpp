@@ -195,7 +195,24 @@ void PinBoard::load(const QString& convId) {
     QPointer<PinBoard> self(this);
     const quint64 gen = m_generation;
     auto done = [self, convId, group, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (self && ok && gen == self->m_generation) self->applyList(convId, data.toObject(), group);
+        if (!self || gen != self->m_generation) return;
+        const QJsonObject obj = data.toObject();
+        if (ok && (!group || !parseList(obj, true, nullptr, nullptr).isEmpty())) {
+            self->applyList(convId, obj, group);
+            return;
+        }
+        if (!group) return;
+        ZaloSession* fallbackSession = self->session();
+        if (!fallbackSession) {
+            if (ok) self->applyList(convId, obj, true);
+            return;
+        }
+        fallbackSession->fetchGroupBoardList(
+            convId, [self, convId, gen, ok, obj](bool boardOk, const QJsonValue& boardData, const QString&, int) {
+                if (!self || gen != self->m_generation) return;
+                if (boardOk) self->applyList(convId, boardData.toObject(), true);
+                else if (ok) self->applyList(convId, obj, true);
+            });
     };
     if (group) s->fetchGroupPins(convId, 0, done);
     else s->fetchFriendPins(convId, 0, done);

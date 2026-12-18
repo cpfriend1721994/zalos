@@ -2,6 +2,7 @@
 #include <optional>
 #include <QAbstractEventDispatcher>
 #include <QGuiApplication>
+#include <QNetworkProxyFactory>
 #include <QSettings>
 #include <QImageReader>
 #include <QQmlApplicationEngine>
@@ -699,6 +700,7 @@ int main(int argc, char* argv[]) {
     setupMinimalPluginPath();
 
     QGuiApplication app(argc, argv);
+    QNetworkProxyFactory::setUseSystemConfiguration(true);
     QImageReader::setAllocationLimit(64);
     app.setApplicationName("Zalos");
     app.setOrganizationName("Zalos");
