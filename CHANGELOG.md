@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lighter Composer & Viewer:** sending a message, attaching several files at once and opening the image viewer or annotations run fewer steps in the interface, so they respond faster. Behaviour is unchanged.
 - **Archive Label Fix:** the swipe-archive label ("Main chats" / "Other chats") now updates immediately after archiving.
 - **Lower Chat & Idle Memory Usage:** switched formatted chat message bubbles from `Text.RichText` (`QTextDocument`) to lightweight `Text.StyledText`, disabled duplicate Qt Quick pixmap caching on chat photos and media-run thumbnails, halved the message list off-screen `cacheBuffer` (`height * 0.75`, min `600dp`), capped in-memory raw message cache (`256` / `128`) when `offline.db` is active, and triggered background memory/texture trimming after `15 s` when minimized as well as when hidden to the tray.
+- **100% QML AOT Coverage:** moved multi-call poll-vote and contact/conversation-open handlers into C++ (`submitPollDraft`, `openContactAtRow`, `openConversationAtRow`), added `MediaRunLayoutBox` and `PopupPlacement.mapItemToOverlay`, and eliminated all remaining QML side-effect and type-shadowing blockers (`15,567 / 15,567` functions compiled ahead-of-time).
 
 ### Changed
 
@@ -34,10 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Call Hold/Unhold Responses:** answering peer hold/unhold requests during a 1-1 call now sends the expected `/api/voicecall/holdresp` and `/api/voicecall/unholdresp` acknowledgements.
 - **Group Pin Board Fallback:** when `/api/board/pin/list` returns empty or fails, group pins fall back to `/api/board/list`.
 - **Missing Sticker Pack Titles & Covers:** personal sticker packs absent from the default catalog now fetch their title and cover via `/api/message/sticker/category/detail`.
-
-### Fixed
-
 - **Mention Display:** messages with an @mention no longer show raw style text (`a{color:...}`) before the mention.
+- **Formatted Message Persistence:** styled text messages preserve their formatting (`styles` in `params` / `textProperties`) when saved and reloaded after restarting Zalos.
+- **Sticker Pack Bar Scroll:** selecting a sticker pack no longer resets the horizontal sticker pack bar back to the beginning.
 
 ## [1.6.2] - 2026-12-17
 

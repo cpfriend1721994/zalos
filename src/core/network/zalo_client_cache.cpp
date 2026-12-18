@@ -127,7 +127,8 @@ void ZaloClient::migrateCachedParses() {
                 && (content.isObject() || (content.isString() && (content.toString().trimmed().startsWith(QLatin1Char('{'))
                                                                   || isFriendSystemNoticeText(content.toString()))));
             if (!isReparsedOnLoad(msgType) && !webchatNotice && !raw.contains("quote")
-                && !raw.contains("mentions")) return false;
+                && !raw.contains("mentions") && !raw.contains("textProperties")
+                && !raw.contains("propertyExt") && !raw.contains("params")) return false;
             QString thread, preview;
             *out = toMessageItem(raw, isGroup, &thread, &preview);
             return out->messageType != QLatin1String("poll_update");
@@ -517,7 +518,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
             mergeSeenUids(&row.seenUids, raw.value(QLatin1String("seenUids")).toArray());
             const QString type = raw.value("msgType").toString();
             if (raw.contains("mentions") || raw.contains("quote") || raw.contains("textProperties")
-                || raw.contains("propertyExt") || isReparsedOnLoad(type)) {
+                || raw.contains("propertyExt") || raw.contains("params") || isReparsedOnLoad(type)) {
                 QString thread, preview;
                 Models::MessageItem rebuilt = toMessageItem(raw, isGroup, &thread, &preview);
                 if (rebuilt.messageType == QLatin1String("poll_update")) continue;

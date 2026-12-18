@@ -604,6 +604,15 @@ Rectangle {
         root.handleComposerSubmit();
     }
 
+    readonly property list<var> emptyMentions: []
+    property list<var> composeMentions: []
+    function sendComposerText(): bool {
+        if (ZaloClient.currentConversationIsGroup) {
+            root.composeMentions = root.suggestSource.collectMentions(msgInput.text);
+            return ZaloClient.sendComposedMessage(msgInput.text, root.composeMentions, root.composeStyles);
+        }
+        return ZaloClient.sendComposedMessage(msgInput.text, root.emptyMentions, root.composeStyles);
+    }
     function sendComposer(): void {
         ZaloClient.composer.flushPreedit();
         const text = msgInput.text;
@@ -616,25 +625,16 @@ Rectangle {
         if (draftAttachments.count > 0) {
             const singleImage = draftAttachments.count === 1 && root.composeTrimmed !== "" && draftAttachments.rows.isImageAt(0);
             if (singleImage && ZaloClient.textFitsOneMessage(root.composeTrimmed, root.composeStyles)) {
-                const firstUrl = draftAttachments.rows.urlAt(0);
-                ZaloClient.sendFile(firstUrl, root.composeTrimmed);
+                ZaloClient.sendFile(draftAttachments.rows.urlAt(0), root.composeTrimmed);
             } else {
                 if (root.composeTrimmed !== "") {
-                    const mentionText = msgInput.text;
-                    const mentions = ZaloClient.currentConversationIsGroup ? root.suggestSource.collectMentions(mentionText) : [];
-                    const sendText = msgInput.text;
-                    const sendStyles = root.composeStyles;
-                    if (!ZaloClient.sendComposedMessage(sendText, mentions, sendStyles)) return;
+                    if (!root.sendComposerText()) return;
                 }
                 ZaloClient.sendPhotoAlbum(draftAttachments.rows.urls());
             }
             draftAttachments.clear();
         } else {
-            const mentionText = msgInput.text;
-            const mentions = ZaloClient.currentConversationIsGroup ? root.suggestSource.collectMentions(mentionText) : [];
-            const sendText = msgInput.text;
-            const sendStyles = root.composeStyles;
-            if (!ZaloClient.sendComposedMessage(sendText, mentions, sendStyles)) return;
+            if (!root.sendComposerText()) return;
         }
         ZaloClient.composer.resetPreedit();
         msgInput.text = "";

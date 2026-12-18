@@ -45,8 +45,8 @@ Item {
         if (!root.canCall) return;
         const gid = root.groupId;
         const ids = picker.selectedIds();
-        root.closeModal();
         ZaloClient.startGroupCallWith(gid, ids);
+        root.closeModal();
     }
 
     Component.onCompleted: if (visible) root.resetState()

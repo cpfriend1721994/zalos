@@ -18,12 +18,18 @@ Item {
     readonly property real maxW: Math.max(150, Math.min(runItem.maxBubble, runItem.listWidth - 140))
     readonly property real maxH: Theme.dp(560)
     readonly property int runRevision: runItem.run.revision
-    readonly property var runLayoutData: runItem.run.flatLayoutRun(runItem.maxW, runItem.maxH, runItem.bubbleRight, runItem.runRevision)
-    readonly property mediaRunLayout runLayout: runItem.runLayoutData
-    implicitWidth: runItem.runLayout.width
-    implicitHeight: runItem.runLayout.height
+    MediaRunLayoutBox {
+        id: layoutBox
+        run: runItem.run
+        availableWidth: runItem.maxW
+        maxHeight: runItem.maxH
+        bubbleRight: runItem.bubbleRight
+        revision: runItem.runRevision
+    }
+    implicitWidth: layoutBox.width
+    implicitHeight: layoutBox.height
     Repeater {
-        model: runItem.runLayout.cells
+        model: layoutBox.cells
         delegate: Item {
             id: tile
             objectName: "mediaRunTile"

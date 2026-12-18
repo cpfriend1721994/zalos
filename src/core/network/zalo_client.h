@@ -65,7 +65,7 @@ Q_MOC_INCLUDE("views/social_views.h")
 
 namespace Zalos::Core::Call { class CallBridge; }
 namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
-namespace Zalos::Core::Models { class PollView; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; }
+namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; }
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
@@ -434,6 +434,8 @@ public:
     Q_INVOKABLE void setAppLanguage(const QString& lang);
 
     Q_INVOKABLE void openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl);
+    Q_INVOKABLE void openContactAtRow(int row);
+    Q_INVOKABLE void openConversationAtRow(int row);
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
     static constexpr int kCacheParseVersion = 9;
     ZaloApiClient* apiClient() const { return m_apiClient; }
@@ -506,6 +508,7 @@ public:
     Q_INVOKABLE QString pollDraftError(const QString& question, const QStringList& options) const;
     Q_INVOKABLE void submitPollChoices(qint64 pollId, const QVariantList& selectedIds, const QStringList& newOptions,
                                        const QVariantList& newVoted);
+    Q_INVOKABLE void submitPollDraft(qint64 pollId, Zalos::Core::Models::PollVoteDraft* draft);
     Q_INVOKABLE void openPollDialog(qint64 pollId, const QString& groupId, bool voters = false);
     Q_INVOKABLE void closePollDialog();
     Q_INVOKABLE QVariantMap pollView(qint64 pollId) const;

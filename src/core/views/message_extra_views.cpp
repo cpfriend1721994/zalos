@@ -308,6 +308,55 @@ QVariantList MediaRunView::tiles() const {
     return out;
 }
 
+MediaRunLayoutBox::MediaRunLayoutBox(QObject* parent) : QObject(parent) {}
+
+void MediaRunLayoutBox::setRun(MediaRunView* value) {
+    if (m_run == value) return;
+    if (m_run) disconnect(m_run, nullptr, this, nullptr);
+    m_run = value;
+    if (m_run) connect(m_run, &MediaRunView::changed, this, &MediaRunLayoutBox::recompute);
+    emit changed();
+    recompute();
+}
+
+void MediaRunLayoutBox::setAvailableWidth(qreal value) {
+    if (qFuzzyCompare(m_availableWidth + 1.0, value + 1.0)) return;
+    m_availableWidth = value;
+    emit changed();
+    recompute();
+}
+
+void MediaRunLayoutBox::setMaxHeight(qreal value) {
+    if (qFuzzyCompare(m_maxHeight + 1.0, value + 1.0)) return;
+    m_maxHeight = value;
+    emit changed();
+    recompute();
+}
+
+void MediaRunLayoutBox::setBubbleRight(bool value) {
+    if (m_bubbleRight == value) return;
+    m_bubbleRight = value;
+    emit changed();
+    recompute();
+}
+
+void MediaRunLayoutBox::setRevision(int value) {
+    if (m_revision == value) return;
+    m_revision = value;
+    emit changed();
+    recompute();
+}
+
+void MediaRunLayoutBox::recompute() {
+    MediaRunLayout next;
+    if (m_run && m_availableWidth > 0.0 && m_maxHeight > 0.0) {
+        next = m_run->flatLayoutRun(m_availableWidth, m_maxHeight, m_bubbleRight, m_revision);
+    }
+    if (next == m_layout) return;
+    m_layout = std::move(next);
+    emit layoutChanged();
+}
+
 MessageExtraView::MessageExtraView(QObject* parent) : QObject(parent) {}
 
 void MessageExtraView::setSource(const QVariant& value) {

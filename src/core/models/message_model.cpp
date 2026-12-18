@@ -607,6 +607,10 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
                 if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);
             }
+            if (merged.extra.value(QStringLiteral("styles")).toList().isEmpty()) {
+                const QVariantList oldStyles = existing.extra.value(QStringLiteral("styles")).toList();
+                if (!oldStyles.isEmpty()) merged.extra.insert(QStringLiteral("styles"), oldStyles);
+            }
             if (merged.messageType == QLatin1String("bankcard") && existing.messageType == QLatin1String("bankcard")) {
                 if (merged.extra.value(QStringLiteral("binBank")).toInt() <= 0
                     && existing.extra.value(QStringLiteral("binBank")).toInt() > 0) {

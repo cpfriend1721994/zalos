@@ -31,6 +31,19 @@ Item {
         menus.placeConvMenu(px, py);
         convMenu.open();
     }
+    function openConvMenuForId(id: string, revealed: bool, px: real, py: real): void {
+        const state = ZaloClient.menuStateOf(id) as ConversationMenuState;
+        menus.menuConvId = id;
+        menus.menuConvPinned = state.pinned;
+        menus.menuConvMuted = state.muted;
+        menus.menuConvUnread = state.unread;
+        menus.menuConvMarked = ZaloClient.isMarkedUnread(id);
+        menus.menuConvLabelId = state.labelId;
+        menus.menuConvRevealed = revealed;
+        menus.menuRevision++;
+        menus.placeConvMenu(px, py);
+        convMenu.open();
+    }
     function placeConvMenu(px: real, py: real): void {
         const h = Math.max(convMenu.height, convMenu.implicitHeight);
         convMenu.x = PopupPlacement.contextLeft(px, convMenu.width, menus.width);

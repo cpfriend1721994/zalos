@@ -552,6 +552,11 @@ struct MediaRunViewForeign {
     QML_FOREIGN(Zalos::Core::Views::MediaRunView)
     QML_NAMED_ELEMENT(MediaRunView)
 };
+struct MediaRunLayoutBoxForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::MediaRunLayoutBox)
+    QML_NAMED_ELEMENT(MediaRunLayoutBox)
+};
 struct MediaTileViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MediaTileView)

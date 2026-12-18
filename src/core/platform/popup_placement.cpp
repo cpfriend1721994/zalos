@@ -102,6 +102,13 @@ QPointF PopupPlacement::mapToOverlay(QQuickItem* item, QQuickItem* overlay, qrea
     return item->mapToItem(overlay, QPointF(localX, localY));
 }
 
+void PopupPlacement::mapItemToOverlay(QQuickItem* item, QQuickItem* overlay, qreal localX, qreal localY) {
+    const QPointF p = mapToOverlay(item, overlay, localX, localY);
+    m_mappedX = p.x();
+    m_mappedY = p.y();
+    emit mappedChanged();
+}
+
 void PopupPlacement::placeMenuAtItem(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, qreal xOffset, qreal yOffset) const {
     if (menu == nullptr) return;
     const QPointF p = placeAtItemPoint(anchor, overlay, propertyReal(menu, "width"), propertyReal(menu, "height"), xOffset, yOffset, false);

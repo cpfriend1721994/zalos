@@ -351,9 +351,12 @@ void StickerStore::applyCategory(int cateId, const QJsonValue& data) {
         remember(info);
         list.append(info);
     }
+    const bool hadIcon = !m_catalog.value(cateId).value(QStringLiteral("iconUrl")).toString().isEmpty();
+    const bool gainedIcon = !hadIcon && !list.isEmpty()
+        && !list.first().toMap().value(QStringLiteral("thumbUrl")).toString().isEmpty();
     m_byCategory.insert(cateId, list);
     if (m_current == cateId && m_query.isEmpty()) setStickers(cateId, list);
-    emit categoriesChanged();
+    if (gainedIcon) emit categoriesChanged();
 }
 
 QString StickerStore::matchSuggestKeyword(const QString& draft, const QSet<QString>& keywords, int maxWords) {

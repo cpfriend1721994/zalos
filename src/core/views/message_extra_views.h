@@ -5,6 +5,7 @@
 #include <QList>
 #include <QMetaType>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QVariant>
 #include <QVariantList>
@@ -147,6 +148,48 @@ private:
     QVariant m_source;
     int m_revision{0};
     PooledList<MediaTileView> m_tiles;
+};
+
+class MediaRunLayoutBox : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(Zalos::Core::Views::MediaRunView* run READ run WRITE setRun NOTIFY changed FINAL)
+    Q_PROPERTY(qreal availableWidth READ availableWidth WRITE setAvailableWidth NOTIFY changed FINAL)
+    Q_PROPERTY(qreal maxHeight READ maxHeight WRITE setMaxHeight NOTIFY changed FINAL)
+    Q_PROPERTY(bool bubbleRight READ bubbleRight WRITE setBubbleRight NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision WRITE setRevision NOTIFY changed FINAL)
+    Q_PROPERTY(qreal width READ width NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(qreal height READ height NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(QList<Zalos::Core::Views::MediaRunCell> cells READ cells NOTIFY layoutChanged FINAL)
+
+public:
+    explicit MediaRunLayoutBox(QObject* parent = nullptr);
+    MediaRunView* run() const { return m_run.data(); }
+    void setRun(MediaRunView* value);
+    qreal availableWidth() const { return m_availableWidth; }
+    void setAvailableWidth(qreal value);
+    qreal maxHeight() const { return m_maxHeight; }
+    void setMaxHeight(qreal value);
+    bool bubbleRight() const { return m_bubbleRight; }
+    void setBubbleRight(bool value);
+    int revision() const { return m_revision; }
+    void setRevision(int value);
+    qreal width() const { return m_layout.width; }
+    qreal height() const { return m_layout.height; }
+    QList<MediaRunCell> cells() const { return m_layout.cells; }
+
+signals:
+    void changed();
+    void layoutChanged();
+
+private:
+    void recompute();
+
+    QPointer<MediaRunView> m_run;
+    qreal m_availableWidth{0.0};
+    qreal m_maxHeight{0.0};
+    bool m_bubbleRight{false};
+    int m_revision{0};
+    MediaRunLayout m_layout;
 };
 
 class MessageExtraView : public QObject {

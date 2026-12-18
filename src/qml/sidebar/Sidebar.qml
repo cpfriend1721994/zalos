@@ -51,9 +51,8 @@ Rectangle {
         }
     }
     function openConvMenuFor(id: string, revealed: bool, source: Item, x: real, y: real): void {
-        const state = ZaloClient.menuStateOf(id) as ConversationMenuState;
-        convMenus.openConvMenu(id, state.pinned, state.muted, state.unread, state.labelId, revealed,
-                               PopupPlacement.mapX(source, root, x, y), PopupPlacement.mapY(source, root, x, y));
+        PopupPlacement.mapItemToOverlay(source, root, x, y);
+        convMenus.openConvMenuForId(id, revealed, PopupPlacement.mappedX, PopupPlacement.mappedY);
     }
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
     readonly property bool searching: root.trimmedSearchQuery !== ""
@@ -1008,13 +1007,8 @@ Rectangle {
                 if (convList.count <= 0) return;
                 const maxRow = convList.count - 1;
                 const clamped = row < 0 ? 0 : (row > maxRow ? maxRow : row);
-                const targetId = ZaloClient.conversationModel.idAtRow(clamped);
-                if (targetId !== "") {
-                    if (ZaloClient.needsHiddenPin(targetId)) ZaloClient.requestHiddenFlow("open", targetId, false);
-                    else ZaloClient.selectConversation(targetId, "", "");
-                }
-                const mode = ListView.Contain;
-                convList.positionViewAtIndex(clamped, mode);
+                convList.positionViewAtIndex(clamped, ListView.Contain);
+                ZaloClient.openConversationAtRow(clamped);
             }
             Connections {
                 target: ZaloClient
@@ -1065,8 +1059,10 @@ Rectangle {
                     else ZaloClient.selectConversation(convId, convName, convAvatar);
                 }
                 onContextMenuRequested: function(x: real, y: real): void {
-                    convMenus.openConvMenu(convRow.id, convRow.isPinned, convRow.isMuted, convRow.unreadCount > 0, convRow.labelId, false,
-                                           PopupPlacement.mapX(convRow, root, x, y), PopupPlacement.mapY(convRow, root, x, y));
+                    PopupPlacement.mapItemToOverlay(convRow, root, x, y);
+                    convMenus.openConvMenu(convRow.id, convRow.isPinned, convRow.isMuted,
+                                           convRow.unreadCount > 0, convRow.labelId, false,
+                                           PopupPlacement.mappedX, PopupPlacement.mappedY);
                 }
             }
         }
@@ -1136,8 +1132,8 @@ Rectangle {
     }
 
     function openHitMenu(msgId: string, convId: string, text: string, source: Item, x: real, y: real): void {
-        convMenus.openHitMenu(msgId, convId, text,
-                              PopupPlacement.mapX(source, root, x, y), PopupPlacement.mapY(source, root, x, y));
+        PopupPlacement.mapItemToOverlay(source, root, x, y);
+        convMenus.openHitMenu(msgId, convId, text, PopupPlacement.mappedX, PopupPlacement.mappedY);
     }
 
     ConversationContextMenus {

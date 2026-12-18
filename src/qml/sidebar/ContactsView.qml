@@ -659,11 +659,7 @@ Rectangle {
                         reuseItems: true
                         cacheBuffer: 160
                         onActivated: function(index: int): void {
-                            const id = ZaloClient.contactModel.idAtRow(index);
-                            if (id === "") return;
-                            const name = ZaloClient.contactModel.nameAtRow(index);
-                            const avatar = ZaloClient.contactModel.avatarAtRow(index);
-                            ZaloClient.openConversationWithContact(id, name, avatar);
+                            ZaloClient.openContactAtRow(index);
                         }
 
                         section.property: "name"

@@ -263,6 +263,24 @@ void ZaloClient::openConversationWithContact(const QString& id, const QString& n
     selectConversation(id, name, avatarUrl);
 }
 
+void ZaloClient::openContactAtRow(int row) {
+    if (!m_contactModel) return;
+    const QString id = m_contactModel->idAtRow(row);
+    if (id.isEmpty()) return;
+    openConversationWithContact(id, m_contactModel->nameAtRow(row), m_contactModel->avatarAtRow(row));
+}
+
+void ZaloClient::openConversationAtRow(int row) {
+    if (!m_conversationModel) return;
+    const QString targetId = m_conversationModel->idAtRow(row);
+    if (targetId.isEmpty()) return;
+    if (needsHiddenPin(targetId)) {
+        requestHiddenFlow(QStringLiteral("open"), targetId, false);
+        return;
+    }
+    selectConversation(targetId, QString(), QString());
+}
+
 void ZaloClient::findUserByPhone(const QString& phone) {
     if (!m_isLoggedIn) {
         emit userSearchFinished(false, {}, L("Bạn cần đăng nhập trước.", "Please sign in first."));

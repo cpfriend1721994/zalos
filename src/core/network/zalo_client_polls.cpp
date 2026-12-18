@@ -56,6 +56,14 @@ void ZaloClient::closePollDialog() {
     emit pollDialogChanged();
 }
 
+void ZaloClient::submitPollDraft(qint64 pollId, Models::PollVoteDraft* draft) {
+    if (!draft || !draft->canSubmit()) return;
+    submitPollChoices(pollId, draft->selectedIds(), draft->addedTexts(), draft->addedVotes());
+    draft->markClean();
+    draft->clearAdded();
+    closePollDialog();
+}
+
 void ZaloClient::submitPollChoices(qint64 pollId, const QVariantList& selectedIds, const QStringList& newOptions,
                                    const QVariantList& newVoted) {
     if (pollId <= 0) return;

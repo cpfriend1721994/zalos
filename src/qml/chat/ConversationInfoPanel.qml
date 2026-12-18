@@ -148,23 +148,21 @@ Rectangle {
 
     property list<var> sharedViewerItems: []
     property int foundViewerIdx: -1
+    function openSharedViewer(msgId: string): void {
+        root.sharedViewerItems = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
+        if (root.sharedViewerItems.length > 0) {
+            root.foundViewerIdx = Math.max(0, ZaloClient.msgIndexIn(root.sharedViewerItems, msgId));
+            ImageViewerState.show(root.sharedViewerItems, root.foundViewerIdx);
+        }
+    }
     function openViewer(msgId: string): void {
-        const found = ZaloClient.messageModel.mediaIndexOf(msgId);
-        if (found >= 0) {
-            root.foundViewerIdx = found;
-            const items = ZaloClient.messageModel.mediaItems();
-            ImageViewerState.show(items, root.foundViewerIdx);
+        root.foundViewerIdx = ZaloClient.messageModel.mediaIndexOf(msgId);
+        if (root.foundViewerIdx >= 0) {
+            root.sharedViewerItems = ZaloClient.messageModel.mediaItems();
+            ImageViewerState.show(root.sharedViewerItems, root.foundViewerIdx);
             return;
         }
-        const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
-        root.sharedViewerItems = media;
-        if (root.sharedViewerItems.length > 0) {
-            const mediaForIdx = media;
-            const sharedIdx = ZaloClient.msgIndexIn(mediaForIdx, msgId);
-            const startIdx = Math.max(0, sharedIdx);
-            const shownMedia = media;
-            ImageViewerState.show(shownMedia, startIdx);
-        }
+        root.openSharedViewer(msgId);
     }
 
     property string confirmAction: ""

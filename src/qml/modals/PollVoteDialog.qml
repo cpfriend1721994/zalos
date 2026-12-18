@@ -56,15 +56,7 @@ Item {
         draft.addOption(text);
     }
     function submit(): void {
-        if (!draft.canSubmit()) return;
-        const selected = draft.selectedIds();
-        const addedVotes = draft.addedVotes();
-        const addedTexts = draft.addedTexts;
-        const pid = root.pollId;
-        ZaloClient.submitPollChoices(pid, selected, addedTexts, addedVotes);
-        draft.markClean();
-        draft.clearAdded();
-        ZaloClient.closePollDialog();
+        ZaloClient.submitPollDraft(root.pollId, draft);
     }
     function requestClose(): void {
         if (root.hasChange && root.canVote) discardConfirm.open();

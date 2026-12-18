@@ -8,6 +8,8 @@ namespace Zalos::Core::Platform {
 
 class PopupPlacement : public QObject {
     Q_OBJECT
+    Q_PROPERTY(qreal mappedX READ mappedX NOTIFY mappedChanged FINAL)
+    Q_PROPERTY(qreal mappedY READ mappedY NOTIFY mappedChanged FINAL)
 
 public:
     explicit PopupPlacement(QObject* parent = nullptr);
@@ -21,9 +23,19 @@ public:
     Q_INVOKABLE double contextLeft(double x, double menuWidth, double rootWidth) const;
     Q_INVOKABLE double contextTop(double y, double menuHeight, double rootHeight) const;
     Q_INVOKABLE QPointF mapToOverlay(QQuickItem* item, QQuickItem* overlay, qreal localX = 0, qreal localY = 0) const;
+    Q_INVOKABLE void mapItemToOverlay(QQuickItem* item, QQuickItem* overlay, qreal localX = 0, qreal localY = 0);
+    qreal mappedX() const { return m_mappedX; }
+    qreal mappedY() const { return m_mappedY; }
     Q_INVOKABLE void placeMenuAtItem(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, qreal xOffset, qreal yOffset) const;
     Q_INVOKABLE void placeDropdownMenu(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, bool alignRight, qreal gap) const;
     Q_INVOKABLE void placeSubMenuAt(QObject* subMenu, QQuickItem* parentMenu, QQuickItem* triggerItem, QQuickItem* overlay, qreal overlap) const;
+
+signals:
+    void mappedChanged();
+
+private:
+    qreal m_mappedX{0.0};
+    qreal m_mappedY{0.0};
 };
 
 }

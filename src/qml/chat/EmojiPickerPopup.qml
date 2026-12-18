@@ -608,6 +608,24 @@ Rectangle {
             clip: true
             reuseItems: true
             model: stickerCategories.categories
+            property real savedX: 0
+            onContentXChanged: {
+                if (packBar.moving || packBar.dragging) packBar.savedX = packBar.contentX;
+            }
+            Timer {
+                id: packBarRestoreTimer
+                interval: 0
+                onTriggered: {
+                    const maxX = Math.max(0, packBar.contentWidth - packBar.width);
+                    packBar.contentX = Math.min(packBar.savedX, maxX);
+                }
+            }
+            Connections {
+                target: ZaloClient.stickers
+                function onCategoriesChanged(): void {
+                    if (packBar.savedX > 0) packBarRestoreTimer.restart();
+                }
+            }
             delegate: Rectangle {
                 id: pack
                 required property StickerCategoryView modelData
@@ -641,6 +659,7 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
+                        packBar.savedX = packBar.contentX;
                         stickerSearch.text = "";
                         ZaloClient.stickers.selectCategory(pack.packId);
                     }

@@ -86,9 +86,7 @@ Item {
     }
 
     function searchByUsernameNow(rawText: string): void {
-        const social = ZaloClient.social;
-        const uname = social.normalizeUsernameQuery(rawText);
-        if (TextUtils.isBlank(uname)) {
+        if (TextUtils.isBlank(ZaloClient.social.normalizeUsernameQuery(rawText))) {
             root.searchError = I18n.t("Vui lòng nhập tên người dùng để tìm kiếm.",
                                       "Please enter a username to search.");
             return;
@@ -99,6 +97,7 @@ Item {
         root.requestOk = false;
         root.searchError = "";
         root.searching = true;
+        const uname = ZaloClient.social.normalizeUsernameQuery(rawText);
         ZaloClient.findUserByUsername(uname);
     }
 
@@ -160,8 +159,8 @@ Item {
         function onUserSearchFinished(ok: bool, profile: var, message: string): void {
             if (!root.searching)
                 return;
+            const loaded = ok && root.foundProfile.load(profile);
             root.searching = false;
-            const loaded = ok ? root.foundProfile.load(profile) : false;
             if (loaded) {
                 root.hasResult = true;
                 root.searchError = "";

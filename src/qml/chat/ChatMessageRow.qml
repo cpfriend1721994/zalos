@@ -181,7 +181,8 @@ Item {
             if (msgRow.isRecalled) return;
             msgRow.pendingMenuInfo = msgRow.menuInfo();
             msgRow.touchActionRequested("");
-            msgRow.openMessageMenuRequested(bubbleRect, msgRow.pendingMenuInfo, PopupPlacement.mapX(msgRow, bubbleRect, point.position.x, point.position.y), PopupPlacement.mapY(msgRow, bubbleRect, point.position.x, point.position.y));
+            PopupPlacement.mapItemToOverlay(msgRow, bubbleRect, point.position.x, point.position.y);
+            msgRow.openMessageMenuRequested(bubbleRect, msgRow.pendingMenuInfo, PopupPlacement.mappedX, PopupPlacement.mappedY);
         }
     }
 

@@ -3988,6 +3988,36 @@ private slots:
         QCOMPARE(store.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 3000), QString());
     }
 
+    void testStyledTextPersistsAcrossOfflineReload() {
+        ZaloClient client;
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(client.offlineStore()->initializeDatabase(tmp.filePath(QStringLiteral("offline.db"))));
+        client.offlineStore()->bindOwner(QStringLiteral("u-me"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString convId = QStringLiteral("u-styled-peer");
+        const QJsonObject raw{
+            {"msgId", "88001"},
+            {"cliMsgId", "88001"},
+            {"uidFrom", "0"},
+            {"idTo", convId},
+            {"msgType", "webchat"},
+            {"ts", QDateTime::currentMSecsSinceEpoch()},
+            {"content", "Hello bold"},
+            {"params", QStringLiteral(R"({"styles":[{"start":0,"len":5,"st":"b"}]})")}
+        };
+        const MessageItem item = client.toMessageItemForTesting(raw, false);
+        QCOMPARE(item.extra.value(QStringLiteral("styles")).toList().size(), 1);
+        QVERIFY(client.offlineStore()->saveMessage(convId, item, raw, false));
+
+        client.selectConversation(convId, QStringLiteral("Styled Peer"), QString());
+        const MessageItem reloaded = client.messageModel()->message(convId, QStringLiteral("88001"));
+        QCOMPARE(reloaded.extra.value(QStringLiteral("styles")).toList().size(), 1);
+        QVERIFY(client.messageModel()->data(client.messageModel()->index(0, 0), MessageModel::RichTextRole)
+                    .toString().contains(QStringLiteral("<b>Hello</b>")));
+    }
+
 };
 
 int runDataTests(int argc, char** argv) {

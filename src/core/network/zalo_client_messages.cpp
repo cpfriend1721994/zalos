@@ -277,6 +277,17 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
                         m_rawMessages.insert(item.id, rawToSave);
                     }
                 }
+            } else if (item.messageType == QLatin1String("text")) {
+                const Models::MessageItem merged = m_messageModel->message(it.key(), item.id);
+                const QVariantList mergedStyles = merged.extra.value(QStringLiteral("styles")).toList();
+                if (!mergedStyles.isEmpty() && !rawToSave.contains(QLatin1String("textProperties"))
+                    && !rawToSave.contains(QLatin1String("params"))
+                    && !rawToSave.contains(QLatin1String("propertyExt"))) {
+                    rawToSave.insert(QStringLiteral("textProperties"),
+                                     QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(mergedStyles)},
+                                                 {QStringLiteral("ver"), 0}});
+                    m_rawMessages.insert(item.id, rawToSave);
+                }
             }
             if (m_offlineStore) m_offlineStore->saveMessage(it.key(), toSave, rawToSave, isGroup);
             if (m_mediaArchive) m_mediaArchive->enqueueMessage(it.key(), toSave);
@@ -752,11 +763,30 @@ void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QStringList
 void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                              const QJsonObject& quoted, const QString& localId, const QString& cliMsgId,
                              const QJsonArray& styles, std::function<void()> next) {
-    auto done = [this, convId, localId, text, next](bool ok, const QJsonValue& data, const QString& error, int code) {
+    auto done = [this, convId, localId, cliMsgId, isGroup, text, styles, next](
+                    bool ok, const QJsonValue& data, const QString& error, int code) {
         if (ok) {
             const QString serverId = idOf(data.toObject().value("msgId"));
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+            if (!serverId.isEmpty() && !styles.isEmpty() && cacheUsable() && rawMessage(serverId).isEmpty()) {
+                const Models::MessageItem confirmed = m_messageModel->message(convId, serverId);
+                if (!confirmed.id.isEmpty()) {
+                    const QJsonObject raw{
+                        {QStringLiteral("msgId"), serverId},
+                        {QStringLiteral("cliMsgId"), cliMsgId},
+                        {QStringLiteral("uidFrom"), QStringLiteral("0")},
+                        {QStringLiteral("idTo"), convId},
+                        {QStringLiteral("msgType"), QStringLiteral("webchat")},
+                        {QStringLiteral("content"), text},
+                        {QStringLiteral("ts"), confirmed.ts},
+                        {QStringLiteral("textProperties"),
+                         QJsonObject{{QStringLiteral("styles"), styles}, {QStringLiteral("ver"), 0}}},
+                    };
+                    m_rawMessages.insert(serverId, raw);
+                    m_offlineStore->saveMessage(convId, confirmed, raw, isGroup);
+                }
+            }
         } else {
             m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
             if (code == 164 && isGroupThread(convId)) {
