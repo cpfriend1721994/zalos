@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.6.4" date="2026-12-19">
+      <description>
+        <p>Offline data is fully written to disk when the app closes, and shutdown always waits for the background sync worker to finish instead of leaving it running in the background.</p>
+      </description>
+    </release>
     <release version="1.6.3" date="2026-12-18">
       <description>
         <p>Lower memory usage in active chats and when idle: formatted message bubbles use lighter StyledText rendering, chat photos avoid duplicate in-memory caching, off-screen message buffering and raw-cache caps are reduced, and background memory trimming also runs when the window is minimized.</p>
