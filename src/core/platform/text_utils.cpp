@@ -1,5 +1,6 @@
 #include "text_utils.h"
 
+#include "../models/message_model.h"
 #include "../models/text_fold.h"
 
 #include <QAbstractItemModel>
@@ -22,10 +23,16 @@ namespace Zalos::Core::Platform {
 
 TextUtils::TextUtils(QObject* parent) : QObject(parent) {
     s_instance = this;
+    Zalos::Core::Models::MessageModel::s_noticeLocalizer = [](const QString& text, bool english) {
+        return s_instance ? s_instance->localizeNotice(text, english) : text;
+    };
 }
 
 TextUtils::~TextUtils() {
-    if (s_instance == this) s_instance = nullptr;
+    if (s_instance == this) {
+        s_instance = nullptr;
+        Zalos::Core::Models::MessageModel::s_noticeLocalizer = nullptr;
+    }
 }
 
 QString TextUtils::fold(const QString& text) const {
@@ -83,10 +90,7 @@ QString TextUtils::localizeNotice(const QString& text, bool english) const {
 }
 
 QString TextUtils::flattenLines(const QString& text) const {
-    static const QRegularExpression lineBreaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
-    QString out = text;
-    out.replace(lineBreaks, QStringLiteral(" "));
-    return out;
+    return Zalos::Core::Models::flattenLineBreaks(text);
 }
 
 QString TextUtils::trimmed(const QString& text) const {
@@ -275,6 +279,11 @@ bool TextUtils::hasSixDigits(const QString& text) const {
         }
     }
     return false;
+}
+
+bool TextUtils::isPlaceholderName(const QString& text) const {
+    const QString folded = text.trimmed().toLower();
+    return folded == QStringLiteral("người dùng zalo") || folded == QStringLiteral("zalo user");
 }
 
 QString TextUtils::avatarInitials(const QString& text) const {

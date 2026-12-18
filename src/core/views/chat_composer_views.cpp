@@ -82,6 +82,13 @@ QString DraftAttachmentModel::urlAt(int index) const {
     return index < 0 || index >= m_items.size() ? QString() : m_items.at(index).url;
 }
 
+QStringList DraftAttachmentModel::urls() const {
+    QStringList out;
+    out.reserve(int(m_items.size()));
+    for (const Entry& entry : m_items) out.append(entry.url);
+    return out;
+}
+
 bool DraftAttachmentModel::isImageAt(int index) const {
     return index >= 0 && index < m_items.size() && m_items.at(index).isImage;
 }

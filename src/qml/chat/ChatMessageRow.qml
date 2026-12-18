@@ -20,6 +20,7 @@ Item {
     signal selectionToggled(string msgId)
     property bool selectionMode: false
     property bool selected: false
+    property var pendingMenuInfo: null
 
     function fullTimestamp(ts: real, fallback: string): string {
         if (ts && ts >= 946684800000) return TextUtils.formatLocalTime(ts, "HH:mm:ss dd/MM/yyyy");
@@ -108,6 +109,11 @@ Item {
     required property bool canReply
     required property bool canForward
     required property bool hasMenu
+    required property bool isLocal
+    required property string displayText
+    required property string quoteDisplayText
+    required property bool mediaTooLarge
+    required property list<string> seenAvatars
 
     property bool scrolling: false
     property bool selectingText: false
@@ -117,7 +123,6 @@ Item {
         if (msgRow.scrolling) msgRow.selectingText = false;
     }
     property string touchActionMsgId: ""
-    readonly property bool isLocal: TextUtils.startsWith(msgRow.msgId, "local-")
     readonly property bool actionsAllowed: msgRow.hasMenu && !msgRow.isSystem && (!msgRow.isLocal || msgRow.isCall)
     readonly property bool touchActionsShown: msgRow.actionsAllowed && msgRow.touchActionMsgId !== ""
                                               && msgRow.touchActionMsgId === msgRow.msgId
@@ -174,12 +179,9 @@ Item {
         onTapped: msgRow.touchActionRequested(msgRow.touchActionsShown ? "" : msgRow.msgId)
         onLongPressed: {
             if (msgRow.isRecalled) return;
-            const lx = point.position.x;
-            const ly = point.position.y;
-            const info = msgRow.menuInfo();
-            const pos = PopupPlacement.mapToOverlay(msgRow, bubbleRect, lx, ly);
+            msgRow.pendingMenuInfo = msgRow.menuInfo();
             msgRow.touchActionRequested("");
-            msgRow.openMessageMenuRequested(bubbleRect, info, pos.x, pos.y);
+            msgRow.openMessageMenuRequested(bubbleRect, msgRow.pendingMenuInfo, PopupPlacement.mapX(msgRow, bubbleRect, point.position.x, point.position.y), PopupPlacement.mapY(msgRow, bubbleRect, point.position.x, point.position.y));
         }
     }
 
@@ -600,6 +602,7 @@ Item {
                         messageType: msgRow.messageType
                         href: msgRow.href
                         mediaUrl: msgRow.mediaUrl
+                        mediaTooLarge: msgRow.mediaTooLarge
                         ts: msgRow.ts
                         maxBubble: msgRow.maxBubble
                         listWidth: msgRow.listWidth
@@ -749,7 +752,7 @@ Item {
                                     }
                                     ZText {
                                         Layout.fillWidth: true
-                                        text: TextUtils.localizeNotice(msgRow.quoteText, I18n.currentLanguage === "en")
+                                        text: msgRow.quoteDisplayText
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
@@ -865,6 +868,7 @@ Item {
                             Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax
                             Layout.fillWidth: msgRow.isPhoto
                             textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.StyledText : Text.PlainText
+                            linkColor: Theme.linkColor
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             text: !msgText.visible ? ""
                                   : (msgRow.isRecalled
@@ -872,8 +876,8 @@ Item {
                                         ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
                                         : (extraView.recall === "undo"
                                            ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
-                                           : TextUtils.localizeNotice(msgRow.text, I18n.currentLanguage === "en")))
-                                     : (msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text))
+                                           : msgRow.displayText))
+                                     : (msgRow.hasRichMarkup ? msgRow.richText : msgRow.text))
                             font.family: Theme.fontFamily
                             font.pixelSize: (!msgRow.isRecalled && msgRow.isJumboEmoji) ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
                             font.italic: msgRow.isRecalled
@@ -1026,6 +1030,7 @@ Item {
                         time: msgRow.time
                         ts: msgRow.ts
                         seenUids: msgRow.seenUids
+                        seenAvatars: msgRow.seenAvatars
                         status: msgRow.status
                         messageType: msgRow.messageType
                         text: msgRow.text

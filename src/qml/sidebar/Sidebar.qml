@@ -22,13 +22,7 @@ Rectangle {
     property string filterMode: "type"
 
     function placeFilterMenu(menu: ZPopupMenu, anchor: Item): void {
-        const w = menu.width;
-        const h = Math.max(menu.height, menu.implicitHeight);
-        const gap = Theme.menuGap;
-        const origin = PopupPlacement.mapToOverlay(anchor, root, 0, 0);
-        const pos = PopupPlacement.placeDropdown(anchor, root, w, h, true, gap);
-        menu.x = pos.x - origin.x;
-        menu.y = pos.y - origin.y;
+        PopupPlacement.placeDropdownMenu(menu, anchor, root, true, Theme.menuGap);
     }
     function refreshFilterMenu(): void {
         if (typeFilterMenu.opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton);
@@ -58,12 +52,8 @@ Rectangle {
     }
     function openConvMenuFor(id: string, revealed: bool, source: Item, x: real, y: real): void {
         const state = ZaloClient.menuStateOf(id) as ConversationMenuState;
-        const pinned = state.pinned;
-        const muted = state.muted;
-        const unread = state.unread;
-        const labelId = state.labelId;
-        const pos = PopupPlacement.mapToOverlay(source, root, x, y);
-        convMenus.openConvMenu(id, pinned, muted, unread, labelId, revealed, pos.x, pos.y);
+        convMenus.openConvMenu(id, state.pinned, state.muted, state.unread, state.labelId, revealed,
+                               PopupPlacement.mapX(source, root, x, y), PopupPlacement.mapY(source, root, x, y));
     }
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
     readonly property bool searching: root.trimmedSearchQuery !== ""
@@ -1075,13 +1065,8 @@ Rectangle {
                     else ZaloClient.selectConversation(convId, convName, convAvatar);
                 }
                 onContextMenuRequested: function(x: real, y: real): void {
-                    const convId = convRow.id;
-                    const pinned = convRow.isPinned;
-                    const muted = convRow.isMuted;
-                    const unread = convRow.unreadCount > 0;
-                    const labelId = convRow.labelId;
-                    const pos = PopupPlacement.mapToOverlay(convRow, root, x, y);
-                    convMenus.openConvMenu(convId, pinned, muted, unread, labelId, false, pos.x, pos.y);
+                    convMenus.openConvMenu(convRow.id, convRow.isPinned, convRow.isMuted, convRow.unreadCount > 0, convRow.labelId, false,
+                                           PopupPlacement.mapX(convRow, root, x, y), PopupPlacement.mapY(convRow, root, x, y));
                 }
             }
         }
@@ -1151,8 +1136,8 @@ Rectangle {
     }
 
     function openHitMenu(msgId: string, convId: string, text: string, source: Item, x: real, y: real): void {
-        const pos = PopupPlacement.mapToOverlay(source, root, x, y);
-        convMenus.openHitMenu(msgId, convId, text, pos.x, pos.y);
+        convMenus.openHitMenu(msgId, convId, text,
+                              PopupPlacement.mapX(source, root, x, y), PopupPlacement.mapY(source, root, x, y));
     }
 
     ConversationContextMenus {

@@ -147,19 +147,23 @@ Rectangle {
     }
 
     property list<var> sharedViewerItems: []
+    property int foundViewerIdx: -1
     function openViewer(msgId: string): void {
         const found = ZaloClient.messageModel.mediaIndexOf(msgId);
         if (found >= 0) {
+            root.foundViewerIdx = found;
             const items = ZaloClient.messageModel.mediaItems();
-            ImageViewerState.show(items, found);
+            ImageViewerState.show(items, root.foundViewerIdx);
             return;
         }
         const media = ZaloClient.sharedItemsForConversation(ZaloClient.currentConversationId, "media", 60);
         root.sharedViewerItems = media;
         if (root.sharedViewerItems.length > 0) {
-            const sharedIdx = ZaloClient.msgIndexIn(media, msgId);
+            const mediaForIdx = media;
+            const sharedIdx = ZaloClient.msgIndexIn(mediaForIdx, msgId);
             const startIdx = Math.max(0, sharedIdx);
-            ImageViewerState.show(media, startIdx);
+            const shownMedia = media;
+            ImageViewerState.show(shownMedia, startIdx);
         }
     }
 

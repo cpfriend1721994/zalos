@@ -374,6 +374,7 @@ void ZaloClient::openWelcomeScreen() {
 
 void ZaloClient::selectConversation(const QString& id, const QString& name, const QString& avatar) {
     m_currentConvId = id;
+    m_conversationModel->setCurrentConversationId(id);
     if (!id.isEmpty() && id != myCloudId()) m_lastChatId = id;
     const Models::ConversationItem existing = m_conversationModel->conversation(id);
     const Profile known = isGroupThread(id) ? m_groups.value(id) : m_users.value(id);

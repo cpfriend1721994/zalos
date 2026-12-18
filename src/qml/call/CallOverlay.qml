@@ -91,16 +91,6 @@ Item {
         return root.twoDigits(m) + ":" + root.twoDigits(s % 60);
     }
 
-    function joinNames(count: int, notice: bool): string {
-        let out = "";
-        for (let i = 0; i < count; ++i) {
-            const name = notice ? ZaloClient.calls.noticeNameAt(i) : ZaloClient.calls.statusNameAt(i);
-            if (i > 0) out += ", ";
-            out += name !== "" ? name : I18n.t("Thành viên", "Participant");
-        }
-        return out;
-    }
-
     function statusLabel(code: string, notice: bool): string {
         const inviterName = notice ? ZaloClient.calls.noticeInviter : ZaloClient.calls.statusInviter;
         const count = notice ? ZaloClient.calls.noticeCount : ZaloClient.calls.statusCount;
@@ -134,7 +124,7 @@ Item {
         case "groupCancelled": return I18n.t("Đã hủy cuộc gọi nhóm", "Group call cancelled");
         case "groupWaitingOthers": return I18n.t("Đang chờ người khác...", "Waiting for others...");
         case "groupParticipants":
-            return I18n.t("%1 người: Bạn, %2", "%1 people: You, %2").arg(count).arg(joinNames(nameCount, notice));
+            return I18n.t("%1 người: Bạn, %2", "%1 people: You, %2").arg(count).arg(ZaloClient.calls.joinNames(nameCount, notice, I18n.currentLanguage === "en"));
         case "incomingGroupInvite": return I18n.t("%1 mời bạn vào cuộc gọi nhóm", "%1 invited you to a group call").arg(inviter);
         case "incomingGroupUnsupported":
             return I18n.t("%1 đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",

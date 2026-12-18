@@ -14,6 +14,8 @@ QtObject {
     property string lastText: ""
     property int lastCursor: -1
     property string gifPendingQuery: ""
+    property int pendingMentionAt: -1
+    property string pendingMentionQuery: ""
 
     signal textReplaced(text: string, cursor: int)
 
@@ -45,9 +47,10 @@ QtObject {
         if (composed === suggest.lastText && curPos === suggest.lastCursor) return;
         suggest.lastText = composed;
         suggest.lastCursor = curPos;
-        const before = TextUtils.substring(composed, 0, curPos);
-        if (suggest.source.gifMatch(before)) {
-            suggest.gifPendingQuery = suggest.source.gifQuery(before);
+        const gifBefore = TextUtils.substring(composed, 0, curPos);
+        if (suggest.source.gifMatch(gifBefore)) {
+            const gifQueryBefore = TextUtils.substring(composed, 0, curPos);
+            suggest.gifPendingQuery = suggest.source.gifQuery(gifQueryBefore);
             suggest.mode = "gif";
             suggest.start = 0;
             suggest.index = 0;
@@ -55,18 +58,23 @@ QtObject {
             gifQueryTimer.restart();
             return;
         }
-        const mentionAt = suggest.isGroup ? suggest.source.mentionStart(before) : -1;
+        const mentionBefore = TextUtils.substring(composed, 0, curPos);
+        const mentionAt = suggest.isGroup ? suggest.source.mentionStart(mentionBefore) : -1;
         if (mentionAt >= 0) {
-            const query = suggest.source.mentionQuery(before);
+            suggest.pendingMentionAt = mentionAt;
+            const mentionQueryBefore = TextUtils.substring(composed, 0, curPos);
+            suggest.pendingMentionQuery = suggest.source.mentionQuery(mentionQueryBefore);
             const allLabel = I18n.t("Báo cho cả nhóm", "Notify everyone");
-            suggest.items = suggest.source.mentionCandidates(query, allLabel);
+            suggest.items = suggest.source.mentionCandidates(suggest.pendingMentionQuery, allLabel);
             suggest.mode = "mention";
-            suggest.start = mentionAt;
+            suggest.start = suggest.pendingMentionAt;
             suggest.index = 0;
             return;
         }
-        if (suggest.source.quickMatch(before) && suggest.source.hasQuickMessages()) {
-            const query = suggest.source.quickQuery(before);
+        const quickBefore = TextUtils.substring(composed, 0, curPos);
+        if (suggest.source.quickMatch(quickBefore) && suggest.source.hasQuickMessages()) {
+            const quickQueryBefore = TextUtils.substring(composed, 0, curPos);
+            const query = suggest.source.quickQuery(quickQueryBefore);
             suggest.items = suggest.source.quickMatches(query, 8);
             suggest.mode = "quick";
             suggest.start = 0;

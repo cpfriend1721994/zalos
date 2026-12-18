@@ -18,6 +18,8 @@ ZDialog {
 
     property url pendingAvatarUrl: ""
     property string pendingAvatarPath: ""
+    property string saveNewName: ""
+    property string saveNewDesc: ""
 
     function openEditor(): void {
         nameField.text = ZaloClient.currentConversationName;
@@ -32,23 +34,27 @@ ZDialog {
     }
 
     function save(): void {
-        const cid = ZaloClient.currentConversationId;
-        const newName = TextUtils.trimmed(nameField.text);
+        infoEditDialog.saveNewName = TextUtils.trimmed(nameField.text);
         const oldName = TextUtils.trimmed(ZaloClient.currentConversationName);
-        if (!infoEditDialog.sameText(newName, oldName)) {
+        const nameChanged = !infoEditDialog.sameText(infoEditDialog.saveNewName, oldName);
+        const nameToSave = infoEditDialog.saveNewName;
+        if (nameChanged) {
             if (ZaloClient.currentConversationIsGroup) {
-                if (newName !== "") ZaloClient.changeGroupName(cid, newName);
+                if (nameToSave !== "") ZaloClient.changeGroupName(ZaloClient.currentConversationId, nameToSave);
             } else {
-                ZaloClient.changeFriendAlias(cid, newName);
+                ZaloClient.changeFriendAlias(ZaloClient.currentConversationId, nameToSave);
             }
         }
-        const newDesc = TextUtils.trimmed(descArea.text);
+        infoEditDialog.saveNewDesc = TextUtils.trimmed(descArea.text);
         const oldDesc = TextUtils.trimmed(infoEditDialog.groupDesc);
-        if (ZaloClient.currentConversationIsGroup && !infoEditDialog.sameText(newDesc, oldDesc)) {
-            ZaloClient.changeGroupDescription(cid, descArea.text);
+        const descChanged = !infoEditDialog.sameText(infoEditDialog.saveNewDesc, oldDesc);
+        const rawDesc = descArea.text;
+        if (ZaloClient.currentConversationIsGroup && descChanged) {
+            ZaloClient.changeGroupDescription(ZaloClient.currentConversationId, rawDesc);
         }
-        if (ZaloClient.currentConversationIsGroup && infoEditDialog.pendingAvatarPath !== "") {
-            ZaloClient.changeGroupAvatar(cid, infoEditDialog.pendingAvatarPath);
+        const avatarPath = infoEditDialog.pendingAvatarPath;
+        if (ZaloClient.currentConversationIsGroup && avatarPath !== "") {
+            ZaloClient.changeGroupAvatar(ZaloClient.currentConversationId, avatarPath);
         }
         infoEditDialog.pendingAvatarUrl = "";
         infoEditDialog.pendingAvatarPath = "";

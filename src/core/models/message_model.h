@@ -65,6 +65,9 @@ class MessageModel : public QAbstractListModel {
     QML_ANONYMOUS
 
 public:
+    using NoticeLocalizer = QString (*)(const QString& text, bool english);
+    static inline NoticeLocalizer s_noticeLocalizer = nullptr;
+
     enum Roles {
         IdRole = Qt::UserRole + 1,
         SenderNameRole,
@@ -101,7 +104,12 @@ public:
         CanReactRole,
         CanReplyRole,
         CanForwardRole,
-        HasMenuRole
+        HasMenuRole,
+        IsLocalRole,
+        DisplayTextRole,
+        QuoteDisplayTextRole,
+        MediaTooLargeRole,
+        SeenAvatarsRole
     };
     enum Action {
         ActionReact = 0x1,
@@ -118,6 +126,10 @@ public:
     explicit MessageModel(QObject* parent = nullptr);
     using SenderResolver = std::function<QPair<QString, QString>(const QString& uid)>;
     void setSenderResolver(SenderResolver resolver) { m_senderResolver = std::move(resolver); }
+    using AvatarResolver = std::function<QString(const QString& uid)>;
+    void setAvatarResolver(AvatarResolver resolver) { m_avatarResolver = std::move(resolver); }
+    void setEnglish(bool english);
+    void refreshMediaTooLarge(const QString& url);
     void refreshSenders();
     void refreshRunsAround(int row);
     void resetRunStarts(int fromRow);
@@ -235,6 +247,8 @@ private:
     QHash<QString, QVariantMap> m_sharedOrigins;
     StringMap<int> m_activeRowByCliId;
     SenderResolver m_senderResolver;
+    AvatarResolver m_avatarResolver;
+    bool m_english{true};
     QHash<QString, QVector<MessageItem>> m_store;
     QString m_currentConvId;
     QString m_unreadMarkerId;

@@ -719,6 +719,10 @@ bool ZaloClient::isMediaTooLarge(const QString& url) const {
     return !url.isEmpty() && Platform::AvatarImageProvider::isTooLarge(url);
 }
 
+void ZaloClient::noteMediaFailure(const QString& url) {
+    if (isMediaTooLarge(url)) emit mediaTooLargeChanged(url);
+}
+
 bool ZaloClient::isImageFailureTransient(const QString& url) const {
     return !url.isEmpty() && Platform::AvatarImageProvider::isTransientFailure(url);
 }
@@ -2267,6 +2271,8 @@ void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& m
 void ZaloClient::setAppLanguage(const QString& lang) {
     if (m_appLanguage != lang && (lang == "vi" || lang == "en")) {
         m_appLanguage = lang;
+        m_messageModel->setEnglish(lang == QLatin1String("en"));
+        m_conversationModel->setEnglish(lang == QLatin1String("en"));
         m_apiClient->setLanguage(lang);
         Offline::DataTransfer::setLanguage(lang);
         saveSession();

@@ -20,6 +20,7 @@ Item {
     property string resultMessage: ""
     property bool resultOk: false
     readonly property string addGroupId: ZaloClient.ui.addMembersGroupId
+    readonly property string trimmedGroupName: TextUtils.trimmed(groupNameInput.text)
     readonly property bool addMode: root.addGroupId !== ""
     readonly property int minMembers: root.addMode ? 1 : 2
     readonly property bool canCreate: root.selectedCount >= root.minMembers && !root.creating
@@ -51,13 +52,13 @@ Item {
             return;
         root.creating = true;
         root.resultMessage = "";
-        const memberIds = picker.selectedIds();
         if (root.addMode) {
+            const memberIds = picker.selectedIds();
             const gid = root.addGroupId;
             ZaloClient.addMembersToGroup(gid, memberIds);
         } else {
-            const name = TextUtils.trimmed(groupNameInput.text);
-            ZaloClient.createGroup(name, memberIds);
+            const memberIds = picker.selectedIds();
+            ZaloClient.createGroup(root.trimmedGroupName, memberIds);
         }
     }
 

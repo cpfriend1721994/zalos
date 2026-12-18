@@ -61,13 +61,8 @@ ZPopupMenu {
         if (sub === null) return;
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const parentMenu = messageMenu.background;
-        const subW = Math.max(sub.width, sub.implicitWidth);
-        const subH = Math.max(sub.height, sub.implicitHeight);
         const overlap = -Theme.dp(4);
-        const pos = PopupPlacement.placeSubMenu(parentMenu, mapMenuRow, overlay, subW, subH, overlap);
-        sub.x = pos.x;
-        sub.y = pos.y;
+        PopupPlacement.placeSubMenuAt(sub, messageMenu.background, mapMenuRow, overlay, overlap);
     }
 
     function openMapSubMenu(): void {

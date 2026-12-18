@@ -9,6 +9,7 @@ Item {
     required property string messageType
     required property string href
     required property string mediaUrl
+    required property bool mediaTooLarge
     required property real ts
     required property real maxBubble
     required property real listWidth
@@ -60,7 +61,10 @@ Item {
         sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.implicitWidth)))
         sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.implicitHeight)))
         topOnly: !mediaBox.bubbleless
-        onStatusChanged: mediaBox.captureSize()
+        onStatusChanged: {
+            mediaBox.captureSize();
+            if (mediaImg.status === Image.Error) ZaloClient.noteMediaFailure(mediaBox.mediaUrl);
+        }
         Component.onCompleted: mediaBox.captureSize()
     }
     ColumnLayout {
@@ -76,7 +80,7 @@ Item {
         }
         ZText {
             Layout.alignment: Qt.AlignHCenter
-            text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(mediaBox.mediaUrl)
+            text: mediaImg.status === Image.Error && mediaBox.mediaTooLarge
                   ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
                   : (mediaBox.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
                                                       : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
@@ -84,7 +88,7 @@ Item {
         }
         ZText {
             Layout.alignment: Qt.AlignHCenter
-            visible: !ZaloClient.isMediaTooLarge(mediaBox.mediaUrl)
+            visible: !mediaBox.mediaTooLarge
             text: I18n.t("Nhấn để thử lại", "Click to retry")
             font.pixelSize: Theme.fontCaption
             color: Theme.zaloBlue
@@ -116,7 +120,7 @@ Item {
             if (mouse.button === Qt.RightButton) {
                 mediaBox.menuRequested(mediaMouse, mouse.x, mouse.y);
             } else if (mediaImg.status === Image.Error && !mediaBox.hasVideoSource
-                       && !ZaloClient.isMediaTooLarge(mediaBox.mediaUrl)) {
+                       && !mediaBox.mediaTooLarge) {
                 mediaImg.retry();
             } else {
                 mediaBox.viewerRequested();

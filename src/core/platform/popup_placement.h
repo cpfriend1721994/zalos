@@ -21,9 +21,9 @@ public:
     Q_INVOKABLE double contextLeft(double x, double menuWidth, double rootWidth) const;
     Q_INVOKABLE double contextTop(double y, double menuHeight, double rootHeight) const;
     Q_INVOKABLE QPointF mapToOverlay(QQuickItem* item, QQuickItem* overlay, qreal localX = 0, qreal localY = 0) const;
-    Q_INVOKABLE QPointF placeAtItem(QQuickItem* anchor, QQuickItem* overlay, qreal popupWidth, qreal popupHeight, qreal xOffset = 0, qreal yOffset = 0, bool preferAbove = false) const;
-    Q_INVOKABLE QPointF placeDropdown(QQuickItem* anchor, QQuickItem* overlay, qreal popupWidth, qreal popupHeight, bool alignRight = false, qreal gap = 4) const;
-    Q_INVOKABLE QPointF placeSubMenu(QQuickItem* parentMenu, QQuickItem* triggerItem, QQuickItem* overlay, qreal subWidth, qreal subHeight, qreal overlap = 2) const;
+    Q_INVOKABLE void placeMenuAtItem(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, qreal xOffset, qreal yOffset) const;
+    Q_INVOKABLE void placeDropdownMenu(QObject* menu, QQuickItem* anchor, QQuickItem* overlay, bool alignRight, qreal gap) const;
+    Q_INVOKABLE void placeSubMenuAt(QObject* subMenu, QQuickItem* parentMenu, QQuickItem* triggerItem, QQuickItem* overlay, qreal overlap) const;
 };
 
 }

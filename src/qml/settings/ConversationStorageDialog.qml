@@ -19,8 +19,8 @@ ZDialog {
     readonly property bool allPicked: root.usageModel.count > 0 && root.pickedSet.count === root.usageModel.count
     readonly property real pickedBytes: {
         if (root.pickedSet.count === 0) return 0;
-        const rows = root.usageRows;
         const ids = root.pickedSet.ids();
+        const rows = root.usageRows;
         return TextUtils.sumForIds(rows, "convId", ids, "usageBytes");
     }
 

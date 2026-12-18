@@ -382,7 +382,7 @@ ColumnLayout {
                 ZaloClient.dataTransfer.startImport(nextFile)
             } else if (nextAction === "export") {
                 exportPcBackupPicker.currentFile = ZaloClient.downloadFileUrl(
-                    "backup_zalo_" + Qt.formatDateTime(new Date(), "dd_MM_yyyy") + ".zl.zip")
+                    "backup_zalo_" + TextUtils.formatLocalTime(TextUtils.nowMs(), "dd_MM_yyyy") + ".zl.zip")
                 exportPcBackupPicker.open()
             }
         }

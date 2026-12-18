@@ -181,6 +181,8 @@ void ZaloClient::wireUiAndLogin() {
     m_messageModel->setSenderResolver([this](const QString& uid) {
         return qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
     });
+    m_messageModel->setAvatarResolver([this](const QString& uid) { return avatarOf(uid); });
+    connect(this, &ZaloClient::mediaTooLargeChanged, m_messageModel, &Models::MessageModel::refreshMediaTooLarge);
     connect(m_messageModel, &QAbstractItemModel::rowsInserted, this,
             [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });
     connect(m_messageModel, &QAbstractItemModel::modelReset, this,
@@ -1001,6 +1003,8 @@ void ZaloClient::loadSession() {
     m_isLoggedIn = false;
 
     m_appLanguage = settings.value("settings/language", "en").toString();
+    m_messageModel->setEnglish(m_appLanguage == QLatin1String("en"));
+    m_conversationModel->setEnglish(m_appLanguage == QLatin1String("en"));
 
     m_notifyNewMessage = settings.value("settings/notifyNewMessage", true).toBool();
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();

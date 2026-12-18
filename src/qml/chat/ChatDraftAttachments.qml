@@ -12,6 +12,10 @@ QtObject {
         drafts.rows.addRow(ZaloClient.fileInfoForUrl(fileUrlOrPath));
     }
 
+    function addFiles(fileUrls: var): void {
+        drafts.rows.addRows(ZaloClient.fileInfosForUrls(fileUrls));
+    }
+
     function addRows(incoming: var): void {
         if (!incoming) return;
         drafts.rows.addRows(incoming);

@@ -74,7 +74,9 @@ public:
         MemberAvatarsRole,
         HasUnreadMentionRole,
         IsHiddenRole,
-        IsOfficialRole
+        IsOfficialRole,
+        IsArchivedRole,
+        PreviewTextRole
     };
 
     explicit ConversationModel(QObject* parent = nullptr);
@@ -98,6 +100,8 @@ public:
     void setHiddenPinReveal(bool reveal);
     bool hiddenPinReveal() const { return m_hiddenPinReveal; }
     void setArchivedThreads(const QSet<QString>& ids);
+    void setEnglish(bool english);
+    void setCurrentConversationId(const QString& id);
     void setSplitPriorityInbox(bool enabled);
     bool splitPriorityInbox() const { return m_splitPriorityInbox; }
     void setHideStrangers(bool on);
@@ -185,6 +189,9 @@ private:
     StringSet m_hiddenIds;
     bool m_hiddenPinReveal{false};
     StringSet m_archivedIds;
+    QString previewTextFor(const ConversationItem& item) const;
+    QString m_currentConvId;
+    bool m_english{false};
     bool m_splitPriorityInbox{true};
     bool m_hideStrangers{false};
     bool m_friendsKnown{false};

@@ -57,10 +57,10 @@ Item {
     }
     function submit(): void {
         if (!draft.canSubmit()) return;
-        const pid = root.pollId;
         const selected = draft.selectedIds();
-        const addedTexts = draft.addedTexts;
         const addedVotes = draft.addedVotes();
+        const addedTexts = draft.addedTexts;
+        const pid = root.pollId;
         ZaloClient.submitPollChoices(pid, selected, addedTexts, addedVotes);
         draft.markClean();
         draft.clearAdded();
@@ -184,7 +184,7 @@ Item {
                         text: I18n.t("Tạo bởi ", "Created by ")
                               + (root.creatorIsMe ? I18n.t("Bạn", "you") : root.creatorName)
                               + (root.createdTime > 0
-                                 ? " · " + Qt.formatDateTime(new Date(root.createdTime), "dd/MM/yyyy") : "")
+                                 ? " · " + TextUtils.localDateText(root.createdTime) : "")
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fontSmall
                         color: ThemeManager.secondaryTextColor

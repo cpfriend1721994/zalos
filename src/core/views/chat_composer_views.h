@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -29,6 +30,7 @@ public:
     Q_INVOKABLE void removeAt(int index);
     Q_INVOKABLE void clear();
     Q_INVOKABLE QString urlAt(int index) const;
+    Q_INVOKABLE QStringList urls() const;
     Q_INVOKABLE bool isImageAt(int index) const;
 
 signals:

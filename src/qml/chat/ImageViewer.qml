@@ -26,6 +26,10 @@ Rectangle {
     property bool annotating: false
     property string currentDrawTool: "pen"
     property string drawHex: "#FF3B30"
+    property string videoLowerUrl: ""
+    property bool videoRemoteSource: false
+    property string pendingSaveDest: ""
+    property string pendingNote: ""
     readonly property AnnotationStrokes strokes: AnnotationStrokes {}
     readonly property int strokeCount: root.strokes.count
     property AnnotationStroke currentStroke: null
@@ -198,11 +202,12 @@ Rectangle {
     }
     function loadVideo(sourceUrl: string): void {
         if (!ZaloClient.multimediaAvailable) return;
-        const lower = TextUtils.fold(sourceUrl);
-        const isHttp = TextUtils.startsWith(lower, "http://");
-        const isHttps = TextUtils.startsWith(lower, "https://");
+        root.videoLowerUrl = TextUtils.fold(sourceUrl);
+        root.videoRemoteSource = TextUtils.startsWith(root.videoLowerUrl, "http://");
+        const isHttps = TextUtils.startsWith(root.videoLowerUrl, "https://");
+        root.videoRemoteSource = root.videoRemoteSource || isHttps;
         videoFetchError = false;
-        if (isHttp || isHttps) {
+        if (root.videoRemoteSource) {
             videoFetching = true;
             ZaloClient.prepareVideoPlayback(sourceUrl);
             return;
@@ -948,13 +953,12 @@ Rectangle {
                I18n.t("Tất cả tệp (*)", "All files (*)")]
         onAccepted: {
             const destUrl = TextUtils.urlText(saveDialog.selectedFile);
-            const srcUrl = root.currentUrl;
             if (root.strokeCount > 0 && !root.isVideo) {
+                root.pendingSaveDest = destUrl;
                 const tempPath = ZaloClient.annotatedImageTempPath();
-                const angle = root.angle;
-                annotationCanvas.exportAnnotatedImage("save", srcUrl, tempPath, destUrl, angle);
+                annotationCanvas.exportAnnotatedImage("save", root.currentUrl, tempPath, root.pendingSaveDest, root.angle);
             } else {
-                ZaloClient.saveMediaTo(srcUrl, destUrl);
+                ZaloClient.saveMediaTo(root.currentUrl, destUrl);
             }
         }
     }
@@ -976,6 +980,7 @@ Rectangle {
         MouseArea { anchors.fill: parent }
 
         Flickable {
+            id: annotateFlick
             anchors.fill: parent
             anchors.leftMargin: Theme.dp(14)
             anchors.rightMargin: Theme.dp(14)
@@ -989,7 +994,7 @@ Rectangle {
             Row {
                 id: annotateRow
                 objectName: "imageViewerAnnotateRow"
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: annotateFlick.verticalCenter
                 height: Theme.dp(32)
                 spacing: Theme.dp(8)
 
@@ -1122,13 +1127,13 @@ Rectangle {
             onAccepted: textInputDialog.accept()
         }
         onAccepted: {
-            const note = TextUtils.trimmed(annotationField.text);
-            if (!TextUtils.isBlank(note)) {
+            root.pendingNote = TextUtils.trimmed(annotationField.text);
+            if (!TextUtils.isBlank(root.pendingNote)) {
                 const hex = root.drawHex;
                 const posX = textInputDialog.targetX;
                 const posY = textInputDialog.targetY;
                 const strokes = root.strokes;
-                strokes.appendText(hex, note, posX, posY);
+                strokes.appendText(hex, root.pendingNote, posX, posY);
             }
             annotationField.text = "";
         }

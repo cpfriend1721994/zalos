@@ -47,7 +47,7 @@ ZDialog {
         listObjectName: "labelMembersList"
         listPreferredHeight: Theme.dp(340)
         model: root.candidateModel.filtered
-        emptyWidth: picker.listView.contentItem.width - Theme.dp(24)
+        emptyWidth: picker.listView.width - Theme.dp(24)
         emptyIconName: "search"
         emptyTitle: I18n.t("Không tìm thấy hội thoại", "No matching chats")
         showFooter: true

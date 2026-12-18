@@ -20,6 +20,7 @@ Item {
     readonly property bool foundIsFriend: root.foundProfile.isFriend
     property string searchError: ""
     readonly property string trimmedInput: TextUtils.trimmed(searchInput.text)
+    readonly property string phoneDigitsInput: ZaloClient.social.phoneDigits(root.trimmedInput)
     property bool requestPending: false
     property string requestMessage: ""
     property bool requestOk: false
@@ -43,14 +44,21 @@ Item {
     }
 
     function refreshLocalMatches(): void {
-        const q = TextUtils.trimmed(searchInput.text);
-        const social = ZaloClient.social;
-        if (q === "" || root.searchMode === "phone"
-                || (root.searchMode === "auto" && (social.looksLikePhone(q) || TextUtils.startsWith(q, "@")))) {
+        const mode = root.searchMode;
+        if (root.trimmedInput === "" || mode === "phone") {
             localMatchesModel.clear();
             return;
         }
-        const rows = ZaloClient.searchLocalPeople(q);
+        if (mode === "auto" && TextUtils.startsWith(root.trimmedInput, "@")) {
+            localMatchesModel.clear();
+            return;
+        }
+        const social = ZaloClient.social;
+        if (mode === "auto" && social.looksLikePhone(root.trimmedInput)) {
+            localMatchesModel.clear();
+            return;
+        }
+        const rows = ZaloClient.searchLocalPeople(TextUtils.trimmed(searchInput.text));
         localMatchesModel.setRows(rows);
     }
 
@@ -99,8 +107,7 @@ Item {
         root.requestMessage = "";
         root.requestPending = false;
         root.requestOk = false;
-        const inputText = root.trimmedInput;
-        if (inputText === "") {
+        if (root.trimmedInput === "") {
             root.searchError = root.searchMode === "phone"
                                ? I18n.t("Vui lòng nhập số điện thoại để tìm kiếm.", "Please enter a phone number to search.")
                                : (root.searchMode === "username"
@@ -110,32 +117,31 @@ Item {
         }
 
         if (root.searchMode === "username") {
-            root.searchByUsernameNow(inputText);
+            root.searchByUsernameNow(root.trimmedInput);
             return;
         }
 
-        const social = ZaloClient.social;
-        if (root.searchMode === "phone" || social.looksLikePhone(inputText)) {
-            const digits = social.phoneDigits(inputText);
-            if (social.phoneDigitCount(digits) < 9) {
+        if (root.searchMode === "phone" || ZaloClient.social.looksLikePhone(root.trimmedInput)) {
+            const social = ZaloClient.social;
+            if (social.phoneDigitCount(root.phoneDigitsInput) < 9) {
                 root.searchError = I18n.t("Số điện thoại không hợp lệ (cần ít nhất 9 số).",
                                           "Invalid phone number (at least 9 digits required).");
                 return;
             }
             root.searchError = "";
             root.searching = true;
-            ZaloClient.findUserByPhone(digits);
+            ZaloClient.findUserByPhone(root.phoneDigitsInput);
             return;
         }
 
-        if (TextUtils.startsWith(inputText, "@")) {
-            root.searchByUsernameNow(inputText);
+        if (TextUtils.startsWith(root.trimmedInput, "@")) {
+            root.searchByUsernameNow(root.trimmedInput);
             return;
         }
 
         root.refreshLocalMatches();
         if (localMatchesModel.count === 0) {
-            root.searchByUsernameNow(inputText);
+            root.searchByUsernameNow(TextUtils.trimmed(searchInput.text));
         } else {
             root.searchError = "";
         }

@@ -83,13 +83,8 @@ Item {
     function positionLabelSubMenu(): void {
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const parentMenu = convMenu.background;
-        const subW = Math.max(labelSubMenu.width, labelSubMenu.implicitWidth);
-        const subH = Math.max(labelSubMenu.height, labelSubMenu.implicitHeight);
         const overlap = -Theme.dp(4);
-        const pos = PopupPlacement.placeSubMenu(parentMenu, labelParentRow, overlay, subW, subH, overlap);
-        labelSubMenu.x = pos.x;
-        labelSubMenu.y = pos.y;
+        PopupPlacement.placeSubMenuAt(labelSubMenu, convMenu.background, labelParentRow, overlay, overlap);
     }
 
     function openLabelSubMenu(): void {

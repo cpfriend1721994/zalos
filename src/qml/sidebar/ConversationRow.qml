@@ -19,6 +19,8 @@ Rectangle {
     required property bool isMuted
     required property bool isHidden
     required property bool isOfficial
+    required property bool isArchived
+    required property string previewText
     required property bool isTyping
     required property string typingName
     required property string draft
@@ -211,7 +213,7 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(4)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: ZaloClient.isConversationArchived(conversationRow.id)
+                text: conversationRow.isArchived
                       ? I18n.t("Hội thoại chính", "Main chats")
                       : I18n.t("Hội thoại khác", "Other chats")
                 color: "#FFFFFF"
@@ -221,7 +223,7 @@ Rectangle {
                 anchors.fill: parent
                 onClicked: {
                     conversationRow.swipeX = 0;
-                    ZaloClient.archiveConversation(conversationRow.id, !ZaloClient.isConversationArchived(conversationRow.id));
+                    ZaloClient.archiveConversation(conversationRow.id, !conversationRow.isArchived);
                 }
             }
         }
@@ -334,13 +336,7 @@ Rectangle {
                                    : I18n.t("Đang soạn tin...", "Typing...");
                         }
                         if (ZaloClient.antiPeeking && !mouseArea.containsMouse) return I18n.t("Nội dung đang được ẩn", "Content hidden");
-                        if (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) {
-                            return I18n.t("[Bản nháp] ", "[Draft] ") + TextUtils.flattenLines(conversationRow.draft);
-                        }
-                        if (conversationRow.lastMessage !== "") {
-                            return TextUtils.flattenLines(TextUtils.localizeNotice((conversationRow.senderPrefix ? conversationRow.senderPrefix : "") + conversationRow.lastMessage,
-                                                                                   I18n.currentLanguage === "en"));
-                        }
+                        if (conversationRow.previewText !== "") return conversationRow.previewText;
                         if (conversationRow.isGroup) {
                             return conversationRow.memberCount > 0
                                    ? (conversationRow.memberCount + I18n.t(" thành viên", " members"))

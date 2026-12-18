@@ -1,11 +1,19 @@
 #pragma once
 
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 #include <QStringView>
 #include <QVector>
 
 namespace Zalos::Core::Models {
+
+inline QString flattenLineBreaks(const QString& text) {
+    static const QRegularExpression lineBreaks(QStringLiteral("[\\r\\n\\x{2028}\\x{2029}]+"));
+    QString out = text;
+    out.replace(lineBreaks, QStringLiteral(" "));
+    return out;
+}
 
 inline QString foldForSearch(const QString& text) {
     const QString decomposed = text.normalized(QString::NormalizationForm_D);

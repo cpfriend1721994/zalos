@@ -3,6 +3,8 @@
 #include <QScopeGuard>
 #include "text_fold.h"
 #include "network/media_caption.h"
+#include "platform/avatar_image_provider.h"
+#include "platform/text_utils.h"
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSet>
@@ -63,6 +65,10 @@ QString displayText(const MessageItem& item) {
     return item.text;
 }
 
+QString localizedNotice(const QString& text, bool english) {
+    return MessageModel::s_noticeLocalizer ? MessageModel::s_noticeLocalizer(text, english) : text;
+}
+
 QString displayMessageType(const MessageItem& item) {
     const QString text = item.text.trimmed();
     const bool groupEnded = text == QStringLiteral("Cuộc gọi nhóm đã kết thúc")
@@ -77,7 +83,21 @@ QString displayMessageType(const MessageItem& item) {
 
 void MessageModel::refreshSenders() {
     if (m_items.isEmpty()) return;
-    emit dataChanged(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole});
+    emit dataChanged(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole, SeenAvatarsRole});
+}
+
+void MessageModel::setEnglish(bool english) {
+    if (m_english == english) return;
+    m_english = english;
+    if (m_items.isEmpty()) return;
+    emit dataChanged(index(0), index(int(m_items.size()) - 1), {DisplayTextRole, QuoteDisplayTextRole});
+}
+
+void MessageModel::refreshMediaTooLarge(const QString& url) {
+    if (url.isEmpty()) return;
+    for (int row = 0; row < m_items.size(); ++row) {
+        if (m_items.at(row).mediaUrl == url) emit dataChanged(index(row), index(row), {MediaTooLargeRole});
+    }
 }
 
 QVariant MessageModel::data(const QModelIndex& index, int role) const {
@@ -147,6 +167,17 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case CanReplyRole: return (actionsFor(item) & ActionReply) != 0;
         case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
         case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
+        case IsLocalRole: return item.id.startsWith(QLatin1String("local-"));
+        case DisplayTextRole: return localizedNotice(displayText(item), m_english);
+        case QuoteDisplayTextRole: return localizedNotice(item.quoteText, m_english);
+        case MediaTooLargeRole: return Zalos::Core::Platform::AvatarImageProvider::isTooLarge(item.mediaUrl);
+        case SeenAvatarsRole: {
+            QStringList avatars;
+            avatars.reserve(item.seenUids.size());
+            for (const QString& uid : item.seenUids)
+                avatars.append(m_avatarResolver ? m_avatarResolver(uid) : QString());
+            return avatars;
+        }
         case ExtraRole: return displayExtra(item);
         case SeenUidsRole: return item.seenUids;
         case InMediaRunRole: return joinsPrevious(index.row());
@@ -239,7 +270,12 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {CanReactRole, "canReact"},
         {CanReplyRole, "canReply"},
         {CanForwardRole, "canForward"},
-        {HasMenuRole, "hasMenu"}
+        {HasMenuRole, "hasMenu"},
+        {IsLocalRole, "isLocal"},
+        {DisplayTextRole, "displayText"},
+        {QuoteDisplayTextRole, "quoteDisplayText"},
+        {MediaTooLargeRole, "mediaTooLarge"},
+        {SeenAvatarsRole, "seenAvatars"}
     };
     return kRoles;
 }
@@ -988,7 +1024,7 @@ void MessageModel::recordGroupSeen(const QString& convId, const QString& msgId, 
             m.seenUids.append(userId);
             m.status = QStringLiteral("seen");
         }
-    }, this, {SeenUidsRole, StatusRole});
+    }, this, {SeenUidsRole, SeenAvatarsRole, StatusRole});
 }
 
 void MessageModel::markDeliveredUpTo(const QString& convId, const QString& msgId) {

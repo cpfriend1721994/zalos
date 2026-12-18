@@ -86,18 +86,8 @@ Item {
         }
     }
     property bool friendRequestPending: false
-    readonly property color profileNameInk: ThemeManager.textColor
-    readonly property bool nameOnCover: ZaloClient.profileCover !== ""
-    function linearChannel(c: real): real {
-        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    }
-    function coverHaloFor(ink: color): color {
-        const lum = 0.2126 * root.linearChannel(ink.r)
-                  + 0.7152 * root.linearChannel(ink.g)
-                  + 0.0722 * root.linearChannel(ink.b);
-        return lum > 0.3 ? Qt.rgba(0, 0, 0, 115 / 255) : Qt.rgba(1, 1, 1, 140 / 255);
-    }
-    readonly property color profileNameHalo: root.coverHaloFor(root.profileNameInk)
+    readonly property color profileNameInk: "#FFFFFF"
+    readonly property color profileNameHalo: "#000000"
 
     Connections {
         target: ZaloClient
@@ -523,7 +513,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontTitleLarge
-                            color: root.nameOnCover ? Theme.clearColor : root.profileNameInk
+                            color: Theme.clearColor
                             selectionColor: ThemeManager.accentColor
                             selectedTextColor: ThemeManager.selectionTextColor
                             wrapMode: TextEdit.Wrap
@@ -533,7 +523,6 @@ Item {
                                 readonly property real haloStep: Math.PI / 6
                                 anchors.fill: profileNameField
                                 z: -1
-                                visible: root.nameOnCover
 
                                 Repeater {
                                     model: 12
@@ -551,7 +540,6 @@ Item {
                                         font: profileNameField.font
                                         wrapMode: Text.Wrap
                                         color: root.profileNameHalo
-                                        opacity: 0.42
                                     }
                                 }
 

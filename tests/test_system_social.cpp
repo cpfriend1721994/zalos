@@ -58,15 +58,6 @@ private slots:
         QVERIFY(!client.isThreadMutedForTesting("u-hour"));
     }
 
-    void testCoverHaloContrastsWithInk() {
-        const QColor white(Qt::white);
-        const QColor nearBlack(0x14, 0x16, 0x1A);
-        ZaloClient client;
-        QCOMPARE(client.coverHaloFor(white).alpha(), 115);
-        QCOMPARE(client.coverHaloFor(white).red(), 0);
-        QCOMPARE(client.coverHaloFor(nearBlack).red(), 255);
-    }
-
     void testMyQrIsEmptyBeforeLoginAndNotSaved() {
         ZaloClient client;
         QVERIFY(client.myQr() != nullptr);

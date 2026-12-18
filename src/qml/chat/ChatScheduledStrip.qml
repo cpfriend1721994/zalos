@@ -34,7 +34,7 @@ Rectangle {
                     font.weight: Font.Normal
                     text: (schedView.sendState === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
                            : schedView.sendState === "sending" ? I18n.t("Đang gửi · ", "Sending · ") : "")
-                          + Qt.formatDateTime(new Date(schedView.sendAt), "HH:mm dd/MM") + " — " + schedView.text
+                          + TextUtils.formatLocalTime(schedView.sendAt, "HH:mm dd/MM") + " — " + schedView.text
                 }
                 ZText {
                     id: cancelScheduled

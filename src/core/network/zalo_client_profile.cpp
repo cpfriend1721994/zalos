@@ -47,19 +47,6 @@ namespace Zalos::Core::Network {
 
 using namespace Detail;
 
-namespace {
-
-double linearChannel(double c) {
-    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
-}
-
-double luminanceOf(QRgb px) {
-    return 0.2126 * linearChannel(qRed(px) / 255.0) + 0.7152 * linearChannel(qGreen(px) / 255.0)
-           + 0.0722 * linearChannel(qBlue(px) / 255.0);
-}
-
-}
-
 void ZaloClient::openSettings(const QString& initialTab) {
     loadServerSettings();
     m_ui->showSettings(initialTab);
@@ -176,11 +163,6 @@ void ZaloClient::requestUserCover(const QString& userId) {
         m_userCovers.insert(userId, cover);
         emit userCoverChanged(userId);
     });
-}
-
-QColor ZaloClient::coverHaloFor(const QColor& ink) const {
-    if (!ink.isValid()) return {};
-    return luminanceOf(ink.rgb()) > 0.3 ? QColor(0, 0, 0, 115) : QColor(255, 255, 255, 140);
 }
 
 void ZaloClient::viewProfile(const QString& userId) {
@@ -964,6 +946,16 @@ QVariantMap ZaloClient::fileInfoForUrl(const QString& fileUrlOrPath) {
     item["isVideo"] = isVid;
     item["size"] = fi.size();
     return item;
+}
+
+QVariantList ZaloClient::fileInfosForUrls(const QVariantList& fileUrls) {
+    QVariantList list;
+    list.reserve(fileUrls.size());
+    for (const QVariant& value : fileUrls) {
+        const QString text = value.typeId() == QMetaType::QUrl ? value.toUrl().toString() : value.toString();
+        if (!text.isEmpty()) list.append(fileInfoForUrl(text));
+    }
+    return list;
 }
 
 QVariantList ZaloClient::takePendingDraftAttachments() {

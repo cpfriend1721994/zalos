@@ -52,7 +52,7 @@ ZPopup {
             searchClearable: true
             searchClearObjectName: "groupPickerSearchClear"
             model: root.groupModel.filtered
-            emptyWidth: picker.listView.contentItem.width - Theme.dp(24)
+            emptyWidth: picker.listView.width - Theme.dp(24)
             emptyIconName: root.groupModel.count === 0 ? "add_to_group" : "search"
             emptyTitle: root.groupModel.count === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
                                                     : I18n.t("Không tìm thấy nhóm", "No matching groups")

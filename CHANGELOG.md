@@ -11,7 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Optimized
 
+- **Smoother Conversation List:** the last-message preview of each conversation (including "[Draft]" / "[Bản nháp]") is prepared in C++, so scrolling the list does less work per row. The preview switches language at once when the app language changes.
+- **Smoother Chat & Menus:** chat bubbles compute their text and state in C++ instead of QML, and popup menus are positioned in C++, so opening menus and scrolling chats do less work.
+- **Lighter Composer & Viewer:** sending a message, attaching several files at once and opening the image viewer or annotations run fewer steps in the interface, so they respond faster. Behaviour is unchanged.
+- **Archive Label Fix:** the swipe-archive label ("Main chats" / "Other chats") now updates immediately after archiving.
 - **Lower Chat & Idle Memory Usage:** switched formatted chat message bubbles from `Text.RichText` (`QTextDocument`) to lightweight `Text.StyledText`, disabled duplicate Qt Quick pixmap caching on chat photos and media-run thumbnails, halved the message list off-screen `cacheBuffer` (`height * 0.75`, min `600dp`), capped in-memory raw message cache (`256` / `128`) when `offline.db` is active, and triggered background memory/texture trimming after `15 s` when minimized as well as when hidden to the tray.
+
+### Changed
+
+- **Profile Name Colour:** the name on a profile is always white with a black outline, in both light and dark themes.
+- **Unknown Contact Avatar:** contacts whose name is not known show the default person icon instead of initials such as "NZ".
+- **@all Suggestion Icon:** the @all entry in the mention list shows an @ icon instead of the letter "A".
+
+### Fixed
+
+- **Mention Display:** messages with an @mention no longer show raw style text (`a{color:...}`) before the mention.
 
 ## [1.6.2] - 2026-12-17
 

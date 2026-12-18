@@ -11,6 +11,7 @@ RowLayout {
     required property string time
     required property real ts
     required property list<string> seenUids
+    required property list<string> seenAvatars
     required property string status
     required property string messageType
     required property string text
@@ -65,9 +66,9 @@ RowLayout {
                 visible: groupSeenBox.seenActive
                 implicitWidth: groupSeenRow.implicitWidth
                 implicitHeight: Theme.dp(16)
-                function uidAt(index: int): string {
-                    if (index < 0 || index >= root.seenUids.length) return "";
-                    return root.seenUids[root.seenUids.length - 1 - index];
+                function avatarAt(index: int): string {
+                    if (index < 0 || index >= root.seenAvatars.length) return "";
+                    return root.seenAvatars[root.seenAvatars.length - 1 - index];
                 }
 
                 Row {
@@ -79,9 +80,8 @@ RowLayout {
                         model: Math.min(4, groupSeenBox.uidCount)
                         delegate: Rectangle {
                             id: seenAvatarItem
-                            readonly property string uid: groupSeenBox.uidAt(seenAvatarItem.index)
                             required property int index
-                            readonly property string avatarUrl: ZaloClient.avatarOf(seenAvatarItem.uid)
+                            readonly property string avatarUrl: groupSeenBox.avatarAt(seenAvatarItem.index)
                             z: 10 - index
                             width: Theme.dp(16)
                             height: Theme.dp(16)

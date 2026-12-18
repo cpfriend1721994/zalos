@@ -228,6 +228,9 @@ public:
     double noticeDuration() const { return paramValue("noticeParams", "duration").toDouble(); }
     int noticeNameCount() const { return static_cast<int>(paramValue("noticeParams", "names").toArray().size()); }
     Q_INVOKABLE QString noticeNameAt(int index) const { return nameAt("noticeParams", index); }
+    Q_INVOKABLE QString joinNames(int count, bool notice, bool english) const {
+        return joinedNames(notice ? "noticeParams" : "statusParams", count, english);
+    }
     bool plainMedia() const { return m_ui.value("plainMedia").toBool(); }
     qint64 since() const { return m_ui.value("since").toVariant().toLongLong(); }
     bool muted() const { return m_ui.value("muted").toBool(); }
@@ -454,6 +457,14 @@ private:
     QString nameAt(const char* group, int index) const {
         const QJsonArray names = paramValue(group, "names").toArray();
         return index >= 0 && index < names.size() ? names.at(index).toString() : QString();
+    }
+    QString joinedNames(const char* group, int count, bool english) const {
+        QStringList parts;
+        for (int i = 0; i < count; ++i) {
+            const QString name = nameAt(group, i);
+            parts.append(name.isEmpty() ? (english ? QStringLiteral("Participant") : QStringLiteral("Thành viên")) : name);
+        }
+        return parts.join(QStringLiteral(", "));
     }
     QThread* m_videoThread{nullptr};
     PeerVideoDecoder* m_videoDecoder{nullptr};

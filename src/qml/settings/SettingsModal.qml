@@ -100,8 +100,7 @@ Item {
         const flick = (settingsScroll.contentItem as Flickable);
         const pad = contentContainer.contentPadding;
         const maxY = flick.contentHeight - flick.height;
-        const pt = PopupPlacement.mapToOverlay(target, contentContainer, 0, 0);
-        const y = pt.y - pad;
+        const y = PopupPlacement.mapY(target, contentContainer, 0, 0) - pad;
         flick.contentY = Math.max(0, Math.min(y, maxY));
         if (y > maxY && attempt < 8) {
             root.pendingScrollAttempt = attempt + 1;

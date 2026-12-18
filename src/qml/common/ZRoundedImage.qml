@@ -38,6 +38,7 @@ Item {
     readonly property int roundedBoxH: (root.cropMode && root.width > 0)
                                        ? Math.max(0, Math.min(4096, Math.round(root.roundedBoxW * root.height / root.width)))
                                        : Math.max(0, Math.ceil(root.height / 16) * 16)
+    readonly property string sourceText: TextUtils.urlText(root.source)
     readonly property string resolvedSource: (root.blur > 0 || root.tint.a > 0)
         ? MediaSource.toFrostedRoundedSource(root.source, root.roundedRadius, root.topOnly, root.cropMode,
                                              root.roundedBoxW, root.roundedBoxH, root.blur, root.tint, root.tintContrast)
@@ -79,9 +80,8 @@ Item {
         repeat: false
         onTriggered: {
             if (!root.visible || root.pooled || !UiWindow.showing || img.status !== Image.Error) return;
-            const raw = TextUtils.urlText(root.source);
-            if (raw === "" || ZaloClient.isMediaTooLarge(raw)) return;
-            ZaloClient.retryMedia(raw);
+            if (root.sourceText === "" || ZaloClient.isMediaTooLarge(root.sourceText)) return;
+            ZaloClient.retryMedia(root.sourceText);
             root.autoRetryAttempt = root.autoRetryAttempt + 1;
             img.source = "";
             img.source = root.resolvedSource;

@@ -18,7 +18,8 @@ Item {
     readonly property real maxW: Math.max(150, Math.min(runItem.maxBubble, runItem.listWidth - 140))
     readonly property real maxH: Theme.dp(560)
     readonly property int runRevision: runItem.run.revision
-    readonly property mediaRunLayout runLayout: runItem.run.flatLayoutRun(runItem.maxW, runItem.maxH, runItem.bubbleRight, runItem.runRevision)
+    readonly property var runLayoutData: runItem.run.flatLayoutRun(runItem.maxW, runItem.maxH, runItem.bubbleRight, runItem.runRevision)
+    readonly property mediaRunLayout runLayout: runItem.runLayoutData
     implicitWidth: runItem.runLayout.width
     implicitHeight: runItem.runLayout.height
     Repeater {

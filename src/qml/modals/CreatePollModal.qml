@@ -95,9 +95,11 @@ Item {
             ZaloClient.notice(problem);
             return;
         }
+        root.submitting = true;
+        const nowMs = TextUtils.nowMs();
         const ms = root.deadlineMs[root.deadlineIndex];
+        const expiredTime = ms > 0 ? nowMs + ms : 0;
         const question = TextUtils.trimmed(questionInput.text);
-        const expiredTime = ms > 0 ? TextUtils.nowMs() + ms : 0;
         const conversationId = ZaloClient.currentConversationId;
         const options = draft.options;
         const allowMulti = root.multiChoice;
@@ -105,7 +107,6 @@ Item {
         const hideVotes = root.hideResults;
         const anonymous = root.hideVoters;
         const pinAct = root.pinToTop;
-        root.submitting = true;
         ZaloClient.createPoll(conversationId, question, options, {
             allowMultiChoices: allowMulti,
             allowAddNewOption: allowNew,

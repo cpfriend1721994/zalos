@@ -34,11 +34,7 @@ ZPopupMenu {
         if (item === null) return;
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const w = menu.width;
-        const h = menu.height;
-        const pos = PopupPlacement.placeAtItem(item, overlay, w, h, p.x, p.y, false);
-        menu.x = pos.x;
-        menu.y = pos.y;
+        PopupPlacement.placeMenuAtItem(menu, item, overlay, p.x, p.y);
         menu.open();
     }
 
@@ -48,13 +44,8 @@ ZPopupMenu {
         if (sub === null) return;
         const overlay = T.Overlay.overlay;
         if (overlay === null) return;
-        const parentMenu = menu.background;
-        const subW = Math.max(sub.width, sub.implicitWidth);
-        const subH = Math.max(sub.height, sub.implicitHeight);
         const overlap = -Theme.dp(4);
-        const pos = PopupPlacement.placeSubMenu(parentMenu, formatParentRow, overlay, subW, subH, overlap);
-        sub.x = pos.x;
-        sub.y = pos.y;
+        PopupPlacement.placeSubMenuAt(sub, menu.background, formatParentRow, overlay, overlap);
     }
 
     function openFormatSubMenu(): void {

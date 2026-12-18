@@ -533,6 +533,7 @@ public:
     Q_INVOKABLE bool pasteClipboardToDraft();
     Q_INVOKABLE QVariantList takePendingDraftAttachments();
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
+    Q_INVOKABLE QVariantList fileInfosForUrls(const QVariantList& fileUrls);
 
     bool hasPinnedMessage() const;
     QString currentPinnedMessageText() const;
@@ -817,7 +818,6 @@ public:
     Q_INVOKABLE void openUserProfile();
     Q_INVOKABLE void viewProfile(const QString& userId);
     Q_INVOKABLE QString userCover(const QString& userId) const { return m_userCovers.value(userId); }
-    Q_INVOKABLE QColor coverHaloFor(const QColor& ink) const;
     Q_INVOKABLE void requestUserCover(const QString& userId);
     Q_INVOKABLE void closeUserProfile();
     Q_INVOKABLE void updateMyProfile(const QString& name, int gender, const QString& dob, const QString& bio);
@@ -918,6 +918,7 @@ public:
     Q_INVOKABLE void markMediaBroken(const QString& url);
     Q_INVOKABLE bool isMediaBroken(const QString& url) const { return !url.isEmpty() && m_brokenMedia.contains(url); }
     Q_INVOKABLE bool isMediaTooLarge(const QString& url) const;
+    Q_INVOKABLE void noteMediaFailure(const QString& url);
     Q_INVOKABLE bool isImageFailureTransient(const QString& url) const;
     Q_INVOKABLE void retryMedia(const QString& url);
     int brokenMediaRevision() const { return m_brokenMediaRevision; }
@@ -1114,6 +1115,7 @@ signals:
     void connectionStateChanged(bool connected);
     void stickerRevisionChanged();
     void brokenMediaChanged();
+    void mediaTooLargeChanged(const QString& url);
     void videoPlaybackReady(const QString& originalUrl, const QString& localFileUrl, const QString& error);
     void revealRequested(const QString& msgId);
     void revealFinished(const QString& msgId, int outcome);

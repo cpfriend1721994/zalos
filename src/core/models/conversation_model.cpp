@@ -1,5 +1,6 @@
 #include "conversation_model.h"
 #include "list_diff.h"
+#include "message_model.h"
 #include "text_fold.h"
 #include <algorithm>
 
@@ -46,6 +47,8 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case HasUnreadMentionRole: return item.hasUnreadMention;
         case IsHiddenRole: return m_hiddenIds.contains(item.id);
         case IsOfficialRole: return isOfficialAccount(item);
+        case IsArchivedRole: return m_archivedIds.contains(item.id);
+        case PreviewTextRole: return previewTextFor(item);
         default: return {};
     }
 }
@@ -75,7 +78,9 @@ QHash<int, QByteArray> ConversationModel::roleNames() const {
         {MemberAvatarsRole, "memberAvatars"},
         {HasUnreadMentionRole, "hasUnreadMention"},
         {IsHiddenRole, "isHidden"},
-        {IsOfficialRole, "isOfficial"}
+        {IsOfficialRole, "isOfficial"},
+        {IsArchivedRole, "isArchived"},
+        {PreviewTextRole, "previewText"}
     };
     return kRoles;
 }
@@ -242,6 +247,7 @@ QVector<int> diffConversationRoles(const ConversationItem& a, const Conversation
     if (a.isTyping != b.isTyping) roles << ConversationModel::IsTypingRole;
     if (a.typingName != b.typingName) roles << ConversationModel::TypingNameRole;
     if (a.hasUnreadMention != b.hasUnreadMention) roles << ConversationModel::HasUnreadMentionRole;
+    if (a.lastMessage != b.lastMessage || a.senderPrefix != b.senderPrefix) roles << ConversationModel::PreviewTextRole;
     return roles;
 }
 struct FilteredRowKey {
@@ -495,7 +501,7 @@ void ConversationModel::setSenderPrefix(const QString& convId, const QString& se
     const int row = filteredRow(convId);
     if (row < 0) return;
     const QModelIndex idx = index(row);
-    emit dataChanged(idx, idx, {SenderPrefixRole});
+    emit dataChanged(idx, idx, {SenderPrefixRole, PreviewTextRole});
 }
 
 void ConversationModel::recordMessage(const QString& convId, const QString& preview, const QString& senderPrefix,
@@ -508,7 +514,7 @@ void ConversationModel::recordMessage(const QString& convId, const QString& prev
         item.lastMessage = preview;
         item.senderPrefix = senderPrefix;
         item.lastTs = ts;
-        roles << LastMessageRole << SenderPrefixRole << LastTsRole;
+        roles << LastMessageRole << SenderPrefixRole << LastTsRole << PreviewTextRole;
     }
     if (incrementUnread) {
         item.unreadCount++;
@@ -647,8 +653,35 @@ void ConversationModel::setArchivedThreads(const QSet<QString>& ids) {
     if (sameStringSet(m_archivedIds, ids)) return;
     m_archivedIds = toStringSet(ids);
     applyFilter();
+    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {IsArchivedRole});
     emitUnreadChanged();
     emit filterChanged();
+}
+
+QString ConversationModel::previewTextFor(const ConversationItem& item) const {
+    const QString draft = denseValue(m_drafts, item.id);
+    if (!draft.isEmpty() && item.id != m_currentConvId)
+        return (m_english ? QStringLiteral("[Draft] ") : QStringLiteral("[Bản nháp] ")) + flattenLineBreaks(draft);
+    if (item.lastMessage.isEmpty()) return {};
+    const QString prefixed = item.senderPrefix + item.lastMessage;
+    const auto localize = MessageModel::s_noticeLocalizer;
+    return flattenLineBreaks(localize ? localize(prefixed, m_english) : prefixed);
+}
+
+void ConversationModel::setEnglish(bool english) {
+    if (m_english == english) return;
+    m_english = english;
+    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {PreviewTextRole});
+}
+
+void ConversationModel::setCurrentConversationId(const QString& id) {
+    if (m_currentConvId == id) return;
+    const QString previous = m_currentConvId;
+    m_currentConvId = id;
+    for (const QString& convId : {previous, id}) {
+        const int row = filteredRow(convId);
+        if (row >= 0) emit dataChanged(index(row), index(row), {PreviewTextRole});
+    }
 }
 
 void ConversationModel::setSplitPriorityInbox(bool enabled) {
@@ -797,7 +830,7 @@ void ConversationModel::setDraft(const QString& convId, const QString& text) {
     if (clean.isEmpty()) m_drafts.erase(convId);
     else m_drafts.insert_or_assign(convId, clean);
     const int row = filteredRow(convId);
-    if (row >= 0) emit dataChanged(index(row), index(row), {DraftRole});
+    if (row >= 0) emit dataChanged(index(row), index(row), {DraftRole, PreviewTextRole});
 }
 
 void ConversationModel::setMemberAvatars(const QString& convId, const QVariantList& members) {
@@ -811,7 +844,7 @@ void ConversationModel::setMemberAvatars(const QString& convId, const QVariantLi
 void ConversationModel::clearDrafts() {
     if (m_drafts.empty()) return;
     m_drafts.clear();
-    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {DraftRole});
+    if (!m_filteredIndices.isEmpty()) emit dataChanged(index(0), index(m_filteredIndices.size() - 1), {DraftRole, PreviewTextRole});
 }
 
 void ConversationModel::updateLastMessage(const QString& convId, const QString& message, const QString& timeStr,
@@ -835,6 +868,7 @@ void ConversationModel::updateLastMessage(const QString& convId, const QString& 
         item.senderPrefix = senderPrefix;
         roles << SenderPrefixRole;
     }
+    if (roles.contains(LastMessageRole) || roles.contains(SenderPrefixRole)) roles << PreviewTextRole;
     applyFilterFor(convId, roles);
 }
 
