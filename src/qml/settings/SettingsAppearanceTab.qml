@@ -13,8 +13,12 @@ ColumnLayout {
 
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
     property bool customAccentError: false
+    readonly property list<string> multiIconColors: ["#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA"]
+    readonly property list<string> customAccentSwatches: ["#E53935", "#D81B60", "#8E24AA", "#5E35B1", "#3949AB", "#1E88E5", "#039BE5", "#00ACC1", "#00897B", "#43A047", "#7CB342", "#C0CA33", "#FDD835", "#FFB300", "#FB8C00", "#F4511E", "#6D4C41", "#757575", "#546E7A", "#1B1B5E", "#26A69A", "#FF7043", "#EC407A", "#4FC3F7"]
     function applyCustomInput(): void {
-        appearanceTab.customAccentError = !ThemeManager.setCustomAccent(accentCustomInput.text);
+        const ok = ThemeManager.setCustomAccent(accentCustomInput.text);
+        appearanceTab.customAccentError = !ok;
+        if (ok) customAccentPopup.close();
     }
     readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet", "brown", "gray"]
 
@@ -421,11 +425,11 @@ ColumnLayout {
                     readonly property bool isSelected: ThemeManager.accentPreset === "custom"
                     width: Theme.dp(34)
                     height: Theme.dp(34)
-                    Accessible.role: Accessible.RadioButton
+                    Accessible.role: Accessible.Button
                     Accessible.name: appearanceTab.accentLabel("custom")
                     Accessible.checkable: true
                     Accessible.checked: customSwatchItem.isSelected
-                    Accessible.onPressAction: appearanceTab.applyCustomInput()
+                    Accessible.onPressAction: customAccentPopup.open()
 
                     Rectangle {
                         anchors.fill: parent
@@ -436,11 +440,28 @@ ColumnLayout {
                     }
 
                     Rectangle {
+                        id: multiSwatch
                         anchors.centerIn: parent
                         width: Theme.dp(26)
                         height: Theme.dp(26)
                         radius: width / 2
-                        color: ThemeManager.customAccentHex
+                        clip: true
+
+                        Grid {
+                            anchors.fill: parent
+                            columns: 3
+
+                            Repeater {
+                                model: appearanceTab.multiIconColors
+
+                                Rectangle {
+                                    required property string modelData
+                                    width: multiSwatch.width / 3
+                                    height: multiSwatch.height / 2
+                                    color: modelData
+                                }
+                            }
+                        }
 
                         ZIcon {
                             anchors.centerIn: parent
@@ -454,42 +475,90 @@ ColumnLayout {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: appearanceTab.applyCustomInput()
+                        onClicked: customAccentPopup.open()
+                    }
+
+                    ZPopup {
+                        id: customAccentPopup
+                        parent: customSwatchItem
+                        x: 0
+                        y: customSwatchItem.height + Theme.dp(6)
+                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                        onOpened: accentCustomInput.forceActiveFocus()
+
+                        ColumnLayout {
+                            width: Theme.dp(220)
+                            spacing: Theme.dp(8)
+
+                            Grid {
+                                Layout.fillWidth: true
+                                columns: 6
+                                spacing: Theme.dp(6)
+
+                                Repeater {
+                                    model: appearanceTab.customAccentSwatches
+
+                                    Rectangle {
+                                        id: swatchCell
+                                        required property string modelData
+                                        width: Theme.dp(26)
+                                        height: Theme.dp(26)
+                                        radius: width / 2
+                                        color: swatchCell.modelData
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: swatchCell.modelData
+                                        Accessible.onPressAction: swatchCell.pick()
+
+                                        function pick(): void {
+                                            if (ThemeManager.setCustomAccent(swatchCell.modelData)) customAccentPopup.close();
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: swatchCell.pick()
+                                        }
+                                    }
+                                }
+                            }
+
+                            ZText {
+                                Layout.fillWidth: true
+                                text: I18n.t("Nhập mã màu", "Enter a color code")
+                                font.weight: Font.DemiBold
+                            }
+
+                            ZTextField {
+                                id: accentCustomInput
+                                objectName: "accentCustomInput"
+                                Layout.fillWidth: true
+                                text: ThemeManager.customAccentHex
+                                placeholderText: "#RRGGBB"
+                                onAccepted: appearanceTab.applyCustomInput()
+                            }
+
+                            ZButton {
+                                objectName: "accentCustomApply"
+                                Layout.alignment: Qt.AlignRight
+                                text: I18n.t("Áp dụng", "Apply")
+                                onClicked: appearanceTab.applyCustomInput()
+                            }
+
+                            ZText {
+                                objectName: "accentCustomStatus"
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                visible: text !== ""
+                                color: appearanceTab.customAccentError ? ThemeManager.dangerHoverColor : ThemeManager.secondaryTextColor
+                                text: appearanceTab.customAccentError
+                                      ? I18n.t("Mã màu không hợp lệ. Nhập dạng #RRGGBB.", "Invalid color. Enter the form #RRGGBB.")
+                                      : (ThemeManager.customAccentAdjusted
+                                         ? I18n.t("Màu đã được tăng độ sáng để dễ đọc trên nền này.", "Color was lightened to stay readable on this background.")
+                                         : "")
+                            }
+                        }
                     }
                 }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(8)
-
-                ZTextField {
-                    id: accentCustomInput
-                    objectName: "accentCustomInput"
-                    Layout.preferredWidth: Theme.dp(140)
-                    text: ThemeManager.customAccentHex
-                    placeholderText: "#RRGGBB"
-                    onAccepted: appearanceTab.applyCustomInput()
-                }
-
-                ZButton {
-                    objectName: "accentCustomApply"
-                    text: I18n.t("Áp dụng", "Apply")
-                    onClicked: appearanceTab.applyCustomInput()
-                }
-            }
-
-            ZText {
-                objectName: "accentCustomStatus"
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                visible: text !== ""
-                color: appearanceTab.customAccentError ? ThemeManager.dangerHoverColor : ThemeManager.secondaryTextColor
-                text: appearanceTab.customAccentError
-                      ? I18n.t("Mã màu không hợp lệ. Nhập dạng #RRGGBB.", "Invalid color. Enter the form #RRGGBB.")
-                      : (ThemeManager.customAccentAdjusted
-                         ? I18n.t("Màu đã được tăng độ sáng để dễ đọc trên nền này.", "Color was lightened to stay readable on this background.")
-                         : "")
             }
         }
     }
