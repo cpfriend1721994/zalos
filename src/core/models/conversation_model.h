@@ -23,6 +23,7 @@ struct ConversationItem {
     QString senderPrefix{""};
     QString tag{""};
     QString tagColor{""};
+    QString tagEmoji{""};
     QString typingName{""};
     QString foldedName;
     qint64 lastTs{0};
@@ -76,7 +77,8 @@ public:
         IsHiddenRole,
         IsOfficialRole,
         IsArchivedRole,
-        PreviewTextRole
+        PreviewTextRole,
+        TagEmojiRole
     };
 
     explicit ConversationModel(QObject* parent = nullptr);

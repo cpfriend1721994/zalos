@@ -137,9 +137,8 @@ Item {
                 ZMenuRow {
                     id: labelChoice
                     required property LabelView modelData
-                    showDot: true
+                    emoji: labelChoice.modelData.emoji !== "" ? labelChoice.modelData.emoji : "🏷️"
                     checkable: true
-                    dotColor: labelChoice.modelData.dotColor
                     label: labelChoice.modelData.text
                     checked: menus.menuConvLabelId === labelChoice.modelData.id
                     onTriggered: { ZaloClient.labels.assign(menus.menuConvId, labelChoice.modelData.id); labelSubMenu.close(); convMenu.close(); }

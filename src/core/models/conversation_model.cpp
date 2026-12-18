@@ -49,6 +49,7 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const {
         case IsOfficialRole: return isOfficialAccount(item);
         case IsArchivedRole: return m_archivedIds.contains(item.id);
         case PreviewTextRole: return previewTextFor(item);
+        case TagEmojiRole: return item.tagEmoji;
         default: return {};
     }
 }
@@ -80,7 +81,8 @@ QHash<int, QByteArray> ConversationModel::roleNames() const {
         {IsHiddenRole, "isHidden"},
         {IsOfficialRole, "isOfficial"},
         {IsArchivedRole, "isArchived"},
-        {PreviewTextRole, "previewText"}
+        {PreviewTextRole, "previewText"},
+        {TagEmojiRole, "tagEmoji"}
     };
     return kRoles;
 }
@@ -240,6 +242,7 @@ QVector<int> diffConversationRoles(const ConversationItem& a, const Conversation
     if (a.isMuted != b.isMuted) roles << ConversationModel::IsMutedRole;
     if (a.tag != b.tag) roles << ConversationModel::TagRole;
     if (a.tagColor != b.tagColor) roles << ConversationModel::TagColorRole;
+    if (a.tagEmoji != b.tagEmoji) roles << ConversationModel::TagEmojiRole;
     if (a.labelId != b.labelId) roles << ConversationModel::LabelIdRole;
     if (a.memberCount != b.memberCount) roles << ConversationModel::MemberCountRole;
     if (a.isGroup != b.isGroup) roles << ConversationModel::IsGroupRole;
@@ -407,6 +410,7 @@ void ConversationModel::stampLabel(ConversationItem& item) const {
     item.labelId = it->value("id").toInt();
     item.tag = it->value("text").toString();
     item.tagColor = it->value("color").toString();
+    item.tagEmoji = it->value("emoji").toString();
 }
 
 void ConversationModel::addConversation(const ConversationItem& item) {
@@ -556,11 +560,12 @@ void patchRows(QVector<ConversationItem>& all, const QVector<int>& filteredIndic
         ConversationItem& item = all[i];
         const QString tag = item.tag;
         const QString tagColor = item.tagColor;
+        const QString tagEmoji = item.tagEmoji;
         const int labelId = item.labelId;
         const bool online = item.isOnline;
         const bool typing = item.isTyping;
         fn(item);
-        changedAll[i] = (tag != item.tag || tagColor != item.tagColor || labelId != item.labelId
+        changedAll[i] = (tag != item.tag || tagColor != item.tagColor || tagEmoji != item.tagEmoji || labelId != item.labelId
                          || online != item.isOnline || typing != item.isTyping);
     }
     int runStart = -1;
@@ -762,11 +767,12 @@ bool ConversationModel::isStranger(const QString& convId) const {
 
 void ConversationModel::applyLabels(const QHash<QString, QVariantMap>& labels) {
     m_labels = labels;
-    patchRows(m_allItems, m_filteredIndices, this, {TagRole, TagColorRole, LabelIdRole}, [&](ConversationItem& item) {
+    patchRows(m_allItems, m_filteredIndices, this, {TagRole, TagColorRole, TagEmojiRole, LabelIdRole}, [&](ConversationItem& item) {
         const QVariantMap l = labels.value(item.id);
         item.labelId = l.value("id").toInt();
         item.tag = l.value("text").toString();
         item.tagColor = l.value("color").toString();
+        item.tagEmoji = l.value("emoji").toString();
     });
     if (m_labelFilter > 0) applyFilter();
 }

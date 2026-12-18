@@ -28,6 +28,7 @@ Rectangle {
     required property string senderPrefix
     required property string tag
     required property string tagColor
+    required property string tagEmoji
     required property double lastTs
     required property string timestamp
     required property int labelId
@@ -403,12 +404,11 @@ Rectangle {
                     color: ThemeManager.secondaryTextColor
                 }
 
-                ZIcon {
+                ZText {
                     objectName: "convLabelIcon"
-                    name: "label"
-                    size: 12
+                    text: conversationRow.tagEmoji !== "" ? conversationRow.tagEmoji : "🏷️"
+                    font.pixelSize: Theme.dp(12)
                     visible: conversationRow.tag !== "" && ZaloClient.conversationLabelStyle === "icon"
-                    color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
                 }
 
                 Rectangle {
