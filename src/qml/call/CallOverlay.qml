@@ -341,32 +341,33 @@ Item {
             anchors.bottomMargin: root.minimized ? 44 : 0
             clip: true
 
-            Item {
-                id: bgBlurContainer
-                width: 256
-                height: 256
-                anchors.centerIn: parent
-                scale: Math.max((stage.width + 120) / 256, (stage.height + 120) / 256, 1)
-                visible: !root.minimized && !root.peerVideoShown
-                         && !(ZaloClient.calls.isGroup)
-                         && bgAvatar.status === Image.Ready
+            readonly property string callBackgroundSource: ZaloClient.chatBackgroundMode === "custom"
+                ? ZaloClient.currentConversationBackground
+                : (ZaloClient.chatBackgroundMode === "avatar" && ZaloClient.calls.peerAvatar !== ""
+                   ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : "")
 
-                Image {
-                    id: bgAvatar
-                    anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    source: (!root.minimized && !root.peerVideoShown && root.visible && root.phase !== ""
-                             && root.phase !== "ended"
-                             && !(ZaloClient.calls.isGroup)
-                             && ZaloClient.calls.peerAvatar !== "")
-                            ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : ""
-                    sourceSize.width: 256
-                    sourceSize.height: 256
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    color: "#99000000"
-                }
+            Rectangle {
+                id: callBgBase
+                anchors.fill: parent
+                color: ThemeManager.chatBackgroundColor
+                visible: !root.minimized && !root.peerVideoShown
+            }
+
+            Image {
+                id: callBgImage
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+                source: stage.callBackgroundSource
+                opacity: ZaloClient.chatBackgroundOpacity
+                visible: !root.minimized && !root.peerVideoShown && status === Image.Ready
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: ThemeManager.isDarkMode ? "#99000000" : "#59FFFFFF"
+                visible: callBgImage.visible
             }
 
             Loader {

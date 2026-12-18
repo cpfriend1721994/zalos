@@ -12,10 +12,15 @@ ColumnLayout {
     OptionListModel { id: fontOptions }
 
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
+    property bool customAccentError: false
+    function applyCustomInput(): void {
+        appearanceTab.customAccentError = !ThemeManager.setCustomAccent(accentCustomInput.text);
+    }
     readonly property list<string> accentPresets: ["blue", "sky", "indigo", "teal", "emerald", "amber", "orange", "rose", "pink", "violet", "brown", "gray"]
 
     function accentLabel(preset: string): string {
         switch (preset) {
+        case "custom": return I18n.t("Tùy chọn", "Custom");
         case "sky": return I18n.t("Xanh da trời", "Sky");
         case "indigo": return I18n.t("Chàm", "Indigo");
         case "teal": return I18n.t("Xanh ngọc", "Teal");
@@ -42,6 +47,7 @@ ColumnLayout {
 
     function accentSwatch(preset: string): color {
         switch (preset) {
+        case "custom": return ThemeManager.customAccentHex;
         case "sky": return "#0284C7";
         case "indigo": return "#4F46E5";
         case "teal": return "#0D9488";
@@ -409,6 +415,81 @@ ColumnLayout {
                         }
                     }
                 }
+                Item {
+                    id: customSwatchItem
+                    objectName: "accentCustomSwatch"
+                    readonly property bool isSelected: ThemeManager.accentPreset === "custom"
+                    width: Theme.dp(34)
+                    height: Theme.dp(34)
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: appearanceTab.accentLabel("custom")
+                    Accessible.checkable: true
+                    Accessible.checked: customSwatchItem.isSelected
+                    Accessible.onPressAction: appearanceTab.applyCustomInput()
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: ThemeManager.hoverClearColor
+                        border.width: customSwatchItem.isSelected ? 2 : 0
+                        border.color: ThemeManager.focusRingColor
+                    }
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: Theme.dp(26)
+                        height: Theme.dp(26)
+                        radius: width / 2
+                        color: ThemeManager.customAccentHex
+
+                        ZIcon {
+                            anchors.centerIn: parent
+                            visible: customSwatchItem.isSelected
+                            name: "check"
+                            size: 15
+                            color: Theme.textOnColor
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: appearanceTab.applyCustomInput()
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+
+                ZTextField {
+                    id: accentCustomInput
+                    objectName: "accentCustomInput"
+                    Layout.preferredWidth: Theme.dp(140)
+                    text: ThemeManager.customAccentHex
+                    placeholderText: "#RRGGBB"
+                    onAccepted: appearanceTab.applyCustomInput()
+                }
+
+                ZButton {
+                    objectName: "accentCustomApply"
+                    text: I18n.t("Áp dụng", "Apply")
+                    onClicked: appearanceTab.applyCustomInput()
+                }
+            }
+
+            ZText {
+                objectName: "accentCustomStatus"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                visible: text !== ""
+                color: appearanceTab.customAccentError ? ThemeManager.dangerHoverColor : ThemeManager.secondaryTextColor
+                text: appearanceTab.customAccentError
+                      ? I18n.t("Mã màu không hợp lệ. Nhập dạng #RRGGBB.", "Invalid color. Enter the form #RRGGBB.")
+                      : (ThemeManager.customAccentAdjusted
+                         ? I18n.t("Màu đã được tăng độ sáng để dễ đọc trên nền này.", "Color was lightened to stay readable on this background.")
+                         : "")
             }
         }
     }

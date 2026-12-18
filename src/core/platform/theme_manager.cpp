@@ -26,6 +26,8 @@ ThemeManager::ThemeManager(QObject* parent)
     m_lightVariant = normalizeLightVariant(settings.value("appearance/lightVariant", LightStandard).toInt());
     m_darkVariant = normalizeDarkVariant(settings.value("appearance/darkVariant", DarkStandard).toInt());
     m_accentPreset = normalizeAccentPreset(settings.value("appearance/accentPreset", QStringLiteral("blue")).toString());
+    const QColor storedCustom(settings.value("appearance/customAccent", QStringLiteral("#0068FF")).toString());
+    if (storedCustom.isValid()) m_customAccent = QColor(storedCustom.rgb());
     m_configuredScale = normalizeScalePercent(settings.value("appearance/interfaceScale", 100).toInt());
     recomputeUiScale();
     m_isGtkEnv = isGtkDesktop(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
@@ -106,7 +108,7 @@ int ThemeManager::normalizeDarkVariant(int variant) {
 
 QString ThemeManager::normalizeAccentPreset(const QString& preset) {
     const QString p = preset.trimmed().toLower();
-    if (p == QLatin1String("sky") || p == QLatin1String("indigo") || p == QLatin1String("teal")
+    if (p == QLatin1String("custom") || p == QLatin1String("sky") || p == QLatin1String("indigo") || p == QLatin1String("teal")
         || p == QLatin1String("emerald") || p == QLatin1String("amber") || p == QLatin1String("orange")
         || p == QLatin1String("rose") || p == QLatin1String("pink") || p == QLatin1String("violet")
         || p == QLatin1String("brown") || p == QLatin1String("gray")) {
@@ -147,6 +149,23 @@ void ThemeManager::setAccentPreset(const QString& preset) {
         syncApplicationPalette();
         notifyThemeColorsChanged();
     }
+}
+
+bool ThemeManager::setCustomAccent(const QString& hex) {
+    const QColor next(hex.trimmed());
+    if (!next.isValid()) return false;
+    m_customAccent = QColor(next.rgb());
+    AppSettings::Scope().setValue("appearance/customAccent", customAccentHex());
+    if (m_accentPreset == QLatin1String("custom")) {
+        emit accentPresetChanged();
+        if (m_themeMode == ZaloLight || m_themeMode == ZaloDark) {
+            syncApplicationPalette();
+            notifyThemeColorsChanged();
+        }
+        return true;
+    }
+    setAccentPreset(QStringLiteral("custom"));
+    return true;
 }
 
 bool ThemeManager::hasCustomAccent() const {

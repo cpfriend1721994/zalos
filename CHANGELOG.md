@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.4] - 2026-12-19
+
+### Added
+
+- **Custom Accent Colour:** enter any colour as a hex code next to the accent presets in Appearance. The app derives the buttons, hover and navigation colours from it, and lightens the colour when it would be hard to read on the current background.
+
+### Changed
+
+- **Call Screen Background:** the ringing call screen uses the chat background (colour or image, with the same opacity and theme colours) instead of always showing the caller's avatar.
+
+### Fixed
+
+- **Offline Data Flushed on Close:** the offline database writes its pending changes to the main file when the app closes, and shutdown always waits for the background sync worker to finish (PR #91).
+
+### Optimized
+
+- **Clean WAL on Close:** the offline database runs a WAL checkpoint (`TRUNCATE`) before it closes, so the `-wal` file is written back and emptied on exit; `sqlite3_close` does not always do this on musl builds.
+- **No Orphaned Sync Worker:** shutdown waits for the background sync worker instead of giving up after a 3 s timeout and leaving the thread to clean itself up later, which removes the orphan path.
+
 ## [1.6.3] - 2026-12-18
 
 ### Added

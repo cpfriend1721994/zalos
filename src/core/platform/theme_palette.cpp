@@ -238,14 +238,14 @@ QColor ThemeManager::previewColor(int mode, int variant, const QString& role) co
     if (!p) return {};
     const bool atmosphere = mode == ZaloLight && normalizeLightVariant(variant) == LightAtmosphere;
     const QColor acc = m_accentPreset != QLatin1String("blue")
-        ? accentPresetBaseColor(m_accentPreset)
+        ? presetBaseColor()
         : QColor::fromRgba(p->accent);
     if (role == QLatin1String("surface")) {
         return atmosphere ? tintLightBase(p->surface, acc, 0.045) : QColor::fromRgba(p->surface);
     }
     if (role == QLatin1String("rail")) {
         if (mode == ZaloLight && m_accentPreset != QLatin1String("blue")) {
-            return liftLightness(accentPresetBaseColor(m_accentPreset), -0.05);
+            return liftLightness(presetBaseColor(), -0.05);
         }
         return QColor::fromRgba(p->rail);
     }
@@ -254,7 +254,7 @@ QColor ThemeManager::previewColor(int mode, int variant, const QString& role) co
     }
     if (role == QLatin1String("bubbleMine")) {
         if (m_accentPreset != QLatin1String("blue")) {
-            const QColor acc = accentPresetBaseColor(m_accentPreset);
+            const QColor acc = presetBaseColor();
             const QColor chatBg = QColor::fromRgba(p->chat);
             const int alpha = mode == ZaloDark ? 75 : 42;
             return QColor::fromRgbF(
@@ -479,8 +479,19 @@ QColor ThemeManager::primaryColor() const {
     return QColor("#0068FF");
 }
 
+QColor ThemeManager::presetBaseColor() const {
+    if (m_accentPreset != QLatin1String("custom")) return accentPresetBaseColor(m_accentPreset);
+    const ZaloPalette* p = zaloPalette();
+    const QColor bg = p ? QColor::fromRgba(p->surface) : (m_isDarkMode ? QColor("#1E2228") : QColor("#FFFFFF"));
+    return ensureContrast(m_customAccent, bg, 3.0, m_isDarkMode);
+}
+
+bool ThemeManager::customAccentAdjusted() const {
+    return m_accentPreset == QLatin1String("custom") && presetBaseColor().rgb() != m_customAccent.rgb();
+}
+
 QColor ThemeManager::accentColor() const {
-    if (hasCustomAccent()) return accentPresetBaseColor(m_accentPreset);
+    if (hasCustomAccent()) return presetBaseColor();
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->accent);
     if (m_systemAccentColor.isValid()) return m_systemAccentColor;
     return m_isDarkMode ? QColor("#3384FF") : QColor("#0068FF");

@@ -29,6 +29,8 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
+    Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
+    Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
@@ -182,6 +184,10 @@ public:
     Q_INVOKABLE void setDarkVariant(int variant);
     QString accentPreset() const { return m_accentPreset; }
     Q_INVOKABLE void setAccentPreset(const QString& preset);
+    QString customAccentHex() const { return m_customAccent.name(QColor::HexRgb); }
+    bool customAccentAdjusted() const;
+    Q_INVOKABLE bool setCustomAccent(const QString& hex);
+    QColor presetBaseColor() const;
     static QString normalizeAccentPreset(const QString& preset);
     static int normalizeVariant(int variant);
     static int normalizeLightVariant(int variant);
@@ -422,6 +428,7 @@ private:
     int m_lightVariant{LightStandard};
     int m_darkVariant{DarkStandard};
     QString m_accentPreset{QStringLiteral("blue")};
+    QColor m_customAccent{QStringLiteral("#0068FF")};
     bool m_isDarkMode{false};
     bool m_systemIsDark{false};
     mutable QVariantMap m_systemPreview;
