@@ -168,6 +168,22 @@ bool ThemeManager::setCustomAccent(const QString& hex) {
     return true;
 }
 
+QString ThemeManager::hexFromHsv(qreal h, qreal s, qreal v) const {
+    return QColor::fromHsvF(std::clamp(h, 0.0, 1.0), std::clamp(s, 0.0, 1.0), std::clamp(v, 0.0, 1.0)).name(QColor::HexRgb);
+}
+
+qreal ThemeManager::hueOfHex(const QString& hex) const {
+    return std::max<qreal>(0.0, static_cast<qreal>(QColor(hex).hsvHueF()));
+}
+
+qreal ThemeManager::saturationOfHex(const QString& hex) const {
+    return std::max<qreal>(0.0, static_cast<qreal>(QColor(hex).hsvSaturationF()));
+}
+
+qreal ThemeManager::valueOfHex(const QString& hex) const {
+    return std::max<qreal>(0.0, static_cast<qreal>(QColor(hex).valueF()));
+}
+
 bool ThemeManager::hasCustomAccent() const {
     return (m_themeMode == ZaloLight || m_themeMode == ZaloDark)
            && m_accentPreset != QLatin1String("blue");

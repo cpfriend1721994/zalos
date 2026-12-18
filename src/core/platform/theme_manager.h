@@ -187,6 +187,10 @@ public:
     QString customAccentHex() const { return m_customAccent.name(QColor::HexRgb); }
     bool customAccentAdjusted() const;
     Q_INVOKABLE bool setCustomAccent(const QString& hex);
+    Q_INVOKABLE QString hexFromHsv(qreal h, qreal s, qreal v) const;
+    Q_INVOKABLE qreal hueOfHex(const QString& hex) const;
+    Q_INVOKABLE qreal saturationOfHex(const QString& hex) const;
+    Q_INVOKABLE qreal valueOfHex(const QString& hex) const;
     QColor presetBaseColor() const;
     static QString normalizeAccentPreset(const QString& preset);
     static int normalizeVariant(int variant);

@@ -13,10 +13,8 @@ ColumnLayout {
 
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
     property bool customAccentError: false
-    readonly property list<string> multiIconColors: ["#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA"]
-    readonly property list<string> customAccentSwatches: ["#E53935", "#D81B60", "#8E24AA", "#5E35B1", "#3949AB", "#1E88E5", "#039BE5", "#00ACC1", "#00897B", "#43A047", "#7CB342", "#C0CA33", "#FDD835", "#FFB300", "#FB8C00", "#F4511E", "#6D4C41", "#757575", "#546E7A", "#1B1B5E", "#26A69A", "#FF7043", "#EC407A", "#4FC3F7"]
     function applyCustomInput(): void {
-        const ok = ThemeManager.setCustomAccent(accentCustomInput.text);
+        const ok = ThemeManager.setCustomAccent(hexField.text);
         appearanceTab.customAccentError = !ok;
         if (ok) customAccentPopup.close();
     }
@@ -447,19 +445,17 @@ ColumnLayout {
                         radius: width / 2
                         clip: true
 
-                        Grid {
+                        Rectangle {
                             anchors.fill: parent
-                            columns: 3
-
-                            Repeater {
-                                model: appearanceTab.multiIconColors
-
-                                Rectangle {
-                                    required property string modelData
-                                    width: multiSwatch.width / 3
-                                    height: multiSwatch.height / 2
-                                    color: modelData
-                                }
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: "#FF0000" }
+                                GradientStop { position: 0.167; color: "#FFFF00" }
+                                GradientStop { position: 0.333; color: "#00FF00" }
+                                GradientStop { position: 0.5; color: "#00FFFF" }
+                                GradientStop { position: 0.667; color: "#0000FF" }
+                                GradientStop { position: 0.833; color: "#FF00FF" }
+                                GradientStop { position: 1.0; color: "#FF0000" }
                             }
                         }
 
@@ -484,57 +480,135 @@ ColumnLayout {
                         x: 0
                         y: customSwatchItem.height + Theme.dp(6)
                         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-                        onOpened: accentCustomInput.forceActiveFocus()
+                        property real pickHue: 0.0
+                        property real pickSat: 1.0
+                        property real pickVal: 1.0
+                        readonly property string pickedHex: ThemeManager.hexFromHsv(pickHue, pickSat, pickVal)
+                        readonly property color pickedColor: pickedHex
+                        readonly property string hueHex: ThemeManager.hexFromHsv(pickHue, 1, 1)
+                        onOpened: {
+                            customAccentPopup.pickHue = ThemeManager.hueOfHex(ThemeManager.customAccentHex);
+                            customAccentPopup.pickSat = ThemeManager.saturationOfHex(ThemeManager.customAccentHex);
+                            customAccentPopup.pickVal = ThemeManager.valueOfHex(ThemeManager.customAccentHex);
+                            hexField.text = customAccentPopup.pickedHex;
+                            hexField.forceActiveFocus();
+                        }
 
                         ColumnLayout {
                             width: Theme.dp(220)
-                            spacing: Theme.dp(8)
+                            spacing: Theme.dp(10)
 
-                            Grid {
+                            Rectangle {
+                                id: svField
                                 Layout.fillWidth: true
-                                columns: 6
-                                spacing: Theme.dp(6)
+                                Layout.preferredHeight: Theme.dp(140)
+                                radius: Theme.dp(6)
+                                clip: true
+                                color: customAccentPopup.hueHex
 
-                                Repeater {
-                                    model: appearanceTab.customAccentSwatches
+                                function pick(mx: real, my: real): void {
+                                    customAccentPopup.pickSat = Math.max(0, Math.min(1, mx / svField.width));
+                                    customAccentPopup.pickVal = Math.max(0, Math.min(1, 1 - my / svField.height));
+                                    hexField.text = customAccentPopup.pickedHex;
+                                }
 
-                                    Rectangle {
-                                        id: swatchCell
-                                        required property string modelData
-                                        width: Theme.dp(26)
-                                        height: Theme.dp(26)
-                                        radius: width / 2
-                                        color: swatchCell.modelData
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: swatchCell.modelData
-                                        Accessible.onPressAction: swatchCell.pick()
-
-                                        function pick(): void {
-                                            if (ThemeManager.setCustomAccent(swatchCell.modelData)) customAccentPopup.close();
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: swatchCell.pick()
-                                        }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: "#FFFFFFFF" }
+                                        GradientStop { position: 1.0; color: "#00FFFFFF" }
                                     }
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: "#00000000" }
+                                        GradientStop { position: 1.0; color: "#FF000000" }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: Theme.dp(14)
+                                    height: width
+                                    radius: width / 2
+                                    x: customAccentPopup.pickSat * svField.width - width / 2
+                                    y: (1 - customAccentPopup.pickVal) * svField.height - height / 2
+                                    color: customAccentPopup.pickedColor
+                                    border.width: 2
+                                    border.color: "#FFFFFF"
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.CrossCursor
+                                    onPressed: function(mouse) { svField.pick(mouse.x, mouse.y); }
+                                    onPositionChanged: function(mouse) { if (pressed) svField.pick(mouse.x, mouse.y); }
                                 }
                             }
 
-                            ZText {
+                            Rectangle {
+                                id: hueBar
                                 Layout.fillWidth: true
-                                text: I18n.t("Nhập mã màu", "Enter a color code")
-                                font.weight: Font.DemiBold
+                                Layout.preferredHeight: Theme.dp(14)
+                                radius: height / 2
+
+                                function pickHueAt(mx: real): void {
+                                    customAccentPopup.pickHue = Math.max(0, Math.min(1, mx / hueBar.width));
+                                    hexField.text = customAccentPopup.pickedHex;
+                                }
+
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0.0; color: "#FF0000" }
+                                    GradientStop { position: 0.167; color: "#FFFF00" }
+                                    GradientStop { position: 0.333; color: "#00FF00" }
+                                    GradientStop { position: 0.5; color: "#00FFFF" }
+                                    GradientStop { position: 0.667; color: "#0000FF" }
+                                    GradientStop { position: 0.833; color: "#FF00FF" }
+                                    GradientStop { position: 1.0; color: "#FF0000" }
+                                }
+
+                                Rectangle {
+                                    width: Theme.dp(16)
+                                    height: width
+                                    radius: width / 2
+                                    x: customAccentPopup.pickHue * hueBar.width - width / 2
+                                    y: (hueBar.height - height) / 2
+                                    color: customAccentPopup.hueHex
+                                    border.width: 2
+                                    border.color: "#FFFFFF"
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onPressed: function(mouse) { hueBar.pickHueAt(mouse.x); }
+                                    onPositionChanged: function(mouse) { if (pressed) hueBar.pickHueAt(mouse.x); }
+                                }
                             }
 
-                            ZTextField {
-                                id: accentCustomInput
-                                objectName: "accentCustomInput"
+                            RowLayout {
                                 Layout.fillWidth: true
-                                text: ThemeManager.customAccentHex
-                                placeholderText: "#RRGGBB"
-                                onAccepted: appearanceTab.applyCustomInput()
+                                spacing: Theme.dp(8)
+
+                                Rectangle {
+                                    Layout.preferredWidth: Theme.dp(28)
+                                    Layout.preferredHeight: Theme.dp(28)
+                                    radius: width / 2
+                                    color: customAccentPopup.pickedColor
+                                    border.width: 1
+                                    border.color: ThemeManager.borderColor
+                                }
+
+                                ZTextField {
+                                    id: hexField
+                                    objectName: "accentCustomInput"
+                                    Layout.fillWidth: true
+                                    placeholderText: "#RRGGBB"
+                                    onAccepted: appearanceTab.applyCustomInput()
+                                }
                             }
 
                             ZButton {

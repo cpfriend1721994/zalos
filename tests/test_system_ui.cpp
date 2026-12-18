@@ -2275,6 +2275,8 @@ private slots:
         ThemeManager tm;
         tm.setThemeMode(ThemeManager::ZaloLight);
         QVERIFY(!tm.setCustomAccent(QStringLiteral("#GG0000")));
+        QCOMPARE(tm.hexFromHsv(0.0, 1.0, 1.0), QStringLiteral("#ff0000"));
+        QCOMPARE(tm.hexFromHsv(0.0, 0.0, 1.0), QStringLiteral("#ffffff"));
         QVERIFY(tm.setCustomAccent(QStringLiteral("#7A3EB1")));
         QCOMPARE(tm.accentPreset(), QStringLiteral("custom"));
         QCOMPARE(tm.customAccentHex().toLower(), QStringLiteral("#7a3eb1"));
