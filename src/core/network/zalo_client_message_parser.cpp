@@ -190,6 +190,7 @@ private:
 
     bool applyStyles(const QJsonObject& props);
     bool handleText();
+    bool handleRtf();
     bool handleActionList();
     bool handlePhoto();
     bool handleSharedFile();
@@ -319,7 +320,9 @@ void MessageParser::decodeContent() {
             if (type != QLatin1String("webchat")) {
                 if (doc.isObject()) content = doc.object();
                 else if (doc.isArray()) content = doc.array();
-            } else if (doc.isObject() && jsonStringIs(doc.object().value(QLatin1String("action")), QLatin1StringView("msginfo.actionlist"))) {
+            } else if (doc.isObject()
+                       && (jsonStringIs(doc.object().value(QLatin1String("action")), QLatin1StringView("msginfo.actionlist"))
+                           || doc.object().value(QLatin1String("action")).toString().compare(QLatin1String("rtf"), Qt::CaseInsensitive) == 0)) {
                 content = doc.object();
             }
         }
@@ -330,11 +333,12 @@ void MessageParser::decodeContent() {
 
 void MessageParser::dispatch() {
     static constexpr Handler kHandlers[] = {
-        &MessageParser::handleText,       &MessageParser::handleActionList, &MessageParser::handlePhoto,
-        &MessageParser::handleSharedFile, &MessageParser::handleSticker,    &MessageParser::handleVoice,
-        &MessageParser::handleVideo,      &MessageParser::handleLocation,   &MessageParser::handleEcard,
-        &MessageParser::handleListAction, &MessageParser::handleWebContent, &MessageParser::handleTodo,
-        &MessageParser::handleRecommended, &MessageParser::handlePoll,      &MessageParser::handleContact,
+        &MessageParser::handleText,       &MessageParser::handleRtf,        &MessageParser::handleActionList,
+        &MessageParser::handlePhoto,      &MessageParser::handleSharedFile, &MessageParser::handleSticker,
+        &MessageParser::handleVoice,      &MessageParser::handleVideo,      &MessageParser::handleLocation,
+        &MessageParser::handleEcard,      &MessageParser::handleListAction, &MessageParser::handleWebContent,
+        &MessageParser::handleTodo,       &MessageParser::handleRecommended, &MessageParser::handlePoll,
+        &MessageParser::handleContact,
     };
     for (const Handler handler : kHandlers) {
         if ((this->*handler)()) return;
@@ -343,16 +347,24 @@ void MessageParser::dispatch() {
 }
 
 bool MessageParser::applyStyles(const QJsonObject& props) {
+    if (props.isEmpty()) return false;
+    QJsonArray rawStyles = props.value(QLatin1String("styles")).toArray();
+    if (rawStyles.isEmpty()) {
+        rawStyles = parseNestedJsonObject(props.value(QLatin1String("textProperties"))).value(QLatin1String("styles")).toArray();
+    }
+    if (rawStyles.isEmpty()) {
+        rawStyles = parseNestedJsonObject(props.value(QLatin1String("ext"))).value(QLatin1String("styles")).toArray();
+    }
     QVariantList styles;
-    for (const QJsonValue& v : props.value("styles").toArray()) {
+    for (const QJsonValue& v : rawStyles) {
         const QJsonObject o = v.toObject();
-        const int start = o.value("start").toInt(-1);
-        const int len = o.value("len").toInt();
+        const int start = o.contains(QLatin1String("start")) ? o.value(QLatin1String("start")).toVariant().toInt() : -1;
+        const int len = o.value(QLatin1String("len")).toVariant().toInt();
         if (start < 0 || len <= 0 || start + len > item.text.size()) continue;
-        styles.append(QVariantMap{{"start", start}, {"len", len}, {"st", o.value("st").toString()}});
+        styles.append(QVariantMap{{"start", start}, {"len", len}, {"st", o.value(QLatin1String("st")).toString()}});
     }
     if (styles.isEmpty()) return false;
-    item.extra.insert("styles", styles);
+    item.extra.insert(QStringLiteral("styles"), styles);
     return true;
 }
 
@@ -364,6 +376,28 @@ bool MessageParser::handleText() {
         item.messageType = QStringLiteral("system");
     }
     if (!applyStyles(parseNestedJsonObject(msg.value(QLatin1String("textProperties"))))
+        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params")))))
+        applyStyles(propertyExt);
+    return true;
+}
+
+bool MessageParser::handleRtf() {
+    if (obj.isEmpty()) return false;
+    const QJsonObject objTextProps = parseNestedJsonObject(obj.value(QLatin1String("textProperties")));
+    const bool isRtf = obj.value(QLatin1String("action")).toString().compare(QLatin1String("rtf"), Qt::CaseInsensitive) == 0
+        || !objParams.value(QLatin1String("styles")).toArray().isEmpty()
+        || !objTextProps.value(QLatin1String("styles")).toArray().isEmpty()
+        || !obj.value(QLatin1String("styles")).toArray().isEmpty();
+    if (!isRtf) return false;
+    item.messageType = QStringLiteral("text");
+    item.text = obj.value(QLatin1String("title")).toString();
+    if (item.text.isEmpty()) item.text = obj.value(QLatin1String("text")).toString();
+    if (item.text.isEmpty()) item.text = obj.value(QLatin1String("description")).toString();
+    label = item.text;
+    if (!applyStyles(objParams)
+        && !applyStyles(objTextProps)
+        && !applyStyles(obj)
+        && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("textProperties"))))
         && !applyStyles(parseNestedJsonObject(msg.value(QLatin1String("params")))))
         applyStyles(propertyExt);
     return true;

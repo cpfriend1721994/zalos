@@ -868,7 +868,7 @@ Item {
                             opacity: (selectLoader.active && selectLoader.status === Loader.Ready) ? 0 : 1
                             Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax
                             Layout.fillWidth: msgRow.isPhoto
-                            textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.StyledText : Text.PlainText
+                            textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.RichText : Text.PlainText
                             linkColor: Theme.linkColor
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             text: !msgText.visible ? ""
@@ -878,7 +878,7 @@ Item {
                                         : (extraView.recall === "undo"
                                            ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
                                            : msgRow.displayText))
-                                     : (msgRow.hasRichMarkup ? msgRow.richText : msgRow.text))
+                                     : (msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text))
                             font.family: Theme.fontFamily
                             font.pixelSize: (!msgRow.isRecalled && msgRow.isJumboEmoji) ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
                             font.italic: msgRow.isRecalled

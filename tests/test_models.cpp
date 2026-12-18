@@ -670,6 +670,7 @@ private slots:
         model.loadConversation("t");
         MessageItem call; call.id = "c1"; call.messageType = "call"; call.text = "Fixture call";
         MessageItem text; text.id = "t1"; text.messageType = "text"; text.text = "hello";
+        text.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 5}, {"st", "b"}}});
         model.mergeMessages("t", {call, text});
         const QModelIndex callIdx = model.index(model.rowOfMessage("c1"));
         const QModelIndex textIdx = model.index(model.rowOfMessage("t1"));
@@ -686,9 +687,20 @@ private slots:
         QCOMPARE(model.data(textIdx, MessageModel::CanReactRole).toBool(), false);
         QCOMPARE(model.data(textIdx, MessageModel::HasMenuRole).toBool(), false);
         bool reactRoleChanged = false;
-        for (const QList<QVariant>& args : changed)
-            reactRoleChanged = reactRoleChanged || args.at(2).value<QList<int>>().contains(MessageModel::CanReactRole);
+        bool displayRoleChanged = false;
+        bool extraRoleChanged = false;
+        for (const QList<QVariant>& args : changed) {
+            const QList<int> roles = args.at(2).value<QList<int>>();
+            reactRoleChanged = reactRoleChanged || roles.contains(MessageModel::CanReactRole);
+            displayRoleChanged = displayRoleChanged || roles.contains(MessageModel::DisplayTextRole);
+            extraRoleChanged = extraRoleChanged || roles.contains(MessageModel::ExtraRole);
+        }
         QVERIFY(reactRoleChanged);
+        QVERIFY(displayRoleChanged);
+        QVERIFY(extraRoleChanged);
+        const QVariantMap extraAfter = model.data(textIdx, MessageModel::ExtraRole).toMap();
+        QVERIFY(!extraAfter.contains(QStringLiteral("styles")));
+        QCOMPARE(extraAfter.value(QStringLiteral("recall")).toString(), QStringLiteral("undo"));
     }
 
     void testReplyStepSkipsMessagesWithoutReply() {

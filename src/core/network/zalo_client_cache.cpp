@@ -112,6 +112,26 @@ bool ZaloClient::hydrateConversations() {
     return !convs.isEmpty();
 }
 
+namespace {
+bool rawHasRtfContent(const QJsonObject& raw) {
+    const QJsonValue content = raw.value(QLatin1String("content"));
+    if (content.isObject()) {
+        const QJsonObject obj = content.toObject();
+        return obj.value(QLatin1String("action")).toString().compare(QLatin1String("rtf"), Qt::CaseInsensitive) == 0
+            || obj.contains(QLatin1String("styles"))
+            || obj.contains(QLatin1String("textProperties"));
+    }
+    if (content.isString()) {
+        const QString s = content.toString().trimmed();
+        if (s.startsWith(QLatin1Char('{'))) {
+            return s.contains(QLatin1String("\"rtf\""), Qt::CaseInsensitive)
+                || s.contains(QLatin1String("\"styles\""));
+        }
+    }
+    return false;
+}
+}
+
 void ZaloClient::migrateCachedParses() {
     if (!m_offlineStore) return;
     const QString version = QString::number(kCacheParseVersion);
@@ -126,7 +146,7 @@ void ZaloClient::migrateCachedParses() {
             const bool webchatNotice = msgType == QLatin1String("webchat")
                 && (content.isObject() || (content.isString() && (content.toString().trimmed().startsWith(QLatin1Char('{'))
                                                                   || isFriendSystemNoticeText(content.toString()))));
-            if (!isReparsedOnLoad(msgType) && !webchatNotice && !raw.contains("quote")
+            if (!isReparsedOnLoad(msgType) && !webchatNotice && !rawHasRtfContent(raw) && !raw.contains("quote")
                 && !raw.contains("mentions") && !raw.contains("textProperties")
                 && !raw.contains("propertyExt") && !raw.contains("params")) return false;
             QString thread, preview;
@@ -518,7 +538,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
             mergeSeenUids(&row.seenUids, raw.value(QLatin1String("seenUids")).toArray());
             const QString type = raw.value("msgType").toString();
             if (raw.contains("mentions") || raw.contains("quote") || raw.contains("textProperties")
-                || raw.contains("propertyExt") || raw.contains("params") || isReparsedOnLoad(type)) {
+                || raw.contains("propertyExt") || raw.contains("params") || rawHasRtfContent(raw) || isReparsedOnLoad(type)) {
                 QString thread, preview;
                 Models::MessageItem rebuilt = toMessageItem(raw, isGroup, &thread, &preview);
                 if (rebuilt.messageType == QLatin1String("poll_update")) continue;

@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-features)
 [![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-installation)
-[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-installation)
+[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20AUR%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-installation)
 [![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [Website](https://zalos.pages.dev/)
@@ -27,7 +27,7 @@
 **Zalos** is an open-source native Linux client for Zalo, built with C++20 and Qt 6 QML
 with a lean, purpose-built architecture:
 
-- **Self-contained & lightweight:** Compact packages (`~27 MB` `.deb`, `~27 MB` `.rpm`, `~33 MB` `AppImage`) bundling their own Qt 6.12.1 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
+- **Self-contained & lightweight:** Compact packages (`~27 MB` `.deb` / `.rpm` / `.pkg.tar.zst`, `~41 MB` `AppImage`) bundling their own Qt 6.12.1 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
 - **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled CBDT fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 9.0.2 LGPL playback (H.264/AAC/MP3).
 - **Linux native:** Wayland & X11 support with system theme synchronization (light/dark), native desktop notifications, and Fcitx5 / IBus Vietnamese input.
 
@@ -36,7 +36,7 @@ with a lean, purpose-built architecture:
 | Metric | Zalos (C++20 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Runtime Memory (RAM)** | **~40 – 65 MB** (self-managed, >90% lighter) | 450 – 1,800+ MB (multiple Chromium processes) |
-| **Package / Binary Size** | **~27 MB (`.deb`) · ~27 MB (`.rpm`) · ~33 MB (AppImage, incl. Qt 6.12.1)** | > 150 – 250 MB (bundled browser runtime) |
+| **Package / Binary Size** | **~27 MB (`.deb` / `.rpm` / `.pkg.tar.zst`) · ~41 MB (AppImage, incl. Qt 6.12.1)** | > 150 – 250 MB (bundled browser runtime) |
 | **Cold Startup Time** | **< 0.5s** (instantaneous launch) | 3 – 8s (V8 engine & browser init) |
 | **UI Rendering** | **Native Qt Quick (software by default, optional GPU)** | Web DOM / Chromium compositor |
 | **Architecture** | **Pure Native C++20 & QML** | Electron / Node.js + Web wrapper |
@@ -169,13 +169,13 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-The AppImage (~33 MB) bundles its own Qt 6.12.1 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 9.0.2 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
+The AppImage (~41 MB) bundles its own Qt 6.12.1 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 9.0.2 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
 
 More AppImage usage notes (Firejail sandboxing, updating with AppImageUpdate, menu integration with appimaged) are on the AppImage hub page: https://appimage.github.io/Zalos/
 
 
-### Arch Linux & other distributions
-No prebuilt native package is published for Arch Linux. Use **Snap** or the portable **AppImage** above, or build from source:
+### Build from source (other distributions)
+For other distributions without a prebuilt native package, use **Snap** or the portable **AppImage** above, or build from source:
 
 Builds run in containers, so the only prerequisites are `docker` (or `podman`) with Compose and Git.
 
@@ -189,14 +189,14 @@ docker compose run --rm gui-check
 docker compose run --rm package-appimage
 ```
 
-The AppImage is written to `dist/`. The `.deb`, `.rpm`, Snap and Nix packages are built by CI when a version tag is pushed. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.
+The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and Nix packages are built by CI when a version tag is pushed. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.
 
 
 ---
 
 ## 🧩 Third-party
 
-* Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb` and `.rpm`; source at https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (see [Qt and FFmpeg: replace the libraries](#qt-and-ffmpeg-replace-the-libraries))
+* Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb`, `.rpm` and `.pkg.tar.zst`; source at https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (see [Qt and FFmpeg: replace the libraries](#qt-and-ffmpeg-replace-the-libraries))
 * FFmpeg 9.0.2, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia; source at https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): system library, loaded at runtime
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): system library
@@ -209,9 +209,9 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, Snap and Nix packages ar
 * yyjson 0.13.0 ([MIT](https://github.com/ibireme/yyjson/blob/master/LICENSE)): fast JSON parser for bulk backup and manifest paths (`third_party/yyjson/`)
 * ankerl::unordered_dense 5.4.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): flat hash tables for internal model indexes (`third_party/unordered_dense/`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): decodes JPEG XL (`.jxl`) images; linked statically into the `kimg_jxl` plugin
-* KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.12.1, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb` and `.rpm`
+* KDE kimageformats 6.24.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.12.1, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb`, `.rpm` and `.pkg.tar.zst`
 * libjxl dependencies: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 and skcms are built into the plugin
-* OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
+* OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm`, `.pkg.tar.zst` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
 * libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`
 * Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): source of the colour emoji fallback `assets/fonts/ZalosEmoji-CBDT.ttf`, rebuilt by `scripts/build-emoji-font.py`
@@ -226,6 +226,7 @@ Qt 6.12.1 and FFmpeg 9.0.2 are LGPL libraries. They are separate shared-library 
 
 * `.deb`: libraries in `/usr/lib/zalos/qt6/lib/`, plugins in `/usr/lib/zalos/qt6/plugins/` (root needed to write)
 * `.rpm`: libraries in `/usr/lib64/zalos/qt6/lib/`
+* `.pkg.tar.zst` (Arch): libraries in `/usr/lib/zalos/qt6/lib/`
 * AppImage: run `./Zalos-<version>-x86_64.AppImage --appimage-extract`, replace the files in `squashfs-root/usr/lib/qt6-fallback/lib/`, then start the app with `squashfs-root/AppRun`
 
 Sources: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) and [FFmpeg 9.0.2](https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz).

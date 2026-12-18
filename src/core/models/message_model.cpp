@@ -942,11 +942,14 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
+        m.extra.remove(QStringLiteral("styles"));
         m.extra.insert(QStringLiteral("recall"), kind);
         m.messageType = "text";
         m.mediaUrl.clear();
+        m.href.clear();
         m.reaction.clear();
-    }, this, {IsRecalledRole, TextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole, MessageTypeRole, MediaUrlRole, ReactionRole,
+    }, this, {IsRecalledRole, TextRole, DisplayTextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole,
+              MessageTypeRole, MediaUrlRole, HrefRole, ExtraRole, ReactionRole,
               CanReactRole, CanReplyRole, CanForwardRole, HasMenuRole});
 }
 

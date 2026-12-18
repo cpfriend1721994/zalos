@@ -101,6 +101,10 @@ bool TextUtils::startsWith(const QString& text, const QString& prefix) const {
     return text.startsWith(prefix);
 }
 
+bool TextUtils::contains(const QString& text, const QString& needle) const {
+    return text.contains(needle);
+}
+
 QString TextUtils::substring(const QString& text, int from, int to) const {
     const int size = int(text.size());
     int a = qBound(0, from, size);

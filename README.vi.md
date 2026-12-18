@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-tính-năng)
 [![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-cài-đặt)
-[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-cài-đặt)
+[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20AUR%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-cài-đặt)
 [![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [Trang chủ](https://zalos.pages.dev/)
@@ -26,7 +26,7 @@
 
 **Zalos** là ứng dụng mã nguồn mở dành cho Zalo trên Linux, được xây dựng bằng C++20 và Qt 6 QML, kết hợp giữa **hiệu năng cao** (high performance) và **dung lượng siêu nhẹ** (ultra-lightweight):
 
-- **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~27 MB` `.deb`, `~27 MB` `.rpm`, `~33 MB` `AppImage`) kèm sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
+- **Độc lập & Gọn nhẹ:** Gói cài đặt nhỏ (`~27 MB` `.deb` / `.rpm` / `.pkg.tar.zst`, `~41 MB` `AppImage`) kèm sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, không cần Qt hệ thống trên mọi distro, cùng mức RAM tối giản chỉ **~40–65 MB** (tiết kiệm hơn 90% bộ nhớ so với 450–1.800+ MB của bản Electron).
 - **Hiệu năng cao (High performance):** Khởi động tức thì dưới 0,5 giây, giao diện QML biên dịch trước thành mã máy C++ (`-DZALOS_QML_AOT=ON`), hiển thị đủ emoji màu (font fallback CBDT tích hợp) và hiệu ứng bo góc/làm mờ `MultiEffect`, giải mã mã hóa đa luồng C++ và phát đa phương tiện FFmpeg 9.0.2 LGPL tối giản (H.264/AAC/MP3) tích hợp sẵn.
 - **Tự nhiên trên Linux:** Chạy mượt mà trên cả Wayland và X11, tự động đồng bộ giao diện sáng/tối theo hệ thống (kể cả các loại nút, cả trạng thái vô hiệu hóa), tích hợp khay hệ thống và hỗ trợ bộ gõ tiếng Việt Fcitx5 / IBus.
 
@@ -35,7 +35,7 @@
 | Tiêu chí kỹ thuật | Zalos (C++20 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Bộ nhớ RAM hoạt động** | **~40 – 65 MB** (tự giải phóng, nhẹ hơn 90%) | 450 – 1.800+ MB (nhiều tiến trình Chromium) |
-| **Dung lượng gói cài đặt** | **~27 MB (`.deb`) · ~27 MB (`.rpm`) · ~33 MB (AppImage, gồm sẵn Qt 6.12.1)** | > 150 – 250 MB (kèm nguyên trình duyệt) |
+| **Dung lượng gói cài đặt** | **~27 MB (`.deb` / `.rpm` / `.pkg.tar.zst`) · ~41 MB (AppImage, gồm sẵn Qt 6.12.1)** | > 150 – 250 MB (kèm nguyên trình duyệt) |
 | **Tốc độ khởi động nguội** | **< 0,5s** (mở tức thì trong chớp mắt) | 3 – 8s (chờ tải runtime Node/Chromium) |
 | **Kết xuất đồ họa UI** | **Qt Quick Native (mặc định phần mềm, tùy chọn GPU)** | Web DOM / Chromium compositor |
 | **Kiến trúc mã nguồn** | **C++20 & QML thuần native** | Electron / Node.js + Web wrapper |
@@ -44,7 +44,7 @@
 
 ## ✨ Tính năng
 
-- **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.12.1 đóng gói sẵn (~27–33 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
+- **Hiệu năng cao & QML AOT** — khởi động tức thì (<0,5s), giao diện 60 FPS biên dịch AOT trên Qt 6.12.1 đóng gói sẵn (~27–41 MB, không cần Qt hệ thống), hỗ trợ sẵn emoji màu + `MultiEffect` và chỉ chiếm ~40–65 MB RAM.
 - **Wayland & X11** — chạy trên cả hai, nút điều khiển cửa sổ chuẩn trên GNOME và KDE. Mặc định kết xuất bằng phần mềm cho ổn định; có thể bật tăng tốc phần cứng (GPU) trong Cài đặt (chọn OpenGL hoặc Vulkan; Vulkan chỉ hiện khi máy chạy được) và Zalos tự quay về chế độ phần mềm nếu driver đồ họa lỗi.
 - **Tự đổi giao diện sáng/tối & chọn phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
@@ -166,13 +166,13 @@ wget -O Zalos.AppImage "$URL"
 chmod +x Zalos.AppImage
 ./Zalos.AppImage
 ```
-AppImage (~33 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, font emoji màu fallback và FFmpeg 9.0.2 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
+AppImage (~41 MB) đóng gói sẵn runtime Qt 6.12.1 LTS biên dịch QML AOT, font emoji màu fallback và FFmpeg 9.0.2 LGPL tối giản — hoàn toàn không cần Qt hệ thống (chạy trơn tru trên Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch với `glibc ≥ 2.35`).
 
 Ghi chú thêm về cách dùng AppImage (sandbox Firejail, cập nhật bằng AppImageUpdate, tích hợp menu qua appimaged) có tại trang AppImage hub: https://appimage.github.io/Zalos/
 
 
-### Arch Linux & các bản phân phối khác
-Dự án không phát hành gói dựng sẵn cho Arch Linux. Bạn có thể dùng **Snap** hoặc **AppImage** di động ở trên, hoặc **tự build từ mã nguồn**:
+### Tự build từ mã nguồn (các bản phân phối khác)
+Với các bản phân phối chưa có gói native dựng sẵn, bạn có thể dùng **Snap** hoặc **AppImage** di động ở trên, hoặc **tự build từ mã nguồn**:
 
 Quá trình build chạy trong container, nên chỉ cần `docker` (hoặc `podman`) kèm Compose và Git.
 
@@ -186,14 +186,14 @@ docker compose run --rm gui-check
 docker compose run --rm package-appimage
 ```
 
-Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix do CI build khi đẩy tag phiên bản. Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.
+Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, `.pkg.tar.zst`, Snap và Nix do CI build khi đẩy tag phiên bản. Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.
 
 
 ---
 
 ## 🧩 Thành phần bên thứ ba
 
-* Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): đóng gói sẵn trong AppImage, `.deb` và `.rpm`; mã nguồn tại https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (xem [Qt và FFmpeg: thay thế thư viện](#qt-và-ffmpeg-thay-thế-thư-viện))
+* Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): đóng gói sẵn trong AppImage, `.deb`, `.rpm` và `.pkg.tar.zst`; mã nguồn tại https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (xem [Qt và FFmpeg: thay thế thư viện](#qt-và-ffmpeg-thay-thế-thư-viện))
 * FFmpeg 9.0.2 bản rút gọn ([LGPL](https://ffmpeg.org/legal.html)): phát đa phương tiện, đi cùng Qt Multimedia; mã nguồn tại https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): thư viện hệ thống, nạp lúc chạy
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): thư viện hệ thống
@@ -206,9 +206,9 @@ Tệp AppImage được ghi vào `dist/`. Các gói `.deb`, `.rpm`, Snap và Nix
 * yyjson 0.13.0 ([MIT](https://github.com/ibireme/yyjson/blob/master/LICENSE)): bộ đọc JSON tốc độ cao cho sao lưu hàng loạt và manifest (`third_party/yyjson/`)
 * ankerl::unordered_dense 5.4.0 ([MIT](https://github.com/martinus/unordered_dense/blob/main/LICENSE)): bảng băm phẳng cho chỉ mục nội bộ của các model (`third_party/unordered_dense/`)
 * libjxl 0.13.0 ([BSD 3-Clause](https://github.com/libjxl/libjxl/blob/main/LICENSE)): đọc ảnh JPEG XL (`.jxl`); liên kết tĩnh vào plugin `kimg_jxl`
-* KDE kimageformats 6.24.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.12.1, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb` và `.rpm`
+* KDE kimageformats 6.24.0, plugin JPEG XL `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): build với Qt 6.12.1, do Qt nạp khi đọc ảnh; là file thư viện JPEG XL duy nhất trong AppImage, `.deb`, `.rpm` và `.pkg.tar.zst`
 * Thư viện phụ thuộc của libjxl: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 và skcms được build gộp vào plugin
-* OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
+* OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video cuộc gọi; không đóng gói trong `.deb`, `.rpm`, `.pkg.tar.zst` hay AppImage (dùng bản của hệ thống), còn Snap có sẵn `libopenh264-8`
 * libpulse ([LGPL 2.1 trở lên](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): thu và phát âm thanh, nạp lúc chạy
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): font giao diện, `assets/fonts/`
 * Noto Color Emoji ([SIL Open Font License 1.1](https://openfontlicense.org/)): nguồn của font emoji màu dự phòng `assets/fonts/ZalosEmoji-CBDT.ttf`, dựng lại bằng `scripts/build-emoji-font.py`
@@ -223,6 +223,7 @@ Qt 6.12.1 và FFmpeg 9.0.2 là thư viện LGPL. Đây là các file thư viện
 
 * `.deb`: thư viện nằm ở `/usr/lib/zalos/qt6/lib/`, plugin ở `/usr/lib/zalos/qt6/plugins/` (cần quyền root để ghi)
 * `.rpm`: thư viện nằm ở `/usr/lib64/zalos/qt6/lib/`
+* `.pkg.tar.zst` (Arch): thư viện nằm ở `/usr/lib/zalos/qt6/lib/`
 * AppImage: chạy `./Zalos-<phiên-bản>-x86_64.AppImage --appimage-extract`, thay các file trong `squashfs-root/usr/lib/qt6-fallback/lib/`, rồi khởi động bằng `squashfs-root/AppRun`
 
 Mã nguồn: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) và [FFmpeg 9.0.2](https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz).

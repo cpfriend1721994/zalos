@@ -412,7 +412,7 @@ Rectangle {
     property int revealDoneRow: -1
     property var viewerMediaItems: null
     property string composeTrimmed: ""
-    property var composeStyles: null
+    property list<var> composeStyles: []
     function jumpToMessage(msgId: string, cliMsgId: string, action: string): void {
         root.startReveal("jump", msgId, cliMsgId, action);
     }

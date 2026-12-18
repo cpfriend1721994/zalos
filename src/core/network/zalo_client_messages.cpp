@@ -280,9 +280,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             } else if (item.messageType == QLatin1String("text")) {
                 const Models::MessageItem merged = m_messageModel->message(it.key(), item.id);
                 const QVariantList mergedStyles = merged.extra.value(QStringLiteral("styles")).toList();
-                if (!mergedStyles.isEmpty() && !rawToSave.contains(QLatin1String("textProperties"))
-                    && !rawToSave.contains(QLatin1String("params"))
-                    && !rawToSave.contains(QLatin1String("propertyExt"))) {
+                if (!mergedStyles.isEmpty() && item.extra.value(QStringLiteral("styles")).toList().isEmpty()) {
+                    toSave = merged;
                     rawToSave.insert(QStringLiteral("textProperties"),
                                      QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(mergedStyles)},
                                                  {QStringLiteral("ver"), 0}});

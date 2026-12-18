@@ -5111,6 +5111,135 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
         QVERIFY(!noteRow->property("visible").toBool());
     }
+
+    void testRtfAndComposerStyledText() {
+        const QString owner = QStringLiteral("u-rtf-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+            ConversationItem conv;
+            conv.id = QStringLiteral("u-rtf-peer");
+            conv.name = QStringLiteral("Peer RTF");
+            store.saveConversation(conv);
+        }
+
+        {
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(owner);
+            QVERIFY(client.openOfflineCacheForTesting(owner));
+            client.setUserForTesting(QStringLiteral("u-rtf-peer"), QStringLiteral("Peer RTF"), QString());
+            ConversationItem conv;
+            conv.id = QStringLiteral("u-rtf-peer");
+            conv.name = QStringLiteral("Peer RTF");
+            client.conversationModel()->setConversations({conv});
+            client.selectConversation(conv.id, conv.name, QString());
+
+            const QString rtfString = QString::fromUtf8(QJsonDocument(QJsonObject{
+                {"action", "rtf"},
+                {"title", "Hello Bold"},
+                {"params", QString::fromUtf8(QJsonDocument(QJsonObject{
+                    {"styles", QJsonArray{
+                        QJsonObject{{"start", 0}, {"len", 5}, {"st", "b"}},
+                        QJsonObject{{"start", 6}, {"len", 4}, {"st", "c_db342e,f_18"}}
+                    }}
+                }).toJson(QJsonDocument::Compact))}
+            }).toJson(QJsonDocument::Compact));
+
+            auto* session = client.apiClient()->session();
+            emit session->messagesReceived(QJsonArray{
+                QJsonObject{
+                    {"msgId", "91001"},
+                    {"cliMsgId", "91001"},
+                    {"uidFrom", "u-rtf-peer"},
+                    {"idTo", "u-rtf-owner"},
+                    {"msgType", "webchat"},
+                    {"content", rtfString},
+                    {"ts", QString::number(1700000200000LL)}
+                },
+                QJsonObject{
+                    {"msgId", "91002"},
+                    {"cliMsgId", "91002"},
+                    {"uidFrom", "u-rtf-peer"},
+                    {"idTo", "u-rtf-owner"},
+                    {"msgType", "chat.recommended"},
+                    {"content", QJsonObject{
+                        {"action", "rtf"},
+                        {"title", "Rec Styled"},
+                        {"params", QJsonObject{
+                            {"styles", QJsonArray{QJsonObject{{"start", 0}, {"len", 10}, {"st", "i,c_15a85f"}}}}
+                        }}
+                    }},
+                    {"ts", QString::number(1700000201000LL)}
+                }
+            }, false, false);
+
+            const int r1 = client.messageModel()->rowOfMessage(QStringLiteral("91001"));
+            QVERIFY(r1 >= 0);
+            const QModelIndex idx1 = client.messageModel()->index(r1);
+            QCOMPARE(client.messageModel()->data(idx1, MessageModel::MessageTypeRole).toString(), QStringLiteral("text"));
+            QCOMPARE(client.messageModel()->data(idx1, MessageModel::HasRichMarkupRole).toBool(), true);
+            const QString html1 = client.messageModel()->data(idx1, MessageModel::RichTextRole).toString();
+            QVERIFY(html1.contains(QStringLiteral("<b>")));
+            QVERIFY(html1.contains(QStringLiteral("color:#db342e;")));
+            QVERIFY(html1.contains(QStringLiteral("font-size:")));
+
+            const int r2 = client.messageModel()->rowOfMessage(QStringLiteral("91002"));
+            QVERIFY(r2 >= 0);
+            const QModelIndex idx2 = client.messageModel()->index(r2);
+            QCOMPARE(client.messageModel()->data(idx2, MessageModel::MessageTypeRole).toString(), QStringLiteral("text"));
+            const QString html2 = client.messageModel()->data(idx2, MessageModel::RichTextRole).toString();
+            QVERIFY(html2.contains(QStringLiteral("<i>")));
+            QVERIFY(html2.contains(QStringLiteral("color:#15a85f;")));
+
+            QQmlApplicationEngine engine;
+            engine.addImageProvider("avatar", new AvatarImageProvider);
+            engine.addImageProvider("media", new AvatarImageProvider(false));
+            engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+            engine.addImportPath("qrc:/");
+            engine.addImportPath("qrc:/qt/qml");
+            loadMainWindow(engine);
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+            QVERIFY(window != nullptr);
+            window->resize(1280, 800);
+            window->show();
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            TestSupport::waitForUiSettled(window, 200);
+
+            auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+            auto* msgInput = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
+            QVERIFY(chatArea != nullptr && msgInput != nullptr);
+            msgInput->forceActiveFocus();
+            msgInput->setProperty("text", QStringLiteral("Styled Send"));
+            QTRY_VERIFY_WITH_TIMEOUT(client.composer()->styles().isEmpty(), 500);
+            QVERIFY(client.composer()->apply(QStringLiteral("b"), 0, 6));
+            QVERIFY(client.composer()->apply(QStringLiteral("c_db342e"), 0, 6));
+            QVERIFY(QMetaObject::invokeMethod(chatArea, "sendComposer"));
+
+            const int lastRow = client.messageModel()->rowCount() - 1;
+            QVERIFY(lastRow >= 2);
+            const QModelIndex sentIdx = client.messageModel()->index(lastRow);
+            QCOMPARE(client.messageModel()->data(sentIdx, MessageModel::HasRichMarkupRole).toBool(), true);
+            const QString sentHtml = client.messageModel()->data(sentIdx, MessageModel::RichTextRole).toString();
+            QVERIFY(sentHtml.contains(QStringLiteral("<b>")));
+            QVERIFY(sentHtml.contains(QStringLiteral("color:#db342e;")));
+        }
+
+        {
+            ZaloClient reloaded;
+            reloaded.setLoggedInForTesting(true);
+            reloaded.setMyUidForTesting(owner);
+            QVERIFY(reloaded.openOfflineCacheForTesting(owner));
+            reloaded.selectConversation(QStringLiteral("u-rtf-peer"), QStringLiteral("Peer RTF"), QString());
+            QTRY_VERIFY_WITH_TIMEOUT(reloaded.messageModel()->rowOfMessage(QStringLiteral("91001")) >= 0, 2000);
+            const QModelIndex idx = reloaded.messageModel()->index(reloaded.messageModel()->rowOfMessage(QStringLiteral("91001")));
+            const QString html = reloaded.messageModel()->data(idx, MessageModel::RichTextRole).toString();
+            QVERIFY(html.contains(QStringLiteral("<b>")));
+            QVERIFY(html.contains(QStringLiteral("color:#db342e;")));
+            reloaded.offlineStore()->clearCache();
+        }
+    }
 };
 
 int runChatTests(int argc, char** argv) {

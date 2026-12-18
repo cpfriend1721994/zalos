@@ -44,6 +44,7 @@ Item {
                                                  && (ZaloClient.calls.peerSharing || !ZaloClient.calls.peerCamOff))
     readonly property bool hasLocalVideo: !!(ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn)
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
+    readonly property bool miniHasVideo: root.groupVideoShown ? (groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0) : root.hasAnyVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
                                           && !root.groupVideoShown
     readonly property bool splitStacked: root.height > root.width
@@ -299,7 +300,7 @@ Item {
                           : 0
         y: root.minimized ? Math.max(8, Math.min(root.pipY, root.height - height - 8)) : 0
         width: root.minimized ? Theme.dp(300) : root.width
-        height: root.minimized ? (root.hasAnyVideo ? Theme.dp(200) : Theme.dp(96)) : root.height
+        height: root.minimized ? (root.miniHasVideo ? Theme.dp(200) : Theme.dp(96)) : root.height
         radius: root.minimized ? 14 : 0
         color: root.minimized ? "#F2181C24" : "#202124"
         border.width: root.minimized ? 1 : 0
@@ -417,13 +418,14 @@ Item {
                 id: miniFeatured
                 objectName: "callMiniFeatured"
                 anchors.fill: parent
-                visible: root.minimized && groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0
+                visible: root.minimized && root.groupVideoShown && groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0
                 readonly property int sid: groupVideoGrid.featuredSid
                 readonly property ZVideoView featuredView: miniFeaturedVideo.item as ZVideoView
                 property int boundSid: 0
 
                 function unbindSink(): void {
-                    if (boundSid !== 0) ZaloClient.calls.setMemberVideoSink(boundSid, null);
+                    if (boundSid === -1) ZaloClient.calls.setLocalVideoSink(null);
+                    else if (boundSid !== 0) ZaloClient.calls.setMemberVideoSink(boundSid, null);
                     boundSid = 0;
                 }
 
@@ -431,10 +433,12 @@ Item {
                     if (boundSid !== sid) unbindSink();
                     if (sid === 0 || !featuredView) return;
                     boundSid = sid;
-                    ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
+                    if (sid === -1) ZaloClient.calls.setLocalVideoSink(featuredView.videoSink);
+                    else ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
                 }
 
                 onSidChanged: bindSink()
+                onVisibleChanged: if (visible) bindMiniSinkTimer.restart()
 
                 Timer {
                     id: bindMiniSinkTimer
@@ -446,6 +450,7 @@ Item {
                     anchors.fill: parent
                     active: miniFeatured.visible
                     source: "../common/ZVideoView.qml"
+                    transform: Scale { origin.x: miniFeaturedVideo.width / 2; xScale: (miniFeatured.sid === -1 && !ZaloClient.calls.screenShareOn) ? -1 : 1 }
                     onLoaded: bindMiniSinkTimer.restart()
                     onActiveChanged: if (!active) miniFeatured.unbindSink()
                 }
@@ -519,7 +524,7 @@ Item {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 spacing: 10
-                visible: root.minimized && !root.hasAnyVideo
+                visible: root.minimized && !root.miniHasVideo
                 ZAvatar {
                     size: 36
                     isGroup: !!(ZaloClient.calls.isGroup)
