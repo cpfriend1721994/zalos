@@ -430,19 +430,9 @@ ColumnLayout {
                     Accessible.onPressAction: customAccentPopup.open()
 
                     Rectangle {
+                        id: multiSwatch
                         anchors.fill: parent
                         radius: width / 2
-                        color: ThemeManager.hoverClearColor
-                        border.width: customSwatchItem.isSelected ? 2 : 0
-                        border.color: ThemeManager.focusRingColor
-                    }
-
-                    Rectangle {
-                        id: multiSwatch
-                        anchors.centerIn: parent
-                        width: Theme.dp(26)
-                        height: Theme.dp(26)
-                        radius: Theme.dp(7)
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: "#FF0000" }
@@ -453,7 +443,14 @@ ColumnLayout {
                             GradientStop { position: 0.833; color: "#FF00FF" }
                             GradientStop { position: 1.0; color: "#FF0000" }
                         }
+                    }
 
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: Theme.clearColor
+                        border.width: customSwatchItem.isSelected ? 2 : 0
+                        border.color: ThemeManager.focusRingColor
                     }
 
                     MouseArea {
