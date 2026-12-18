@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Custom Accent Colour:** click the rainbow swatch next to the accent presets in Appearance to open a colour picker with a hue bar, a saturation and brightness area, and a hex code field. The app derives the buttons, hover and navigation colours from the chosen colour, and lightens it when it would be hard to read on the current background.
+- **Custom Accent Colour:** click the round multicolour swatch next to the accent presets in Appearance to open a colour picker with a hue bar, a saturation and brightness area, and a hex code field. The app derives the buttons, hover and navigation colours from the chosen colour, and lightens it when it would be hard to read on the current background.
 
 ### Changed
 

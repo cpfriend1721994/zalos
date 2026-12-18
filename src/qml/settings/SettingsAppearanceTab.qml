@@ -13,6 +13,7 @@ ColumnLayout {
 
     readonly property list<int> scaleMilestones: [80, 100, 125, 150]
     property bool customAccentError: false
+    readonly property list<string> multiIconColors: ["#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA"]
     function applyCustomInput(): void {
         const ok = ThemeManager.setCustomAccent(hexField.text);
         appearanceTab.customAccentError = !ok;
@@ -443,29 +444,26 @@ ColumnLayout {
                         width: Theme.dp(26)
                         height: Theme.dp(26)
                         radius: width / 2
-                        clip: true
+                        color: ThemeManager.surfaceColor
 
-                        Rectangle {
-                            anchors.fill: parent
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop { position: 0.0; color: "#FF0000" }
-                                GradientStop { position: 0.167; color: "#FFFF00" }
-                                GradientStop { position: 0.333; color: "#00FF00" }
-                                GradientStop { position: 0.5; color: "#00FFFF" }
-                                GradientStop { position: 0.667; color: "#0000FF" }
-                                GradientStop { position: 0.833; color: "#FF00FF" }
-                                GradientStop { position: 1.0; color: "#FF0000" }
+                        Grid {
+                            anchors.centerIn: parent
+                            columns: 3
+                            spacing: Theme.dp(2)
+
+                            Repeater {
+                                model: appearanceTab.multiIconColors
+
+                                Rectangle {
+                                    required property string modelData
+                                    width: Theme.dp(8)
+                                    height: width
+                                    radius: width / 2
+                                    color: modelData
+                                }
                             }
                         }
 
-                        ZIcon {
-                            anchors.centerIn: parent
-                            visible: customSwatchItem.isSelected
-                            name: "check"
-                            size: 15
-                            color: Theme.textOnColor
-                        }
                     }
 
                     MouseArea {
