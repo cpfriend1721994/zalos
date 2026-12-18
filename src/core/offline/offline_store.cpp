@@ -60,6 +60,8 @@ void ZaloOfflineStore::closeDatabase() {
             m_db.commit();
             m_batchDepth = 0;
         }
+        QSqlQuery q(m_db);
+        q.exec(QStringLiteral("PRAGMA wal_checkpoint(TRUNCATE);"));
         m_db.close();
     }
     m_db = QSqlDatabase();
@@ -324,13 +326,8 @@ void ZaloOfflineStore::startBackfill() {
 void ZaloOfflineStore::retireBackfill() {
     if (!m_backfill) return;
     m_backfill->requestStop();
-    if (m_backfill->wait(kBackfillStopWaitMs)) {
-        m_backfill.reset();
-        return;
-    }
-    qWarning() << "offline maintenance worker still running at shutdown";
-    QThread* orphan = m_backfill.release();
-    QObject::connect(orphan, &QThread::finished, orphan, &QObject::deleteLater);
+    m_backfill->wait();
+    m_backfill.reset();
 }
 
 void ZaloOfflineStore::onBackfillFinished() {
