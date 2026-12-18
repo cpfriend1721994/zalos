@@ -19,6 +19,7 @@ Item {
     property bool isVerified: false
     property bool showStatusDot: false
     property list<var> memberAvatars: []
+    property string iconName: ""
 
     AvatarCompositeView {
         id: compositeMembers
@@ -48,6 +49,7 @@ Item {
     readonly property bool imagePending: root.avatarUrl !== "" && (root.retrying || avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool showFallback: !root.imagePending && !root.hasImage
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
+    readonly property bool unnamed: root.name === "" || TextUtils.isPlaceholderName(root.name)
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: ThemeManager.cardBackgroundColor
     readonly property int memberAvatarCount: compositeMembers.total
@@ -95,11 +97,11 @@ Item {
         anchors.fill: parent
         radius: width / 2
         visible: !root.composite && (root.imagePending ? root.loadSlow : (!root.hasImage || avatarImage.opacity < 1.0))
-        color: root.showFallback ? (root.isMyDocs ? "#0068FF" : root.paletteColor(root.name)) : root.placeholderColor
+        color: root.showFallback ? (root.isMyDocs ? "#0068FF" : ((root.unnamed || root.iconName !== "") ? ThemeManager.accentColor : root.paletteColor(root.name))) : root.placeholderColor
 
         ZText {
             anchors.centerIn: parent
-            visible: root.showFallback && !root.isGroup && !root.isMyDocs && text !== ""
+            visible: root.showFallback && !root.isGroup && !root.isMyDocs && !root.unnamed && root.iconName === "" && text !== ""
             text: root.initials(root.name)
             font.weight: Font.DemiBold
             font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
@@ -108,8 +110,8 @@ Item {
 
         ZIcon {
             anchors.centerIn: parent
-            visible: root.showFallback && (root.isGroup || root.isMyDocs || root.initials(root.name) === "")
-            name: root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user")
+            visible: root.showFallback && (root.isGroup || root.isMyDocs || root.unnamed || root.iconName !== "" || root.initials(root.name) === "")
+            name: root.iconName !== "" ? root.iconName : (root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user"))
             scaleWithUi: false
             size: Math.max(12, Math.floor(root.scaledSize * 0.5))
             color: Theme.textOnColor

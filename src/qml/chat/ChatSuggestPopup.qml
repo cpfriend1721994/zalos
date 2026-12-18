@@ -63,6 +63,7 @@ ZPopup {
                     size: 28
                     avatarUrl: sugView.avatar
                     name: sugView.name
+                    iconName: sugView.uid === "-1" ? "mention" : ""
                     showStatusDot: false
                 }
                 ColumnLayout {

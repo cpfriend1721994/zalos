@@ -20,8 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Profile Name Colour:** the name on a profile is always white with a black outline, in both light and dark themes.
-- **Unknown Contact Avatar:** contacts whose name is not known show the default person icon instead of initials such as "NZ".
-- **@all Suggestion Icon:** the @all entry in the mention list shows an @ icon instead of the letter "A".
+- **Unknown Contact Avatar:** contacts whose name is not known show the default person icon on the accent colour instead of initials such as "NZ".
+- **@all Suggestion Icon:** the @all entry in the mention list shows an @ icon on the accent colour instead of the letter "A".
 
 ### Fixed
 
