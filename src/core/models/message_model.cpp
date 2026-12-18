@@ -1601,7 +1601,7 @@ QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx) {
     int i = 0;
     while (i < n) {
         if (const IconEmoticon* icon = iconEmoticonAt(view, i)) {
-            out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" style=\"vertical-align:middle;\"/>")
+            out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" align=\"middle\"/>")
                        .arg(QString(icon->icon))
                        .arg(pacmanPx);
             i += icon->placeholder.size();

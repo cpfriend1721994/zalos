@@ -41,6 +41,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.6.3" date="2026-12-18">
+      <description>
+        <p>Lower memory usage in active chats and when idle: formatted message bubbles use lighter StyledText rendering, chat photos avoid duplicate in-memory caching, off-screen message buffering and raw-cache caps are reduced, and background memory trimming also runs when the window is minimized.</p>
+      </description>
+    </release>
     <release version="1.6.2" date="2026-12-17">
       <description>
         <p>Conversation info can delete a chat's history, like Zalo PC, and the group link button moved to the chat header next to search. Storage settings show how much saved media each chat uses and can clear the saved data of several chats at once while keeping their messages.</p>

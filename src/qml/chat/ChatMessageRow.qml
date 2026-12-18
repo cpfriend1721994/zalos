@@ -864,7 +864,7 @@ Item {
                             opacity: (selectLoader.active && selectLoader.status === Loader.Ready) ? 0 : 1
                             Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax
                             Layout.fillWidth: msgRow.isPhoto
-                            textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.RichText : Text.PlainText
+                            textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.StyledText : Text.PlainText
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             text: !msgText.visible ? ""
                                   : (msgRow.isRecalled

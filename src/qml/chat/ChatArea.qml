@@ -1091,7 +1091,7 @@ Rectangle {
                 }
                 model: ZaloClient.messageModel
                 reuseItems: false
-                cacheBuffer: Math.round(Math.max(Theme.dp(1200), height * 1.5))
+                cacheBuffer: Math.round(Math.max(Theme.dp(600), height * 0.75))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
                 topMargin: pinBar.visible ? Theme.dp(16) + Theme.dp(56) : Theme.dp(16)

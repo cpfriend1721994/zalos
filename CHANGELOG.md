@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.3] - 2026-12-18
+
+### Optimized
+
+- **Lower Chat & Idle Memory Usage:** switched formatted chat message bubbles from `Text.RichText` (`QTextDocument`) to lightweight `Text.StyledText`, disabled duplicate Qt Quick pixmap caching on chat photos and media-run thumbnails, halved the message list off-screen `cacheBuffer` (`height * 0.75`, min `600dp`), capped in-memory raw message cache (`256` / `128`) when `offline.db` is active, and triggered background memory/texture trimming after `15 s` when minimized as well as when hidden to the tray.
+
 ## [1.6.2] - 2026-12-17
 
 ### Added

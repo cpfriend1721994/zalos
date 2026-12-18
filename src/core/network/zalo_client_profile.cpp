@@ -1471,13 +1471,15 @@ void ZaloClient::setCurrentNavigationTab(const QString& tab) {
 }
 
 void ZaloClient::trimMessageCaches() {
-    if (m_rawMessages.size() <= 4000) return;
+    const int cap = cacheUsable() ? 256 : 4000;
+    const int target = cacheUsable() ? 128 : 3000;
+    if (m_rawMessages.size() <= cap) return;
     QStringList removeIds;
-    removeIds.reserve(m_rawMessages.size() - 3000);
+    removeIds.reserve(m_rawMessages.size() - target);
     for (auto it = m_rawMessages.constBegin(); it != m_rawMessages.constEnd(); ++it) {
         if (m_messageThread.value(it.key()) != m_currentConvId) {
             removeIds.append(it.key());
-            if (m_rawMessages.size() - removeIds.size() <= 3000) break;
+            if (m_rawMessages.size() - removeIds.size() <= target) break;
         }
     }
     for (const QString& id : std::as_const(removeIds)) {

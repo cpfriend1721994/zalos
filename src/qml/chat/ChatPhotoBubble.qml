@@ -49,7 +49,7 @@ Item {
     ZRoundedImage {
         id: mediaImg
         anchors.fill: parent
-        cache: true
+        cache: false
         pooled: mediaBox.reusing
         autoRetryRecent: mediaBox.ts > 0 && (TextUtils.nowMs() - mediaBox.ts) < 300000
         errorGlyph: false

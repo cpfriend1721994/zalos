@@ -558,9 +558,12 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     });
     auto* bgTrimTimer = new QTimer(window);
     bgTrimTimer->setSingleShot(true);
-    bgTrimTimer->setInterval(30000);
-    QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient]() {
-        if (window->isVisible() || callInProgress(zaloClient)) return;
+    bgTrimTimer->setInterval(15000);
+    const auto isWindowInactive = [window]() {
+        return !window->isVisible() || window->visibility() == QWindow::Minimized;
+    };
+    QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient, isWindowInactive]() {
+        if (!isWindowInactive() || callInProgress(zaloClient)) return;
         zaloClient->trimMemoryForBackground();
         Zalos::Core::Platform::IconImageProvider::clearCaches();
         QPixmapCache::clear();
@@ -571,22 +574,24 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         markColdAnonymousMappings();
     });
     zaloClient->setWindowVisible(window->isVisible());
-    const auto updateViewing = [window, zaloClient]() {
+    const auto updateViewing = [window, zaloClient, bgTrimTimer, isWindowInactive]() {
         zaloClient->setWindowViewing(window->isVisible() && window->isActive()
                                      && window->visibility() != QWindow::Minimized);
+        if (isWindowInactive()) bgTrimTimer->start();
+        else bgTrimTimer->stop();
     };
     updateViewing();
     QObject::connect(window, &QWindow::activeChanged, zaloClient, updateViewing);
     QObject::connect(window, &QWindow::visibilityChanged, zaloClient, updateViewing);
     QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
-                     [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {
+                     [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile, isWindowInactive](bool visible) {
         if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {
             *attemptMarked = true;
             Zalos::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
         }
         zaloClient->setWindowVisible(visible);
-        if (visible) bgTrimTimer->stop();
-        else bgTrimTimer->start();
+        if (isWindowInactive()) bgTrimTimer->start();
+        else bgTrimTimer->stop();
     });
     if (!window->isVisible()) bgTrimTimer->start();
     QObject::connect(window, &QQuickWindow::sceneGraphError, window,

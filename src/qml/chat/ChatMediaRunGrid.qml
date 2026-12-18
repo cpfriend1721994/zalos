@@ -37,7 +37,7 @@ Item {
                 id: tileImage
                 visible: !tile.sticker
                 anchors.fill: tile
-                cache: true
+                cache: false
                 pooled: runItem.reusing
                 autoRetryRecent: tile.media.ts > 0 && (TextUtils.nowMs() - tile.media.ts) < 300000
                 animate: runItem.inViewport
