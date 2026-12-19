@@ -11,7 +11,6 @@ Rectangle {
     property bool danger: false
     property string shortcut: ""
     property bool showDot: false
-    property string emoji: ""
     property color dotColor: "transparent"
     property bool checkable: false
     property bool checked: false
@@ -53,11 +52,6 @@ Rectangle {
                 border.width: row.dotColor.a === 0 ? 1 : 0
                 border.color: ThemeManager.borderColor
             }
-        }
-        ZText {
-            visible: row.emoji !== ""
-            text: row.emoji
-            font.pixelSize: Theme.dp(14)
         }
         ZIcon {
             visible: !row.showDot && row.icon !== ""

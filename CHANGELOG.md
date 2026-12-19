@@ -11,7 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Label Emoji:** labels show their emoji in the conversation list (icon style) and in the label menu. A label without an emoji uses the default 🏷️ instead of the generic label icon and colour dot.
 - **Custom Accent Colour:** click the multicolour swatch next to the accent presets in Appearance to open a colour picker with a hue bar, a saturation and brightness area, and a hex code field. The app derives the buttons, hover and navigation colours from the chosen colour, and lightens it when it would be hard to read on the current background.
 
 ### Changed

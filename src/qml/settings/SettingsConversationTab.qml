@@ -19,7 +19,7 @@ ColumnLayout {
             SettingsSegmentedOption {
                 objectName: "convLabelIconOption"
                 width: Theme.dp(120)
-                label: I18n.t("🏷️ Biểu tượng", "🏷️ Icon")
+                label: I18n.t("Biểu tượng", "Icon")
                 selected: ZaloClient.conversationLabelStyle === "icon"
                 onChosen: ZaloClient.conversationLabelStyle = "icon"
             }
