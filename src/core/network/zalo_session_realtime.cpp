@@ -5,6 +5,7 @@
 #include "json_view.h"
 #include "log_redaction.h"
 #include "proxy_resolver.h"
+#include "realtime_socket.h"
 #include "zalo_crypto.h"
 
 #include <QDateTime>
@@ -12,7 +13,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QThreadPool>
-#include <QWebSocket>
 #include <QtEndian>
 
 namespace Zalos::Core::Network {
@@ -55,17 +55,17 @@ void ZaloSession::connectRealtime() {
     if (urls.isEmpty() || m_ws) return;
 
     resetWsInbox();
-    m_ws = new QWebSocket(QStringLiteral("https://chat.zalo.me"), QWebSocketProtocol::VersionLatest, this);
-    connect(m_ws, &QWebSocket::binaryMessageReceived, this, &ZaloSession::onWsBinary);
-    connect(m_ws, &QWebSocket::textMessageReceived, this, [this](const QString&) { m_pongWatchdog.stop(); });
-    connect(m_ws, &QWebSocket::pong, this, [this](quint64, const QByteArray&) { m_pongWatchdog.stop(); });
-    QWebSocket* socket = m_ws;
-    connect(m_ws, &QWebSocket::errorOccurred, this, [socket](QAbstractSocket::SocketError err) {
+    m_ws = new RealtimeSocket(QStringLiteral("https://chat.zalo.me"), this);
+    connect(m_ws, &RealtimeSocket::binaryMessageReceived, this, &ZaloSession::onWsBinary);
+    connect(m_ws, &RealtimeSocket::textMessageReceived, this, [this](const QString&) { m_pongWatchdog.stop(); });
+    connect(m_ws, &RealtimeSocket::pong, this, [this](quint64, const QByteArray&) { m_pongWatchdog.stop(); });
+    RealtimeSocket* socket = m_ws;
+    connect(m_ws, &RealtimeSocket::errorOccurred, this, [socket](QAbstractSocket::SocketError err) {
         qWarning() << "[ZaloSession] realtime socket error" << int(err) << socket->errorString();
     });
-    connect(m_ws, &QWebSocket::disconnected, this, [this]() {
+    connect(m_ws, &RealtimeSocket::disconnected, this, [this]() {
         const bool wasReady = m_realtimeReady;
-        const auto closeCode = m_ws ? m_ws->closeCode() : QWebSocketProtocol::CloseCodeNormal;
+        const quint16 closeCode = m_ws ? m_ws->closeCode() : WsClose::Normal;
         qWarning() << "[ZaloSession] realtime closed code" << int(closeCode) << "ready" << wasReady
                    << "replaced" << m_replacedByOtherClient << "reason" << (m_ws ? m_ws->closeReason() : QString());
         m_pingTimer.stop();
@@ -91,7 +91,7 @@ void ZaloSession::connectRealtime() {
     QUrl wsUrl = makeUrl(base, {{"t", QString::number(QDateTime::currentMSecsSinceEpoch())}});
     if (wsUrl.path().isEmpty()) wsUrl.setPath(QStringLiteral("/"));
     QNetworkRequest req(wsUrl);
-    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
     req.setRawHeader("Cache-Control", "no-cache");
     QStringList cookieParts;
@@ -117,11 +117,10 @@ void ZaloSession::connectRealtime() {
     for (const auto& item : QUrlQuery(req.url()).queryItems()) queryKeys << item.first;
     int headerBytes = 0;
     for (const QByteArray& name : req.rawHeaderList()) headerBytes += int(name.size() + req.rawHeader(name).size()) + 4;
-    m_wsAttempt = QStringLiteral("host=%1 path=%2 query=%3 cookies=%4 headerBytes=%5 qt=%6")
+    m_wsAttempt = QStringLiteral("host=%1 path=%2 query=%3 cookies=%4 headerBytes=%5 client=zalos")
                       .arg(req.url().host(), req.url().path(), queryKeys.join(','))
                       .arg(cookieParts.size())
-                      .arg(headerBytes)
-                      .arg(QString::fromLatin1(qVersion()));
+                      .arg(headerBytes);
     m_ws->setProxy(ProxyResolver::forUrl(wsUrl));
     m_ws->open(req);
     m_pongWatchdog.start(20000);
@@ -140,7 +139,7 @@ void ZaloSession::disconnectRealtime() {
     m_pendingWsFrames.clear();
     resetWsInbox();
     if (m_ws) {
-        QWebSocket* ws = m_ws;
+        RealtimeSocket* ws = m_ws;
         m_ws = nullptr;
         ws->disconnect(this);
         ws->close();
@@ -551,7 +550,7 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
         m_replacedByOtherClient = true;
         emit realtimeReplaced();
         QMetaObject::invokeMethod(this, [this]() {
-            if (m_ws) m_ws->close(QWebSocketProtocol::CloseCode(3000));
+            if (m_ws) m_ws->close(3000);
         }, Qt::QueuedConnection);
         return;
     }

@@ -8,17 +8,23 @@
 
 #include "crypto/db_cross.h"
 #include "network/url_policy.h"
+#include "network/ws_frame_codec.h"
 #include "sync/v2/sync_v2_crypto.h"
 #include "sync/v2/sync_v2_frames.h"
 
 using namespace Zalos::Core::Sync::V2;
 using Zalos::Core::Crypto::DbCross;
 using Zalos::Core::Network::UrlPolicy;
+using Zalos::Core::Network::WsFrameDecoder;
+using Zalos::Core::Network::WsFrameSink;
+using Zalos::Core::Network::WsOpcode;
+using Zalos::Core::Network::kWsMaxFrameBytes;
 
 namespace {
 
 constexpr int kIterations = 3000;
 constexpr int kMaxZstdOutput = 16 * 1024 * 1024;
+constexpr int kWsIterations = 200000;
 
 QByteArray randomBytes(QRandomGenerator& rng, int maxLen) {
     QByteArray out(rng.bounded(maxLen + 1), Qt::Uninitialized);
@@ -68,6 +74,33 @@ void guardedDecode(const char* step, int iteration, Fn&& fn) {
                              .arg(QString::fromLatin1(step)).arg(iteration).arg(QString::fromUtf8(e.what()))));
     }
 }
+
+QByteArray wsFrame(quint8 first, const QByteArray& payload) {
+    QByteArray out;
+    out.append(char(first));
+    const qsizetype n = payload.size();
+    if (n < 126) {
+        out.append(char(n));
+    } else if (n <= 0xFFFF) {
+        out.append(char(126));
+        out.append(char((n >> 8) & 0xFF));
+        out.append(char(n & 0xFF));
+    } else {
+        out.append(char(127));
+        for (int shift = 56; shift >= 0; shift -= 8) out.append(char((quint64(n) >> shift) & 0xFF));
+    }
+    return out + payload;
+}
+
+class CountingSink final : public WsFrameSink {
+public:
+    void onMessage(WsOpcode, QByteArray payload) override { delivered += payload.size(); }
+    void onPing(QByteArray) override { ++delivered; }
+    void onPong(QByteArray) override { ++delivered; }
+    void onClose(quint16, QString) override { ++delivered; }
+    void onProtocolError(quint16, QString) override { ++delivered; }
+    qsizetype delivered{0};
+};
 
 bool withinBuffer(QByteArrayView view, const QByteArray& buffer) {
     const char* begin = buffer.constData();
@@ -168,6 +201,26 @@ private slots:
             guardedDecode("decompressLzma", i, [&] { (void)DbCross::decompressLzma(blob); });
             guardedDecode("decryptAes256Cbc", i, [&] { (void)DbCross::decryptAes256Cbc(blob, key, iv); });
             guardedDecode("decryptAes256CbcChunkedResetIv", i, [&] { (void)DbCross::decryptAes256CbcChunkedResetIv(blob, key, plain); });
+        }
+    }
+
+    void fuzzWsDecoder() {
+        const QByteArray seed = wsFrame(0x82, QByteArrayLiteral("hello")) + wsFrame(0x89, QByteArrayLiteral("p"))
+            + wsFrame(0x01, QByteArrayLiteral("te")) + wsFrame(0x80, QByteArrayLiteral("xt"))
+            + wsFrame(0x88, QByteArray("\x03\xe8", 2) + QByteArrayLiteral("bye"));
+        QRandomGenerator rng(0x5eed0007u);
+        for (int i = 0; i < kWsIterations; ++i) {
+            const QByteArray input = (i % 2 == 0) ? randomBytes(rng, 256) : mutate(seed, rng);
+            CountingSink sink;
+            WsFrameDecoder decoder(sink);
+            qsizetype cursor = 0;
+            while (cursor < input.size()) {
+                const qsizetype n = qMin(qsizetype(1 + rng.bounded(9)), input.size() - cursor);
+                decoder.feed(QByteArrayView(input).sliced(cursor, n));
+                cursor += n;
+                QVERIFY2(decoder.bufferedBytes() <= qsizetype(kWsMaxFrameBytes) + 14,
+                         qPrintable(QStringLiteral("buffer grew past the frame cap at iteration %1").arg(i)));
+            }
         }
     }
 

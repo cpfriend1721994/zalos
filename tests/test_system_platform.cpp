@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "test_support_ws.h"
 #include "platform/app_updater.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/notification_icon.h"
@@ -1932,6 +1933,48 @@ private slots:
                 QVERIFY2(joined.contains(QLatin1String(p)), p);
             }
         }
+    }
+
+    void testRealtimeLoopbackSession() {
+        using namespace TestSupport::Ws;
+        RawWsPeer peer([](RawWsPeer& p, const QByteArray& request) { p.write(acceptResponse(request)); });
+        QNetworkAccessManager nam;
+        SessionCookieJar jar;
+        ZaloSession session(&nam, &jar);
+        session.setLoginInfoForTesting(QJsonObject{
+            {"uid", "u-me"},
+            {"zpw_sek", QString::fromLatin1(QByteArray(32, 'S').toBase64())},
+            {"zpw_enk", QString::fromLatin1(QByteArray(32, 'E').toBase64())},
+            {"zpw_ws", QJsonArray{QStringLiteral("ws://127.0.0.1:%1/").arg(peer.port())}}
+        });
+        QSignalSpy states(&session, &ZaloSession::realtimeStateChanged);
+
+        session.connectRealtime();
+        QTRY_VERIFY_WITH_TIMEOUT(peer.accepted() == 1 && !peer.lastRequest().isEmpty(), 4000);
+        const QByteArray request = peer.lastRequest();
+        QVERIFY(request.startsWith("GET /?"));
+        QVERIFY(request.contains("\r\nuser-agent: "));
+        QVERIFY(request.contains("\r\ncookie: "));
+        QVERIFY(request.contains("zpw_uin=u-me"));
+        QVERIFY(request.contains("zpw_sek="));
+
+        const QByteArray authHeader("\x01\x01\x00\x01", 4);
+        const QByteArray authBody = QJsonDocument(QJsonObject{{"key", QStringLiteral("a2V5")}}).toJson(QJsonDocument::Compact);
+        peer.write(serverFrame(0x82, authHeader + authBody));
+        QTRY_VERIFY_WITH_TIMEOUT(session.isRealtimeConnected(), 4000);
+        QCOMPARE(states.count(), 1);
+        QCOMPARE(states.first().first().toBool(), true);
+
+        peer.write(serverFrame(0x82, authHeader + QByteArray(64 * 1024, ' ')));
+        QTest::qWait(200);
+        QVERIFY(session.isRealtimeConnected());
+
+        peer.write(serverFrame(0x88, closePayload(3000)));
+        QTRY_COMPARE_WITH_TIMEOUT(states.count(), 2, 4000);
+        QCOMPARE(states.last().first().toBool(), false);
+        QVERIFY(!session.isRealtimeConnected());
+        QTest::qWait(300);
+        QCOMPARE(peer.accepted(), 1);
     }
 
     void testUpstreamAdaptations() {

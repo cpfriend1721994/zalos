@@ -39,7 +39,6 @@ pkgs.stdenv.mkDerivation rec {
     qt6.qtsvg
     qt6.qtimageformats
     qt6.qtwayland
-    qt6.qtwebsockets
     qt6.qtmultimedia
     zlib
     openssl

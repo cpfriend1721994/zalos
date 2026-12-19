@@ -24,9 +24,10 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 class QNetworkRequest;
-class QWebSocket;
 
 namespace Zalos::Core::Network {
+
+class RealtimeSocket;
 
 class SessionCookieJar : public QNetworkCookieJar {
     Q_OBJECT
@@ -496,7 +497,7 @@ private:
     int m_drBucketId{-1};
     QJsonObject m_extraVer;
 
-    QWebSocket* m_ws{nullptr};
+    RealtimeSocket* m_ws{nullptr};
     QTimer m_pingTimer;
     QTimer m_pongWatchdog;
     QTimer m_wsReconnectTimer;

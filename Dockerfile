@@ -69,10 +69,10 @@ RUN pip3 install --no-cache-dir aqtinstall==3.3.0 \
     && ARCH_EFF="${TARGETARCH:-$(uname -m)}" \
     && if [ "${ARCH_EFF}" = "arm64" ] || [ "${ARCH_EFF}" = "aarch64" ]; then \
          aqt install-qt linux_arm64 desktop 6.12.1 linux_gcc_arm64 -O /opt/qt \
-           -m qtimageformats qtmultimedia qtshadertools qtwebsockets; \
+           -m qtimageformats qtmultimedia qtshadertools; \
        else \
          aqt install-qt linux desktop 6.12.1 linux_gcc_64 -O /opt/qt \
-           -m qtimageformats qtmultimedia qtshadertools qtwebsockets; \
+           -m qtimageformats qtmultimedia qtshadertools; \
        fi \
     && ln -sfn /opt/qt/6.12.1/gcc_* /opt/qt6
 

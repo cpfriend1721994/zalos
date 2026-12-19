@@ -71,7 +71,6 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Network
     DBus
     Svg
-    WebSockets
     Multimedia
 )
 qt_standard_project_setup()
@@ -97,6 +96,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/crypto/db_cross.cpp
     src/core/db/sqlite_db.h
     src/core/db/sqlite_db.cpp
+    src/core/network/realtime_socket.h
+    src/core/network/realtime_socket.cpp
+    src/core/network/ws_frame_codec.h
+    src/core/network/ws_frame_codec.cpp
+    src/core/network/ws_handshake.h
+    src/core/network/ws_handshake.cpp
     src/core/fs/file_utils.h
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
@@ -325,7 +330,6 @@ target_link_libraries(zalos_core_common PUBLIC
     Qt6::Network
     Qt6::DBus
     Qt6::Svg
-    Qt6::WebSockets
     Qt6::Multimedia
     OpenSSL::Crypto
     ZLIB::ZLIB
@@ -834,6 +838,14 @@ if(BUILD_TESTING)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
+    add_executable(test_ws_codec tests/test_ws_codec.cpp)
+    target_link_libraries(test_ws_codec PRIVATE zalos_core_common Qt6::Core Qt6::Network Qt6::Test OpenSSL::Crypto)
+    target_include_directories(test_ws_codec PRIVATE src src/core tests)
+    add_test(NAME test_ws_codec COMMAND test_ws_codec)
+    add_executable(test_realtime_socket tests/test_realtime_socket.cpp)
+    target_link_libraries(test_realtime_socket PRIVATE zalos_core_common Qt6::Core Qt6::Network Qt6::Test OpenSSL::Crypto)
+    target_include_directories(test_realtime_socket PRIVATE src src/core tests)
+    add_test(NAME test_realtime_socket COMMAND test_realtime_socket)
     add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
     target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
     target_include_directories(test_sqlite_db PRIVATE third_party/sqlite)

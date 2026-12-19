@@ -3,6 +3,7 @@
 #include "json_view.h"
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
+#include "realtime_socket.h"
 #include "url_policy.h"
 #include "zalo_crypto.h"
 #include "core/platform/memory_tuning.h"
@@ -30,7 +31,6 @@
 #include <QThreadPool>
 #include <QUrl>
 #include <QUrlQuery>
-#include <QWebSocket>
 #include <QtEndian>
 #include <QCryptographicHash>
 #include <QRegularExpression>
@@ -73,7 +73,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
     : QObject(parent), m_nam(nam), m_jar(jar) {
     m_pongWatchdog.setSingleShot(true);
     connect(&m_pongWatchdog, &QTimer::timeout, this, [this]() {
-        QMetaObject::invokeMethod(this, [this, ws = QPointer<QWebSocket>(m_ws)]() {
+        QMetaObject::invokeMethod(this, [this, ws = QPointer<RealtimeSocket>(m_ws)]() {
             if (!ws || ws != m_ws) return;
             const bool wasReady = m_realtimeReady;
             m_ws = nullptr;
@@ -84,7 +84,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
             m_pullPages.clear();
             m_pullRequested.clear();
             ws->disconnect(this);
-            ws->abort();
+            ws->close();
             ws->deleteLater();
             if (wasReady) emit realtimeStateChanged(false);
             if (m_replacedByOtherClient || m_secretKey.isEmpty()) return;

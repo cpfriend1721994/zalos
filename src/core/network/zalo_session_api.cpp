@@ -1,6 +1,7 @@
 #include "zalo_session.h"
 #include "json_view.h"
 #include "url_policy.h"
+#include "realtime_socket.h"
 #include "zalo_crypto.h"
 
 #include <QDateTime>
@@ -11,7 +12,6 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
-#include <QWebSocket>
 
 namespace Zalos::Core::Network {
 

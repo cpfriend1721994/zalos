@@ -90,7 +90,7 @@ RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
     && rm -rf /opt/qt6-host/doc /opt/qt6-host/translations /opt/qt6-host/qml /opt/qt6-host/include /opt/qt6-host/plugins
 
 RUN aqt install-qt linux_arm64 desktop 6.12.1 linux_gcc_arm64 -O /opt/qt-arm64 \
-       -m qtimageformats qtmultimedia qtshadertools qtwebsockets \
+       -m qtimageformats qtmultimedia qtshadertools \
     && ln -sfn /opt/qt-arm64/6.12.1/gcc_arm64 /opt/qt6 \
     && rm -rf /opt/qt6/doc /opt/qt6/translations
 

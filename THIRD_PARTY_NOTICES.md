@@ -6,7 +6,7 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 
 | Component | Version | License | Shipped as | Copyright / source |
 | :--- | :--- | :--- | :--- | :--- |
-| Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtWebSockets, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/zalos/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
+| Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/zalos/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
 | FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.0.2 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz |
 | ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/zalos/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
 | libva, libva-drm | 2.20.0 | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (c) the libva project authors |

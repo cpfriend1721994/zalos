@@ -30,7 +30,6 @@ RUN apk add --no-cache \
     qt6-qtsvg-dev \
     qt6-qtshadertools-dev \
     qt6-qtmultimedia-dev \
-    qt6-qtwebsockets-dev \
     qt6-qtimageformats-dev \
     font-dejavu
 

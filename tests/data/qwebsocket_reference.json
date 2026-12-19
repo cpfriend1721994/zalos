@@ -1,0 +1,41 @@
+{
+    "A_clientCloseFrames": [
+        {
+            "fin": true,
+            "length": "2",
+            "masked": true,
+            "opcode": 8,
+            "payloadHex": "0bb8"
+        }
+    ],
+    "A_clientFramesForSends": [
+        {
+            "fin": true,
+            "length": "0",
+            "masked": true,
+            "opcode": 2
+        },
+        {
+            "fin": true,
+            "length": "200",
+            "masked": true,
+            "opcode": 2
+        },
+        {
+            "fin": true,
+            "length": "70000",
+            "masked": true,
+            "opcode": 2
+        }
+    ],
+    "A_connectedState": true,
+    "A_disconnectCodeAfterLocalClose3000": 3000,
+    "A_disconnectReasonAfterLocalClose": "",
+    "A_handshakeRequest": "GET /?t=1 HTTP/1.1\r\nHost: 127.0.0.1:33475\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: <KEY>\r\nOrigin: https://chat.zalo.me\r\nSec-WebSocket-Version: 13\r\nuser-agent: CaptureAgent/1\r\naccept-language: vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7\r\ncache-control: no-cache\r\ncookie: zpw_uin=1; zpw_sek=x\r\n\r\n",
+    "A_stateAfterClose": 0,
+    "B_peerClose4000_closeCode": 4000,
+    "B_peerClose4000_reason": "x",
+    "C_handshake403_closeCode": 1000,
+    "C_handshake403_error": "QWebSocketPrivate::processHandshake: Unhandled http status code: 403 (Forbidden).",
+    "D_tcpAbort_closeCode": 1000
+}
