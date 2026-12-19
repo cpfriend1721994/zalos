@@ -7,6 +7,7 @@
 #include "offline/media_archive.h"
 #include "platform/app_lock.h"
 #include "platform/desktop_notifications.h"
+#include "platform/notification_icon.h"
 #include "zalo_client_internal.h"
 #include "background_job.h"
 #include "bank_catalog.h"
@@ -284,7 +285,15 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
                        {QStringLiteral("mark-read"), L("Đánh dấu đã đọc", "Mark as read")}};
     request.inlineReply = !m_appLock->locked();
     request.replyPlaceholder = L("Trả lời…", "Reply…");
-    m_notifications->show(QStringLiteral("thread:") + threadId, request);
+    const QString avatarUrl = hide ? QString()
+        : (isGroupThread(threadId) ? m_groups.value(threadId).avatar : avatarOf(threadId));
+    const QString key = QStringLiteral("thread:") + threadId;
+    const quint64 gen = m_logoutGen;
+    Platform::NotificationIcon::resolveAsync(avatarUrl, this, [this, gen, key, request](const QString& imagePath) mutable {
+        if (gen != m_logoutGen || !m_notifications) return;
+        request.imagePath = m_antiPeeking || m_appLock->locked() ? QString() : imagePath;
+        m_notifications->show(key, request);
+    });
 }
 
 void ZaloClient::onNotificationAction(const QString& key, const QString& action, const QString& activationToken) {

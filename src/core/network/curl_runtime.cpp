@@ -14,6 +14,7 @@ namespace {
 
 constexpr int kOptWriteData = 10001;
 constexpr int kOptUrl = 10002;
+constexpr int kOptProxy = 10004;
 constexpr int kOptErrorBuffer = 10010;
 constexpr int kOptLowSpeedLimit = 19;
 constexpr int kOptLowSpeedTime = 20;
@@ -196,6 +197,7 @@ void configure(Api& api, Job& job, const Transfer& transfer, const Callbacks& ca
     const XferInfoFn progressFn = &onProgress;
 
     api.easySetopt(easy, kOptUrl, transfer.url.constData());
+    if (!transfer.proxy.isEmpty()) api.easySetopt(easy, kOptProxy, transfer.proxy.constData());
     api.easySetopt(easy, kOptNoSignal, 1L);
     api.easySetopt(easy, kOptSuppressConnectHeaders, 1L);
     api.easySetopt(easy, kOptFollowLocation, 0L);

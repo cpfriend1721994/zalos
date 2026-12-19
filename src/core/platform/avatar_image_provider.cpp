@@ -162,7 +162,7 @@ public:
                        requestedSize.height() > 0 ? requestedSize.height() : 0) {
         const QString rawId = parseRoundId(id, circular, &m_round);
         const QUrl url(QUrl::fromPercentEncoding(rawId.toUtf8()));
-        const QString hashHex = QString::fromLatin1(QCryptographicHash::hash(url.toEncoded(), QCryptographicHash::Md5).toHex());
+        const QString hashHex = AvatarImageProvider::cacheKey(url);
         m_memKey = hashHex + (circular ? QLatin1Char('@') + QString::number(m_diameter)
                                        : QLatin1Char('#') + QString::number(m_targetSize.width()) + QLatin1Char('x') + QString::number(m_targetSize.height()));
         if (!circular && m_round.radius > 0) {
@@ -565,6 +565,10 @@ QString AvatarImageProvider::cacheDirectory() {
         return path;
     }();
     return dir;
+}
+
+QString AvatarImageProvider::cacheKey(const QUrl& url) {
+    return QString::fromLatin1(QCryptographicHash::hash(url.toEncoded(), QCryptographicHash::Md5).toHex());
 }
 
 bool AvatarImageProvider::lookupMemCache(const QString& key, QImage* out) {

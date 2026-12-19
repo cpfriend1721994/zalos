@@ -320,8 +320,10 @@ fi
 if "${READELF_BIN}" -d "${DEST_QT}/lib/libQt6Network.so.6" 2>/dev/null | grep -q "NEEDED.*libproxy\.so\.1"; then
     cat > "${SHIM_TMP}/proxy_shim.c" <<'EOF'
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -361,19 +363,98 @@ void *px_proxy_factory_new(void) {
     return malloc(1);
 }
 
+static int scheme_is(const char *url, const char *scheme) {
+    size_t i = 0;
+    for (; scheme[i]; ++i)
+        if (!url[i] || tolower((unsigned char)url[i]) != scheme[i]) return 0;
+    return strncmp(url + i, "://", 3) == 0;
+}
+
+static int ieq(const char *a, size_t na, const char *b, size_t nb) {
+    if (na != nb) return 0;
+    for (size_t i = 0; i < na; ++i)
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return 0;
+    return 1;
+}
+
+static void url_host(const char *url, const char **host, size_t *len) {
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    const char *end = p;
+    while (*end && *end != '/' && *end != '?' && *end != '#') ++end;
+    for (const char *q = p; q < end; ++q)
+        if (*q == '@') p = q + 1;
+    const char *colon = p;
+    while (colon < end && *colon != ':') ++colon;
+    *host = p;
+    *len = (size_t)(colon - p);
+}
+
+static int host_bypassed(const char *host, size_t host_len) {
+    const char *list = getenv("no_proxy");
+    if (!list || !*list) list = getenv("NO_PROXY");
+    if (!list) return 0;
+    const char *p = list;
+    while (*p) {
+        while (*p == ',' || *p == ' ' || *p == '\t') ++p;
+        const char *start = p;
+        while (*p && *p != ',' && *p != ' ' && *p != '\t') ++p;
+        size_t len = (size_t)(p - start);
+        if (len == 0) continue;
+        if (len == 1 && start[0] == '*') return 1;
+        if (len >= 2 && start[0] == '*' && start[1] == '.') { start += 1; len -= 1; }
+        if (len > 0 && start[0] == '.') { start += 1; len -= 1; }
+        if (len == 0) continue;
+        if (ieq(host, host_len, start, len)) return 1;
+        if (host_len > len && host[host_len - len - 1] == '.' && ieq(host + host_len - len, len, start, len)) return 1;
+    }
+    return 0;
+}
+
+static const char *first_env(const char *const *names, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        const char *v = getenv(names[i]);
+        if (v && *v) return v;
+    }
+    return NULL;
+}
+
+static char **proxy_list(const char *value) {
+    char **res = (char **)calloc(2, sizeof(char *));
+    if (!res) return NULL;
+    if (!value) {
+        res[0] = strdup("direct://");
+    } else if (strstr(value, "://")) {
+        res[0] = strdup(value);
+    } else {
+        res[0] = NULL;
+        if (asprintf(&res[0], "http://%s", value) < 0) res[0] = NULL;
+    }
+    res[1] = NULL;
+    return res;
+}
+
 char **px_proxy_factory_get_proxies(void *pf, const char *url) {
     pthread_once(&g_once, proxy_init);
     if (real_get) return real_get(pf, url);
-    const char *env = NULL;
-    if (url && strncmp(url, "https://", 8) == 0) env = getenv("https_proxy");
-    if (!env && url && strncmp(url, "http://", 7) == 0) env = getenv("http_proxy");
-    if (!env) env = getenv("all_proxy");
-    if (!env) env = getenv("ALL_PROXY");
-    char **res = (char **)calloc(2, sizeof(char *));
-    if (!res) return NULL;
-    res[0] = strdup((env && *env) ? env : "direct://");
-    res[1] = NULL;
-    return res;
+    if (!url) return proxy_list(NULL);
+    const char *host = NULL;
+    size_t host_len = 0;
+    url_host(url, &host, &host_len);
+    if (host_bypassed(host, host_len)) return proxy_list(NULL);
+    static const char *const https_names[] = {"https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"};
+    static const char *const http_names[] = {"http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"};
+    static const char *const generic_names[] = {"all_proxy", "ALL_PROXY", "https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"};
+    const char *const *names = generic_names;
+    size_t count = sizeof(generic_names) / sizeof(generic_names[0]);
+    if (scheme_is(url, "https") || scheme_is(url, "wss")) {
+        names = https_names;
+        count = sizeof(https_names) / sizeof(https_names[0]);
+    } else if (scheme_is(url, "http") || scheme_is(url, "ws")) {
+        names = http_names;
+        count = sizeof(http_names) / sizeof(http_names[0]);
+    }
+    return proxy_list(first_env(names, count));
 }
 
 void px_proxy_factory_free_proxies(char **proxies) {

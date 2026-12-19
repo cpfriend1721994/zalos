@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Musl Test Suite:** `docker compose run --rm build-musl` and `docker compose run --rm test-musl` build the app and run the CTest suite on Alpine 3.25.1 (musl libc, Qt 6.12.1). Packages stay glibc-only; this is a build-and-test check for musl users (#89).
 - **Custom Accent Colour:** click the multicolour swatch next to the accent presets in Appearance to open a colour picker with a hue bar, a saturation and brightness area, and a hex code field. The app derives the buttons, hover and navigation colours from the chosen colour, and lightens it when it would be hard to read on the current background.
+- **Sender Avatars in Notifications:** desktop message notifications show the sender's avatar, or the group's avatar, when it is already loaded. They fall back to the app icon while anti-peeking is on or the app is locked.
+- **Official Account Cards:** template cards from official accounts show their real title, description, image and button, instead of the generic "You have a new message" line.
 
 ### Changed
 
@@ -27,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Mention Colour Follows Theme:** @mentions and links change colour when the theme changes, without restarting.
 - **Calls From Profile:** the voice and video call buttons on a profile now call that contact, instead of doing nothing when that chat is not open.
 - **Offline Data Flushed on Close:** the offline database writes its pending changes to the main file when the app closes, and shutdown always waits for the background sync worker to finish (PR #91).
+- **Realtime Connection Behind a Proxy:** the live connection and image downloads now follow the system proxy settings, so messages arrive on networks that require a proxy.
 
 ### Optimized
 

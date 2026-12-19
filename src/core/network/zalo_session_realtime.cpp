@@ -4,6 +4,7 @@
 #include "error_catalog.h"
 #include "json_view.h"
 #include "log_redaction.h"
+#include "proxy_resolver.h"
 #include "zalo_crypto.h"
 
 #include <QDateTime>
@@ -121,6 +122,7 @@ void ZaloSession::connectRealtime() {
                       .arg(cookieParts.size())
                       .arg(headerBytes)
                       .arg(QString::fromLatin1(qVersion()));
+    m_ws->setProxy(ProxyResolver::forUrl(wsUrl));
     m_ws->open(req);
     m_pongWatchdog.start(20000);
 }

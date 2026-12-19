@@ -6,6 +6,7 @@
 #include <functional>
 
 class QNetworkAccessManager;
+class QUrl;
 
 namespace Zalos::Core::Platform {
 
@@ -26,6 +27,7 @@ public:
     static void boxBlur(QImage& image, int radius);
     static qreal readableTintAlpha(const QImage& source, QRgb tint, qreal contrast);
     static QString cacheDirectory();
+    static QString cacheKey(const QUrl& url);
     static bool isTooLarge(const QString& url);
     static void markTooLarge(const QString& url);
     static void markTransientFailure(const QString& url, bool transient);

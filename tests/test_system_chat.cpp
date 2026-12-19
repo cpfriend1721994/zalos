@@ -2371,6 +2371,62 @@ private slots:
         QCOMPARE(qr.value("modules").toList().size(), size * size);
     }
 
+    void testZInstantMainContentCards() {
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        const QString genericVi = QString::fromUtf8("Bạn có một tin nhắn mới");
+        const QJsonObject mainContent{
+            {"title", QString::fromUtf8("Shop Mẫu - Ưu đãi tháng")},
+            {"description", QString::fromUtf8("Giảm 20% cho đơn hàng đầu tiên")},
+            {"imgUrl", "https://cdn.example.invalid/banner.jpg"},
+            {"buttons", QJsonArray{QJsonObject{{"title", QString::fromUtf8("Xem ưu đãi")},
+                                               {"actionUrl", "https://shop.example.invalid/offer"}}}}};
+        auto bundleWith = [](const QJsonObject& main) {
+            return QJsonObject{{"mainContent", main}};
+        };
+        auto webParams = [](const QJsonValue& bundleData, const QString& line) {
+            QJsonObject item{{"zinstantdata_id", "templateId=16471"}};
+            if (!bundleData.isUndefined()) item.insert("bundle_data", bundleData);
+            return QString::fromUtf8(QJsonDocument(QJsonObject{
+                {"type", 2}, {"item", item},
+                {"customMsg", QJsonObject{{"msg", QJsonObject{{"vi", line}, {"en", line}}}}}}).toJson(QJsonDocument::Compact));
+        };
+        auto parseCard = [&client](const QString& params) {
+            return client.toMessageItemForTesting(QJsonObject{
+                {"msgId", "7401"}, {"uidFrom", "u-oa-fixture"}, {"idTo", "u-me"}, {"msgType", "chat.webcontent"},
+                {"ts", "1700000000000"},
+                {"content", QJsonObject{{"title", ""}, {"href", ""}, {"params", params}}}}, false);
+        };
+        auto expectCard = [](const MessageItem& card) {
+            QCOMPARE(card.messageType, QString("link"));
+            QCOMPARE(card.text, QString::fromUtf8("Shop Mẫu - Ưu đãi tháng"));
+            QCOMPARE(card.extra.value("desc").toString(), QString::fromUtf8("Giảm 20% cho đơn hàng đầu tiên"));
+            QCOMPARE(card.mediaUrl, QString("https://cdn.example.invalid/banner.jpg"));
+            QCOMPARE(card.href, QString("https://shop.example.invalid/offer"));
+            QCOMPARE(card.extra.value("actionLabel").toString(), QString::fromUtf8("Xem ưu đãi"));
+        };
+
+        const QString bundleText = QString::fromUtf8(QJsonDocument(bundleWith(mainContent)).toJson(QJsonDocument::Compact));
+        expectCard(parseCard(webParams(bundleText, genericVi)));
+        expectCard(parseCard(webParams(QJsonValue(bundleWith(mainContent)), genericVi)));
+
+        const MessageItem noBundle = parseCard(webParams(QJsonValue(), genericVi));
+        QCOMPARE(noBundle.messageType, QString("link"));
+        QCOMPARE(noBundle.text, genericVi);
+        QVERIFY(noBundle.mediaUrl.isEmpty());
+
+        const MessageItem realLine = parseCard(webParams(QJsonValue(bundleWith(mainContent)), QString::fromUtf8("Fixture greeting")));
+        QCOMPARE(realLine.text, QString("Fixture greeting"));
+
+        for (const char* unsafe : {"javascript:alert(1)", "file:///etc/x"}) {
+            QJsonObject unsafeMain = mainContent;
+            unsafeMain.insert("imgUrl", unsafe);
+            const MessageItem card = parseCard(webParams(QJsonValue(bundleWith(unsafeMain)), genericVi));
+            QCOMPARE(card.text, QString::fromUtf8("Shop Mẫu - Ưu đãi tháng"));
+            QVERIFY(card.mediaUrl.isEmpty());
+        }
+    }
+
     void testAntiPeekingQuickSwitch() {
         ZaloClient client;
         SystemTrayController tray;

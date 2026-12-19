@@ -10,6 +10,7 @@ namespace Zalos::Core::Network::Curl {
 
 struct Transfer {
     QByteArray url;
+    QByteArray proxy;
     bool headOnly{false};
     bool decodeContent{true};
     QList<QByteArray> headers;

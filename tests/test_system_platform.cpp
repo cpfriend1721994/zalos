@@ -1,5 +1,7 @@
 #include "test_system_support.h"
 #include "platform/app_updater.h"
+#include "platform/avatar_image_provider.h"
+#include "platform/notification_icon.h"
 #include "platform/desktop_entry.h"
 #include "platform/print_portal.h"
 #include "platform/system_tray.h"
@@ -22,6 +24,8 @@
 #include <QVariantMap>
 
 #include <QTemporaryDir>
+#include <QUrl>
+#include <QNetworkProxyFactory>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSignalSpy>
@@ -30,6 +34,7 @@
 #include "network/curl_reply.h"
 #include "network/curl_runtime.h"
 #include "network/guarded_network_access_manager.h"
+#include "network/proxy_resolver.h"
 #include "network/safe_network_access_manager.h"
 #include "network/url_policy.h"
 
@@ -875,6 +880,49 @@ private slots:
         QCOMPARE(CurlReply::errorForHttp(502), QNetworkReply::UnknownServerError);
     }
 
+    void testProxyResolverPicksTunnelingProxy() {
+        using Zalos::Core::Network::ProxyResolver;
+        struct StubFactory : QNetworkProxyFactory {
+            QList<QNetworkProxy> answer;
+            QUrl lastUrl;
+            QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery& query) override {
+                lastUrl = query.url();
+                return answer;
+            }
+        };
+        struct FactoryReset {
+            ~FactoryReset() { QNetworkProxyFactory::setApplicationProxyFactory(nullptr); }
+        } reset;
+        auto* stub = new StubFactory;
+        QNetworkProxyFactory::setApplicationProxyFactory(stub);
+
+        QNetworkProxy tunnel(QNetworkProxy::HttpProxy, QStringLiteral("proxy.example.invalid"), 3128);
+        tunnel.setCapabilities(QNetworkProxy::TunnelingCapability);
+        QNetworkProxy caching(QNetworkProxy::HttpCachingProxy, QStringLiteral("cache.example.invalid"), 3129);
+        caching.setCapabilities(QNetworkProxy::CachingCapability);
+        QNetworkProxy ftp(QNetworkProxy::FtpCachingProxy, QStringLiteral("ftp.example.invalid"), 2121);
+        ftp.setCapabilities(QNetworkProxy::TunnelingCapability);
+
+        stub->answer = {caching, ftp, tunnel};
+        const QNetworkProxy picked = ProxyResolver::forUrl(QUrl(QStringLiteral("wss://chat.example.invalid/ws")));
+        QCOMPARE(stub->lastUrl.scheme(), QStringLiteral("https"));
+        QCOMPARE(int(picked.type()), int(QNetworkProxy::HttpProxy));
+        QCOMPARE(picked.hostName(), QStringLiteral("proxy.example.invalid"));
+        QCOMPARE(picked.port(), quint16(3128));
+
+        stub->answer = {caching, ftp};
+        QCOMPARE(int(ProxyResolver::forUrl(QUrl(QStringLiteral("https://chat.example.invalid/"))).type()),
+                 int(QNetworkProxy::NoProxy));
+
+        stub->answer.clear();
+        QCOMPARE(int(ProxyResolver::forUrl(QUrl(QStringLiteral("https://chat.example.invalid/"))).type()),
+                 int(QNetworkProxy::NoProxy));
+
+        stub->answer = {QNetworkProxy(QNetworkProxy::NoProxy)};
+        QCOMPARE(int(ProxyResolver::forUrl(QUrl(QStringLiteral("https://chat.example.invalid/"))).type()),
+                 int(QNetworkProxy::NoProxy));
+    }
+
     void testCurlMultiConcurrentGetsAndCancellation() {
         using Zalos::Core::Network::CurlReply;
         using Zalos::Core::Network::SafeNetworkAccessManager;
@@ -1144,6 +1192,38 @@ private slots:
         first.release();
         SingleInstance third(QStringLiteral("fixture-data-dir"), runtime.path());
         QVERIFY(third.start());
+    }
+
+    void testNotificationAvatarIcon() {
+        using Zalos::Core::Platform::AvatarImageProvider;
+        using Zalos::Core::Platform::DesktopNotifications;
+        using Zalos::Core::Platform::NotificationIcon;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DesktopNotifications n;
+        DesktopNotifications::Request r;
+        r.title = QStringLiteral("Fixture");
+        n.show(QStringLiteral("thread:u-plain"), r);
+        QCOMPARE(n.imageHintForTesting(QStringLiteral("thread:u-plain")), QString());
+
+        const QString iconPath = dir.filePath(QStringLiteral("fixture-icon.png"));
+        r.imagePath = iconPath;
+        n.show(QStringLiteral("thread:u-img"), r);
+        QCOMPARE(n.imageHintForTesting(QStringLiteral("thread:u-img")), QUrl::fromLocalFile(iconPath).toString());
+
+        const QString url = QStringLiteral("https://fixtures.invalid/avatar/u-fixture.png");
+        QCOMPARE(NotificationIcon::resolve(url, dir.path()), QString());
+        const QString key = AvatarImageProvider::cacheKey(QUrl(url));
+        QImage source(4, 4, QImage::Format_RGB32);
+        source.fill(QColor(200, 80, 40));
+        QVERIFY(source.save(dir.filePath(key), "PNG"));
+
+        const QString expected = dir.path() + QStringLiteral("/notify/") + key + QStringLiteral(".png");
+        QCOMPARE(NotificationIcon::resolve(url, dir.path()), expected);
+        QCOMPARE(QImage(expected).size(), QSize(96, 96));
+        QCOMPARE(NotificationIcon::resolve(url, dir.path()), expected);
+        QCOMPARE(NotificationIcon::resolve(QStringLiteral("https://fixtures.invalid/avatar/u-other.png"), dir.path()), QString());
     }
 
     void testDesktopNotificationActions() {

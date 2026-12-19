@@ -160,6 +160,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/curl_reply.cpp
     src/core/network/curl_runtime.h
     src/core/network/curl_runtime.cpp
+    src/core/network/proxy_resolver.h
+    src/core/network/proxy_resolver.cpp
     src/core/network/epoch_time.h
     src/core/network/timeouts.h
     src/core/network/vietqr.h
@@ -244,6 +246,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/desktop_entry.h
     src/core/platform/avatar_image_provider.h
     src/core/platform/avatar_image_provider.cpp
+    src/core/platform/notification_icon.h
+    src/core/platform/notification_icon.cpp
     src/core/offline/pc_backup.h
     src/core/offline/pc_backup.cpp
 )

@@ -2,6 +2,7 @@
 
 #include <QDBusConnection>
 #include <QGuiApplication>
+#include <QUrl>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
@@ -45,6 +46,8 @@ QStringList DesktopNotifications::actionList(const Request& request) const {
 
 void DesktopNotifications::show(const QString& key, const Request& request) {
     ++m_shownCounts[key];
+    const QString imageHint = request.imagePath.isEmpty() ? QString() : QUrl::fromLocalFile(request.imagePath).toString();
+    m_imageHints.insert(key, imageHint);
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
     QDBusMessage msg = QDBusMessage::createMethodCall(kService, kPath, kInterface, "Notify");
@@ -56,6 +59,7 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
     if (request.inlineReply && !request.replyPlaceholder.isEmpty()) {
         hints["x-kde-reply-placeholder-text"] = request.replyPlaceholder;
     }
+    if (!imageHint.isEmpty()) hints["image-path"] = imageHint;
     const uint replaces = m_ids.value(key, 0);
     const QString body = m_capabilities.contains(QStringLiteral("body-markup"))
         ? request.body.toHtmlEscaped()

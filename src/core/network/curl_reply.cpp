@@ -1,11 +1,15 @@
 #include "curl_reply.h"
 
+#include "proxy_resolver.h"
+
 #include <QHash>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QNetworkCookie>
 #include <QNetworkCookieJar>
+#include <QNetworkProxy>
 #include <QThreadPool>
+#include <QUrl>
 
 #include <atomic>
 #include <cstring>
@@ -13,6 +17,22 @@
 namespace Zalos::Core::Network {
 
 namespace {
+
+QByteArray curlProxyUrl(const QUrl& target) {
+    const QNetworkProxy proxy = ProxyResolver::forUrl(target);
+    if (proxy.hostName().isEmpty()) return {};
+    QUrl out;
+    if (proxy.type() == QNetworkProxy::HttpProxy) out.setScheme(QStringLiteral("http"));
+    else if (proxy.type() == QNetworkProxy::Socks5Proxy) out.setScheme(QStringLiteral("socks5h"));
+    else return {};
+    out.setHost(proxy.hostName());
+    out.setPort(proxy.port());
+    if (!proxy.user().isEmpty()) {
+        out.setUserName(proxy.user());
+        out.setPassword(proxy.password());
+    }
+    return out.toEncoded();
+}
 
 constexpr int kMaxTransferThreads = 8;
 constexpr int kDefaultConnectTimeoutMs = 60000;
@@ -183,6 +203,7 @@ void CurlReply::startHop(const QUrl& target) {
 
     Curl::Transfer transfer;
     transfer.url = target.toEncoded();
+    transfer.proxy = curlProxyUrl(target);
     transfer.headOnly = operation() == QNetworkAccessManager::HeadOperation;
     const QNetworkRequest req = request();
     bool hasAgent = false;

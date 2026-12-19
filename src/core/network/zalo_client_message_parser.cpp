@@ -53,6 +53,19 @@ void mergeSeenUids(QStringList* into, const QStringList& from) {
     }
 }
 
+bool isGenericWebLine(const QString& text) {
+    const QString t = text.trimmed();
+    return t == QStringLiteral("Bạn có một tin nhắn mới") || t == QStringLiteral("You have a new message");
+}
+
+QString firstStringOf(const QJsonObject& o, std::initializer_list<const char*> keys) {
+    for (const char* key : keys) {
+        const QString v = o.value(QLatin1String(key)).toString().trimmed();
+        if (!v.isEmpty()) return v;
+    }
+    return {};
+}
+
 }
 
 QString ZaloClient::quotePreviewText(const QJsonObject& quote) const {
@@ -178,6 +191,11 @@ private:
         QString templateId;
         QJsonObject custom;
         int webType{0};
+        QString mainTitle;
+        QString mainDesc;
+        QString mainImg;
+        QString mainButtonLabel;
+        QString mainButtonUrl;
     };
 
     void parseHeader();
@@ -204,6 +222,8 @@ private:
     void webBankCard(const WebContent& w);
     void webBirthday(const WebContent& w);
     void webLinkTemplate(const WebContent& w);
+    void webMainContentCard(const WebContent& w);
+    QJsonObject mainContentOf() const;
     void webLocalizedNotice(const WebContent& w);
     void webFallback(const WebContent& w);
     bool handleTodo();
@@ -623,14 +643,31 @@ bool MessageParser::handleWebContent() {
     w.localized = localizedServerNotice(c.fillHighlights(localized, w.custom.value("highLightsV2").toArray()), english);
     w.templateId = objParams.value("item").toObject().value("zinstantdata_id").toString();
     w.webType = objParams.value("type").toVariant().toInt();
+    const QJsonObject mainBody = mainContentOf();
+    w.mainTitle = firstStringOf(mainBody, {"title"});
+    w.mainDesc = firstStringOf(mainBody, {"description"});
+    w.mainImg = firstStringOf(mainBody, {"imgUrl"});
+    for (const QJsonValue& b : mainBody.value(QLatin1String("buttons")).toArray()) {
+        const QJsonObject button = b.toObject();
+        const QString label = firstStringOf(button, {"title", "actionTitle"});
+        const QString url = firstStringOf(button, {"actionUrl", "url", "href"});
+        if (label.isEmpty() && url.isEmpty()) continue;
+        w.mainButtonLabel = label;
+        w.mainButtonUrl = UrlPolicy::isWebUrl(url) ? url : QString();
+        break;
+    }
     const bool birthday = w.webType == 11 || w.templateId == QLatin1String("templateId=14030");
     const bool bankCard = w.templateId == QLatin1String("templateId=11845")
                           || jsonStringIs(obj.value("action"), QLatin1StringView("zinstant.bankcard"))
                           || jsonStringIs(objParams.value("action"), QLatin1StringView("zinstant.bankcard"));
+    const bool hasMainText = !w.mainTitle.isEmpty() || !w.mainDesc.isEmpty();
+    const bool genericOrEmptyLine = w.localized.trimmed().isEmpty() || isGenericWebLine(w.localized);
     if (bankCard) {
         webBankCard(w);
     } else if (birthday) {
         webBirthday(w);
+    } else if (hasMainText && genericOrEmptyLine) {
+        webMainContentCard(w);
     } else if (!w.localized.isEmpty() && !isGroup && w.webType != 9
                && !isFriendSystemNoticeText(w.localized)
                && w.custom.value("highLightsV2").toArray().isEmpty()
@@ -707,6 +744,37 @@ void MessageParser::webLinkTemplate(const WebContent& w) {
     item.extra = {{"desc", desc},
                   {"domain", buttonUrl.isEmpty() ? QString() : QUrl(buttonUrl).host()},
                   {"actionLabel", buttonLabel},
+                  {"template", true}};
+    label = item.text;
+}
+
+QJsonObject MessageParser::mainContentOf() const {
+    const QJsonObject itemObj = parseNestedJsonObject(objParams.value(QLatin1String("item")));
+    const QJsonObject sources[]{itemObj, objParams, obj};
+    for (const QJsonObject& source : sources) {
+        const QJsonObject mainBody = parseNestedJsonObject(parseNestedJsonObject(source.value(QLatin1String("bundle_data")))
+                                                           .value(QLatin1String("mainContent")));
+        if (!mainBody.isEmpty()) return mainBody;
+    }
+    return {};
+}
+
+void MessageParser::webMainContentCard(const WebContent& w) {
+    item.messageType = QStringLiteral("link");
+    QString title = w.mainTitle;
+    QString desc = w.mainDesc.trimmed();
+    if (title.isEmpty()) {
+        const qsizetype cut = desc.indexOf(QLatin1Char('\n'));
+        title = cut > 0 ? desc.left(cut).trimmed() : desc;
+        desc = cut > 0 ? desc.mid(cut + 1).trimmed() : QString();
+    }
+    if (desc == title) desc.clear();
+    item.text = title;
+    item.mediaUrl = UrlPolicy::isWebUrl(w.mainImg) ? w.mainImg : QString();
+    item.href = !w.mainButtonUrl.isEmpty() ? w.mainButtonUrl : w.href;
+    item.extra = {{"desc", desc},
+                  {"domain", item.href.isEmpty() ? QString() : QUrl(item.href).host()},
+                  {"actionLabel", w.mainButtonLabel},
                   {"template", true}};
     label = item.text;
 }

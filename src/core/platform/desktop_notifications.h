@@ -20,6 +20,7 @@ public:
         QList<QPair<QString, QString>> actions;
         bool inlineReply = false;
         QString replyPlaceholder;
+        QString imagePath;
         int urgency = 1;
         int timeoutMs = -1;
     };
@@ -41,6 +42,7 @@ public:
     void closedForTesting(uint id) { onClosed(id, 2); }
     uint idForTesting(const QString& key) const { return m_ids.value(key, 0); }
     int shownForTesting(const QString& key) const { return m_shownCounts.value(key); }
+    QString imageHintForTesting(const QString& key) const { return m_imageHints.value(key); }
 
 signals:
     void actionInvoked(const QString& key, const QString& action, const QString& activationToken);
@@ -61,6 +63,7 @@ private:
     QHash<uint, QString> m_keys;
     QHash<uint, QString> m_tokens;
     QHash<QString, int> m_shownCounts;
+    QHash<QString, QString> m_imageHints;
 };
 
 }
