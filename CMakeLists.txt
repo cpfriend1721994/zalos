@@ -861,6 +861,16 @@ if(BUILD_TESTING)
         tests/test_system.cpp
         tests/test_system_ui.cpp
         tests/test_system_chat.cpp
+        tests/test_system_chat_store.cpp
+        tests/test_system_chat_search.cpp
+        tests/test_system_chat_shell.cpp
+        tests/test_system_chat_render.cpp
+        tests/test_system_chat_sidebar.cpp
+        tests/test_system_chat_unread.cpp
+        tests/test_system_chat_messages.cpp
+        tests/test_system_chat_network.cpp
+        tests/test_system_chat_composer.cpp
+        tests/test_system_chat_reactions.cpp
         tests/test_system_social.cpp
         tests/test_system_data.cpp
         tests/test_system_call.cpp

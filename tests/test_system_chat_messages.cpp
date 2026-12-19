@@ -1,0 +1,844 @@
+#include "test_system_chat_support.h"
+
+class TestSystemChatMessages : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { systemTestSetup(); }
+    void init() { systemTestPerTest(); }
+    void cleanupTestCase() { systemTestTeardown(); }
+
+    void testGroupSenderNamesResolveAtDisplayTime() {
+        ZaloClient client;
+        client.setMyUidForTesting("u-gs-me");
+        client.applyGroupInfoForTesting(QJsonObject{{"g-gs", QJsonObject{{"name", "Fixture Sender Group"}, {"totalMember", 3}}}});
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "9951"}, {"cliMsgId", "9951"}, {"uidFrom", "u-gs-1"}, {"idTo", "g-gs"}, {"msgType", "webchat"},
+            {"content", "fixture group hello"}, {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, true, true);
+        client.selectConversation("g-gs", "Fixture Sender Group", "");
+        auto* m = client.messageModel();
+        QCOMPARE(m->rowCount(), 1);
+        QVERIFY(m->data(m->index(0), MessageModel::SenderNameRole).toString().isEmpty());
+        QVERIFY(client.isUserLookupPendingForTesting("u-gs-1"));
+        QSignalSpy changed(m, &QAbstractItemModel::dataChanged);
+        client.setUserForTesting("u-gs-1", "Fixture Member", "https://example.com/a.png");
+        QVERIFY(changed.count() >= 1);
+        QCOMPARE(m->data(m->index(0), MessageModel::SenderNameRole).toString(), QString("Fixture Member"));
+        QCOMPARE(m->data(m->index(0), MessageModel::SenderAvatarRole).toString(), QString("https://example.com/a.png"));
+    }
+
+    void testLocationMessageCard() {
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        auto parse = [&client](const QJsonObject& params, const QString& title) {
+            QJsonObject content{{"params", QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact))}};
+            if (!title.isEmpty()) content.insert("title", title);
+            return client.toMessageItemForTesting(QJsonObject{
+                {"msgId", "9961"}, {"uidFrom", "u-loc-1"}, {"idTo", "u-loc-me"}, {"msgType", "chat.location.new"},
+                {"ts", "1700000000000"}, {"content", content}}, false);
+        };
+        const MessageItem a = parse(QJsonObject{{"latitude", "10.762622"}, {"longitude", "106.660172"},
+                                                {"description", "Fixture street"}}, "Fixture place");
+        QCOMPARE(a.messageType, QString("location"));
+        QCOMPARE(a.text, QString("Fixture place"));
+        QCOMPARE(a.href, QString("https://www.google.com/maps?q=10.762622,106.660172"));
+        QCOMPARE(a.extra.value("desc").toString(), QString("Fixture street"));
+        const MessageItem b = parse(QJsonObject{{"latitude", 21.0285}, {"longitude", 105.8542}}, "");
+        QCOMPARE(b.text, QString::fromUtf8("Vị trí được chia sẻ"));
+        QCOMPARE(b.extra.value("coords").toString(), QString("21.028500, 105.854200"));
+        const MessageItem c = parse(QJsonObject{{"latitude", "abc"}}, "");
+        QVERIFY(c.href.isEmpty());
+        QVERIFY(ZaloClient::isReparsedOnLoad("chat.location.new"));
+    }
+
+    void testPollMessageRendersInChat() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatPollBlock|PollVoteDialog|bound component")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setGroupForTesting(QStringLiteral("g-poll-ui"), QStringLiteral("Fixture Poll Group"), QString());
+        client.setUserForTesting(QStringLiteral("u-voter"), QStringLiteral("Fixture Voter"), QString());
+        auto* session = client.apiClient()->session();
+        const QJsonObject params{{"pollId", 8801}, {"question", "Fixture poll question"},
+                                 {"msg", QJsonObject{{"vi", QString::fromUtf8("%1$s tham gia cuộc bình chọn %2$s")},
+                                                     {"en", "%1$s voted in the poll %2$s"}}}};
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 60000;
+        QJsonArray msgs;
+        for (int i = 0; i < 2; ++i) {
+            const QString id = QString::number(88010 + i);
+            msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-voter"}, {"idTo", "g-poll-ui"},
+                                    {"msgType", "group.poll"}, {"ts", QString::number(base + i * 1000)},
+                                    {"content", QJsonObject{{"action", i == 0 ? "create" : "vote"},
+                                                            {"params", QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact))}}}});
+        }
+        emit session->messagesReceived(msgs, true, true);
+        client.selectConversation(QStringLiteral("g-poll-ui"), QStringLiteral("Fixture Poll Group"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 800);
+        QCOMPARE(client.messageModel()->rowCount(), 2);
+        window->grabWindow().save(QStringLiteral("test_poll_chat.png"));
+        client.openPollDialog(8801, QStringLiteral("g-poll-ui"));
+        TestSupport::waitForUiSettled(window, 300);
+        client.closePollDialog();
+        QTest::qWait(100);
+    }
+
+    void testPollViewAndMessages() {
+        using ZC = Zalos::Core::Network::ZaloClient;
+        auto person = [](const QString& uid) { return qMakePair(QStringLiteral("Fixture ") + uid, QString()); };
+        const QJsonObject detail{
+            {"poll_id", 501}, {"question", "Fixture question"}, {"creator", "u-creator"}, {"joined", false},
+            {"closed", false}, {"allow_multi_choices", true}, {"allow_add_new_option", true},
+            {"is_anonymous", false}, {"is_hide_vote_preview", false}, {"expired_time", 0}, {"num_vote", 0},
+            {"options", QJsonArray{
+                QJsonObject{{"option_id", 1}, {"content", "A"}, {"votes", 3}, {"voted", false},
+                            {"voters", QJsonArray{"u1", "u2", "u3"}}},
+                QJsonObject{{"option_id", 2}, {"content", "B"}, {"votes", 1}, {"voted", false},
+                            {"voters", QJsonArray{"u1"}}}}}};
+        QVariantMap v = ZC::buildPollView(detail, "u-me", false, 1000, person);
+        QCOMPARE(v.value("total_votes").toInt(), 4);
+        QCOMPARE(v.value("voter_count").toInt(), 3);
+        QCOMPARE(v.value("action").toString(), QStringLiteral("vote"));
+        QVERIFY(v.value("can_vote").toBool());
+        QVERIFY(v.value("can_add_option").toBool());
+        QVERIFY(v.value("can_view_voters").toBool());
+        QVERIFY(!v.value("can_manage").toBool());
+        const QVariantMap a = v.value("options").toList().at(0).toMap();
+        QCOMPARE(a.value("percent").toInt(), 75);
+        QCOMPARE(a.value("voters").toList().size(), 3);
+        QCOMPARE(a.value("preview").toList().size(), 2);
+        QCOMPARE(a.value("voters").toList().at(0).toMap().value("name").toString(), QStringLiteral("Fixture u1"));
+
+        QJsonObject joined = detail;
+        joined["joined"] = true;
+        QCOMPARE(ZC::buildPollView(joined, "u-me", false, 1000, person).value("action").toString(), QStringLiteral("change"));
+        joined["is_hide_vote_preview"] = true;
+        v = ZC::buildPollView(joined, "u-me", true, 1000, person);
+        QCOMPARE(v.value("action").toString(), QStringLiteral("view"));
+        QCOMPARE(v.value("lock_reason").toString(), QStringLiteral("after_vote"));
+        QVERIFY(!v.value("can_vote").toBool());
+        QVERIFY(v.value("can_manage").toBool());
+
+        QJsonObject hidden = detail;
+        hidden["is_hide_vote_preview"] = true;
+        v = ZC::buildPollView(hidden, "u-me", false, 1000, person);
+        QVERIFY(v.value("hide_results").toBool());
+        QVERIFY(!v.value("can_view_voters").toBool());
+        QVERIFY(v.value("can_vote").toBool());
+
+        QJsonObject anonymous = detail;
+        anonymous["is_anonymous"] = true;
+        QVERIFY(!ZC::buildPollView(anonymous, "u-me", false, 1000, person).value("can_view_voters").toBool());
+
+        QJsonObject expired = detail;
+        expired["expired_time"] = 999;
+        v = ZC::buildPollView(expired, "u-me", false, 1000, person);
+        QVERIFY(v.value("expired").toBool());
+        QCOMPARE(v.value("lock_reason").toString(), QStringLiteral("expired"));
+        QCOMPARE(v.value("action").toString(), QStringLiteral("view"));
+        QJsonObject closed = detail;
+        closed["closed"] = true;
+        QCOMPARE(ZC::buildPollView(closed, "u-me", false, 1000, person).value("lock_reason").toString(), QStringLiteral("closed"));
+
+        QCOMPARE(ZC::pollDraftCode("", {"A", "B"}), QStringLiteral("question"));
+        QCOMPARE(ZC::pollDraftCode(QString(201, 'q'), {"A", "B"}), QStringLiteral("question_length"));
+        QCOMPARE(ZC::pollDraftCode("Q", {"A", ""}), QStringLiteral("min_options"));
+        QCOMPARE(ZC::pollDraftCode("Q", {"A", " a "}), QStringLiteral("duplicate"));
+        QCOMPARE(ZC::pollDraftCode("Q", {"A", QString(121, 'x')}), QStringLiteral("option_length"));
+        QStringList many;
+        for (int i = 0; i < 31; ++i) many << QString::number(i);
+        QCOMPARE(ZC::pollDraftCode("Q", many), QStringLiteral("max_options"));
+        QVERIFY(ZC::pollDraftCode("Q", {"A", "B"}).isEmpty());
+        QCOMPARE(ZC::pollTemplateText(QStringLiteral("%1$s tham gia cuộc bình chọn %2$s")),
+                 QStringLiteral("tham gia cuộc bình chọn"));
+
+        ZC client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        auto pollMsg = [](const char* id, const char* action, const QJsonObject& params) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-voter"}, {"idTo", "g-poll"},
+                               {"msgType", "group.poll"}, {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())},
+                               {"content", QJsonObject{{"action", action},
+                                                       {"params", QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact))}}}};
+        };
+        const QJsonObject createParams{{"pollId", 77}, {"question", "Fixture Q"}};
+        const QJsonObject voteParams{{"pollId", 77}, {"question", "Fixture Q"}, {"isAnonymous", true},
+                                     {"msg", QJsonObject{{"vi", QString::fromUtf8("Có thành viên tham gia cuộc bình chọn %2$s")},
+                                                         {"en", "A member voted in the poll %2$s"}}}};
+        const auto created = client.toMessageItemForTesting(pollMsg("9001", "create", createParams), true);
+        QCOMPARE(created.messageType, QStringLiteral("poll"));
+        QCOMPARE(created.pollData.value("poll_id").toLongLong(), 77LL);
+        QVERIFY(!created.extra.contains("pollEvent"));
+        QCOMPARE(created.extra.value("pollTextVi").toString(), QString::fromUtf8("tạo cuộc bình chọn mới"));
+        const auto voted = client.toMessageItemForTesting(pollMsg("9002", "vote", voteParams), true);
+        QCOMPARE(voted.messageType, QStringLiteral("poll"));
+        QCOMPARE(voted.extra.value("pollEvent").toString(), QStringLiteral("vote"));
+        QVERIFY(voted.extra.value("pollAnonActor").toBool());
+        QCOMPARE(voted.extra.value("pollTextVi").toString(), QString::fromUtf8("tham gia cuộc bình chọn"));
+        QCOMPARE(voted.extra.value("pollTextEn").toString(), QStringLiteral("voted in the poll"));
+
+        MessageModel model;
+        model.mergeMessages("g-poll", {created});
+        QVERIFY(model.threadOf("g-poll").at(0).pollCard);
+        model.mergeMessages("g-poll", {voted});
+        QVERIFY(!model.threadOf("g-poll").at(0).pollCard);
+        QVERIFY(model.threadOf("g-poll").at(1).pollCard);
+    }
+
+    void testMessageStreamFeatures() {
+        MessageModel model;
+        MessageItem mine;
+        mine.id = "stream-1"; mine.cliMsgId = "cli-stream-1"; mine.senderId = "u-me";
+        mine.text = "Thử nghiệm tin nhắn hệ thống tiếng Việt"; mine.isMine = true; mine.ts = 100;
+        MessageItem partner;
+        partner.id = "stream-2"; partner.cliMsgId = "cli-stream-2"; partner.senderId = "u-partner";
+        partner.text = "Tin nhắn phản hồi từ đối tác"; partner.ts = 200;
+        MessageItem att;
+        att.id = "stream-3"; att.cliMsgId = "cli-stream-3"; att.senderId = "u-me"; att.messageType = "image";
+        att.text = "bang_gia_gpu.png"; att.mediaUrl = "https://cdn.example.com/gpu.png"; att.isMine = true; att.ts = 300;
+        model.loadConversation("stream-conv");
+        model.mergeMessages("stream-conv", {mine, partner, att});
+        QCOMPARE(model.rowCount(), 3);
+
+        QModelIndex idxText = model.index(0);
+        QCOMPARE(model.data(idxText, MessageModel::TextRole).toString(), "Thử nghiệm tin nhắn hệ thống tiếng Việt");
+        QCOMPARE(model.data(idxText, MessageModel::IsMineRole).toBool(), true);
+
+        QModelIndex idxContact = model.index(1);
+        QCOMPARE(model.data(idxContact, MessageModel::IsMineRole).toBool(), false);
+
+        QModelIndex idxAtt = model.index(2);
+        QCOMPARE(model.data(idxAtt, MessageModel::MessageTypeRole).toString(), "image");
+        QCOMPARE(model.data(idxAtt, MessageModel::TextRole).toString(), "bang_gia_gpu.png");
+        QCOMPARE(model.data(idxAtt, MessageModel::MediaUrlRole).toString(), "https://cdn.example.com/gpu.png");
+    }
+
+    void testRealMessageInteraction() {
+        ZaloClient client;
+        client.selectConversation("vp-8t10", "Võ Thị Sáu", "");
+        QCOMPARE(client.currentConversationId(), QString("vp-8t10"));
+
+        MessageModel* msgModel = client.messageModel();
+        int initialCount = msgModel->rowCount();
+
+        client.sendMessage("Xin chào bạn!");
+        QCOMPARE(msgModel->rowCount(), initialCount + 1);
+
+        QModelIndex lastIdx = msgModel->index(msgModel->rowCount() - 1);
+        QCOMPARE(msgModel->data(lastIdx, MessageModel::TextRole).toString(), QString("Xin chào bạn!"));
+        QCOMPARE(msgModel->data(lastIdx, MessageModel::IsMineRole).toBool(), true);
+
+        QCOMPARE(msgModel->rowCount(), initialCount + 1);
+        QCOMPARE(msgModel->data(lastIdx, MessageModel::IsMineRole).toBool(), true);
+        QCOMPARE(msgModel->data(lastIdx, MessageModel::TextRole).toString(), QString("Xin chào bạn!"));
+    }
+
+    void testWebcontentSystemMessagesAndAppOnlyLinks() {
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        const QString birthdayParams = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {"item", QJsonObject{{"zinstantdata_id", "templateId=14030"}, {"data_type", 2}, {"version", 1}}},
+            {"type", 11},
+            {"customMsg", QJsonObject{{"msg", QJsonObject{
+                {"en", "Celebrate Fixture Friend's birthday today (01/01) with your best wishes!"},
+                {"vi", QString::fromUtf8("Hôm nay (01/01) là sinh nhật của Fixture Friend, hãy gửi một lời chúc!")}}},
+                {"highLightsV2", QJsonArray{}}}}}).toJson(QJsonDocument::Compact));
+        const QString noticeParams = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {"item", QJsonObject{{"zinstantdata_id", "templateId=99999"}}},
+            {"type", 5},
+            {"customMsg", QJsonObject{{"msg", QJsonObject{{"en", "Fixture notice"},
+                                                          {"vi", QString::fromUtf8("Fixture thông báo")}}}}}}).toJson(QJsonDocument::Compact));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        auto msg = [](const QString& id, qint64 ts, const QJsonObject& content) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-sys-fixture"}, {"idTo", "u-me"},
+                               {"msgType", "chat.webcontent"}, {"content", content}, {"ts", QString::number(ts)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            msg("7101", now - 2000, QJsonObject{{"title", "Celebrate Fixture Friend's birthday today (01/01) with your best wishes!"},
+                                                {"href", ""}, {"params", birthdayParams}}),
+            msg("7102", now - 1000, QJsonObject{{"title", "Fixture notice"}, {"href", ""}, {"params", noticeParams}})},
+            false, true);
+        client.selectConversation("u-sys-fixture", "Fixture Friend", "");
+        auto* m = client.messageModel();
+        QCOMPARE(m->rowCount(), 2);
+        QCOMPARE(m->data(m->index(0), MessageModel::MessageTypeRole).toString(), QString("ecard"));
+        QVERIFY(m->data(m->index(0), MessageModel::TextRole).toString().startsWith(QString::fromUtf8("Hôm nay (01/01)")));
+        const QVariantMap extra = m->data(m->index(0), MessageModel::ExtraRole).toMap();
+        QCOMPARE(extra.value("ecardType").toString(), QString("1"));
+        QVERIFY(extra.value("suggestStickers").toBool());
+        QCOMPARE(m->data(m->index(1), MessageModel::MessageTypeRole).toString(), QString("link"));
+        QCOMPARE(m->data(m->index(1), MessageModel::TextRole).toString(), QString::fromUtf8("Fixture thông báo"));
+        QVERIFY(m->data(m->index(1), MessageModel::HrefRole).toString().isEmpty());
+
+        client.setMyUidForTesting("u-me");
+        auto parse = [&client](const QJsonObject& params, const QString& title) {
+            return client.toMessageItemForTesting(QJsonObject{
+                {"msgId", "7201"}, {"uidFrom", "u-sys-fixture"}, {"idTo", "g-fixture"}, {"msgType", "chat.webcontent"},
+                {"ts", "1700000000000"},
+                {"content", QJsonObject{{"title", title}, {"href", ""},
+                                        {"params", QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact))}}}},
+                true);
+        };
+        const MessageItem reminder = parse(QJsonObject{
+            {"type", 2}, {"item", QJsonObject{{"zinstantdata_id", "templateId=11366"}}},
+            {"customMsg", QJsonObject{
+                {"msg", QJsonObject{{"vi", QString::fromUtf8("%1$s đã tạo nhắc hẹn mới cho %2$s %3$s")}}},
+                {"highLightsV2", QJsonArray{QJsonObject{{"dpn", "Fixture Member"}, {"uid", "u-other"}},
+                                            QJsonObject{{"dpn", "Fixture Me"}, {"uid", "u-me"}}}}}},
+            {"actions", QJsonArray{QJsonObject{{"actionType", "action.open.calendar.event"},
+                                               {"actionData", QJsonObject{{"eventId", "8801"}}}}}}}, "Fixture title");
+        QCOMPARE(reminder.messageType, QString("system"));
+        QCOMPARE(reminder.text, QString::fromUtf8("Fixture Member đã tạo nhắc hẹn mới cho Bạn"));
+        QCOMPARE(reminder.extra.value("reminderEventId").toString(), QString("8801"));
+        QCOMPARE(parse(QJsonObject{{"type", 6}}, "You became group member").text,
+                 QString::fromUtf8("Bạn đã trở thành thành viên của nhóm"));
+        QCOMPARE(parse(QJsonObject{{"type", 6}}, "You just created the group").text, QString::fromUtf8("Bạn vừa tạo nhóm"));
+        const MessageItem owner = parse(QJsonObject{{"type", 19}}, "You were appointed as new group owner");
+        QCOMPARE(owner.messageType, QString("system"));
+        QCOMPARE(owner.text, QString::fromUtf8("Bạn được bổ nhiệm làm trưởng nhóm"));
+        QCOMPARE(parse(QJsonObject{{"type", 34}}, "Fixture safety").messageType, QString("system"));
+        QCOMPARE(parse(QJsonObject{{"type", 77}}, "").text,
+                 QString::fromUtf8("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại"));
+        QCOMPARE(parse(QJsonObject{{"type", 77}}, "Fixture other").text, QString("Fixture other"));
+
+        auto parseOne = [&client](const QString& msgType, const QJsonValue& content, qint64 ttl) {
+            QJsonObject raw{{"msgId", "7301"}, {"uidFrom", "u-oa-fixture"}, {"idTo", "u-me"}, {"msgType", msgType},
+                            {"ts", "1700000000000"}, {"content", content}};
+            if (ttl > 0) raw.insert("ttl", ttl);
+            return client.toMessageItemForTesting(raw, false);
+        };
+        const MessageItem oaNotice = parseOne("chat.webcontent", QJsonObject{
+            {"title", "Fixture OA title"}, {"description", "Fixture OA body"}, {"href", ""},
+            {"params", QString::fromUtf8(QJsonDocument(QJsonObject{{"type", 2}}).toJson(QJsonDocument::Compact))}}, 17459000);
+        QCOMPARE(oaNotice.messageType, QString("link"));
+        QVERIFY(oaNotice.href.isEmpty());
+        QCOMPARE(oaNotice.text, QString("Fixture OA title"));
+        QCOMPARE(oaNotice.extra.value("desc").toString(), QString("Fixture OA body"));
+        QVERIFY(!oaNotice.extra.contains("expireOn"));
+        const MessageItem oaList = parseOne("chat.list.action", QJsonObject{
+            {"title", "Fixture login notice"}, {"description", "Fixture device line"}, {"href", ""},
+            {"action", "action.open.logindevices"}, {"type", "l.a.header.only"}}, 0);
+        QCOMPARE(oaList.messageType, QString("link"));
+        QCOMPARE(oaList.extra.value("desc").toString(), QString("Fixture device line"));
+        const QJsonObject tmplParams{{"type", 2}, {"customMsg", QJsonObject{{"msg", QJsonObject{
+            {"vi", "Fixture headline"}, {"en", "Fixture headline"}}}}}};
+        const MessageItem tmpl = parseOne("chat.webcontent", QJsonObject{
+            {"title", ""}, {"description", "Fixture template summary"}, {"thumb", "https://example.invalid/tmpl.jpg"},
+            {"href", "https://example.invalid/tmpl"},
+            {"params", QString::fromUtf8(QJsonDocument(tmplParams).toJson(QJsonDocument::Compact))}}, 0);
+        QCOMPARE(tmpl.messageType, QString("link"));
+        QCOMPARE(tmpl.text, QString("Fixture headline"));
+        QCOMPARE(tmpl.extra.value("desc").toString(), QString("Fixture template summary"));
+        QCOMPARE(tmpl.mediaUrl, QString("https://example.invalid/tmpl.jpg"));
+        const MessageItem plainLink = parseOne("chat.webcontent", QJsonObject{
+            {"title", "Fixture article"}, {"description", "Fixture article summary"}, {"thumbUrl", "https://example.invalid/a.jpg"},
+            {"href", "https://example.invalid/article"}, {"params", "{}"}}, 0);
+        QCOMPARE(plainLink.messageType, QString("link"));
+        QCOMPARE(plainLink.mediaUrl, QString("https://example.invalid/a.jpg"));
+        QCOMPARE(plainLink.extra.value("desc").toString(), QString("Fixture article summary"));
+        QCOMPARE(client.toMessageItemForTesting(QJsonObject{
+            {"msgId", "7302"}, {"uidFrom", "u-oa-fixture"}, {"idTo", "g-fixture"}, {"msgType", "chat.list.action"},
+            {"ts", "1700000000000"}, {"content", QJsonObject{{"title", "Fixture group line"}, {"href", ""}}}}, true).messageType,
+            QString("system"));
+        auto customParams = [](int type, const QString& tpl, const QString& vi) {
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"type", type}, {"item", QJsonObject{{"zinstantdata_id", tpl}}},
+                {"customMsg", QJsonObject{{"msg", QJsonObject{{"vi", vi}}}}}}).toJson(QJsonDocument::Compact));
+        };
+        const MessageItem accepted = parseOne("chat.webcontent", QJsonObject{{"title", "Fixture"}, {"href", ""},
+            {"params", customParams(9, "", QString::fromUtf8("Fixture Friend đã đồng ý kết bạn"))}}, 0);
+        QCOMPARE(accepted.messageType, QString("system"));
+        const MessageItem order = parseOne("chat.webcontent", QJsonObject{{"title", "Fixture"}, {"href", ""},
+            {"params", customParams(27, "templateId=10904", QString::fromUtf8("Fixture greeting\nFixture order line"))}}, 0);
+        QCOMPARE(order.messageType, QString("link"));
+        QCOMPARE(order.text, QString("Fixture greeting"));
+        QCOMPARE(order.extra.value("desc").toString(), QString("Fixture order line"));
+        QCOMPARE(parseOne("chat.webcontent", QJsonObject{{"title", "Fixture safety"}, {"href", ""},
+            {"params", QString::fromUtf8(QJsonDocument(QJsonObject{{"type", 34}}).toJson(QJsonDocument::Compact))}}, 0).text,
+            QString::fromUtf8("Zalo gửi thông báo về an toàn tài khoản của bạn"));
+
+        QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "chat.webcontent"}, {"ttl", 86400000}}, 1000), qint64(0));
+        QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "chat.list.action"}, {"ttl", 17459000}}, 1000), qint64(0));
+        QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "chat.ecard"}, {"ttl", 86400000}}, 1000), qint64(0));
+        QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "webchat"}, {"ttl", 60000}}, 1000), qint64(61000));
+        QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "webchat"}}, 1000), qint64(0));
+
+        QVERIFY(ZaloClient::isAppOnlyLink("https://zalo.me/v/video/1000000000000000001?source=fixture&type=0"));
+        QVERIFY(ZaloClient::isAppOnlyLink("https://zalo.me/s/1000000000000000002?utm_source=fixture"));
+        QVERIFY(ZaloClient::isAppOnlyLink("https://zalo.video/s/FIXTURE"));
+        QVERIFY(!ZaloClient::isAppOnlyLink("https://zalo.me/g/fixture01"));
+        QVERIFY(!ZaloClient::isAppOnlyLink("https://example.com/v/video/1"));
+        QSignalSpy appLink(&client, &ZaloClient::appOnlyLinkRequested);
+        client.openLink("https://zalo.me/v/video/1000000000000000001", "Fixture video", "");
+        QCOMPARE(appLink.count(), 1);
+        QCOMPARE(appLink.at(0).at(1).toString(), QString("Fixture video"));
+        const QVariantMap qr = client.qrModules("https://zalo.me/v/video/1000000000000000001");
+        const int size = qr.value("size").toInt();
+        QVERIFY(size >= 21);
+        QCOMPARE(qr.value("modules").toList().size(), size * size);
+    }
+
+    void testZInstantMainContentCards() {
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        const QString genericVi = QString::fromUtf8("Bạn có một tin nhắn mới");
+        const QJsonObject mainContent{
+            {"title", QString::fromUtf8("Shop Mẫu - Ưu đãi tháng")},
+            {"description", QString::fromUtf8("Giảm 20% cho đơn hàng đầu tiên")},
+            {"imgUrl", "https://cdn.example.invalid/banner.jpg"},
+            {"buttons", QJsonArray{QJsonObject{{"title", QString::fromUtf8("Xem ưu đãi")},
+                                               {"actionUrl", "https://shop.example.invalid/offer"}}}}};
+        auto bundleWith = [](const QJsonObject& main) {
+            return QJsonObject{{"mainContent", main}};
+        };
+        auto webParams = [](const QJsonValue& bundleData, const QString& line) {
+            QJsonObject item{{"zinstantdata_id", "templateId=16471"}};
+            if (!bundleData.isUndefined()) item.insert("bundle_data", bundleData);
+            return QString::fromUtf8(QJsonDocument(QJsonObject{
+                {"type", 2}, {"item", item},
+                {"customMsg", QJsonObject{{"msg", QJsonObject{{"vi", line}, {"en", line}}}}}}).toJson(QJsonDocument::Compact));
+        };
+        auto parseCard = [&client](const QString& params) {
+            return client.toMessageItemForTesting(QJsonObject{
+                {"msgId", "7401"}, {"uidFrom", "u-oa-fixture"}, {"idTo", "u-me"}, {"msgType", "chat.webcontent"},
+                {"ts", "1700000000000"},
+                {"content", QJsonObject{{"title", ""}, {"href", ""}, {"params", params}}}}, false);
+        };
+        auto expectCard = [](const MessageItem& card) {
+            QCOMPARE(card.messageType, QString("link"));
+            QCOMPARE(card.text, QString::fromUtf8("Shop Mẫu - Ưu đãi tháng"));
+            QCOMPARE(card.extra.value("desc").toString(), QString::fromUtf8("Giảm 20% cho đơn hàng đầu tiên"));
+            QCOMPARE(card.mediaUrl, QString("https://cdn.example.invalid/banner.jpg"));
+            QCOMPARE(card.href, QString("https://shop.example.invalid/offer"));
+            QCOMPARE(card.extra.value("actionLabel").toString(), QString::fromUtf8("Xem ưu đãi"));
+        };
+
+        const QString bundleText = QString::fromUtf8(QJsonDocument(bundleWith(mainContent)).toJson(QJsonDocument::Compact));
+        expectCard(parseCard(webParams(bundleText, genericVi)));
+        expectCard(parseCard(webParams(QJsonValue(bundleWith(mainContent)), genericVi)));
+
+        const MessageItem noBundle = parseCard(webParams(QJsonValue(), genericVi));
+        QCOMPARE(noBundle.messageType, QString("link"));
+        QCOMPARE(noBundle.text, genericVi);
+        QVERIFY(noBundle.mediaUrl.isEmpty());
+
+        const MessageItem realLine = parseCard(webParams(QJsonValue(bundleWith(mainContent)), QString::fromUtf8("Fixture greeting")));
+        QCOMPARE(realLine.text, QString("Fixture greeting"));
+
+        for (const char* unsafe : {"javascript:alert(1)", "file:///etc/x"}) {
+            QJsonObject unsafeMain = mainContent;
+            unsafeMain.insert("imgUrl", unsafe);
+            const MessageItem card = parseCard(webParams(QJsonValue(bundleWith(unsafeMain)), genericVi));
+            QCOMPARE(card.text, QString::fromUtf8("Shop Mẫu - Ưu đãi tháng"));
+            QVERIFY(card.mediaUrl.isEmpty());
+        }
+    }
+
+    void testBatchOneMessageTypesAndRoster() {
+        ZaloClient client;
+        client.setMyUidForTesting("u-me");
+        const qint64 ts = QDateTime::currentMSecsSinceEpoch();
+        auto params = [](const QJsonObject& o) {
+            return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+        };
+        auto base = [ts](const QString& type, const QJsonValue& content) {
+            return QJsonObject{{"msgId", "9101"}, {"cliMsgId", "1"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                               {"msgType", type}, {"content", content}, {"ts", QString::number(ts)}};
+        };
+
+        auto link = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
+            {"action", "recommened.link"}, {"title", "Fixture page"}, {"description", "About the fixture"},
+            {"href", "https://example.org/a"}, {"thumb", "https://example.org/t.jpg"}, {"params", "{}"}}), false);
+        QCOMPARE(link.messageType, QString("link"));
+        QCOMPARE(link.text, QString("Fixture page"));
+        QCOMPARE(link.href, QString("https://example.org/a"));
+        QCOMPARE(link.mediaUrl, QString("https://example.org/t.jpg"));
+        QCOMPARE(link.extra.value("domain").toString(), QString("example.org"));
+        QCOMPARE(link.extra.value("desc").toString(), QString("About the fixture"));
+
+        auto call = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
+            {"action", "recommened.calltime"}, {"title", "sendBubbleMessage"}, {"description", ""}, {"href", ""},
+            {"thumb", ""}, {"params", params({{"calltype", 1}, {"duration", 125}, {"isCaller", 1}})}}), false);
+        QCOMPARE(call.messageType, QString("call"));
+        QVERIFY(call.extra.value("video").toBool());
+        QVERIFY(call.extra.value("outgoing").toBool());
+        QVERIFY(!call.extra.value("missed").toBool());
+        QCOMPARE(call.extra.value("seconds").toInt(), 125);
+        QVERIFY(!call.text.contains("sendBubbleMessage"));
+        auto missed = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
+            {"action", "recommened.misscall"}, {"title", "Missed call"}, {"description", ""}, {"href", ""},
+            {"thumb", ""}, {"params", params({{"calltype", 0}, {"duration", 0}, {"isCaller", 0}, {"reason", 2}})}}), false);
+        QCOMPARE(missed.messageType, QString("call"));
+        QVERIFY(missed.extra.value("missed").toBool());
+        QVERIFY(!missed.extra.value("video").toBool());
+
+        auto calling = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
+            {"action", "recommened.calling"}, {"title", "Cuộc gọi đi"}, {"description", "Cuộc gọi đi"}, {"href", ""},
+            {"thumb", ""}, {"duration", 14}, {"params", "{}"}}), false);
+        QCOMPARE(calling.messageType, QString("call"));
+        QVERIFY(calling.extra.value("outgoing").toBool());
+        QVERIFY(!calling.extra.value("missed").toBool());
+        QCOMPARE(calling.extra.value("seconds").toInt(), 14);
+
+        auto receiveCall = client.toMessageItemForTesting(base("chat.recommended", QJsonObject{
+            {"action", "recommened.receivecall"}, {"title", "Cuộc gọi đến"}, {"description", "Cuộc gọi đến"}, {"href", ""},
+            {"thumb", ""}, {"params", "{\"isEnableCallback\":1}"}}), false);
+        QCOMPARE(receiveCall.messageType, QString("call"));
+        QVERIFY(!receiveCall.extra.value("outgoing").toBool());
+        QVERIFY(!receiveCall.extra.value("missed").toBool());
+
+        auto voice = client.toMessageItemForTesting(base("chat.voice", QJsonObject{
+            {"action", ""}, {"title", ""}, {"description", ""}, {"href", "https://example.org/v.aac"}, {"thumb", ""},
+            {"params", params({{"duration", 12672}, {"fileSize", 1000}, {"m4a", ""}})}}), false);
+        QCOMPARE(voice.messageType, QString("voice"));
+        QCOMPARE(voice.href, QString("https://example.org/v.aac"));
+        QCOMPARE(voice.extra.value("durationMs").toLongLong(), 12672);
+
+        auto phoneVoice = client.toMessageItemForTesting(base("chat.voice", QJsonObject{
+            {"action", ""}, {"title", ""}, {"description", ""}, {"href", "https://example.org/v.amr"}, {"thumb", ""},
+            {"params", params({{"duration", 3000}, {"m4a", "https://example.org/v.aac"}})}}), false);
+        QCOMPARE(phoneVoice.href, QString("https://example.org/v.aac"));
+
+        Zalos::Core::Network::ZaloSession* voiceSession = client.apiClient()->session();
+        voiceSession->handleControlsForTesting(QJsonArray{QJsonObject{{"content", QJsonObject{
+            {"act_type", "voice_aac_success"}, {"fileId", "9001"},
+            {"data", QJsonObject{{"5", "https://example.org/up.amr"}, {"6", "https://example.org/up.aac"}}}}}}});
+        const QJsonObject voiceDone = voiceSession->earlyFileDoneForTesting(QStringLiteral("9001"));
+        QCOMPARE(voiceDone.value("amr").toString(), QString("https://example.org/up.amr"));
+        QCOMPARE(voiceDone.value("aac").toString(), QString("https://example.org/up.aac"));
+
+        QJsonObject pollMsg = base("group.poll", QJsonObject{{"action", "create"}, {"title", "Q"},
+                                                              {"params", params({{"pollId", 4242}})}});
+        pollMsg["idTo"] = "g-fixture";
+        auto poll = client.toMessageItemForTesting(pollMsg, true);
+        QCOMPARE(poll.messageType, QString("poll"));
+        QCOMPARE(poll.pollData.value("poll_id").toLongLong(), 4242);
+        pollMsg["content"] = QJsonObject{{"action", "vote"}, {"params", params({{"pollId", 4242}})}};
+        const auto pollEvent = client.toMessageItemForTesting(pollMsg, true);
+        QCOMPARE(pollEvent.messageType, QString("poll"));
+        QCOMPARE(pollEvent.extra.value("pollEvent").toString(), QString("vote"));
+
+        QJsonObject mentionMsg = base("webchat", QString("@Fixture hi"));
+        mentionMsg["idTo"] = "g-fixture";
+        mentionMsg["mentions"] = QJsonArray{QJsonObject{{"uid", "u-peer2"}, {"pos", 0}, {"len", 8}, {"type", 0}}};
+        auto mention = client.toMessageItemForTesting(mentionMsg, true);
+        QCOMPARE(mention.mentions.size(), 1);
+        const QString html = MessageModel::linkify(mention.text, mention.mentions);
+        QVERIFY(html.contains("zalos-mention:u-peer2"));
+        QVERIFY(html.contains("@Fixture"));
+        QVERIFY(html.endsWith(" hi"));
+        mentionMsg["mentions"] = QJsonArray{QJsonObject{{"uid", "u-x"}, {"pos", 5}, {"len", 99}}};
+        QCOMPARE(client.toMessageItemForTesting(mentionMsg, true).mentions.size(), 0);
+
+        QSignalSpy rosterSpy(&client, &ZaloClient::groupMembersChanged);
+        client.applyGroupInfoForTesting(QJsonObject{{"g-fixture", QJsonObject{
+            {"name", "Fixture Group"}, {"totalMember", 3}, {"creatorId", "u-owner"},
+            {"adminIds", QJsonArray{"u-me"}}, {"memVerList", QJsonArray{"u-peer_0", "u-me_3", "u-owner_1"}}}}});
+        QCOMPARE(rosterSpy.count(), 1);
+        const QVariantList members = client.groupMembers("g-fixture");
+        QCOMPARE(members.size(), 3);
+        QCOMPARE(members.at(0).toMap().value("id").toString(), QString("u-owner"));
+        QCOMPARE(members.at(0).toMap().value("role").toString(), QString("owner"));
+        QCOMPARE(members.at(1).toMap().value("id").toString(), QString("u-me"));
+        QCOMPARE(members.at(1).toMap().value("role").toString(), QString("admin"));
+        QVERIFY(members.at(1).toMap().value("isMe").toBool());
+        QCOMPARE(members.at(2).toMap().value("name").toString(), QString());
+        QCOMPARE(client.myGroupRole("g-fixture"), QString("admin"));
+
+        emit client.apiClient()->session()->controlReceived("group", "add_admin", QJsonObject{
+            {"groupId", "g-fixture"}, {"sourceId", "u-owner"}, {"updateMembers", QJsonArray{QJsonObject{{"id", "u-peer"}}}}}, false);
+        bool peerIsAdmin = false;
+        for (const QVariant& m : client.groupMembers("g-fixture")) {
+            if (m.toMap().value("id") == "u-peer") peerIsAdmin = m.toMap().value("role") == "admin";
+        }
+        QVERIFY(peerIsAdmin);
+
+        QJsonObject own = base("webchat", QString("x"));
+        own["uidFrom"] = "0";
+        QJsonObject deleted = base("chat.delete", QJsonArray{});
+        const auto receipts = client.deliveredCandidatesForTesting(QJsonArray{base("webchat", QString("y")), own, deleted}, false);
+        QCOMPARE(receipts.size(), 1);
+        QCOMPARE(receipts.value("u-peer").size(), 1);
+    }
+
+    void testSharedItemsAndPollDetail() {
+        MessageModel model;
+        MessageItem photo; photo.id = "1"; photo.messageType = "image"; photo.mediaUrl = "https://example.org/p.jpg"; photo.ts = 1;
+        MessageItem file; file.id = "2"; file.messageType = "file"; file.text = "a.pdf"; file.href = "https://example.org/a.pdf"; file.ts = 2;
+        MessageItem text; text.id = "3"; text.text = "see https://example.org/x."; text.ts = 3;
+        MessageItem poll; poll.id = "4"; poll.messageType = "poll"; poll.pollData = {{"poll_id", 7}}; poll.ts = 4;
+        model.mergeMessages("c", {photo, file, text, poll});
+        model.loadConversation("c");
+        QCOMPARE(model.sharedItems("media").size(), 1);
+        QCOMPARE(model.sharedItems("file").value(0).toMap().value("title").toString(), QString("a.pdf"));
+        QCOMPARE(model.sharedItems("link").value(0).toMap().value("url").toString(), QString("https://example.org/x"));
+        model.setPollData(7, {{"poll_id", 7}, {"question", "Fixture?"}, {"loaded", true}, {"num_vote", 2}});
+        const QModelIndex i = model.index(3);
+        QCOMPARE(model.data(i, MessageModel::PollDataRole).toMap().value("num_vote").toInt(), 2);
+        QCOMPARE(model.data(i, MessageModel::TextRole).toString(), QString("Fixture?"));
+    }
+
+    void testCorrectedSenderShowsOnLoadedMessage() {
+        {
+            ZaloOfflineStore owner;
+            owner.clearCache();
+            owner.bindOwner("u-cs-owner");
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-cs-owner");
+        const QJsonObject msg{{"msgId", "8601"}, {"cliMsgId", "8601"}, {"uidFrom", "u-cs-wrong"}, {"idTo", "g-cs"},
+                              {"msgType", "webchat"}, {"content", "fixture"}, {"ts", "1700000000000"}};
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{msg}, true, false);
+        selectConversationSettled(client, "g-cs", "Group", "");
+        QCOMPARE(client.messageModel()->message("g-cs", "8601").senderId, QStringLiteral("u-cs-wrong"));
+        QCOMPARE(client.applyCorrectedSenders({{"8601", "u-cs-right"}}), 1);
+        QCOMPARE(client.messageModel()->message("g-cs", "8601").senderId, QStringLiteral("u-cs-right"));
+    }
+
+    void testFriendAcceptedSystemMessage() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setAppLanguage(QStringLiteral("vi"));
+
+        const QJsonObject actionListMsg{
+            {"msgId", "m-fr-1"},
+            {"uidFrom", "u-andy"},
+            {"idTo", "u-me"},
+            {"ts", "1700000001000"},
+            {"msgType", "webchat"},
+            {"content", QJsonObject{
+                {"action", "msginfo.actionlist"},
+                {"title", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")},
+                {"params", QJsonObject{
+                    {"msg", QJsonObject{
+                        {"vi", QString::fromUtf8("Bạn vừa kết bạn với %1$s")},
+                        {"en", "You just became friends with %1$s"}}},
+                    {"highLightsV2", QJsonArray{QJsonObject{{"type", 0}, {"uid", "u-andy"}, {"dpn", "Andy Tran"}}}}
+                }}
+            }}
+        };
+        const auto item1 = client.toMessageItemForTesting(actionListMsg, false);
+        QCOMPARE(item1.messageType, QStringLiteral("system"));
+        QCOMPARE(item1.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
+
+        const QJsonObject webContentNoType9{
+            {"msgId", "m-fr-2"},
+            {"uidFrom", "u-andy"},
+            {"idTo", "u-me"},
+            {"ts", "1700000002000"},
+            {"msgType", "chat.webcontent"},
+            {"content", QJsonObject{
+                {"title", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")},
+                {"params", QJsonObject{
+                    {"type", 1},
+                    {"customMsg", QJsonObject{
+                        {"msg", QJsonObject{{"vi", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")}}}
+                    }}
+                }}
+            }}
+        };
+        const auto item2 = client.toMessageItemForTesting(webContentNoType9, false);
+        QCOMPARE(item2.messageType, QStringLiteral("system"));
+        QCOMPARE(item2.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
+
+        const QJsonObject plainFriendMsg{
+            {"msgId", "m-fr-3"},
+            {"uidFrom", "u-andy"},
+            {"idTo", "u-me"},
+            {"ts", "1700000003000"},
+            {"msgType", "webchat"},
+            {"content", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")}
+        };
+        const auto item3 = client.toMessageItemForTesting(plainFriendMsg, false);
+        QCOMPARE(item3.messageType, QStringLiteral("system"));
+        QCOMPARE(item3.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
+
+        ZaloOfflineStore store;
+        store.bindOwner(QStringLiteral("u-me"));
+        store.clearCache();
+        store.bindOwner(QStringLiteral("u-me"));
+        Zalos::Core::Models::MessageItem stale;
+        stale.id = QStringLiteral("m-fr-1");
+        stale.senderId = QStringLiteral("u-andy");
+        stale.messageType = QStringLiteral("text");
+        stale.text = QString::fromUtf8("Bạn vừa kết bạn với Andy Tran");
+        stale.ts = 1700000001000LL;
+        QVERIFY(store.saveMessage(QStringLiteral("u-andy"), stale, actionListMsg));
+        store.setMetaValue(QStringLiteral("parse_version"), QStringLiteral("7"));
+
+        qint64 cursor = 0;
+        QSet<QString> touched;
+        const bool more = store.reparseStoredChunk(
+            [&](const QJsonObject& raw, bool isGroup, Zalos::Core::Models::MessageItem* out) {
+                *out = client.toMessageItemForTesting(raw, isGroup);
+                return true;
+            },
+            cursor, 50, touched);
+        QVERIFY(!more);
+        QVERIFY(touched.contains(QStringLiteral("u-andy")));
+        const auto reloaded = store.loadMessages(QStringLiteral("u-andy"), nullptr, 10);
+        QCOMPARE(reloaded.size(), 1);
+        QCOMPARE(reloaded.first().messageType, QStringLiteral("system"));
+    }
+
+    void testPhotoShareNoUrlLeak() {
+        using Zalos::Core::Network::sanitizeMediaCaption;
+        const QString cdnUrl = QStringLiteral("https://f1-zpg-r.zdn.vn/12345/photo.jpg");
+        QCOMPARE(sanitizeMediaCaption(cdnUrl, {cdnUrl}), QString());
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("www.example.com/pic.jpg")), QString());
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("f2-zpg-r.zdn.vn/abc/img.png")), QString());
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("Chuyến đi vui\n") + cdnUrl, {cdnUrl}),
+                 QStringLiteral("Chuyến đi vui"));
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("[Hình ảnh]")), QString());
+
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        const QJsonObject pcRec{
+            {"msgType", 2},
+            {"clientId", 101},
+            {"globalMsgId", "555"},
+            {"sendTime", 1700000005000LL},
+            {"senderUid", "u-peer"},
+            {"message", QJsonObject{
+                {"title", cdnUrl},
+                {"description", QStringLiteral("https://b1-zpg-r.zdn.vn/12345/thumb.jpg")},
+                {"href", cdnUrl},
+                {"thumb", QStringLiteral("https://b1-zpg-r.zdn.vn/12345/thumb.jpg")}
+            }}
+        };
+        const QJsonObject wire = Zalos::Core::Offline::PcBackup::toWire(pcRec);
+        QCOMPARE(wire.value(QStringLiteral("msgType")).toString(), QStringLiteral("chat.photo"));
+        const auto storedItem = client.toMessageItemForTesting(wire, false);
+        QCOMPARE(storedItem.messageType, QStringLiteral("image"));
+        QCOMPARE(storedItem.text, QString());
+
+        const QJsonObject rawPhoto{
+            {"msgId", "m-photo-1"},
+            {"uidFrom", "u-peer"},
+            {"idTo", "u-me"},
+            {"ts", "1700000006000"},
+            {"msgType", "chat.photo"},
+            {"content", QJsonObject{
+                {"title", cdnUrl},
+                {"description", QStringLiteral("f1-zpg-r.zdn.vn/12345/photo.jpg")},
+                {"href", cdnUrl},
+                {"thumb", QStringLiteral("https://b1-zpg-r.zdn.vn/12345/thumb.jpg")}
+            }}
+        };
+        const auto parsedPhoto = client.toMessageItemForTesting(rawPhoto, false);
+        QCOMPARE(parsedPhoto.messageType, QStringLiteral("image"));
+        QCOMPARE(parsedPhoto.text, QString());
+
+        using Zalos::Core::Models::MessageItem;
+        using Zalos::Core::Models::MessageModel;
+        MessageModel model;
+        MessageItem polluted1;
+        polluted1.id = QStringLiteral("p-1");
+        polluted1.senderId = QStringLiteral("u-peer");
+        polluted1.messageType = QStringLiteral("image");
+        polluted1.mediaUrl = cdnUrl;
+        polluted1.href = cdnUrl;
+        polluted1.text = cdnUrl;
+        polluted1.ts = 1700000007000LL;
+        MessageItem polluted2 = polluted1;
+        polluted2.id = QStringLiteral("p-2");
+        polluted2.text = QString();
+        polluted2.ts = 1700000008000LL;
+        model.loadConversation(QStringLiteral("u-peer"));
+        model.mergeMessages(QStringLiteral("u-peer"), {polluted1, polluted2});
+        QCOMPARE(model.data(model.index(0), MessageModel::TextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(0), MessageModel::RichTextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(0), MessageModel::MediaRunRole).toList().size(), 2);
+
+        client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Peer"), QString());
+        client.messageModel()->mergeMessages(QStringLiteral("u-peer"), {polluted1});
+        QSignalSpy fwdSpy(&client, &ZaloClient::forwardResult);
+        client.forwardMessage(QStringLiteral("u-target"), QStringLiteral("p-1"));
+        QTRY_VERIFY_WITH_TIMEOUT(fwdSpy.count() >= 1, 3000);
+        QCOMPARE(fwdSpy.last().at(1).toBool(), false);
+        client.selectConversation(QStringLiteral("u-target"), QStringLiteral("Target"), QString());
+        const int targetRows = client.messageModel()->rowCount();
+        if (targetRows > 0) {
+            const QModelIndex lastIdx = client.messageModel()->index(targetRows - 1);
+            QCOMPARE(client.messageModel()->data(lastIdx, MessageModel::StatusRole).toString(), QStringLiteral("failed"));
+            QVERIFY(client.messageModel()->data(lastIdx, MessageModel::MessageTypeRole).toString() != QStringLiteral("text"));
+        }
+
+        const QString androidPath = QStringLiteral(
+            "/storage/emulated/0/Android/data/com.zing.zalo/files/zalo/semicache/chat_small_file_dl/c793f4eb9608ffcb9ea38390a1305593.jpg");
+        const QString iosPath = QStringLiteral(
+            "/var/mobile/Containers/Data/Application/1234-ABCD/Library/Caches/zalo/photo.heic");
+        const QString contentUri = QStringLiteral("content://media/external/images/media/12345");
+        const QString winPath = QStringLiteral("C:\\Users\\Alice\\AppData\\Local\\ZaloPC\\cache\\img.png");
+
+        QCOMPARE(sanitizeMediaCaption(androidPath), QString());
+        QCOMPARE(sanitizeMediaCaption(iosPath), QString());
+        QCOMPARE(sanitizeMediaCaption(contentUri), QString());
+        QCOMPARE(sanitizeMediaCaption(winPath), QString());
+        QCOMPARE(sanitizeMediaCaption(androidPath + QStringLiteral("\nBiên lai chuyển khoản")),
+                 QStringLiteral("Biên lai chuyển khoản"));
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("Đi chơi 20/11/2026")),
+                 QStringLiteral("Đi chơi 20/11/2026"));
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("/help")), QStringLiteral("/help"));
+
+        const QJsonObject phonePhoto{
+            {"msgId", "m-photo-android"},
+            {"uidFrom", "u-peer"},
+            {"idTo", "u-me"},
+            {"ts", "1700000009000"},
+            {"msgType", "chat.photo"},
+            {"content", QJsonObject{
+                {"title", androidPath},
+                {"href", cdnUrl},
+                {"thumb", cdnUrl}
+            }}
+        };
+        const auto parsedPhonePhoto = client.toMessageItemForTesting(phonePhoto, false);
+        QCOMPARE(parsedPhonePhoto.messageType, QStringLiteral("image"));
+        QCOMPARE(parsedPhonePhoto.text, QString());
+
+        MessageItem phoneCached = parsedPhonePhoto;
+        phoneCached.text = androidPath;
+        model.mergeMessages(QStringLiteral("u-peer"), {phoneCached});
+        const int phoneRow = model.rowCount() - 1;
+        QCOMPARE(model.data(model.index(phoneRow), MessageModel::TextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(phoneRow), MessageModel::RichTextRole).toString(), QString());
+
+        const QJsonObject quotedPhonePhoto{
+            {"msgId", "m-quote-android"},
+            {"uidFrom", "u-me"},
+            {"idTo", "u-peer"},
+            {"ts", "1700000010000"},
+            {"msgType", "webchat"},
+            {"content", "Ok"},
+            {"quote", QJsonObject{
+                {"cliMsgType", 2},
+                {"msg", androidPath},
+                {"attach", QJsonObject{{"href", cdnUrl}, {"title", androidPath}}}
+            }}
+        };
+        const auto parsedQuote = client.toMessageItemForTesting(quotedPhonePhoto, false);
+        QVERIFY(!parsedQuote.quoteText.contains(QStringLiteral("/storage/emulated")));
+        QVERIFY(parsedQuote.quoteText == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText == QStringLiteral("[Photo]"));
+    }
+};
+
+int runChatMessagesTests(int argc, char** argv) {
+    TestSystemChatMessages test;
+    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "test_system_chat_messages.moc"

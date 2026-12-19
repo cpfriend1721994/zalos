@@ -1,0 +1,604 @@
+#include "test_system_chat_support.h"
+
+class TestSystemChatUnread : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { systemTestSetup(); }
+    void init() { systemTestPerTest(); }
+    void cleanupTestCase() { systemTestTeardown(); }
+
+    void testQuietMessageTypesSkipUnreadAndNotifications() {
+        ZaloClient client;
+        client.setMyUidForTesting("u-quiet-me");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        int n = 0;
+        auto msg = [&n, now](const QString& from, const QString& type, const QJsonValue& content) {
+            const QString id = QString::number(9900 + ++n);
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-quiet-me"},
+                               {"msgType", type}, {"content", content}, {"ts", QString::number(now - 1000 + n)}};
+        };
+        const QJsonObject web{{"title", "Fixture notice"}, {"href", ""}, {"params", "{}"}};
+        const QJsonArray cards{QJsonObject{{"title", "Fixture card"}, {"href", "https://example.com/a"}}};
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            msg("u-quiet-oa", "chat.webcontent", web), msg("u-quiet-oa", "chat.list.action", cards),
+            msg("u-quiet-oa", "chat.livelocation", QJsonObject{}), msg("u-quiet-oa", "chat.video.live.msg", QJsonObject{})},
+            false, false);
+        auto* model = client.conversationModel();
+        QCOMPARE(model->totalUnreadCount(), 0);
+        QCOMPARE(client.notificationsForTesting()->shownForTesting("thread:u-quiet-oa"), 0);
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("u-quiet-peer", "webchat", "fixture hello")},
+                                                            false, false);
+        QCOMPARE(model->totalUnreadCount(), 1);
+        QCOMPARE(client.notificationsForTesting()->shownForTesting("thread:u-quiet-peer"), 1);
+    }
+
+    void testGroupSeenSurvivesRestart() {
+        const QString owner = QStringLiteral("u-seen-owner");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(owner);
+            client.openOfflineCacheForTesting(owner);
+            client.applyGroupInfoForTesting(QJsonObject{{"g-seen", QJsonObject{{"name", "Fixture Seen Group"}, {"totalMember", 3}}}});
+            Zalos::Core::Models::ConversationItem conv;
+            conv.id = "g-seen";
+            conv.name = "Fixture Seen Group";
+            conv.isGroup = true;
+            QVERIFY(client.offlineStore()->saveConversation(conv));
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", "9961"}, {"cliMsgId", "9961"}, {"uidFrom", owner}, {"idTo", "g-seen"},
+                {"msgType", "webchat"}, {"content", "fixture group seen"},
+                {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, true, false);
+            QVERIFY(client.offlineStore()->recordGroupSeen("9961", "u-seen-a"));
+            QVERIFY(client.offlineStore()->recordGroupSeen("9961", "u-seen-b"));
+            QVERIFY(client.offlineStore()->recordGroupSeen("9961", "u-seen-a"));
+            Zalos::Core::Models::MessageItem resaved;
+            resaved.id = "9961";
+            resaved.senderId = owner;
+            resaved.isMine = true;
+            resaved.messageType = "webchat";
+            resaved.text = "fixture group seen";
+            resaved.ts = QDateTime::currentMSecsSinceEpoch();
+            QVERIFY(client.offlineStore()->saveMessage("g-seen", resaved,
+                QJsonObject{{"msgId", "9961"}, {"msgType", "webchat"}, {"content", "fixture group seen"}}, true));
+        }
+
+        ZaloClient restarted;
+        restarted.setMyUidForTesting(owner);
+        QVERIFY(restarted.openOfflineCacheForTesting(owner));
+        selectConversationSettled(restarted, "g-seen", "Fixture Seen Group", "");
+        auto* m = restarted.messageModel();
+        QCOMPARE(m->rowCount(), 1);
+        const QStringList seen = m->data(m->index(0), MessageModel::SeenUidsRole).toStringList();
+        QCOMPARE(seen.size(), 2);
+        QVERIFY(seen.contains("u-seen-a"));
+        QVERIFY(seen.contains("u-seen-b"));
+        QCOMPARE(m->data(m->index(0), MessageModel::StatusRole).toString(), QString("seen"));
+    }
+
+    void testUnreadCountAggregation() {
+        ConversationModel model;
+        int initialUnread = model.totalUnreadCount();
+        QVERIFY(initialUnread >= 0);
+
+        model.clearUnread("conv-1");
+        int afterClear = model.totalUnreadCount();
+        QVERIFY(afterClear <= initialUnread);
+
+        QSignalSpy unreadSpy(&model, &ConversationModel::unreadCountChanged);
+        model.clearUnread("conv-2");
+        QVERIFY(unreadSpy.isValid());
+    }
+
+    void testColdStartUnreadHintsAndOwnReplies() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QString owner = QStringLiteral("u-cold-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto incoming = [](const char* id, const char* from, int countUnread) {
+            QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                          {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                          {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+            if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
+            return m;
+        };
+        auto mine = [](const char* id, const char* to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.openOfflineCacheForTesting(owner);
+        ZS* session = client.apiClient()->session();
+        auto unread = [&client](const char* id) {
+            return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
+        };
+
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4101", "u-cold-a", 3)}}});
+        QTRY_COMPARE(unread("u-cold-a"), 3);
+
+        emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-b"}, {"lastMsgId", "4201"}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4201", "u-cold-b", 3)}}});
+        QTRY_COMPARE(unread("u-cold-b"), 0);
+
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4301", "u-cold-c", 0),
+                                                                        incoming("4302", "u-cold-c", 0)}}});
+        QTRY_COMPARE(unread("u-cold-c"), 0);
+        emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-cold-c"}, {"lastMsgId", "4300"}}});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("4303", "u-cold-c", 0)}}});
+        QTRY_COMPARE(unread("u-cold-c"), 3);
+
+        emit session->messagesReceived(QJsonArray{incoming("4401", "u-cold-d", 0), incoming("4402", "u-cold-d", 0)}, false, false);
+        QTRY_COMPARE(unread("u-cold-d"), 2);
+        emit session->messagesReceived(QJsonArray{mine("4403", "u-cold-d")}, false, false);
+        QTRY_COMPARE(unread("u-cold-d"), 0);
+        QCOMPARE(client.readPointForTesting("u-cold-d"), 4403ULL);
+        emit session->messagesReceived(QJsonArray{incoming("4402", "u-cold-d", 0)}, false, false);
+        QTRY_COMPARE(unread("u-cold-d"), 0);
+
+        emit session->messagesReceived(QJsonArray{incoming("4601", "u-cold-e", 0)}, false, false);
+        QTRY_COMPARE(unread("u-cold-e"), 1);
+        emit session->messagesReceived(QJsonArray{mine("4600", "u-cold-e")}, false, false);
+        QTRY_COMPARE(unread("u-cold-e"), 1);
+        QCOMPARE(client.readPointForTesting("u-cold-e"), 4600ULL);
+    }
+
+    void testColdStartClearUnreadsInSameResponseCountsStoredRows() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QString owner = QStringLiteral("u-cs2-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto incoming = [](const char* id, const char* from) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        auto mine = [](const char* id, const char* to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.openOfflineCacheForTesting(owner);
+        ZS* session = client.apiClient()->session();
+        auto unread = [&client](const char* id) {
+            return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
+        };
+        auto clearAt = [](const char* id, const char* point) {
+            return QJsonObject{{"idTo", id}, {"lastMsgId", point}};
+        };
+
+        client.ingestPreloadForTesting(QJsonObject{
+            {"msgs", QJsonArray{incoming("5101", "u-cs-a"), incoming("5102", "u-cs-a")}},
+            {"clearUnreads", QJsonArray{clearAt("u-cs-a", "5000")}}});
+        QTRY_COMPARE(unread("u-cs-a"), 2);
+        QCOMPARE(client.readPointForTesting("u-cs-a"), 5000ULL);
+
+        emit session->readPointsReceived(QJsonArray{clearAt("u-cs-b", "5200")});
+        client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("5199", "u-cs-b"), incoming("5201", "u-cs-b"),
+                                                                        incoming("5202", "u-cs-b")}}});
+        QTRY_COMPARE(unread("u-cs-b"), 2);
+
+        client.ingestPreloadForTesting(QJsonObject{
+            {"msgs", QJsonArray{incoming("5301", "u-cs-c"), incoming("5302", "u-cs-c")}},
+            {"clearUnreads", QJsonArray{clearAt("u-cs-c", "5302")}}});
+        QTRY_COMPARE(unread("u-cs-c"), 0);
+
+        emit session->messagesReceived(QJsonArray{incoming("5401", "u-cs-d"), incoming("5402", "u-cs-d")}, false, false);
+        QTRY_COMPARE(unread("u-cs-d"), 2);
+        emit session->messagesReceived(QJsonArray{mine("5403", "u-cs-d")}, false, false);
+        QTRY_COMPARE(unread("u-cs-d"), 0);
+        QCOMPARE(client.readPointForTesting("u-cs-d"), 5403ULL);
+        emit session->messagesReceived(QJsonArray{incoming("5402", "u-cs-d")}, false, false);
+        QTRY_COMPARE(unread("u-cs-d"), 0);
+    }
+
+    void testRestartUnreadStoredRowsAndLiveReplay() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QString owner = QStringLiteral("u-me");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto incoming = [](const char* id, const char* from, int countUnread) {
+            QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                          {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                          {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+            if (countUnread > 0) m.insert(QStringLiteral("paramsExt"), QJsonObject{{"countUnread", countUnread}});
+            return m;
+        };
+        auto mine = [](const char* id, const char* to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-me"}, {"idTo", to},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        auto unreadOf = [](ZaloClient& client, const char* id) {
+            return client.conversationModel()->conversation(QString::fromLatin1(id)).unreadCount;
+        };
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            ZS* session = client.apiClient()->session();
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rs-a"}, {"lastMsgId", "9100"}},
+                                                        QJsonObject{{"idTo", "u-rs-b"}, {"lastMsgId", "9200"}}});
+            emit session->messagesReceived(QJsonArray{incoming("9101", "u-rs-a", 0)}, false, false);
+            emit session->messagesReceived(QJsonArray{incoming("9201", "u-rs-b", 0)}, false, false);
+            QTRY_COMPARE(unreadOf(client, "u-rs-a"), 1);
+            QTRY_COMPARE(unreadOf(client, "u-rs-b"), 1);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            QTRY_COMPARE(unreadOf(client, "u-rs-a"), 1);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9102", "u-rs-a", 0)}}});
+            QTRY_COMPARE(unreadOf(client, "u-rs-a"), 2);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
+            QTRY_COMPARE(unreadOf(client, "u-rs-b"), 2);
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9202", "u-rs-b", 2)}}});
+            QTRY_COMPARE(unreadOf(client, "u-rs-b"), 2);
+        }
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            ZS* session = client.apiClient()->session();
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9302", "u-rs-c", 0)}}});
+            QTRY_COMPARE(unreadOf(client, "u-rs-c"), 0);
+            emit session->messagesReceived(QJsonArray{incoming("9301", "u-rs-c", 0), incoming("9302", "u-rs-c", 0)}, false, false);
+            QTRY_COMPARE(unreadOf(client, "u-rs-c"), 2);
+            emit session->messagesReceived(QJsonArray{incoming("9302", "u-rs-c", 0)}, false, false);
+            QTRY_COMPARE(unreadOf(client, "u-rs-c"), 2);
+
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9402", "u-rs-d", 0)}}});
+            QTRY_COMPARE(unreadOf(client, "u-rs-d"), 0);
+            emit session->messagesReceived(QJsonArray{incoming("9401", "u-rs-d", 0), incoming("9402", "u-rs-d", 0)}, false, false);
+            QTRY_COMPARE(unreadOf(client, "u-rs-d"), 2);
+
+            client.ingestPreloadForTesting(QJsonObject{{"msgs", QJsonArray{incoming("9502", "u-rs-e", 0)}}});
+            QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
+            emit session->messagesReceived(QJsonArray{mine("9503", "u-rs-e")}, false, false);
+            QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
+            emit session->messagesReceived(QJsonArray{incoming("9502", "u-rs-e", 0)}, false, false);
+            QTRY_COMPARE(unreadOf(client, "u-rs-e"), 0);
+        }
+    }
+
+    void testReadPointsPersistAndCoverLateMessages() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        const QJsonObject rp{{"idTo", "u-rp"}, {"lastMsgId", "1"}};
+        QCOMPARE(ZS::readPointsOf(QJsonObject{{"clearUnreads", QJsonArray{rp}}}).size(), 1);
+        QCOMPARE(ZS::readPointsOf(QJsonObject{{"clearUnreadInfo", QJsonArray{rp, rp}}}).size(), 2);
+        QCOMPARE(ZS::readPointsOf(QJsonObject{{"statusMap", QJsonObject{{"clearUnreads", QJsonArray{rp}}}}}).size(), 1);
+        QCOMPARE(ZS::readPointsOf(QJsonObject{{"data", QJsonObject{{"clearUnreadInfo", QJsonArray{rp}}}}}).size(), 1);
+        QVERIFY(ZS::readPointsOf(QJsonObject{{"msgs", QJsonArray{}}}).isEmpty());
+
+        const QString owner = QStringLiteral("u-rp-owner");
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            store.bindOwner(owner);
+        }
+        auto msg = [](const char* id, const char* from) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        {
+            ZaloClient client;
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            client.openOfflineCacheForTesting(owner);
+            ZS* session = client.apiClient()->session();
+
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-a"}, {"lastMsgId", "8802"}, {"isGroup", 0}}});
+            emit session->messagesReceived(QJsonArray{msg("8801", "u-rp-a"), msg("8802", "u-rp-a")}, false, false);
+            QCOMPARE(client.conversationModel()->conversation("u-rp-a").unreadCount, 0);
+            emit session->messagesReceived(QJsonArray{msg("8803", "u-rp-a")}, false, false);
+            QCOMPARE(client.conversationModel()->conversation("u-rp-a").unreadCount, 1);
+
+            emit session->messagesReceived(QJsonArray{msg("8811", "u-rp-b"), msg("8812", "u-rp-b")}, false, false);
+            QCOMPARE(client.conversationModel()->conversation("u-rp-b").unreadCount, 2);
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-b"}, {"lastMsgId", "8812"}}});
+            QCOMPARE(client.conversationModel()->conversation("u-rp-b").unreadCount, 0);
+
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-b"}, {"lastMsgId", "8805"}}});
+            QCOMPARE(client.readPointForTesting("u-rp-b"), 8812ULL);
+
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "g-rp-late"}, {"lastMsgId", "9901"}, {"isGroup", 1}}});
+            QCOMPARE(client.readPointForTesting("g-rp-late"), 9901ULL);
+            emit session->seenReceived("g-rp-late", "9907", "u-me", true);
+            QCOMPARE(client.readPointForTesting("g-rp-late"), 9907ULL);
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-sub"}, {"lastMsgId", "9"}, {"type", 2}, {"sct", 1}}});
+            QCOMPARE(client.readPointForTesting("u-rp-sub"), 0ULL);
+
+            emit session->messagesReceived(QJsonArray{msg("8821", "u-rp-oa"), msg("8822", "u-rp-oa")}, false, false);
+            QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 2);
+            emit session->readPointsReceived(QJsonArray{QJsonObject{{"idTo", "u-rp-oa"}, {"lastMsgId", "8821"}}});
+            QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 1);
+            client.selectConversation("u-rp-oa", "OA", "");
+            QCOMPARE(client.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
+            QCOMPARE(client.readPointForTesting("u-rp-oa"), 8822ULL);
+        }
+        {
+            ZaloClient reloaded;
+            reloaded.setMyUidForTesting(QStringLiteral("u-me"));
+            reloaded.openOfflineCacheForTesting(owner);
+            QCOMPARE(reloaded.readPointForTesting("u-rp-oa"), 8822ULL);
+            QCOMPARE(reloaded.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
+            emit reloaded.apiClient()->session()->readPointsReceived(
+                QJsonArray{QJsonObject{{"idTo", "u-rp-oa"}, {"lastMsgId", "8821"}}});
+            QCOMPARE(reloaded.conversationModel()->conversation("u-rp-oa").unreadCount, 0);
+        }
+        {
+            ZaloClient reloaded;
+            reloaded.setMyUidForTesting(QStringLiteral("u-me"));
+            reloaded.openOfflineCacheForTesting(owner);
+            QCOMPARE(reloaded.readPointForTesting("u-rp-b"), 8812ULL);
+            QCOMPARE(reloaded.readPointForTesting("g-rp-late"), 9907ULL);
+            QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-nonexistent"), 0), -1);
+            QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8802), 1);
+            QCOMPARE(reloaded.offlineStore()->countIncomingAfter(QStringLiteral("u-rp-a"), 8803), 0);
+            QCOMPARE(reloaded.messageModel()->threadSize(QStringLiteral("u-rp-a")), 0);
+            QTRY_COMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 1);
+            emit reloaded.apiClient()->session()->readPointsReceived(
+                QJsonArray{QJsonObject{{"idTo", "u-rp-a"}, {"lastMsgId", "8803"}, {"isGroup", 0}}});
+            QTRY_COMPARE(reloaded.conversationModel()->conversation(QStringLiteral("u-rp-a")).unreadCount, 0);
+            reloaded.offlineStore()->clearCache();
+            ZaloClient wiped;
+            wiped.openOfflineCacheForTesting(owner);
+            QCOMPARE(wiped.readPointForTesting("u-rp-b"), 0ULL);
+        }
+    }
+
+    void testReadChatUnreadPersistedForSubChat() {
+        const QString owner = QStringLiteral("u-subchat-owner");
+        const QString peer = QStringLiteral("u-subchat-oa");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+            store.bindOwner(owner);
+            Zalos::Core::Models::ConversationItem conv;
+            conv.id = peer;
+            conv.name = QStringLiteral("Z Business Fixture");
+            conv.lastMessage = QStringLiteral("Khuyen mai");
+            conv.lastTs = 1700000000000LL;
+            conv.unreadCount = 2;
+            QVERIFY(store.saveConversation(conv));
+        }
+
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        client.openOfflineCacheForTesting(owner);
+        QCOMPARE(client.conversationModel()->conversation(peer).unreadCount, 2);
+
+        selectConversationSettled(client, peer, QStringLiteral("Z Business Fixture"), QString());
+        QCOMPARE(client.conversationModel()->conversation(peer).unreadCount, 0);
+
+        const auto persisted = client.offlineStore()->loadConversations();
+        int reloadedUnread = -1;
+        for (const auto& c : persisted) {
+            if (c.id == peer) reloadedUnread = c.unreadCount;
+        }
+        QCOMPARE(reloadedUnread, 0);
+
+        client.offlineStore()->clearCache();
+    }
+
+    void testSeenWaitsUntilWindowIsViewed() {
+        using ZS = Zalos::Core::Network::ZaloSession;
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        ZS* session = client.apiClient()->session();
+        auto incoming = [](const char* id) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-view"}, {"idTo", "u-me"},
+                               {"msgType", "webchat"}, {"content", QStringLiteral("Fixture text")},
+                               {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}};
+        };
+        auto unread = [&client]() { return client.conversationModel()->conversation(QStringLiteral("u-view")).unreadCount; };
+
+        emit session->messagesReceived(QJsonArray{incoming("5101")}, false, false);
+        client.selectConversation(QStringLiteral("u-view"), QStringLiteral("Fixture Viewer"), QString());
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-view"));
+        QVERIFY(client.windowViewingForTesting());
+
+        client.setWindowViewing(false);
+        emit session->messagesReceived(QJsonArray{incoming("5102")}, false, false);
+        QTRY_COMPARE(unread(), 1);
+        QVERIFY(client.readPointForTesting(QStringLiteral("u-view")) < 5102ULL);
+
+        client.setWindowViewing(true);
+        QTRY_COMPARE(unread(), 0);
+        QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5102ULL);
+
+        emit session->messagesReceived(QJsonArray{incoming("5103")}, false, false);
+        QTRY_COMPARE(unread(), 0);
+        QCOMPARE(client.readPointForTesting(QStringLiteral("u-view")), 5103ULL);
+    }
+
+    void testUnreadReactionsOnOwnMessages() {
+        {
+            ZaloOfflineStore owner;
+            owner.bindOwner("u-rx-owner");
+            owner.clearCache();
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-rx-owner");
+        client.setMyUidForTesting("u-rx-owner");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9901"}, {"cliMsgId", "9901"}, {"uidFrom", "0"}, {"idTo", "u-rx-peer"},
+                        {"msgType", "webchat"}, {"content", "fixture own words"}, {"ts", QString::number(now - 5000)}},
+            QJsonObject{{"msgId", "9902"}, {"cliMsgId", "9902"}, {"uidFrom", "u-rx-peer"}, {"idTo", "u-rx-owner"},
+                        {"msgType", "webchat"}, {"content", "fixture peer words"}, {"ts", QString::number(now - 4000)}}},
+            false, false);
+        auto react = [now](const QString& target, const QString& icon, int rType, const QString& eventId) {
+            return QJsonObject{{"uidFrom", "u-rx-peer"}, {"idTo", "u-rx-owner"}, {"msgId", eventId},
+                               {"ts", QString::number(now)},
+                               {"content", QJsonObject{{"rIcon", icon}, {"rType", rType},
+                                                       {"rMsg", QJsonArray{QJsonObject{{"gMsgID", target}}}}}}};
+        };
+        client.selectConversation("u-rx-peer", QString(), QString());
+        QCOMPARE(client.currentUnreadReactionCount(), 0);
+
+        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-1"),
+                                                    react("9902", "/-heart", 5, "ev-2")}, false, true);
+        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        QCOMPARE(client.nextUnreadReactionMsgId(), QStringLiteral("9901"));
+        QVERIFY(!client.currentUnreadReactionIcon().isEmpty());
+
+        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-1")}, false, false);
+        client.handleReactionsForTesting(QJsonArray{react("9901", "/-strong", 3, "ev-3")}, false, false);
+        QCOMPARE(client.currentUnreadReactionCount(), 1);
+
+        client.handleReactionsForTesting(QJsonArray{react("9901", "", -1, "ev-4")}, false, true);
+        QCOMPARE(client.currentUnreadReactionCount(), 0);
+
+        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-5")}, false, false);
+        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        client.markReactionsSeen("9901");
+        QCOMPARE(client.currentUnreadReactionCount(), 0);
+        QVERIFY(client.offlineStore()->unreadReactionsOf("u-rx-peer").isEmpty());
+
+        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-6")}, false, false);
+        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        QCOMPARE(client.offlineStore()->messageText("9901"), QStringLiteral("fixture own words"));
+        client.markReactionsSeen("9901");
+
+        QJsonObject cliReact{
+            {"uidFrom", "u-rx-peer"}, {"idTo", "u-rx-owner"}, {"msgId", "ev-cli-1"}, {"ts", QString::number(now)},
+            {"content", QJsonObject{{"rIcon", "/-strong"}, {"rType", 3},
+                                    {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "0"}, {"cMsgID", "9901"}}}}}}
+        };
+        client.handleReactionsForTesting(QJsonArray{cliReact}, false, true);
+        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        QCOMPARE(client.nextUnreadReactionMsgId(), QStringLiteral("9901"));
+        QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("reaction:u-rx-peer:9901")), 2);
+        client.markReactionsSeen("9901");
+
+        client.handleReactionsForTesting(QJsonArray{react("8456208657318", ":>", 0, "ev-uncached-1")}, false, true);
+        QCOMPARE(client.currentUnreadReactionCount(), 1);
+        QCOMPARE(client.nextUnreadReactionMsgId(), QStringLiteral("8456208657318"));
+        QCOMPARE(client.notificationsForTesting()->shownForTesting(QStringLiteral("reaction:u-rx-peer:8456208657318")), 1);
+        client.markReactionsSeen("8456208657318");
+
+        client.handleReactionsForTesting(QJsonArray{react("9901", "/-heart", 5, "ev-7")}, false, false);
+        client.offlineStore()->deleteMessage("9901");
+        QVERIFY(client.offlineStore()->unreadReactionsOf("u-rx-peer").isEmpty());
+        QVERIFY(client.offlineStore()->messageText("9901").isEmpty());
+    }
+
+    void testUnreadMarkerDraftsAndNavigation() {
+        MessageModel model;
+        model.loadConversation("c-unread");
+        QSignalSpy incoming(&model, &MessageModel::incomingAppended);
+        QVector<MessageItem> items;
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 100000;
+        for (int i = 0; i < 6; ++i) {
+            MessageItem m;
+            m.id = QStringLiteral("m%1").arg(i);
+            m.text = QStringLiteral("t%1").arg(i);
+            m.ts = base + i * 1000;
+            m.isMine = (i == 2);
+            m.senderId = m.isMine ? "me" : "peer";
+            items.append(m);
+        }
+        model.mergeMessages("c-unread", items);
+        QCOMPARE(incoming.count(), 1);
+        QCOMPARE(incoming.first().first().toInt(), 5);
+        model.setUnreadMarker("c-unread", 3);
+        QCOMPARE(model.unreadMarkerRow(), 3);
+        QVERIFY(model.data(model.index(3), MessageModel::UnreadMarkerRole).toBool());
+        QVERIFY(!model.data(model.index(4), MessageModel::UnreadMarkerRole).toBool());
+        model.clearUnreadMarker();
+        QCOMPARE(model.unreadMarkerRow(), -1);
+
+        model.loadConversation("c-late");
+        model.setUnreadMarker("c-late", 1);
+        QCOMPARE(model.unreadMarkerRow(), -1);
+        MessageItem late;
+        late.id = "late-1";
+        late.ts = base;
+        late.senderId = "peer";
+        model.mergeMessages("c-late", {late});
+        QCOMPARE(model.unreadMarkerRow(), 0);
+
+        ZaloClient client;
+        auto* session = client.apiClient()->session();
+        const QString ts = QString::number(QDateTime::currentMSecsSinceEpoch());
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9201"}, {"uidFrom", "u-d1"}, {"idTo", "0"}, {"msgType", "webchat"}, {"content", "a"}, {"ts", ts}},
+            QJsonObject{{"msgId", "9202"}, {"uidFrom", "u-d2"}, {"idTo", "0"}, {"msgType", "webchat"}, {"content", "b"}, {"ts", ts}}},
+            false, false);
+        client.setMyUidForTesting("u-fixture-owner");
+        auto* convs = client.conversationModel();
+        client.setDraft("u-d1", QString::fromUtf8("viết dở"));
+        QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
+        int row = -1;
+        for (int r = 0; r < convs->rowCount(); ++r)
+            if (convs->data(convs->index(r), ConversationModel::IdRole).toString() == "u-d1") row = r;
+        QVERIFY(row >= 0);
+        QCOMPARE(convs->data(convs->index(row), ConversationModel::DraftRole).toString(), QString::fromUtf8("viết dở"));
+        convs->clearDrafts();
+        client.reloadDraftsForTesting();
+        QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
+        client.selectConversation("u-d1", "D1", "");
+        client.sendMessage("gửi rồi");
+        QCOMPARE(client.draftFor("u-d1"), QString());
+        client.reloadDraftsForTesting();
+        QCOMPARE(client.draftFor("u-d1"), QString());
+
+        const QString first = convs->data(convs->index(0), ConversationModel::IdRole).toString();
+        const QString second = convs->data(convs->index(1), ConversationModel::IdRole).toString();
+        client.selectConversation(first, "", "");
+        client.selectAdjacentConversation(1);
+        QCOMPARE(client.currentConversationId(), second);
+        client.selectAdjacentConversation(-1);
+        QCOMPARE(client.currentConversationId(), first);
+        client.selectAdjacentConversation(-1);
+        QCOMPARE(client.currentConversationId(), first);
+
+        client.setDraft("u-d2", QString::fromUtf8("nháp mở lần đầu"));
+        client.selectConversation("u-d2", "D2", "");
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ChatArea"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> chatObj(comp.create());
+        QVERIFY(chatObj != nullptr);
+        QCOMPARE(chatObj->property("draftConvId").toString(), QStringLiteral("u-d2"));
+        auto* inputObj = chatObj->findChild<QObject*>(QStringLiteral("msgInput"));
+        QVERIFY(inputObj != nullptr);
+        QCOMPARE(inputObj->property("text").toString(), QString::fromUtf8("nháp mở lần đầu"));
+    }
+};
+
+int runChatUnreadTests(int argc, char** argv) {
+    TestSystemChatUnread test;
+    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "test_system_chat_unread.moc"

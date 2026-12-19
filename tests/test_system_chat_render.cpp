@@ -1,0 +1,690 @@
+#include "test_system_chat_support.h"
+
+class TestSystemChatRender : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { systemTestSetup(); }
+    void init() { systemTestPerTest(); }
+    void cleanupTestCase() { systemTestTeardown(); }
+
+    void testUiFontNeverFallsBackToEmojiFamily() {
+        using Zalos::Core::Platform::ThemeManager;
+        const QString emojiFamily = ThemeManager::registerEmojiFallbackFont();
+        const QString fallback = ThemeManager::fallbackUiFamily();
+        QVERIFY(!fallback.isEmpty());
+        QVERIFY(ThemeManager::isUsableUiFamily(fallback));
+        QVERIFY(ThemeManager::isEmojiOrSymbolFamily(QStringLiteral("Noto Color Emoji")));
+        QVERIFY(ThemeManager::isEmojiOrSymbolFamily(QStringLiteral("Symbol")));
+        QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(fallback));
+        if (!emojiFamily.isEmpty()) {
+            QVERIFY(ThemeManager::isEmojiOrSymbolFamily(emojiFamily));
+            QVERIFY(!ThemeManager::isUsableUiFamily(emojiFamily));
+        }
+        QVERIFY(ThemeManager::installedFamilyName(QStringLiteral("Fixture Missing Sans")).isEmpty());
+        QVERIFY(!ThemeManager::isUsableUiFamily(QStringLiteral("Fixture Missing Sans")));
+
+        const auto onlyFixture = [](const QString& f) { return f == QLatin1String("Fixture Sans"); };
+        QCOMPARE(ThemeManager::chooseUiFont({QString(), QStringLiteral("Fixture Sans Medium 12")}, onlyFixture,
+                                            QStringLiteral("Fallback")), QStringLiteral("Fixture Sans"));
+        QCOMPARE(ThemeManager::chooseUiFont({QStringLiteral("Fixture Mono,10,-1"), QStringLiteral("Fixture Sans")},
+                                            onlyFixture, QStringLiteral("Fallback")), QStringLiteral("Fixture Sans"));
+        QCOMPARE(ThemeManager::chooseUiFont({QStringLiteral("Ubuntu,12,-1,5,500,0,0,0,0,0,0,0,0,0,0,1,Medium")},
+                                            onlyFixture, QStringLiteral("Fallback")), QStringLiteral("Fallback"));
+
+        QFont::insertSubstitution(QStringLiteral("Fixture Missing Sans"), emojiFamily.isEmpty() ? fallback : emojiFamily);
+        const QString resolved = ThemeManager::resolveFontSpecForTesting(QStringLiteral("Fixture Missing Sans,12,-1,5,500"));
+        QCOMPARE(resolved, fallback);
+        QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(resolved));
+
+        QSettings settings;
+        const QVariant savedDesktop = settings.value("appearance/cachedDesktopFont");
+        settings.setValue("appearance/cachedSystemFont", emojiFamily.isEmpty() ? QStringLiteral("Zalos Color Emoji") : emojiFamily);
+        settings.setValue("appearance/cachedDesktopFont", emojiFamily.isEmpty() ? QStringLiteral("Zalos Color Emoji") : emojiFamily);
+        settings.sync();
+        {
+            ThemeManager tm;
+            QVERIFY(!tm.systemFontFamily().isEmpty());
+            QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(tm.systemFontFamily()));
+            QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(QGuiApplication::font().family()));
+        }
+        settings.sync();
+        QVERIFY(!settings.contains("appearance/cachedSystemFont"));
+        QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(settings.value("appearance/cachedDesktopFont").toString()));
+        if (savedDesktop.isValid()) settings.setValue("appearance/cachedDesktopFont", savedDesktop);
+        else settings.remove("appearance/cachedDesktopFont");
+    }
+
+    void testUserFontChoice() {
+        QSettings settings;
+        const QVariant saved = settings.value("appearance/fontFamily");
+        auto restore = qScopeGuard([&settings, saved]() {
+            if (saved.isValid()) settings.setValue("appearance/fontFamily", saved);
+            else settings.remove("appearance/fontFamily");
+        });
+        settings.remove("appearance/fontFamily");
+        const QString fallback = ThemeManager::fallbackUiFamily();
+
+        ThemeManager tm;
+        QVERIFY(tm.fontChoice().isEmpty());
+        QCOMPARE(tm.defaultFontFamily(), fallback);
+        QCOMPARE(tm.systemFontFamily(), fallback);
+
+        const QStringList families = tm.availableFontFamilies();
+        QVERIFY(!families.isEmpty());
+        QVERIFY(!families.contains(fallback, Qt::CaseInsensitive));
+        for (const char* alias : {"Sans Serif", "Serif", "Monospace", "Sans", "Mono"})
+            QVERIFY2(!families.contains(QString::fromLatin1(alias), Qt::CaseInsensitive), alias);
+        for (const QString& family : families) {
+            QVERIFY2(ThemeManager::isUsableUiFamily(family), qPrintable(family));
+            QVERIFY(!family.startsWith(QLatin1Char('.')));
+        }
+        for (int i = 1; i < families.size(); ++i)
+            QVERIFY(QString::compare(families[i - 1], families[i], Qt::CaseInsensitive) < 0);
+        QStringList withDefault = families;
+        withDefault << fallback;
+        for (const QString& family : families)
+            QCOMPARE(ThemeManager::baseFontFamily(family, withDefault), family);
+        const QStringList fixtureFamilies{QStringLiteral("Fixture Sans"), QStringLiteral("Fixture Sans Mono"),
+                                          QStringLiteral("Fixture Round")};
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans Mono Condensed Black"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans Mono"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans Extra Bold"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans SemiCondensed"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Sans Display"), fixtureFamilies),
+                 QStringLiteral("Fixture Sans Display"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Round Light"), fixtureFamilies),
+                 QStringLiteral("Fixture Round"));
+        QCOMPARE(ThemeManager::baseFontFamily(QStringLiteral("Fixture Serif Light"), fixtureFamilies),
+                 QStringLiteral("Fixture Serif Light"));
+
+        QSignalSpy choiceSpy(&tm, &ThemeManager::fontChoiceChanged);
+        const QString custom = families.first();
+        tm.setFontChoice(custom);
+        QCOMPARE(choiceSpy.count(), 1);
+        QCOMPARE(tm.systemFontFamily(), custom);
+        QCOMPARE(QGuiApplication::font().family(), custom);
+        QCOMPARE(settings.value("appearance/fontFamily").toString(), custom);
+        {
+            ThemeManager reloaded;
+            QCOMPARE(reloaded.fontChoice(), custom);
+            QCOMPARE(reloaded.systemFontFamily(), custom);
+        }
+
+        tm.setFontChoice(QStringLiteral("Fixture Missing Sans"));
+        QCOMPARE(tm.systemFontFamily(), fallback);
+
+        tm.setFontChoice(ThemeManager::desktopFontChoice());
+        QVERIFY(!tm.desktopFontFamily().isEmpty());
+        QCOMPARE(tm.systemFontFamily(), tm.desktopFontFamily());
+
+        tm.setFontChoice(QString());
+        QCOMPARE(tm.systemFontFamily(), fallback);
+        QVERIFY(!settings.contains("appearance/fontFamily"));
+    }
+
+    void testRenderProfileDecisions() {
+        using RP = Zalos::Core::Platform::RenderProfile;
+        RP::Inputs fresh;
+        fresh.hasRenderNode = true;
+        fresh.gpuVendor = "0x1002";
+        fresh.mesaVulkanIcd = true;
+        fresh.qtHasVulkan = true;
+        QCOMPARE(RP::decide(fresh).backend, RP::Backend::Software);
+        QVERIFY(!RP::decide(fresh).guarded());
+
+        RP::Inputs vm;
+        vm.hardwareAcceleration = true;
+        vm.memTotalKb = 8LL * 1024 * 1024;
+        vm.cpuCores = 8;
+        QCOMPARE(RP::decide(vm).backend, RP::Backend::Software);
+        QVERIFY(!RP::decide(vm).basicRenderLoop);
+
+        RP::Inputs amd = vm;
+        amd.hasRenderNode = true;
+        amd.gpuVendor = "0x1002";
+        amd.mesaVulkanIcd = true;
+        amd.qtHasVulkan = true;
+        QCOMPARE(RP::decide(amd).backend, RP::Backend::Vulkan);
+        QVERIFY(RP::decide(amd).guarded());
+        amd.vulkanFailedBefore = true;
+        QCOMPARE(RP::decide(amd).backend, RP::Backend::Default);
+
+        RP::Inputs nvidia = vm;
+        nvidia.hasRenderNode = true;
+        nvidia.gpuVendor = "0x10de";
+        QCOMPARE(RP::decide(nvidia).backend, RP::Backend::Default);
+
+        RP::Inputs small = amd;
+        small.vulkanFailedBefore = false;
+        small.memTotalKb = 2LL * 1024 * 1024;
+        QVERIFY(RP::decide(small).basicRenderLoop);
+
+        RP::Inputs forced = vm;
+        forced.override = "opengl";
+        QCOMPARE(RP::decide(forced).backend, RP::Backend::OpenGL);
+        QVERIFY(!RP::decide(forced).guarded());
+
+        RP::Inputs sw = amd;
+        sw.vulkanFailedBefore = false;
+        sw.hardwareAcceleration = false;
+        QCOMPARE(RP::decide(sw).backend, RP::Backend::Software);
+        sw.hardwareFailed = "opengl";
+        QVERIFY(RP::decide(sw).reason.contains("software fallback"));
+        sw.override = "vulkan";
+        QCOMPARE(RP::decide(sw).backend, RP::Backend::Vulkan);
+
+        RP::Inputs wl = amd;
+        wl.vulkanFailedBefore = false;
+        wl.wayland = true;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Default);
+        QVERIFY(RP::decide(wl).reason.contains("Wayland"));
+        wl.backendChoice = "vulkan";
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Vulkan);
+        QVERIFY(RP::decide(wl).guarded());
+        wl.vulkanProbeFailed = true;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Software);
+        QVERIFY(!RP::decide(wl).guarded());
+        wl.vulkanProbeFailed = false;
+        wl.vulkanFailedBefore = true;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Software);
+        wl.vulkanFailedBefore = false;
+        wl.qtHasVulkan = false;
+        QCOMPARE(RP::decide(wl).backend, RP::Backend::Software);
+        RP::Inputs probeFailed = amd;
+        probeFailed.vulkanFailedBefore = false;
+        probeFailed.vulkanProbeFailed = true;
+        QCOMPARE(RP::decide(probeFailed).backend, RP::Backend::Default);
+        QVERIFY(RP::decide(probeFailed).reason.contains("check failed"));
+        RP::Inputs gl = amd;
+        gl.vulkanFailedBefore = false;
+        gl.backendChoice = "opengl";
+        QCOMPARE(RP::decide(gl).backend, RP::Backend::OpenGL);
+        RP::Inputs nv = nvidia;
+        nv.qtHasVulkan = true;
+        nv.backendChoice = "vulkan";
+        QCOMPARE(RP::decide(nv).backend, RP::Backend::Vulkan);
+    }
+
+    void testChatScrollbarDragIsNotPulledBack() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setComposerCompact(false);
+        client.setLoggedInForTesting(true);
+        QImage pic(480, 640, QImage::Format_RGB32);
+        pic.fill(qRgb(90, 120, 160));
+        const QString picPath = QDir::temp().filePath("zalos-scroll-photo.png");
+        pic.save(picPath);
+        QFile picFile(picPath);
+        QVERIFY(picFile.open(QIODevice::ReadOnly));
+        const QByteArray picBytes = picFile.readAll();
+        TestSupport::LoopbackApi photoServer([picBytes](const TestSupport::LoopbackApi::Request&) { return picBytes; });
+        const QString picUrl = photoServer.baseUrl() + QStringLiteral("/scroll-photo.png");
+        auto* session = client.apiClient()->session();
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
+        QJsonArray msgs;
+        for (int i = 0; i < 160; ++i) {
+            const bool mine = i % 3 == 0;
+            const QString id = QString::number(50000 + i);
+            QJsonValue content = QString::fromUtf8("Fixture line %1 ").arg(i).repeated(1 + (i * 7) % 9);
+            QString type = QStringLiteral("webchat");
+            if (i % 11 == 5) {
+                type = QStringLiteral("chat.photo");
+                content = QJsonObject{{"thumb", picUrl}, {"href", picUrl}, {"title", ""}};
+            }
+            msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", mine ? "0" : "u-scroll"},
+                                    {"idTo", mine ? "u-scroll" : "u-me"}, {"msgType", type}, {"content", content},
+                                    {"ts", QString::number(base + qint64(i) * 60000)}});
+        }
+        client.setUserForTesting("u-scroll", "Fixture Scroll", "");
+        emit session->messagesReceived(msgs, false, true);
+        client.selectConversation("u-scroll", "Fixture Scroll", "");
+        client.setMyUidForTesting("u-me");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>("messageList");
+        QVERIFY(list != nullptr);
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+
+        auto* bar = window->findChild<QQuickItem*>("messageScrollBar");
+        QVERIFY(bar != nullptr);
+        const double start = list->property("contentY").toDouble();
+        const double size = bar->property("size").toDouble();
+        const QPointF barTop = bar->mapToScene(QPointF(bar->width() / 2, 0));
+        QPoint grab = (barTop + QPointF(0, bar->height() * (1.0 - size / 2))).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, grab);
+        for (int step = 1; step <= 10; ++step) {
+            grab.ry() -= 20;
+            QTest::mouseMove(window, grab);
+            QTest::qWait(40);
+        }
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, grab);
+        auto* datePill = window->findChild<QQuickItem*>("floatingDatePill");
+        QVERIFY(datePill != nullptr);
+        QVERIFY(!datePill->property("label").toString().isEmpty());
+        QTest::qWait(1200);
+        const double afterDrag = list->property("contentY").toDouble();
+        QVERIFY2(!list->property("atYEnd").toBool(),
+                 qPrintable(QStringLiteral("scrollbar drag pulled back: start %1 now %2").arg(start).arg(afterDrag)));
+        QVERIFY(!list->property("stickToBottom").toBool());
+
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+        QVERIFY(list->property("stickToBottom").toBool());
+        QTRY_VERIFY(!datePill->property("shown").toBool());
+
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+        list->setProperty("contentY", list->property("contentY").toDouble() - 30);
+        QVERIFY2(!list->property("stickToBottom").toBool(), "a 30 px scroll up (one wheel notch) must stop following");
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+
+        QQuickItem* chatArea = window->findChild<QQuickItem*>("chatArea");
+        QVERIFY(chatArea != nullptr);
+        chatArea->setProperty("searchHits", QStringList{QStringLiteral("50000")});
+        chatArea->setProperty("searchCursor", 0);
+        QMetaObject::invokeMethod(chatArea, "showSearchHit");
+        QVERIFY(!chatArea->property("searchFocusId").toString().isEmpty());
+        QTRY_VERIFY(!list->property("stickToBottom").toBool());
+        chatArea->setProperty("searchHits", QStringList{});
+        chatArea->setProperty("searchCursor", -1);
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+
+        const QPointF center = list->mapToScene(QPointF(list->width() / 2, list->height() / 2));
+        ulong stamp = 5000;
+        for (int n = 0; n < 3; ++n) {
+            QWheelEvent notch(center, window->mapToGlobal(center), QPoint(0, 0), QPoint(0, 120), Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+            notch.setTimestamp(stamp += 40);
+            QCoreApplication::sendEvent(window, &notch);
+            QTest::qWait(40);
+        }
+        QTest::qWait(400);
+        QVERIFY2(!list->property("stickToBottom").toBool(), "a wheel scroll up must stop following the bottom");
+        const QString lateId = QStringLiteral("59999");
+        emit session->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", lateId}, {"cliMsgId", lateId}, {"uidFrom", "u-scroll"}, {"idTo", "u-me"}, {"msgType", "chat.photo"},
+            {"content", QJsonObject{{"thumb", picUrl}, {"href", picUrl}, {"title", ""}}},
+            {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, false, true);
+        QTest::qWait(1500);
+        QVERIFY2(!list->property("atYEnd").toBool(), "a wheel scroll up was pulled back to the end");
+
+        auto dragsPanel = [window](const char* barName, const char* viewName) {
+            QQuickItem* bar = nullptr;
+            QQuickItem* view = nullptr;
+            QTRY_VERIFY_WITH_TIMEOUT((bar = window->findChild<QQuickItem*>(barName)) != nullptr, 3000);
+            QTRY_VERIFY_WITH_TIMEOUT((view = window->findChild<QQuickItem*>(viewName)) != nullptr, 3000);
+            auto* flick = qvariant_cast<QQuickItem*>(view->property("contentItem"));
+            QVERIFY(flick != nullptr);
+            QTRY_VERIFY2(bar->property("size").toDouble() < 0.95, barName);
+            const double before = flick->property("contentY").toDouble();
+            QPoint grab = bar->mapToScene(QPointF(bar->width() / 2, 6)).toPoint();
+            QTest::mouseMove(window, grab);
+            QTest::qWait(60);
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, grab);
+            for (int step = 1; step <= 8; ++step) {
+                grab.ry() += 15;
+                QTest::mouseMove(window, grab);
+                QTest::qWait(30);
+            }
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, grab);
+            QTest::qWait(100);
+            QVERIFY2(flick->property("contentY").toDouble() > before + 20,
+                     qPrintable(QStringLiteral("%1 drag did not scroll").arg(QString::fromLatin1(barName))));
+        };
+        window->resize(1100, 520);
+        TestSupport::waitForUiSettled(window, 200);
+        client.ui()->setShowConversationInfo(true);
+        TestSupport::waitForUiSettled(window, 400);
+        dragsPanel("infoScrollBar", "infoScroll");
+        client.ui()->setShowConversationInfo(false);
+        QTest::qWait(100);
+        window->resize(1100, 440);
+        TestSupport::waitForUiSettled(window, 200);
+        client.openSettings(QStringLiteral("privacy"));
+        TestSupport::waitForUiSettled(window, 400);
+        dragsPanel("settingsScrollBar", "settingsScroll");
+        client.ui()->setShowSettingsModal(false);
+        QTest::qWait(100);
+        client.openSettings(QStringLiteral("sync:backup"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("backupSectionTitle") != nullptr);
+        {
+            auto* scroll = window->findChild<QQuickItem*>("settingsScroll");
+            QVERIFY(scroll != nullptr);
+            QObject* flick = scroll->property("contentItem").value<QObject*>();
+            QVERIFY(flick != nullptr);
+            QTRY_VERIFY(flick->property("contentY").toDouble() > 0);
+        }
+        client.ui()->setShowSettingsModal(false);
+        QTest::qWait(100);
+        {
+            auto* stickerBtn = window->findChild<QQuickItem*>("composerStickerButton");
+            auto* emojiBtn = window->findChild<QQuickItem*>("composerEmojiButton");
+            QVERIFY(stickerBtn != nullptr);
+            QVERIFY(emojiBtn != nullptr);
+            QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 1));
+            QTRY_VERIFY(chatArea->property("emojiPickerOpen").toBool());
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 1);
+            QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 0));
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 0);
+            auto* gifBtn = window->findChild<QQuickItem*>("composerGifButton");
+            QVERIFY(gifBtn != nullptr);
+            QVERIFY(emojiBtn->mapToScene(QPointF(0, 0)).x() < stickerBtn->mapToScene(QPointF(0, 0)).x());
+            QVERIFY(stickerBtn->mapToScene(QPointF(0, 0)).x() < gifBtn->mapToScene(QPointF(0, 0)).x());
+            QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, 2));
+            QCOMPARE(chatArea->property("emojiPickerTab").toInt(), 2);
+            chatArea->setProperty("emojiPickerOpen", false);
+            QTest::qWait(100);
+        }
+
+        window->resize(1100, 700);
+        TestSupport::waitForUiSettled(window, 200);
+        QSignalSpy hitsSpy(&client, &ZaloClient::conversationHitsReady);
+        client.requestConversationHits(QStringLiteral("Fixture line 12"));
+        QTRY_COMPARE(hitsSpy.count(), 1);
+        const QVariantList hits = hitsSpy.takeFirst().at(0).toList();
+        QVERIFY(hits.size() >= 2);
+        for (int i = 1; i < hits.size(); ++i)
+            QVERIFY(hits.at(i - 1).toMap().value("ts").toLongLong() <= hits.at(i).toMap().value("ts").toLongLong());
+        for (const QVariant& v : hits) {
+            const QVariantMap hit = v.toMap();
+            QVERIFY(hit.value("text").toString().contains(QStringLiteral("12")));
+            QVERIFY(!hit.value("senderName").toString().isEmpty());
+        }
+        QMetaObject::invokeMethod(chatArea, "openSearch");
+        auto* searchInput = window->findChild<QQuickItem*>("inChatSearchInput");
+        QVERIFY(searchInput != nullptr);
+        searchInput->setProperty("text", QStringLiteral("Fixture line 12"));
+        QTRY_COMPARE(chatArea->property("searchHits").toStringList().size(), int(hits.size()));
+        auto* resultsButton = window->findChild<QQuickItem*>("searchResultsButton");
+        QVERIFY(resultsButton != nullptr);
+        QTRY_VERIFY(resultsButton->isVisible());
+        TestSupport::waitForUiSettled(window, 300);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          resultsButton->mapToScene(QPointF(resultsButton->width() / 2, resultsButton->height() / 2)).toPoint());
+        auto* resultsList = window->findChild<QQuickItem*>("searchResultsList");
+        QTRY_VERIFY(resultsList != nullptr && resultsList->isVisible());
+        QTRY_COMPARE(resultsList->property("count").toInt(), int(hits.size()));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_chat_search_results.png"));
+        const int last = int(hits.size()) - 1;
+        QVERIFY(QMetaObject::invokeMethod(resultsList, "positionViewAtEnd"));
+        QTest::qWait(100);
+        QQuickItem* lastRow = nullptr;
+        for (QQuickItem* child : resultsList->property("contentItem").value<QQuickItem*>()->childItems()) {
+            if (child->property("index").toInt() == last && child->isVisible()) lastRow = child;
+        }
+        QVERIFY(lastRow != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          lastRow->mapToScene(QPointF(lastRow->width() / 2, lastRow->height() / 2)).toPoint());
+        QTRY_VERIFY(!resultsList->isVisible());
+        QCOMPARE(chatArea->property("searchCursor").toInt(), 0);
+        QCOMPARE(chatArea->property("searchFocusId").toString(), hits.first().toMap().value("msgId").toString());
+        QCOMPARE(chatArea->property("flashMsgId").toString(), hits.first().toMap().value("msgId").toString());
+        QMetaObject::invokeMethod(chatArea, "closeSearch");
+        auto flashOpacity = [window]() {
+            qreal top = 0;
+            QList<QQuickItem*> pending{window->contentItem()};
+            while (!pending.isEmpty()) {
+                QQuickItem* item = pending.takeLast();
+                if (item->objectName() == QLatin1String("messageFlash") && item->isVisible()) top = qMax(top, item->opacity());
+                pending.append(item->childItems());
+            }
+            return top;
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(flashOpacity(), qreal(0), 3000);
+        const QString globalId = hits.at(hits.size() / 2).toMap().value("msgId").toString();
+        client.openMessageFromSearch(QStringLiteral("u-scroll"), globalId);
+        QTRY_COMPARE(chatArea->property("foundMsgId").toString(), globalId);
+        QCOMPARE(chatArea->property("flashMsgId").toString(), globalId);
+        QTRY_VERIFY_WITH_TIMEOUT(flashOpacity() > 0.3, 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(flashOpacity(), qreal(0), 3000);
+        QTRY_VERIFY(chatArea->property("flashMsgId").toString().isEmpty());
+        QCOMPARE(chatArea->property("foundMsgId").toString(), globalId);
+        QMetaObject::invokeMethod(chatArea, "openSearch");
+        QVERIFY(chatArea->property("foundMsgId").toString().isEmpty());
+        QMetaObject::invokeMethod(chatArea, "closeSearch");
+    }
+
+    void testChatBackgroundModes() {
+        {
+            QSettings settings;
+            settings.remove("settings/chatBackgroundMode");
+            settings.remove("settings/chatBackgroundImage");
+            settings.remove("settings/useAvatarAsChatBackground");
+            settings.setValue("settings/chatBackgroundMode", "background");
+        }
+        ZaloClient client;
+        QCOMPARE(client.chatBackgroundMode(), QString("none"));
+        QCOMPARE(client.currentConversationBackground(), QString());
+
+        QCOMPARE(ZaloClient::backgroundOf({{"cover", "https://x/cover.jpg"},
+                                           {"bgavatar", "https://x/bg.jpg"}}),
+                 QString("https://x/cover.jpg"));
+        QCOMPARE(ZaloClient::backgroundOf({{"avatar", "https://x/av.jpg"},
+                                           {"bgavatar", "https://x/bg.jpg"}}),
+                 QString("https://x/bg.jpg"));
+        QCOMPARE(ZaloClient::backgroundOf({{"avt", "https://x/avt.jpg"},
+                                           {"fullAvt", "https://x/full.jpg"}}),
+                 QString("https://x/full.jpg"));
+        QCOMPARE(ZaloClient::backgroundOf({{"avatar", "https://x/av.jpg"}}),
+                 QString("https://cover-talk.zadn.vn/default"));
+
+        QSignalSpy bgSpy(&client, &ZaloClient::currentConversationBackgroundChanged);
+        client.setGroupForTesting("grp-1", "Nh\u1ed3m th\u1eed", "https://x/group_av.jpg");
+        client.setUserForTesting("u-peer-2", "B\u1ea1n th\u1eed", "https://x/peer2_av.jpg");
+        client.selectConversation("grp-1", "Nh\u1ee9m th\u1eed", "https://x/group_av.jpg");
+        QCOMPARE(client.currentConversationBackground(), QString());
+        const int spyBeforeMode = bgSpy.count();
+        client.setChatBackgroundMode("avatar");
+        QCOMPARE(client.chatBackgroundMode(), QString("avatar"));
+        QCOMPARE(client.currentConversationBackground(), QString("https://x/group_av.jpg"));
+        QCOMPARE(bgSpy.count(), spyBeforeMode + 1);
+
+        client.selectConversation("u-peer-2", QString(), QString());
+        QCOMPARE(client.currentConversationBackground(), QString("https://x/peer2_av.jpg"));
+        QCOMPARE(bgSpy.count(), spyBeforeMode + 2);
+
+        client.openWelcomeScreen();
+        QCOMPARE(client.currentConversationBackground(), QString());
+        QCOMPARE(bgSpy.count(), spyBeforeMode + 3);
+
+        client.selectConversation("grp-1", "Nh\u1ee9m th\u1eed", "https://x/group_av.jpg");
+        QCOMPARE(client.currentConversationBackground(), QString("https://x/group_av.jpg"));
+        QCOMPARE(bgSpy.count(), spyBeforeMode + 4);
+
+        client.setChatBackgroundMode("wallpaper");
+        QCOMPARE(client.chatBackgroundMode(), QString("none"));
+        QCOMPARE(client.currentConversationBackground(), QString());
+
+        QTemporaryFile source;
+        source.setFileTemplate(QDir::tempPath() + QStringLiteral("/zalos_bg_XXXXXX.png"));
+        QVERIFY(source.open());
+        source.write("fake-image-bytes");
+        source.flush();
+
+        client.setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
+        QCOMPARE(client.chatBackgroundMode(), QString("custom"));
+        QVERIFY(!client.chatBackgroundImage().isEmpty());
+        QVERIFY(QFileInfo::exists(client.chatBackgroundImage()));
+        QVERIFY(client.currentConversationBackground().startsWith(QStringLiteral("file://")));
+        const QString firstCopy = client.chatBackgroundImage();
+        const QString firstUrl = client.currentConversationBackground();
+        QTest::qWait(2);
+        client.setChatBackgroundImage(QUrl::fromLocalFile(source.fileName()).toString());
+        QVERIFY(client.currentConversationBackground() != firstUrl);
+        QVERIFY(!QFileInfo::exists(firstCopy));
+        QVERIFY(QFileInfo::exists(client.chatBackgroundImage()));
+
+        client.clearChatBackgroundImage();
+        QCOMPARE(client.chatBackgroundMode(), QString("none"));
+        QVERIFY(client.chatBackgroundImage().isEmpty());
+        QCOMPARE(client.currentConversationBackground(), QString());
+
+        {
+            QSettings legacySettings;
+            legacySettings.setValue("settings/useAvatarAsChatBackground", true);
+            legacySettings.setValue("settings/chatBackgroundMode", "none");
+        }
+        {
+            ZaloClient clientNone;
+            QCOMPARE(clientNone.chatBackgroundMode(), QString("none"));
+            QSettings legacySettings;
+            QVERIFY(!legacySettings.contains("settings/useAvatarAsChatBackground"));
+        }
+
+        QSettings settings;
+        settings.remove("settings/chatBackgroundMode");
+        settings.remove("settings/chatBackgroundImage");
+        settings.remove("settings/useAvatarAsChatBackground");
+    }
+
+    void testIconProviderAntialiases() {
+        Zalos::Core::Platform::IconImageProvider provider;
+        const QString check = "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
+        QSize size;
+        const QImage img = provider.requestImage(
+            "f/" + QString::fromLatin1(QUrl::toPercentEncoding("#0068ff")) + "/" + QString::fromLatin1(QUrl::toPercentEncoding(check)),
+            &size, QSize(36, 36));
+        QCOMPARE(size, QSize(36, 36));
+        int opaque = 0, partial = 0;
+        for (int y = 0; y < img.height(); ++y)
+            for (int x = 0; x < img.width(); ++x) {
+                const int a = qAlpha(img.pixel(x, y));
+                if (a == 255) ++opaque;
+                else if (a > 0) ++partial;
+            }
+        QVERIFY(opaque > 20);
+        QVERIFY(partial > 10);
+        QVERIFY(Zalos::Core::Platform::IconImageProvider::svgFor(false, QColor("#123456"), check).contains("stroke=\"#123456\""));
+        QVERIFY(!provider.requestImage("f/x/", &size, QSize(16, 16)).isNull());
+    }
+
+    void testSettingsNavIconsAndLabelsAcrossScales() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        const int origThemeMode = themeMgr.themeMode();
+        themeMgr.setThemeMode(0);
+        QVERIFY(themeMgr.borderColor().alpha() <= 0x1A);
+        QVERIFY(themeMgr.dividerColor().alpha() <= 0x18);
+        themeMgr.setThemeMode(origThemeMode);
+
+        client.ui()->setProperty("showSettingsModal", true);
+
+        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> findVisual =
+            [&](QQuickItem* node, const QString& name, QList<QQuickItem*>& out) {
+                if (!node) return;
+                if (node->objectName() == name && node->isVisible()) out.append(node);
+                for (QQuickItem* child : node->childItems()) findVisual(child, name, out);
+            };
+
+        QList<QQuickItem*> icons;
+        QList<QQuickItem*> labels;
+        QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+            icons.clear();
+            labels.clear();
+            findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
+            findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
+            return icons.size();
+        }()), 11, 2000);
+        QCOMPARE(labels.size(), 11);
+
+        for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {
+            themeMgr.setInterfaceScalePercent(pct);
+            const qreal expectedPx = std::round(18.0 * pct / 100.0);
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(icons.first()->width() - expectedPx) <= 1.0, 2000);
+            QTest::qWait(20);
+
+            icons.clear();
+            labels.clear();
+            findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
+            findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
+            QCOMPARE(icons.size(), 11);
+            QCOMPARE(labels.size(), 11);
+
+            for (QQuickItem* icon : std::as_const(icons)) {
+                QVERIFY2(qAbs(icon->width() - icon->height()) <= 0.5,
+                         qPrintable(QStringLiteral("scale=%1 icon %2x%3 stretched")
+                                    .arg(pct).arg(icon->width()).arg(icon->height())));
+                QVERIFY2(qAbs(icon->width() - expectedPx) <= 1.0,
+                         qPrintable(QStringLiteral("scale=%1 icon width %2 != %3")
+                                    .arg(pct).arg(icon->width()).arg(expectedPx)));
+            }
+            for (QQuickItem* label : std::as_const(labels)) {
+                QVERIFY2(!label->property("truncated").toBool(),
+                         qPrintable(QStringLiteral("scale=%1 nav label '%2' truncated (w=%3, imp=%4)")
+                                    .arg(pct)
+                                    .arg(label->property("text").toString())
+                                    .arg(label->width())
+                                    .arg(label->property("implicitWidth").toReal())));
+            }
+        }
+
+        QList<QQuickItem*> borders;
+        QList<QQuickItem*> rails;
+        findVisual(window->contentItem(), QStringLiteral("settingsDialogBorder"), borders);
+        findVisual(window->contentItem(), QStringLiteral("settingsNavRail"), rails);
+        QCOMPARE(borders.size(), 1);
+        QCOMPARE(rails.size(), 1);
+        QVERIFY(rails.first()->mapToItem(borders.first(), QPointF(0, 0)).x() >= 1.0);
+
+        window->resize(800, 600);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 800, 1000);
+        themeMgr.setInterfaceScalePercent(150);
+        const qreal px150 = std::round(18.0 * 150 / 100.0);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(icons.first()->width() - px150) <= 1.0, 2000);
+        QTest::qWait(20);
+        icons.clear();
+        labels.clear();
+        findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
+        findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
+        QCOMPARE(icons.size(), 11);
+        QCOMPARE(labels.size(), 11);
+        for (QQuickItem* label : std::as_const(labels)) {
+            QVERIFY2(!label->property("truncated").toBool(),
+                     qPrintable(QStringLiteral("800px/150%% nav label '%1' truncated")
+                                .arg(label->property("text").toString())));
+        }
+
+        themeMgr.setInterfaceScalePercent(100);
+        client.ui()->setProperty("showSettingsModal", false);
+    }
+};
+
+int runChatRenderTests(int argc, char** argv) {
+    TestSystemChatRender test;
+    if (!systemClassSelected(test.metaObject(), argc, argv)) return 0;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "test_system_chat_render.moc"
