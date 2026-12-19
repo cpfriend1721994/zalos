@@ -258,126 +258,125 @@ ColumnLayout {
                      "Used for quick-send and quick-react")
     }
 
-    Flow {
+    Flickable {
+        id: emojiStrip
         Layout.fillWidth: true
-        spacing: 8
+        implicitWidth: 0
+        implicitHeight: Theme.dp(36)
+        readonly property real slotSize: Math.max(Theme.dp(16), Math.min(Theme.dp(36), (width - Theme.dp(6) * emojiRepeater.count) / (emojiRepeater.count + 1)))
+        contentWidth: defaultEmojiRow.width
+        contentHeight: defaultEmojiRow.height
+        clip: true
+        interactive: contentWidth > width
+        boundsBehavior: Flickable.StopAtBounds
 
-        Repeater {
-            model: VariantRowModel { rows: ZaloClient.defaultReactionPickerRows }
-            delegate: Rectangle {
-                id: reactionOption
-                required property string reactionKey
-                required property string reactionEmoji
-                readonly property bool selected: ZaloClient.defaultReaction === reactionKey
-                width: Theme.dp(36)
-                height: Theme.dp(36)
+        Row {
+            id: defaultEmojiRow
+            spacing: Theme.dp(6)
+
+            Repeater {
+                id: emojiRepeater
+                model: VariantRowModel { rows: ZaloClient.defaultReactionPickerRows }
+                delegate: Rectangle {
+                    id: reactionOption
+                    required property string reactionKey
+                    required property string reactionEmoji
+                    readonly property bool selected: ZaloClient.defaultReaction === reactionKey
+                    width: emojiStrip.slotSize
+                    height: emojiStrip.slotSize
+                    radius: width / 2
+                    color: selected ? Theme.zaloBlueLight
+                                    : (reactionOptMouse.containsMouse ? ThemeManager.inputFillHoverColor
+                                                                      : ThemeManager.cardBackgroundColor)
+                    border.width: selected ? 2 : 1
+                    border.color: selected ? Theme.zaloBlue : ThemeManager.borderColor
+
+                    Text {
+                        objectName: "defaultReactionEmojiText"
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: reactionOption.reactionEmoji
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.round(emojiStrip.slotSize * 0.6)
+                        renderType: Text.NativeRendering
+                    }
+
+                    MouseArea {
+                        id: reactionOptMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ZaloClient.defaultReaction = reactionOption.reactionKey
+                    }
+                }
+
+            }
+
+            Rectangle {
+                id: moreReactionTile
+                objectName: "defaultReactionMoreTile"
+                width: emojiStrip.slotSize
+                height: emojiStrip.slotSize
                 radius: width / 2
-                color: selected ? Theme.zaloBlueLight
-                                : (reactionOptMouse.containsMouse ? ThemeManager.inputFillHoverColor
-                                                                  : ThemeManager.cardBackgroundColor)
-                border.width: selected ? 2 : 1
-                border.color: selected ? Theme.zaloBlue : ThemeManager.borderColor
+                color: moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
+                border.width: 1
+                border.color: ThemeManager.borderColor
 
-                Text {
-                    objectName: "defaultReactionEmojiText"
-                    anchors.fill: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: reactionOption.reactionEmoji
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontTitleLarge
-                    renderType: Text.NativeRendering
+                ZIcon {
+                    anchors.centerIn: parent
+                    name: "thumbs_up"
+                    size: Math.round(emojiStrip.slotSize * 0.5)
+                    color: ThemeManager.iconColor
                 }
 
                 MouseArea {
-                    id: reactionOptMouse
+                    id: moreReactionMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.defaultReaction = reactionOption.reactionKey
+                    onClicked: moreReactionPopup.open()
                 }
-            }
 
-        }
-    }
+                ZPopup {
+                    id: moreReactionPopup
+                    parent: moreReactionTile
+                    x: 0
+                    y: moreReactionTile.height + Theme.dp(6)
+                    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(8)
+                    Flow {
+                        width: Theme.dp(6 * 38)
+                        spacing: Theme.dp(4)
 
-        Rectangle {
-            id: moreReactionTile
-            objectName: "defaultReactionMoreTile"
-            width: Theme.dp(36)
-            height: Theme.dp(36)
-            radius: width / 2
-            color: moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
-            border.width: 1
-            border.color: ThemeManager.borderColor
+                        Repeater {
+                            model: VariantRowModel { rows: ZaloClient.reactionList() }
+                            delegate: Rectangle {
+                                id: allReactionOption
+                                required property string key
+                                required property string emoji
+                                width: Theme.dp(34)
+                                height: Theme.dp(34)
+                                radius: width / 2
+                                color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
 
-            Rectangle {
-                anchors.centerIn: parent
-                width: Theme.dp(26)
-                height: Theme.dp(26)
-                radius: width / 2
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "#FF0000" }
-                    GradientStop { position: 0.167; color: "#FFFF00" }
-                    GradientStop { position: 0.333; color: "#00FF00" }
-                    GradientStop { position: 0.5; color: "#00FFFF" }
-                    GradientStop { position: 0.667; color: "#0000FF" }
-                    GradientStop { position: 0.833; color: "#FF00FF" }
-                    GradientStop { position: 1.0; color: "#FF0000" }
-                }
-            }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: allReactionOption.emoji
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontTitleLarge
+                                    renderType: Text.NativeRendering
+                                }
 
-            MouseArea {
-                id: moreReactionMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: moreReactionPopup.open()
-            }
-
-            ZPopup {
-                id: moreReactionPopup
-                parent: moreReactionTile
-                x: 0
-                y: moreReactionTile.height + Theme.dp(6)
-                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-
-                Flow {
-                    width: Theme.dp(6 * 38)
-                    spacing: Theme.dp(4)
-
-                    Repeater {
-                        model: VariantRowModel { rows: ZaloClient.reactionList() }
-                        delegate: Rectangle {
-                            id: allReactionOption
-                            required property string key
-                            required property string emoji
-                            width: Theme.dp(34)
-                            height: Theme.dp(34)
-                            radius: width / 2
-                            color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: allReactionOption.emoji
-                                textFormat: Text.PlainText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontTitleLarge
-                                renderType: Text.NativeRendering
-                            }
-
-                            MouseArea {
-                                id: allReactionMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { ZaloClient.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                MouseArea {
+                                    id: allReactionMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { ZaloClient.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                }
                             }
                         }
                     }
@@ -385,6 +384,7 @@ ColumnLayout {
             }
         }
     }
+
 
     Rectangle {
         Layout.fillWidth: true
