@@ -266,6 +266,7 @@ bool H264Encoder::open(QSize size, int fps, int bitrate, bool screenContent) {
         return false;
     }
     m_size = size;
+    m_bitrate = bitrate;
     return true;
 #else
     Q_UNUSED(size);
@@ -279,14 +280,20 @@ bool H264Encoder::open(QSize size, int fps, int bitrate, bool screenContent) {
 bool H264Encoder::retune(int fps, int bitrate) {
 #ifdef ZALOS_HAVE_OPENH264
     if (!m_encoder || fps <= 0 || bitrate <= 0) return false;
-    SBitrateInfo target{};
-    target.iLayer = SPATIAL_LAYER_ALL;
-    target.iBitrate = bitrate;
-    if (m_encoder->SetOption(ENCODER_OPTION_BITRATE, &target) != 0) return false;
     SBitrateInfo ceiling{};
-    ceiling.iLayer = SPATIAL_LAYER_ALL;
-    ceiling.iBitrate = bitrate;
-    m_encoder->SetOption(ENCODER_OPTION_MAX_BITRATE, &ceiling);
+    ceiling.iLayer = SPATIAL_LAYER_0;
+    ceiling.iBitrate = bitrate * 3 / 2;
+    SBitrateInfo target{};
+    target.iLayer = SPATIAL_LAYER_0;
+    target.iBitrate = bitrate;
+    if (bitrate >= m_bitrate) {
+        if (m_encoder->SetOption(ENCODER_OPTION_MAX_BITRATE, &ceiling) != 0) return false;
+        if (m_encoder->SetOption(ENCODER_OPTION_BITRATE, &target) != 0) return false;
+    } else {
+        if (m_encoder->SetOption(ENCODER_OPTION_BITRATE, &target) != 0) return false;
+        if (m_encoder->SetOption(ENCODER_OPTION_MAX_BITRATE, &ceiling) != 0) return false;
+    }
+    m_bitrate = bitrate;
     float frameRate = float(fps);
     return m_encoder->SetOption(ENCODER_OPTION_FRAME_RATE, &frameRate) == 0;
 #else
@@ -305,6 +312,7 @@ void H264Encoder::close() {
 #endif
     m_encoder = nullptr;
     m_size = {};
+    m_bitrate = 0;
     m_picStorage.clear();
     m_infoStorage.clear();
 }

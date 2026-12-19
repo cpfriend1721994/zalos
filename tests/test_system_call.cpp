@@ -337,6 +337,65 @@ private slots:
         QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/zalos-call")).isEmpty());
     }
 
+    void testCameraFormatPrefersFullFrameRate() {
+        using Zalos::Core::Call::CameraFormatChoice;
+        using Zalos::Core::Call::CameraSender;
+        const QList<CameraFormatChoice> formats{
+            {QSize(1920, 1080), 10, 30.0f}, {QSize(1280, 720), 10, 30.0f}, {QSize(640, 360), 10, 30.0f},
+            {QSize(1920, 1080), 2, 5.0f},   {QSize(1280, 720), 2, 10.0f},  {QSize(960, 540), 2, 15.0f},
+            {QSize(848, 480), 2, 20.0f},    {QSize(640, 360), 2, 30.0f},   {QSize(320, 180), 2, 30.0f}};
+        QCOMPARE(CameraSender::pickCameraFormat(formats, true), 6);
+        QCOMPARE(CameraSender::pickCameraFormat(formats, false), 7);
+
+        const QList<CameraFormatChoice> mjpegOnlyFast{{QSize(1280, 720), 2, 10.0f}, {QSize(1280, 720), 10, 30.0f}};
+        QCOMPARE(CameraSender::pickCameraFormat(mjpegOnlyFast, true), 1);
+        const QList<CameraFormatChoice> unknownRate{{QSize(1280, 720), 2, 0.0f}, {QSize(640, 360), 2, 30.0f}};
+        QCOMPARE(CameraSender::pickCameraFormat(unknownRate, true), 0);
+        const QList<CameraFormatChoice> onlySlow{{QSize(1280, 720), 2, 10.0f}};
+        QCOMPARE(CameraSender::pickCameraFormat(onlySlow, false), 0);
+        const QList<CameraFormatChoice> tooBig{{QSize(1920, 1080), 0, 30.0f}};
+        QCOMPARE(CameraSender::pickCameraFormat(tooBig, true), -1);
+        QCOMPARE(CameraSender::pickCameraFormat({}, true), -1);
+    }
+
+    void testCameraPacingKeepsSourceRate() {
+        using Zalos::Core::Call::CameraSender;
+        const auto accepted = [](const QList<int>& gaps, int fps, int frames) {
+            qint64 now = 0;
+            qint64 due = -1;
+            int count = 0;
+            for (int i = 0; i < frames; ++i) {
+                now += gaps.at(i % gaps.size());
+                if (!CameraSender::frameDue(now, due, fps)) continue;
+                due = CameraSender::nextFrameDue(now, due, fps);
+                ++count;
+            }
+            return count;
+        };
+        QCOMPARE(accepted({45, 55}, 20, 100), 100);
+        QCOMPARE(accepted({50}, 20, 100), 100);
+        QCOMPARE(accepted({33, 33, 34}, 30, 90), 90);
+        QCOMPARE(accepted({100}, 20, 50), 50);
+        const int decimated = accepted({33, 33, 34}, 20, 150);
+        QVERIFY2(decimated >= 95 && decimated <= 105, qPrintable(QString::number(decimated)));
+        const int capped = accepted({16, 17}, 15, 300);
+        QVERIFY2(capped >= 70 && capped <= 80, qPrintable(QString::number(capped)));
+    }
+
+    void testEncoderRetuneAcrossRungs() {
+        using namespace Zalos::Core::Call;
+        if (!OpenH264::instance().available())
+            QSKIP(qPrintable("OpenH264 unavailable: " + OpenH264::instance().unavailableReason()));
+        H264Encoder encoder;
+        QVERIFY(encoder.open(QSize(640, 360), 15, 300000));
+        QVERIFY(encoder.retune(20, 500000));
+        QVERIFY(encoder.retune(24, 1100000));
+        QVERIFY(encoder.retune(15, 300000));
+        QVERIFY(encoder.retune(10, 100000));
+        QVERIFY(encoder.retune(24, 700000));
+        QVERIFY(encoder.isOpen());
+    }
+
     void testCameraSenderEncodesFrames() {
         if (!OpenH264::instance().available())
             QSKIP(qPrintable("OpenH264 unavailable: " + OpenH264::instance().unavailableReason()));

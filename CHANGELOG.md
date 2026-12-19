@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Smoother Camera in Calls:** many built-in webcams give only 10 frames per second in their uncompressed HD mode. The app picked that mode and sent about 10 frames per second even when the connection allowed 24. It now picks a camera mode that gives at least 20 frames per second. The app also dropped every other camera frame when the camera ran close to the call's frame rate (common in dim rooms), halving it; frames are now spaced evenly instead. When the call quality goes up during a call, the app also no longer restarts its video encoder, which used to send an extra full picture each time.
 - **Video Size Requests in Group Calls:** the app now tells the call server how large each member's video is shown and asks for a matching quality, as the official desktop app does. A pinned or full-window member can then be received sharper when their device sends a larger picture; phones that send only one small picture look the same as before. Before, every member was requested at the lowest quality whatever the tile size.
 - **Reminder Times Without a Time Zone:** on systems with no time zone set (common on Alpine and other musl distros), chat reminders for a preset hour or a typed date and time were set one second early and showed as 7:59 instead of 8:00.
 - **Mention Colour Follows Theme:** @mentions and links change colour when the theme changes, without restarting.

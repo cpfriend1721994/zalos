@@ -70,6 +70,7 @@ public:
 private:
     ISVCEncoder* m_encoder{nullptr};
     QSize m_size;
+    int m_bitrate{0};
     QByteArray m_picStorage;
     QByteArray m_infoStorage;
 };

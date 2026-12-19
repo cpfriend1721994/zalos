@@ -146,6 +146,37 @@ QImage CameraSender::stitchScreenCaptures(const QList<QPair<QRect, QImage>>& par
     return canvas;
 }
 
+bool CameraSender::frameDue(qint64 nowMs, qint64 dueMs, int fps) {
+    if (dueMs < 0) return true;
+    const qint64 interval = 1000 / qBound(1, fps, 60);
+    return nowMs >= dueMs - interval / 2;
+}
+
+qint64 CameraSender::nextFrameDue(qint64 nowMs, qint64 dueMs, int fps) {
+    const qint64 interval = 1000 / qBound(1, fps, 60);
+    if (dueMs < 0 || nowMs - dueMs >= interval) return nowMs + interval;
+    return dueMs + interval;
+}
+
+int CameraSender::pickCameraFormat(const QList<CameraFormatChoice>& formats, bool wantBig) {
+    const qint64 targetArea = wantBig ? (1280 * 720) : (640 * 360);
+    int best = -1;
+    qint64 bestScore = std::numeric_limits<qint64>::max();
+    for (int i = 0; i < formats.size(); ++i) {
+        const CameraFormatChoice& f = formats.at(i);
+        const int w = f.size.width();
+        const int h = f.size.height();
+        if (w <= 0 || h <= 0 || w > 1280 || h > 720) continue;
+        const bool slow = f.maxFps > 0.0f && f.maxFps < float(kMinCameraFps);
+        const qint64 score = (slow ? 100000000LL : 0LL) + qint64(f.pixelRank) * 500000 + std::abs(qint64(w) * h - targetArea);
+        if (score < bestScore) {
+            bestScore = score;
+            best = i;
+        }
+    }
+    return best;
+}
+
 QString CameraSender::encodePreviewDataUrl(const QImage& image) {
     if (image.isNull()) return {};
     const QImage thumb = image.scaled(320, 180, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -223,9 +254,6 @@ bool CameraSender::start(QString* error) {
         QMutexLocker lock(&m_stateMutex);
         wantBig = m_camSize.width() > 640;
     }
-    const int targetArea = wantBig ? (1280 * 720) : (640 * 360);
-    QCameraFormat bestFormat;
-    int bestScore = std::numeric_limits<int>::max();
     const auto formatRank = [](QVideoFrameFormat::PixelFormat pf) -> int {
         switch (pf) {
         case QVideoFrameFormat::Format_YUV420P: return 0;
@@ -235,18 +263,13 @@ bool CameraSender::start(QString* error) {
         default: return 10;
         }
     };
-    for (const QCameraFormat& fmt : device.videoFormats()) {
-        const QSize res = fmt.resolution();
-        const int w = res.width();
-        const int h = res.height();
-        if (w <= 0 || h <= 0 || w > 1280 || h > 720) continue;
-        const int areaDiff = std::abs(w * h - targetArea);
-        const int score = formatRank(fmt.pixelFormat()) * 500000 + areaDiff;
-        if (score < bestScore) {
-            bestScore = score;
-            bestFormat = fmt;
-        }
-    }
+    const QList<QCameraFormat> formats = device.videoFormats();
+    QList<CameraFormatChoice> choices;
+    choices.reserve(formats.size());
+    for (const QCameraFormat& fmt : formats)
+        choices.append(CameraFormatChoice{fmt.resolution(), formatRank(fmt.pixelFormat()), fmt.maxFrameRate()});
+    const int picked = pickCameraFormat(choices, wantBig);
+    const QCameraFormat bestFormat = picked >= 0 ? formats.at(picked) : QCameraFormat();
     m_camera = new QCamera(device, this);
     if (!bestFormat.isNull()) m_camera->setCameraFormat(bestFormat);
     m_capture = new QMediaCaptureSession(this);
@@ -267,8 +290,9 @@ bool CameraSender::start(QString* error) {
             QMutexLocker lock(&m_stateMutex);
             fps = m_fps;
         }
-        if (m_lastFrameMs >= 0 && now - m_lastFrameMs < 1000 / fps - 2) return;
+        if (!frameDue(now, m_nextDueMs, fps)) return;
         if (m_encodeBusy.exchange(true)) return;
+        m_nextDueMs = nextFrameDue(now, m_nextDueMs, fps);
         m_lastFrameMs = now;
         if (!m_encodeWorker) {
             m_encodeBusy.store(false);
@@ -314,6 +338,7 @@ bool CameraSender::start(QString* error) {
         m_reopen = true;
     }
     m_lastFrameMs = -1;
+    m_nextDueMs = -1;
     m_camera->start();
     return true;
 }
@@ -807,7 +832,8 @@ void CameraSender::processFrame(const QVideoFrame& frame) {
         QMutexLocker lock(&m_stateMutex);
         fps = m_camFps;
     }
-    if (m_lastFrameMs >= 0 && now - m_lastFrameMs < 1000 / fps - 2) return;
+    if (!frameDue(now, m_nextDueMs, fps)) return;
+    m_nextDueMs = nextFrameDue(now, m_nextDueMs, fps);
     m_lastFrameMs = now;
     encodeFrame(frame, now);
 }

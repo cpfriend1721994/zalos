@@ -28,6 +28,12 @@ namespace Zalos::Core::Call {
 
 class PortalScreenCast;
 
+struct CameraFormatChoice {
+    QSize size;
+    int pixelRank{10};
+    float maxFps{0.0f};
+};
+
 class CameraSender : public QObject {
     Q_OBJECT
 
@@ -35,6 +41,7 @@ public:
     static constexpr int kKeyIntervalMs = 3000;
     static constexpr int kScreenKeyIntervalMs = 2000;
     static constexpr int kMaxCameraSide = 1920;
+    static constexpr int kMinCameraFps = 20;
 
     explicit CameraSender(QObject* parent = nullptr);
     ~CameraSender() override;
@@ -54,6 +61,9 @@ public:
     QString screenTarget() const { return m_screenTarget; }
 
     static QImage stitchScreenCaptures(const QList<QPair<QRect, QImage>>& parts);
+    static int pickCameraFormat(const QList<CameraFormatChoice>& formats, bool wantBig);
+    static bool frameDue(qint64 nowMs, qint64 dueMs, int fps);
+    static qint64 nextFrameDue(qint64 nowMs, qint64 dueMs, int fps);
     static QString encodePreviewDataUrl(const QImage& image);
 
     void setProfile(QSize size, int fps, int bitrate, int keyMs = 0);
@@ -141,6 +151,7 @@ private:
     std::atomic<bool> m_encodingEnabled{true};
     QElapsedTimer m_clock;
     qint64 m_lastFrameMs{-1};
+    qint64 m_nextDueMs{-1};
     qint64 m_lastDispatchedKey{0};
     size_t m_lastScreenSignature{0};
     qint64 m_lastKeyMs{-1};
