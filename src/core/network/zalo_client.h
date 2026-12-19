@@ -250,6 +250,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
+    Q_PROPERTY(QString callBackgroundAvatar READ callBackgroundAvatar NOTIFY callBackgroundAvatarChanged FINAL)
     Q_PROPERTY(bool showLabelFolders READ showLabelFolders WRITE setShowLabelFolders NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString labelFolderStyle READ labelFolderStyle WRITE setLabelFolderStyle NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString labelFolderBadge READ labelFolderBadge WRITE setLabelFolderBadge NOTIFY settingsChanged FINAL)
@@ -354,6 +355,9 @@ public:
     QString currentConversationName() const { return m_currentConvName; }
     QString currentConversationAvatar() const { return m_currentConvAvatar; }
     QString currentConversationBackground() const;
+    QString callBackgroundAvatar() const;
+    QString fullAvatarOf(const QString& userId) const;
+    void requestFullAvatar(const QString& userId);
     bool currentConversationIsGroup() const;
     bool currentConversationIsCloud() const;
     bool currentConversationIsOfficial() const;
@@ -1158,6 +1162,7 @@ signals:
     void textTooLong();
     void conversationStatusChanged();
     void currentConversationBackgroundChanged();
+    void callBackgroundAvatarChanged();
     void userCoverChanged(const QString& userId);
     void groupDescriptionChanged(const QString& groupId);
     void chatBackgroundImageChanged();
@@ -1464,6 +1469,8 @@ private:
 
     QHash<QString, Profile> m_users;
     QHash<QString, QString> m_userCovers;
+    QHash<QString, QString> m_fullAvatars;
+    QSet<QString> m_fullAvatarPending;
     QHash<QString, QString> m_groupDescs;
     QHash<QString, QString> m_pendingDescActors;
     QSet<QString> m_userCoverPending;
@@ -1726,7 +1733,7 @@ private:
     bool m_hideStrangers{false};
     QString m_ownMessageSide{QStringLiteral("right")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
-    qreal m_chatBackgroundOpacity{0.15};
+    qreal m_chatBackgroundOpacity{0.90};
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
     QString m_labelFolderStyle{QStringLiteral("classic")};

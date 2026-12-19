@@ -29,7 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Mention Colour Follows Theme:** @mentions and links change colour when the theme changes, without restarting.
 - **Calls From Profile:** the voice and video call buttons on a profile now call that contact, instead of doing nothing when that chat is not open.
 - **Offline Data Flushed on Close:** the offline database writes its pending changes to the main file when the app closes, and shutdown always waits for the background sync worker to finish (PR #91).
+- **Chat Background Opacity:** the default background opacity is 90% (was 15%), and the slider now goes up to 90% (was 80%). Existing users keep the value they already saved.
 - **Realtime Connection Behind a Proxy:** the live connection and image downloads now follow the system proxy settings, so messages arrive on networks that require a proxy.
+- **Avatar Backgrounds Use the Original Image:** the chat and call backgrounds set to the avatar use the full-size avatar (240 px) instead of a small, circle-cropped copy, with the same frosted blur and tint as contact cards.
 
 ### Optimized
 

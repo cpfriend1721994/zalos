@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "call/call_bridge.h"
 #include "fs/file_utils.h"
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
@@ -69,11 +70,13 @@ void ZaloClient::setChatBackgroundMode(const QString& mode) {
         m_chatBackgroundMode = normalized;
         setPref(QStringLiteral("settings/chatBackgroundMode"), m_chatBackgroundMode, &ZaloClient::settingsChanged);
         emit currentConversationBackgroundChanged();
+        if (m_chatBackgroundMode == QLatin1String("avatar") && !currentConversationIsGroup()) requestFullAvatar(m_currentConvId);
+        emit callBackgroundAvatarChanged();
     }
 }
 
 void ZaloClient::setChatBackgroundOpacity(qreal opacity) {
-    const qreal bounded = qBound(0.05, opacity, 0.80);
+    const qreal bounded = qBound(0.05, opacity, 0.90);
     if (!qFuzzyCompare(m_chatBackgroundOpacity, bounded)) {
         m_chatBackgroundOpacity = bounded;
         setPref(QStringLiteral("settings/chatBackgroundOpacity"), m_chatBackgroundOpacity, &ZaloClient::settingsChanged);
@@ -81,10 +84,24 @@ void ZaloClient::setChatBackgroundOpacity(qreal opacity) {
 }
 
 QString ZaloClient::currentConversationBackground() const {
-    if (m_chatBackgroundMode == QLatin1String("avatar")) return m_currentConvAvatar;
+    if (m_chatBackgroundMode == QLatin1String("avatar")) {
+        if (!currentConversationIsGroup()) {
+            const QString full = fullAvatarOf(m_currentConvId);
+            if (!full.isEmpty()) return full;
+        }
+        return m_currentConvAvatar;
+    }
     if (m_chatBackgroundMode == QLatin1String("custom") && !m_chatBackgroundImage.isEmpty())
         return QUrl::fromLocalFile(m_chatBackgroundImage).toString();
     return QString();
+}
+
+QString ZaloClient::callBackgroundAvatar() const {
+    if (m_chatBackgroundMode != QLatin1String("avatar") || !m_calls) return {};
+    const QString avatar = m_calls->peerAvatar();
+    if (avatar.isEmpty()) return {};
+    const QString full = fullAvatarOf(m_calls->peerUid());
+    return full.isEmpty() ? avatar : full;
 }
 
 void ZaloClient::setChatBackgroundImage(const QString& urlOrPath) {

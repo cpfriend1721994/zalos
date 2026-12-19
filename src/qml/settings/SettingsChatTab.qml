@@ -462,7 +462,7 @@ ColumnLayout {
             id: opacitySlider
             Layout.fillWidth: true
             from: 0.05
-            to: 0.80
+            to: 0.90
             stepSize: 0.05
             value: ZaloClient.chatBackgroundOpacity
             onMoved: ZaloClient.chatBackgroundOpacity = value

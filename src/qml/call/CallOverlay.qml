@@ -342,9 +342,9 @@ Item {
             clip: true
 
             readonly property string callBackgroundSource: ZaloClient.chatBackgroundMode === "custom"
-                ? ZaloClient.currentConversationBackground
-                : (ZaloClient.chatBackgroundMode === "avatar" && ZaloClient.calls.peerAvatar !== ""
-                   ? "image://avatar/" + TextUtils.urlEncode(ZaloClient.calls.peerAvatar) : "")
+                ? ZaloClient.currentConversationBackground : ""
+            readonly property string callAvatarSource: ZaloClient.chatBackgroundMode === "avatar"
+                ? ZaloClient.callBackgroundAvatar : ""
 
             Rectangle {
                 id: callBgBase
@@ -364,10 +364,24 @@ Item {
                 visible: !root.minimized && !root.peerVideoShown && status === Image.Ready
             }
 
+            ZRoundedImage {
+                id: callAvatarBgImage
+                anchors.fill: parent
+                radius: 0
+                blur: Theme.glassBlur
+                tint: Theme.glassTint
+                tintContrast: 45
+                errorGlyph: false
+                fillMode: Image.PreserveAspectCrop
+                source: stage.callAvatarSource
+                opacity: ZaloClient.chatBackgroundOpacity
+                visible: !root.minimized && !root.peerVideoShown && status === Image.Ready
+            }
+
             Rectangle {
                 anchors.fill: parent
                 color: ThemeManager.isDarkMode ? "#99000000" : "#59FFFFFF"
-                visible: callBgImage.visible
+                visible: callBgImage.visible || callAvatarBgImage.visible
             }
 
             Loader {

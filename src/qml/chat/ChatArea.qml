@@ -973,14 +973,31 @@ Rectangle {
                 z: -1
                 anchors.fill: messageList
                 clip: true
-                visible: status === Image.Ready && ZaloClient.currentConversationBackground !== ""
+                visible: status === Image.Ready && ZaloClient.chatBackgroundMode === "custom" && ZaloClient.currentConversationBackground !== ""
                 opacity: ZaloClient.chatBackgroundOpacity
-                source: ZaloClient.currentConversationBackground !== ""
+                source: ZaloClient.chatBackgroundMode === "custom" && ZaloClient.currentConversationBackground !== ""
                         ? "image://cover/" + TextUtils.urlEncode(ZaloClient.currentConversationBackground) : ""
                 sourceSize.width: 96
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 smooth: true
+            }
+
+            ZRoundedImage {
+                id: avatarBgImage
+                parent: messageList.parent
+                z: -1
+                anchors.fill: messageList
+                clip: true
+                visible: status === Image.Ready && ZaloClient.chatBackgroundMode === "avatar" && ZaloClient.currentConversationBackground !== ""
+                opacity: ZaloClient.chatBackgroundOpacity
+                source: ZaloClient.chatBackgroundMode === "avatar" ? ZaloClient.currentConversationBackground : ""
+                radius: 0
+                blur: Theme.glassBlur
+                tint: Theme.glassTint
+                tintContrast: 45
+                errorGlyph: false
+                fillMode: Image.PreserveAspectCrop
             }
 
             ChatJumpDownButton {

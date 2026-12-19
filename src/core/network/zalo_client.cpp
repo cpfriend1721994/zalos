@@ -652,6 +652,9 @@ void ZaloClient::wireSocialServices() {
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::composerStateChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::conversationStatusChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationBackgroundChanged);
+        connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+            if (m_chatBackgroundMode == QLatin1String("avatar") && !currentConversationIsGroup()) requestFullAvatar(m_currentConvId);
+        });
         connect(this, &ZaloClient::loginStateChanged, this, [this, wasLoggedIn = false]() mutable {
             if (m_isLoggedIn) m_pinBoard->reload();
             if (m_isLoggedIn && !wasLoggedIn && !m_currentConvId.isEmpty()) loadReminders();
@@ -705,6 +708,8 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     });
     connect(session, &ZaloSession::voipControlReceived, m_calls, &Call::CallBridge::handleVoipControl);
     connect(m_calls, &Call::CallBridge::stateChanged, this, [this]() {
+        if (m_chatBackgroundMode == QLatin1String("avatar") && !m_calls->peerAvatar().isEmpty()) requestFullAvatar(m_calls->peerUid());
+        emit callBackgroundAvatarChanged();
         const QString phase = m_calls->phase();
         m_appLock->setCallActive(!phase.isEmpty() && phase != QLatin1String("ended"));
         const QString prevPhase = m_lastCallPhase;
@@ -1027,7 +1032,7 @@ void ZaloClient::loadSession() {
         m_chatBackgroundMode = QStringLiteral("none");
     }
     settings.remove(QLatin1String("settings/useAvatarAsChatBackground"));
-    m_chatBackgroundOpacity = qBound(0.05, settings.value("settings/chatBackgroundOpacity", 0.15).toReal(), 0.80);
+    m_chatBackgroundOpacity = qBound(0.05, settings.value("settings/chatBackgroundOpacity", 0.90).toReal(), 0.90);
     m_chatBackgroundImage = settings.value("settings/chatBackgroundImage").toString();
     if (!m_chatBackgroundImage.isEmpty() && !QFileInfo::exists(m_chatBackgroundImage)) m_chatBackgroundImage.clear();
     if (m_chatBackgroundMode == QLatin1String("custom") && m_chatBackgroundImage.isEmpty())
@@ -1468,6 +1473,8 @@ void ZaloClient::logout(bool clearMedia) {
     m_currentConvAvatar.clear();
     m_users.clear();
     m_userCovers.clear();
+    m_fullAvatars.clear();
+    m_fullAvatarPending.clear();
     m_groupDescs.clear();
     m_userCoverPending.clear();
     m_groups.clear();

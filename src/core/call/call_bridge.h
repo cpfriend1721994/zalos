@@ -211,6 +211,7 @@ public:
         const QString peer = !m_activePeer.isEmpty() ? m_activePeer : m_lastCallPeer;
         return peer.isEmpty() ? avatar : m_resolver(peer).second;
     }
+    QString peerUid() const { return !m_activePeer.isEmpty() ? m_activePeer : m_lastCallPeer; }
     QVariantList peerMemberAvatars() const;
     int peerMemberCount() const;
     QString statusText() const { return m_ui.value("text").toString(); }

@@ -147,6 +147,30 @@ void ZaloClient::openUserProfile() {
     viewProfile(m_myUid);
 }
 
+QString ZaloClient::fullAvatarOf(const QString& userId) const {
+    return m_fullAvatars.value(userId);
+}
+
+void ZaloClient::requestFullAvatar(const QString& userId) {
+    if (userId.isEmpty() || userId == myCloudId() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
+    if (m_fullAvatars.contains(userId) || m_fullAvatarPending.contains(userId)) return;
+    m_fullAvatarPending.insert(userId);
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchFullAvatar(userId, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_logoutGen) return;
+        m_fullAvatarPending.remove(userId);
+        if (!ok) return;
+        const QJsonObject obj = data.toObject();
+        QString url = obj.value(QLatin1String("full_avatar")).toString().trimmed();
+        if (url.isEmpty()) url = obj.value(QLatin1String("avatar")).toString().trimmed();
+        const QString sanitized = UrlPolicy::sanitizeRemoteReference(url);
+        if (sanitized.isEmpty()) return;
+        m_fullAvatars.insert(userId, sanitized);
+        emit currentConversationBackgroundChanged();
+        emit callBackgroundAvatarChanged();
+    });
+}
+
 void ZaloClient::requestUserCover(const QString& userId) {
     if (userId.isEmpty() || userId == myCloudId() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
     if (m_userCovers.contains(userId) || m_userCoverPending.contains(userId)) return;
