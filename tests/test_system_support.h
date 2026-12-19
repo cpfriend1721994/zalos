@@ -47,7 +47,6 @@
 #include <QDBusObjectPath>
 #include <QDBusMetaType>
 #include <QDBusVariant>
-#include <QSqlQuery>
 #include "multimedia_support.h"
 #include "platform/app_updater.h"
 
@@ -127,8 +126,7 @@
 #include "core/sync/mobile_history_sync.h"
 #include "core/platform/render_profile.h"
 
-#include <QSqlDatabase>
-#include <QSqlQuery>
+#include "core/db/sqlite_db.h"
 #include <lzma.h>
 #include <openssl/evp.h>
 #include <openssl/rsa.h>
@@ -148,6 +146,7 @@ using namespace Zalos::Core::Fs;
 using namespace Zalos::Core::Media;
 using namespace Zalos::Core::Call;
 using namespace Zalos::Core::Offline;
+namespace Db = Zalos::Core::Db;
 
 namespace {
 void loadMainWindow(QQmlApplicationEngine& engine) {

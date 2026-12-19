@@ -201,7 +201,7 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): system library, loaded at runtime
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): system library
 * libcurl ([curl License](https://curl.se/docs/copyright.html)): downloads pictures, files and link previews; system library, loaded at runtime (the Snap ships it)
-* SQLite 3.54.1 ([public domain](https://sqlite.org/copyright.html)): local message database, built into Qt's `QSQLITE` driver with FTS5 search (FTS3/FTS4, R*Tree and Geopoly left out)
+* SQLite 3.55.0 ([public domain](https://sqlite.org/copyright.html)): local message database, built statically into `zalos` with FTS5 search (FTS3/FTS4, R*Tree and Geopoly left out)
 * XZ Utils / liblzma ([public domain](https://tukaani.org/xz/)): system library
 * Zstandard ([BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE)): system library, decompresses phone history sync batches and compresses offline message payloads
 * Opus 1.6.1 ([BSD 3-Clause](https://opus-codec.org/license/)): call audio, bundled in `zalos-call-audio` (`engines/zcall-cpp/third_party/opus`)

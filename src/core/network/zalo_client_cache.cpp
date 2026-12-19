@@ -1,3 +1,4 @@
+#include "../db/sqlite_db.h"
 #include "epoch_time.h"
 #include "network/label_manager.h"
 #include "network/url_policy.h"
@@ -21,11 +22,8 @@
 #include <QImage>
 #include <QImageReader>
 #include <QPixmapCache>
-#include <QSqlDatabase>
-#include <QSqlQuery>
 #include <QThreadPool>
 #include <QTimer>
-#include <QUuid>
 
 #include <functional>
 #include <limits>
@@ -319,52 +317,48 @@ struct CachePage {
 
 CachePage readCachePage(const QString& dbPath, const QString& convId, qint64 beforeTs, int limit) {
     CachePage page;
-    const QString connName = QStringLiteral("cache_page_") + QUuid::createUuid().toString(QUuid::WithoutBraces);
     {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-        db.setDatabaseName(dbPath);
-        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=5000"));
-        if (db.open()) {
-            QSqlQuery q(db);
-            q.setForwardOnly(true);
+        Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
+        if (db.isOpen()) {
+            Db::Query q(db);
             q.prepare(QStringLiteral(
                 "SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, "
                 "message_type, media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, "
                 "quote_msg_id, quote_sender, quote_text, raw, href, file_size, rowid AS r, seen_uids "
-                "FROM messages WHERE conv_id = :conv_id AND ts <= :before "
-                "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
+                "FROM messages WHERE conv_id = ?1 AND ts <= ?2 "
+                "AND (expire_on = 0 OR expire_on > ?3) ORDER BY ts DESC, r DESC LIMIT ?4) "
                 "ORDER BY ts ASC, r ASC;"));
-            q.bindValue(QStringLiteral(":conv_id"), convId);
-            q.bindValue(QStringLiteral(":before"), beforeTs);
-            q.bindValue(QStringLiteral(":limit"), limit);
-            q.bindValue(QStringLiteral(":now"), QDateTime::currentMSecsSinceEpoch());
+            q.bindText(1, convId);
+            q.bindInt64(2, beforeTs);
+            q.bindInt64(3, QDateTime::currentMSecsSinceEpoch());
+            q.bindInt64(4, limit);
             if (q.exec()) {
                 page.ok = true;
                 page.rows.reserve(limit);
                 while (q.next()) {
                     Models::MessageItem item;
-                    item.id = q.value(0).toString();
-                    item.senderName = q.value(1).toString();
-                    item.text = q.value(2).toString();
-                    item.timeStr = q.value(3).toString();
-                    item.isMine = q.value(4).toInt() == 1;
-                    item.isE2EE = q.value(5).toInt() == 1;
-                    item.reaction = q.value(6).toString();
-                    item.messageType = Models::MessageModel::internMessageType(q.value(7).toString());
-                    item.mediaUrl = q.value(8).toString();
-                    item.ts = q.value(9).toLongLong();
+                    item.id = q.textAt(0);
+                    item.senderName = q.textAt(1);
+                    item.text = q.textAt(2);
+                    item.timeStr = q.textAt(3);
+                    item.isMine = static_cast<int>(q.int64At(4)) == 1;
+                    item.isE2EE = static_cast<int>(q.int64At(5)) == 1;
+                    item.reaction = q.textAt(6);
+                    item.messageType = Models::MessageModel::internMessageType(q.textAt(7));
+                    item.mediaUrl = q.textAt(8);
+                    item.ts = q.int64At(9);
                     if (item.ts < 946684800000LL) item.timeStr.clear();
-                    item.senderId = q.value(10).toString();
-                    item.senderAvatar = q.value(11).toString();
-                    item.status = Models::MessageModel::internStatus(q.value(12).toString());
-                    item.isRecalled = q.value(13).toInt() == 1;
-                    item.cliMsgId = q.value(14).toString();
-                    item.quoteMsgId = q.value(15).toString();
-                    item.quoteSender = q.value(16).toString();
-                    item.quoteText = q.value(17).toString();
-                    item.href = q.value(19).toString();
-                    item.fileSize = q.value(20).toLongLong();
-                    const QString seenColumn = q.value(22).toString();
+                    item.senderId = q.textAt(10);
+                    item.senderAvatar = q.textAt(11);
+                    item.status = Models::MessageModel::internStatus(q.textAt(12));
+                    item.isRecalled = static_cast<int>(q.int64At(13)) == 1;
+                    item.cliMsgId = q.textAt(14);
+                    item.quoteMsgId = q.textAt(15);
+                    item.quoteSender = q.textAt(16);
+                    item.quoteText = q.textAt(17);
+                    item.href = q.textAt(19);
+                    item.fileSize = q.int64At(20);
+                    const QString seenColumn = q.textAt(22);
                     if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
                     const QJsonObject raw = Offline::ZaloOfflineStore::decodeRaw(q.value(18));
                     if (item.messageType == QLatin1String("image")
@@ -377,10 +371,8 @@ CachePage readCachePage(const QString& dbPath, const QString& convId, qint64 bef
                     page.rows.append(std::move(item));
                 }
             }
-            db.close();
         }
     }
-    QSqlDatabase::removeDatabase(connName);
     return page;
 }
 
@@ -554,20 +546,15 @@ void ZaloClient::flushReactionProbes() {
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, gen, probes = std::move(probes)]() {
         QHash<QString, QSet<QString>> reacted;
-        const QString connName = QStringLiteral("reaction_probe_") + QUuid::createUuid().toString(QUuid::WithoutBraces);
         {
-            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-            db.setDatabaseName(dbPath);
-            db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=5000"));
-            if (db.open()) {
+            Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
+            if (db.isOpen()) {
                 for (auto it = probes.cbegin(); it != probes.cend(); ++it) {
                     QSet<QString> found = Offline::ZaloOfflineStore::reactedMessageIds(db, it.value());
                     if (!found.isEmpty()) reacted.insert(it.key(), std::move(found));
                 }
-                db.close();
             }
         }
-        QSqlDatabase::removeDatabase(connName);
         if (reacted.isEmpty()) return;
         QObject* app = QCoreApplication::instance();
         if (!app) return;

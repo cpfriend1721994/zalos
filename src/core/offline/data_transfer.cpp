@@ -4,8 +4,7 @@
 #include "media_archive.h"
 #include "offline_store.h"
 #include "pc_backup.h"
-#include <QSqlDatabase>
-#include <QSqlQuery>
+#include "core/db/sqlite_db.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -37,6 +36,8 @@
 #include <atomic>
 #include <cstring>
 #include <memory>
+
+namespace Db = Zalos::Core::Db;
 
 namespace Zalos::Core::Offline {
 
@@ -75,18 +76,16 @@ QString spaceShortfall(const QList<QPair<QString, qint64>>& needs) {
 
 bool dropThreads(const QString& dbPath, const QSet<QString>& ids, const QStringList& statements) {
     if (ids.isEmpty() || dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return true;
-    static std::atomic<int> serial{0};
-    const QString name = QStringLiteral("drop_threads_") + QString::number(++serial);
     bool ok = false;
     {
-        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
-        db.setDatabaseName(dbPath);
-        if (db.open()) {
-            QSqlQuery q(db);
+        Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
+        if (db.isOpen()) {
+            Db::Query q(db);
             ok = q.exec(QStringLiteral("CREATE TEMP TABLE dropped (id TEXT PRIMARY KEY)"))
                 && q.prepare(QStringLiteral("INSERT OR IGNORE INTO dropped VALUES (?)"));
             for (auto it = ids.cbegin(); ok && it != ids.cend(); ++it) {
-                q.bindValue(0, *it);
+                q.finish();
+                q.addBindValue(*it);
                 ok = q.exec();
             }
             for (const auto& sql : statements) ok = ok && q.exec(sql);
@@ -94,7 +93,6 @@ bool dropThreads(const QString& dbPath, const QSet<QString>& ids, const QStringL
         }
         db.close();
     }
-    QSqlDatabase::removeDatabase(name);
     return ok;
 }
 
@@ -1172,15 +1170,12 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
         QString error;
         auto filter = [&](const QString& dbPath, const QString& sql) {
-            const QString name = "pc_filter_" + QString::number(quintptr(QThread::currentThreadId()));
             bool ok = false;
             {
-                auto db = QSqlDatabase::addDatabase("QSQLITE", name);
-                db.setDatabaseName(dbPath);
-                if (db.open()) { QSqlQuery q(db); ok = q.exec(sql); }
+                Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
+                if (db.isOpen()) { Db::Query q(db); ok = q.exec(sql); }
                 db.close();
             }
-            QSqlDatabase::removeDatabase(name);
             return ok;
         };
         bool ok = (messages || filter(snapshot, "DELETE FROM messages")) && dropHiddenThreads(snapshot, index, hidden);

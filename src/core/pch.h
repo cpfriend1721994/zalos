@@ -44,7 +44,6 @@
 #include <QtQml/qqmlengine.h>
 #include <QtQml/qqmllist.h>
 #include <QtQml/qqmlprivate.h>
-#include <QtSql/QSqlQuery>
 #include <algorithm>
 #include <functional>
 #include <memory>

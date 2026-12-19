@@ -12,11 +12,10 @@
 #include <QVariantList>
 #include <functional>
 #include <QVector>
-#include <QSqlDatabase>
-#include <QSqlQuery>
 
 #include <memory>
 
+#include "../db/sqlite_db.h"
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 
@@ -87,7 +86,7 @@ public:
     void setArchivedLookup(ArchivedFn archived) { m_archived = std::move(archived); }
     MergeResult mergeFromSnapshot(const QString& snapshotPath);
     MergeResult mergePcSnapshot(const QString& snapshotPath);
-    QString connectionNameForTesting() const { return m_db.connectionName(); }
+    Db::Database& databaseForTesting() { return m_db; }
 
     static constexpr int kReparseChunkRows = 500;
     static constexpr const char* kSqlCreateMessagesFts =
@@ -152,7 +151,7 @@ public:
     static bool deleteConversationAt(const QString& dbPath, const QString& convId);
     static QVector<SearchHit> searchMessagesAt(const QString& dbPath, const QString& query, const QString& convId, int limit,
                                                bool ftsUsable);
-    static QVector<SearchHit> searchMessagesOn(QSqlDatabase db, const QString& query, const QString& convId, int limit,
+    static QVector<SearchHit> searchMessagesOn(const Db::Database& db, const QString& query, const QString& convId, int limit,
                                                bool ftsUsable);
     bool ftsReady() const { return m_ftsAvailable && m_ftsReady; }
     static QString ftsQuery(const QString& input);
@@ -202,7 +201,7 @@ public:
     bool clearReactions(const QString& msgId, const QString& uid, qint64 clearTs = 0);
     QVector<ReactionEvent> reactionEventsOf(const QString& msgId) const;
     QSet<QString> reactedMessageIds(const QStringList& ids) const;
-    static QSet<QString> reactedMessageIds(const QSqlDatabase& db, const QStringList& ids);
+    static QSet<QString> reactedMessageIds(const Db::Database& db, const QStringList& ids);
     QHash<QString, QString> savedMessageSenders(const QStringList& ids) const;
     int correctMessageSenders(const QHash<QString, QString>& senders);
     QHash<QString, qint64> syncCheckpoints();
@@ -247,22 +246,22 @@ private:
     bool m_isOfflineActive{false};
     QString m_syncState{"CONNECTED"};
     QString m_dbPath;
-    QSqlDatabase m_db;
-    std::unique_ptr<QSqlQuery> m_saveMessageQuery;
-    std::unique_ptr<QSqlQuery> m_saveConversationQuery;
-    std::unique_ptr<QSqlQuery> m_saveProfileQuery;
-    std::unique_ptr<QSqlQuery> m_groupSeenSelectQuery;
-    std::unique_ptr<QSqlQuery> m_groupSeenUpdateQuery;
-    std::unique_ptr<QSqlQuery> m_messageExistsQuery;
+    Db::Database m_db;
+    std::unique_ptr<Db::Query> m_saveMessageQuery;
+    std::unique_ptr<Db::Query> m_saveConversationQuery;
+    std::unique_ptr<Db::Query> m_saveProfileQuery;
+    std::unique_ptr<Db::Query> m_groupSeenSelectQuery;
+    std::unique_ptr<Db::Query> m_groupSeenUpdateQuery;
+    std::unique_ptr<Db::Query> m_messageExistsQuery;
     ArchivedFn m_archived;
     SaveStats m_saveStats;
-    std::unique_ptr<QSqlQuery> m_checkCliMsgQuery;
-    std::unique_ptr<QSqlQuery> m_deleteMessageByIdQuery;
-    mutable std::unique_ptr<QSqlQuery> m_tombstoneQuery;
-    std::unique_ptr<QSqlQuery> m_ftsRowidQuery;
-    std::unique_ptr<QSqlQuery> m_ftsCheckQuery;
-    std::unique_ptr<QSqlQuery> m_ftsDeleteQuery;
-    std::unique_ptr<QSqlQuery> m_ftsInsertQuery;
+    std::unique_ptr<Db::Query> m_checkCliMsgQuery;
+    std::unique_ptr<Db::Query> m_deleteMessageByIdQuery;
+    mutable std::unique_ptr<Db::Query> m_tombstoneQuery;
+    std::unique_ptr<Db::Query> m_ftsRowidQuery;
+    std::unique_ptr<Db::Query> m_ftsCheckQuery;
+    std::unique_ptr<Db::Query> m_ftsDeleteQuery;
+    std::unique_ptr<Db::Query> m_ftsInsertQuery;
     mutable QString m_ownerUid;
     mutable bool m_ownerUidLoaded{false};
     bool m_ftsAvailable{false};

@@ -7,7 +7,6 @@
 #include "core/models/text_fold.h"
 #include "core/platform/app_settings.h"
 #include "core/views/chat_composer_views.h"
-#include <QSqlRecord>
 
 namespace AppSettings = Zalos::Core::Platform::AppSettings;
 
@@ -19,15 +18,13 @@ using Zalos::Core::Offline::runOfflineBackfill;
 using Zalos::Core::Offline::ZaloOfflineStore;
 
 bool runFixtureSql(const QString& path, const QStringList& statements) {
-    const QString connName = QStringLiteral("backfill_fixture_write");
     bool ok = false;
     {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-        db.setDatabaseName(path);
-        if (db.open()) {
+        auto db = Db::Database::open(path, Db::OpenMode::ReadWriteCreate);
+        if (db.isOpen()) {
             ok = true;
             for (const QString& sql : statements) {
-                QSqlQuery query(db);
+                Db::Query query(db);
                 if (!query.exec(sql)) {
                     ok = false;
                     break;
@@ -36,20 +33,17 @@ bool runFixtureSql(const QString& path, const QStringList& statements) {
         }
         db.close();
     }
-    QSqlDatabase::removeDatabase(connName);
     return ok;
 }
 
 QList<QVariantList> fixtureRows(const QString& path, const QString& sql) {
-    const QString connName = QStringLiteral("backfill_fixture_read");
     QList<QVariantList> rows;
     {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-        db.setDatabaseName(path);
-        if (db.open()) {
-            QSqlQuery query(db);
+        auto db = Db::Database::open(path, Db::OpenMode::ReadWriteCreate);
+        if (db.isOpen()) {
+            Db::Query query(db);
             if (query.exec(sql)) {
-                const int columns = query.record().count();
+                const int columns = query.columnCount();
                 while (query.next()) {
                     QVariantList row;
                     for (int i = 0; i < columns; ++i) row << query.value(i);
@@ -59,7 +53,6 @@ QList<QVariantList> fixtureRows(const QString& path, const QString& sql) {
         }
         db.close();
     }
-    QSqlDatabase::removeDatabase(connName);
     return rows;
 }
 
@@ -184,17 +177,16 @@ private slots:
         }
         const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("offline.db");
         {
-            QSqlDatabase legacy = QSqlDatabase::addDatabase("QSQLITE", "fts_legacy");
-            legacy.setDatabaseName(path);
-            QVERIFY(legacy.open());
-            QSqlQuery q(legacy);
-            QVERIFY(q.exec("INSERT INTO messages (id, conv_id, text, message_type, ts, is_recalled, raw) VALUES "
-                           "('7100', 'u-fts-c', 'Đường cũ', 'text', 10, 0, '{\"legacy\":true}');"));
-            QVERIFY(q.exec("DELETE FROM meta WHERE key IN ('fts_version', 'raw_codec');"));
-            QVERIFY(q.exec("DELETE FROM messages_fts;"));
+            auto legacy = Db::Database::open(path, Db::OpenMode::ReadWriteCreate);
+            QVERIFY(legacy.isOpen());
+            Db::Query q(legacy);
+            QVERIFY(q.exec(QStringLiteral("INSERT INTO messages (id, conv_id, text, message_type, ts, is_recalled, raw) VALUES "
+                                          "('7100', 'u-fts-c', 'Đường cũ', 'text', 10, 0, '{\"legacy\":true}');")));
+            QVERIFY(q.exec(QStringLiteral("DELETE FROM meta WHERE key IN ('fts_version', 'raw_codec');")));
+            QVERIFY(q.exec(QStringLiteral("DELETE FROM messages_fts;")));
+            q.finish();
             legacy.close();
         }
-        QSqlDatabase::removeDatabase("fts_legacy");
         QCOMPARE(int(runOfflineBackfill(path, BackfillOptions{})), int(BackfillOutcome::Complete));
         {
             ZaloOfflineStore upgraded;
@@ -548,7 +540,7 @@ private slots:
     void testCliMsgIdLookupsUseIndex() {
         ZaloOfflineStore store;
         store.clearCache();
-        QSqlDatabase db = QSqlDatabase::database(store.connectionNameForTesting());
+        Db::Database& db = store.databaseForTesting();
         QVERIFY(db.isOpen());
         const struct {
             const char* sql;
@@ -561,16 +553,16 @@ private slots:
             {ZaloOfflineStore::kSqlNextExpiry, "idx_messages_expire"},
         };
         for (const auto& c : cases) {
-            QSqlQuery q(db);
+            Db::Query q(db);
             QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + QLatin1String(c.sql)), c.sql);
             for (const char* name : {":conv", ":c", ":cli", ":id", ":now"}) {
                 if (QByteArray(c.sql).contains(QByteArray(name) + ' ') || QByteArray(c.sql).contains(QByteArray(name) + ';')) {
-                    q.bindValue(QLatin1String(name), QStringLiteral("x"));
+                    q.bindValue(QString::fromLatin1(name), QStringLiteral("x"));
                 }
             }
             QVERIFY2(q.exec(), c.sql);
             QStringList plan;
-            while (q.next()) plan << q.value(3).toString();
+            while (q.next()) plan << q.textAt(3);
             const QString joined = plan.join(QStringLiteral(" | "));
             QVERIFY2(joined.contains(QLatin1String(c.index)), qPrintable(QStringLiteral("%1 -> %2").arg(c.sql, joined)));
         }

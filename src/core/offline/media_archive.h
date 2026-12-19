@@ -8,7 +8,6 @@
 #include <QMutex>
 #include <QObject>
 #include <QSet>
-#include <QSqlDatabase>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -16,6 +15,7 @@
 #include <QVariantMap>
 #include <QVector>
 
+#include "db/sqlite_db.h"
 #include "models/message_model.h"
 
 #include <atomic>
@@ -198,7 +198,7 @@ private:
     int m_pendingCount{0};
     QVariantMap m_kindStats;
 
-    QSqlDatabase m_db;
+    Db::Database m_db;
     mutable QMutex m_lookupMutex;
     struct LookupEntry {
         QString rel;

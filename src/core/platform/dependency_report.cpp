@@ -2,6 +2,7 @@
 
 #include "call/call_bridge.h"
 #include "call/h264_codec.h"
+#include "db/sqlite_db.h"
 #include "multimedia_support.h"
 #include "network/curl_runtime.h"
 
@@ -14,13 +15,14 @@
 #include <QMediaFormat>
 #include <QProcess>
 #include <QQmlEngine>
-#include <QSqlDatabase>
 #include <QSslSocket>
 
 #include <cstdio>
 #ifdef __linux__
 #include <dlfcn.h>
 #endif
+
+namespace Db = Zalos::Core::Db;
 
 namespace Zalos::Core::Platform::DependencyReport {
 
@@ -74,7 +76,7 @@ QList<Line> collect() {
     const bool ssl = QSslSocket::supportsSsl();
     out.append({"openssl", ssl ? QSslSocket::sslLibraryVersionString() : QStringLiteral("missing"), true, ssl});
 
-    const bool sqlite = QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE"));
+    const bool sqlite = !Db::sqliteVersion().isEmpty() && Db::hasFts5();
     out.append({"sqlite", yesNo(sqlite), true, sqlite});
 
     const QList<QByteArray> formats = QImageReader::supportedImageFormats();

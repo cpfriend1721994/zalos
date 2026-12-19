@@ -6,15 +6,16 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QJsonDocument>
-#include <QSqlQuery>
 #include <QScopeGuard>
 #include "core/offline/pc_backup.h"
 #include "core/offline/offline_store.h"
 #include "core/offline/media_archive.h"
 #include "core/offline/data_transfer.h"
 #include "core/models/message_model.h"
+#include "core/db/sqlite_db.h"
 
 using namespace Zalos::Core::Offline;
+namespace Db = Zalos::Core::Db;
 static PcBackup::KeyPtr testKey(const QByteArray& bytes) { return std::make_shared<PcBackup::Key>(bytes); }
 class TestPcTransfer : public QObject {
     Q_OBJECT
@@ -41,15 +42,12 @@ private slots:
         const bool liveExisted = QFile::exists(liveDb);
         QVERIFY2(PcBackup::stageImport(tmp.path(), "7", cancel, &error), qPrintable(error));
         if (!liveExisted) QVERIFY(!QFile::exists(liveDb));
-        const QString connection = "video_thumbnail_check";
-        const auto remove = qScopeGuard([&] { QSqlDatabase::removeDatabase(connection); });
-        auto db = QSqlDatabase::addDatabase("QSQLITE", connection);
-        db.setDatabaseName(tmp.filePath("media_index.db"));
-        QVERIFY(db.open());
-        QSqlQuery rows(db);
-        QVERIFY(rows.exec("SELECT url FROM media_items ORDER BY url"));
+        auto db = Db::Database::open(tmp.filePath("media_index.db"), Db::OpenMode::ReadWriteCreate);
+        QVERIFY(db.isOpen());
+        Db::Query rows(db);
+        QVERIFY(rows.exec(QStringLiteral("SELECT url FROM media_items ORDER BY url")));
         QVERIFY(rows.next());
-        QCOMPARE(rows.value(0).toString(), playback);
+        QCOMPARE(rows.textAt(0), playback);
         QVERIFY(!rows.next());
     }
     void unsupportedPcExportPreservesDestination() {
@@ -209,21 +207,18 @@ private slots:
         std::atomic<bool> cancel{false};
         QString error;
         QVERIFY2(PcBackup::stageImport(tmp.path(), "7", cancel, &error), qPrintable(error));
-        const auto name = QStringLiteral("pc_file_name");
         {
-            auto db = QSqlDatabase::addDatabase("QSQLITE", name);
-            db.setDatabaseName(tmp.filePath("media_index.db"));
-            QVERIFY(db.open());
-            QSqlQuery rows(db);
-            QVERIFY(rows.exec("SELECT file_name, local_path FROM media_items"));
+            auto db = Db::Database::open(tmp.filePath("media_index.db"), Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
+            Db::Query rows(db);
+            QVERIFY(rows.exec(QStringLiteral("SELECT file_name, local_path FROM media_items")));
             QVERIFY(rows.next());
-            QCOMPARE(rows.value(0).toString(), title);
-            QFile staged(tmp.filePath("media/" + rows.value(1).toString()));
+            QCOMPARE(rows.textAt(0), title);
+            QFile staged(tmp.filePath("media/" + rows.textAt(1)));
             QVERIFY(staged.open(QIODevice::ReadOnly));
             QCOMPARE(staged.readAll(), QByteArray("fixture attachment"));
             QVERIFY(!rows.next());
         }
-        QSqlDatabase::removeDatabase(name);
     }
     void malformedPcDatabasesAreRejected() {
         const QList<QByteArray> payloads{QByteArray("bad"), QByteArray("SQLite format 3\0", 16) + QByteArray(64, '\1'),
@@ -552,14 +547,13 @@ private slots:
             const QString badIndex = tmp.filePath("bad_media_index.db");
             QVERIFY(QFile::copy(QDir(extracted).filePath("media_index.db"), badIndex));
             {
-                QSqlDatabase index = QSqlDatabase::addDatabase("QSQLITE", "bad-media");
-                index.setDatabaseName(badIndex);
-                QVERIFY(index.open());
-                QSqlQuery update(index);
-                QVERIFY(update.exec("UPDATE media_items SET conv_id = ''"));
+                auto index = Db::Database::open(badIndex, Db::OpenMode::ReadWriteCreate);
+                QVERIFY(index.isOpen());
+                Db::Query update(index);
+                QVERIFY(update.exec(QStringLiteral("UPDATE media_items SET conv_id = ''")));
+                update.finish();
                 index.close();
             }
-            QSqlDatabase::removeDatabase("bad-media");
             PcBackup::ExportCounts badIndexCounts;
             QVERIFY2(PcBackup::stageExport(snapshot, badIndex, QDir(extracted).filePath("media"), tmp.filePath("output-bad-index"), "7",
                                            cancel, &error, &badIndexCounts), qPrintable(error));
@@ -567,15 +561,14 @@ private slots:
             QCOMPARE(badIndexCounts.unsupportedMedia, 2);
         }
         {
-            QSqlDatabase index = QSqlDatabase::addDatabase("QSQLITE", "missing-media");
-            index.setDatabaseName(QDir(extracted).filePath("media_index.db"));
-            QVERIFY(index.open());
-            QSqlQuery paths(index);
-            QVERIFY(paths.exec("SELECT local_path FROM media_items"));
-            while (paths.next()) QVERIFY(QFile::remove(QDir(extracted).filePath("media/" + paths.value(0).toString())));
+            auto index = Db::Database::open(QDir(extracted).filePath("media_index.db"), Db::OpenMode::ReadWriteCreate);
+            QVERIFY(index.isOpen());
+            Db::Query paths(index);
+            QVERIFY(paths.exec(QStringLiteral("SELECT local_path FROM media_items")));
+            while (paths.next()) QVERIFY(QFile::remove(QDir(extracted).filePath("media/" + paths.textAt(0))));
+            paths.finish();
             index.close();
         }
-        QSqlDatabase::removeDatabase("missing-media");
         const auto withoutMedia = tmp.filePath("output-without-media");
         PcBackup::ExportCounts withoutMediaCounts;
         QVERIFY2(PcBackup::stageExport(snapshot, QDir(extracted).filePath("media_index.db"), QDir(extracted).filePath("media"), withoutMedia, "7", cancel, &error, &withoutMediaCounts), qPrintable(error));

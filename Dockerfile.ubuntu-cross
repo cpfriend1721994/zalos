@@ -122,35 +122,7 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz -o /tmp/ffmpeg.ta
 
 COPY packaging/common/toolchain-aarch64.cmake /opt/zalos/toolchain-aarch64.cmake
 
-RUN aqt install-src linux 6.12.1 --archives qtbase -O /tmp/qt-src \
-    && curl -fsSL https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip -o /tmp/sqlite-amalgamation.zip \
-    && python3 -c "import zipfile,hashlib; z=zipfile.ZipFile('/tmp/sqlite-amalgamation.zip'); c=z.read('sqlite-amalgamation-3550000/sqlite3.c'); assert hashlib.sha3_256(c).hexdigest()=='0ec0baba5c3f7d2a1b50193495f90d4336bf218d7d10ee29af0c7dedf16d3156', 'sqlite3.c SHA3-256 mismatch'; d='/tmp/qt-src/6.12.1/Src/qtbase/src/3rdparty/sqlite/'; open(d+'sqlite3.c','wb').write(c); open(d+'sqlite3.h','wb').write(z.read('sqlite-amalgamation-3550000/sqlite3.h'))" \
-    && sed -i -e '/SQLITE_OMIT_COMPLETE/d' -e '/SQLITE_ENABLE_FTS3/d' -e '/SQLITE_ENABLE_FTS4/d' \
-        -e '/SQLITE_ENABLE_GEOPOLY/d' -e '/SQLITE_ENABLE_RTREE/d' \
-        /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers/sqlite/CMakeLists.txt \
-    && cmake -G Ninja \
-        -S /tmp/qt-src/6.12.1/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \
-        -DCMAKE_TOOLCHAIN_FILE=/opt/zalos/toolchain-aarch64.cmake \
-        -DECM_DIR=/usr/share/ECM/cmake \
-        -DQT_HOST_PATH=/opt/qt6-host \
-        -DCMAKE_PREFIX_PATH=/opt/qt6 \
-        -DCMAKE_BUILD_TYPE=Release -DFEATURE_system_sqlite=OFF \
-        -DFEATURE_sql_odbc=OFF -DFEATURE_sql_psql=OFF -DFEATURE_sql_mysql=OFF -DFEATURE_sql_ibase=OFF \
-        -DFEATURE_sql_oci=OFF -DFEATURE_sql_db2=OFF -DFEATURE_sql_mimer=OFF \
-        "-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_MAX_EXPR_DEPTH=0 -DSQLITE_OMIT_DEPRECATED" \
-        "-DCMAKE_MODULE_LINKER_FLAGS=-Wl,--gc-sections -Wl,-rpath-link,/opt/qt6/lib:/usr/lib/aarch64-linux-gnu" \
-    && cmake --build /tmp/qsql-build --parallel "$(nproc)" \
-    && SQLITE_PLUGIN="$(find /tmp/qsql-build -name libqsqlite.so -type f | head -n 1)" \
-    && test -n "${SQLITE_PLUGIN}" \
-    && aarch64-linux-gnu-readelf -h "${SQLITE_PLUGIN}" | grep -q 'AArch64' \
-    && ! aarch64-linux-gnu-readelf -d "${SQLITE_PLUGIN}" | grep -q 'libsqlite3\.so' \
-    && strings "${SQLITE_PLUGIN}" | grep -qx '3\.55\.0' \
-    && strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_FTS5' \
-    && ! strings "${SQLITE_PLUGIN}" | grep -q 'ENABLE_RTREE' \
-    && aarch64-linux-gnu-strip --strip-unneeded "${SQLITE_PLUGIN}" \
-    && install -m 0755 "${SQLITE_PLUGIN}" /opt/qt6/plugins/sqldrivers/libqsqlite.so \
-    && pip3 uninstall -y --break-system-packages aqtinstall \
-    && rm -rf /tmp/qt-src /tmp/qsql-build /tmp/sqlite-amalgamation.zip
+RUN pip3 uninstall -y --break-system-packages aqtinstall
 
 RUN curl -fsSL https://github.com/fcitx/fcitx5-qt/archive/refs/tags/5.1.17.tar.gz -o /tmp/fcitx5-qt.tar.gz \
     && echo "6c919e9e5a4c5525aaf11727bfb37cb92b3107a8a880f3e331443816806c54f9  /tmp/fcitx5-qt.tar.gz" | sha256sum -c - \

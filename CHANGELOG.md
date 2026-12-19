@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sender Avatars in Notifications:** desktop message notifications show the sender's avatar, or the group's avatar, when it is already loaded. They fall back to the app icon while anti-peeking is on or the app is locked.
 - **Official Account Cards:** template cards from official accounts show their real title, description, image and button, instead of the generic "You have a new message" line.
 - **Memory Allocator Check:** a new `test_allocator` suite checks that the low-memory settings of the built-in memory allocator are active, that transparent huge pages are off, that `MIMALLOC_*` environment variables set by the user still take priority, and that a background thread gives memory back after a heavy task.
+- **Message Database Checks:** a new `test_sqlite_db` suite checks the built-in message database layer: how every kind of value is saved and read back (compared with what the previous engine did), empty text versus missing values, reusing a saved query for many messages, busy timeouts, and reading while another part of the app is writing.
 
 ### Changed
 
@@ -46,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lower Memory in Offline Storage:** saved messages reuse their compression buffers instead of allocating new ones for every message.
 - **Low-Memory Allocator Settings in Every Package:** the memory settings of the built-in allocator are now part of the app itself, so the RPM, DEB, Arch, Nix, Flatpak and Snap packages get them too; before, only the AppImage set them at launch. Three of these settings were applied to the wrong option and are now correct, and transparent huge pages are turned off for the app process. The log shows the active settings at startup and the memory in use after the app is hidden.
 - **Memory Returned After Heavy Background Work:** background threads give their free memory back to the system when they finish heavy work, such as loading chat history, backing up or restoring data, syncing history from the phone, decoding or saving images, and reading files to send. Avatar loading does this once a batch of avatars is done.
+- **Built-In Message Database Engine:** the local message database (SQLite 3.55.0 with full-text search) is now built into the app instead of coming through a Qt plugin. Every package gets the same database engine, the Qt SQL module and its plugin are no longer shipped, and saving messages and loading chat history read values directly without an extra conversion step. The database files are unchanged, so no migration is needed.
 
 ## [1.6.3] - 2026-12-18
 

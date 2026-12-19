@@ -2,14 +2,12 @@
 #include <QGuiApplication>
 #include <QFont>
 #include <QSignalSpy>
-#include <QSqlDatabase>
-#include <QSqlQuery>
 #include <QTemporaryDir>
-#include <QUuid>
 
 #include "core/network/zalo_client.h"
 #include "core/platform/ui_state.h"
 #include "core/offline/offline_store.h"
+#include "core/db/sqlite_db.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/text_utils.h"
 #include "core/platform/system_tray.h"
@@ -20,6 +18,7 @@
 using namespace Zalos::Core::Network;
 using namespace Zalos::Core::Platform;
 using namespace Zalos::Core::Models;
+namespace Db = Zalos::Core::Db;
 
 class TestE2E : public QObject {
     Q_OBJECT
@@ -329,42 +328,40 @@ private slots:
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         const QString legacyPath = tmp.filePath("legacy.db");
-        const QString connName = QStringLiteral("legacy_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
         {
-            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", connName);
-            db.setDatabaseName(legacyPath);
-            QVERIFY(db.open());
-            QSqlQuery q(db);
-            QVERIFY(q.exec("CREATE TABLE conversations (id TEXT PRIMARY KEY, name TEXT, last_message TEXT, "
+            auto db = Db::Database::open(legacyPath, Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
+            Db::Query q(db);
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE conversations (id TEXT PRIMARY KEY, name TEXT, last_message TEXT, "
                            "timestamp_str TEXT, unread_count INTEGER DEFAULT 0, is_online INTEGER DEFAULT 0, "
                            "is_pinned INTEGER DEFAULT 0, avatar_url TEXT, category TEXT DEFAULT 'all', "
                            "sender_prefix TEXT DEFAULT '', last_ts INTEGER DEFAULT 0, is_group INTEGER DEFAULT 0, "
-                           "is_muted INTEGER DEFAULT 0, member_count INTEGER DEFAULT 0);"));
-            QVERIFY(q.exec("CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT, avatar TEXT, "
-                           "is_group INTEGER DEFAULT 0, member_count INTEGER DEFAULT 0, is_friend INTEGER DEFAULT 0);"));
-            QVERIFY(q.exec("CREATE TABLE read_points (conv_id TEXT PRIMARY KEY, msg_id TEXT NOT NULL);"));
-            QVERIFY(q.exec("CREATE TABLE reactions (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
-                           "ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, uid));"));
-            QVERIFY(q.exec("CREATE TABLE reaction_events (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
-                           "event_id TEXT NOT NULL, ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, event_id));"));
-            QVERIFY(q.exec("CREATE TABLE unread_reactions (conv_id TEXT NOT NULL, msg_id TEXT NOT NULL, "
+                           "is_muted INTEGER DEFAULT 0, member_count INTEGER DEFAULT 0);")));
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT, avatar TEXT, "
+                           "is_group INTEGER DEFAULT 0, member_count INTEGER DEFAULT 0, is_friend INTEGER DEFAULT 0);")));
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE read_points (conv_id TEXT PRIMARY KEY, msg_id TEXT NOT NULL);")));
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE reactions (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
+                           "ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, uid));")));
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE reaction_events (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
+                           "event_id TEXT NOT NULL, ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, event_id));")));
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE unread_reactions (conv_id TEXT NOT NULL, msg_id TEXT NOT NULL, "
                            "event_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, ts INTEGER DEFAULT 0, "
-                           "PRIMARY KEY (conv_id, msg_id, event_id));"));
-            QVERIFY(q.exec("CREATE TABLE messages (id TEXT PRIMARY KEY, conv_id TEXT, sender_name TEXT, text TEXT, "
+                           "PRIMARY KEY (conv_id, msg_id, event_id));")));
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE messages (id TEXT PRIMARY KEY, conv_id TEXT, sender_name TEXT, text TEXT, "
                            "time_str TEXT, is_mine INTEGER, is_e2ee INTEGER, reaction TEXT, message_type TEXT, "
                            "media_url TEXT, ts INTEGER, sender_id TEXT DEFAULT '', sender_avatar TEXT DEFAULT '', "
                            "status TEXT DEFAULT '', is_recalled INTEGER DEFAULT 0, cli_msg_id TEXT DEFAULT '', "
                            "quote_msg_id TEXT DEFAULT '', quote_sender TEXT DEFAULT '', quote_text TEXT DEFAULT '', "
-                           "is_group INTEGER DEFAULT 0, raw BLOB, href TEXT DEFAULT '', file_size INTEGER DEFAULT 0);"));
-            QVERIFY(q.exec("INSERT INTO conversations (id, name, last_message, timestamp_str, last_ts) "
-                           "VALUES ('c-legacy', 'Legacy', 'hi', '10:00', 1000);"));
-            QVERIFY(q.exec("INSERT INTO profiles (id, name, avatar) VALUES ('c-legacy', 'Legacy', '');"));
-            QVERIFY(q.exec("INSERT INTO messages (id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, "
+                           "is_group INTEGER DEFAULT 0, raw BLOB, href TEXT DEFAULT '', file_size INTEGER DEFAULT 0);")));
+            QVERIFY(q.exec(QStringLiteral("INSERT INTO conversations (id, name, last_message, timestamp_str, last_ts) "
+                           "VALUES ('c-legacy', 'Legacy', 'hi', '10:00', 1000);")));
+            QVERIFY(q.exec(QStringLiteral("INSERT INTO profiles (id, name, avatar) VALUES ('c-legacy', 'Legacy', '');")));
+            QVERIFY(q.exec(QStringLiteral("INSERT INTO messages (id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, "
                            "reaction, message_type, media_url, ts, sender_id, status) "
-                           "VALUES ('m-legacy-1', 'c-legacy', 'Legacy', 'hi', '10:00', 0, 0, '', 'text', '', 1000, 'c-legacy', '');"));
+                           "VALUES ('m-legacy-1', 'c-legacy', 'Legacy', 'hi', '10:00', 0, 0, '', 'text', '', 1000, 'c-legacy', '');")));
+            q.finish();
             db.close();
         }
-        QSqlDatabase::removeDatabase(connName);
 
         Zalos::Core::Offline::ZaloOfflineStore store;
         QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));

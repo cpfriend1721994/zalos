@@ -2,16 +2,15 @@
 
 #include "offline_store.h"
 #include "../models/text_fold.h"
+#include "core/db/sqlite_db.h"
 
 #include <QDebug>
 #include <QFileInfo>
-#include <QSqlDatabase>
-#include <QSqlError>
-#include <QSqlQuery>
-#include <QUuid>
 #include <QVector>
 
 #include <utility>
+
+namespace Db = Zalos::Core::Db;
 
 namespace Zalos::Core::Offline {
 
@@ -23,38 +22,38 @@ struct ChunkedStep {
     const char* cursorKey;
     const char* doneKey;
     const char* doneValue;
-    bool (*work)(QSqlDatabase& db, qint64 after, qint64 upTo, bool fresh);
+    bool (*work)(Db::Database& db, qint64 after, qint64 upTo, bool fresh);
 };
 
-bool reportFailure(const QSqlQuery& query) {
-    qWarning().noquote() << "offline maintenance step failed:" << query.lastError().databaseText();
+bool reportFailure(const Db::Query& query) {
+    qWarning().noquote() << "offline maintenance step failed:" << query.lastErrorText();
     return false;
 }
 
-bool finishRead(const QSqlQuery& query) {
-    return !query.lastError().isValid() || reportFailure(query);
+bool finishRead(const Db::Query& query) {
+    return query.lastErrorText().isEmpty() || reportFailure(query);
 }
 
-bool execPrepared(QSqlQuery& query) {
+bool execPrepared(Db::Query& query) {
     return query.exec() || reportFailure(query);
 }
 
-bool runStatement(QSqlDatabase& db, const char* sql) {
-    QSqlQuery query(db);
+bool runStatement(Db::Database& db, const char* sql) {
+    Db::Query query(db);
     return query.exec(QString::fromLatin1(sql)) || reportFailure(query);
 }
 
-bool readMeta(QSqlDatabase& db, const char* key, QString* value) {
-    QSqlQuery query(db);
+bool readMeta(Db::Database& db, const char* key, QString* value) {
+    Db::Query query(db);
     query.prepare(QStringLiteral("SELECT value FROM meta WHERE key = :k;"));
     query.bindValue(QStringLiteral(":k"), QString::fromLatin1(key));
     if (!query.exec()) return reportFailure(query);
-    *value = query.next() ? query.value(0).toString() : QString();
+    *value = query.next() ? query.textAt(0) : QString();
     return finishRead(query);
 }
 
-bool writeMeta(QSqlDatabase& db, const char* key, const QString& value) {
-    QSqlQuery query(db);
+bool writeMeta(Db::Database& db, const char* key, const QString& value) {
+    Db::Query query(db);
     query.prepare(QStringLiteral("INSERT INTO meta (key, value) VALUES (:k, :v) "
                                  "ON CONFLICT(key) DO UPDATE SET value = excluded.value;"));
     query.bindValue(QStringLiteral(":k"), QString::fromLatin1(key));
@@ -62,27 +61,27 @@ bool writeMeta(QSqlDatabase& db, const char* key, const QString& value) {
     return execPrepared(query);
 }
 
-bool finishTransaction(QSqlDatabase& db, bool ok) {
+bool finishTransaction(Db::Database& db, bool ok) {
     if (ok && runStatement(db, "COMMIT;")) return true;
     runStatement(db, "ROLLBACK;");
     return false;
 }
 
-bool chunkBounds(QSqlDatabase& db, qint64 after, int limit, qint64* upTo, int* rows) {
-    QSqlQuery query(db);
+bool chunkBounds(Db::Database& db, qint64 after, int limit, qint64* upTo, int* rows) {
+    Db::Query query(db);
     query.prepare(QStringLiteral("SELECT MAX(rowid), COUNT(*) FROM "
                                  "(SELECT rowid FROM messages WHERE rowid > :after ORDER BY rowid LIMIT :limit);"));
     query.bindValue(QStringLiteral(":after"), after);
     query.bindValue(QStringLiteral(":limit"), limit);
     if (!query.exec()) return reportFailure(query);
     if (!query.next()) return reportFailure(query);
-    *upTo = query.value(0).isNull() ? after : query.value(0).toLongLong();
-    *rows = query.value(1).toInt();
+    *upTo = query.isNullAt(0) ? after : query.int64At(0);
+    *rows = static_cast<int>(query.int64At(1));
     return true;
 }
 
-bool cleanMediaLabels(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
-    QSqlQuery query(db);
+bool cleanMediaLabels(Db::Database& db, qint64 after, qint64 upTo, bool) {
+    Db::Query query(db);
     query.prepare(QStringLiteral("UPDATE messages SET text = '' WHERE rowid > :after AND rowid <= :upTo "
                                  "AND message_type IN ('image', 'sticker', 'video') "
                                  "AND trim(text) LIKE '[%]' AND length(trim(text)) <= 26;"));
@@ -91,14 +90,14 @@ bool cleanMediaLabels(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     return execPrepared(query);
 }
 
-bool reparseExpiry(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
+bool reparseExpiry(Db::Database& db, qint64 after, qint64 upTo, bool) {
     struct Update {
         qint64 rowid;
         qint64 expireOn;
     };
     QVector<Update> updates;
     {
-        QSqlQuery read(db);
+        Db::Query read(db);
         read.prepare(QStringLiteral("SELECT rowid, raw, ts, expire_on FROM messages "
                                     "WHERE rowid > :after AND rowid <= :upTo AND raw IS NOT NULL AND length(raw) > 0 "
                                     "ORDER BY rowid;"));
@@ -107,12 +106,12 @@ bool reparseExpiry(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
         if (!read.exec()) return reportFailure(read);
         while (read.next()) {
             const qint64 expireOn = ZaloOfflineStore::expiryOf(ZaloOfflineStore::decodeRaw(read.value(1)),
-                                                               read.value(2).toLongLong());
-            if (expireOn != read.value(3).toLongLong()) updates.append({read.value(0).toLongLong(), expireOn});
+                                                               read.int64At(2));
+            if (expireOn != read.int64At(3)) updates.append({read.int64At(0), expireOn});
         }
         if (!finishRead(read)) return false;
     }
-    QSqlQuery write(db);
+    Db::Query write(db);
     if (!write.prepare(QStringLiteral("UPDATE messages SET expire_on = :expireOn WHERE rowid = :rowid;")))
         return reportFailure(write);
     for (const auto& update : updates) {
@@ -123,7 +122,7 @@ bool reparseExpiry(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     return true;
 }
 
-bool indexChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
+bool indexChunk(Db::Database& db, qint64 after, qint64 upTo, bool) {
     struct Row {
         qint64 rowid;
         QString body;
@@ -131,26 +130,26 @@ bool indexChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     };
     QVector<Row> rows;
     {
-        QSqlQuery read(db);
+        Db::Query read(db);
         read.prepare(QStringLiteral("SELECT rowid, text, (is_recalled = 0 AND message_type <> 'system' AND length(text) > 0) "
                                     "FROM messages WHERE rowid > :after AND rowid <= :upTo ORDER BY rowid;"));
         read.bindValue(QStringLiteral(":after"), after);
         read.bindValue(QStringLiteral(":upTo"), upTo);
         if (!read.exec()) return reportFailure(read);
         while (read.next()) {
-            const bool indexed = read.value(2).toBool();
-            rows.append({read.value(0).toLongLong(),
-                         indexed ? Models::foldForSearch(read.value(1).toString()) : QString(), indexed});
+            const bool indexed = read.int64At(2) != 0;
+            rows.append({read.int64At(0),
+                         indexed ? Models::foldForSearch(read.textAt(1)) : QString(), indexed});
         }
         if (!finishRead(read)) return false;
     }
-    QSqlQuery upsert(db);
+    Db::Query upsert(db);
     if (!upsert.prepare(QStringLiteral("INSERT OR REPLACE INTO messages_fts (rowid, body) VALUES (:rowid, :body);")))
         return reportFailure(upsert);
-    QSqlQuery remove(db);
+    Db::Query remove(db);
     if (!remove.prepare(QStringLiteral("DELETE FROM messages_fts WHERE rowid = :rowid;"))) return reportFailure(remove);
     for (const auto& row : rows) {
-        QSqlQuery& statement = row.indexed ? upsert : remove;
+        Db::Query& statement = row.indexed ? upsert : remove;
         statement.bindValue(QStringLiteral(":rowid"), row.rowid);
         if (row.indexed) statement.bindValue(QStringLiteral(":body"), row.body);
         if (!statement.exec()) return reportFailure(statement);
@@ -158,8 +157,8 @@ bool indexChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     return true;
 }
 
-bool dedupCliMessages(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
-    QSqlQuery query(db);
+bool dedupCliMessages(Db::Database& db, qint64 after, qint64 upTo, bool) {
+    Db::Query query(db);
     query.prepare(QStringLiteral(
         "DELETE FROM messages WHERE rowid IN ("
         "SELECT m1.rowid FROM messages m1 "
@@ -173,14 +172,14 @@ bool dedupCliMessages(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     return execPrepared(query);
 }
 
-bool reencodeRawChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
+bool reencodeRawChunk(Db::Database& db, qint64 after, qint64 upTo, bool) {
     struct Row {
         qint64 rowid;
         QByteArray packed;
     };
     QVector<Row> rows;
     {
-        QSqlQuery read(db);
+        Db::Query read(db);
         read.prepare(QStringLiteral("SELECT rowid, raw FROM messages WHERE rowid > :after AND rowid <= :upTo "
                                     "AND typeof(raw) = 'text' AND length(raw) > 0 ORDER BY rowid;"));
         read.bindValue(QStringLiteral(":after"), after);
@@ -188,11 +187,11 @@ bool reencodeRawChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
         if (!read.exec()) return reportFailure(read);
         while (read.next()) {
             const QJsonObject raw = ZaloOfflineStore::decodeRaw(read.value(1));
-            if (!raw.isEmpty()) rows.append({read.value(0).toLongLong(), ZaloOfflineStore::encodeRaw(raw)});
+            if (!raw.isEmpty()) rows.append({read.int64At(0), ZaloOfflineStore::encodeRaw(raw)});
         }
         if (!finishRead(read)) return false;
     }
-    QSqlQuery write(db);
+    Db::Query write(db);
     if (!write.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE rowid = :rowid;"))) return reportFailure(write);
     for (const auto& row : rows) {
         write.bindValue(QStringLiteral(":raw"), row.packed);
@@ -202,15 +201,15 @@ bool reencodeRawChunk(QSqlDatabase& db, qint64 after, qint64 upTo, bool) {
     return true;
 }
 
-void enableIncrementalVacuum(QSqlDatabase& db) {
+void enableIncrementalVacuum(Db::Database& db) {
     int mode = 0;
     {
-        QSqlQuery query(db);
+        Db::Query query(db);
         if (!query.exec(QStringLiteral("PRAGMA auto_vacuum;")) || !query.next()) {
             reportFailure(query);
             return;
         }
-        mode = query.value(0).toInt();
+        mode = static_cast<int>(query.int64At(0));
     }
     if (mode == 2) return;
     if (!runStatement(db, "PRAGMA auto_vacuum = INCREMENTAL;") || !runStatement(db, "VACUUM;")) {
@@ -224,7 +223,7 @@ const ChunkedStep kMediaStep{"media_label_cursor", "media_label_cleanup", "1", &
 const ChunkedStep kTtlStep{"ttl_cursor", "ttl_version", "2", &reparseExpiry};
 const ChunkedStep kFtsStep{"fts_cursor", "fts_version", "2", &indexChunk};
 
-bool prepareFtsStep(QSqlDatabase& db) {
+bool prepareFtsStep(Db::Database& db) {
     QString done;
     QString cursor;
     if (!readMeta(db, kFtsStep.doneKey, &done) || !readMeta(db, kFtsStep.cursorKey, &cursor)) return false;
@@ -239,7 +238,7 @@ bool stopRequested(const BackfillOptions& options) {
     return options.stop && options.stop->load();
 }
 
-StepStatus runChunked(QSqlDatabase& db, const BackfillOptions& options, const ChunkedStep& step, int* chunksRun) {
+StepStatus runChunked(Db::Database& db, const BackfillOptions& options, const ChunkedStep& step, int* chunksRun) {
     QString done;
     if (!readMeta(db, step.doneKey, &done)) return StepStatus::Failed;
     if (done == QLatin1String(step.doneValue)) return StepStatus::Done;
@@ -263,26 +262,26 @@ StepStatus runChunked(QSqlDatabase& db, const BackfillOptions& options, const Ch
     }
 }
 
-bool scrubRecalledRows(QSqlDatabase& db) {
+bool scrubRecalledRows(Db::Database& db) {
     struct Scrub {
         qint64 rowid;
         QVariant raw;
     };
     QVector<Scrub> scrubs;
     {
-        QSqlQuery read(db);
-        if (!read.exec("SELECT rowid, raw FROM messages WHERE is_recalled = 1 "
-                       "AND (length(coalesce(raw, '')) > 0 OR coalesce(href, '') <> '' OR coalesce(file_size, 0) <> 0);"))
+        Db::Query read(db);
+        if (!read.exec(QStringLiteral("SELECT rowid, raw FROM messages WHERE is_recalled = 1 "
+                                      "AND (length(coalesce(raw, '')) > 0 OR coalesce(href, '') <> '' OR coalesce(file_size, 0) <> 0);")))
             return reportFailure(read);
         while (read.next()) {
             const QByteArray scrubbed = ZaloOfflineStore::encodeRaw(
                 ZaloOfflineStore::recalledRaw(ZaloOfflineStore::decodeRaw(read.value(1))));
-            scrubs.append({read.value(0).toLongLong(),
+            scrubs.append({read.int64At(0),
                            scrubbed.isEmpty() ? QVariant(QString()) : QVariant(scrubbed)});
         }
         if (!finishRead(read)) return false;
     }
-    QSqlQuery write(db);
+    Db::Query write(db);
     if (!write.prepare(QStringLiteral("UPDATE messages SET raw = :raw, href = '', file_size = 0 WHERE rowid = :rowid;")))
         return reportFailure(write);
     for (const auto& scrub : scrubs) {
@@ -293,7 +292,7 @@ bool scrubRecalledRows(QSqlDatabase& db) {
     return true;
 }
 
-bool scrubRecalledStep(QSqlDatabase& db) {
+bool scrubRecalledStep(Db::Database& db) {
     if (!runStatement(db, "BEGIN IMMEDIATE;")) return false;
     const bool ok = scrubRecalledRows(db) && writeMeta(db, "recall_scrub_version", QStringLiteral("1"));
     if (!finishTransaction(db, ok)) return false;
@@ -301,7 +300,7 @@ bool scrubRecalledStep(QSqlDatabase& db) {
     return true;
 }
 
-bool tsIndexStep(QSqlDatabase& db) {
+bool tsIndexStep(Db::Database& db) {
     if (!runStatement(db, "BEGIN IMMEDIATE;")) return false;
     const bool ok = runStatement(db, "CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts);")
                     && writeMeta(db, "ts_index_version", QStringLiteral("1"));
@@ -312,7 +311,7 @@ BackfillOutcome outcomeOf(StepStatus status) {
     return status == StepStatus::Failed ? BackfillOutcome::Failed : BackfillOutcome::Pending;
 }
 
-BackfillOutcome runSteps(QSqlDatabase& db, const BackfillOptions& options) {
+BackfillOutcome runSteps(Db::Database& db, const BackfillOptions& options) {
     if (!runStatement(db, "PRAGMA busy_timeout=5000;") || !runStatement(db, "PRAGMA synchronous=NORMAL;"))
         return BackfillOutcome::Failed;
     int chunksRun = 0;
@@ -349,19 +348,16 @@ BackfillOutcome runSteps(QSqlDatabase& db, const BackfillOptions& options) {
 
 BackfillOutcome runOfflineBackfill(const QString& dbPath, const BackfillOptions& options) {
     if (dbPath.isEmpty() || options.chunkRows <= 0 || !QFileInfo::exists(dbPath)) return BackfillOutcome::Failed;
-    const QString connName = QStringLiteral("offline_backfill_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
     BackfillOutcome outcome = BackfillOutcome::Failed;
     {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-        db.setDatabaseName(dbPath);
-        if (db.open()) {
+        Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadWriteCreate);
+        if (db.isOpen()) {
             outcome = runSteps(db, options);
         } else {
             qWarning() << "offline maintenance cannot open store";
         }
         db.close();
     }
-    QSqlDatabase::removeDatabase(connName);
     return outcome;
 }
 

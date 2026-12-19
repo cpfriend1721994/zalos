@@ -47,7 +47,6 @@ for d in xcbglintegrations wayland-decoration-client platforminputcontexts; do
 done
 copy_plugin wayland-shell-integration libxdg-shell.so
 copy_plugin wayland-graphics-integration-client libqt-plugin-wayland-egl.so
-copy_plugin sqldrivers libqsqlite.so
 copy_plugin tls libqopensslbackend.so
 for p in libqjpeg.so libqgif.so libqwebp.so libqsvg.so libqico.so kimg_jxl.so; do
     copy_plugin imageformats "$p"

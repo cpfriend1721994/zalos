@@ -71,7 +71,6 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Network
     DBus
     Svg
-    Sql
     WebSockets
     Multimedia
 )
@@ -96,6 +95,8 @@ include(GNUInstallDirs)
 set(ZALOS_COMMON_SOURCES
     src/core/crypto/db_cross.h
     src/core/crypto/db_cross.cpp
+    src/core/db/sqlite_db.h
+    src/core/db/sqlite_db.cpp
     src/core/fs/file_utils.h
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
@@ -282,6 +283,27 @@ endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_core_common PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
+add_library(zalos_sqlite OBJECT third_party/sqlite/sqlite3.c)
+set_target_properties(zalos_sqlite PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    INTERPROCEDURAL_OPTIMIZATION OFF
+)
+target_compile_definitions(zalos_sqlite PRIVATE
+    SQLITE_THREADSAFE=2
+    SQLITE_ENABLE_FTS5
+    SQLITE_OMIT_LOAD_EXTENSION
+    SQLITE_OMIT_SHARED_CACHE
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_OMIT_COMPLETE
+    SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
+    SQLITE_DEFAULT_FOREIGN_KEYS=0
+    SQLITE_LIKE_DOESNT_MATCH_BLOBS
+    SQLITE_MAX_EXPR_DEPTH=0
+    SQLITE_USE_URI=0)
+target_compile_options(zalos_sqlite PRIVATE -O2 -fvisibility=hidden -ffunction-sections -fdata-sections -Wno-unused-parameter)
+target_sources(zalos_core_common PRIVATE $<TARGET_OBJECTS:zalos_sqlite>)
+target_include_directories(zalos_core_common PRIVATE third_party/sqlite)
 target_include_directories(zalos_core_common PUBLIC
     src/core/models src/core/call src/core/offline src/core/network src/core/platform src/core/media
     src
@@ -303,7 +325,6 @@ target_link_libraries(zalos_core_common PUBLIC
     Qt6::Network
     Qt6::DBus
     Qt6::Svg
-    Qt6::Sql
     Qt6::WebSockets
     Qt6::Multimedia
     OpenSSL::Crypto
@@ -813,6 +834,11 @@ if(BUILD_TESTING)
     add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
+    add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
+    target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
+    target_include_directories(test_sqlite_db PRIVATE third_party/sqlite)
+    target_compile_definitions(test_sqlite_db PRIVATE ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME test_sqlite_db COMMAND test_sqlite_db)
     if(TARGET zalos_mimalloc)
         add_executable(test_allocator tests/test_allocator.cpp $<TARGET_OBJECTS:zalos_mimalloc>)
         target_link_libraries(test_allocator PRIVATE zalos_core_common Qt6::Core Qt6::Test Threads::Threads ${CMAKE_DL_LIBS})

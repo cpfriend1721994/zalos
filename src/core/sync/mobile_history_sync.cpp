@@ -1,6 +1,7 @@
 #include "mobile_history_sync.h"
 
 #include "crypto/db_cross.h"
+#include "db/sqlite_db.h"
 #include "network/error_catalog.h"
 #include "network/media_caption.h"
 #include "network/zalo_session.h"
@@ -24,10 +25,6 @@
 #include <QNetworkReply>
 #include <QRandomGenerator>
 #include <QSettings>
-#include <QSqlDatabase>
-#include <QSqlQuery>
-#include <QSqlError>
-#include <QSqlRecord>
 #include <QSet>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -42,6 +39,8 @@
 #include <openssl/x509.h>
 
 #include <memory>
+
+namespace Db = Zalos::Core::Db;
 
 namespace Zalos::Core::Sync {
 
@@ -117,16 +116,28 @@ bool isDigits(const QString& s) {
     return true;
 }
 
-QVector<int> resolveColumns(const QSqlRecord& rec, std::initializer_list<const char*> names) {
+int columnIndexOf(const Db::Query& q, QLatin1String name) {
+    for (int c = 0; c < q.columnCount(); ++c) {
+        if (q.columnName(c).compare(name, Qt::CaseInsensitive) == 0) return c;
+    }
+    return -1;
+}
+
+bool hasChatContentTable(const Db::Database& db) {
+    Db::Query q(db);
+    return q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='ChatContent'")) && q.next();
+}
+
+QVector<int> resolveColumns(const Db::Query& q, std::initializer_list<const char*> names) {
     QVector<int> indexes;
     indexes.reserve(static_cast<qsizetype>(names.size()));
-    for (const char* n : names) indexes.append(rec.indexOf(QLatin1String(n)));
+    for (const char* n : names) indexes.append(columnIndexOf(q, QLatin1String(n)));
     return indexes;
 }
 
-QString firstColumn(const QSqlQuery& q, const QVector<int>& indexes) {
+QString firstColumn(const Db::Query& q, const QVector<int>& indexes) {
     for (const int i : indexes) {
-        if (i >= 0 && !q.value(i).isNull()) return q.value(i).toString();
+        if (i >= 0 && !q.isNullAt(i)) return q.textAt(i);
     }
     return {};
 }
@@ -475,31 +486,26 @@ QVector<MobileHistorySync::BackupConversation> MobileHistorySync::readBackupDire
         BackupConversation conv;
         conv.plainId = id;
         conv.isGroup = isGroup;
-        const QString connName = QStringLiteral("zalos_backup_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
         {
-            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
-            db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
-            db.setDatabaseName(QDir(dir).filePath(file));
-            if (db.open() && db.tables().contains(QStringLiteral("ChatContent"))) {
-                QSqlQuery countQ(db);
+            Db::Database db = Db::Database::open(QDir(dir).filePath(file), Db::OpenMode::ReadOnly);
+            if (db.isOpen() && hasChatContentTable(db)) {
+                Db::Query countQ(db);
                 if (countQ.exec(QStringLiteral("SELECT COUNT(*) FROM ChatContent")) && countQ.next()) {
-                    conv.sourceRows += countQ.value(0).toInt();
+                    conv.sourceRows += static_cast<int>(countQ.int64At(0));
                 }
-                QSqlQuery q(db);
-                q.setForwardOnly(true);
+                Db::Query q(db);
                 if (!q.exec(QStringLiteral("SELECT * FROM ChatContent WHERE MsgStatus > 0 AND CliMsgId NOT NULL "
                                            "ORDER BY TimeStamp ASC"))) {
                     q.exec(QStringLiteral("SELECT * FROM ChatContent"));
                 }
-                const QSqlRecord rec = q.record();
-                const QVector<int> globalMsgIdCols = resolveColumns(rec, {"GlbMsgId", "GlobalMsgId", "MsgId"});
-                const QVector<int> cliMsgIdCols = resolveColumns(rec, {"CliMsgId", "cliMsgId"});
-                const QVector<int> msgTypeCols = resolveColumns(rec, {"MsgType"});
-                const QVector<int> tsCols = resolveColumns(rec, {"TimeStamp", "Ts"});
-                const QVector<int> senderCols = resolveColumns(rec, {"SenderId", "FromId", "FromUid"});
-                const QVector<int> textCols = resolveColumns(rec, {"MsgContent", "Message"});
-                const QVector<int> ttlCols = resolveColumns(rec, {"TTL"});
-                const int bin = rec.indexOf(QStringLiteral("BinNet"));
+                const QVector<int> globalMsgIdCols = resolveColumns(q, {"GlbMsgId", "GlobalMsgId", "MsgId"});
+                const QVector<int> cliMsgIdCols = resolveColumns(q, {"CliMsgId", "cliMsgId"});
+                const QVector<int> msgTypeCols = resolveColumns(q, {"MsgType"});
+                const QVector<int> tsCols = resolveColumns(q, {"TimeStamp", "Ts"});
+                const QVector<int> senderCols = resolveColumns(q, {"SenderId", "FromId", "FromUid"});
+                const QVector<int> textCols = resolveColumns(q, {"MsgContent", "Message"});
+                const QVector<int> ttlCols = resolveColumns(q, {"TTL"});
+                const int bin = columnIndexOf(q, QLatin1String("BinNet"));
                 while (q.next()) {
                     BackupRow row;
                     row.globalMsgId = firstColumn(q, globalMsgIdCols);
@@ -510,7 +516,7 @@ QVector<MobileHistorySync::BackupConversation> MobileHistorySync::readBackupDire
                     row.text = firstColumn(q, textCols);
                     row.ttl = firstColumn(q, ttlCols).toLongLong();
                     if (bin >= 0) {
-                        const QByteArray rawBin = q.value(bin).toByteArray();
+                        const QByteArray rawBin = q.blobAt(bin);
                         if (!rawBin.isEmpty()) {
                             row.parsedBin = Crypto::DbCross::parseBinNet(
                                 reinterpret_cast<const uint8_t*>(rawBin.constData()),
@@ -522,11 +528,10 @@ QVector<MobileHistorySync::BackupConversation> MobileHistorySync::readBackupDire
                     conv.rows.append(std::move(row));
                 }
             } else if (error && error->isEmpty() && !db.isOpen()) {
-                *error = db.lastError().text();
+                *error = db.lastErrorText();
             }
             db.close();
         }
-        QSqlDatabase::removeDatabase(connName);
         if (!conv.rows.isEmpty()) out.append(std::move(conv));
         else if (stats) ++stats->noRows;
     }

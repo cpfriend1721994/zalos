@@ -1,7 +1,6 @@
 #include "test_system_support.h"
 #include <vector>
 #include "core/network/file_name_policy.h"
-#include <QSqlError>
 #include <QThread>
 #include <QThreadPool>
 
@@ -371,8 +370,8 @@ private slots:
         Zalos::Core::Models::MessageItem legacy = other;
         legacy.id = "msg-sqlite-3";
         QVERIFY(store.saveMessage("test-conv-sqlite", legacy));
-        QSqlQuery nulling(QSqlDatabase::database(store.connectionNameForTesting()));
-        QVERIFY(nulling.exec("UPDATE messages SET sender_id = NULL WHERE id = 'msg-sqlite-3';"));
+        Db::Database& nullingDb = store.databaseForTesting();
+        QVERIFY(nullingDb.exec(QStringLiteral("UPDATE messages SET sender_id = NULL WHERE id = 'msg-sqlite-3';")));
         QCOMPARE(store.correctMessageSenders({{"msg-sqlite-3", "u-right"}}), 1);
         QCOMPARE(store.savedMessageSenders({"msg-sqlite-3"}).value("msg-sqlite-3"), QStringLiteral("u-right"));
         Zalos::Core::Models::MessageItem quoted = other;
@@ -586,22 +585,20 @@ private slots:
         QTemporaryDir work;
         QVERIFY(work.isValid());
         auto makeDb = [&](const QString& name, const QList<QVariantList>& rows) {
-            const QString conn = "fixture_" + name;
             {
-                QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", conn);
-                db.setDatabaseName(work.filePath(name));
-                QVERIFY(db.open());
-                QSqlQuery q(db);
-                QVERIFY(q.exec("CREATE TABLE ChatContent (MsgType INTEGER, TimeStamp INTEGER, MsgStatus INTEGER, "
-                               "CliMsgId TEXT, SenderId TEXT, GlbMsgId TEXT, MsgContent TEXT, BinNet BLOB, TTL INTEGER)"));
+                auto db = Db::Database::open(work.filePath(name), Db::OpenMode::ReadWriteCreate);
+                QVERIFY(db.isOpen());
+                QVERIFY(db.exec(QStringLiteral("CREATE TABLE ChatContent (MsgType INTEGER, TimeStamp INTEGER, MsgStatus INTEGER, "
+                                               "CliMsgId TEXT, SenderId TEXT, GlbMsgId TEXT, MsgContent TEXT, BinNet BLOB, TTL INTEGER)")));
+                Db::Query q(db);
                 for (const QVariantList& r : rows) {
-                    q.prepare("INSERT INTO ChatContent VALUES (?,?,?,?,?,?,?,?,?)");
+                    q.prepare(QStringLiteral("INSERT INTO ChatContent VALUES (?,?,?,?,?,?,?,?,?)"));
                     for (const QVariant& v : r) q.addBindValue(v);
                     QVERIFY(q.exec());
                 }
+                q.finish();
                 db.close();
             }
-            QSqlDatabase::removeDatabase(conn);
         };
         makeDb("1001.db", {{0, 1000, 1, "c1", "1001", "5001", QString::fromUtf8("chào bạn"), QByteArray(), 0},
                            {0, 2000, 1, "c2", "1111", "5002", QString::fromUtf8("chào"), QByteArray(), 0},
@@ -2767,8 +2764,7 @@ private slots:
                 ZaloOfflineStore* store = client.offlineStore();
                 QCOMPARE(store->ownerUid(), owner);
                 store->shrinkMemory();
-                QSqlQuery pragma(QSqlDatabase::database(store->connectionNameForTesting(), false));
-                QVERIFY(pragma.exec(QStringLiteral("PRAGMA cache_size=-%1;").arg(sizeKiB)));
+                QVERIFY(store->databaseForTesting().exec(QStringLiteral("PRAGMA cache_size=-%1;").arg(sizeKiB)));
                 QCOMPARE(store->pragmaForTesting(QStringLiteral("cache_size")), QString::number(-sizeKiB));
 
                 QElapsedTimer timer;
@@ -3741,30 +3737,28 @@ private slots:
         archive.setCacheDirectoryForTesting(cacheDir.path());
         QVERIFY(archive.bindAccount(QStringLiteral("u-rekey-plan")));
 
-        const QString conn = QStringLiteral("rekey_plan_probe");
         {
-            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
-            db.setDatabaseName(archive.indexDatabasePath());
-            QVERIFY(db.open());
+            auto db = Db::Database::open(archive.indexDatabasePath(), Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
             const QStringList statements = MediaArchive::rekeyStatements();
             QCOMPARE(statements.size(), 4);
             QStringList conversationScans;
             for (const QString& sql : statements) {
-                QSqlQuery q(db);
-                QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + sql), qPrintable(q.lastError().text()));
+                Db::Query q(db);
+                QVERIFY2(q.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + sql), qPrintable(q.lastErrorText()));
                 q.bindValue(QStringLiteral(":new_id"), QStringLiteral("srv-1"));
                 q.bindValue(QStringLiteral(":conv"), QStringLiteral("conv-1"));
                 q.bindValue(QStringLiteral(":cli"), QStringLiteral("cli-1"));
-                QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+                QVERIFY2(q.exec(), qPrintable(q.lastErrorText()));
                 QStringList plan;
-                while (q.next()) plan << q.value(3).toString();
+                while (q.next()) plan << q.textAt(3);
                 const QString detail = plan.join(QStringLiteral(" | "));
                 const bool usesMessageIndex = detail.contains(QStringLiteral("_msg ")) || detail.contains(QStringLiteral("_cli "));
                 if (!usesMessageIndex) conversationScans << detail + QStringLiteral(" <- ") + sql;
             }
             QVERIFY2(conversationScans.isEmpty(), qPrintable(conversationScans.join(QLatin1Char('\n'))));
 
-            QSqlQuery seed(db);
+            Db::Query seed(db);
             QVERIFY(seed.prepare(QStringLiteral(
                 "INSERT INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path) "
                 "VALUES (:h, :u, :m, :c, 'conv-1', 'photos', 'p.jpg');")));
@@ -3775,18 +3769,17 @@ private slots:
                 seed.bindValue(QStringLiteral(":u"), QStringLiteral("https://example.invalid/") + row.at(0));
                 seed.bindValue(QStringLiteral(":m"), row.at(1));
                 seed.bindValue(QStringLiteral(":c"), row.at(2));
-                QVERIFY2(seed.exec(), qPrintable(seed.lastError().text()));
+                QVERIFY2(seed.exec(), qPrintable(seed.lastErrorText()));
             }
             archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("0"), QStringLiteral("srv-zero"));
             archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("cli-2"), QStringLiteral("srv-2"));
-            QSqlQuery check(db);
+            Db::Query check(db);
             QVERIFY(check.exec(QStringLiteral("SELECT url_hash, msg_id FROM media_items ORDER BY url_hash;")));
             QHash<QString, QString> ids;
-            while (check.next()) ids.insert(check.value(0).toString(), check.value(1).toString());
+            while (check.next()) ids.insert(check.textAt(0), check.textAt(1));
             QCOMPARE(ids.value(QStringLiteral("h-zero")), QStringLiteral("0"));
             QCOMPARE(ids.value(QStringLiteral("h-real")), QStringLiteral("srv-2"));
         }
-        QSqlDatabase::removeDatabase(conn);
         archive.unbindAccount();
     }
 
@@ -3803,13 +3796,11 @@ private slots:
         const auto urlOf = [](int i) { return QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/lookup-%1.jpg").arg(i); };
         const auto relOf = [](int i) { return QStringLiteral("photos/lookup-%1.jpg").arg(i); };
         const auto seed = [&archive](const QList<QPair<QString, QString>>& rows) {
-            const QString conn = QStringLiteral("lookup_lru_seed");
             {
-                QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
-                db.setDatabaseName(archive.indexDatabasePath());
-                QVERIFY(db.open());
+                auto db = Db::Database::open(archive.indexDatabasePath(), Db::OpenMode::ReadWriteCreate);
+                QVERIFY(db.isOpen());
                 QVERIFY(db.transaction());
-                QSqlQuery q(db);
+                Db::Query q(db);
                 QVERIFY(q.prepare(QStringLiteral("INSERT INTO media_items (url_hash, url, msg_id, conv_id, kind, local_path) "
                                                  "VALUES (?, ?, ?, 'conv-lru', 'photos', ?);")));
                 for (const auto& row : rows) {
@@ -3817,11 +3808,11 @@ private slots:
                     q.addBindValue(row.first);
                     q.addBindValue(QStringLiteral("m-") + MediaArchive::urlHashOf(row.first));
                     q.addBindValue(row.second);
-                    QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+                    QVERIFY2(q.exec(), qPrintable(q.lastErrorText()));
                 }
+                q.finish();
                 QVERIFY(db.commit());
             }
-            QSqlDatabase::removeDatabase(conn);
         };
         QList<QPair<QString, QString>> rows;
         for (int i = 0; i < total; ++i) rows.append({urlOf(i), relOf(i)});
@@ -4297,11 +4288,11 @@ private slots:
         };
         QVERIFY(store.saveMessage(QStringLiteral("conv-zstd-1"), item, rawObj));
 
-        QSqlDatabase db = QSqlDatabase::database(store.connectionNameForTesting());
-        QSqlQuery check(db);
+        Db::Database& db = store.databaseForTesting();
+        Db::Query check(db);
         QVERIFY(check.exec(QStringLiteral("SELECT raw FROM messages WHERE id = 'msg-zstd-1';")));
         QVERIFY(check.next());
-        const QByteArray zstdBlob = check.value(0).toByteArray();
+        const QByteArray zstdBlob = check.blobAt(0);
         QVERIFY(zstdBlob.size() >= 4);
         QCOMPARE(static_cast<unsigned char>(zstdBlob.at(0)), 0x28u);
         QCOMPARE(static_cast<unsigned char>(zstdBlob.at(1)), 0xB5u);
@@ -4321,7 +4312,7 @@ private slots:
             {QStringLiteral("ts"), QStringLiteral("1700000000001")},
         };
         const QByteArray zlibBlob = qCompress(QJsonDocument(legacyRaw).toJson(QJsonDocument::Compact), 6);
-        QSqlQuery updateLegacy(db);
+        Db::Query updateLegacy(db);
         updateLegacy.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE id = 'msg-zlib-1';"));
         updateLegacy.bindValue(QStringLiteral(":raw"), zlibBlob);
         QVERIFY(updateLegacy.exec());

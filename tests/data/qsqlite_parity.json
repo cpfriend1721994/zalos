@@ -1,0 +1,1132 @@
+{
+    "busyTimeoutDefault": "5000",
+    "insertResults": [
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "zero"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "one"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "minus_one"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "int64_min"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "int64_max"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "double_1_5"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "empty_text"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "text_abc"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "text_emoji"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "text_nfd"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "blob_empty"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "blob_ff00"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "bool_true"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "bool_false"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "null_invalid"
+        },
+        {
+            "insertError": "",
+            "insertOk": true,
+            "label": "null_typed_string"
+        }
+    ],
+    "multiStatementError": "not an error Unable to execute multiple statements at a time",
+    "multiStatementOk": false,
+    "numRowsAffectedNone": 0,
+    "numRowsAffectedTwo": 2,
+    "qtVersion": "6.12.1",
+    "stored": [
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                }
+            },
+            "label": "zero",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                }
+            },
+            "label": "one",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d31",
+                    "toLongLong": "-1",
+                    "toString": "-1",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d31",
+                    "toLongLong": "-1",
+                    "toString": "-1",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d31",
+                    "toLongLong": "-1",
+                    "toString": "-1",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d31",
+                    "toLongLong": "-1",
+                    "toString": "-1",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d31",
+                    "toLongLong": "-1",
+                    "toString": "-1",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d31",
+                    "toLongLong": "-1",
+                    "toString": "-1",
+                    "typeId": 4
+                }
+            },
+            "label": "minus_one",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d39323233333732303336383534373735383038",
+                    "toLongLong": "-9223372036854775808",
+                    "toString": "-9223372036854775808",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d39323233333732303336383534373735383038",
+                    "toLongLong": "-9223372036854775808",
+                    "toString": "-9223372036854775808",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d39323233333732303336383534373735383038",
+                    "toLongLong": "-9223372036854775808",
+                    "toString": "-9223372036854775808",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d39323233333732303336383534373736303030",
+                    "toLongLong": "-9223372036854775808",
+                    "toString": "-9223372036854776000",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d39323233333732303336383534373735383038",
+                    "toLongLong": "-9223372036854775808",
+                    "toString": "-9223372036854775808",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "2d39323233333732303336383534373735383038",
+                    "toLongLong": "-9223372036854775808",
+                    "toString": "-9223372036854775808",
+                    "typeId": 4
+                }
+            },
+            "label": "int64_min",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "39323233333732303336383534373735383037",
+                    "toLongLong": "9223372036854775807",
+                    "toString": "9223372036854775807",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "39323233333732303336383534373735383037",
+                    "toLongLong": "9223372036854775807",
+                    "toString": "9223372036854775807",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "39323233333732303336383534373735383037",
+                    "toLongLong": "9223372036854775807",
+                    "toString": "9223372036854775807",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "39323233333732303336383534373736303030",
+                    "toLongLong": "9223372036854775807",
+                    "toString": "9223372036854776000",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "39323233333732303336383534373735383037",
+                    "toLongLong": "9223372036854775807",
+                    "toString": "9223372036854775807",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "39323233333732303336383534373735383037",
+                    "toLongLong": "9223372036854775807",
+                    "toString": "9223372036854775807",
+                    "typeId": 4
+                }
+            },
+            "label": "int64_max",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "312e35",
+                    "toLongLong": "2",
+                    "toString": "1.5",
+                    "typeId": 6
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "312e35",
+                    "toLongLong": "2",
+                    "toString": "1.5",
+                    "typeId": 6
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "312e35",
+                    "toLongLong": "2",
+                    "toString": "1.5",
+                    "typeId": 6
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "312e35",
+                    "toLongLong": "2",
+                    "toString": "1.5",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "312e35",
+                    "toLongLong": "0",
+                    "toString": "1.5",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "312e35",
+                    "toLongLong": "2",
+                    "toString": "1.5",
+                    "typeId": 6
+                }
+            },
+            "label": "double_1_5",
+            "typeofB": "real",
+            "typeofI": "real",
+            "typeofN": "real",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "real"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                }
+            },
+            "label": "empty_text",
+            "typeofB": "null",
+            "typeofI": "null",
+            "typeofN": "null",
+            "typeofR": "null",
+            "typeofS": "null",
+            "typeofU": "null"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "616263",
+                    "toLongLong": "0",
+                    "toString": "abc",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "616263",
+                    "toLongLong": "0",
+                    "toString": "abc",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "616263",
+                    "toLongLong": "0",
+                    "toString": "abc",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "616263",
+                    "toLongLong": "0",
+                    "toString": "abc",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "616263",
+                    "toLongLong": "0",
+                    "toString": "abc",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "616263",
+                    "toLongLong": "0",
+                    "toString": "abc",
+                    "typeId": 10
+                }
+            },
+            "label": "text_abc",
+            "typeofB": "text",
+            "typeofI": "text",
+            "typeofN": "text",
+            "typeofR": "text",
+            "typeofS": "text",
+            "typeofU": "text"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "5469e1babf6e67205669e1bb877420f09f87bbf09f87b3",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việt 🇻🇳",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "5469e1babf6e67205669e1bb877420f09f87bbf09f87b3",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việt 🇻🇳",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "5469e1babf6e67205669e1bb877420f09f87bbf09f87b3",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việt 🇻🇳",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "5469e1babf6e67205669e1bb877420f09f87bbf09f87b3",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việt 🇻🇳",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "5469e1babf6e67205669e1bb877420f09f87bbf09f87b3",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việt 🇻🇳",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "5469e1babf6e67205669e1bb877420f09f87bbf09f87b3",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việt 🇻🇳",
+                    "typeId": 10
+                }
+            },
+            "label": "text_emoji",
+            "typeofB": "text",
+            "typeofI": "text",
+            "typeofN": "text",
+            "typeofR": "text",
+            "typeofS": "text",
+            "typeofU": "text"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "546965cc82cc816e6720566965cca3cc82cc8174",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việ́t",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "546965cc82cc816e6720566965cca3cc82cc8174",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việ́t",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "546965cc82cc816e6720566965cca3cc82cc8174",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việ́t",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "546965cc82cc816e6720566965cca3cc82cc8174",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việ́t",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "546965cc82cc816e6720566965cca3cc82cc8174",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việ́t",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "546965cc82cc816e6720566965cca3cc82cc8174",
+                    "toLongLong": "0",
+                    "toString": "Tiếng Việ́t",
+                    "typeId": 10
+                }
+            },
+            "label": "text_nfd",
+            "typeofB": "text",
+            "typeofI": "text",
+            "typeofN": "text",
+            "typeofR": "text",
+            "typeofS": "text",
+            "typeofU": "text"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                }
+            },
+            "label": "blob_empty",
+            "typeofB": "null",
+            "typeofI": "null",
+            "typeofN": "null",
+            "typeofR": "null",
+            "typeofS": "null",
+            "typeofU": "null"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "ff00",
+                    "toLongLong": "0",
+                    "toString": "�\u0000",
+                    "typeId": 12
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "ff00",
+                    "toLongLong": "0",
+                    "toString": "�\u0000",
+                    "typeId": 12
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "ff00",
+                    "toLongLong": "0",
+                    "toString": "�\u0000",
+                    "typeId": 12
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "ff00",
+                    "toLongLong": "0",
+                    "toString": "�\u0000",
+                    "typeId": 12
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "ff00",
+                    "toLongLong": "0",
+                    "toString": "�\u0000",
+                    "typeId": 12
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "ff00",
+                    "toLongLong": "0",
+                    "toString": "�\u0000",
+                    "typeId": 12
+                }
+            },
+            "label": "blob_ff00",
+            "typeofB": "blob",
+            "typeofI": "blob",
+            "typeofN": "blob",
+            "typeofR": "blob",
+            "typeofS": "blob",
+            "typeofU": "blob"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": true,
+                    "toByteArrayHex": "31",
+                    "toLongLong": "1",
+                    "toString": "1",
+                    "typeId": 4
+                }
+            },
+            "label": "bool_true",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                },
+                "i": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                },
+                "n": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                },
+                "r": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 6
+                },
+                "s": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": false,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "30",
+                    "toLongLong": "0",
+                    "toString": "0",
+                    "typeId": 4
+                }
+            },
+            "label": "bool_false",
+            "typeofB": "integer",
+            "typeofI": "integer",
+            "typeofN": "integer",
+            "typeofR": "real",
+            "typeofS": "text",
+            "typeofU": "integer"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                }
+            },
+            "label": "null_invalid",
+            "typeofB": "null",
+            "typeofI": "null",
+            "typeofN": "null",
+            "typeofR": "null",
+            "typeofS": "null",
+            "typeofU": "null"
+        },
+        {
+            "columns": {
+                "b": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "i": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "n": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "r": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "s": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                },
+                "u": {
+                    "isNull": true,
+                    "isValid": true,
+                    "toBool": false,
+                    "toByteArrayHex": "",
+                    "toLongLong": "0",
+                    "toString": "",
+                    "typeId": 10
+                }
+            },
+            "label": "null_typed_string",
+            "typeofB": "null",
+            "typeofI": "null",
+            "typeofN": "null",
+            "typeofR": "null",
+            "typeofS": "null",
+            "typeofU": "null"
+        }
+    ]
+}
