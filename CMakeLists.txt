@@ -538,6 +538,10 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsPreviewOption.qml
         src/qml/settings/SettingsSoundPicker.qml
         src/qml/modals/UserProfileModal.qml
+        src/qml/modals/UserProfileInfoRows.qml
+        src/qml/modals/UserProfileAvatarHistory.qml
+        src/qml/modals/UserProfileMutualGroups.qml
+        src/qml/modals/UserProfileFooter.qml
         src/qml/modals/LabelMembersModal.qml
         src/qml/modals/AddToGroupsPopup.qml
         src/qml/modals/MyDocsProfileModal.qml
@@ -631,6 +635,10 @@ qt_add_qml_module(zalos_app
         src/qml/modals/KikiView.qml
         src/qml/modals/BankAccountsModal.qml
         src/qml/modals/BusinessToolsModal.qml
+        src/qml/modals/BusinessToolsProfileTab.qml
+        src/qml/modals/BusinessToolsCatalogTab.qml
+        src/qml/modals/BusinessToolsAutoReplyTab.qml
+        src/qml/modals/BusinessToolsPackageTab.qml
     RESOURCES
         assets/icons/zalos.svg
         assets/icons/zalos-symbolic.svg
