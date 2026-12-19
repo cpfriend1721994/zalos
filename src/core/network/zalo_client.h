@@ -239,6 +239,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hideStrangers READ hideStrangers WRITE setHideStrangers NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString defaultReactionEmoji READ defaultReactionEmoji NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool defaultReactionIsCustom READ defaultReactionIsCustom NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool interfaceScaleRestartRequired READ interfaceScaleRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool customWindowFrame READ customWindowFrame WRITE setCustomWindowFrame NOTIFY settingsChanged FINAL)
@@ -627,6 +628,7 @@ public:
     Q_INVOKABLE void restartApp();
     QString defaultReaction() const { return m_defaultReaction; }
     QString defaultReactionEmoji() const;
+    bool defaultReactionIsCustom() const;
     void setDefaultReaction(const QString& key);
     Q_INVOKABLE QVariantList defaultReactionOptions() const;
     QVariantList defaultReactionPickerRows() const;

@@ -292,6 +292,13 @@ void ZaloClient::showRendererFallbackNotice(const QString& kind) {
                        "Vulkan is not available on this machine, so Zalos switched back to normal mode (no GPU)."));
 }
 
+bool ZaloClient::defaultReactionIsCustom() const {
+    for (const QVariant& option : defaultReactionOptions()) {
+        if (option.toMap().value(QStringLiteral("key")).toString() == m_defaultReaction) return false;
+    }
+    return true;
+}
+
 QString ZaloClient::defaultReactionEmoji() const {
     for (const auto& r : kReactions) {
         if (m_defaultReaction == QLatin1String(r.key)) return QString::fromUtf8(r.emoji);

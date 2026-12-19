@@ -320,15 +320,26 @@ ColumnLayout {
                 width: emojiStrip.slotSize
                 height: emojiStrip.slotSize
                 radius: width / 2
-                color: moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
-                border.width: 1
-                border.color: ThemeManager.borderColor
+                color: ZaloClient.defaultReactionIsCustom ? Theme.zaloBlueLight
+                                : (moreReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor)
+                border.width: ZaloClient.defaultReactionIsCustom ? 2 : 1
+                border.color: ZaloClient.defaultReactionIsCustom ? Theme.zaloBlue : ThemeManager.borderColor
 
                 ZIcon {
                     anchors.centerIn: parent
-                    name: "thumbs_up"
+                    visible: !ZaloClient.defaultReactionIsCustom
+                    name: "sticker"
                     size: Math.round(emojiStrip.slotSize * 0.5)
                     color: ThemeManager.iconColor
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: ZaloClient.defaultReactionIsCustom
+                    text: ZaloClient.defaultReactionEmoji
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Math.round(emojiStrip.slotSize * 0.6)
+                    renderType: Text.NativeRendering
                 }
 
                 MouseArea {
