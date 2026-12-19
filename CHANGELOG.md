@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Mention Colour Follows Theme:** @mentions and links change colour when the theme changes, without restarting.
+- **Calls From Profile:** the voice and video call buttons on a profile now call that contact, instead of doing nothing when that chat is not open.
 - **Offline Data Flushed on Close:** the offline database writes its pending changes to the main file when the app closes, and shutdown always waits for the background sync worker to finish (PR #91).
 
 ### Optimized

@@ -841,7 +841,7 @@ Item {
                         tooltipText: I18n.t("Gọi thoại", "Voice call")
                         onClicked: {
                             ZaloClient.closeUserProfile();
-                            ZaloClient.startVoiceCall();
+                            ZaloClient.startCallWithUser(ZaloClient.profileUserId, ZaloClient.profileDisplayName, ZaloClient.profileAvatar, false);
                         }
                     }
 
@@ -852,7 +852,7 @@ Item {
                         tooltipText: I18n.t("Gọi video", "Video call")
                         onClicked: {
                             ZaloClient.closeUserProfile();
-                            ZaloClient.startVideoCall();
+                            ZaloClient.startCallWithUser(ZaloClient.profileUserId, ZaloClient.profileDisplayName, ZaloClient.profileAvatar, true);
                         }
                     }
 

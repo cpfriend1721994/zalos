@@ -2234,6 +2234,21 @@ void ZaloClient::startVideoCall() {
     m_calls->startVideoCall(m_currentConvId, m_currentConvName, m_currentConvAvatar);
 }
 
+void ZaloClient::startCallWithUser(const QString& userId, const QString& name, const QString& avatar, bool isVideo) {
+    if (userId.isEmpty() || userId == myCloudId() || isGroupThread(userId)) return;
+    m_calls->refreshAvailability();
+    if (!m_calls->isAvailable()) {
+        noticeCallUnavailable(m_calls->unavailableReason());
+        return;
+    }
+    const QString peerName = name.isEmpty() ? m_users.value(userId).name : name;
+    if (isVideo) {
+        m_calls->startVideoCall(userId, peerName, avatar);
+    } else {
+        m_calls->startVoiceCall(userId, peerName, avatar);
+    }
+}
+
 void ZaloClient::startGroupCall(bool isVideo) {
     if (m_currentConvId.isEmpty() || !currentConversationIsGroup()) return;
     m_calls->refreshAvailability();

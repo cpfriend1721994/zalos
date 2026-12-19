@@ -419,6 +419,7 @@ public:
     void sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs);
     Q_INVOKABLE void startVoiceCall();
     Q_INVOKABLE void startVideoCall();
+    Q_INVOKABLE void startCallWithUser(const QString& userId, const QString& name, const QString& avatar, bool isVideo);
     Q_INVOKABLE void startGroupCall(bool isVideo = false);
     Q_INVOKABLE void startGroupCallWith(const QString& groupId, const QStringList& memberIds);
     bool isConnected() const { return m_isConnected; }
