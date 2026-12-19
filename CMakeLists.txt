@@ -457,6 +457,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatPhotoBubble.qml
         src/qml/chat/ChatPinBar.qml
         src/qml/chat/ChatQuickReactButton.qml
+        src/qml/chat/ChatReactionStrip.qml
         src/qml/chat/ChatReplyBar.qml
         src/qml/chat/ChatScheduledStrip.qml
         src/qml/chat/ChatSelectionBar.qml

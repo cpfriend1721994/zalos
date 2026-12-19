@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Call Screen Background:** the ringing call screen uses the chat background (colour or image, with the same opacity and theme colours) instead of always showing the caller's avatar.
+- **Quick Reaction Strip:** hovering the quick reaction emoji in a chat shows the same scrollable strip of reactions as the message menu. The message menu no longer has that strip.
+- **Conversation Menu Icons:** rows in the conversation right-click menu no longer show icons.
 
 ### Fixed
 
