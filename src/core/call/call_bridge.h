@@ -278,6 +278,7 @@ public:
 
     Q_INVOKABLE void setPeerVideoSink(QVideoSink* sink);
     Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
+    Q_INVOKABLE void reportTileWidth(int src, int width);
     QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
     GroupCallTileModel* groupTiles() const { return m_groupTileModel; }
 
@@ -323,6 +324,8 @@ public:
     void injectUiBytesForTesting(const QByteArray& bytes) { m_uiBuffer += bytes; drainUiBuffer(); }
     void callSendSignalForTesting(int command, const QJsonObject& data) { onSendSignal(command, data); }
     int pendingEngineFrameCountForTesting() const { return m_pending.size(); }
+    void recordUiActionsForTesting() { m_recordUiActions = true; }
+    QList<QJsonObject> sentUiActionsForTesting() const { return m_sentUiActions; }
     void openScreenPickerForTesting(const QVariantList& sources);
 
     void handleVoipControl(const QJsonObject& content);
@@ -406,6 +409,10 @@ private:
     QString m_lastVideoCodec;
     int m_lastVideoSrc{0};
     QHash<int, QPointer<QVideoSink>> m_memberSinks;
+    QHash<int, int> m_tileWidths;
+    bool m_recordUiActions{false};
+    QList<QJsonObject> m_sentUiActions;
+    void sendTileWidths();
     QMap<int, qint64> m_groupVideoSeen;
     QTimer* m_groupVideoPrune{nullptr};
     static constexpr qint64 kGroupVideoStaleMs = 3000;

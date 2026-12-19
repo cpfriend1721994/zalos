@@ -123,6 +123,7 @@ QByteArray buildEndCallPacket(uint32_t uid, uint32_t token, uint32_t callId);
 QByteArray buildReqForwardPacket(uint32_t uid, uint32_t token, uint32_t seq, int subCmd, const QByteArray& payload);
 QByteArray reqForwardStatus(uint32_t rxPerSecond, uint32_t a = 0, uint32_t b5 = 0);
 QByteArray buildGroupVidQualReq(uint32_t uid, uint32_t token, uint32_t seq, const QVector<VidQualEntry>& entries);
+int selectVideoQuality(const QVector<VidLayer>& layers, uint32_t tileWidth);
 QByteArray buildGroupVidQualConfig(uint32_t uid, uint32_t token, uint32_t seq, const QVector<VidLayer>& layers);
 std::optional<GroupVideoPlan> groupVideoPlan(const QJsonObject& config);
 QByteArray buildGroupSyncPacket(uint32_t uid, uint32_t token, uint32_t seq, int subCmd);

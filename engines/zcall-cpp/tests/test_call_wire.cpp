@@ -110,6 +110,23 @@ class TestCallWire : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    void groupVideoQualityFollowsTileWidth() {
+        const QVector<VidLayer> layers{{0, 150, 320, 180},  {1, 100, 320, 180},  {3, 400, 640, 360},
+                                       {4, 300, 640, 360},  {6, 1200, 1280, 720}, {7, 900, 1280, 720}};
+        QCOMPARE(selectVideoQuality(layers, 0), 0);
+        QCOMPARE(selectVideoQuality(layers, 100), 0);
+        QCOMPARE(selectVideoQuality(layers, 200), 0);
+        QCOMPARE(selectVideoQuality(layers, 400), 3);
+        QCOMPARE(selectVideoQuality(layers, 1000), 3);
+        QCOMPARE(selectVideoQuality(layers, 1279), 3);
+        QCOMPARE(selectVideoQuality(layers, 1280), 6);
+        QCOMPARE(selectVideoQuality(layers, 2560), 6);
+        const QVector<VidLayer> two{{0, 150, 320, 180}, {3, 400, 640, 360}};
+        QCOMPARE(selectVideoQuality(two, 900), 3);
+        QCOMPARE(selectVideoQuality(two, 179), 0);
+        QCOMPARE(selectVideoQuality({}, 900), 0xff);
+    }
+
     void peerSignalActsClassify() {
         QVERIFY(signalling::classifyPeerAct(QStringLiteral("holdreq")) == signalling::PeerAct::HoldRequest);
         QVERIFY(signalling::classifyPeerAct(QStringLiteral("unholdreq")) == signalling::PeerAct::UnholdRequest);

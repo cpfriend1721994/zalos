@@ -1849,7 +1849,7 @@ void EngineCore::uiMicAutoGain(bool on) { m_media->setMicAutoGain(on); }
 void EngineCore::uiScreen(bool on) { screenShare(on); }
 void EngineCore::uiNeedKey(const QString& why, const QJsonValue& src) { askPeerKey(QStringLiteral("window ") + why, src); }
 void EngineCore::uiTile(uint32_t src, double width) {
-    if (m_call && m_call->group) m_media->setMemberRenderWidth(src, width);
+    if (m_call) m_media->setMemberRenderWidth(src, width);
 }
 
 }

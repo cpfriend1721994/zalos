@@ -186,6 +186,33 @@ QByteArray buildGroupVidQualReq(uint32_t uid, uint32_t token, uint32_t seq, cons
     return buildControlHeader(header(0x01, uid, token, Cmd::ReqForward, 0x0d, seq)) + u16String(body);
 }
 
+int selectVideoQuality(const QVector<VidLayer>& layers, uint32_t tileWidth) {
+    QVector<VidLayer> spatial;
+    QVector<int> seen;
+    for (const VidLayer& L : layers) {
+        const int s = L.id / 3;
+        if (seen.contains(s)) continue;
+        seen.push_back(s);
+        spatial.push_back(L);
+    }
+    if (spatial.isEmpty()) return 0xff;
+    if (!tileWidth) return spatial.first().id & 0xff;
+    int top = int(spatial.size());
+    if (spatial.size() >= 3) {
+        const VidLayer& hi = spatial.last();
+        if (tileWidth < std::max(hi.b, hi.c)) top = int(spatial.size()) - 1;
+    }
+    VidLayer pick = spatial.first();
+    for (int i = top - 1; i >= 0; --i) {
+        const VidLayer& L = spatial[i];
+        if (std::min(L.b, L.c) <= tileWidth) {
+            pick = L;
+            break;
+        }
+    }
+    return pick.id & 0xff;
+}
+
 QByteArray buildGroupVidQualConfig(uint32_t uid, uint32_t token, uint32_t seq, const QVector<VidLayer>& layers) {
     QByteArray body(1 + layers.size() * 9, '\0');
     body[0] = char(layers.size() & 0xff);

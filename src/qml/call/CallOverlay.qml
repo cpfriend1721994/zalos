@@ -452,8 +452,26 @@ Item {
                     else ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
                 }
 
-                onSidChanged: bindSink()
-                onVisibleChanged: if (visible) bindMiniSinkTimer.restart()
+                function reportTileWidth(): void {
+                    if (!miniFeatured.visible || miniFeatured.sid <= 0) return;
+                    ZaloClient.calls.reportTileWidth(miniFeatured.sid, Math.round(miniFeatured.width * Screen.devicePixelRatio));
+                }
+
+                onSidChanged: {
+                    miniFeatured.bindSink();
+                    miniTileWidthTimer.restart();
+                }
+                onVisibleChanged: {
+                    if (miniFeatured.visible) bindMiniSinkTimer.restart();
+                    miniTileWidthTimer.restart();
+                }
+                onWidthChanged: miniTileWidthTimer.restart()
+
+                Timer {
+                    id: miniTileWidthTimer
+                    interval: 300
+                    onTriggered: miniFeatured.reportTileWidth()
+                }
 
                 Timer {
                     id: bindMiniSinkTimer

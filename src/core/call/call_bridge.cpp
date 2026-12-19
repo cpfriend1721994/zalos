@@ -424,6 +424,18 @@ void CallBridge::setMemberVideoSink(int src, QVideoSink* sink) {
     else m_memberSinks.remove(src);
 }
 
+void CallBridge::reportTileWidth(int src, int width) {
+    if (src <= 0 || width <= 0) return;
+    if (m_tileWidths.value(src, 0) == width) return;
+    m_tileWidths.insert(src, width);
+    sendUi({{"action", "tile"}, {"src", src}, {"width", width}});
+}
+
+void CallBridge::sendTileWidths() {
+    for (auto it = m_tileWidths.constBegin(); it != m_tileWidths.constEnd(); ++it)
+        sendUi({{"action", "tile"}, {"src", it.key()}, {"width", it.value()}});
+}
+
 void CallBridge::syncStateViews() {
     const QJsonArray members = m_ui.value(QStringLiteral("members")).toArray();
     syncViews(m_memberViews, this, members.toVariantList());
@@ -483,6 +495,7 @@ void CallBridge::clearGroupVideo() {
     if (m_groupVideoPrune) m_groupVideoPrune->stop();
     const bool had = !m_groupVideoSeen.isEmpty();
     m_groupVideoSeen.clear();
+    m_tileWidths.clear();
     if (had) emit groupVideoChanged();
 }
 
@@ -706,6 +719,7 @@ bool CallBridge::ensureEngine() {
                                 sendUi({{"action", "device"}, {"kind", "mic"}, {"id", m_selectedMicId}});
                             if (!m_selectedSpeakerId.isEmpty())
                                 sendUi({{"action", "device"}, {"kind", "speaker"}, {"id", m_selectedSpeakerId}});
+                            sendTileWidths();
                         }
                     } else if (role == 0) {
                         m_recvBuffer += sock->readAll();
@@ -1840,6 +1854,7 @@ void CallBridge::drainUiBuffer() {
 }
 
 void CallBridge::sendUi(const QJsonObject& action) {
+    if (m_recordUiActions) m_sentUiActions.push_back(action);
     if (!m_uiSocket || m_uiSocket->state() != QAbstractSocket::ConnectedState) return;
     m_uiSocket->write(QJsonDocument(action).toJson(QJsonDocument::Compact) + '\n');
     m_uiSocket->flush();
@@ -1859,7 +1874,10 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
         if (m_ui.value("avatar").toString().isEmpty() && !knownAvatar.isEmpty()) m_ui["avatar"] = knownAvatar;
         if (m_ui.value("name").toString().isEmpty() && !knownName.isEmpty()) m_ui["name"] = knownName;
         if (phase() == QLatin1String("connected")) m_activeConnected = true;
-        if (phase() != previous && phase() == QLatin1String("connected")) m_connectedAtMs = QDateTime::currentMSecsSinceEpoch();
+        if (phase() != previous && phase() == QLatin1String("connected")) {
+            m_connectedAtMs = QDateTime::currentMSecsSinceEpoch();
+            sendTileWidths();
+        }
         if (m_cameraSender) {
             const bool connected = phase() == QLatin1String("connected");
             m_cameraSender->setEncodingEnabled(connected);

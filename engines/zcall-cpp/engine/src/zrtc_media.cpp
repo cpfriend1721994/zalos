@@ -1600,31 +1600,7 @@ void ZrtcMedia::noteVideoMember(uint32_t ssrc) {
 
 int ZrtcMedia::qualityIdFor(uint32_t uid) const {
     if (envIs("ZCALL_GROUP_QUALITY", "0") || !m_plan || m_plan->layers.isEmpty()) return 0xff;
-    const uint32_t width = m_renderWidth.value(uid, 0);
-    const QVector<VidLayer>& layers = m_plan->layers;
-    QVector<VidLayer> spatial;
-    QSet<uint32_t> seen;
-    for (const VidLayer& L : layers) {
-        const uint32_t s = L.id / 3;
-        if (seen.contains(s)) continue;
-        seen.insert(s);
-        spatial.push_back(L);
-    }
-    if (!width) return spatial.first().id & 0xff;
-    int top = int(spatial.size());
-    if (spatial.size() >= 3) {
-        const VidLayer& hi = spatial.last();
-        if (width < std::max(hi.b, hi.c)) top = int(spatial.size()) - 1;
-    }
-    VidLayer pick = spatial.first();
-    for (int i = top - 1; i >= 0; --i) {
-        const VidLayer& L = spatial[i];
-        if (std::min(L.b, L.c) <= width) {
-            pick = L;
-            break;
-        }
-    }
-    return int(pick.id & 0xff);
+    return selectVideoQuality(m_plan->layers, m_renderWidth.value(uid, 0));
 }
 
 void ZrtcMedia::sendVidQual() {
@@ -1669,10 +1645,10 @@ std::optional<int> ZrtcMedia::vidAsked(uint32_t uid) const {
 
 void ZrtcMedia::setMemberRenderWidth(uint32_t uid, double width) {
     const uint32_t w = u32mod(std::round(width));
-    if (!uid || !m_group) return;
+    if (!uid) return;
     if (m_renderWidth.value(uid, UINT32_MAX) == w) return;
     m_renderWidth[uid] = w;
-    if (m_vidWanted.contains(uid) && qualityIdFor(uid) != m_vidAsked.value(uid, -1)) sendVidQual();
+    if (m_group && m_vidWanted.contains(uid) && qualityIdFor(uid) != m_vidAsked.value(uid, -1)) sendVidQual();
 }
 
 void ZrtcMedia::sendPing() {

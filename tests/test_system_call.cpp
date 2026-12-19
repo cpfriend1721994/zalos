@@ -475,6 +475,45 @@ private slots:
         QCOMPARE(d.value("people").toList().first().toMap().value("emoji").toString(), QString::fromUtf8("👍"));
     }
 
+    void testGroupTileWidthReportsToEngine() {
+        ZaloClient client;
+        auto* calls = client.calls();
+        calls->recordUiActionsForTesting();
+        const auto tiles = [calls]() {
+            QList<QPair<int, int>> out;
+            for (const QJsonObject& a : calls->sentUiActionsForTesting())
+                if (a.value("action").toString() == QLatin1String("tile"))
+                    out.append({a.value("src").toInt(), a.value("width").toInt()});
+            return out;
+        };
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"outgoing","video":true,"group":true,"name":"Fixture Group","since":1})");
+        calls->reportTileWidth(-1, 640);
+        calls->reportTileWidth(0, 640);
+        calls->reportTileWidth(7001, 0);
+        QVERIFY(tiles().isEmpty());
+
+        calls->reportTileWidth(7001, 640);
+        calls->reportTileWidth(7001, 640);
+        QCOMPARE(tiles(), (QList<QPair<int, int>>{{7001, 640}}));
+        calls->reportTileWidth(7001, 1280);
+        calls->reportTileWidth(7002, 320);
+        QCOMPARE(tiles().size(), 3);
+
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"group":true,"name":"Fixture Group","since":1})");
+        const QList<QPair<int, int>> flushed = tiles().mid(3);
+        QCOMPARE(flushed.size(), 2);
+        QVERIFY(flushed.contains(qMakePair(7001, 1280)));
+        QVERIFY(flushed.contains(qMakePair(7002, 320)));
+        calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"group":true,"name":"Fixture Group","since":1})");
+        QCOMPARE(tiles().size(), 5);
+
+        calls->injectEngineFrameForTesting(QJsonObject{{"type", "update"}, {"command", "callState"},
+                                                       {"data", QJsonObject{{"state", "free"}}}});
+        calls->reportTileWidth(7001, 1280);
+        QCOMPARE(tiles().size(), 6);
+        QCOMPARE(tiles().last(), qMakePair(7001, 1280));
+    }
+
     void testPeerVideoDecodeToSink() {
         using namespace Zalos::Core::Call;
         if (!CallBridge::videoSupported())

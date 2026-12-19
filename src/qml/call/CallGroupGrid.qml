@@ -67,7 +67,15 @@ Item {
                 else ZaloClient.calls.setMemberVideoSink(memberTile.boundSid, null);
                 memberTile.boundSid = 0;
             }
-            onSidChanged: if (memberVideo.active && memberTile.memberVideoView) bindTileSinkTimer.restart()
+            function reportTileWidth(): void {
+                if (!memberVideo.active || memberTile.sid <= 0) return;
+                ZaloClient.calls.reportTileWidth(memberTile.sid, Math.round(memberTile.width * Screen.devicePixelRatio));
+            }
+            onSidChanged: {
+                if (memberVideo.active && memberTile.memberVideoView) bindTileSinkTimer.restart();
+                tileWidthTimer.restart();
+            }
+            onWidthChanged: tileWidthTimer.restart()
             readonly property ZVideoView memberVideoView: memberVideo.item as ZVideoView
             width: groupVideoGrid.spotlight ? (memberTile.isPinned ? groupVideoGrid.mainWidth : groupVideoGrid.stripWidth) : groupVideoGrid.cellWidth
             height: groupVideoGrid.spotlight ? (memberTile.isPinned ? groupVideoGrid.height : groupVideoGrid.stripCellHeight) : groupVideoGrid.cellHeight
@@ -94,13 +102,21 @@ Item {
                 interval: 0
                 onTriggered: memberTile.bindVideoSink()
             }
+            Timer {
+                id: tileWidthTimer
+                interval: 300
+                onTriggered: memberTile.reportTileWidth()
+            }
             Loader {
                 id: memberVideo
                 anchors.fill: memberTile
                 active: memberTile.hasVideo && !groupVideoGrid.minimized
                 source: "../common/ZVideoView.qml"
                 onLoaded: bindTileSinkTimer.restart()
-                onActiveChanged: if (!memberVideo.active) memberTile.unbindVideoSink()
+                onActiveChanged: {
+                    if (!memberVideo.active) memberTile.unbindVideoSink();
+                    else tileWidthTimer.restart();
+                }
             }
             Connections {
                 target: memberVideo.item
